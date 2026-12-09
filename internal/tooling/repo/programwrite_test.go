@@ -17,7 +17,7 @@ func programWritesToMove() map[string]int {
 	return map[string]int{
 		"acceptance/gitconfigenv_test.go":  1,
 		"acceptance/install_smoke_test.go": 1,
-		"repo/release_test.go":             3,
+		"repo/release_test.go":             2,
 	}
 }
 

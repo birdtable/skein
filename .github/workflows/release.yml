@@ -1,21 +1,26 @@
-# The release (B-625): built and published here, on a run a person starts
-# naming its tag, and on nothing else. No push to a branch, no pull request, no schedule. It runs
-# Go test again only on the systems a drain's proof leaves out: the tag's tree was proved once on
-# Linux, by a drain's run of test.yml, and verdict asks for that proof; os runs go test on
-# macOS on arm; Intel is built but tested only by the nightly (the release checks the verdict,
-# builds twice and compares, and installs what it built). The guard refuses a tag that is not a release; verdict
-# refuses a tag whose tree no green drain proved; engine builds skein-engine, with cgo for DuckDB's
-# library, on each system's own runner, twice, once for build and once for rebuild; build and
-# rebuild each have GoReleaser build skein, join that pass's four engines, and make the four
-# archives, four Linux packages and checksums.txt; build holds them to it, runs the Linux archive's
-# binary and holds every archive and package to carrying skein-engine;
-# install unpacks the archive for its runner, on Linux and on macOS, into a home of its own and
-# runs it; and publish, only when the two builds are the same byte for byte and os passed, publishes the
-# archives and packages build made, with the version's change notes. Every job has a time limit.
+# The release (B-625): built by birdtable/ci's go-release.yml and published here, on a run a person
+# starts naming its tag, and on nothing else. No push to a branch, no pull request, no schedule.
+#
+# The call does everything but publish, with a token that only reads: its guard refuses a tag that
+# is not a release (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, with .changes/<version>.md the
+# latest notes; a test tag is vX.Y.Z-ci-test, published as a draft); verdict refuses a tag whose
+# tree no green drain proved (test.yml's proved-tree-<tree>, through validate-sha and tree-proof);
+# engine builds skein-engine, with cgo for DuckDB's library, on each system's own runner, twice,
+# once for build and once for rebuild; build and rebuild each have GoReleaser build skein, join
+# that pass's four engines, and make the four archives, four Linux packages and checksums.txt;
+# build holds them to it, runs the Linux archive's binary and holds every archive and package to
+# carrying skein-engine; install unpacks the archive for its runner, on Linux and on macOS, into a
+# home of its own and runs it; os runs go test on macOS on arm, the system a drain's Linux proof
+# leaves out (Intel is built but tested only by the nightly); and check holds the two builds to the
+# same bytes and hands back the assets and the version's notes as one artifact. What each job does
+# and every setting: birdtable/ci docs/go-release.md.
+#
+# publish is the one job whose token writes, and it builds and runs nothing of the repository: it
+# takes the call's artifact, checks it against the commit the call proved, and publishes it.
 #
 # Its only credential is its own GITHUB_TOKEN (R6: skein holds none): every module and tool it
-# fetches is public. Every job but publish reads contents alone, and verdict the runs and
-# artifacts too. Every action is pinned to a full commit sha; the comment names the version.
+# fetches is public. The call is pinned to a full commit sha of birdtable/ci, and every action to
+# a full commit sha; the comment names the version.
 name: release
 
 on:
@@ -27,473 +32,148 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
 
 concurrency:
   group: release-${{ github.ref_name }}-${{ inputs.tag }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  TAG: ${{ inputs.tag }}
 
 jobs:
-  # The guard reads and writes nothing of the release: its token is read-only, so the checkout
-  # may keep it for hatch to ask the remote about the tag.
-  guard:
+  release:
+    uses: birdtable/ci/.github/workflows/go-release.yml@c0c6efebb344982ac8a0d69119f087c4ad0483bc # main, 2026-12-10
+    with:
+      tag: ${{ inputs.tag }}
+      workflow-paths: '[".github/workflows/test.yml"]'
+      proof-sources: batch,merge_group
+      batch-branch: drain-*
+      node-version: '24'
+      engine-targets: >-
+        [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
+        {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
+      engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
+      # task release-page installs the page from its lock, builds it and writes go build's
+      # overlay (B-719); SKEIN_PAGE_BUILT has goreleaser's before hook take that, and refuse
+      # without it. GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its
+      # before hook writes THIRD_PARTY_NOTICES and stops on a licence off the list.
+      # go tool -n builds the tool and prints its path, with the sums the tag holds: go mod download
+      # all writes the graph's sums into tools/*.sum, and a tree that is not clean is refused.
+      prebuild-command: |
+        go tool -modfile=tools/task.mod task release-page
+        go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
+          echo "::error::hatch could not be fetched"
+          exit 1
+        }
+        go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
+        go tool -modfile=tools/task.mod task goreleaser-bin
+      build-command: SKEIN_PAGE_BUILT=1 .tools/bin/goreleaser release --clean --skip=publish
+      # Every archive held to checksums.txt, entry by entry, every package held to its line, then
+      # the Linux archive's skein, unpacked alone, runs `skein version` and prints this tag (hatch
+      # release check --run); every archive and package carries skein-engine, and each Linux one is
+      # statically linked (task release-carries).
+      check-command: |
+        v=${TAG#v}
+        go tool -modfile=tools/hatch.mod hatch release check --dist "$DIST" \
+          --run "skein_${v}_linux_amd64.tar.gz=skein" --run-timeout 30s --run-expect "^skein +$(printf '%s' "$TAG" | sed 's/[.]/[.]/g') " \
+          --held '*.tar.gz' --held '*.deb' --held '*.rpm' \
+          "skein_${v}_darwin_amd64.tar.gz" "skein_${v}_darwin_arm64.tar.gz" "skein_${v}_linux_amd64.tar.gz" "skein_${v}_linux_arm64.tar.gz" \
+          "skein_${v}_linux_amd64.deb" "skein_${v}_linux_arm64.deb" "skein_${v}_linux_amd64.rpm" "skein_${v}_linux_arm64.rpm" \
+          -- version
+        go tool -modfile=tools/task.mod task release-carries
+      assets: |
+        *.tar.gz
+        *.deb
+        *.rpm
+      install: >-
+        [{"os": "ubuntu-latest", "archive": "linux_amd64"}, {"os": "macos-latest", "archive": "darwin_arm64"}]
+      install-command: |
+        v=${TAG#v}
+        out=$(SKEIN_SMOKE_ARCHIVE="$PWD/$DIST/skein_${v}_${ARCHIVE}.tar.gz" go test -count=1 -timeout 10m -v \
+          -run '^TestTheReleaseArchiveRunsInAFreshHome$' ./internal/tooling/acceptance 2>&1) || {
+          printf '%s\n' "$out"
+          exit 1
+        }
+        printf '%s\n' "$out"
+        grep -q '^--- PASS: TestTheReleaseArchiveRunsInAFreshHome ' <<<"$out" || {
+          echo "::error::the install smoke did not pass by name on $ARCHIVE: it skipped or did not run"
+          exit 1
+        }
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads. It tests the platform
+      # packages' promises end to end, not skein's own OS code, which a rule keeps out.
+      os: '["macos-latest"]'
+      os-command: |
+        export GOFLAGS=-mod=mod GOPROXY=https://proxy.golang.org
+        export SKEIN_TEST=all SKEIN_TEST_TIMEOUT=12m SKEIN_ACCEPT_TIMEOUT=12m
+        go mod tidy -diff
+        go test -count=1 -timeout 45m ./...
+
+  # The one job whose token writes: it checks out nothing and builds nothing, and publishes the
+  # call's artifact only when the whole call is green: the two builds the same byte for byte, both
+  # systems installed, os passed.
+  publish:
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
-    outputs:
-      mode: ${{ steps.guard.outputs.mode }}
-      version: ${{ steps.guard.outputs.version }}
-      prerelease: ${{ steps.guard.outputs.prerelease }}
+      contents: write
+    env:
+      SHA: ${{ needs.release.outputs.sha }}
+      COUNT: ${{ needs.release.outputs.asset-count }}
+      MODE: ${{ needs.release.outputs.mode }}
+      PRERELEASE: ${{ needs.release.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: refs/tags/${{ env.TAG }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: true
+          name: ${{ needs.release.outputs.artifact }}
+          path: release
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      # go tool -n builds the tool and prints its path, with the sums the tag holds: go mod download
-      # all writes the graph's sums into tools/*.sum, and hatch tag refuses a tree that is not clean.
-      - name: Fetch the owner's modules
-        run: |
-          set -eu
-          go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
-            echo "::error::hatch could not be fetched"
-            exit 1
-          }
-          go tool -n -modfile=tools/changie.mod changie > /dev/null
-
-      # A release is vX.Y.Z, annotated, on main (hatch tag --tagged), with its change notes batched
-      # (.changes/<version>.md, and changie's latest is that version). A test tag, vX.Y.Z-ci-test,
-      # goes through the same checks against vX.Y.Z and is published only as a draft: the positive
-      # control. Each refusal names its reason, and the job stops before anything is set.
-      - name: Refuse a tag that is not a release
-        id: guard
-        run: |
-          set -eu
-          refuse() { echo "::error::refused: $*"; exit 1; }
-          mode="release"
-          version="$TAG"
-          case "$TAG" in
-            *-ci-test|*-ci-test.*) mode="test"; version=${TAG%%-ci-test*} ;;
-          esac
-          echo "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || refuse "$TAG is not vX.Y.Z or vX.Y.Z-rc.N"
-          # a release candidate is published as a pre-release, which GitHub never marks latest
-          prerelease=false
-          case "$version" in *-rc.*) prerelease=true ;; esac
-          # --dir: hatch's default "." is refused by go-gitrun's Status as not an absolute, clean path
-          go tool -modfile=tools/hatch.mod hatch tag --dir "$GITHUB_WORKSPACE" --remote origin --tagged "$TAG" || refuse "$TAG is not an annotated tag on main"
-          [ -f ".changes/$version.md" ] || refuse "no change notes for $version: .changes/$version.md (changie batch)"
-          latest=$(go tool -modfile=tools/changie.mod changie latest) || refuse "changie can't read .changes"
-          [ "$latest" = "$version" ] || refuse "changie's latest is $latest, not $version"
-          { echo "mode=$mode"; echo "version=$version"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
-
-  # The tag's tree was proved once, by a drain: test.yml's proved job uploads proved-tree-<tree>
-  # from a green drain or merge-queue run, and this asks for it, through birdtable/ci's validate-sha
-  # and tree-proof actions. The artifact counts only when GitHub's record of the run that uploaded
-  # it says this repository's test.yml, from this repository's own code, from the merge queue or a
-  # pull request from one of this repository's drain-* branches, completed with success, every job
-  # green or skipped, its head holding the tag's tree. Any doubt is red, and nothing is built.
-  verdict:
-    needs: guard
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      # The tag's commit, read from GitHub: the run starts on main, so github.sha is main's, not
-      # the tag's. The guard has refused a tag that is not vX.Y.Z or vX.Y.Z-rc.N, or not on main.
-      - name: The tag's commit
-        id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+      # The tag still names the commit the call proved, and the assets are the ones it staged:
+      # the four archives, the four packages and checksums.txt, each held to checksums.txt.
+      - name: The assets are the ones the call proved
         run: |
           set -euo pipefail
-          sha=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)
-          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::refused: $TAG names no commit GitHub knows"; exit 1; }
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-      - uses: birdtable/ci/actions/validate-sha@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
-        with:
-          sha: ${{ steps.tag.outputs.sha }}
-
-      - uses: birdtable/ci/actions/tree-proof@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
-        with:
-          sha: ${{ steps.tag.outputs.sha }}
-          tag-sha: ${{ steps.tag.outputs.sha }}
-          workflow-paths: '[".github/workflows/test.yml"]'
-          proof-sources: batch,merge_group
-          batch-branch: drain-*
-
-  # skein-engine for each target, on a runner of its own system (task release-engine): Linux on
-  # ubuntu for each arch, fully static, and both darwin targets on macOS 15. Each is built twice,
-  # once for build and once for rebuild, on runners of their own, so publish's comparison of the two
-  # builds' checksums.txt holds the engine to the same bytes too.
-  engine:
-    needs: [guard, verdict]
-    strategy:
-      fail-fast: false
-      matrix:
-        pass: [build, rebuild]
-        target: [linux_amd64, linux_arm64, darwin_amd64, darwin_arm64]
-        include:
-          - {target: linux_amd64, os: ubuntu-latest}
-          - {target: linux_arm64, os: ubuntu-24.04-arm}
-          - {target: darwin_amd64, os: macos-15}
-          - {target: darwin_arm64, os: macos-15}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Build skein-engine
-        env:
-          TARGET: ${{ matrix.target }}
-        run: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: engine-${{ matrix.pass }}-${{ matrix.target }}
-          path: .tools/engine
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-
-  # The build whose archives are published. Its token reads contents alone: publish, which
-  # writes the release, builds nothing.
-  build:
-    needs: [guard, verdict, engine]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      # The token is used for the checkout and not kept.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false
-
-      # No build cache: what it builds comes from the tag alone.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      # Node builds the page every archive's skein carries (B-719). No cache, as above.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
-
-      # task release-page installs the page from its lock, builds it and writes go build's overlay;
-      # Build's SKEIN_PAGE_BUILT has goreleaser's before hook take that, and refuse without it.
-      - name: Build the page
-        run: go tool -modfile=tools/task.mod task release-page
-
-      - name: Fetch the owner's tools
-        run: |
-          set -eu
-          go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
-            echo "::error::hatch could not be fetched"
-            exit 1
-          }
-          go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
-          go tool -n -modfile=tools/task.mod task > /dev/null
-
-      # This pass's four engines, each at .tools/engine/<os>_<arch>/skein-engine, where the
-      # archives and packages take it from.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: engine-build-*
-          path: .tools/engine
-          merge-multiple: true
-
-      # GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its before hook
-      # writes THIRD_PARTY_NOTICES and stops on a licence off the list (task run IDS=licences).
-      #
-      # GORELEASER_CURRENT_TAG names the tag this run builds. Without it GoReleaser asks git
-      # which tag is on the commit, and with a test tag and its real tag on one commit it took
-      # the other's name and published v0.1.8 as v0.1.8-ci-test (B-673).
-      - name: Build
-        env:
-          GORELEASER_CURRENT_TAG: ${{ env.TAG }}
-          SKEIN_PAGE_BUILT: '1'
-        run: |
-          set -eu
-          go tool -modfile=tools/task.mod task goreleaser-bin
-          .tools/bin/goreleaser release --clean --skip=publish
-
-      # Every archive held to checksums.txt, entry by entry, every package held to its line, then the Linux archive's skein,
-      # unpacked alone, runs `skein version` and prints this tag (hatch release check --run).
-      - name: The archives hold and one runs
-        run: |
-          set -eu
-          v=${TAG#v}
-          go tool -modfile=tools/hatch.mod hatch release check --dist dist \
-            --run "skein_${v}_linux_amd64.tar.gz=skein" --run-timeout 30s --run-expect "^skein +$(printf '%s' "$TAG" | sed 's/[.]/[.]/g') " \
-            --held '*.tar.gz' --held '*.zip' --held '*.deb' --held '*.rpm' \
-            "skein_${v}_darwin_amd64.tar.gz" "skein_${v}_darwin_arm64.tar.gz" "skein_${v}_linux_amd64.tar.gz" "skein_${v}_linux_arm64.tar.gz" \
-            "skein_${v}_linux_amd64.deb" "skein_${v}_linux_arm64.deb" "skein_${v}_linux_amd64.rpm" "skein_${v}_linux_arm64.rpm" \
-            -- version
-
-      # Every archive and package carries skein-engine, and each Linux one is statically linked
-      # (task release-carries).
-      - name: Every archive and package carries skein-engine
-        run: go tool -modfile=tools/task.mod task release-carries
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-dist
-          path: |
-            dist/*.tar.gz
-            dist/*.deb
-            dist/*.rpm
-            dist/checksums.txt
-          retention-days: 7
-
-  # A second build of the same tag, on a runner of its own, with a token that only reads. publish
-  # compares its checksums.txt with build's, so what is published is what the tag builds.
-  rebuild:
-    needs: [guard, verdict, engine]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false
-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
-
-      - name: Build the page again
-        run: go tool -modfile=tools/task.mod task release-page
-
-      # The second pass's four engines, built on runners of their own.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: engine-rebuild-*
-          path: .tools/engine
-          merge-multiple: true
-
-      - name: Build again
-        env:
-          GORELEASER_CURRENT_TAG: ${{ env.TAG }}
-          SKEIN_PAGE_BUILT: '1'
-        run: |
-          set -eu
-          go tool -modfile=tools/task.mod task goreleaser-bin
-          .tools/bin/goreleaser release --clean --skip=publish
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-rebuild
-          path: dist/checksums.txt
-          retention-days: 7
-
-  # The install smoke, on Linux and on macOS: the runner's own archive, from build, unpacked
-  # into a home of its own, runs version, init, check, a dry-run plan and the SessionStart hook
-  # within its budget, each to done. Without the archive the test skips, so the step asks for its
-  # PASS by name: a skip here is a red, never a pass.
-  install:
-    needs: [guard, build]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            archive: linux_amd64
-          - os: macos-latest
-            archive: darwin_arm64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-dist
-          path: dist
-
-      - name: The archive installs and runs
-        env:
-          ARCHIVE: ${{ matrix.archive }}
-        run: |
-          set -eu
-          v=${TAG#v}
-          out=$(SKEIN_SMOKE_ARCHIVE="$PWD/dist/skein_${v}_${ARCHIVE}.tar.gz" go test -count=1 -timeout 10m -v \
-            -run '^TestTheReleaseArchiveRunsInAFreshHome$' ./internal/tooling/acceptance 2>&1) || {
-            printf '%s\n' "$out"
-            exit 1
-          }
-          printf '%s\n' "$out"
-          printf '%s\n' "$out" | grep -q '^--- PASS: TestTheReleaseArchiveRunsInAFreshHome ' || {
-            echo "::error::the install smoke did not pass by name on $ARCHIVE: it skipped or did not run"
-            exit 1
-          }
-
-  # go test on the system a drain's Linux proof leaves out, on the tag's tree: macOS on arm. Intel is
-  # built and shipped but not tested here; long-runs.yml's os job tests both Macs every night. It tests
-  # the platform packages' promises end to end, not skein's own OS code, which a rule keeps out.
-  # Publish waits for it.
-  os:
-    needs: [guard, verdict]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-    env:
-      GOFLAGS: -mod=mod
-      GOPROXY: https://proxy.golang.org
-      SKEIN_TEST: all
-      SKEIN_TEST_TIMEOUT: 12m
-      SKEIN_ACCEPT_TIMEOUT: 12m
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
-      # graph: a tidy run with the network fills the cache it reads.
-      - name: fill the module cache
-        run: go mod tidy -diff
-
-      - name: go test
-        run: go test -count=1 -timeout 45m ./...
-
-  # The one job whose token writes: it builds nothing, and publishes build's archives only when
-  # rebuild made the same bytes and both systems installed them.
-  publish:
-    needs: [guard, build, rebuild, install, os]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      # The job's token can write releases, so it is used for the checkout and not kept.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-dist
-          path: dist
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-rebuild
-          path: rebuild
-
-      # The two builds byte for byte: the same checksums.txt, so every archive's sha256 is the
-      # same, and the archives here are the ones that checksums.txt names.
-      - name: The two builds are the same
-        run: |
-          set -eu
-          cmp dist/checksums.txt rebuild/checksums.txt || {
-            diff dist/checksums.txt rebuild/checksums.txt || true
-            echo "::error::the two builds of $TAG differ: the release does not build to the same bytes"
-            exit 1
-          }
-          (cd dist && sha256sum -c checksums.txt)
+          now=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
+          [ "$now" = "$SHA" ] || { echo "::error::$TAG is at $now, not $SHA, the commit the call proved"; exit 1; }
+          got=$(find release/assets -type f | wc -l | tr -d ' ')
+          [ "$got" = "$COUNT" ] || { echo "::error::$got assets downloaded, not the $COUNT the call staged"; exit 1; }
+          [ "$got" = 9 ] || { echo "::error::$got assets, want 9: four archives, four packages and checksums.txt"; exit 1; }
+          (cd release/assets && sha256sum -c checksums.txt)
 
       # The notes are the version's change notes, .changes/<version>.md, without its heading. A
-      # test tag is published as a draft, for a person to delete: the positive control. A
-      # real tag is never a draft.
+      # test tag is published as a draft, for a person to delete: the positive control. A real
+      # tag is never a draft.
       - name: Publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODE: ${{ needs.guard.outputs.mode }}
-          VERSION: ${{ needs.guard.outputs.version }}
-          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
         run: |
-          set -eu
-          case "$MODE" in release|test) ;; *) echo "::error::no release mode from the guard"; exit 1 ;; esac
-          case "$PRERELEASE" in true) pre=--prerelease ;; false) pre= ;; *) echo "::error::the guard did not say whether $TAG is a pre-release"; exit 1 ;; esac
-          sed '1{/^## /d;}' ".changes/$VERSION.md" | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
-          [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::.changes/$VERSION.md has no notes"; exit 1; }
-          draft=
-          [ "$MODE" = test ] && draft=--draft
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $draft $pre \
-            dist/*.tar.gz dist/*.deb dist/*.rpm dist/checksums.txt
+          set -euo pipefail
+          case "$MODE" in release|test) ;; *) echo "::error::no release mode from the call"; exit 1 ;; esac
+          case "$PRERELEASE" in true|false) ;; *) echo "::error::the call did not say whether $TAG is a pre-release"; exit 1 ;; esac
+          [ -s release/notes.md ] || { echo "::error::the call handed back no notes for $TAG"; exit 1; }
+          flags=(--verify-tag --title "$TAG" --notes-file release/notes.md)
+          [ "$MODE" != test ] || flags+=(--draft)
+          [ "$PRERELEASE" != true ] || flags+=(--prerelease)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" release/assets/*
 
       # Publishing passing is not the release being right (B-673): ask GitHub for the release
       # named $TAG, a draft for a test tag and not a draft for a real one, a pre-release for a
       # release candidate and not for a release, with the four archives, the four packages and
       # checksums.txt. Any other answer fails the run.
       - name: The release is the one asked for
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODE: ${{ needs.guard.outputs.mode }}
-          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
         run: |
-          set -eu
+          set -euo pipefail
           want=false
-          [ "$MODE" = test ] && want=true
+          [ "$MODE" != test ] || want=true
           all=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases")
           rel=$(printf '%s\n' "$all" | jq -s -c --arg t "$TAG" 'add | map(select(.tag_name == $t)) | .[0] // empty')
           [ -n "$rel" ] || { echo "::error::no release named $TAG exists: something else was published"; exit 1; }
-          draft=$(printf '%s' "$rel" | jq -r '.draft')
+          draft=$(jq -r '.draft' <<<"$rel")
           [ "$draft" = "$want" ] || { echo "::error::release $TAG has draft=$draft, want draft=$want for a $MODE tag"; exit 1; }
-          pre=$(printf '%s' "$rel" | jq -r '.prerelease')
+          pre=$(jq -r '.prerelease' <<<"$rel")
           [ "$pre" = "$PRERELEASE" ] || { echo "::error::release $TAG has prerelease=$pre, want prerelease=$PRERELEASE"; exit 1; }
-          assets=$(printf '%s' "$rel" | jq -r '.assets | length')
+          assets=$(jq -r '.assets | length' <<<"$rel")
           [ "$assets" = 9 ] || { echo "::error::release $TAG has $assets assets, want 9"; exit 1; }
           echo "release $TAG: draft=$draft, prerelease=$pre, $assets assets"
