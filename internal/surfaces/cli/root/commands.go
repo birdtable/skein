@@ -584,7 +584,7 @@ func runCmd() *cobra.Command {
 	c := withApply(&cobra.Command{
 		Use:   names.Run + " <kind> [task]",
 		Short: "Start a throwaway agent of a declared kind, reporting to whoever ran it",
-		Long: names.Expand(`Starts an instance of a [[kind]], named <kind>-<4 hex>, told its task, to report
+		Long: names.Expand(`Starts an instance of a kind in kinds/<kind>.toml, named <kind>-<4 hex>, told its task, to report
 to its parent and then to stand down. It counts against the cap, its kind's
 max and the parent's team. Refused at once when there is no room, or with
 --wait queued until there is, and expired with exit 75 when the wait runs out.
