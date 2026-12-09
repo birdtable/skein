@@ -2,6 +2,7 @@ package gitread
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The NUL-ended porcelain entries are the dirty paths, a space in a path
@@ -294,5 +296,46 @@ func TestTheGitSlotReadsAWorktreeAndAnUnreadOneIsNotClean(t *testing.T) {
 		if err == nil || w.Dirty != nil || w.Unpushed != nil || w.Clean() != spec.Unread {
 			t.Errorf("%s, which can't be read: %+v %v, clean %d, want an error and unread", d, w, err, w.Clean())
 		}
+	}
+}
+
+// A short read past its own limit, such as the rev-parse that finds a
+// roster's clone, is tried once more before it is unread, and a deadline the
+// caller set is not tried again. The limit is fired by hand when the fake git
+// has started, so the test waits no real seconds.
+//
+// What it costs when this fails: on a loaded machine one slow start of git
+// makes check, status and doctor say the roster's lag was not read, and check
+// warns over a roster that is fine.
+func TestASlowShortReadIsTriedAgain(t *testing.T) { //nolint:paralleltest // serial: slowGit sets PATH with t.Setenv, and the limit's timer is swapped
+	dir := isolate.TempDir(t)
+	count := func(bin string) string {
+		b, _ := os.ReadFile(filepath.Join(bin, "calls"))
+		return strings.TrimSpace(string(b))
+	}
+
+	bin := slowGit(t, 1)
+	pastTheFetchLimit(t, bin, 1)
+	if _, err := read(context.Background(), ShortTimeout(), dir, "rev-list", "--count", "HEAD"); err != nil {
+		t.Fatalf("one slow read, then an answer: %v", err)
+	}
+	if n := count(bin); n != "2" {
+		t.Errorf("the read ran %s times, want 2", n)
+	}
+
+	bin = slowGit(t, 2)
+	pastTheFetchLimit(t, bin, 2)
+	if _, err := read(context.Background(), ShortTimeout(), dir, "rev-list", "--count", "HEAD"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("two slow reads: %v", err)
+	}
+	if n := count(bin); n != "2" {
+		t.Errorf("two slow reads ran %s times, want 2", n)
+	}
+
+	bin = slowGit(t, 2)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := read(ctx, ShortTimeout(), dir, "rev-list", "--count", "HEAD"); err == nil || count(bin) == "2" {
+		t.Errorf("the caller's deadline: %v, tried again (%s calls)", err, count(bin))
 	}
 }

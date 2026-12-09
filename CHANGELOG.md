@@ -118,6 +118,7 @@ v0.4.0 runs a fleet unattended for long stretches. Its state lives in databases 
 - **Exit codes in the help.** The help for `config diff`, `doctor`, `plan --capacity` and `proven` names the codes each command ends on. It no longer names 69, which none of them returns: each ends failed, 1, where the help said 69, and `config diff` ends 1, not 2, when something changed.
 - **Free memory under Rosetta.** On a Mac with Apple silicon, the Intel build of skein run under Rosetta read the machine's free memory as a quarter of what it is, so its memory check could hold starts on a machine with room for them. It now reads what the Apple silicon build reads.
 - **The mark and the banner.** skein's mark is three geese in one tile, light or dark with the theme. Only help, `version`, `init`, `setup` and a bare `skein` draw the banner: the block letters, shaded teal to indigo where the terminal has 256 colours, the tagline, and `⠕` before the version. `view`, `run --wait`, `wait` and `tui` open with one line, `⠕ skein v0.4.0` and where, such as the view's address. Every other command prints its answer first.
+- **Slow git on a loaded machine.** A short git read, such as the one that finds a roster's clone, is tried once more when it runs past its limit, as a fetch and a status already were. `check`, `status` and `doctor` no longer warn that the roster's lag was not read because one start of git was slow.
 
 ### Packaging
 
