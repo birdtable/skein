@@ -37,7 +37,7 @@ func edit(t *testing.T, pairs ...string) string {
 	return s
 }
 
-// #2761: JSONSchema classes each difference between two versions of a JSON
+// JSONSchema classes each difference between two versions of a JSON
 // Schema for whoever holds the old one, at the JSON pointer of the keyword:
 // a property removed or retyped, one made required, an enum value taken
 // from a closed list, a bound tightened are breaking; a new optional

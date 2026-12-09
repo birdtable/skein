@@ -38,7 +38,7 @@ func wizardSaying(t *testing.T, dir string, reply func(title string) (string, bo
 }
 
 // backingOut is init's asker that backs out at one question, as Escape does
-// at a screen, which a question asked as lines can't (#3460); every other
+// at a screen, which a question asked as lines can't; every other
 // question it hands to the session.
 type backingOut struct {
 	cmd.InitAsker

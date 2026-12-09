@@ -1,7 +1,7 @@
 package main
 
 // The watch's day log: --log's file, a new one at midnight and seven kept,
-// through timberjack (#3527).
+// through timberjack.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/daylog"

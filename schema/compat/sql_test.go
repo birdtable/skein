@@ -82,7 +82,7 @@ func reformat(src string) string {
 	return strings.Replace(strings.ToLower(strings.Join(lines, " ")), "create table notes", "create /* kept */ table notes", 1)
 }
 
-// #2762: SQL classes each difference between two versions of the DDL, in
+// SQL classes each difference between two versions of the DDL, in
 // both dialects, for a reader of the tables and views: a column removed,
 // retyped or made NOT NULL, a key changed, a view's column dropped or
 // moved break it; a new nullable column, a new table, a column added at

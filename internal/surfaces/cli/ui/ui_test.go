@@ -52,7 +52,7 @@ func plainStreams(t *testing.T) {
 
 // Warn and Die paint against stderr's own detection: a stderr that takes no
 // colour is written no escapes, whatever stdout takes, and one that does is
-// painted (#3460: go-console paints stdout's way, so the label is painted
+// painted (go-console paints stdout's way, so the label is painted
 // only where both take colour).
 func TestAWarningIsPaintedAgainstStderrNotStdout(t *testing.T) {
 	var file strings.Builder

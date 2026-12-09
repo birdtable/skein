@@ -1,7 +1,7 @@
 package root
 
 // The runtime's capabilities, which the commands reach through spec.Wired
-// by name and cmd/skein's wire_claude.go registers (#3177, #844).
+// by name and cmd/skein's wire_claude.go registers.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"

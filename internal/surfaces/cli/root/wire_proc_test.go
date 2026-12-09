@@ -1,7 +1,7 @@
 package root
 
 // The process table, which the launch check reaches through
-// spec.WiredProcesses and cmd/skein's wire_proc.go registers (#3595).
+// spec.WiredProcesses and cmd/skein's wire_proc.go registers.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/proc"

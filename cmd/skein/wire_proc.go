@@ -1,8 +1,8 @@
 package main
 
 // The process table the launch check reads through spec.Processes: the
-// liveness of a record's pid and the command lines of the runtime's program
-// (#3594, #3595), each read recorded; the Engine's start where no service
+// liveness of a record's pid and the command lines of the runtime's
+// program, each read recorded; the Engine's start where no service
 // runs it, each start recorded; and whether this process runs as root (R6).
 
 import (

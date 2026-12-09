@@ -1,11 +1,10 @@
 package record
 
 // How big each database is, a row a day: what doctor and the morning
-// report read each database's growth from (#747). Times are integer Unix
+// report read each database's growth from. Times are integer Unix
 // milliseconds; bytes NULL is a size that could not be read, never 0 (R5).
 
-// init registers the table, as registry.go asks of each table's file
-// (#1502).
+// init registers the table, as registry.go asks of each table's file.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {

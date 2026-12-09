@@ -11,7 +11,7 @@ package record
 // runs' scope and start_reason, and disputed on both, are the record's.
 
 // init registers work_items and runs, as registry.go asks of each table's
-// file (#1502). Their column names repeat because tables share them.
+// file. Their column names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {

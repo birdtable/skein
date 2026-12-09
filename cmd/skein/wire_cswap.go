@@ -2,7 +2,7 @@ package main
 
 // The account guard's port: cswap's files, read through the Accounts port
 // and recorded as skein.edge.account.*, for the guard every start asks and
-// doctor's account line (#2063).
+// doctor's account line.
 
 import (
 	"github.com/birdtable/skein/internal/accounts"

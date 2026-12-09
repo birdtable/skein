@@ -12,7 +12,7 @@ import (
 // useConsole makes s the session for t and puts the one before it back after.
 // Only a serial test calls it: a top-level test that calls t.Parallel waits
 // for every serial one to finish, so no parallel test meets the swap, and a
-// repo test refuses it in a file that calls t.Parallel (#3460).
+// repo test refuses it in a file that calls t.Parallel.
 func useConsole(t *testing.T, s *look.Session) {
 	t.Helper()
 	was := cmd.Console()
