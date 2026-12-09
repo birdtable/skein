@@ -676,7 +676,7 @@ svg.spark line.ch{stroke:var(--fg);stroke-width:1;vector-effect:non-scaling-stro
   <div class="r1">
     <a class="allp" id="allp" href="?project=">‹ All projects</a>
     <button type="button" class="brand" id="projbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-proj" title="Switch project">
-      <svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#C7D0D8"/><g fill="#6C7681"><path transform="translate(145 92) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(145 164) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(93 56) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/></g><g fill="#161A1F"><path transform="translate(197 128) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(93 200) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/></g></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#C7D0D8"/><g fill="#161A1F"><circle cx="163.12" cy="128" r="44.8"/><circle cx="82.04" cy="69.12" r="27.68"/><circle cx="82.04" cy="186.88" r="27.68"/></g></svg>
       <div class="bt"><b><span id="projname">northwind</span> <span class="chev2" aria-hidden="true">▾</span></b><span>fleet<span class="phsep"> · </span><span class="ph" id="phase">building</span><span class="mockt"> · mock-up</span></span></div>
     </button>
     <button type="button" class="mockb" id="mockb" title="Mock-up with example data. skein reads Claude's own files and keeps no database in v1."><span>mock-up<span class="long"> · example data · read from Claude's own files, no database (v1)</span></span></button>
@@ -1171,7 +1171,7 @@ svg.spark line.ch{stroke:var(--fg);stroke-width:1;vector-effect:non-scaling-stro
   const fmt=n=> n>=1000?(n/1000).toFixed(2)+'B':n>=1?n.toFixed(n>=100?0:1)+'M':Math.round(n*1000)+'k';
   const fleetRR=()=>A.reduce((s,a)=>s+a.rr,0);
   const PERSON=(c,bg)=>`<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="17" fill="${bg||'var(--action-soft)'}" stroke="${c||'var(--action)'}" stroke-width="3"/><use href="#person" transform="translate(0 1.2) scale(.52)" color="${c||'var(--action)'}"/></svg>`;
-  const LOGO=`<svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#C7D0D8"/><g fill="#6C7681"><path transform="translate(145 92) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(145 164) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(93 56) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/></g><g fill="#161A1F"><path transform="translate(197 128) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(93 200) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/></g></svg>`;
+  const LOGO=`<svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#C7D0D8"/><g fill="#161A1F"><circle cx="163.12" cy="128" r="44.8"/><circle cx="82.04" cy="69.12" r="27.68"/><circle cx="82.04" cy="186.88" r="27.68"/></g></svg>`;
 
   // ---------- the formation: v15's busy day, one formation on every screen, a phone's at Fit ----------
   // Every box on one grid, each lead on its box's top edge, its members in rows of up to three under it, each box as wide and as tall
