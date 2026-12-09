@@ -21,8 +21,8 @@ import (
 
 // The folders beside skein.toml that hold a kind's and an agent's files.
 const (
-	KindsDir  = "kinds"
-	AgentsDir = "agents"
+	KindsDir  = formation.KindsDir
+	AgentsDir = formation.AgentsDir
 )
 
 const (

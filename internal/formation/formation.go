@@ -171,6 +171,9 @@ type Formation struct {
 	// unknown are the keys the file holds that skein does not know and
 	// warns of, each outside the security class (#1780).
 	unknown []keyclass.Unknown
+	// filed are the kinds kinds/ beside the file declares, which the
+	// checks read before Parse adds them to Kinds.
+	filed []Kind
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
@@ -584,12 +587,17 @@ func Parse(path string, b []byte) (*Formation, error) {
 	}
 	f.addEntries()
 	f.foldStates()
+	f.filed = f.fileKinds()
 	if row, ok := f.removed("verdicts"); ok {
 		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")
 	}
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
+	// A kind's file and an agent's own are where their settings live
+	// (v0.4.0): every reader of the roster sees them as it saw the blocks.
+	f.Kinds = append(f.Kinds, f.filed...)
+	f.agentFiles()
 	return f, nil
 }
 

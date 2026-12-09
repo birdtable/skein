@@ -51,16 +51,6 @@ func acme(t *testing.T) *formation.Formation {
 func samples(t *testing.T) map[string]any {
 	t.Helper()
 	snap := Roster(acme(t))
-	// Each agent's model, effort and context are in its agents/<name>.toml,
-	// which the formation does not read: they are given here as config
-	// gives them.
-	for i, set := range []struct {
-		model, effort string
-		context       int
-	}{{"opus", "high", 400_000}, {"opus", "medium", 300_000}, {"sonnet", "medium", 200_000}} {
-		a := &snap.Agents[i]
-		a.Model, a.Effort, a.Context = set.model, set.effort, &Context{Limit: set.context, Source: FromRoster}
-	}
 	snap.At, snap.Live = at, true
 	snap.Phase = &Phase{Name: "building", Since: ptr(at.Add(-50 * time.Hour)), Source: FromGit}
 	hub := &snap.Agents[0]
@@ -335,8 +325,7 @@ func TestAChangeIsOneServerSentEvent(t *testing.T) {
 }
 
 // The roster's part of a snapshot is every declared agent, unknown until a
-// reader says otherwise, never idle, and with no context: that is the
-// agent's own file's, which the roster does not read.
+// reader says otherwise, never idle, with the context the roster gives.
 func TestTheRosterAloneGivesUnknownAgents(t *testing.T) {
 	s := Roster(acme(t))
 	if len(s.Agents) != 3 || len(s.Teams) != 2 {
@@ -347,8 +336,8 @@ func TestTheRosterAloneGivesUnknownAgents(t *testing.T) {
 			t.Errorf("%s: %s (%q) %s", a.Name, a.State, a.Why, a.Kind)
 		}
 	}
-	if s.Agents[0].Context != nil {
-		t.Errorf("the hub's context %+v: the roster sets none, its agents/hub.toml does", s.Agents[0].Context)
+	if s.Agents[0].Context == nil || s.Agents[0].Context.Limit != 400_000 || s.Agents[0].Context.Used != nil {
+		t.Errorf("the hub's context %+v", s.Agents[0].Context)
 	}
 	if len(s.Unread) == 0 {
 		t.Error("a snapshot from the roster alone does not say what it did not read")
@@ -380,4 +369,27 @@ func TestEveryShapeCarriesTheSchema(t *testing.T) {
 	if err := WriteChange(&b, "", Change{Project: "acme", What: "snapshot"}); err != nil || !strings.Contains(b.String(), `"schema":1`) {
 		t.Errorf("an event without its schema: %q %v", b.String(), err)
 	}
+}
+
+// The roster's agents carry the model, effort and context their own
+// agents/<name>.toml sets.
+//
+// What it costs when this fails: the view's roster shows no model, effort
+// or context for an agent that sets them.
+func TestTheRosterCarriesEachAgentsOwnFile(t *testing.T) {
+	t.Parallel()
+	f, err := formation.Load(paths.Dirs{}, filepath.Join("..", "..", "..", "formation", "testdata", "acme.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range Roster(f).Agents {
+		if a.Name != "hub" {
+			continue
+		}
+		if a.Model != "opus" || a.Effort != "high" || a.Context == nil || a.Context.Limit != 400_000 {
+			t.Errorf("hub is %q, %q, %+v, not agents/hub.toml's", a.Model, a.Effort, a.Context)
+		}
+		return
+	}
+	t.Fatal("the roster has no hub")
 }
