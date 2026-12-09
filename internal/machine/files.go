@@ -8,9 +8,12 @@ import (
 )
 
 // Files is the build's spec.ConfigFiles: the trusted reads of the OS
-// reader, and machine.toml read and checked here. The roster's reader and
-// its checks take it handed in, so they import neither.
-type Files struct{}
+// reader, machine.toml read and checked here, and the starter kinds its
+// wiring hands it. The roster's reader and its checks take it handed in, so
+// they import none of them.
+type Files struct {
+	spec.StarterKinds
+}
 
 // Read is ReadTrusted.
 func (Files) Read(path string, limit int64) ([]byte, error) { return ReadTrusted(path, limit) }
@@ -28,9 +31,11 @@ func (Files) Machine(path string) (spec.MachineFile, error) {
 	return c, nil
 }
 
-// Wire wires Files as the build's spec.ConfigFiles, and returns what puts
-// back the one wired before.
-func Wire() func() { return spec.RegisterConfigFiles(Files{}) }
+// Wire wires Files, with the starter kinds kinds, as the build's
+// spec.ConfigFiles, and returns what puts back the one wired before.
+func Wire(kinds spec.StarterKinds) func() {
+	return spec.RegisterConfigFiles(Files{StarterKinds: kinds})
+}
 
 // Of is the machine file the config tree read, as this package's own type:
 // the empty Config when the tree read none.

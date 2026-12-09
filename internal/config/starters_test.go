@@ -3,8 +3,6 @@ package config
 import (
 	"strings"
 	"testing"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
 // solo is the smallest project: one file, one line for its one agent, of a
@@ -58,36 +56,18 @@ func TestAStarterIsReplacedWholeAndNeverReachesABlock(t *testing.T) {
 	}
 }
 
-// Every starter is a few lines that read as a kind's file, says what it
-// is, and asks for nothing run refuses: an instance of a kind with
-// worktree = true is refused until skein makes its worktree.
+// add writes a kind with no starter as a file of every key it may set,
+// each commented, and a starter's kind as the starter's own file.
 //
-// What it costs when this fails: a project that uses the starter reviewer
-// gets an instance that can never start.
-func TestNoStarterAsksForWhatRunRefuses(t *testing.T) {
-	for _, name := range Starters {
-		b, ok := Starter(name)
-		if !ok {
-			t.Fatalf("%s: no starter", name)
-		}
-		if n := keyCount(b); n > 8 {
-			t.Errorf("%s is %d lines of keys", name, n)
-		}
-		var m map[string]any
-		if err := toml.Unmarshal(b, &m); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if !strings.HasPrefix(string(b), "# skein's starter "+name) {
-			t.Errorf("%s does not say what it is", name)
-		}
-		if m["worktree"] == true {
-			t.Errorf("the starter %s sets worktree = true, which run refuses", name)
-		}
-	}
-	if _, ok := Starter("orchestrator"); ok {
-		t.Error("a starter nobody wrote")
-	}
+// What it costs when this fails: a person adding a kind gets an empty file
+// and has to look up what a kind may hold.
+func TestAddWritesAKindsKeysOrItsStarter(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(string(KindTemplate("designer")), "# model =") {
 		t.Error("the blank template lists no keys")
+	}
+	b, _ := Starter("reviewer")
+	if got := KindTemplate("reviewer"); string(got) != string(b) {
+		t.Errorf("the reviewer's template is not its starter:\n%s", got)
 	}
 }

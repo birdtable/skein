@@ -1,0 +1,1 @@
+The four starter kinds are carried by the roster's reader and reach the config tree through the config files' reader, as built-in Docs; each says the same as before. A person running skein sees nothing new.

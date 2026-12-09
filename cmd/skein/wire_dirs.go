@@ -4,6 +4,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	rosterread "github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -21,6 +22,6 @@ func readDirs() (paths.Dirs, error) {
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.ReadDirs = readDirs
-	bound.Wire()   // an agent's binding in those folders, as the view reads it
-	machine.Wire() // and the config files in them, read only where no other account can write them
+	bound.Wire()                            // an agent's binding in those folders, as the view reads it
+	machine.Wire(rosterread.StarterKinds{}) // and the config files in them, read only where no other account can write them, with the built-in starter kinds
 }

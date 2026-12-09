@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	rosterread "github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -43,9 +44,9 @@ var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.Dis
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
 func TestMain(m *testing.M) {
-	machine.Wire()                    // the config files' reader, as cmd/skein wires it (wire_dirs.go)
-	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/skein/wire_claude.go)
+	machine.Wire(rosterread.StarterKinds{}) // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	SetConsole(NewConsole())                // the tests' session, set once before any test (console.go)
+	hook.ReadEvent = claude.ReadEvent       // the binary wires it (cmd/skein/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})

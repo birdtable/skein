@@ -9,11 +9,14 @@ import (
 )
 
 // ConfigFiles reads the config files skein runs on: the roster's layers,
-// machine.toml and the instruction files beside them. Each names commands
-// skein starts with the person's rights, so each is read only when no other
-// account can write it or a folder on its way. The roster's reader and its
-// checks take it handed in, and the machine file's package fills it.
+// machine.toml and the instruction files beside them, each of which names
+// commands skein starts with the person's rights, so each is read only when
+// no other account can write it or a folder on its way. It also hands over
+// the starter kinds, which are built into the binary and are no file on
+// disk. The roster's reader and its checks take it handed in, and the
+// machine file's package fills it.
 type ConfigFiles interface {
+	StarterKinds
 	// Read is the file at path, no more than limit bytes, once no other
 	// account can write it or a folder on its way. A file that is not
 	// there matches fs.ErrNotExist, and one past limit is a *TooBig.
@@ -24,6 +27,16 @@ type ConfigFiles interface {
 	// Machine is machine.toml at path, read and its keys checked:
 	// ErrNoMachineFile when it is not there.
 	Machine(path string) (MachineFile, error)
+}
+
+// StarterKinds are the kinds built into skein's binary, so a small project
+// needs no kinds/ folder: each starter's bytes, as kinds/<kind>.toml would
+// hold them, read as a built-in Doc and never from disk.
+type StarterKinds interface {
+	// Starters are the starter kinds' names, in order.
+	Starters() []string
+	// Starter is the starter kind's file, false when name is not one.
+	Starter(name string) ([]byte, bool)
 }
 
 // MachineFile is machine.toml as the roster's own reads take it: what the

@@ -1,12 +1,12 @@
 package config
 
-// The starter kinds: builder, e2e, lead and reviewer, each a few lines,
-// shipped in the binary so a small project needs no kinds/ folder. A
-// kinds/<kind>.toml of the same name replaces a starter whole; a
-// kinds/<kind>.md beside one adds its card.
+// The starter kinds, built into the binary by facts/roster/read and handed
+// over as bytes through spec.ConfigFiles: config puts each in the tree as
+// the built-in kind layer. A kinds/<kind>.toml of the same name replaces a
+// starter whole; a kinds/<kind>.md beside one adds its card. The file add
+// writes for a kind is here too.
 
 import (
-	"embed"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,22 +14,17 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-//go:embed starters/*.toml
-var starterFS embed.FS
-
-// Starters are the starter kinds' names.
-var Starters = []string{"builder", "e2e", "lead", "reviewer"}
-
 // Starter is the starter kind's file, as kinds/<kind>.toml would hold it,
-// and false when name is not one.
+// and false when name is not one or no config files' reader is wired.
 func Starter(name string) ([]byte, bool) {
-	if !slices.Contains(Starters, name) {
+	files, err := spec.WiredConfigFiles()
+	if err != nil {
 		return nil, false
 	}
-	b, err := starterFS.ReadFile("starters/" + name + ".toml")
-	return b, err == nil
+	return files.Starter(name)
 }
 
 // starterShow is how config show names a starter: it is in no file.
@@ -38,8 +33,8 @@ func starterShow(name string) string { return "skein's starter " + name }
 // readStarters puts each starter kind in the tree, below any file.
 func (t *Tree) readStarters() []error {
 	var errs []error
-	for _, name := range Starters {
-		b, _ := Starter(name)
+	for _, name := range t.reader.Starters() {
+		b, _ := t.reader.Starter(name)
 		m := map[string]any{}
 		if err := toml.Unmarshal(b, &m); err != nil {
 			errs = append(errs, fmt.Errorf("the starter kind %s does not read, which is a bug in skein: %w", name, err))

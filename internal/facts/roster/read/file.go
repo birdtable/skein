@@ -50,6 +50,14 @@ func File(path, level string) (spec.Doc, error) {
 	if err != nil {
 		return doc, err
 	}
+	return Parse(path, level, src)
+}
+
+// Parse is src, a config file's bytes, as File reads the file at path: a
+// syntax error begins path:line. The bytes are the caller's, so a file
+// skein carries, a starter kind's, reads as one on disk does.
+func Parse(path, level string, src []byte) (spec.Doc, error) {
+	doc := spec.Doc{Path: path, Level: level}
 	tree, err := decode(path, src)
 	if err != nil {
 		return doc, err

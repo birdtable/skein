@@ -5,8 +5,11 @@ package root
 // reader and the config tree reach through spec.ConfigFiles and cmd/skein's
 // wire_dirs.go registers.
 
-import "github.com/birdtable/skein/internal/machine"
+import (
+	rosterread "github.com/birdtable/skein/internal/facts/roster/read"
+	"github.com/birdtable/skein/internal/machine"
+)
 
 func init() { //nolint:gochecknoinits // wires the reader as cmd/skein does (X-204)
-	machine.Wire()
+	machine.Wire(rosterread.StarterKinds{})
 }
