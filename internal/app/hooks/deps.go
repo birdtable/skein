@@ -11,7 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -87,7 +87,7 @@ type Deps struct {
 	Changed  func(ctx context.Context, dir, src string) ([]string, error)
 	Watchers []Watcher
 	// Record appends to the spool under d, the run's Dirs.
-	Record func(d paths.Dirs, e spool.Event) error
+	Record func(d paths.Dirs, e event.Event) error
 	// Bind writes the binding, and Bound reads the one there.
 	Bind  func(d paths.Dirs, b bound.Binding) error
 	Bound func(d paths.Dirs, project, agent string) (bound.Binding, error)

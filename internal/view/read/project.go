@@ -53,7 +53,7 @@ type project struct {
 	// rows is whether the view reads the hook events: skein-engine's rows,
 	// as the binary wires them.
 	rows bool
-	// ledger is runs.jsonl's lines for the project: what skein started and
+	// ledger is the ledger's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
 	ledger    []spec.LedgerLine
@@ -314,7 +314,7 @@ func (p *project) plan(ag *agent) []job {
 	dirs := p.w.agentDirs(ag.dir, ag.binding)
 	mains, subs, err := transcripts(dirs)
 	for _, f := range mains {
-		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.path), ".jsonl"), p.f.Project, ag.a.Name)
+		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.Path), ".jsonl"), p.f.Project, ag.a.Name)
 	}
 	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
 		end := span(p.w.ctx, "index")
@@ -323,8 +323,10 @@ func (p *project) plan(ag *agent) []job {
 		}
 		end()
 	}
-	mains = slices.DeleteFunc(mains, func(f tfile) bool { return p.others[strings.TrimSuffix(filepath.Base(f.path), ".jsonl")] })
-	subs = slices.DeleteFunc(subs, func(f tfile) bool { return p.others[filepath.Base(filepath.Dir(filepath.Dir(f.path)))] })
+	mains = slices.DeleteFunc(mains, func(f spec.TranscriptEntry) bool {
+		return p.others[strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")]
+	})
+	subs = slices.DeleteFunc(subs, func(f spec.TranscriptEntry) bool { return p.others[filepath.Base(filepath.Dir(filepath.Dir(f.Path)))] })
 	ag.filesErr, ag.listed = err, len(mains)
 	want := ""
 	if ag.rec != nil {
@@ -332,25 +334,25 @@ func (p *project) plan(ag *agent) []job {
 	}
 	newest, oldest := -1, -1
 	for i, f := range mains {
-		if newest < 0 || f.mod.After(mains[newest].mod) {
+		if newest < 0 || f.Mod.After(mains[newest].Mod) {
 			newest = i
 		}
-		if oldest < 0 || f.mod.Before(mains[oldest].mod) {
+		if oldest < 0 || f.Mod.Before(mains[oldest].Mod) {
 			oldest = i
 		}
 	}
 	if oldest >= 0 {
-		ag.oldest = mains[oldest].path
+		ag.oldest = mains[oldest].Path
 	}
 	var jobs []job
 	for i, f := range mains {
-		if !f.mod.Before(p.since) || i == newest || want != "" && filepath.Base(f.path) == want {
-			jobs = append(jobs, job{ag, f.path, false})
+		if !f.Mod.Before(p.since) || i == newest || want != "" && filepath.Base(f.Path) == want {
+			jobs = append(jobs, job{ag, f.Path, false})
 		}
 	}
 	for _, f := range subs {
-		if !f.mod.Before(p.since) {
-			jobs = append(jobs, job{ag, f.path, true})
+		if !f.Mod.Before(p.since) {
+			jobs = append(jobs, job{ag, f.Path, true})
 		}
 	}
 	return jobs
@@ -593,7 +595,7 @@ func refBase(name string) (string, bool) {
 // its listing is left out, and one that will not open for any other reason
 // makes the list not whole, so nothing is swept on it, since a file not
 // read is not a file gone.
-func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
+func fileIDs(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bool) {
 	var out []transcriptfact.FileID
 	for _, l := range lists {
 		for _, f := range l {
@@ -610,12 +612,12 @@ func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
 }
 
 // fileID is f's key as the wired transcript reader reads it.
-func fileID(f tfile) (transcriptfact.FileID, error) {
+func fileID(f spec.TranscriptEntry) (transcriptfact.FileID, error) {
 	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return transcriptfact.FileID{}, err
 	}
-	return rd.FileID(f.path)
+	return rd.FileID(f.Path)
 }
 
 // readLedger is every line of project's ledger under d, as the build wired

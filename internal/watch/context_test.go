@@ -1,0 +1,55 @@
+package watch
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/formation"
+)
+
+// An agent whose context stands past its warning's share is one finding
+// for the climb: it and its lead are told, one note each, saying the one
+// thing to do; the climb's date is its episode, so the next round tells
+// no one again, and a later climb, after a compaction, is told anew. Under
+// the share there is nothing, and an agent under the operator tells only
+// itself.
+//
+// What it costs when this fails: a lead holding its lane's calls compacts
+// before it writes its queue down, or every round costs it a turn near
+// its limit.
+func TestAContextPastItsShareIsToldToTheAgentAndItsLeadOnceAClimb(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	climb := now.Add(-4 * time.Minute)
+	a := Agent{Name: "builder-2", Parent: "hub", State: contract.Working, ContextPast: climb,
+		ContextWords: "context 245,000 of 300,000, rising 2,900 a minute, about 18m left", WarnShare: 80}
+	near := func(fs []Finding) []Finding {
+		return slices.DeleteFunc(fs, func(f Finding) bool { return f.Kind != ContextNear })
+	}
+	fs := near(Assess(a, nil, now, Defaults))
+	if len(fs) != 1 || fs[0].Kind != ContextNear || !slices.Equal(fs[0].told(), []string{"hub", "builder-2"}) || fs[0].Operator ||
+		!strings.Contains(fs[0].Detail, "past its 80% warning: write the queue state to the run log now") {
+		t.Fatalf("found %+v", fs)
+	}
+	if again := near(Assess(a, nil, now.Add(time.Minute), Defaults)); again[0].Key() != fs[0].Key() {
+		t.Errorf("the same climb is a new episode a round later: %s, then %s", fs[0].Key(), again[0].Key())
+	}
+	next := a
+	next.ContextPast = now.Add(time.Hour)
+	if later := near(Assess(next, nil, now.Add(2*time.Hour), Defaults)); later[0].Key() == fs[0].Key() {
+		t.Errorf("a climb after a compaction is the same episode: %s", later[0].Key())
+	}
+	under := a
+	under.ContextPast = time.Time{}
+	if got := near(Assess(under, nil, now, Defaults)); len(got) != 0 {
+		t.Errorf("under its share: %+v", got)
+	}
+	top := a
+	top.Parent = formation.Operator
+	if got := near(Assess(top, nil, now, Defaults)); len(got) != 1 || !slices.Equal(got[0].told(), []string{"builder-2"}) {
+		t.Errorf("an agent under the operator: %+v", got)
+	}
+}

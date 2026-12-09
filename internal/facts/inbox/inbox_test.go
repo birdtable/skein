@@ -12,8 +12,8 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// Notes are delivered once each, in order, from many posters, the file
-// 0600; a long or multi-line note is one line, cut.
+// Notes are delivered once each, in order, from many posters, the watched
+// file 0600; a long or multi-line note is one line, cut.
 func TestNotesAreTakenOnce(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
 	if n, err := Take(d, "acme", "hub"); err != nil || n != nil {
@@ -115,7 +115,7 @@ func TestHeldNotesAreTakenOnlyUpToTheRead(t *testing.T) {
 	}
 }
 
-// A nudge changes the file and is no note: nothing more is pending, and
+// A nudge changes the watched file and is no note: nothing more is pending, and
 // what was held is still taken once.
 func TestANudgeIsNoNote(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
@@ -128,6 +128,30 @@ func TestANudgeIsNoNote(t *testing.T) {
 	}
 	if n, _ := Take(d, "acme", "hub"); len(n) != 1 || n[0].Text != "PR 90 is ready" {
 		t.Errorf("%+v", n)
+	}
+}
+
+// A note with no text holds nothing and writes the watched file: it is a
+// nudge, as a stand-down request posts it, and nothing is delivered for it.
+//
+// What it costs when this fails: a stand-down wakes the agent with an empty
+// note, and status counts a note that says nothing as one never taken.
+func TestANoteWithNoTextIsANudge(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	p, _ := Path(d, "acme", "builder-2")
+	before := Stamp(p)
+	if err := Post(d, "acme", "builder-2", Note{ID: "standdown-1", At: time.Now(), From: "skein"}); err != nil {
+		t.Fatal(err)
+	}
+	if Stamp(p) == before {
+		t.Error("a note with no text did not write the watched file")
+	}
+	if notes, _, err := Held(d, "acme", "builder-2"); err != nil || len(notes) != 0 {
+		t.Errorf("a note with no text is held: %+v, %v", notes, err)
+	}
+	if err := Post(d, "acme", "Bad", Note{From: "skein"}); err == nil {
+		t.Error("a nudge to a name that is no name")
 	}
 }
 
@@ -178,7 +202,7 @@ func Take(d paths.Dirs, project, agent string) ([]Note, error) {
 }
 
 // A withdrawn note is gone from what is held and what wakes, while the
-// notes round it stay and the cursor still counts every line. A
+// notes round it stay. A
 // newer note on the same ticket from the same sender replaces the held one;
 // another sender's, another ticket's and a ticketless one are left.
 //
@@ -204,9 +228,9 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 	if err := Drop(d, "acme", "builder", "send-2", "withdrawn by hub", at); err != nil {
 		t.Fatal(err)
 	}
-	notes, lines, err := Held(d, "acme", "builder")
-	if err != nil || len(notes) != 3 || lines != 5 {
-		t.Fatalf("after a drop: %d notes over %d lines, %v", len(notes), lines, err)
+	notes, _, err := Held(d, "acme", "builder")
+	if err != nil || len(notes) != 3 {
+		t.Fatalf("after a drop: %d notes, %v", len(notes), err)
 	}
 
 	newer := Note{ID: "send-5", At: at, From: "hub", Text: "62 is deferred", Ticket: "acme/shop#62"}
@@ -233,7 +257,7 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 		t.Errorf("hub's held notes: %+v", mine)
 	}
 
-	// the cursor takes the lines it was read to, drops among them
+	// the cursor takes the notes it was read to, a drop among them
 	_, mark, _ := Held(d, "acme", "builder")
 	if err := TakeTo(d, "acme", "builder", mark); err != nil {
 		t.Fatal(err)
@@ -243,42 +267,29 @@ func TestADroppedNoteIsNotHeldAndANewerOneOnTheSameTicketReplacesIt(t *testing.T
 	}
 }
 
-// A kick is a line with no note in it, so a hook fires and delivers
-// what a window held; a round that finds the notes still held writes no more.
+// A kick holds no note: it writes the watched file, so a hook fires and
+// delivers what a window held, and what is held stays as it was.
 //
-// What it costs when this fails: a held note waits on a hook that may not come,
-// or the inbox grows by a line every round.
-func TestAKickCarriesNoNoteAndIsWrittenOnce(t *testing.T) {
+// What it costs when this fails: a held note waits on a hook that may not
+// come, or a kick is delivered as a note.
+func TestAKickCarriesNoNote(t *testing.T) {
+	t.Parallel()
 	d := paths.Dirs{State: t.TempDir()}
 	at := time.Date(2026, 10, 28, 11, 0, 0, 0, time.UTC)
 	if err := Post(d, "acme", "designer", Note{ID: "n1", At: at, From: "hub", Text: "62 is yours", Hold: "30m"}); err != nil {
 		t.Fatal(err)
 	}
-	for range 3 {
-		if err := Kick(d, "acme", "designer", at); err != nil {
-			t.Fatal(err)
-		}
-	}
 	p, _ := Path(d, "acme", "designer")
-	raw, _ := os.ReadFile(p)
-	if n := strings.Count(string(raw), "\n"); n != 2 {
-		t.Errorf("%d lines after three kicks, want the note and one kick:\n%s", n, raw)
-	}
-	notes, mark, err := Held(d, "acme", "designer")
-	if err != nil || len(notes) != 1 || notes[0].ID != "n1" || mark != 2 {
-		t.Errorf("held after a kick: %+v %d %v", notes, mark, err)
-	}
-	if err := TakeTo(d, "acme", "designer", mark); err != nil {
-		t.Fatal(err)
-	}
-	if err := Post(d, "acme", "designer", Note{ID: "n2", At: at, From: "hub", Text: "63 is yours", Hold: "30m"}); err != nil {
-		t.Fatal(err)
-	}
+	before := Stamp(p)
 	if err := Kick(d, "acme", "designer", at); err != nil {
 		t.Fatal(err)
 	}
-	if raw, _ = os.ReadFile(p); strings.Count(string(raw), `{"kick"`) != 2 {
-		t.Errorf("a note after the kick did not allow another:\n%s", raw)
+	if Stamp(p) == before {
+		t.Error("a kick did not write the watched file")
+	}
+	notes, _, err := Held(d, "acme", "designer")
+	if err != nil || len(notes) != 1 || notes[0].ID != "n1" {
+		t.Errorf("held after a kick: %+v %v", notes, err)
 	}
 }
 

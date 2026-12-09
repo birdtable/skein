@@ -5,9 +5,9 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/view/read"
 )
 
 // inbound is plan.Bypassing, plan.Inbound, plan.NoChannel, plan.NoRoute and plan.CapBelow for fl as read: the mode each
@@ -27,13 +27,13 @@ func (fl *crew) inbound() []string {
 		}
 		for _, c := range cands {
 			if c.Agent == a.Name {
-				m, why := read.ModeNow(dirs, c.Dir, c.Binding, o.Session)
+				m, why := observe.ModeNow(dirs, c.Dir, c.Binding, o.Session)
 				live[a.Name] = plan.LiveMode{Mode: m, Unread: why}
 			}
 		}
 	}
 	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
-	return append(append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed())...), plan.CapBelow(fl.Roster, fl.Tree.Machine.Cap)...)
+	return append(append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()), fl.Roster.Notify.TellsNoPerson())...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed() || fl.Roster.Notify.TellsNoPerson())...), plan.CapBelow(fl.Roster, fl.Tree.Machine.Cap)...)
 }
 
 // untrustedStarts is a warning for each start p makes in a folder its home's

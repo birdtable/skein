@@ -1,0 +1,6 @@
+spec.EngineJobRunsAsk
+contract int
+ask spec.JobRunsAsk
+ask.machine string
+ask.since time.Time
+ask.agent string omitempty

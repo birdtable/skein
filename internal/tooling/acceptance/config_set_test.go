@@ -35,7 +35,7 @@ type setRefusal struct{ key, value, line, words string }
 func setRefusals() []setRefusal {
 	return []setRefusal{
 		{"effort", "huge", `effort = "huge"`, `effort "huge" is not one of low, medium, high, xhigh, max`},
-		{"ttl", "1h", `ttl = "1h"`, "ttl is a kind's: set it in kinds/builder.toml"},
+		{"max", "3", `max = 3`, "max is a kind's: set it in kinds/builder.toml"},
 	}
 }
 

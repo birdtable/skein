@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // doctor reads, and changes nothing: the claude version and whether skein
@@ -111,13 +113,13 @@ func TestDoctorNamesAnUntrustedAgentFolder(t *testing.T) {
 func TestDoctorNamesAContractMismatchPerAgentWithItsFix(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	at := time.Now().Add(-time.Hour).UTC()
-	for _, e := range []spool.Event{
+	for _, e := range []event.Event{
 		{Agent: "hub", Data: map[string]any{"brief": "1", "binary": "2"}, TS: at.Add(-time.Minute)},
 		{Agent: "hub", Data: map[string]any{"brief": "1", "binary": "3"}, TS: at}, // the latest wins
 		{Agent: "builder", Data: map[string]any{"brief": "3", "binary": "2"}, TS: at},
 	} {
-		e.Project, e.Kind, e.Src = "acme", spool.ContractMismatch, "hook"
-		if err := spool.Append(envDirs(t), e); err != nil {
+		e.Project, e.Kind, e.Src = "acme", event.ContractMismatch, "hook"
+		if err := book.Append(envDirs(t), e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -429,5 +431,49 @@ func TestDoctorGivesNoVersionNoteOnARead2_1_312(t *testing.T) {
 		if r.Claude.Version != v || r.Claude.Tested != tested || warned == tested {
 			t.Errorf("%s: version %q tested %v, warned %v:\n%s", v, r.Claude.Version, r.Claude.Tested, warned, strings.Join(r.Warnings, "\n"))
 		}
+	}
+}
+
+// Doctor says each database's size and growth on its disk lines and warns
+// of one growing past [disk] store_growth, 1G a day unset; the report says
+// them in one line; and where the Engine can't be read both say the sizes
+// unread on the line, never 0, and doctor does not fail for it.
+//
+// What it costs when this fails: a database filling the disk is never
+// warned of, or a machine with no Engine up has a red doctor.
+func TestDoctorAndTheReportSayTheDatabasesGrowth(t *testing.T) { //nolint:paralleltest // serial: it sets the binary's wiring
+	was := EngineSizes
+	t.Cleanup(func() { EngineSizes = was })
+	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
+	now := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	day := spec.SizeDay(now)
+	var asked time.Time
+	EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+		return func(_ context.Context, since time.Time) ([]spec.DatabaseSize, error) {
+			asked = since
+			return []spec.DatabaseSize{
+				{Machine: "box", Database: "fleet-acme", Day: day.AddDate(0, 0, -1), MeasuredAt: day, Bytes: 1 << 30},
+				{Machine: "box", Database: "fleet-acme", Day: day, MeasuredAt: day, Bytes: 3 << 30},
+			}, nil
+		}
+	}
+	var r DoctorReport
+	lines := doctorSizes(d, &r)
+	if want := []string{"database fleet-acme: 3.0 GiB, +2.0 GiB a day over 1 day"}; !slices.Equal(lines, want) {
+		t.Errorf("doctor's lines %q, want %q", lines, want)
+	}
+	if want := []string{"database fleet-acme grows 2.0 GiB a day, past 1.0 GiB ([disk] store_growth)"}; !slices.Equal(r.Warnings, want) || len(r.Unread) != 0 {
+		t.Errorf("warnings %q, unread %q, want %q and none", r.Warnings, r.Unread, want)
+	}
+	if got, want := reportSizes(d, now), "databases: 3.0 GiB, +2.0 GiB a day, the most fleet-acme (+2.0 GiB)"; got != want || !asked.Equal(now.AddDate(0, 0, -7)) {
+		t.Errorf("report %q from %s, want %q from a week back", got, asked, want)
+	}
+	EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+		return func(context.Context, time.Time) ([]spec.DatabaseSize, error) { return nil, spec.ErrEngineDown }
+	}
+	r = DoctorReport{}
+	lines = doctorSizes(d, &r)
+	if len(lines) != 1 || lines[0] != sizesUnread(spec.ErrEngineDown) || reportSizes(d, now) != lines[0] || len(r.Unread)+len(r.Warnings) != 0 {
+		t.Errorf("Engine down: %q, %q, %+v", lines, reportSizes(d, now), r)
 	}
 }

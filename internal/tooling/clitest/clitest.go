@@ -139,7 +139,13 @@ func RunStdin(t *testing.T, dir string, env map[string]string, stdin string, arg
 // lies beside it is the case's alone, not every case's that runs Binary.
 func RunAt(t *testing.T, bin, dir string, env map[string]string, args ...string) Result {
 	t.Helper()
-	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: runEnvFor(t, filepath.Dir(bin), env), Timeout: timeoutFor(t)})
+	return RunAtStdin(t, bin, dir, env, "", args...)
+}
+
+// RunAtStdin is RunAt with stdin, as a runtime hands a hook its payload.
+func RunAtStdin(t *testing.T, bin, dir string, env map[string]string, stdin string, args ...string) Result {
+	t.Helper()
+	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: runEnvFor(t, filepath.Dir(bin), env), Stdin: strings.NewReader(stdin), Timeout: timeoutFor(t)})
 	if err != nil {
 		t.Fatalf("could not run %s: %v", bin, err)
 	}

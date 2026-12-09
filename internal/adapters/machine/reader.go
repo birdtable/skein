@@ -8,6 +8,8 @@ package machine
 import (
 	"runtime"
 
+	"github.com/birdtable/go-proc/load"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -19,6 +21,9 @@ type Info = spec.MachineInfo
 func Read(state string) Info {
 	i := Info{Cores: runtime.NumCPU()}
 	readMemory(&i)
+	if r, err := load.Read(); err == nil {
+		i.Load = &r.One
+	}
 	i.Disk = stateDisk(state)
 	readWSL(&i)
 	return i

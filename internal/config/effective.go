@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/machine"
@@ -67,6 +69,10 @@ type Effective struct {
 	// of the hash, so an agent that never set it keeps its config's hash;
 	// empty turns every known one off.
 	PluginsEnabled []string `json:"pluginsEnabled,omitzero"`
+	// SkillsEnabled is skills_enabled: the config home's skills the session
+	// lists, every other one written off. nil is unset and left out of the
+	// hash; empty turns every one off.
+	SkillsEnabled []string `json:"skillsEnabled,omitzero"`
 	// ClaudeAISkills is claude_ai_skills: false turns off the skills the
 	// account syncs for the session; nil is unset, the runtime's own, and
 	// left out of the hash, so an agent that never set it keeps its
@@ -92,9 +98,12 @@ type Effective struct {
 	// IdleNoticeAfter is how long a lead idles at its prompt before its own
 	// lead is told that its team stands down: "" or never tells no one.
 	IdleNoticeAfter string `json:"idleNoticeAfter,omitempty"`
-	// WakeWindow is how long a note to an idle agent waits for the next, "20s";
-	// "0" wakes per note, "" is the default.
-	WakeWindow    string `json:"wakeAfter,omitempty"`
+	// ContextWarn is the share of its context limit, in percent, at which
+	// it and its lead are told to write the queue state down, and
+	// ContextWindow how far back its context's rise is read: 0 and "" for
+	// the defaults (WarnShare, RiseWindow).
+	ContextWarn   int    `json:"contextWarn,omitempty"`
+	ContextWindow string `json:"contextWindow,omitempty"`
 	RemoteControl bool   `json:"remoteControl"` // --remote-control=
 	StartPrompt   string `json:"startPrompt,omitempty"`
 	// Chrome is Claude in Chrome: true --chrome, false --no-chrome, nil
@@ -116,6 +125,12 @@ type Effective struct {
 	// MessageMax is how many messages to one receiver in MessageWindow, 0
 	// for DefaultMessageMax (F6).
 	MessageMax int `json:"messageMax,omitempty"`
+	// MessageWindow is message_window, "10m", what MessageMax and
+	// MessageCeiling count over; "" for DefaultMessageWindow.
+	MessageWindow string `json:"messageWindow,omitempty"`
+	// MessageCeiling is how many messages to one receiver in the window
+	// before one is refused, 0 for DefaultMessageCeiling.
+	MessageCeiling int `json:"messageCeiling,omitempty"`
 
 	// Instructions are the Markdown files, general first: the brief
 	// carries them.
@@ -147,10 +162,9 @@ type Instruction struct {
 // Limits are the project's ceilings over this agent, the strictest level's
 // each.
 type Limits struct {
-	Cap      int    `json:"cap"`               // agents at once: the project's and the machine's, the lower
-	KindMax  int    `json:"kindMax,omitempty"` // agents of this kind at once
-	TTL      string `json:"ttl,omitempty"`     // a throwaway's hard stop
-	Worktree bool   `json:"worktree,omitempty"`
+	Cap      int  `json:"cap"`               // agents at once: the project's and the machine's, the lower
+	KindMax  int  `json:"kindMax,omitempty"` // agents of this kind at once
+	Worktree bool `json:"worktree,omitempty"`
 }
 
 // A Source is where one value was set.
@@ -258,7 +272,8 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Account, e.IdleTimeout, e.StartPrompt = str(keyAccount), str("idle_timeout"), str("start_prompt")
 	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
 	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
-	e.WakeWindow = str(keyWakeWindow)
+	e.MessageWindow, e.MessageCeiling = str(keyMessageWindow), num(keyMessageCeiling)
+	e.ContextWarn, e.ContextWindow = num(keyContextWarn), str(keyContextWindow)
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)
 	e.AccountResume, _ = got[keyAccountResume].(bool)
@@ -279,6 +294,9 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	if l, ok := got[keyPluginsEnabled].([]string); ok {
 		e.PluginsEnabled = l
 	}
+	if l, ok := got[keySkillsEnabled].([]string); ok {
+		e.SkillsEnabled = l
+	}
 	e.Start = str(keyStart)
 	if a, ok := t.Formation.Agent(agent); ok && t.rosterStart[agent] {
 		e.Start = a.Start
@@ -290,7 +308,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		e.Sources[keySummary] = []Source{{Level: Agent.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "agents."+agent)}}
 	}
 	e.Summary = summary
-	e.Limits = Limits{KindMax: num(keyMax), TTL: str(keyTTL)}
+	e.Limits = Limits{KindMax: num(keyMax)}
 	e.Limits.Worktree, _ = got[keyWorktree].(bool)
 	e.Limits.Cap = t.Formation.Cap
 	e.Sources["cap"] = []Source{{Level: Project.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "cap")}}
@@ -337,7 +355,7 @@ func (t *Tree) env(e *Effective, ls []layer) {
 }
 
 // hold applies the ceilings and the denies to what the scalars and grants
-// chose, and says so in Notes.
+// chose, and says so in Notes, with a project that tells no person.
 func (t *Tree) hold(e *Effective) {
 	if e.ContextMax > 0 && e.Context > e.ContextMax {
 		asked := e.Sources[keyContext][0]
@@ -346,6 +364,9 @@ func (t *Tree) hold(e *Effective) {
 			Thousands(e.Context), asked, Thousands(e.ContextMax), ceil, Thousands(e.ContextMax)))
 		e.Context = e.ContextMax
 		e.Sources[keyContext] = []Source{ceil, asked}
+	}
+	if t.Formation.Notify.TellsNoPerson() {
+		e.Notes = append(e.Notes, "notices to a person: none, by skein.toml")
 	}
 	if e.MCP != nil && len(e.MCPDeny) > 0 {
 		kept := []string{}
@@ -381,11 +402,8 @@ func (t *Tree) instructions(e *Effective) {
 		add(Project, ProjectMD, t.projectMD)
 	}
 	if k := t.kinds[e.Kind]; k != nil {
-		switch {
-		case k.md != "":
+		if k.md != "" {
 			add(Kind, k.md, filepath.Join(t.dir, k.md))
-		case k.card != "":
-			add(Kind, k.card, filepath.Join(t.dir, k.card))
 		}
 	}
 	if e.Agent == "" {
@@ -454,6 +472,19 @@ func (e Effective) digest() string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
+// WarnShare is the share of its context limit, in percent, at which the
+// agent and its lead are told: its own, else DefaultContextWarn.
+func (e Effective) WarnShare() int { return cmp.Or(e.ContextWarn, DefaultContextWarn) }
+
+// RiseWindow is how far back its context's rise is read: its own, else
+// DefaultContextWindow.
+func (e Effective) RiseWindow() time.Duration {
+	if d, err := time.ParseDuration(e.ContextWindow); err == nil && d > 0 {
+		return d
+	}
+	return DefaultContextWindow
+}
+
 // Strict is whether the agent's MCP set is the only one it gets: an mcp
 // list, and mcp_strict not false.
 func (e Effective) Strict() bool { return e.MCP != nil && (e.MCPStrict == nil || *e.MCPStrict) }
@@ -473,6 +504,26 @@ func (e Effective) MessageLimit() int {
 		return e.MessageMax
 	}
 	return DefaultMessageMax
+}
+
+// MessageSpan is MessageWindow, or DefaultMessageWindow when unset or not a
+// time (check refuses that).
+func (e Effective) MessageSpan() time.Duration {
+	if d, err := time.ParseDuration(e.MessageWindow); err == nil && d > 0 {
+		return d
+	}
+	return DefaultMessageWindow
+}
+
+// MessageStop is MessageCeiling, or DefaultMessageCeiling when unset, and
+// never below MessageLimit: the digest holds what is past the limit, up to
+// the ceiling.
+func (e Effective) MessageStop() int {
+	c := e.MessageCeiling
+	if c <= 0 {
+		c = DefaultMessageCeiling
+	}
+	return max(c, e.MessageLimit())
 }
 
 // Thousands is n with commas, as a person reads a token count.
@@ -506,11 +557,11 @@ func (t *Tree) Declared() []string {
 }
 
 // HasKindFile is whether the project declares kind itself, in a
-// kinds/<kind>.toml or an [[kind]] block, rather than leaving it to a
+// kinds/<kind>.toml, rather than leaving it to a
 // starter or to nothing.
 func (t *Tree) HasKindFile(kind string) bool {
 	k := t.kinds[kind]
-	return k != nil && !k.builtin && (k.legacy || k.layer != nil)
+	return k != nil && !k.builtin && k.layer != nil
 }
 
 // AccountDialogOr is e's account_dialog, DefaultAccountDialog where no level

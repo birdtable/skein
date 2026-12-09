@@ -508,11 +508,7 @@
     background: var(--sunk);
     border-radius: 10px;
     padding: var(--s2) var(--s3);
-    cursor: pointer;
     min-height: 48px;
-}
-.item:hover {
-    border-color: var(--action);
 }
 .item.attn {
     background: var(--attn-soft);

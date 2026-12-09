@@ -218,7 +218,7 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer settle(t, c, root, &out)
+	defer settle(t, c, root, &out, filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "engine.log"))
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
 		// the session whole, its entry in the config home's list, so the
 		// Engine's end cuts no fake tmux off mid-write in the test's folders
@@ -234,13 +234,16 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 // naming root, this test's folders, runs on after it, but the fake
 // sessions' holds, which end with their folders: the Engine ends each
 // fleet's worker before it ends itself, and an orphaned one writes in the
-// folders as the test removes them. said is what the Engine said.
-func settle(t *testing.T, c *exec.Cmd, root string, said *strings.Builder) {
+// folders as the test removes them. said is what the Engine said on its
+// streams and log its day log, which holds them where the unit's
+// environment hands them over, as launchd's does.
+func settle(t *testing.T, c *exec.Cmd, root string, said *strings.Builder, log string) {
 	t.Helper()
 	_ = c.Process.Signal(os.Interrupt)
 	_ = c.Wait()
-	if !strings.Contains(said.String(), "worker is ended") {
-		t.Errorf("the Engine ended without ending its fleet's worker:\n%s", said)
+	logged, _ := os.ReadFile(log)
+	if all := said.String() + string(logged); !strings.Contains(all, "worker is ended") {
+		t.Errorf("the Engine ended without ending its fleet's worker:\n%s", all)
 	}
 	deadline := time.After(30 * time.Second)
 	for {
@@ -284,7 +287,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
-	home := "the watch runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
+	home := "the fleet's worker runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), home) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR set: exit %d, no %q:\n%s", r.Code, home, r.Out())
 	}
@@ -296,7 +299,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	}
 
 	env["CLAUDE_CONFIG_DIR"] = ""
-	const def = "the watch runs with the default config home"
+	const def = "the fleet's worker runs with the default config home"
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), def) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR unset: exit %d, no %q:\n%s", r.Code, def, r.Out())
 	}

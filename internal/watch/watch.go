@@ -3,13 +3,14 @@
 // person, whether for input or for a permission, and stalled, an
 // instruction followed by no tool step while not waiting. It reads the
 // runtime's own state (`claude agents --json`'s status and waitingFor)
-// and the spool's events, acts on nothing, types nothing, and is
+// and the hook events, acts on nothing, types nothing, and is
 // called by the reconcile's round, never by the hook.
 package watch
 
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,6 +46,10 @@ const (
 	// DiskWait is an agent whose skein job waits below the machine's disk
 	// floor: its lead is told once while it lasts.
 	DiskWait = "has a job waiting below the disk floor"
+	// ContextNear is an agent whose context stands past its context_warn
+	// share: it and its lead are told once each climb, so it writes its
+	// queue state down before compaction rather than after.
+	ContextNear = "near its context limit"
 	// RestartBound is an agent the restart bound holds: it went down by
 	// itself after each of its last starts, and no round starts it again
 	// until skein start does. Its lead is told once a hold.
@@ -62,10 +67,16 @@ type Thresholds struct {
 	// HeldAfter is how long a note may wait in an inbox before its sender
 	// and the agent's lead are told. 0 tells nothing.
 	HeldAfter time.Duration
+	// RetryGap is how long after a failed turn before skein continues it,
+	// and Retries how many failed turns in a row it continues before the
+	// lead is told instead (machine.toml's [notify]).
+	RetryGap time.Duration
+	Retries  int
 }
 
-// Defaults are 15 and 10 minutes, and 5 for a held note.
-var Defaults = Thresholds{StallAfter: 15 * time.Minute, WaitAfter: 10 * time.Minute, HeldAfter: 5 * time.Minute}
+// Defaults are 15 and 10 minutes, 5 for a held note, and a failed turn
+// continued after 2 minutes, 3 times in a row.
+var Defaults = Thresholds{StallAfter: 15 * time.Minute, WaitAfter: 10 * time.Minute, HeldAfter: 5 * time.Minute, RetryGap: 2 * time.Minute, Retries: 3} //nolint:gochecknoglobals // a value read, never written: the thresholds machine.toml leaves unset
 
 // An Agent is one roster agent as status reads it now.
 type Agent struct {
@@ -95,6 +106,15 @@ type Agent struct {
 	JobsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
+	// ContextPast is when its context's climb passed its warning's share,
+	// zero while under it; ContextWords is its context as status says it,
+	// and WarnShare that share in percent.
+	ContextPast  time.Time
+	ContextWords string
+	WarnShare    int
+	// IdleSince is when an idle session went idle, from its record: zero
+	// where it is not idle or that was not read.
+	IdleSince time.Time
 }
 
 // A Finding is one agent needing someone, from Since.
@@ -115,6 +135,11 @@ type Finding struct {
 	// Run is the CI run a CI run's finding is about, owner/name/<id>: one
 	// episode a run, whenever two end.
 	Run string `json:"run,omitempty"`
+	// Item and ItemBudget are the work item an item budget's finding is
+	// about and the budget it came to warn_at of: one episode an item and
+	// budget, told once.
+	Item       string `json:"item,omitempty"`
+	ItemBudget int64  `json:"-"`
 	// Spell, when set, dates the episode in Since's place: a lead's idle is
 	// told once for its team's wait, not once for each of its own idles.
 	Spell time.Time `json:"-"`
@@ -132,6 +157,9 @@ func (f Finding) Key() string {
 	key := f.Agent + "|" + f.Kind + "|" + at.UTC().Format(time.RFC3339)
 	if f.Run != "" {
 		key += "|" + f.Run
+	}
+	if f.Item != "" {
+		key += "|" + f.Item + "|" + strconv.FormatInt(f.ItemBudget, 10)
 	}
 	return key
 }
@@ -174,7 +202,22 @@ func Minutes(d time.Duration) string {
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
-	return append(append(heldFinding(a, now, th), diskFinding(a)...), assessState(a, events, now, th)...)
+	return append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), assessState(a, events, now, th)...)
+}
+
+// contextFinding is the finding for an agent whose context stands past its
+// warning's share: it is told, and its lead, one note each for the climb,
+// which Since dates; a compaction ends the climb, and the next is told again.
+func contextFinding(a Agent) []Finding {
+	if a.ContextPast.IsZero() {
+		return nil
+	}
+	lead := a.Parent
+	if lead == formation.Operator {
+		lead = ""
+	}
+	return []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Lead: lead, Senders: []string{a.Name},
+		Detail: fmt.Sprintf("%s, past its %d%% warning: write the queue state to the run log now, before compaction", a.ContextWords, a.WarnShare)}}
 }
 
 // heldFinding is the finding for notes waiting in a's inbox past
@@ -258,7 +301,10 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 	}
 	if len(mine) == 0 {
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
-			Detail: "alive, and no hook event in the spool: the session may sit at a trust dialog or run without skein's plugin"}}
+			Detail: "alive, and no hook event recorded: the session may sit at a trust dialog or run without skein's plugin"}}
+	}
+	if Limited(a) {
+		return nil // at the account's limit until its reset, which its note says
 	}
 	if f, ok := stalled(a, mine, now, th); ok && !waitingIdle(a) {
 		f.Lead = lead
@@ -267,7 +313,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		f.Lead = lead
 		out = append(out, f)
 	}
-	return out
+	return append(out, turnFindings(a, mine, now, th, lead)...)
 }
 
 // eventsOf is a's own of events: its session's where both name one, and
@@ -309,8 +355,9 @@ func stalled(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Findi
 	for _, e := range ev[at+1:] {
 		switch e.Kind {
 		// A turn that ended answered it, in text alone or by handing off
-		// to background tasks.
-		case spec.SpoolToolBefore, spec.SpoolToolAfter, spec.SpoolToolFailed, spec.SpoolMessageSent, spec.SpoolSubagentStart, spec.SpoolTurnEnd:
+		// to background tasks; one the API failed is a failed turn's
+		// finding (turnFindings), not a stall.
+		case spec.SpoolToolBefore, spec.SpoolToolAfter, spec.SpoolToolFailed, spec.SpoolMessageSent, spec.SpoolSubagentStart, spec.SpoolTurnEnd, spec.SpoolTurnError:
 			return Finding{}, false
 		case spec.SpoolAttention:
 			if e.Str("why") != "idle" {

@@ -82,6 +82,7 @@ func posted(t *testing.T, r clitest.Result) string {
 //   - --body-file with a path, and with - for stdin, keeps the body beside the inbox and sends
 //     a pointer note to it;
 //   - --ticket records the ticket on the note;
+//   - --decides keeps the note as the decision of the question it answers, with --opinion's agent;
 //   - --held lists the sender's held notes: an agent's own alone, and every sender's for the
 //     operator, a person, who may withdraw any;
 //   - --withdraw takes one back by its id;
@@ -101,6 +102,7 @@ func TestSendsFlagsAreRows(t *testing.T) {
 		{"--body-file keeps the body and sends a pointer", false, sendBodyFile},
 		{"--body-file - reads the body from stdin", false, sendBodyStdin},
 		{"--ticket records the ticket", false, sendTicket},
+		{"--decides and --opinion record the decision", false, sendDecides},
 		{"--held lists the sender's held notes", false, sendHeld},
 		{"--withdraw takes one back by id", false, sendWithdraw},
 		{"a newer note on the ticket replaces the held one", false, sendReplaces},
@@ -180,6 +182,19 @@ func sendTicket(t *testing.T, _ string, env map[string]string, run func(args ...
 	id := posted(t, r)
 	if !strings.Contains(inboxOf(t, env), `"id":"`+id+`","at":`) || !regexp.MustCompile(`"id":"`+id+`"[^\n]*"ticket":"me/tidy#41"`).MatchString(inboxOf(t, env)) {
 		t.Errorf("the note %s does not record me/tidy#41:\n%s", id, inboxOf(t, env))
+	}
+}
+
+func sendDecides(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
+	t.Helper()
+	r := run("send", "builder", "take the second", "--decides", "builder|ask|2026-12-08T03:00:00Z", "--opinion", "lead", "--apply")
+	if r.Code != 0 {
+		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
+	}
+	posted(t, r)
+	led := enginetest.Ledger(t, env, "tidy")
+	if !strings.Contains(led, `"reason":"answered builder|ask|2026-12-08T03:00:00Z"`) {
+		t.Errorf("the ledger keeps no decision for the question the note answers:\n%s", led)
 	}
 }
 

@@ -44,6 +44,7 @@ func init() {
 				Check: "kind IN ('read', 'write', 'run', 'search', 'web', 'spawn', 'message', 'mcp', 'other')"},
 		},
 	})
+	// tool_kinds' seed is ToolKinds, below, which a fleet's database holds from its making.
 	Register(Table{
 		Name: "session_totals", Kind: Auxiliary, PrimaryKey: []string{"session_id", "model"},
 		Note: "Claude's own total for a session and model, the reconciliation target; the newest line wins",
@@ -178,4 +179,25 @@ func init() {
 			{Name: "at_offset", Type: Integer},
 		},
 	})
+}
+
+// A ToolKind is one of tool_kinds' rows: a tool by its name and its kind.
+type ToolKind struct {
+	Tool, Kind string
+}
+
+// ToolKinds is tool_kinds' seed: Claude Code's own tools, each by the kind
+// kind_tokens_v counts its tokens under. A tool it leaves out, an MCP
+// server's among them, reads as unclassed with its name.
+func ToolKinds() []ToolKind {
+	const read, search, write, run, web, spawn = "read", "search", "write", "run", "web", "spawn"
+	return []ToolKind{
+		{"Read", read}, {"NotebookRead", read},
+		{"Grep", search}, {"Glob", search}, {"ToolSearch", search},
+		{"Edit", write}, {"Write", write}, {"NotebookEdit", write},
+		{"Bash", run}, {"Monitor", run}, {"TaskStop", run},
+		{"WebFetch", web}, {"WebSearch", web},
+		{"Agent", spawn}, {"Task", spawn}, {"Workflow", spawn},
+		{"SendMessage", "message"},
+	}
 }

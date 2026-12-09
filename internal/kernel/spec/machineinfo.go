@@ -18,6 +18,9 @@ type MachineInfo struct {
 	Available *int64
 	// Pressure is normal, elevated or high, "" when not read.
 	Pressure string
+	// Load is the one-minute load average, through go-proc, nil when not
+	// read.
+	Load *float64
 	// Boot is when the machine last booted, nil when not read (R5): a
 	// session whose last event is before it did not end by itself.
 	Boot *time.Time

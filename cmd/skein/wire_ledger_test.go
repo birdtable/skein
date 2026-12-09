@@ -2,11 +2,17 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/domain/words"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -55,4 +61,114 @@ func TestTheBinaryKeepsNoLedgerFile(t *testing.T) {
 	if now, err := os.ReadFile(old); err != nil || string(now) != string(was) {
 		t.Errorf("runs.jsonl now holds %q (%v), want it left as it was", now, err)
 	}
+}
+
+// A start and a hook, with the binary's wiring and no skein-engine up,
+// read and write none of the files an older skein kept: the hook watches
+// the agent's wake file, a change to the old inbox wakes no one with its
+// note, and the start's ledger line, run record, held notes and the note
+// it tells a parent are the Engine's, each refused while it is down. Every
+// old file is as it was, and no file of those names is made anywhere in
+// the state folder.
+//
+// What it costs when this fails: a note from before the move is delivered
+// again, or a line lands in a file nothing reads, and is lost.
+func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
+	// oldFiles are the files an older skein kept in its state folder, by where
+	// it kept them, each with a line it would have read: the ledger, the chain
+	// heads' log, an agent's inbox holding a note, and the run log.
+	oldFiles := map[string]string{
+		"runs.jsonl":                              `{"schema":1,"project":"acme","agent":"builder-2","action":"sent","at":"2026-01-02T03:04:05Z"}`,
+		"anchors/heads.jsonl":                     `{"seq":1,"root":"00"}`,
+		"acme/agents/builder-2/inbox.jsonl":       `{"id":"send-0","at":"2026-01-02T03:04:05Z","from":"hub","text":"a note from before"}`,
+		"cli-runs.jsonl":                          `{"run":"r-0","argv":["skein","start"],"code":0}`,
+		"acme/agents/builder-2/inbox.jsonl.taken": "0",
+	}
+	state := isolate.TempDir(t)
+	d := paths.Dirs{State: state}
+	for rel, line := range oldFiles {
+		p := filepath.Join(state, rel)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o700), os.WriteFile(p, []byte(line+"\n"), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// the hook, as Claude runs it for builder-2's session
+	t.Setenv("XDG_STATE_HOME", filepath.Dir(state))
+	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_AGENT", "builder-2")
+	t.Setenv("CLAUDE_PID", "")
+	hook := func(event, payload string) (int, string) {
+		t.Helper()
+		io := isolate.TempDir(t)
+		in, out := filepath.Join(io, "in"), filepath.Join(io, "out")
+		if err := os.WriteFile(in, []byte(payload), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		fin, err := os.Open(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fout, err := os.Create(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stdin, stdout, stderr := os.Stdin, os.Stdout, os.Stderr //nolint:forbidigo // as below
+		os.Stdin, os.Stdout, os.Stderr = fin, fout, fout        //nolint:forbidigo // the hook reads and answers on the process's own streams, as Claude hands them
+		code := cmd.Hook("claude", event, "")
+		os.Stdin, os.Stdout, os.Stderr = stdin, stdout, stderr //nolint:forbidigo // put back
+		_, _ = fin.Close(), fout.Close()
+		b, _ := os.ReadFile(out)
+		return code, string(b)
+	}
+	old := filepath.Join(state, "acme", "agents", "builder-2", "inbox.jsonl")
+	if _, said := hook("SessionStart", `{"session_id":"s1","source":"startup"}`); strings.Contains(said, "inbox.jsonl") || !strings.Contains(said, filepath.Join("builder-2", "wake")) {
+		t.Errorf("the session start watches otherwise than the wake file:\n%s", said)
+	}
+	if code, said := hook("FileChanged", `{"session_id":"s1","hook_event_name":"FileChanged","file_path":"`+old+`","event":"change"}`); code == 2 || strings.Contains(said, "a note from before") {
+		t.Errorf("a change to the old inbox woke the session: exit %d:\n%s", code, said)
+	}
+
+	// the start: its ledger line, its run record, the notes it carries, and
+	// the note it tells its parent
+	if err := ledger.Append(d, ledger.Line{Project: "acme", Agent: "builder-2", Action: ledger.Started, Reason: "declared and not running"}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("the start's ledger line: %v, want ErrEngineDown", err)
+	}
+	if got, _, err := ledger.Read(d, "acme"); err == nil || len(got) != 0 {
+		t.Errorf("the ledger read %d lines, %v, want none and an error", len(got), err)
+	}
+	if rec, err := spec.WiredRunRecords(state); err != nil {
+		t.Errorf("the run records: %v", err)
+	} else if r, err := rec.Begin([]string{"skein", "start", "builder-2", "--apply"}); err == nil {
+		r.Set("agent", "builder-2")
+		_ = r.Finish(0, "started", "builder-2")
+	}
+	if notes, _, err := inbox.HeldPast(d, "acme", "builder-2", 0); err == nil || len(notes) != 0 {
+		t.Errorf("the start's held notes: %+v, %v, want none and an error", notes, err)
+	}
+	if n, err := lifecycle.Held(d, "acme", "builder-2"); err == nil || n != 0 {
+		t.Errorf("the notes held for the start: %d, %v, want an error", n, err)
+	}
+	if in, err := spec.WiredInbox(); err != nil {
+		t.Errorf("the inbox: %v", err)
+	} else if err := in.Post(state, "acme", "hub", spec.InboxNote{At: time.Now(), From: "builder-2", Text: "builder-2 started"}); err == nil {
+		t.Error("the note to the parent was held with no skein-engine up")
+	}
+
+	for rel, line := range oldFiles {
+		if b, err := os.ReadFile(filepath.Join(state, rel)); err != nil || string(b) != line+"\n" {
+			t.Errorf("%s now holds %q (%v), want it as it was", rel, b, err)
+		}
+	}
+	names := map[string]bool{}
+	for rel := range oldFiles {
+		names[filepath.Base(rel)] = true
+	}
+	_ = filepath.WalkDir(state, func(p string, e fs.DirEntry, err error) error {
+		rel, _ := filepath.Rel(state, p)
+		if err == nil && !e.IsDir() && names[e.Name()] && oldFiles[filepath.ToSlash(rel)] == "" {
+			t.Errorf("%s was made", rel)
+		}
+		return nil
+	})
 }

@@ -1,0 +1,11 @@
+spec.EngineContextRows
+contract int
+contexts []spec.ContextReading
+contexts[].agent string
+contexts[].context *int
+contexts[].unread string omitempty
+contexts[].rise *spec.ContextRise omitempty
+contexts[].rise.perMinute int
+contexts[].rise.read bool
+contexts[].rise.pastWarnSince time.Time omitzero
+contexts[].rise.warnShare int

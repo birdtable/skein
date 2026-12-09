@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -66,8 +66,8 @@ func TestWrapGit(t *testing.T) {
 		{"failed", context.DeadlineExceeded, spec.OutcomeFailed, ReasonTimeout},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			inner := stubGit{err: tc.err}
 			if want, have := callGit(inner), callGit(WrapGit(inner, r)); !reflect.DeepEqual(want, have) {
 				t.Fatalf("wrapped results differ:\nwant %v\nhave %v", want, have)

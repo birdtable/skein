@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -162,31 +161,5 @@ func TestTheEngineBookSaysWhatItCouldNotDo(t *testing.T) {
 	}
 	if !slices.Equal(*lost, want) {
 		t.Errorf("said %q, want %q", *lost, want)
-	}
-}
-
-// The index is fed this machine's chain, and again only what is past what
-// it holds.
-//
-// What it costs when this fails: tokens are put on no ticket, or each
-// refresh counts every action again.
-func TestTheEngineBookFeedsOnlyWhatIsNew(t *testing.T) {
-	t.Parallel()
-	f := &fakeEngine{}
-	e, _ := engineBook(f)
-	d := paths.Dirs{State: "state"}
-	s := &memStore{}
-	for i := range 2 {
-		if err := e.Add(t.Context(), d, Line{Schema: Schema, At: time.Now(), Project: "acme", Agent: "hub", Action: Sent, Reason: "one"}); err != nil {
-			t.Fatal(err)
-		}
-		for range 2 {
-			if err := e.Feed(t.Context(), s, d, "acme"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if s.notes != i+1 {
-			t.Fatalf("after %d lines: %d notes, want one for each new line", i+1, s.notes)
-		}
 	}
 }

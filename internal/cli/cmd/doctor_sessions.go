@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -90,9 +90,9 @@ func readContract(d paths.Dirs, file string, now time.Time, unread []string) ([]
 	for _, u := range rd.Unread {
 		unread = append(unread, u)
 	}
-	latest := map[string]spool.Event{}
+	latest := map[string]event.Event{}
 	for _, e := range rd.Events { // oldest first, so the last wins
-		if e.Kind == spool.ContractMismatch {
+		if e.Kind == event.ContractMismatch {
 			latest[e.Agent] = e
 		}
 	}

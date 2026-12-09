@@ -10,6 +10,8 @@ web-builder  kind builder  config 25f0006d25a4
   mcp_deny         notes                              machine.toml:14
   account          auto → default (account unread)    skein's default
   idle_timeout     30m                                kinds/builder.toml:4
+  context_warn     80
+  context_window   30m
   remote_control   true                               skein's default
   cap              8                                  machine.toml:2
   runtime          claude                             skein's default
@@ -19,4 +21,4 @@ web-builder  kind builder  config 25f0006d25a4
                    kinds/builder.md                   kind
                    agents/web-builder.md              agent
 
-  unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
+  unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, start_prompt, chrome, cross_session_inbound, message_max, message_window, message_ceiling

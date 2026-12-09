@@ -184,6 +184,7 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		"[memory]\nagents_per_core = -1\n":          "memory.agents_per_core -1 is below 0",
 		"[disk]\navailable = \"lots\"\n":            `disk.available: "lots" is not a size`,
 		"[disk]\nscratch_days = 0\n":                "disk.scratch_days is 0, and scratch is kept at least 1 day",
+		"[disk]\nstore_growth = \"lots\"\n":         `disk.store_growth: "lots" is not a size`,
 		"[disk]\nprune_every = \"daily\"\n":         `disk.prune_every "daily" is not a time like 24h`,
 		"[disk]\nprune_floor_every = \"0s\"\n":      `disk.prune_floor_every "0s" is not a time like 24h`,
 		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
@@ -267,7 +268,19 @@ func TestNotifyIsChecked(t *testing.T) {
 	if _, err := ParseConfig("machine.toml", []byte("[notify]\nheld_after = \"soon\"\n")); err == nil {
 		t.Error("held_after that is no time")
 	}
+	if c.Notify.QuietDuration() != 30*time.Minute {
+		t.Error("quiet_after defaults to 30m")
+	}
+	if q, err := ParseConfig("machine.toml", []byte("[notify]\nquiet_after = \"45m\"\n")); err != nil || q.Notify.QuietDuration() != 45*time.Minute {
+		t.Errorf("quiet_after: %v", err)
+	}
+	if _, err := ParseConfig("machine.toml", []byte("[notify]\nquiet_after = \"soon\"\n")); err == nil {
+		t.Error("quiet_after that is no time")
+	}
 	var none *Notify
+	if none.QuietDuration() != 30*time.Minute {
+		t.Error("quiet_after's default with no [notify]")
+	}
 	if s, w := none.Durations(); s.Minutes() != 15 || w.Minutes() != 10 {
 		t.Error("the defaults")
 	}
@@ -280,6 +293,26 @@ func TestNotifyIsChecked(t *testing.T) {
 	} {
 		if _, err := ParseConfig("machine.toml", []byte("[notify]\n"+bad+"\n")); err == nil {
 			t.Errorf("%s was taken", bad)
+		}
+	}
+}
+
+// A failed turn is continued after turn_retry_gap, turn_retries times in a
+// row, 2m and 3 when unset; 0 continues none, and a time that is no time or
+// a count below 0 is refused by name.
+func TestTurnRetriesAreChecked(t *testing.T) {
+	t.Parallel()
+	var none *Notify
+	if g, n := none.RetryGapDuration(), none.RetryCount(); g != 2*time.Minute || n != 3 {
+		t.Errorf("the defaults: %v %d", g, n)
+	}
+	c, err := ParseConfig("machine.toml", []byte("[notify]\nturn_retry_gap = \"30s\"\nturn_retries = 0\n"))
+	if g, n := c.Notify.RetryGapDuration(), c.Notify.RetryCount(); err != nil || g != 30*time.Second || n != 0 {
+		t.Errorf("30s and 0: %v %d %v", g, n, err)
+	}
+	for bad, says := range map[string]string{"turn_retry_gap = \"soon\"": "notify.turn_retry_gap", "turn_retries = -1": "notify.turn_retries"} {
+		if _, err := ParseConfig("machine.toml", []byte("[notify]\n"+bad+"\n")); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want it refused naming %s", bad, err, says)
 		}
 	}
 }
@@ -382,13 +415,13 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		// the OS reader's names, forwarded to internal/adapters/machine (#868)
 		"Info": "reader.go", "Read": "reader.go", "PressureLevel": "reader.go",
 		// the trusted read of a config file, forwarded likewise (#3548)
-		"Untrusted": "reader.go", "ReadTrusted": "reader.go", "TooBig": "reader.go",
+		"Untrusted": "reader.go", "ReadTrusted": "reader.go", "TooBig": "reader.go", "ConfigFiles": "reader.go",
 	}
 	for _, n := range []string{
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
-		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes",
-		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations",
+		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth",
+		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
@@ -518,6 +551,21 @@ func TestScratchIsKeptSevenDaysUnlessSet(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[disk]\nscratch_days = 3\n"))
 	if err != nil || c.ScratchAfter() != 3*24*time.Hour {
 		t.Errorf("3 days: %v %v", c.ScratchAfter(), err)
+	}
+}
+
+// [disk] store_growth is the growth a day past which doctor warns of a
+// database: 1G unset, what it says where set, and 0 off (#747).
+func TestStoreGrowthIsAGigabyteADayUnlessSet(t *testing.T) {
+	t.Parallel()
+	if got := (Config{}).StoreGrowth(); got != 1<<30 {
+		t.Errorf("unset: %d", got)
+	}
+	for text, want := range map[string]int64{"256M": 256 << 20, "0": 0} {
+		c, err := ParseConfig("machine.toml", []byte("[disk]\nstore_growth = \""+text+"\"\n"))
+		if err != nil || c.StoreGrowth() != want {
+			t.Errorf("%s: %d %v, want %d", text, c.StoreGrowth(), err, want)
+		}
 	}
 }
 

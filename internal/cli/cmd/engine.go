@@ -37,15 +37,15 @@ func fleets(d paths.Dirs) (spec.FleetList, error) {
 	return Engine.List(d.State), nil
 }
 
-// configHomeLine says which runtime config home a watch with env runs
-// with. The Engine outlives the shell that handed the fleet over, so a
+// configHomeLine says which runtime config home the fleet's worker, handed
+// env, runs with. The Engine outlives the shell that handed the fleet over, so a
 // shell on another config home is said where the fleet is handed, never
 // passed on unseen (#206).
 func configHomeLine(env map[string]string) string {
 	if v := env[spec.ConfigDirVar]; v != "" {
-		return "the watch runs with " + spec.ConfigDirVar + "=" + v
+		return "the fleet's worker runs with " + spec.ConfigDirVar + "=" + v
 	}
-	return "the watch runs with the default config home"
+	return "the fleet's worker runs with the default config home"
 }
 
 // ensureEngine installs the Engine's unit where the host holds none or it
@@ -115,31 +115,6 @@ func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet) int {
 	}
 	if _, err := list.Hand(ctx, f); err != nil {
 		return ui.Die("could not hand %s to the Engine: %v", f.Name, err)
-	}
-	return 0
-}
-
-// dropOldUnit removes project's own watch unit from before the Engine,
-// where the host holds it or its file is there, so one project never has
-// two watches. 0 when none is left.
-func dropOldUnit(ctx context.Context, project string) int {
-	label := oldLabel(project)
-	found, err := engine.Find(ctx, launchd(), nil, project)
-	if err == nil {
-		err = found.OldErr
-	}
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
-	}
-	if !found.Old.Installed && !found.OldThere {
-		return 0
-	}
-	con.Change("remove %s  %s's own unit from before the Engine, which runs its watch now", label, project)
-	if con.DryRun() {
-		return 0
-	}
-	if err := launchd().Remove(ctx, label); err != nil {
-		return ui.Die("could not remove %s: %v", label, err)
 	}
 	return 0
 }

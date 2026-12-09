@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/hookrunner"
 )
@@ -69,8 +69,8 @@ func TestTeamHooksDenyOrRecordUnread(t *testing.T) {
 	if want := []string{"lint-scope", "ticket-scope"}; !reflect.DeepEqual(ran, want) {
 		t.Errorf("hooks run %v, want %v", ran, want)
 	}
-	if len(lines) != 2 || lines[0].kind != spool.GuardUnread || lines[0].data[KeyHook] != "lint-scope" ||
-		lines[1].kind != spool.GuardDecision || lines[1].data[KeyDecision] != Deny || lines[1].data[KeyHook] != "ticket-scope" {
+	if len(lines) != 2 || lines[0].kind != event.GuardUnread || lines[0].data[KeyHook] != "lint-scope" ||
+		lines[1].kind != event.GuardDecision || lines[1].data[KeyDecision] != Deny || lines[1].data[KeyHook] != "ticket-scope" {
 		t.Errorf("lines %+v, want lint-scope unread then ticket-scope denied", lines)
 	}
 	f2 := &hookrunner.Fake{Script: map[string]hookrunner.Result{"after": {Exit: 0}}}

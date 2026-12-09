@@ -4,22 +4,35 @@ package engine
 
 import (
 	"fmt"
+	"path/filepath"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// CrashFile is the file beside a fleet's watch.log that holds its worker's
+// own stdout and stderr (#3527).
+const CrashFile = "watch.crash.log"
+
+// LogsSay is Doctor's Why for project: the Engine's log and the fleet's
+// crash log, each at its own path under skein's state folder, or by name
+// when that folder is not known.
+func LogsSay(state, project string) string {
+	if state == "" {
+		return "the Engine's log and the fleet's " + CrashFile + " say why"
+	}
+	return filepath.Join(state, names.Engine, spec.EngineLogFile) + " and " + filepath.Join(state, project, CrashFile) + " say why"
+}
 
 // Doctor is what doctor's word on one project's watch reads, handed in.
 type Doctor struct {
 	Found
-	// OldLabel is the project's own unit from before the Engine, Engine the
-	// Engine's, EngineJob as the host holds it and EngineErr the host's when
-	// it could not say.
-	OldLabel  string
+	// Engine is the Engine's unit, EngineJob as the host holds it and
+	// EngineErr the host's when it could not say.
 	Engine    string
 	EngineJob spec.ServiceJob
 	EngineErr error
-	// ListErr is the list's or the host folder's, when Find could not read
-	// them.
+	// ListErr is the list's, when Find could not read it.
 	ListErr error
 	// Project, the line that hands it over (Up), where its logs say why
 	// (Why), and the login service's own limit (Login).
@@ -32,8 +45,7 @@ type Doctor struct {
 	Setup string
 }
 
-// Warnings are doctor's lines for d: the project's own unit from before the
-// Engine, the Engine's unit that runs skein itself, as engine run did, the
+// Warnings are doctor's lines for d: the Engine's unit that runs skein itself, as engine run did, the
 // fleet not handed over, the Engine not installed, failed or
 // not running, or running another program than the installed skein's
 // Engine; and with
@@ -41,9 +53,6 @@ type Doctor struct {
 // limit.
 func (d Doctor) Warnings() []string {
 	var out []string
-	if d.Old.Installed {
-		out = append(out, fmt.Sprintf("%s is %s's own unit from before the Engine: %s hands the fleet to the Engine and removes it", d.OldLabel, d.Project, d.Up))
-	}
 	if d.Program != "" && d.Program == d.Skein {
 		return append(out, fmt.Sprintf("%s runs %s, the installed skein, as engine run did, which skein no longer has: it ends at every start, so no fleet's watch runs; %s moves it to %s",
 			d.Engine, d.Program, d.Setup, d.Installed))

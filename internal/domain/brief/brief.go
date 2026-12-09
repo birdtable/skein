@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -74,8 +75,13 @@ type Input struct {
 	NowErr   string
 
 	Inbound    string // accept, hold, refuse or ""
+	NoPerson   bool   // skein.toml's [notify] operator = "none": no notice reaches a person
 	MessageMax int
-	Lead       string // whom a question goes to: the parent, or the operator
+	// MessageWindow is what MessageMax and MessageCeiling count over, and
+	// MessageCeiling the count past which a message is refused.
+	MessageWindow  time.Duration
+	MessageCeiling int
+	Lead           string // whom a question goes to: the parent, or the operator
 
 	Instructions []Instruction
 }
@@ -175,8 +181,12 @@ func render(in Input, limit int) (string, []Dropped) {
 	hookLines(in.Hooks, lead, line)
 	line("pickup", Pickup)
 	msg := "batch them: one message per checkpoint, and no reply that only acknowledges."
-	if in.MessageMax > 0 {
-		msg += fmt.Sprintf(" The %s to one agent in 10 minutes is refused.", ordinal(in.MessageMax+1))
+	if in.MessageMax > 0 && in.MessageWindow > 0 {
+		msg += fmt.Sprintf(" Past %d to one agent in %s, the rest wait in its inbox", in.MessageMax, span(in.MessageWindow))
+		if in.MessageCeiling > in.MessageMax {
+			msg += fmt.Sprintf("; the %s is refused", ordinal(in.MessageCeiling+1))
+		}
+		msg += "."
 	}
 	if in.Lead != "" {
 		msg += " Questions and findings go to " + in.Lead + "."
@@ -188,6 +198,9 @@ func render(in Input, limit int) (string, []Dropped) {
 		line("", "Your inbound messages are held: each shows as a notice and none starts a turn. Read them at your next checkpoint.")
 	case "refuse":
 		line("", "Messages from other sessions are refused: none reaches you.")
+	}
+	if in.NoPerson {
+		line("notices", "to a person: none, by skein.toml")
 	}
 	fixed := b.String()
 	if in.RoleCard.Path != "" {
@@ -291,4 +304,16 @@ func ordinal(n int) string {
 		return fmt.Sprintf("%drd", n)
 	}
 	return fmt.Sprintf("%dth", n)
+}
+
+// span is d in words, "10 minutes", for a window set in whole minutes, and
+// as Go writes it otherwise.
+func span(d time.Duration) string {
+	switch {
+	case d == time.Minute:
+		return "1 minute"
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%d minutes", d/time.Minute)
+	}
+	return d.String()
 }
