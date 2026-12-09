@@ -39,10 +39,12 @@ import (
 // memory, so a call that takes longer has no engine behind it to wait for.
 const Timeout = 3 * time.Second
 
-// OwnTimeout is the longest an own or a let-go may take: the engine opens
-// or closes the fleet's database and commits a row of the machine's before
-// it answers, behind the lock the list's follow holds while it reads that
-// database, so a loaded machine takes longer than a call from memory.
+// OwnTimeout is the longest an own, a let-go or a row's write may take: the
+// engine opens or closes the fleet's database and commits a row of the
+// machine's before it answers, behind the lock the list's follow holds while
+// it reads that database, and a write to a fleet with no database yet makes
+// it, so a loaded machine takes longer than a call from memory. An engine
+// that is down is refused at once, not waited for.
 const OwnTimeout = 30 * time.Second
 
 // maxAnswer is the most bytes an answer may hold: the fleets, by name.
@@ -266,6 +268,7 @@ var _ spec.MachineEventSums = Client{}
 
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
+	c.timeout = max(c.timeout, OwnTimeout) // the first write to a fleet makes its database
 	body, err := json.Marshal(m)
 	if err != nil {
 		return err
