@@ -48,7 +48,7 @@ const (
 	// agent's folder, after it is made.
 	Include = "include"
 	// Arm arms a main clone with its repo's hooks from origin's default
-	// branch, after the clone and before the folders made from it (#3482).
+	// branch, after the clone and before the folders made from it.
 	Arm = "arm"
 	// Blocked is a start that cannot go for what its folder needs, with
 	// nothing written: a path skein does not own, a main clone that is not
@@ -207,7 +207,7 @@ type Observed struct {
 	Exit *int
 	// Kept is the launcher's own word for what it keeps of a dead session
 	// (spec.LauncherCaps.Kept), its pane or its terminal; "" says session.
-	// A restart's reason names it (G-353).
+	// A restart's reason names it.
 	Kept string
 	// Closed is a dead session whose pane the log says was closed already,
 	// with no start since: the close is not planned again (#417).
@@ -370,7 +370,7 @@ type Action struct {
 	Reason string `json:"reason"`
 	// Finding is the id of the access finding a blocked start is held back
 	// by, whose line is Reason: the plan prints the line once and points
-	// each start to it (#2489, G-603). "" for any other block.
+	// each start to it. "" for any other block.
 	Finding string `json:"finding,omitempty"`
 	// Then is what a restart does after the close: start or resume.
 	Then string `json:"then,omitempty"`
@@ -965,7 +965,7 @@ func restart(w World, a Agent, o Observed) (string, string) {
 
 // keptBy is who kept a dead session and what of it, in the launcher's own
 // words, and the close that comes first: "<launcher> kept its pane: closes
-// the pane". It said pane whatever launcher held it (G-353).
+// the pane". It said pane whatever launcher held it.
 func (o Observed) keptBy() string {
 	who := cmp.Or(o.Handle.Launcher, "the launcher")
 	what := spec.LauncherCaps{Kept: o.Kept}.KeptWord()

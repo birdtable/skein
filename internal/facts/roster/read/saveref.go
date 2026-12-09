@@ -1,7 +1,6 @@
 package read
 
-// save_ref names the ref a stand-down saves an agent's work to (#1912,
-// G-520): a ref the repo's pre-push gate does not guard, such as
+// save_ref names the ref a stand-down saves an agent's work to: a ref the repo's pre-push gate does not guard, such as
 // refs/skein/save/{agent}, where {agent} is the agent's name. It is a
 // project key in skein.toml. Unset, nothing is saved to a ref, which is
 // today's stand-down.

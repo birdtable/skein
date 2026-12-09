@@ -120,7 +120,7 @@ func roomy() string { return "" }
 // A run waits while the disk is below the floor, saying so once and pausing
 // hatch's clock, and takes its slot when there is room again.
 //
-// What it costs when this fails: heavy runs start on a full disk (#3475).
+// What it costs when this fails: heavy runs start on a full disk.
 func TestAJobWaitsBelowTheDiskFloor(t *testing.T) { //nolint:paralleltest // serial: synctest's own bubble
 	dir := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {

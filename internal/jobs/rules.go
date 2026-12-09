@@ -1,6 +1,6 @@
 package jobs
 
-// One matcher for the runtime's Bash(...) permission rules (A-41, #3554): the
+// One matcher for the runtime's Bash(...) permission rules: the
 // heavy-job rules of machine.toml's [jobs] and the roster's deny rules the
 // stand-down hook answers both match here, each against one simple command
 // as gate.Commands reads it, never against the joined line.
@@ -28,7 +28,7 @@ func Rule(rule string, words []string) bool {
 // ends at a word; "npm test *" also matches a bare "npm test", as the runtime's
 // rules do. The rule is anchored at the program: a leading * reaches into
 // the program word only (a path, a prefix of its name), never into an
-// earlier command or the text of a quoted argument (#3485).
+// earlier command or the text of a quoted argument.
 func Pattern(p string, words []string) bool {
 	if len(words) == 0 {
 		return false

@@ -87,7 +87,7 @@ func verified(t *testing.T, lines []Line) bool {
 	return true
 }
 
-// #1628 (#276): a ledger line names the work item a dispatch carried, the
+// A ledger line names the work item a dispatch carried, the
 // issue in its ticket field, and the field is inside the chain's hashed
 // payload. A line with one round-trips through Append and Read and its
 // chain verifies; a line written before the field was, with no ticket key

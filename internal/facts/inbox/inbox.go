@@ -68,7 +68,7 @@ func (n Note) FromSender() bool {
 
 // Judged is the ticket a held note is judged by when it is swept: its
 // ticket, for a note that is not quiet and that a person or an agent sent;
-// "" for any other, which no ticket takes out (#4013).
+// "" for any other, which no ticket takes out.
 func (n Note) Judged() string {
 	if n.Quiet || !n.FromSender() {
 		return ""

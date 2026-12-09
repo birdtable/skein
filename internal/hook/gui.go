@@ -13,10 +13,10 @@ import (
 
 // measured is the decision the spool records for a call measure mode let
 // through that it would have held: its count per agent is the GUI guard's
-// cost, read before it holds anything (#3592).
+// cost, read before it holds anything.
 const measured = "measure"
 
-// GuardGUI is the GUI guard's name in the spool (#3592). It runs inside the
+// GuardGUI is the GUI guard's name in the spool. It runs inside the
 // PreToolUse entry that records every step, as the kill and job guards do,
 // so it starts no process of its own on the calls it lets through.
 const GuardGUI = "gui"
@@ -58,7 +58,7 @@ type guiVerdict struct {
 	measured bool
 }
 
-// guiGuard is the GUI guard (#3592): it reads machine.toml's [guards.gui]
+// guiGuard is the GUI guard: it reads machine.toml's [guards.gui]
 // and, only for a call the rule names, the screen, and hands them to
 // guard.GUI, which decides. It fails open: whatever it could not read lets
 // the call through and is recorded (R9).

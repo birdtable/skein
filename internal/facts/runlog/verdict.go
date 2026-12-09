@@ -30,7 +30,7 @@ const (
 type Verdict = spec.Verdict
 
 // Reader is Verdicts with RejectedLine's words, as spec.VerdictReader: the parser a command
-// hands a reader that may not import this package (#3408).
+// hands a reader that may not import this package.
 func Reader(text, where string) ([]Verdict, string) {
 	vs, rejected := Verdicts(text, where)
 	return vs, RejectedLine(rejected, where)
@@ -169,7 +169,7 @@ func Latest(vs []Verdict) []Verdict {
 var treeMention = regexp.MustCompile(`\btree ([0-9a-f]{7,40})\b`)
 
 // verifyRun is the one form a note proves a tree in: "tree <hash>: make verify", or "task
-// verify" since the Taskfile replaced the Makefile (#3450; both read for a release), with an
+// verify" since the Taskfile replaced the Makefile (both read for a release), with an
 // optional parenthesis after the hash ("tree d94de7d (with #220): make verify 374 s"), and
 // whatever follows: a parenthesis ("(merged onto main ...)"), "on the Mac", ": gates". make
 // verify is the run that does every gate make check does (check-all) and more. Anything else

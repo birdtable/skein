@@ -1,6 +1,6 @@
 package runlog
 
-// The seconds a proof's line gives each tier, and the load it ran at (#3845, LC-9): one shape on
+// The seconds a proof's line gives each tier, and the load it ran at: one shape on
 // every line a proof writes, key=value to the end of the line, the train's, the Linux box's
 // five commands and the seat's head check alike:
 //

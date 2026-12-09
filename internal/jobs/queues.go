@@ -15,7 +15,7 @@ import (
 var ErrSlotsUnread = errors.New("slots could not be read")
 
 // A Queue is one queue of slots as skein job lists it: a job's own, or a
-// pool's, which its jobs share (#3419).
+// pool's, which its jobs share.
 type Queue struct {
 	Name   string
 	Jobs   []string    // the pool's jobs, nil for a job's own queue
@@ -107,7 +107,7 @@ func Listing(qs []Queue) map[string]any {
 }
 
 // Everyone is every holder and waiter of qs, in the order skein job lists
-// them: whose leads it names (#3607).
+// them: whose leads it names.
 func Everyone(qs []Queue) []Holder {
 	var out []Holder
 	for _, q := range qs {

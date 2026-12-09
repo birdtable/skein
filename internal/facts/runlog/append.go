@@ -1,6 +1,6 @@
 package runlog
 
-// The run log's one writer (#4694): a line appended to a day's log on the
+// The run log's one writer: a line appended to a day's log on the
 // run repo's default branch, through the forge, by the fleet's worker. Each
 // try reads the file at the branch's head commit, adds the line to what it
 // just read and sends the file whole over that version; a file that moved

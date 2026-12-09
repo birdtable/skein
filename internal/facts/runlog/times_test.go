@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #3845 (LC-9): every proof's line gives each tier's seconds and the load as key=value, and
+// Every proof's line gives each tier's seconds and the load as key=value, and
 // runlog reads them from the Linux box's line, the train's and the seat's head check alike. A
 // word in a tier's place, a train fact and prose are not times, an unread load is not 0, and a
 // key named twice is no reading.

@@ -62,7 +62,7 @@ const WakeAtBind = "wake"
 // WaitAtStop is the word after Stop on its second entry, the one that
 // waits while the session sits at its prompt and wakes it when a watched
 // file changes, read by its size and time, not by a file event, which a
-// loaded fseventsd drops (#3496): asyncRewake, so its exit 2 wakes the idle
+// loaded fseventsd drops: asyncRewake, so its exit 2 wakes the idle
 // session, as FileChanged's would have.
 const WaitAtStop = "wait"
 
@@ -95,7 +95,7 @@ func Plugin(program string) spec.PluginSpec {
 // Stop block name. Its commands are ones Claude runs
 // without a permission prompt under acceptEdits: it named git log @{u}..,
 // whose brace Claude asks a person about, so every stand-down of the live
-// trial stopped at a prompt with nobody there (B-114).
+// trial stopped at a prompt with nobody there.
 const StandDownSkill = `---
 name: standdown
 description: Stand down when skein asks: write your NOW line, commit, push, then stop working.
@@ -122,7 +122,7 @@ skein has asked this session to stand down. Do this, in order, and nothing else:
 // its own agents and put away or wake them (#132; operator, 2026-10-22: "if
 // a lead knows his agent is not doing anything why wont he park or stop or
 // sleep him"). skein holds the scope, not the skill: a lead's park, stop or
-// start of an agent outside its tree is refused, naming who may (B-519).
+// start of an agent outside its tree is refused, naming who may.
 // Every command is one skein line, with no brace, cd or chain.
 const TeamSkill = `---
 name: team

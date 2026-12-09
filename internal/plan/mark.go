@@ -2,7 +2,7 @@ package plan
 
 // A watch's round reads the world and plans before it takes the round
 // lock, as that read asks the launchers, the forge and the process table
-// and takes seconds, and send and park wait on the lock (#3587).
+// and takes seconds, and send and park wait on the lock.
 
 // A Mark is where what another command writes when it applies stood at that
 // read: the ledger, where every start, stop and park logs its line (R1).

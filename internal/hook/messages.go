@@ -15,7 +15,7 @@ const MessageText = hooks.MessageText
 
 // preToolUse records the step and asks the guards and the job slot
 // through hooks.ToolBefore: the kill guard, then a call that drives the
-// screen while nobody may use it (the GUI guard, #3592), then the slot.
+// screen while nobody may use it (the GUI guard), then the slot.
 // For a SendMessage it holds the rate, and
 // holds a message to a teammate that is down for skein to wake it.
 func preToolUse(in spec.Event, d Deps) {

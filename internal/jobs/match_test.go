@@ -35,7 +35,7 @@ func TestASlotFreeGoalNeedsNoWrapper(t *testing.T) {
 	}
 }
 
-// The Taskfile's runs (#3450) are held as make's were: push, check, verify
+// The Taskfile's runs are held as make's were: push, check, verify
 // and release-mac take their slot themselves, pre-commit needs none, and the
 // heavy members take heavy-test themselves, so a job whose commands match
 // them asks no wrapper, however go-task is spelled; another task is held by
@@ -82,7 +82,7 @@ func TestTheTaskfilesOwnRunsNeedNoWrapper(t *testing.T) {
 // What it costs when this fails: Claude Code asks a person about sh -c even
 // in bypass mode, so an unattended agent that follows the hook's answer
 // waits on nobody; a lander's slot wrapper around a push tier was told
-// sh -c for its -modfile= word (#3483).
+// sh -c for its -modfile= word.
 func TestTheHooksAnswerRunsWithoutAShell(t *testing.T) {
 	t.Parallel()
 	jobs := map[string]machine.Job{

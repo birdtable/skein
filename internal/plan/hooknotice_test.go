@@ -36,7 +36,7 @@ func (l *leads) Pending(_, _, agent string) (int, error) { return len(l.notes[ag
 // A start whose agent's repo has a hook that cannot run for want of a
 // program tells the agent's lead, through its inbox, naming the agent and
 // the program, and the start stands; a second start of it with the same
-// hook tells nobody again (#1792). An agent whose repo's hooks are fine
+// hook tells nobody again. An agent whose repo's hooks are fine
 // tells nobody.
 //
 // What it costs when this fails: an agent's commits fail at a hook for a
