@@ -234,7 +234,7 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
-| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
+| `skein prune` | the agents' folders in skein's state that may go |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
@@ -394,8 +394,7 @@ reach you is unread.
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
-database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
-the project's state folder, are read no more, and `skein prune` removes them.
+database.
 
 ## What the record keeps
 
