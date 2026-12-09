@@ -96,7 +96,9 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop", summary 
 
 **2. Ready the machine.** `skein setup` installs skein's Claude Code plugin, which briefs and
 guards the sessions skein starts, and registers the project. It prints any step that is
-yours, such as trusting a folder in Claude for the first time.
+yours. A start marks the folders it hands Claude trusted in the config home it starts in, so no
+trust dialog waits for you: one key a folder in that home's `.claude.json`, named in the plan
+first. `trust_folders = false` in skein.toml leaves the dialog to you.
 
 ```bash
 skein setup
@@ -140,8 +142,11 @@ an agent gets and where each value came from.
 **Guardrails on every start.** A start is checked against the cap, its team's share, its
 kind's maximum, the project's phase, the machine cap, free memory, free disk and the Claude
 account's usage, in that order. A start that doesn't fit is queued, never forced, and the
-plan says why. An agent idle at its prompt can be parked to make room: closed with its
-worktree and conversation kept, and resumed by its next start.
+plan says why; `status` names the limit that holds it, `skein.toml`'s cap or the machine's.
+Each team's share is of `skein.toml`'s cap, so where that cap is below `machine.toml`'s,
+`plan` and `doctor` say so, with the seats each team gets under both. An agent idle at its
+prompt can be parked to make room: closed with its worktree and conversation kept, and
+resumed by its next start.
 
 **A floor per fleet.** The cap's places are shared by every project on the machine.
 `machine.toml` can give a project's fleet a floor, a count of those places it keeps:
@@ -228,7 +233,7 @@ terminal and it offers them.
 | `skein stop A B C` | stand several agents down, each checked on its own |
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
 | `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
@@ -507,8 +512,13 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
   origin's default branch, armed once in the repo's main clone by hatch (`hatch hook arm`).
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
-  names: a folder of the repo, a hook manager (read, never installed), or `"none"`. `check`
-  and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks.
+  names: a folder of the repo, a hook manager (read, never installed), or `"none"`. Each
+  round, with a start or without, reads whether the clone is still armed and arms it again
+  where hatch says it is not, as after a bump of the pinned hatch on that branch: one `hatch
+  hook armed` a repo a round, run as the clone's `tools/hatch.mod` pins it (`go tool`), or
+  hatch on PATH where the repo pins none. `rearm = false` in the repo's table arms it only ahead of a
+  start. `check` and `doctor` are red, naming the agents, for a clone whose pushes run none
+  of its hooks.
 - **An Engine no unit keeps.** A person's `up`, `start`, `run`, `park` or `send` hands its round
   to the Engine, and starts the Engine where it does not answer: through its unit where one is
   installed, else `skein-engine` beside `skein`, which then runs on its own and is not kept up
@@ -522,7 +532,10 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
   is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
   `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
-  writes both into an installed unit.
+  writes both into an installed unit. A fleet's worker that ends is run again by the Engine
+  after `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
+  (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
+  Engine's log, until its fleet is handed over again or the Engine starts again.
 - **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set,
   at least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker,
   which the Engine runs again. The Engine asks its own door "are you up" every `door_every`

@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
@@ -408,7 +407,7 @@ func (p *project) resolveOutside(name string) api.Outside {
 	}
 	for _, rd := range p.w.records {
 		if rd.Err == nil && rd.Record.Name == name && p.w.alive(rd) == spec.Yes {
-			d := observe.Session(rd, spec.Yes)
+			d := p.w.r.cfg.Observe.Session(rd, spec.Yes)
 			o.State = string(d.State)
 			if rd.Record.Cwd != "" {
 				o.Dir = ptr(p.w.r.tilde(rd.Record.Cwd))

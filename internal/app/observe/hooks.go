@@ -4,8 +4,6 @@ package observe
 // record names, and an agent's past moment (hookrows.go reads them).
 
 import (
-	"time"
-
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -17,14 +15,6 @@ func HookOf(hooks map[string]*contract.HookReading, rds []spec.SessionRead) *con
 		return nil
 	}
 	return hooks[rds[0].Record.SessionID]
-}
-
-// An AtQuery asks for a project's Agents as they were At, reading the
-// hook events from From on.
-type AtQuery struct {
-	Project  string
-	Agents   []string
-	From, At time.Time
 }
 
 // SessionsOf is every session id the records found for a roster's agents

@@ -178,7 +178,7 @@ func Machine(d paths.Dirs) Deps {
 		Bind:     bound.Write,
 		Bound:    bound.Read,
 		Jobs:     MachineJobs(d),
-		Awake:    func(pid int) string { return proc.HoldAwake(d, pid) },
+		Awake:    proc.HoldAwake,
 		Holds: func(project string) (map[string]plan.Stop, error) {
 			if d.State == "" {
 				return nil, errNoState

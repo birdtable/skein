@@ -5,6 +5,7 @@ import (
 
 	"github.com/dustin/go-humanize"
 
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -52,6 +53,8 @@ func resumeMax(a Agent) int64 {
 // skein asked, which is it finished; or its last context is past
 // resume_max, since it would only compact. A context that can't be read
 // resumes: unread is not past.
+// An agent whose home changed takes crossing's rule, and one whose account
+// changed inside its home switched's.
 func how(w World, a Agent, o Observed) (do, why string) {
 	switch {
 	case o.Session == "":
@@ -75,7 +78,41 @@ func how(w World, a Agent, o Observed) (do, why string) {
 	if d, ok := crossing(w, a, o); ok {
 		return d.do, d.why
 	}
-	return Resume, "resume: its conversation, session " + short(o.Session)
+	d, ok, unread := switched(w, a, o)
+	if ok {
+		return d.do, d.why
+	}
+	return Resume, "resume: its conversation, session " + short(o.Session) + unread
+}
+
+// switched is the rule for a session whose home is the same but whose
+// account is not: the switcher moved the home's login between the session's
+// start and this one, and the runtime asks before it resumes a session another
+// account wrote. Both sides are the switcher's account labels: the binding's
+// is SKEIN_ACCOUNT, the pick's Label at that start. account_dialog decides:
+// fresh with its brief (the default), or a resume into the dialog, which the
+// watch tells the agent's lead. An unread side is no change: false, and on a
+// home the switcher rewrites, unread names the side that was not read.
+func switched(w World, a Agent, o Observed) (d move, ok bool, unread string) {
+	if w.Pick == nil {
+		return move{}, false, ""
+	}
+	acct, err := w.Pick(a.Pin())
+	if err != nil || (o.Home != "" && acct.Home != "" && o.Home != acct.Home) {
+		return move{}, false, ""
+	}
+	switch {
+	case o.Account == "" && acct.Switched:
+		return move{}, false, "; the account it ran on is unread"
+	case acct.Label == "" && acct.Switched:
+		return move{}, false, "; the account it would run on is unread"
+	case o.Account == "" || acct.Label == "" || o.Account == acct.Label:
+		return move{}, false, ""
+	}
+	if a.Effective.AccountDialogOr() == config.AccountDialogReport {
+		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label)}, true, ""
+	}
+	return move{do: Start, why: fmt.Sprintf("fresh: its session ran on account %s and this start runs on %s, where the runtime would ask whether to resume another account's session (account_dialog = report resumes into it)", o.Account, acct.Label)}, true, ""
 }
 
 // A move is the rule's answer for a session whose home changed.
