@@ -13,13 +13,14 @@ import (
 var EngineReport func(state string) spec.EngineReport //nolint:gochecknoglobals // the binary's wiring, as EngineReads
 
 // reportSpans are what the Engine's rows say each agent of project did from
-// since to now, by agent, or why they were not read: the report's tokens,
+// since to now, by agent, a note within wakeWithin of a session's start its
+// wake, or why they were not read: the report's tokens,
 // sessions, wakes and sent messages, never a transcript parsed here.
-func reportSpans(ctx context.Context, d paths.Dirs, project string, since, now time.Time) (map[string]spec.ReportAgent, string) {
+func reportSpans(ctx context.Context, d paths.Dirs, project string, wakeWithin time.Duration, since, now time.Time) (map[string]spec.ReportAgent, string) {
 	if EngineReport == nil {
 		return nil, "this build reads no Engine"
 	}
-	got, err := EngineReport(d.State).Report(ctx, spec.ReportAsk{Project: project, From: since, To: now})
+	got, err := EngineReport(d.State).Report(ctx, spec.ReportAsk{Project: project, From: since, To: now, WakeWithin: wakeWithin})
 	if err != nil {
 		return nil, err.Error()
 	}

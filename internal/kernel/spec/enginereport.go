@@ -13,19 +13,23 @@ import (
 const EngineReportPath = "/report"
 
 // ReportAsk asks for what each agent of the fleet Project did from From to
-// To, inclusive.
+// To, inclusive. WakeWithin is how near to a session's start a note's
+// delivery is for the note to have woken it, [report] wake_within; 0 is a
+// minute.
 type ReportAsk struct {
-	Contract int       `json:"contract"`
-	Project  string    `json:"project"`
-	From     time.Time `json:"from"`
-	To       time.Time `json:"to"`
+	Contract   int           `json:"contract"`
+	Project    string        `json:"project"`
+	From       time.Time     `json:"from"`
+	To         time.Time     `json:"to"`
+	WakeWithin time.Duration `json:"wake_within"`
 }
 
 // A ReportSession is one main session of an agent that ran in the span.
 // Sent are the messages it sent in the span with their text, read from its
 // transcript by the Engine; SentUnread is why they could not be, "" when
 // they were. Woke is whether held notes were its first prompt: a note
-// delivered to it within a minute of its start, the start inside the span.
+// delivered to it within the ask's WakeWithin of its start, the start inside
+// the span.
 // Transcript is the store's path of it, for the door alone: it never leaves
 // the Engine.
 type ReportSession struct {

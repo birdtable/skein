@@ -90,6 +90,10 @@ func TestTheReportReadSumsEverySession(t *testing.T) {
 	if err != nil || len(one) != 2 || len(one[0].Sessions) != 1 || one[0].Input != 70 {
 		t.Errorf("a span holding only s3 reads it and the subagent alone: %+v, %v", one, err)
 	}
+	near, err := reportOf(t.Context(), db, spec.ReportAsk{Project: "acme", From: at(0), To: at(10), WakeWithin: 5 * time.Second})
+	if err != nil || near[0].Sessions[1].Woke {
+		t.Errorf("with wake_within 5s a note 10s after s2's start is no wake: %+v, %v", near, err)
+	}
 	none, err := reportOf(t.Context(), db, spec.ReportAsk{Project: "other", From: at(0), To: at(10)})
 	if err != nil || none == nil || len(none) != 0 {
 		t.Errorf("a fleet with no rows is an empty list: %+v, %v", none, err)

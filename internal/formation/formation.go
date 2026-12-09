@@ -121,6 +121,8 @@ type Formation struct {
 	Phase           *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
+	// Report is the morning report's [report] table.
+	Report *Report `toml:"report"`
 	// Notify is [notify]: who is told what, by which channel and when.
 	Notify *Notify `toml:"notify"`
 	// Lanes are [lanes]: the groups of agents that may message each other
@@ -745,6 +747,11 @@ func (f *Formation) checkTop() []error {
 			bad(f.line("talk.window"), "[talk] window %q is over the longest focus, %s", f.Talk.Window, strings.TrimSuffix(MaxTalkWindow.String(), "0m0s"))
 		}
 	}
+	if f.Report != nil && f.Report.WakeWithin != "" {
+		if d, ok := ParseDuration(f.Report.WakeWithin); !ok || d > MaxWakeWithin {
+			bad(f.line("report.wake_within"), "[report] wake_within %q is not a time like 1m or 90s, at most %s", f.Report.WakeWithin, MaxWakeWithin)
+		}
+	}
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)
 	}
@@ -1097,6 +1104,34 @@ func (f *Formation) TalkWindow() (time.Duration, bool) {
 		return DefaultTalkWindow, true
 	}
 	return ParseDuration(f.Talk.Window)
+}
+
+// A Report is the roster's [report] table: how the morning report reads
+// what happened over its window.
+type Report struct {
+	// WakeWithin is how near to a session's start a note's delivery is for
+	// the note to have woken it: "" for DefaultWakeWithin.
+	WakeWithin string `toml:"wake_within"`
+}
+
+// DefaultWakeWithin is [report] wake_within unset, and MaxWakeWithin the
+// most it may be: past it, a note delivered to a session already at work
+// would read as the wake that started it.
+const (
+	DefaultWakeWithin = time.Minute
+	MaxWakeWithin     = 10 * time.Minute
+)
+
+// WakeWithin is how near to a session's start a note's delivery is for the
+// morning report to count the note as the wake that started it.
+func (f *Formation) WakeWithin() time.Duration {
+	if f.Report == nil {
+		return DefaultWakeWithin
+	}
+	if d, ok := ParseDuration(f.Report.WakeWithin); ok {
+		return d
+	}
+	return DefaultWakeWithin
 }
 
 // ParseDuration is s as a duration, and false for never or unset.

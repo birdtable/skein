@@ -3,3 +3,4 @@ contract int
 project string
 from time.Time
 to time.Time
+wake_within time.Duration
