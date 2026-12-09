@@ -1,0 +1,3 @@
+body: |-
+  - The push gate judges the roster only when the push changes a roster file (`skein.toml`, or a file under `kinds/` or `agents/`). A run log pushed from a clone whose base holds a roster that no longer loads now goes through; a push that changes the roster to one that does not load is still refused.
+time: 2026-12-09T00:24:00.000000+01:00

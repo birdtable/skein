@@ -62,7 +62,7 @@ func (m EngineQueueRow) Row() Queued {
 
 // QueuedOf is q as the socket carries it.
 func QueuedOf(q Queued) EngineQueueRow {
-	return EngineQueueRow{Contract: ContractVersion, Project: q.Project, Seq: q.Seq, Action: q.Action, Agent: q.Agent,
+	return EngineQueueRow{Contract: DoorVersion, Project: q.Project, Seq: q.Seq, Action: q.Action, Agent: q.Agent,
 		WorkItem: q.WorkItem, Machine: q.Machine, NotBefore: q.NotBefore, State: q.State, Attempts: q.Attempts,
 		CreatedAt: q.CreatedAt}
 }
@@ -81,7 +81,7 @@ type EngineQueue struct {
 
 // QueueOf is rows as the read answers them.
 func QueueOf(rows []Queued) EngineQueue {
-	out := EngineQueue{Contract: ContractVersion, Rows: make([]EngineQueueRow, 0, len(rows))}
+	out := EngineQueue{Contract: DoorVersion, Rows: make([]EngineQueueRow, 0, len(rows))}
 	for _, q := range rows {
 		out.Rows = append(out.Rows, QueuedOf(q))
 	}
@@ -118,6 +118,6 @@ func (m EngineTimer) Row() Timer {
 
 // TimerOf is t as the socket carries it.
 func TimerOf(t Timer) EngineTimer {
-	return EngineTimer{Contract: ContractVersion, Project: t.Project, Name: t.Name, EveryUS: t.Every.Microseconds(),
+	return EngineTimer{Contract: DoorVersion, Project: t.Project, Name: t.Name, EveryUS: t.Every.Microseconds(),
 		FiresAt: t.FiresAt, Action: t.Action, Agent: t.Agent, LastFiredAt: t.LastFiredAt}
 }

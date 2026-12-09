@@ -7,13 +7,11 @@
 
 claude internal/adapters/runtime/claude
 codex internal/adapters/runtime/codex
-git internal/adapters/git internal/adapters/gitread
-go internal/tooling/gate
+go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine
 lsappinfo internal/adapters/machine
 nvidia-smi internal/adapters/machine
-pgrep internal/adapters/proc
 ps internal/adapters/proc
 ssh internal/adapters/launcher/ssh
 superset internal/adapters/launcher/superset
@@ -26,8 +24,7 @@ tmux internal/adapters/launcher/tmux
 #   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)
 #   launcher/superset  run.go: the path LookPath(supersetProgram) found
 #   launcher/tmux      run.go: the path LookPath(tmuxProgram) found; job.go: a heavy job's own command, as argv (HoldJob)
-#   proc               args.go: the path LookPath(ps) found; awake_darwin.go: args[0] of awakeArgs, caffeinate, started detached through go-proc
-#   proc               awake_other.go: inhibitArgs's args[0], /usr/bin/systemd-inhibit, started detached through go-proc
+#   proc               args.go: the path LookPath(ps) found
 #   proc               engine.go: the Engine's program, skein-engine beside skein by its full path, started detached through go-proc where no service runs it
 #   service            service.go: the service tool go-proc/service names, of its tools only: the path LookPath found, or its fake under go test (#3452)
 #   engine/host/worker worker.go: a fleet's worker, the program by its full path the Engine is handed (skein itself), through go-proc

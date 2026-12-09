@@ -13,7 +13,7 @@ var _ spec.EngineRestores = Client{}
 // Restore asks the engine to restore the fleet name's database from backup,
 // and waits for it, up to BackupTimeout.
 func (c Client) Restore(ctx context.Context, name, backup string) (string, error) {
-	body, err := json.Marshal(spec.EngineRestore{Contract: spec.ContractVersion, Name: name, Backup: backup})
+	body, err := json.Marshal(spec.EngineRestore{Contract: spec.DoorVersion, Name: name, Backup: backup})
 	if err != nil {
 		return "", err
 	}

@@ -54,8 +54,9 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	open("acme", msg, a1inbox, a1push, lead, a2, b2)
 	open("tidy", other)
 
-	a1push.State, a1push.Sent, a1push.Attempts = spec.NoticeSent, at.Add(90*time.Second+250*time.Millisecond), 1
+	a1push.State, a1push.Sent, a1push.Attempts, a1push.Tried = spec.NoticeSent, at.Add(90*time.Second+250*time.Millisecond), 1, at.Add(90*time.Second+250*time.Millisecond)
 	a1inbox.State, a1inbox.Due, a1inbox.Attempts, a1inbox.Err = spec.NoticeFailed, at.Add(2*time.Minute), 1, "the channel is down"
+	a1inbox.Tried, a1inbox.Failing = at.Add(time.Minute), at.Add(time.Minute)
 	b2.State, b2.Closed = spec.NoticeClosed, at.Add(time.Hour)
 	a2.State = spec.NoticeCut // to a person while nobody watches: kept, and open
 	for _, n := range []spec.Notice{a1push, a1inbox, b2, a2} {

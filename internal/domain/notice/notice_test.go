@@ -351,3 +351,12 @@ func TestAnAskThatComesBackOrGrowsUrgentIsToldAgain(t *testing.T) {
 		t.Errorf("an ask that came back: sent %+v, want the lead told again", f.sends)
 	}
 }
+
+// spec names the operator's To without importing formation; the two are
+// one word.
+func TestTheNoticeRowsOperatorIsTheRoutesOperator(t *testing.T) {
+	t.Parallel()
+	if spec.NoticeToOperator != formation.ToOperator {
+		t.Fatalf("spec.NoticeToOperator %q, formation.ToOperator %q", spec.NoticeToOperator, formation.ToOperator)
+	}
+}

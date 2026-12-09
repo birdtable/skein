@@ -1,4 +1,4 @@
-CREATE TABLE agent_state (
+CREATE TABLE IF NOT EXISTS agent_state (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
   machine TEXT NOT NULL,
@@ -12,8 +12,7 @@ CREATE TABLE agent_state (
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE agent_versions (
+CREATE TABLE IF NOT EXISTS agent_versions (
   machine TEXT NOT NULL,
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -32,8 +31,7 @@ CREATE TABLE agent_versions (
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE anchors (
+CREATE TABLE IF NOT EXISTS anchors (
   machine TEXT NOT NULL,
   anchored_at INTEGER NOT NULL,
   seq INTEGER NOT NULL,
@@ -44,8 +42,7 @@ CREATE TABLE anchors (
   PRIMARY KEY (machine, anchored_at),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE api_calls (
+CREATE TABLE IF NOT EXISTS api_calls (
   id TEXT NOT NULL,
   step_id TEXT,
   session_id TEXT NOT NULL,
@@ -73,8 +70,7 @@ CREATE TABLE api_calls (
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE artifacts (
+CREATE TABLE IF NOT EXISTS artifacts (
   id TEXT NOT NULL,
   run_id TEXT,
   session_id TEXT,
@@ -94,8 +90,7 @@ CREATE TABLE artifacts (
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE backgrounds (
+CREATE TABLE IF NOT EXISTS backgrounds (
   action_id TEXT NOT NULL,
   session_id TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('shell', 'monitor', 'workflow', 'subagent')),
@@ -110,8 +105,7 @@ CREATE TABLE backgrounds (
   at_offset INTEGER NOT NULL,
   PRIMARY KEY (action_id)
 ) STRICT;
-
-CREATE TABLE checkpoints (
+CREATE TABLE IF NOT EXISTS checkpoints (
   source_id INTEGER NOT NULL,
   format INTEGER NOT NULL,
   state BLOB NOT NULL CHECK (length(state) <= 262144),
@@ -119,8 +113,7 @@ CREATE TABLE checkpoints (
   PRIMARY KEY (source_id),
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE ci_waits (
+CREATE TABLE IF NOT EXISTS ci_waits (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
   repo TEXT NOT NULL,
@@ -131,8 +124,7 @@ CREATE TABLE ci_waits (
   created_at INTEGER,
   PRIMARY KEY (project, agent, repo, run, ref)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE claims (
+CREATE TABLE IF NOT EXISTS claims (
   entity_kind TEXT NOT NULL,
   entity_id TEXT NOT NULL,
   field TEXT NOT NULL,
@@ -144,13 +136,12 @@ CREATE TABLE claims (
   PRIMARY KEY (entity_kind, entity_id, field, source_id, at_offset),
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE compactions (
+CREATE TABLE IF NOT EXISTS compactions (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   session_id TEXT NOT NULL,
   at INTEGER NOT NULL,
-  trigger TEXT,
+  "trigger" TEXT,
   pre_tokens INTEGER,
   post_tokens INTEGER,
   dropped INTEGER,
@@ -159,8 +150,7 @@ CREATE TABLE compactions (
   PRIMARY KEY (source_id, at_offset),
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE config_parts (
+CREATE TABLE IF NOT EXISTS config_parts (
   config_version_id TEXT NOT NULL,
   part_kind TEXT NOT NULL,
   name TEXT NOT NULL,
@@ -171,8 +161,7 @@ CREATE TABLE config_parts (
   PRIMARY KEY (config_version_id, part_kind, name),
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE config_versions (
+CREATE TABLE IF NOT EXISTS config_versions (
   id TEXT NOT NULL,
   project TEXT,
   agent TEXT,
@@ -192,14 +181,12 @@ CREATE TABLE config_versions (
   legacy INTEGER NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
 ) STRICT;
-
-CREATE TABLE content (
+CREATE TABLE IF NOT EXISTS content (
   digest TEXT NOT NULL CHECK (digest GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
   bytes BLOB NOT NULL CHECK (length(bytes) BETWEEN 1 AND 67108864),
   PRIMARY KEY (digest)
 ) STRICT;
-
-CREATE TABLE cost_lines (
+CREATE TABLE IF NOT EXISTS cost_lines (
   step_id TEXT NOT NULL,
   cause_kind TEXT NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
   cause_ref TEXT NOT NULL DEFAULT '',
@@ -217,14 +204,13 @@ CREATE TABLE cost_lines (
   PRIMARY KEY (step_id, cause_kind, cause_ref),
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE decisions (
+CREATE TABLE IF NOT EXISTS decisions (
   id TEXT NOT NULL,
   run_id TEXT,
   step_id TEXT,
   tool_call_id TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('guard', 'approval', 'answer', 'oversight', 'park', 'stop', 'release')),
-  by TEXT NOT NULL,
+  "by" TEXT NOT NULL,
   rule_key TEXT,
   hook_name TEXT,
   outcome TEXT NOT NULL CHECK (outcome IN ('allow', 'deny', 'approve', 'reject', 'answered', 'unread')),
@@ -243,8 +229,7 @@ CREATE TABLE decisions (
   FOREIGN KEY (tool_call_id) REFERENCES tool_calls (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (ledger_machine, ledger_seq) REFERENCES ledger (machine, seq) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE deliveries (
+CREATE TABLE IF NOT EXISTS deliveries (
   project TEXT NOT NULL,
   action_id TEXT NOT NULL,
   to_agent TEXT NOT NULL,
@@ -256,8 +241,7 @@ CREATE TABLE deliveries (
   FOREIGN KEY (action_id) REFERENCES messages (action_id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE engine_runs (
+CREATE TABLE IF NOT EXISTS engine_runs (
   machine TEXT NOT NULL,
   started_at INTEGER NOT NULL,
   started_by TEXT NOT NULL CHECK (started_by IN ('service', 'hand')),
@@ -267,8 +251,7 @@ CREATE TABLE engine_runs (
   PRIMARY KEY (machine, started_at),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE events (
+CREATE TABLE IF NOT EXISTS events (
   id TEXT NOT NULL,
   source_id INTEGER,
   at_offset INTEGER,
@@ -299,8 +282,7 @@ CREATE TABLE events (
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE facts (
+CREATE TABLE IF NOT EXISTS facts (
   seq INTEGER NOT NULL,
   entity TEXT NOT NULL,
   field TEXT NOT NULL,
@@ -309,8 +291,7 @@ CREATE TABLE facts (
   read_at INTEGER NOT NULL,
   PRIMARY KEY (entity, field, source, read_at)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE failures (
+CREATE TABLE IF NOT EXISTS failures (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   session_id TEXT NOT NULL,
@@ -322,8 +303,7 @@ CREATE TABLE failures (
   PRIMARY KEY (source_id, at_offset),
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE fleet_hosts (
+CREATE TABLE IF NOT EXISTS fleet_hosts (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('orchestrates', 'hosts')),
@@ -334,8 +314,7 @@ CREATE TABLE fleet_hosts (
   PRIMARY KEY (project, machine),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE fleet_orchestrator (
+CREATE TABLE IF NOT EXISTS fleet_orchestrator (
   project TEXT NOT NULL,
   place TEXT NOT NULL CHECK (place IN ('machine', 'server')),
   machine TEXT,
@@ -346,8 +325,7 @@ CREATE TABLE fleet_orchestrator (
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (handed_from) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE given_approvals (
+CREATE TABLE IF NOT EXISTS given_approvals (
   project TEXT NOT NULL,
   decision_id TEXT NOT NULL,
   outcome TEXT NOT NULL,
@@ -355,8 +333,7 @@ CREATE TABLE given_approvals (
   given_at INTEGER NOT NULL,
   PRIMARY KEY (project, decision_id)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE given_config (
+CREATE TABLE IF NOT EXISTS given_config (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
   config_version_id TEXT NOT NULL,
@@ -364,8 +341,7 @@ CREATE TABLE given_config (
   given_at INTEGER NOT NULL,
   PRIMARY KEY (project, agent)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE given_leases (
+CREATE TABLE IF NOT EXISTS given_leases (
   project TEXT NOT NULL,
   scope_kind TEXT NOT NULL,
   scope TEXT NOT NULL,
@@ -373,16 +349,14 @@ CREATE TABLE given_leases (
   given_at INTEGER NOT NULL,
   PRIMARY KEY (project, scope_kind, scope)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE given_limits (
+CREATE TABLE IF NOT EXISTS given_limits (
   project TEXT NOT NULL,
   name TEXT NOT NULL,
   amount INTEGER NOT NULL CHECK (amount >= 0),
   given_at INTEGER NOT NULL,
   PRIMARY KEY (project, name)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE given_scopes (
+CREATE TABLE IF NOT EXISTS given_scopes (
   project TEXT NOT NULL,
   pattern TEXT NOT NULL,
   external_id TEXT NOT NULL,
@@ -390,8 +364,7 @@ CREATE TABLE given_scopes (
   given_at INTEGER NOT NULL,
   PRIMARY KEY (project, pattern, external_id)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE host_queue (
+CREATE TABLE IF NOT EXISTS host_queue (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -400,8 +373,7 @@ CREATE TABLE host_queue (
   since INTEGER NOT NULL,
   PRIMARY KEY (project, machine, agent)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE host_timers (
+CREATE TABLE IF NOT EXISTS host_timers (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -412,8 +384,7 @@ CREATE TABLE host_timers (
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   PRIMARY KEY (project, machine, agent, kind, ref)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE inbox (
+CREATE TABLE IF NOT EXISTS inbox (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -431,8 +402,7 @@ CREATE TABLE inbox (
   dropped_why TEXT,
   PRIMARY KEY (project, machine, agent, id)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE incidents (
+CREATE TABLE IF NOT EXISTS incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,
   severity TEXT NOT NULL,
@@ -453,12 +423,31 @@ CREATE TABLE incidents (
   final_sent_at INTEGER,
   PRIMARY KEY (id)
 ) STRICT;
-
-CREATE TABLE job_takes (
+CREATE TABLE IF NOT EXISTS job_runs (
+  machine TEXT NOT NULL,
+  job TEXT NOT NULL,
+  slot INTEGER NOT NULL CHECK (slot >= 0),
+  started_at INTEGER NOT NULL,
+  queued_at INTEGER NOT NULL CHECK (queued_at <= started_at),
+  ended_at INTEGER CHECK (ended_at >= started_at),
+  exit INTEGER,
+  project TEXT,
+  agent TEXT,
+  kind TEXT,
+  priority INTEGER NOT NULL,
+  command TEXT NOT NULL,
+  load_start REAL CHECK (load_start >= 0),
+  load_end REAL CHECK (load_end >= 0),
+  pressure_start TEXT,
+  pressure_end TEXT,
+  PRIMARY KEY (machine, job, slot, started_at),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS job_takes (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   project TEXT,
-  by TEXT,
+  "by" TEXT,
   job TEXT NOT NULL,
   command TEXT NOT NULL,
   started_at INTEGER NOT NULL CHECK (started_at BETWEEN 1000000000000 AND 100000000000000),
@@ -466,8 +455,7 @@ CREATE TABLE job_takes (
   waited_s INTEGER NOT NULL CHECK (waited_s >= 0),
   PRIMARY KEY (source_id, at_offset)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE leases (
+CREATE TABLE IF NOT EXISTS leases (
   project TEXT NOT NULL,
   scope_kind TEXT NOT NULL,
   scope TEXT NOT NULL,
@@ -479,17 +467,16 @@ CREATE TABLE leases (
   PRIMARY KEY (project, scope_kind, scope, from_at),
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE ledger (
+CREATE TABLE IF NOT EXISTS ledger (
   machine TEXT NOT NULL,
   seq INTEGER NOT NULL,
   at INTEGER NOT NULL,
   project TEXT,
   agent TEXT,
   run_id TEXT,
-  action TEXT NOT NULL,
+  "action" TEXT NOT NULL,
   reason TEXT,
-  by TEXT,
+  "by" TEXT,
   config_version_id TEXT,
   payload_digest BLOB,
   prev_hash BLOB,
@@ -503,8 +490,7 @@ CREATE TABLE ledger (
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE links (
+CREATE TABLE IF NOT EXISTS links (
   entity_kind TEXT NOT NULL,
   entity_id TEXT NOT NULL,
   system TEXT NOT NULL,
@@ -515,8 +501,7 @@ CREATE TABLE links (
   source_id INTEGER NOT NULL,
   PRIMARY KEY (entity_kind, entity_id, system, external_id)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE machine_room (
+CREATE TABLE IF NOT EXISTS machine_room (
   machine TEXT NOT NULL,
   resource TEXT NOT NULL CHECK (resource IN ('memory', 'job_slot', 'login')),
   holder TEXT NOT NULL,
@@ -526,8 +511,7 @@ CREATE TABLE machine_room (
   PRIMARY KEY (machine, resource, holder),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE machines (
+CREATE TABLE IF NOT EXISTS machines (
   machine TEXT NOT NULL,
   region TEXT,
   tenant TEXT,
@@ -536,8 +520,7 @@ CREATE TABLE machines (
   declared TEXT,
   PRIMARY KEY (machine)
 ) STRICT;
-
-CREATE TABLE messages (
+CREATE TABLE IF NOT EXISTS messages (
   action_id TEXT NOT NULL,
   from_session_id TEXT,
   to_session_id TEXT,
@@ -552,14 +535,12 @@ CREATE TABLE messages (
   FOREIGN KEY (from_session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (action_id) REFERENCES tool_calls (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE meta (
-  key TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS meta (
+  "key" TEXT NOT NULL,
   value TEXT NOT NULL,
-  PRIMARY KEY (key)
+  PRIMARY KEY ("key")
 ) STRICT;
-
-CREATE TABLE notices (
+CREATE TABLE IF NOT EXISTS notices (
   project TEXT NOT NULL,
   ask TEXT NOT NULL,
   step INTEGER NOT NULL CHECK (step >= 0),
@@ -575,10 +556,11 @@ CREATE TABLE notices (
   created_at INTEGER NOT NULL,
   attempts INTEGER NOT NULL CHECK (attempts >= 0),
   last_error TEXT,
+  tried_at INTEGER,
+  failing_since INTEGER,
   PRIMARY KEY (project, ask, step, channel, recipient)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE now_lines (
+CREATE TABLE IF NOT EXISTS now_lines (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   at INTEGER NOT NULL CHECK (at BETWEEN 1000000000000 AND 100000000000000),
@@ -587,8 +569,7 @@ CREATE TABLE now_lines (
   ticket TEXT,
   PRIMARY KEY (source_id, at_offset)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE now_work (
+CREATE TABLE IF NOT EXISTS now_work (
   session_id TEXT NOT NULL,
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -599,8 +580,7 @@ CREATE TABLE now_work (
   at_offset INTEGER NOT NULL,
   PRIMARY KEY (session_id, source_id, at_offset)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE outbox (
+CREATE TABLE IF NOT EXISTS outbox (
   project TEXT NOT NULL,
   id TEXT NOT NULL,
   machine TEXT NOT NULL,
@@ -613,8 +593,7 @@ CREATE TABLE outbox (
   PRIMARY KEY (project, id),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE outcomes (
+CREATE TABLE IF NOT EXISTS outcomes (
   ticket TEXT NOT NULL,
   at INTEGER NOT NULL CHECK (at BETWEEN 1000000000000 AND 100000000000000),
   kind TEXT NOT NULL CHECK (kind IN ('pr_opened', 'refused', 'proven', 'failed_gate', 'merged', 'reverted', 'closed_unmerged')),
@@ -624,8 +603,7 @@ CREATE TABLE outcomes (
   at_offset INTEGER NOT NULL,
   PRIMARY KEY (ticket, at, kind, ref)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE prices (
+CREATE TABLE IF NOT EXISTS prices (
   model TEXT NOT NULL,
   from_day TEXT NOT NULL CHECK (from_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   currency TEXT NOT NULL DEFAULT 'USD',
@@ -640,8 +618,7 @@ CREATE TABLE prices (
   version TEXT,
   PRIMARY KEY (model, from_day)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE proofs (
+CREATE TABLE IF NOT EXISTS proofs (
   id TEXT NOT NULL,
   run_id TEXT,
   artifact_id TEXT,
@@ -661,11 +638,10 @@ CREATE TABLE proofs (
   FOREIGN KEY (artifact_id) REFERENCES artifacts (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE queue (
+CREATE TABLE IF NOT EXISTS queue (
   project TEXT NOT NULL,
   seq INTEGER NOT NULL CHECK (seq >= 0),
-  action TEXT NOT NULL CHECK (action IN ('start', 'wake', 'park', 'send')),
+  "action" TEXT NOT NULL CHECK ("action" IN ('start', 'wake', 'park', 'send')),
   agent TEXT NOT NULL,
   work_item TEXT,
   machine TEXT,
@@ -676,8 +652,7 @@ CREATE TABLE queue (
   PRIMARY KEY (project, seq),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE received (
+CREATE TABLE IF NOT EXISTS received (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   seq INTEGER NOT NULL CHECK (seq >= 0),
@@ -689,8 +664,7 @@ CREATE TABLE received (
   line_bytes INTEGER NOT NULL CHECK (line_bytes > 0),
   PRIMARY KEY (source_id, at_offset, seq)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE runs (
+CREATE TABLE IF NOT EXISTS runs (
   id TEXT NOT NULL,
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -712,16 +686,14 @@ CREATE TABLE runs (
   PRIMARY KEY (id),
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE sends (
+CREATE TABLE IF NOT EXISTS sends (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
   receiver TEXT NOT NULL,
   sent_at INTEGER NOT NULL,
   PRIMARY KEY (project, agent, receiver, sent_at)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE session_totals (
+CREATE TABLE IF NOT EXISTS session_totals (
   session_id TEXT NOT NULL,
   model TEXT NOT NULL,
   tokens_in INTEGER NOT NULL,
@@ -741,8 +713,7 @@ CREATE TABLE session_totals (
   at_offset INTEGER NOT NULL,
   PRIMARY KEY (session_id, model)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE sessions (
+CREATE TABLE IF NOT EXISTS sessions (
   id TEXT NOT NULL,
   machine TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('main', 'subagent')),
@@ -753,7 +724,7 @@ CREATE TABLE sessions (
   runtime_version TEXT,
   started_at INTEGER NOT NULL,
   ended_at INTEGER,
-  end TEXT,
+  "end" TEXT,
   exit INTEGER,
   transcript_path TEXT,
   transcript_digest TEXT,
@@ -764,15 +735,13 @@ CREATE TABLE sessions (
   FOREIGN KEY (parent_session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE source_precedence (
+CREATE TABLE IF NOT EXISTS source_precedence (
   field TEXT NOT NULL,
   source_kind TEXT NOT NULL,
   rank INTEGER NOT NULL,
   PRIMARY KEY (field, source_kind)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE sources (
+CREATE TABLE IF NOT EXISTS sources (
   id INTEGER NOT NULL,
   machine TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -784,7 +753,7 @@ CREATE TABLE sources (
   head_sum BLOB,
   path TEXT,
   url_hash TEXT,
-  offset INTEGER NOT NULL DEFAULT 0 CHECK ("offset" >= 0),
+  "offset" INTEGER NOT NULL DEFAULT 0 CHECK ("offset" >= 0),
   size INTEGER NOT NULL DEFAULT 0,
   first_read_at INTEGER NOT NULL CHECK (first_read_at BETWEEN 1000000000000 AND 100000000000000),
   last_read_at INTEGER NOT NULL,
@@ -796,15 +765,13 @@ CREATE TABLE sources (
   PRIMARY KEY (id),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE starts (
+CREATE TABLE IF NOT EXISTS starts (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   at INTEGER NOT NULL CHECK (at BETWEEN 1000000000000 AND 100000000000000),
   PRIMARY KEY (source_id, at_offset)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE steps (
+CREATE TABLE IF NOT EXISTS steps (
   id TEXT NOT NULL,
   session_id TEXT NOT NULL,
   run_id TEXT,
@@ -825,25 +792,23 @@ CREATE TABLE steps (
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE timers (
+CREATE TABLE IF NOT EXISTS timers (
   project TEXT NOT NULL,
   name TEXT NOT NULL,
   every INTEGER,
   fires_at INTEGER NOT NULL,
-  action TEXT NOT NULL,
+  "action" TEXT NOT NULL,
   agent TEXT,
   last_fired_at INTEGER,
   PRIMARY KEY (project, name)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE tombstones (
+CREATE TABLE IF NOT EXISTS tombstones (
   id TEXT NOT NULL,
   entity_kind TEXT NOT NULL,
   entity_id TEXT NOT NULL,
   field TEXT,
   why TEXT NOT NULL,
-  by TEXT NOT NULL,
+  "by" TEXT NOT NULL,
   at INTEGER NOT NULL,
   kept TEXT NOT NULL CHECK (kept IN ('digest', 'pointer', 'nothing')),
   ledger_machine TEXT NOT NULL,
@@ -851,8 +816,7 @@ CREATE TABLE tombstones (
   PRIMARY KEY (id),
   FOREIGN KEY (ledger_machine, ledger_seq) REFERENCES ledger (machine, seq) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE tool_calls (
+CREATE TABLE IF NOT EXISTS tool_calls (
   id TEXT NOT NULL,
   api_call_id TEXT,
   step_id TEXT,
@@ -876,14 +840,12 @@ CREATE TABLE tool_calls (
   FOREIGN KEY (api_call_id) REFERENCES api_calls (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-
-CREATE TABLE tool_kinds (
+CREATE TABLE IF NOT EXISTS tool_kinds (
   tool TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('read', 'write', 'run', 'search', 'web', 'spawn', 'message', 'mcp', 'other')),
   PRIMARY KEY (tool)
 ) STRICT;
-
-CREATE TABLE work (
+CREATE TABLE IF NOT EXISTS work (
   session_id TEXT NOT NULL,
   how TEXT NOT NULL CHECK (how IN ('dispatch', 'pr-link', 'branch', 'now-line')),
   from_at INTEGER NOT NULL CHECK (from_at BETWEEN 1000000000000 AND 100000000000000),
@@ -893,8 +855,7 @@ CREATE TABLE work (
   at_offset INTEGER NOT NULL,
   PRIMARY KEY (session_id, how, from_at)
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE work_items (
+CREATE TABLE IF NOT EXISTS work_items (
   pattern TEXT NOT NULL,
   external_id TEXT NOT NULL,
   source_id INTEGER NOT NULL,
@@ -909,4 +870,3 @@ CREATE TABLE work_items (
   PRIMARY KEY (pattern, external_id),
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
-

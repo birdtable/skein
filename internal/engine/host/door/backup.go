@@ -30,7 +30,7 @@ func backupRoute(mux *http.ServeMux, k Keeper) {
 			refuse(w, http.StatusBadRequest, fmt.Errorf("backups are in an absolute, clean folder: got %q", folder))
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineBackedUp{Contract: spec.ContractVersion, Backups: b.Last(folder)})
+		answer(w, http.StatusOK, spec.EngineBackedUp{Contract: spec.DoorVersion, Backups: b.Last(folder)})
 	})
 	mux.HandleFunc("POST "+spec.EngineBackupPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineBackup
@@ -41,6 +41,6 @@ func backupRoute(mux *http.ServeMux, k Keeper) {
 			refuse(w, http.StatusBadRequest, fmt.Errorf("a backup goes to an absolute, clean folder and keeps 1 or more: got %q and %d", m.Folder, m.Keep))
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineBackedUp{Contract: spec.ContractVersion, Backups: b.Backup(r.Context(), m.Folder, m.Keep)})
+		answer(w, http.StatusOK, spec.EngineBackedUp{Contract: spec.DoorVersion, Backups: b.Backup(r.Context(), m.Folder, m.Keep)})
 	})
 }

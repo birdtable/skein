@@ -10,7 +10,7 @@ package record
 // roster gives it; no table of fleets is kept.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, host_timers, host_queue, machine_room and engine_runs, as registry.go asks of each table's file. Their column
+// ci_waits, host_timers, host_queue, machine_room, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -116,6 +116,8 @@ func init() {
 			{Name: "created_at", Type: Time},
 			{Name: "attempts", Type: Integer, Check: "attempts >= 0", Note: "the sends tried"},
 			{Name: "last_error", Type: Text, Nullable: true, Note: "the last send's failure, redacted"},
+			{Name: "tried_at", Type: Time, Nullable: true, Note: "when the last send was tried"},
+			{Name: "failing_since", Type: Time, Nullable: true, Note: "the first failed send since the row last went; NULL once one goes"},
 		},
 	})
 	Register(Table{
@@ -166,6 +168,28 @@ func init() {
 			{Name: "last_seen_at", Type: Time, Note: "written again about once a minute while it runs"},
 			{Name: "stopped_at", Type: Time, Nullable: true, Note: "null while it runs, and for good where it ended without saying"},
 			{Name: "stop_reason", Type: Text, Nullable: true, Check: "stop_reason IN ('signal', 'command', 'replaced', 'failed')"},
+		},
+	})
+	Register(Table{
+		Name: "job_runs", Kind: Live, PrimaryKey: []string{"machine", "job", "slot", "started_at"},
+		Note: "one run of skein job holding a slot: written at the take and again at the release",
+		Columns: []Column{
+			{Name: "machine", Type: Text},
+			{Name: "job", Type: Text},
+			{Name: "slot", Type: Integer, Check: "slot >= 0"},
+			{Name: "started_at", Type: Time, Note: "when the slot was taken"},
+			{Name: "queued_at", Type: Time, Check: "queued_at <= started_at", Note: "when skein job asked for it"},
+			{Name: "ended_at", Type: Time, Nullable: true, Check: "ended_at >= started_at", Note: "null while it runs, and for good where the holder died first"},
+			{Name: "exit", Type: Integer, Nullable: true, Note: "the command's exit status, null with ended_at"},
+			{Name: "project", Type: Text, Nullable: true, Note: "NULL: run outside a project"},
+			{Name: "agent", Type: Text, Nullable: true, Note: "NULL: a person"},
+			{Name: "kind", Type: Text, Nullable: true},
+			{Name: "priority", Type: Integer},
+			{Name: "command", Type: Text, Note: "masked, through redact"},
+			{Name: "load_start", Type: Real, Nullable: true, Check: "load_start >= 0", Note: "the one-minute load average at the take; NULL: unread"},
+			{Name: "load_end", Type: Real, Nullable: true, Check: "load_end >= 0", Note: "at the release"},
+			{Name: "pressure_start", Type: Text, Nullable: true, Note: "the memory pressure word at the take; NULL: unread"},
+			{Name: "pressure_end", Type: Text, Nullable: true, Note: "at the release"},
 		},
 	})
 }

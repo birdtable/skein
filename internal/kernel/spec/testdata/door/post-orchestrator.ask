@@ -1,0 +1,8 @@
+spec.EngineOrchestrator
+contract int
+project string
+place string
+machine string omitempty
+since time.Time
+handed_from string omitempty
+protocol int

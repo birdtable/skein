@@ -326,6 +326,34 @@ func TestHeldNoteTTLDefaultsToTwelveHours(t *testing.T) {
 	}
 }
 
+// A roster that leaves trust_folders out has each start trust its folders,
+// skein's default, read from the one place that defines it; false turns the
+// writes off, and a value that is not true or false is refused by check.
+//
+// What it costs when this fails: an unattended start sits at a trust dialog,
+// or a roster that turned the writes off has them made anyway.
+func TestTrustFoldersDefaultsToOn(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		line string
+		want bool
+	}{{"", DefaultTrustFolders}, {"trust_folders = false\n", false}, {"trust_folders = true\n", true}} {
+		f, err := Parse("skein.toml", []byte(base+c.line+builder))
+		if err != nil {
+			t.Fatalf("%q: %v", c.line, err)
+		}
+		if f.Trusts() != c.want {
+			t.Errorf("%q: trusts %v, want %v", c.line, f.Trusts(), c.want)
+		}
+	}
+	if !DefaultTrustFolders {
+		t.Error("skein's default is to trust the folders it hands the runtime")
+	}
+	if _, err := Parse("skein.toml", []byte(base+"trust_folders = \"yes\"\n"+builder)); err == nil || !strings.Contains(err.Error(), "trust_folders") {
+		t.Errorf("a trust_folders that is not a bool: %v", err)
+	}
+}
+
 // G-601, B-651: a roster that sets no [talk] window holds an agent the
 // operator focuses on for 30m by default, one that sets it holds that long,
 // "never" turns focus off, and a value that is not a time, or is past the

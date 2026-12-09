@@ -1,0 +1,17 @@
+spec.EngineInbox
+contract int
+notes []spec.EngineNote
+notes[].contract int omitempty
+notes[].project string
+notes[].machine string
+notes[].agent string
+notes[].id string
+notes[].at time.Time
+notes[].from string
+notes[].text string
+notes[].ticket string omitempty
+notes[].quiet bool omitempty
+notes[].seen string omitempty
+notes[].hold string omitempty
+notes[].handed time.Time omitzero
+notes[].seq int64 omitempty

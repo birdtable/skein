@@ -1,0 +1,194 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/clock"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	kspec "github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// A holder is stalled once its command has used no CPU time for the job's
+// stall_after, counted from its last progress and never from when it took
+// the slot; a waiter, an unread holder and one no sample has read are not.
+//
+// What it costs when this fails: a parity run hung at 0% CPU holds the
+// machine's heavy slot for two hours and skein job shows a normal holder
+// (#396), or a long run that is working reads stalled from its start.
+func TestStalledHolder(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
+	took := now.Add(-2 * time.Hour)
+	for _, c := range []struct {
+		name    string
+		h       Holder
+		quiet   time.Duration
+		stalled bool
+	}{
+		{"working for hours", Holder{Slot: 0, Since: took, Progress: now.Add(-5 * time.Minute)}, 5 * time.Minute, false},
+		{"quiet past the limit", Holder{Slot: 0, Since: took, Progress: now.Add(-42 * time.Minute)}, 42 * time.Minute, true},
+		{"quiet exactly the limit", Holder{Slot: 0, Since: took, Progress: now.Add(-30 * time.Minute)}, 30 * time.Minute, true},
+		{"never sampled", Holder{Slot: 0, Since: took}, 0, false},
+		{"unread", Holder{Slot: 0, Since: took, Progress: now.Add(-time.Hour), Command: unreadCommand}, 0, false},
+		{"a waiter", Holder{Slot: -1, Since: took, Progress: now.Add(-time.Hour)}, 0, false},
+	} {
+		quiet, stalled := Stalled(c.h, now, 30*time.Minute)
+		if quiet != c.quiet || stalled != c.stalled {
+			t.Errorf("%s: quiet %s stalled %v, want %s %v", c.name, quiet, stalled, c.quiet, c.stalled)
+		}
+	}
+}
+
+// A tree's sample is the CPU time of what runs below skein job, not of skein
+// job itself, whose sampling uses CPU; a process whose CPU time is unread, or
+// a root not in the table, makes the sample unread.
+func TestATreeSampleLeavesOutItsRoot(t *testing.T) {
+	t.Parallel()
+	tb := kspec.ProcTable{
+		10: {PID: 10, Used: time.Hour, UsedRead: true},
+		11: {PID: 11, PPID: 10, Used: 2 * time.Second, UsedRead: true},
+		12: {PID: 12, PPID: 11, Used: 3 * time.Second, UsedRead: true},
+		20: {PID: 20, PPID: 1, Used: time.Minute, UsedRead: true},
+	}
+	if s, ok := treeSample(tb, 10); !ok || s != (sample{used: 5 * time.Second, n: 2}) {
+		t.Errorf("got %+v %v", s, ok)
+	}
+	if _, ok := treeSample(tb, 99); ok {
+		t.Error("a root not in the table was read")
+	}
+	tb[12] = kspec.Proc{PID: 12, PPID: 11}
+	if _, ok := treeSample(tb, 10); ok {
+		t.Error("a process whose CPU time is unread was read as 0")
+	}
+}
+
+// Progress moves on the first read and whenever the tree's CPU time or its
+// processes change, stays while they do not, and is cleared by an unread
+// sample until a read starts it again.
+func TestProgressMovesOnlyWhenTheTreeUsesCPU(t *testing.T) {
+	t.Parallel()
+	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	var p progress
+	var got time.Time
+	for i, c := range []struct {
+		s    sample
+		ok   bool
+		want time.Time
+	}{
+		{sample{0, 0}, true, at(0)},
+		{sample{time.Second, 1}, true, at(1)},
+		{sample{time.Second, 1}, true, at(1)},
+		{sample{time.Second, 1}, true, at(1)},
+		{sample{time.Second, 2}, true, at(4)},
+		{sample{}, false, time.Time{}},
+		{sample{time.Second, 2}, true, at(6)},
+	} {
+		got = p.next(c.s, c.ok, at(i), got)
+		if !got.Equal(c.want) {
+			t.Errorf("sample %d: progress %s, want %s", i, got, c.want)
+		}
+	}
+}
+
+// A held run writes its progress into its slot, where every reader of the
+// slots sees it, and an unread table clears it there.
+//
+// What it costs when this fails: the stall is judged in skein job's own
+// memory, and status, the stall and wait round and other agents never see it.
+func TestAHeldRunRecordsItsProgress(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	h, err := Acquire(context.Background(), spec(dir, 1, "builder", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Release()
+	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
+	clock := t0
+	tables := []kspec.ProcTable{
+		{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}},
+		{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}},
+		nil,
+	}
+	i := 0
+	read := func() (kspec.ProcTable, error) {
+		tb := tables[i]
+		if tb == nil {
+			return nil, errors.New("the table is not there")
+		}
+		return tb, nil
+	}
+	tick := make(chan time.Time)
+	stop := h.watch(10, read, func() time.Time { return clock }, tick)
+	progressIs := func(want time.Time) {
+		t.Helper()
+		st, err := Read(dir, 1)
+		if err != nil || len(st.Holders) != 1 {
+			t.Fatalf("%+v %v", st, err)
+		}
+		if got := st.Holders[0].Progress; !got.Equal(want) {
+			t.Errorf("the slot says progress %s, want %s", got, want)
+		}
+	}
+	// each send is taken only once the sample before it is recorded
+	advance := func(next int) { i, clock = next, t0.Add(time.Duration(next)*time.Minute); tick <- clock }
+	tick <- t0
+	progressIs(t0)
+	advance(1)
+	tick <- clock
+	progressIs(t0)
+	advance(2)
+	tick <- clock
+	stop()
+	progressIs(time.Time{})
+}
+
+// A slot held past its job's stall_after with no progress is one of the
+// project's stalled runs, with the waiters behind it, and skein job's line
+// says how long and since when; another project's holder, and one within
+// the limit, are neither.
+//
+// What it costs when this fails: skein job lists a hung run as a normal
+// holder, and the stall and wait round tells no lead.
+func TestAStalledSlotIsListedAndFound(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	all := map[string]machine.Job{"heavy-test": {Slots: 2, StallAfter: "30m"}}
+	dir, err := Dir(d, "heavy-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Minute)
+	for _, h := range []Holder{
+		{Project: "acme", Agent: "builder", PID: os.Getpid(), Command: "npm test", Progress: now.Add(-42 * time.Minute)},
+		{Project: "tidy", Agent: "builder", PID: os.Getpid(), Command: "npm test", Progress: now.Add(-42 * time.Minute)},
+	} {
+		held, err := Acquire(context.Background(), Spec{Dir: dir, Slots: 2, Poll: 2 * time.Millisecond, Holder: h})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer held.Release()
+	}
+	runs := StalledRuns(d, "acme", all, now)
+	if len(runs) != 1 || runs[0].Holder.Agent != "builder" || runs[0].Queue != "heavy-test" || runs[0].Quiet != 42*time.Minute {
+		t.Fatalf("stalled runs %+v, want acme/builder's, quiet 42m", runs)
+	}
+	qs, err := Queues(d, all)
+	if err != nil || len(qs) != 1 {
+		t.Fatal(qs, err)
+	}
+	want := "stalled 42m, no CPU time since " + clock.HM(now.Add(-42*time.Minute)) + "; "
+	if got := qs[0].StallNote(runs[0].Holder, now); got != want {
+		t.Errorf("the line says %q, want %q", got, want)
+	}
+	if got := qs[0].StallNote(runs[0].Holder, now.Add(-20*time.Minute)); got != "" {
+		t.Errorf("a holder within the limit: %q", got)
+	}
+}

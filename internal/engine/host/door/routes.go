@@ -44,8 +44,9 @@ var (
 // are kept in, owned or not (ledger.go, events.go); MachineEvents the write of
 // the events no fleet holds, and MachineEventSums their sums; Sends is the
 // machine's count of the messages
-// its agents send, whichever fleet they are of, and Room what its agents and
-// jobs hold of the things it shares (room.go). OnCall has a worker answer
+// its agents send, whichever fleet they are of, Room what its agents and
+// jobs hold of the things it shares (room.go), and JobHistory skein job's
+// runs (jobruns.go). OnCall has a worker answer
 // the Commands of a fleet not owned, whose roster is file, in env over the
 // engine's own, and makes no round for it. A refusal wraps one of the
 // errors above.
@@ -60,6 +61,7 @@ type Keeper interface {
 	MachineEvents() (spec.MachineEvents, error)
 	MachineEventSums() (spec.MachineEventSums, error)
 	Room() (spec.MachineRoom, error)
+	JobHistory() (spec.JobHistory, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -74,7 +76,7 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 func handler(k Keeper, stop func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
-		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.ContractVersion})
+		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
 	mux.HandleFunc("GET "+FleetsPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, fleets(k.Owned()))
@@ -109,6 +111,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
+	jobRunsRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
@@ -135,8 +138,8 @@ func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contra
 		refuse(w, http.StatusBadRequest, fmt.Errorf("the request holds more than one message for %s", r.URL.Path))
 		return false
 	}
-	if *contract != spec.ContractVersion {
-		refuse(w, http.StatusConflict, errors.New(reasons.DoorMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(*contract))))
+	if *contract != spec.DoorVersion {
+		refuse(w, http.StatusConflict, errors.New(reasons.DoorMismatch(strconv.Itoa(spec.DoorVersion), strconv.Itoa(*contract))))
 		return false
 	}
 	return true
@@ -175,12 +178,12 @@ func fleets(owned []spec.EngineFleet) spec.EngineFleets {
 	if owned == nil {
 		owned = []spec.EngineFleet{}
 	}
-	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: owned}
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: owned}
 }
 
 // refuse answers err with status.
 func refuse(w http.ResponseWriter, status int, err error) {
-	answer(w, status, spec.EngineRefusal{Contract: spec.ContractVersion, Error: err.Error()})
+	answer(w, status, spec.EngineRefusal{Contract: spec.DoorVersion, Error: err.Error()})
 }
 
 // answer writes v as JSON with status.

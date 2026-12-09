@@ -1,21 +1,15 @@
 package service
 
-// The unit half of the Service on Linux: the systemd user unit that runs
-// the Engine, which go-proc/service writes to the user's systemd folder and
-// has systemctl --user enable and start.
+// The unit half of the Service on Linux: the marker line of the systemd
+// user unit that runs the Engine, which go-proc/service renders, writes to
+// the user's systemd folder and has systemctl --user enable and start, and
+// the program it runs.
 
 import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"slices"
-	"strconv"
 	"strings"
-	"time"
-
-	gp "github.com/birdtable/go-proc/service"
-
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // unitMarker is the line every unit skein writes starts with: skein edits
@@ -26,57 +20,6 @@ const (
 	unitMarker  = "# Written by skein: skein edits and removes no unit without this line."
 	watchMarker = "# Written by skein for a project's watch: skein edits and removes no unit without this line."
 )
-
-// systemdRestartSec is how many seconds systemd waits before it runs a
-// unit that died again, as the plist's ThrottleInterval.
-const systemdRestartSec = "60"
-
-// systemdUnit is a's systemd user unit: skein with a.Args, the Engine, at
-// login, and again whenever it exits non-zero or dies (Restart=on-failure),
-// its output appended to a.Log. The Engine exits 0 only when stopped on
-// purpose, so a stopped one stays stopped.
-// a.Restart turns the start again off, or sets its pause.
-// A user unit keeps running after logout only with lingering, which is the
-// person's to turn on: skein says the step and never runs it.
-func systemdUnit(a spec.ServiceUnit) []byte {
-	q := func(s string) string { return gp.Quote("linux", s) }
-	// a path setting takes its value as written, with no quoting, but for
-	// its % specifiers
-	raw := func(s string) string { return strings.ReplaceAll(s, "%", "%%") }
-	var b bytes.Buffer
-	b.WriteString(unitMarker + "\n")
-	fmt.Fprintf(&b, "[Unit]\nDescription=skein, %s\n\n[Service]\nType=simple\n", raw(a.Label))
-	fmt.Fprintf(&b, "WorkingDirectory=%s\n", raw(a.Dir))
-	args := []string{q(a.Skein)}
-	for _, s := range a.Args {
-		args = append(args, q(s))
-	}
-	fmt.Fprintf(&b, "ExecStart=%s\n", strings.Join(args, " "))
-	keys := make([]string, 0, len(a.Env))
-	for k := range a.Env {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
-		// an Environment= value takes % as a specifier and no $ (go-proc's own rule)
-		fmt.Fprintf(&b, "Environment=%s\n", strings.ReplaceAll(q(k+"="+a.Env[k]), "$$", "$"))
-	}
-	fmt.Fprintf(&b, "StandardOutput=append:%s\nStandardError=append:%s\n", raw(a.Log), raw(a.Log))
-	restart := "Restart=on-failure\nRestartSec=" + pauseSeconds(a, systemdRestartSec)
-	if a.Restart.Off {
-		restart = "Restart=no"
-	}
-	b.WriteString(restart + "\n\n[Install]\nWantedBy=default.target\n")
-	return b.Bytes()
-}
-
-// pauseSeconds is a's own pause in whole seconds, or def where it has none.
-func pauseSeconds(a spec.ServiceUnit, def string) string {
-	if a.Restart.Pause <= 0 {
-		return def
-	}
-	return strconv.Itoa(int(a.Restart.Pause / time.Second))
-}
 
 // systemdProgram is the program the unit body runs: the first word of its
 // ExecStart, unquoted.

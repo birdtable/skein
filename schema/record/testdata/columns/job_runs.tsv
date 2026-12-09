@@ -1,0 +1,17 @@
+# name	type	nullable	key
+machine	text	no	1
+job	text	no	2
+slot	integer	no	3
+started_at	time	no	4
+queued_at	time	no	0
+ended_at	time	yes	0
+exit	integer	yes	0
+project	text	yes	0
+agent	text	yes	0
+kind	text	yes	0
+priority	integer	no	0
+command	text	no	0
+load_start	real	yes	0
+load_end	real	yes	0
+pressure_start	text	yes	0
+pressure_end	text	yes	0
