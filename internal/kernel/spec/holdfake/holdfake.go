@@ -22,23 +22,31 @@ type Holds struct {
 
 var _ spec.HoldRows = (*Holds)(nil)
 
-var states sync.Map //nolint:gochecknoglobals // state folder to its *Holds: the registry's functions take no value to hold it
+var (
+	statesMu sync.Mutex            //nolint:gochecknoglobals // the fakes by state folder: the registry's function takes no value to hold them
+	states   = map[string]*Holds{} //nolint:gochecknoglobals // as statesMu
+)
 
-// At is the holds of the Engine of state, made on its first use: one fake
-// for a state folder, so tests with folders of their own never meet.
-func At(state string) spec.HoldRows {
-	v, _ := states.LoadOrStore(state, &Holds{})
-	h, _ := v.(*Holds)
-	return h
+// of is the holds of state, made on its first use.
+func of(state string) *Holds {
+	statesMu.Lock()
+	defer statesMu.Unlock()
+	if states[state] == nil {
+		states[state] = &Holds{}
+	}
+	return states[state]
 }
+
+// At is the holds of the Engine of state: one fake for a state folder, so
+// tests with folders of their own never meet.
+func At(state string) spec.HoldRows { return of(state) }
 
 // Wire registers At as the build's holds, which it stays for the test
 // binary, and returns the holds of state, to seed and to read.
 func Wire(t testing.TB, state string) *Holds {
 	t.Helper()
 	spec.RegisterHolds(At)
-	h, _ := At(state).(*Holds)
-	return h
+	return of(state)
 }
 
 // Holds is every hold of project, sorted by agent.
