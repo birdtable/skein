@@ -1,0 +1,24 @@
+spec.EngineUsageRows
+contract int
+usage spec.FleetUsage
+usage.agents []spec.AgentTokens
+usage.agents[].agent string
+usage.agents[].day int64
+usage.agents[].day_unread int64
+usage.agents[].week int64
+usage.agents[].week_unread int64
+usage.kinds []spec.KindTokens
+usage.kinds[].agent string
+usage.kinds[].kind string
+usage.kinds[].tool string omitempty
+usage.kinds[].actions int64
+usage.kinds[].out_tokens float64
+usage.kinds[].in_tokens float64
+usage.kinds[].in_unread int64
+usage.cache []spec.CacheUse
+usage.cache[].agent string
+usage.cache[].model string
+usage.cache[].calls int64
+usage.cache[].unread_calls int64
+usage.cache[].efficiency *float64
+usage.cache[].model_differs *bool
