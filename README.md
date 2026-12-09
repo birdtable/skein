@@ -675,7 +675,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
-  session, the session starts anyway and its start event says the machine may sleep.
+  session, the session starts anyway and its start event says the machine may sleep. On
+  Windows a hold ends with the hook that asks it, so none is kept, and the start event says so.
 - **Exporting a fleet's database.** `skein export <fleet>` names the export, and with
   `--apply` has `skein-engine` write every table of the fleet's database to a Parquet file of
   its own, in a new folder under `exports` beside the database, with a manifest of the rows
