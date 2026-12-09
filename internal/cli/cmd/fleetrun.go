@@ -50,16 +50,13 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	}
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil {
-		fl, code = woken(ctx, fl) // the plan reads the ledger, which the Engine keeps
+		fl, code = runningIf(o.Wait > 0)(woken(ctx, fl)) // the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code
 	}
 	if !slices.Contains(fl.Tree.Kinds(), o.Kind) || slices.Contains(fl.Tree.Agents(), o.Kind) {
 		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s", fl.Roster.Project, o.Kind))
-	}
-	if o.Wait > 0 {
-		runningLine(fl.Roster.Project)
 	}
 	e, err := fl.Tree.Resolve(o.Kind)
 	if err != nil {
