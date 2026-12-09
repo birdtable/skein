@@ -23,7 +23,7 @@
 :root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--fs-s:13px;--fs-m:14px;--fs-l:16px}
 @media (max-width:699px){ :root{--fs-s:14px;--fs-m:15px;--fs-l:17px} }
 :root{
-  --bg:#f4f5f6; --surface:#ffffff; --sunk:#eef0f2; --fg:#161a1f; --muted:#5d6670; --faint:#a3abb4; --line:#dde1e5; --dot:#d3d8dd;
+  --bg:#f4f5f6; --logo-ground:#161a1f; --logo-ink:#ffffff; --surface:#ffffff; --sunk:#eef0f2; --fg:#161a1f; --muted:#5d6670; --faint:#a3abb4; --line:#dde1e5; --dot:#d3d8dd;
   --ink:#161a1f; --grey:#8c96a1; --slate:#5d6b7a;
   --action:#0e7490; --good:#166534; --attn:#854d0e; --bad:#b91c1c; --action-soft:#e3f1f5; --attn-soft:#fbf3e3; --bad-soft:#fbeaea;
   --shadow:0 8px 28px rgba(15,20,30,.14);
@@ -34,12 +34,12 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#0f1215; --surface:#171b20; --sunk:#12161a; --fg:#e7eaee; --muted:#9aa3ad; --faint:#5f6873; --line:#283038; --dot:#222a31;
+  --bg:#0f1215; --logo-ground:#e7eaee; --logo-ink:#161a1f; --surface:#171b20; --sunk:#12161a; --fg:#e7eaee; --muted:#9aa3ad; --faint:#5f6873; --line:#283038; --dot:#222a31;
   --ink:#e7eaee; --grey:#6b7480; --slate:#8a99a8;
   --action:#22d3ee; --good:#4ade80; --attn:#fbbf24; --bad:#f87171; --action-soft:#11303a; --attn-soft:#33290f; --bad-soft:#3a1a1a;
   --shadow:0 8px 28px rgba(0,0,0,.5); color-scheme:dark } }
 :root[data-theme="dark"]{
-  --bg:#0f1215; --surface:#171b20; --sunk:#12161a; --fg:#e7eaee; --muted:#9aa3ad; --faint:#5f6873; --line:#283038; --dot:#222a31;
+  --bg:#0f1215; --logo-ground:#e7eaee; --logo-ink:#161a1f; --surface:#171b20; --sunk:#12161a; --fg:#e7eaee; --muted:#9aa3ad; --faint:#5f6873; --line:#283038; --dot:#222a31;
   --ink:#e7eaee; --grey:#6b7480; --slate:#8a99a8;
   --action:#22d3ee; --good:#4ade80; --attn:#fbbf24; --bad:#f87171; --action-soft:#11303a; --attn-soft:#33290f; --bad-soft:#3a1a1a;
   --shadow:0 8px 28px rgba(0,0,0,.5); color-scheme:dark }
@@ -676,7 +676,7 @@ svg.spark line.ch{stroke:var(--fg);stroke-width:1;vector-effect:non-scaling-stro
   <div class="r1">
     <a class="allp" id="allp" href="?project=">‹ All projects</a>
     <button type="button" class="brand" id="projbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-proj" title="Switch project">
-      <svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#C7D0D8"/><g fill="#161A1F"><circle cx="163.12" cy="128" r="44.8"/><circle cx="82.04" cy="69.12" r="27.68"/><circle cx="82.04" cy="186.88" r="27.68"/></g></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="var(--logo-ground)"/><g fill="var(--logo-ink)"><circle cx="163.12" cy="128" r="44.8"/><circle cx="82.04" cy="69.12" r="27.68"/><circle cx="82.04" cy="186.88" r="27.68"/></g></svg>
       <div class="bt"><b><span id="projname">northwind</span> <span class="chev2" aria-hidden="true">▾</span></b><span>fleet<span class="phsep"> · </span><span class="ph" id="phase">building</span><span class="mockt"> · mock-up</span></span></div>
     </button>
     <button type="button" class="mockb" id="mockb" title="Mock-up with example data. skein reads Claude's own files and keeps no database in v1."><span>mock-up<span class="long"> · example data · read from Claude's own files, no database (v1)</span></span></button>
@@ -1171,7 +1171,7 @@ svg.spark line.ch{stroke:var(--fg);stroke-width:1;vector-effect:non-scaling-stro
   const fmt=n=> n>=1000?(n/1000).toFixed(2)+'B':n>=1?n.toFixed(n>=100?0:1)+'M':Math.round(n*1000)+'k';
   const fleetRR=()=>A.reduce((s,a)=>s+a.rr,0);
   const PERSON=(c,bg)=>`<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="17" fill="${bg||'var(--action-soft)'}" stroke="${c||'var(--action)'}" stroke-width="3"/><use href="#person" transform="translate(0 1.2) scale(.52)" color="${c||'var(--action)'}"/></svg>`;
-  const LOGO=`<svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#C7D0D8"/><g fill="#161A1F"><circle cx="163.12" cy="128" r="44.8"/><circle cx="82.04" cy="69.12" r="27.68"/><circle cx="82.04" cy="186.88" r="27.68"/></g></svg>`;
+  const LOGO=`<svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="var(--logo-ground)"/><g fill="var(--logo-ink)"><circle cx="163.12" cy="128" r="44.8"/><circle cx="82.04" cy="69.12" r="27.68"/><circle cx="82.04" cy="186.88" r="27.68"/></g></svg>`;
 
   // ---------- the formation: v15's busy day, one formation on every screen, a phone's at Fit ----------
   // Every box on one grid, each lead on its box's top edge, its members in rows of up to three under it, each box as wide and as tall
