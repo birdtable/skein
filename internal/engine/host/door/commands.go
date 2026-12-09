@@ -94,7 +94,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 			refuse(w, http.StatusConflict, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineQueued{Contract: spec.ContractVersion, ID: id})
+		answer(w, http.StatusOK, spec.EngineQueued{Contract: spec.DoorVersion, ID: id})
 	})
 	mux.HandleFunc("GET "+AppliedPath+"/{id}", func(w http.ResponseWriter, r *http.Request) {
 		h, ok := c.find(r.PathValue("id"))
@@ -103,7 +103,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 			return
 		}
 		if !waited(r, h.done) {
-			answer(w, http.StatusAccepted, spec.EngineQueued{Contract: spec.ContractVersion, ID: h.cmd.ID})
+			answer(w, http.StatusAccepted, spec.EngineQueued{Contract: spec.DoorVersion, ID: h.cmd.ID})
 			return
 		}
 		answer(w, http.StatusOK, h.applied)
@@ -130,7 +130,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 		case err != nil:
 			refuse(w, http.StatusConflict, err)
 		default:
-			answer(w, http.StatusOK, spec.EngineQueued{Contract: spec.ContractVersion, ID: m.ID})
+			answer(w, http.StatusOK, spec.EngineQueued{Contract: spec.DoorVersion, ID: m.ID})
 		}
 	})
 }
@@ -248,7 +248,7 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	case h.applied.ID != "":
 		return ErrAnswered
 	}
-	m.Contract = spec.ContractVersion
+	m.Contract = spec.DoorVersion
 	h.applied = m
 	close(h.done)
 	return nil
@@ -265,7 +265,7 @@ func (c *commands) expire(now time.Time) {
 				live = append(live, h)
 				continue
 			}
-			h.applied = spec.EngineApplied{Contract: spec.ContractVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
+			h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
 				Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotTaken,
 					Reason: fmt.Sprintf("no worker took it within %s, so nothing of it was applied", spec.EngineCommandBound)}}}
 			close(h.done)

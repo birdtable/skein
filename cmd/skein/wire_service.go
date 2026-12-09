@@ -16,6 +16,6 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	if err != nil {
 		panic(err)
 	}
-	cmd.Service = s
+	cmd.UseService(s)
 	cmd.Runnable = machine.Runnable
 }

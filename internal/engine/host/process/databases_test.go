@@ -120,7 +120,7 @@ func TestTheEngineOpensItsDatabasesAndClosesThemAtTheStop(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run did not listen within 10 s")
 	}
-	file, c := roster(t, "skein.toml"), spec.ContractVersion
+	file, c := roster(t, "skein.toml"), spec.DoorVersion
 	for _, name := range []string{"acme", "tidy"} {
 		var owned spec.EngineFleets
 		if code := ask(t, addr, door.OwnPath, fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, c, name, file), &owned); code != http.StatusOK {

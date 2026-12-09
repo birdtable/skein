@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -40,7 +40,7 @@ func (l LastHooks) For(project string) observe.HookRows {
 		}
 		rows, err := inTime(ctx, func(ctx context.Context) ([]spec.LastHook, error) {
 			return l.Reads(l.State).LastHooks(ctx, spec.LastHooksAsk{Project: project, Sessions: sessions,
-				Kinds: state.HookKinds, After: state.HookAfter, From: from, To: to})
+				Kinds: contract.HookKinds, After: contract.HookAfter, From: from, To: to})
 		})
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", engineSilent, err)

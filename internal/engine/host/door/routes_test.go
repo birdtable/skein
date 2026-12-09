@@ -213,17 +213,17 @@ func call(t *testing.T, h http.Handler, method, path, body string) (int, string)
 }
 
 // The socket's four calls: "are you up" and the read of what it owns
-// answer the contract version; own and let-go reach the keeper and answer
+// answer the door number; own and let-go reach the keeper and answer
 // every fleet owned after them, an empty list where none is; each carries
-// the contract version.
+// the door number.
 //
 // What it costs when this fails: a caller can't tell which fleets the
 // engine owns, or reads a version it does not speak.
-func TestTheCallsAnswerWithTheContractVersion(t *testing.T) {
+func TestTheCallsAnswerWithTheDoorNumber(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	for _, tc := range []struct{ method, path, body, want string }{
 		{http.MethodGet, UpPath, "", fmt.Sprintf(`{"contract":%d}`, c)},
 		{http.MethodGet, FleetsPath, "", fmt.Sprintf(`{"contract":%d,"fleets":[]}`, c)},
@@ -253,7 +253,7 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	for name, tc := range map[string]struct {
 		method, path, body string
 		status             int
@@ -296,7 +296,7 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 // from a fleet already owned, and retries what will never pass.
 func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c)
 	letGo := fmt.Sprintf(`{"contract":%d,"name":"acme"}`, c)
 	for _, tc := range []struct {

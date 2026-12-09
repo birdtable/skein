@@ -224,7 +224,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	_ = os.WriteFile(filepath.Join(filepath.Dir(p.file), "kinds-scout.toml"), nil, 0o600)
 	p.fake.Hold("acme", "hub")
 	dryRun(t, false)
-	out, code := capture(t, func() int { return Run(RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) })
+	out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "refused: cap 1 reached") {
 		t.Fatalf("no wait: exit %d\n%s", code, out)
 	}
@@ -234,8 +234,8 @@ hub = { kind = "lead", repo = "me/acme" }
 	// goroutine reading the pipe never holds the bubble's clock (#3609).
 	out, code = capture(t, func() int {
 		var code int
-		synctest.Test(t, func(*testing.T) {
-			code = Run(RunOptions{File: p.file, Kind: "builder", Task: "list callers", Wait: 30 * time.Minute})
+		synctest.Test(t, func(t *testing.T) {
+			code = Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers", Wait: 30 * time.Minute})
 		})
 		return code
 	})
@@ -250,7 +250,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	p.worktree(t, "hub")
 	p.session(t, map[string]string{"hub": "idle"})
 	t.Setenv("SKEIN_AGENT", "hub")
-	out, code = capture(t, func() int { return Run(RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) })
+	out, code = capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) })
 	if code != 0 || !strings.Contains(out, "reporting to hub") {
 		t.Fatalf("room: exit %d\n%s", code, out)
 	}
@@ -262,12 +262,12 @@ hub = { kind = "lead", repo = "me/acme" }
 		t.Errorf("%+v", in)
 	}
 	for _, c := range []RunOptions{{File: p.file, Kind: "hub"}, {File: p.file, Kind: "nope"}} {
-		if _, code := capture(t, func() int { return Run(c) }); code != ending.Code(ending.Usage) {
+		if _, code := capture(t, func() int { return Run(t.Context(), c) }); code != ending.Code(ending.Usage) {
 			t.Errorf("%+v: %d", c, code)
 		}
 	}
 	con.SetDryRun(true)
-	if out, code := capture(t, func() int { return Run(RunOptions{File: p.file, Kind: "builder"}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != ending.Code(ending.Refused) || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
 		t.Errorf("dry, full: %d\n%s", code, out)
 	}
 }
@@ -927,10 +927,10 @@ builder = { kind = "builder", repo = "me/acme" }
 	_ = os.MkdirAll(filepath.Join(dir, "kinds"), 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "kinds", "scout.toml"), []byte("worktree = true\n"), 0o600)
 	dryRun(t, false)
-	if out, code := capture(t, func() int { return Run(RunOptions{File: p.file, Kind: "scout"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "G-086") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "G-086") {
 		t.Errorf("worktree kind: exit %d\n%s", code, out)
 	}
-	if _, code := capture(t, func() int { return Run(RunOptions{File: p.file, Kind: "scout", Branch: "x"}) }); code != ending.Code(ending.Failed) {
+	if _, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout", Branch: "x"}) }); code != ending.Code(ending.Failed) {
 		t.Errorf("--branch: %d", code)
 	}
 	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", JSON: true}) }); code != ending.Code(ending.Usage) || len(p.starts()) != 0 {
@@ -946,7 +946,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	for name, f := range map[string]func() int{
 		"plan": func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) },
 		"stop": func() int { return Stop(StopOptions{File: p.file, Name: "builder"}) },
-		"run":  func() int { return Run(RunOptions{File: p.file, Kind: "scout"}) },
+		"run":  func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout"}) },
 	} {
 		if out, code := capture(t, f); code != ending.Code(ending.Failed) || !strings.Contains(out, `the launcher "screen": not registered`) {
 			t.Errorf("%s: exit %d\n%s", name, code, out)

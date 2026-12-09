@@ -39,8 +39,8 @@ func TestTheFlakeHuntsRunAsTheySay(t *testing.T) {
 		}
 	}
 	hand := readRepoFile(t, ".github/workflows/flake-hunt.yml")
-	const cancel = "\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"
-	if !strings.Contains(weekly, "\n  group: weekly-hunt-${{ github.ref }}"+cancel) {
+	// when a run may cancel the one before it is TestEveryWorkflowCancelsASupersededRunButNeverMainsOrATags's
+	if !strings.Contains(weekly, "\n  group: weekly-hunt-${{ github.ref }}\n") {
 		t.Error("weekly-hunt.yml does not group its runs by ref")
 	}
 	// two hunts by hand on one ref are of different things, and neither may cancel the other

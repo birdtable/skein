@@ -23,6 +23,6 @@ func logRoute(mux *http.ServeMux, k Keeper) {
 			refuse(w, http.StatusInternalServerError, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineLog{Contract: spec.ContractVersion, Lines: lines})
+		answer(w, http.StatusOK, spec.EngineLog{Contract: spec.DoorVersion, Lines: lines})
 	})
 }

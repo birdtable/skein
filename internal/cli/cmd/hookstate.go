@@ -12,7 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -23,7 +23,7 @@ const hookDays = 24 * time.Hour
 
 // readHooks is the last hook event of each matched session, from
 // skein-engine's rows of the last hookDays, with why it did not answer.
-func readHooks(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
+func readHooks(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
 	rows := statusread.LastHooks{State: d.State, Reads: EngineReads}.For(project)
 	return observe.RowHooks(context.Background(), rows, time.Now().Add(-hookDays), observe.SessionsOf(found)) //nolint:forbidigo // the report's callers hand it no context; the read has EngineDeadline
 }

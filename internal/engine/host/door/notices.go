@@ -39,6 +39,6 @@ func noticeRoutes(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineNotices{Contract: spec.ContractVersion, Notices: open})
+		answer(w, http.StatusOK, spec.EngineNotices{Contract: spec.DoorVersion, Notices: open})
 	})
 }

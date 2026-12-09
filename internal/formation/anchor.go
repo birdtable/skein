@@ -47,6 +47,22 @@ func (a Anchoring) Interval() time.Duration {
 	return DefaultAnchorEvery
 }
 
+// An AnchorSetting is an anchor as a round runs it, the shape of
+// anchoring.Setting, which converts it: no Kind where there is no anchor or
+// To names nothing skein sends to.
+type AnchorSetting struct {
+	Kind, To string
+	Every    time.Duration
+}
+
+// Setting is a's AnchorSetting, the zero one where a is nil.
+func (a *Anchoring) Setting() AnchorSetting {
+	if a == nil {
+		return AnchorSetting{}
+	}
+	return AnchorSetting{Kind: a.Kind(), To: a.To, Every: a.Interval()}
+}
+
 // Anchoring is the roster's [record] anchor, nil where it names none.
 func (f *Formation) Anchoring() *Anchoring {
 	if f.Record == nil {

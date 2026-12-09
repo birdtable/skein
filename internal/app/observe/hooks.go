@@ -6,13 +6,13 @@ package observe
 import (
 	"time"
 
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // HookOf is the reading of rds' one session in hooks, nil where there is
 // not exactly one or hooks holds none for it.
-func HookOf(hooks map[string]*state.HookReading, rds []spec.SessionRead) *state.HookReading {
+func HookOf(hooks map[string]*contract.HookReading, rds []spec.SessionRead) *contract.HookReading {
 	if len(rds) != 1 || rds[0].Err != nil {
 		return nil
 	}
