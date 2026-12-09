@@ -6,8 +6,6 @@ package transcript
 // the same process.
 
 import (
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,77 +86,28 @@ func chosen(homes []string, q spec.ContextAsk) (out []string, own bool, err erro
 	}
 	var newest string
 	var newestAt time.Time
-	files, err := listMains(dirsOf(homes, q.Dir, q.Binding))
+	transcript := ""
+	if q.Binding != nil {
+		transcript = q.Binding.Transcript
+	}
+	files, err := Mains(Folders(homes, q.Dir, transcript))
 	for _, f := range files {
-		id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
+		id := strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")
 		if others[id] {
 			continue
 		}
 		if q.Session != "" && id == q.Session {
-			out, own = append(out, f.path), true
+			out, own = append(out, f.Path), true
 			continue
 		}
-		if newest == "" || f.mod.After(newestAt) {
-			newest, newestAt = f.path, f.mod
+		if newest == "" || f.Mod.After(newestAt) {
+			newest, newestAt = f.Path, f.Mod
 		}
 	}
 	if newest != "" {
 		out = append(out, newest)
 	}
 	return out, own, err
-}
-
-// dirsOf are the folders an agent's transcripts can be in, under each
-// config home in homes: its folder as written and with links followed,
-// and the folder its binding's transcript is in.
-func dirsOf(homes []string, dir string, b *spec.Binding) []string {
-	var out []string
-	resolved, err := filepath.EvalSymlinks(dir)
-	for _, home := range homes {
-		out = append(out, Dir(home, dir))
-		if err == nil && resolved != dir {
-			out = append(out, Dir(home, resolved))
-		}
-	}
-	if b != nil && b.Transcript != "" {
-		out = append(out, filepath.Dir(b.Transcript))
-	}
-	return out
-}
-
-type mainFile struct {
-	path string
-	mod  time.Time
-}
-
-// listMains are the sessions' own transcripts in dirs, each folder once
-// where two resolve to one. A folder that is not there holds none; one
-// that will not list is the error.
-func listMains(dirs []string) ([]mainFile, error) {
-	var out []mainFile
-	var errs error
-	seen := map[string]bool{}
-	for _, d := range dirs {
-		where := d
-		if r, err := filepath.EvalSymlinks(d); err == nil {
-			where = r
-		}
-		if seen[where] {
-			continue
-		}
-		seen[where] = true
-		entries, err := os.ReadDir(d)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		errs = errors.Join(errs, err)
-		for _, en := range entries {
-			if info, e := en.Info(); e == nil && !en.IsDir() && strings.HasSuffix(en.Name(), ".jsonl") {
-				out = append(out, mainFile{filepath.Join(d, en.Name()), info.ModTime()})
-			}
-		}
-	}
-	return out, errs
 }
 
 func earlier(a, b time.Time) time.Time {

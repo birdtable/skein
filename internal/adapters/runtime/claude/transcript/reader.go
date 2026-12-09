@@ -56,6 +56,22 @@ func (Reader) MaxSteps() int { return MaxSteps }
 // MaxMessages is the package's MaxMessages.
 func (Reader) MaxMessages() int { return MaxMessages }
 
+// List is the package's List.
+func (Reader) List(dirs []string) (main, subs []spec.TranscriptEntry, err error) {
+	return List(dirs)
+}
+
+// Folders is the package's Folders.
+func (Reader) Folders(homes []string, dir, transcript string) []string {
+	return Folders(homes, dir, transcript)
+}
+
+// Mode is the package's Mode.
+func (Reader) Mode(dirs []string, session string) (mode, unread string) { return Mode(dirs, session) }
+
+// CleanupDays is the package's CleanupDays.
+func (Reader) CleanupDays(home string) int { return CleanupDays(home) }
+
 // FileID is the file at path as the store keys it, as the cache reads its
 // own: the device and inode go-files reads from the open file, and its
 // size.

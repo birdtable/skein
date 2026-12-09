@@ -257,6 +257,31 @@ type TranscriptReader interface {
 	// and inode, read from the open file, and its size. A file that is not
 	// there is an error that is fs.ErrNotExist.
 	FileID(path string) (transcriptfact.FileID, error)
+	// List is the transcripts in every folder of dirs: the sessions' own and,
+	// apart, their subagents', each sorted by path. A folder that resolves to
+	// one already listed is listed once, one that is not there holds none,
+	// and one that will not list is the error, joined, beside every file
+	// that did.
+	List(dirs []string) (main, subs []TranscriptEntry, err error)
+	// CleanupDays is cleanupPeriodDays in the settings of the config home at
+	// home: how many days the runtime keeps a transcript, its default where
+	// the settings do not say.
+	CleanupDays(home string) int
+	// Folders are the folders an agent working in dir keeps its transcripts
+	// in, under each config home in homes, and the folder of transcript, its
+	// binding's, where that is not "".
+	Folders(homes []string, dir, transcript string) []string
+	// Mode is the permission mode session was last seen in, read off its own
+	// transcript in dirs; unread says why it is "", never a guess.
+	Mode(dirs []string, session string) (mode, unread string)
+}
+
+// A TranscriptEntry is one transcript file a folder listing found: its
+// path, when it last changed and its size.
+type TranscriptEntry struct {
+	Path string
+	Mod  time.Time
+	Size int64
 }
 
 // SessionFiles is what the view calls of the runtime's session list and
