@@ -33,7 +33,7 @@ func (f *Formation) fileKinds() []Kind {
 		i, ok := at[name]
 		if !ok {
 			i, at[name] = len(out), len(out)
-			out = append(out, Kind{Name: name})
+			out = append(out, Kind{Name: name, filed: true})
 		}
 		if ext == ".toml" {
 			m := ownKeys(filepath.Join(filepath.Dir(f.path), KindsDir, file))
