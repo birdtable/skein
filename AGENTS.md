@@ -36,7 +36,9 @@ run).
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
-    docs/testing.md), secrets, gofmt and golangci-lint's new lines on the changed packages
+    docs/testing.md), no Go file built on some systems and left out on others without its row in
+    `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
+    compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
     (gragas's preset, for linux and darwin, a finding is red; `task lint-counts`
     counts every line, A-27), with no `skein job` slot, and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
