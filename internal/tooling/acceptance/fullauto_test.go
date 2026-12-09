@@ -93,10 +93,7 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "limit", "an account's limit shown as limit until its reset, and a failed turn continued a bounded number of times, then sent to the lead")
 	})
-	t.Run("prune", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "prune", "the Engine pruning every day, and when a start or a job waits on the disk floor")
-	})
+	t.Run("prune", fullAutoPrune)
 	t.Run("store", func(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "store", "the store keeping rows and files only for machine.toml's keep_days")

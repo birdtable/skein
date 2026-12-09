@@ -11,4 +11,3 @@ store: the store keeping rows and files only for machine.toml's keep_days
 engine hang: a hung round or door ending the Engine, so its unit starts it again
 restart bound: restarts bound by a growing gap, then the agent held and its lead told once
 limit: an account's limit shown as limit until its reset, and a failed turn continued a bounded number of times, then sent to the lead
-prune: the Engine pruning every day, and when a start or a job waits on the disk floor
