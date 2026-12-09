@@ -67,8 +67,11 @@ type AskInput struct {
 // through; Held is whether the call was one the guard holds at all, which
 // is recorded either way.
 type Decision struct {
-	Deny   bool
-	Held   bool
+	Deny bool
+	Held bool
+	// Digest is the rate guard's: the message is not sent as it is, and
+	// is held in the receiver's inbox instead, with the others past the limit.
+	Digest bool
 	Reason string
 }
 

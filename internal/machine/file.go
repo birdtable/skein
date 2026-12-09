@@ -234,6 +234,9 @@ type Notify struct {
 	// holds live work, an open ticket or unsaved work in its folder, before
 	// its lead is told. Default 30m.
 	QuietAfter string `toml:"quiet_after"`
+	// LimitResumeAfter is how long after the reset of the account's limit
+	// that ended an agent's turn before skein continues it. Default 5m.
+	LimitResumeAfter string `toml:"limit_resume_after"`
 }
 
 // The defaults of [notify]'s turn_retry_gap and turn_retries.
@@ -244,6 +247,20 @@ const (
 
 // DefaultQuietAfter is [notify] quiet_after unset.
 const DefaultQuietAfter = 30 * time.Minute
+
+// DefaultLimitResumeAfter is [notify] limit_resume_after unset.
+const DefaultLimitResumeAfter = 5 * time.Minute
+
+// ResumeAfterDuration is [notify] limit_resume_after,
+// DefaultLimitResumeAfter when unset.
+func (n *Notify) ResumeAfterDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.LimitResumeAfter); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultLimitResumeAfter
+}
 
 // QuietDuration is [notify] quiet_after, DefaultQuietAfter when unset.
 func (n *Notify) QuietDuration() time.Duration {
@@ -964,7 +981,7 @@ func (n Notify) check() []error {
 	if n.TurnRetries != nil && *n.TurnRetries < 0 {
 		errs = append(errs, fmt.Errorf("notify.turn_retries %d is below 0: 0 continues no failed turn", *n.TurnRetries))
 	}
-	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "turn_retry_gap": n.TurnRetryGap, "quiet_after": n.QuietAfter} {
+	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "turn_retry_gap": n.TurnRetryGap, "quiet_after": n.QuietAfter, "limit_resume_after": n.LimitResumeAfter} {
 		if v == "" {
 			continue
 		}

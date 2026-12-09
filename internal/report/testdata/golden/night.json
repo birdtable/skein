@@ -152,6 +152,7 @@
         "limitsHit": null,
         "failedTurns": null,
         "runtimeMinutes": null,
+        "kinds": [],
         "flagged": []
       },
       {
@@ -160,6 +161,7 @@
         "limitsHit": null,
         "failedTurns": null,
         "runtimeMinutes": null,
+        "kinds": [],
         "flagged": []
       },
       {
@@ -168,6 +170,7 @@
         "limitsHit": null,
         "failedTurns": null,
         "runtimeMinutes": null,
+        "kinds": [],
         "flagged": []
       },
       {
@@ -176,6 +179,7 @@
         "limitsHit": null,
         "failedTurns": null,
         "runtimeMinutes": null,
+        "kinds": [],
         "flagged": []
       },
       {
@@ -184,6 +188,7 @@
         "limitsHit": null,
         "failedTurns": null,
         "runtimeMinutes": null,
+        "kinds": [],
         "flagged": []
       }
     ],
@@ -191,8 +196,11 @@
       "restarts": null,
       "limitsHit": null,
       "failedTurns": null,
-      "runtimeMinutes": null
-    }
+      "runtimeMinutes": null,
+      "kinds": []
+    },
+    "sizes": null,
+    "runtime": null
   },
   "roles": [
     {

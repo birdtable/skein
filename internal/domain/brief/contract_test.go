@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A form is one form of the brief: its golden's name and its input.
@@ -24,23 +25,23 @@ func forms() []form {
 			Reports: []string{"builder-2", "scout-1"}, Summary: "the shop's tickets, one builder at a time", Card: "agents/shop-lead.md",
 			Phase: "building, since 2026-10-21", PhaseAllows: "starts any; pushes to any", MayAsk: true,
 			Worktree: "/w/shop-lead", Branch: "skein/shop-lead", Scratch: "/s/shop-lead",
-			LogWhere: "docs/runs/shop/2026-10-21.md", Log: "NOW (builder-2): ticket #41 at review\n", MessageMax: 6,
+			LogWhere: "docs/runs/shop/2026-10-21.md", Log: "NOW (builder-2): ticket #41 at review\n", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30,
 			Instructions: []Instruction{{Level: "kind", Path: "kinds/lead.md", File: "/f/kinds/lead.md", Text: "Hand out one ticket at a time.\n"}}}},
 		{"builder", Input{Agent: "builder-2", Kind: "builder", Team: "shop", Chain: []string{"shop-lead", "hub", "operator"}, Lead: "shop-lead",
 			Summary: "tickets for the shop", Card: "agents/builder-2.md",
 			Phase: "building, since 2026-10-21", PhaseAllows: "starts any; pushes to any", MayAsk: true,
-			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6,
+			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30,
 			Instructions: []Instruction{{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: "One ticket, one small PR.\n"}}}},
 		{"resumed", Input{Agent: "builder-2", Kind: "builder", Team: "shop", Chain: []string{"shop-lead", "hub", "operator"}, Lead: "shop-lead",
 			Summary: "tickets for the shop", Card: "agents/builder-2.md",
 			Phase: "building, since 2026-10-21", PhaseAllows: "starts any; pushes to any", MayAsk: true,
-			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6,
+			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30,
 			Now:          "NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)",
 			Instructions: []Instruction{{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: "One ticket, one small PR.\n"}}}},
 		{"compacted", Input{Agent: "builder-2", Kind: "builder", Team: "shop", Chain: []string{"shop-lead", "hub", "operator"}, Lead: "shop-lead",
 			Summary: "tickets for the shop", Card: "agents/builder-2.md",
 			Phase: "building, since 2026-10-21", PhaseAllows: "starts any; pushes to any", MayAsk: true,
-			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6,
+			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30,
 			Now: "NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)",
 			Instructions: []Instruction{
 				{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: long(200)},

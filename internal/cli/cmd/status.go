@@ -82,8 +82,7 @@ type AgentStatus struct {
 	Context     *int              `json:"context"`
 	ContextRise *spec.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
-	// now, with the fields that changed; absent for an
-	// agent not running.
+	// now, with the fields that changed; absent for an agent not running.
 	Config *config.Drift `json:"config,omitempty"`
 	Engine *EngineAgent  `json:"engine,omitempty"` // skein-engine's row, beside State (status_engine.go)
 	// Adopted is a session adopt bound that still runs where it was
@@ -109,7 +108,8 @@ type AgentStatus struct {
 	// started is the ledger's last start of an agent it read no session
 	// record for, and zero otherwise: markPanes asks its launcher whether
 	// its pane still runs.
-	started time.Time
+	started    time.Time
+	limitUntil time.Time // a limited agent's reset as its account says it now, zero where unread
 }
 
 // OtherSession is a session record no declared agent matched.

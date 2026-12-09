@@ -90,6 +90,14 @@ type Inputs struct {
 	// rows were not read, when none of it was.
 	Spans    map[string]spec.ReportAgent
 	SpansErr string
+	// Sizes are the machine's databases' sizes over the span's days, the
+	// Engine's database_sizes; SizesErr is why they were not read.
+	Sizes    []spec.DatabaseSize
+	SizesErr string
+	// Runtime is the runtime's version as its adapter reports it;
+	// RuntimeErr is why it could not be read.
+	Runtime    string
+	RuntimeErr string
 	// Questions are those routed up the chain: decided and still open.
 	Questions Questions
 	// Flags are the roster's [report] flags: an agent's restarts or failed

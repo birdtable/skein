@@ -65,19 +65,17 @@ func extraHomes(c machine.Config) []accounts.Extra {
 }
 
 // accountOf is the label of the account the home labelled home runs on now,
-// "" where it is not known, and note with its reset (observe.LimitedNote).
-func accountOf(f accounts.Found, home, note string, now time.Time) (label, noted string) {
-	if f.ReportErr != nil {
-		return "", observe.LimitedNote(note, false, nil, now)
-	}
+// "" where it is not known, and note with its reset and the reset itself
+// (observe.LimitedNote).
+func accountOf(f accounts.Found, home, note string, now time.Time) (string, string, time.Time) {
+	label, read, windows := "", false, []spec.UsageWindow(nil)
 	for _, h := range f.Homes {
-		if h.Label == home {
-			if a, ok := f.Report.AccountOf(h); ok {
-				return a.Label(), observe.LimitedNote(note, a.ReadAt != nil, a.UsageWindows(), now)
-			}
+		if a, ok := f.Report.AccountOf(h); ok && h.Label == home && f.ReportErr == nil {
+			label, read, windows = a.Label(), a.ReadAt != nil, a.UsageWindows()
 		}
 	}
-	return "", observe.LimitedNote(note, false, nil, now)
+	noted, until := observe.LimitedNote(note, read, windows, now)
+	return label, noted, until
 }
 
 // allUnread is whether every home lost both its sources.
