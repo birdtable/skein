@@ -806,7 +806,7 @@ type Sweep struct {
 	Gap     time.Duration
 }
 
-// Told is whether the watch tells a's lead of it once: a start refused over
+// Told is whether a's lead is told of it once, by up --watch's rounds: a start refused over
 // a process skein did not start, or one the restart bound holds.
 func (a Action) Told() bool { return a.Do == Queued && a.Guard == spec.GuardHolder || a.Bounded }
 
