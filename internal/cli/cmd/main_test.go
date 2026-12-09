@@ -78,6 +78,7 @@ func TestMain(m *testing.M) {
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in
 	Engine = spec.Engine{List: worker.At}
+	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
 	// a short git read past three seconds at a load of 19 is the machine (#211)
