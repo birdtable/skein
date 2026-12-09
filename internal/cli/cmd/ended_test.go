@@ -55,12 +55,8 @@ func TestALostSessionIsStoppedUnexpectedlyAndResumed(t *testing.T) {
 	if s := got(); s["builder"] != string(contract.StoppedUnexpectedly) {
 		t.Errorf("an adopted builder: %v", s)
 	}
-	// The plan resumes hub's conversation: its minted id is in launch.json.
-	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "acme", "agents", "hub")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "launch.json"), []byte(`{"session":"11111111-1111-4111-8111-111111111111","at":"2026-10-21T00:00:00Z"}`), 0o600); err != nil {
+	// The plan resumes hub's conversation: its minted id is its launch row.
+	if err := writeLaunched(envDirs(t), "acme", "hub", "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatal(err)
 	}
 	// and its transcript is there: a resume needs one.

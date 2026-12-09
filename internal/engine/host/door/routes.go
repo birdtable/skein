@@ -119,6 +119,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	restoreRoute(mux, k)
 	messageRoute(mux, k)
 	inboxRoutes(mux, k)
+	launchRoutes(mux, k)
 	streamRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop

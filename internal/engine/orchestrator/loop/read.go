@@ -5,7 +5,9 @@ package loop
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -80,7 +82,8 @@ type Records interface {
 	// Instance is a running name the roster does not declare, where it is an
 	// instance of a declared kind.
 	Instance(name string) (plan.Agent, bool)
-	// Launched is the session id skein minted at the agent's last start.
+	// Launched is the session id skein minted at the agent's last start:
+	// an error wrapping fs.ErrNotExist where it minted none.
 	Launched(agent string) (string, error)
 	StandDown(agent string) (StandDown, error)
 	// Log reads the log of past actions. With an error the Log still answers
@@ -265,6 +268,8 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 		}
 	} else if s, err := h.Launched(agent); err == nil {
 		o.Session = s
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		o.SessionUnread = err.Error()
 	}
 	if o.Session == "" {
 		return

@@ -1,0 +1,8 @@
+# name	type	nullable	key
+project	text	no	1
+name	text	no	2
+kind	text	no	0
+parent	text	no	0
+team	text	yes	0
+task	text	yes	0
+at	time	no	0

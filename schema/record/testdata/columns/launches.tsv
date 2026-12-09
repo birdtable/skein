@@ -1,0 +1,5 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+session_id	text	no	0
+at	time	no	0

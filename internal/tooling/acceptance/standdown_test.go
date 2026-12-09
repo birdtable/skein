@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -36,11 +35,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	hadATurn(t, env, "tidy", "builder", filepath.Join(agents, "builder"))
-	b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "launch.json"))
-	var l struct{ Session string }
-	if json.Unmarshal(b, &l) != nil || l.Session == "" {
-		t.Fatalf("launch.json: %s", b)
-	}
+	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
 
 	// a stop asked it, and the run ended before it stood down
 	if _, err := standdown.Ask(paths.Dirs{State: stateOf(env)}, "tidy", "builder", l.Session, "stop", time.Now()); err != nil {
