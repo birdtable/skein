@@ -7,6 +7,7 @@
 package capture
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/factfeed"
+	"github.com/birdtable/skein/internal/facts/event"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -37,7 +39,7 @@ type Options struct {
 	Project string
 	Rows    spec.FactRows
 	Reader  spec.TranscriptReader
-	Machine string
+	Machine string // the machine reading, the local one when empty
 	// Bound is the longest a pass reads for, the rest left to the next.
 	Bound func() time.Duration
 	Now   func() time.Time
@@ -63,6 +65,7 @@ type stamp struct {
 
 // New is a Feed of o. Its feeder lives as long as the Feed and ctx's values.
 func New(ctx context.Context, o Options) *Feed {
+	o.Machine = cmp.Or(o.Machine, event.LocalMachine())
 	f := &Feed{o: o, owner: map[string]string{}, done: map[string]stamp{}}
 	f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
 		Resolve: f.resolve, Machine: o.Machine, After: o.After,
@@ -159,6 +162,7 @@ func (f *Feed) ids(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bo
 			if err != nil {
 				return nil, false
 			}
+			id.Machine = f.o.Machine // a sweep keeps the files of its machine, by their keys
 			out = append(out, id)
 		}
 	}

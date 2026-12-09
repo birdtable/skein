@@ -4,9 +4,8 @@ import (
 	"context"
 	"time"
 
+	appcapture "github.com/birdtable/skein/internal/app/capture"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/engine/host/capture"
-	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -16,18 +15,18 @@ var EngineFacts func(state string) spec.FactRows //nolint:gochecknoglobals // th
 
 // newCapture is the worker's feed of its fleet's transcripts, nil where no
 // Engine or no runtime is wired.
-func newCapture(ctx context.Context, fl *crew) *capture.Feed {
+func newCapture(ctx context.Context, fl *crew) *appcapture.Feed {
 	rd, err := spec.WiredTranscripts()
 	if EngineFacts == nil || err != nil {
 		return nil
 	}
-	return capture.New(ctx, capture.Options{Project: fl.Roster.Project, Rows: EngineFacts(fl.Dirs.State), Reader: rd,
-		Machine: event.LocalMachine(), Bound: func() time.Duration { return fl.Roster.FeedFor() }, Now: fl.Now})
+	return appcapture.New(ctx, appcapture.Options{Project: fl.Roster.Project, Rows: EngineFacts(fl.Dirs.State), Reader: rd,
+		Bound: func() time.Duration { return fl.Roster.FeedFor() }, Now: fl.Now})
 }
 
 // feedRound is one pass of feed over the agents' folders, what it left
 // unread kept in the round's status.
-func feedRound(ctx context.Context, feed *capture.Feed, fl *crew) {
+func feedRound(ctx context.Context, feed *appcapture.Feed, fl *crew) {
 	if feed == nil {
 		return
 	}
@@ -36,10 +35,10 @@ func feedRound(ctx context.Context, feed *capture.Feed, fl *crew) {
 		return
 	}
 	cands, _ := candidates(ctx, fl.Dirs, fl.Roster)
-	var agents []capture.Agent
+	var agents []appcapture.Agent
 	for _, c := range cands {
 		if c.Dir != "" {
-			agents = append(agents, capture.Agent{Name: c.Agent, Folders: rd.Folders(statusread.HomeDirs(fl.Homes), c.Dir, transcriptOf(c.Binding))})
+			agents = append(agents, appcapture.Agent{Name: c.Agent, Folders: rd.Folders(statusread.HomeDirs(fl.Homes), c.Dir, transcriptOf(c.Binding))})
 		}
 	}
 	fl.report.Unread = append(fl.report.Unread, feed.Round(ctx, agents)...)
