@@ -1,6 +1,6 @@
 package guard
 
-// The GUI guard's decision (#3592): a call that drives the machine's screen
+// The GUI guard's decision: a call that drives the machine's screen
 // is held while the screen is locked, while a person used the keyboard or
 // pointer in the last Idle, and, for keystrokes or clicks a shell line sends
 // to an app it names, while another app is in front. It reads nothing: the

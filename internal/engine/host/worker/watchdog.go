@@ -1,6 +1,6 @@
 package worker
 
-// The watchdog (#4695): a fleet's round that runs past its limit, or an
+// The watchdog: a fleet's round that runs past its limit, or an
 // Engine whose door does not answer its own check, cannot be ended from
 // inside the work that hangs, so the process ends: it leaves every
 // goroutine's stack in its log, which is what a person reads to find

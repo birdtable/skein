@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/gate"
 )
 
-// An Action is what a guard refused, as its repeats are counted (#2001):
+// An Action is what a guard refused, as its repeats are counted:
 // two refusals of `git push origin main` and `git push --force origin main`
 // are one action to a person, and so they are one here. It is a small
 // value, and later rows store its Digest, so its fields and its form do not
@@ -66,7 +66,7 @@ func (a Action) Digest() string {
 }
 
 // LineAction is the action a Bash line is under rule: the target of its
-// first command rule matches, as domain/gate reads the line (B-061), or of
+// first command rule matches, as domain/gate reads the line, or of
 // every command it runs, in order, where rule is no pattern a command
 // matches (a guard's own name). A line that can't be read, or runs no
 // command, is unread.

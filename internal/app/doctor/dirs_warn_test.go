@@ -8,7 +8,7 @@ import (
 // doctor warns of a project's folder two rosters claim, under one spelling
 // or two, naming both and the fix, and of a project's folder whose owner is
 // no longer in the registry, with the fix; one roster's folders and an
-// agent's folder say nothing here (G-526, #2505).
+// agent's folder say nothing here.
 //
 // What it costs when this fails: two rosters share a folder unseen, and a
 // cleanup from one deletes what the other's agents hold.

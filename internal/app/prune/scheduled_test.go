@@ -35,7 +35,7 @@ func (s stopped) Roster(_ paths.Dirs, project string) (string, bool, error) {
 // start or a job waits, and again on its own once a day has passed.
 //
 // What it costs when this fails: the disk fills with old scratch (it held
-// 399 GB once, #3475), and every start and heavy run waits on the floor with
+// 399 GB once), and every start and heavy run waits on the floor with
 // nothing freeing space, so a long run ends at a refusal.
 func TestTheEnginePrunesOnItsSchedule(t *testing.T) {
 	t.Parallel()

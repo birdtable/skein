@@ -1,5 +1,5 @@
 // Package worktrees is doctor's reading of each agent's worktree for the
-// protected folders (11.5, #1831, wired by #909): the location walk, handed
+// protected folders (11.5, wired by #909): the location walk, handed
 // the roster's own rule, run over the agents whose folder is there, and told
 // in doctor's words. It sits between the walk, of doctor's domain, and the
 // roster's rule, which doctor's domain does not import, so neither imports

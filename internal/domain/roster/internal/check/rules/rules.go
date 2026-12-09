@@ -30,7 +30,7 @@ func Known() []string { return []string{"irreversible", "protected_paths"} }
 // Security are the security-class keys: an unknown key under one of them
 // is refused, and any other unknown key is warned (plan, section 8 item
 // 23). The list is nearest's, which the roster, machine.toml and config
-// files are read by, so check and the loaders hold one list (#1780).
+// files are read by, so check and the loaders hold one list.
 func Security() []string { return keyclass.Security() }
 
 // A Severity is whether a finding stops check or only tells.

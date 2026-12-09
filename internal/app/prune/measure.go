@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/agentdir"
 )
 
-// A Held is what one agent's scratch and tmp take on the disk (#3481).
+// A Held is what one agent's scratch and tmp take on the disk.
 type Held struct {
 	Agent string `json:"agent"`
 	Bytes int64  `json:"bytes"`

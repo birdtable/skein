@@ -2,7 +2,7 @@ package roster
 
 // The configuration version's inputs and id, for the layers above the
 // domain: the version package is internal to roster, so a start that builds
-// its inputs reaches them here (#1782). Nothing in this file decides
+// its inputs reaches them here. Nothing in this file decides
 // anything; each name is the version package's own.
 
 import "github.com/birdtable/skein/internal/domain/roster/internal/version"

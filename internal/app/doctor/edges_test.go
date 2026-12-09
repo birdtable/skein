@@ -17,7 +17,7 @@ func at(hour int) time.Time { return time.Date(2026, 1, 8, hour, 0, 0, 0, time.U
 // names them, a sum of several as so many, with the latest failure by its
 // time; an adapter only the record met is a
 // row too, not linked; and only the launcher and runtime the roster uses
-// are named (#2509).
+// are named.
 //
 // What it costs when this fails: an adapter skein links and never called is
 // not seen, so an outside call that should have happened and did not is the

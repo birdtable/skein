@@ -30,7 +30,7 @@ func weekly(label string, scoped *float64, weekReset time.Time) spec.Quota {
 		Scoped: &spec.ScopedWeeks{Windows: []spec.ScopedUse{{Name: "plan-a", Pct: scoped, Reset: &weekReset}}}}
 }
 
-// TestScopedWeek is #2065's gate: with every account's plan-a week at 97%
+// TestScopedWeek is the scoped week's gate: with every account's plan-a week at 97%
 // and the week every model shares at 10%, an agent on model-a, which the
 // project maps to plan-a, is held until that week resets, and an agent on
 // model-b starts. An account whose plan-a week has room takes the start. A

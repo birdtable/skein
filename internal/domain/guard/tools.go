@@ -49,7 +49,7 @@ var errUnread = errors.New("unread")
 
 // Tools are the tool-call guards. Ask and Gate are both Closed, each on an
 // entry the plugin registers in this order; the rate and GUI guards are Open and runs
-// inside the entry that records every step (#3592).
+// inside the entry that records every step.
 var Tools = []Tool{
 	NewTool("gate", Closed, ShellTools, Gate, GateInput{Tool: BashTool, Command: "git push", Rule: "git push", Roster: errUnread}),
 	NewTool("ask", Closed, AskTool, Ask, AskInput{Tool: AskTool, Roster: errUnread, Words: "unattended"}),

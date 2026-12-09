@@ -12,7 +12,7 @@ import (
 )
 
 // Every fixture shapes.json lists fires its rule under the shipped rules,
-// More's seven among them (#2666), leaving no more of its value than the
+// More's seven among them, leaving no more of its value than the
 // rule keeps; and sentences that name a token, a bearer, a password or a
 // URL with no secret's shape in them come out as they went in. The values
 // are read from the fixtures file, which the secrets scan passes by its

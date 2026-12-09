@@ -227,18 +227,18 @@ type Account struct {
 	Source Source     `json:"source"`
 	// Scoped are the account's model-scoped weekly windows, in the order
 	// the switcher gives them: [] for none, never null. ScopedUnread is why
-	// they could not be read, null when they were (#3383).
+	// they could not be read, null when they were.
 	Scoped       []ScopedWindow `json:"scoped"`
 	ScopedUnread *string        `json:"scopedUnread"`
 	// Binds is the name of the one scoped window that binds a start on this
-	// account, null until the binding rule sets it (#3386): reserved, and
+	// account, null until the binding rule sets it: reserved, and
 	// null on every account today, so the page hides its line.
 	Binds *string `json:"binds"`
 }
 
 // A ScopedWindow is one model-scoped weekly window of an account, by the
 // name the switcher gives it: its share and reset null when not read,
-// never 0 (R5). Which model it is for is the project's to say (G-632).
+// never 0 (R5). Which model it is for is the project's to say.
 type ScopedWindow struct {
 	Name  string     `json:"name"`
 	Pct   *float64   `json:"pct"`

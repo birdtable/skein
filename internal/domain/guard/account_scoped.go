@@ -12,7 +12,7 @@ import (
 // week every model shares: an agent on that model is held when its model's
 // week is at the reserve, though the shared week has room, and an agent on
 // any other model is not, since its first turn does not spend that window
-// (#2065, G-632). Which window is a model's is the project's to say, by
+//. Which window is a model's is the project's to say, by
 // the window's name as the switcher reads it (Account.Scoped): the engine
 // names no model (R7).
 

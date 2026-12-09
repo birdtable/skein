@@ -1,6 +1,6 @@
 // Package nowline is a NOW line on its team's run log: the file it goes to,
 // the line as the log keeps it, and its write through the forge's one write
-// to a run log, retried within the roster's [runlog] push_retries (#4694).
+// to a run log, retried within the roster's [runlog] push_retries.
 // The fleet's worker under the Engine runs it, in the door's order; the
 // command a seat types only hands the line up.
 package nowline

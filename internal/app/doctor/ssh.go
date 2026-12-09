@@ -53,7 +53,7 @@ func (h SSHHost) Failed() []SSHCheck {
 
 // SSH asks host whether ssh reaches it with a known host key and whether each program in needs is
 // on its PATH, by three read-only commands, never accepting a key (the ssh launcher is
-// opt-in, #4424). A fix names the host and the line a person runs; skein runs none of them.
+// opt-in). A fix names the host and the line a person runs; skein runs none of them.
 // A nil probe reads nothing, so every check is unread.
 func SSH(ctx context.Context, host string, probe SSHProbe, needs []string) SSHHost {
 	h := SSHHost{Host: host}

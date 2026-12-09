@@ -1,5 +1,5 @@
 // Package outchain is what a delivered note owes when its sender and its
-// receiver share no chain of command and no lane (G-522): a warning for the
+// receiver share no chain of command and no lane: a warning for the
 // sender and one count in the ledger. It never refuses a note. The ledger
 // is the spec.LedgerAppender it is handed, the note a spec.InboxNote.
 package outchain
@@ -55,7 +55,7 @@ func Posted(ctx context.Context, state string, f *formation.Formation, to string
 
 // Posted is what a posted note leaves behind: the ledger line, which a
 // running watch reads and wakes on and which names the note's ticket, its
-// work item (#1629), with the text kept in the inbox, out of the ledger; and
+// work item, with the text kept in the inbox, out of the ledger; and
 // Note's warning and count for a note outside the chain and the lanes.
 func (fl Fleet) Posted(ctx context.Context, to string, n spec.InboxNote) {
 	_ = fl.Ledger.AppendLedger(ctx, fl.Roster.Project, spec.LedgerEntry{Agent: to, Action: spec.LedgerSent, //nolint:errcheck // the note is posted; the watch's next round reads it

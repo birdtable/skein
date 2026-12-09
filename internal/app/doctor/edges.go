@@ -1,6 +1,6 @@
 package doctor
 
-// doctor --edges (#2509): every adapter skein links, whether the
+// doctor --edges: every adapter skein links, whether the
 // roster names it, and the outside calls it made, from the record. The
 // links and the calls are handed in, app/edges' own, read where the command
 // is wired; an adapter linked and never called is still a row, with no

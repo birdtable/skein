@@ -26,7 +26,7 @@ func texts(fs []WSLFinding) []string {
 	return out
 }
 
-// TestWSL holds the three answers the ticket names (#2736): a state folder
+// TestWSL holds the three answers the ticket names: a state folder
 // on /mnt/c is on a Windows drive, a wsl.conf without boot.systemd has
 // systemd off, and a home path with systemd on finds nothing. Each finding
 // names its fix.

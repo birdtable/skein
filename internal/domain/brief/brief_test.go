@@ -69,7 +69,7 @@ func TestTheBriefSendsThroughSkeinFirstAndNamesTheRefOnACollision(t *testing.T) 
 
 // A brief with a save ref names it and the one push that saves to it, which
 // the repo's gate lets through, and never the flag that skips the gate; a
-// brief with none says nothing of a save ref (G-520, #1914).
+// brief with none says nothing of a save ref.
 //
 // What it costs when this fails: a stand-down the gate refuses has no push
 // to make, and an agent skips the gate to save its work.

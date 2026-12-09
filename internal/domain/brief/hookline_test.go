@@ -10,7 +10,7 @@ import (
 // caller's words, with the one thing not to do about it and whom to tell;
 // a brief with no finding names no hooks line. The line sits among the
 // fixed lines, after the clones that cannot fetch and before the pickup, so
-// the cap cuts it as it cuts them (D25, #1796).
+// the cap cuts it as it cuts them (D25).
 //
 // What it costs when this fails: an agent whose hook fails for want of a
 // program commits with --no-verify, and nobody was told why.

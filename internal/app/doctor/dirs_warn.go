@@ -1,6 +1,6 @@
 package doctor
 
-// What doctor warns of the folders skein made (G-526, #2505): the point of
+// What doctor warns of the folders skein made: the point of
 // knowing a folder's owner is never deleting another roster's. A path two
 // rosters claim is a cleanup from one that deletes the other's, and a
 // project's folder whose owner left the registry is a folder nobody's

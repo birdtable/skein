@@ -8,7 +8,7 @@ import (
 // doctor's lines for the folders say each project's own with the roster
 // that owns it and how many agents' folders it holds, and each orphan with
 // why; an orphaned project's agents' folders are counted on its line, not
-// said again (#2504).
+// said again.
 //
 // What it costs when this fails: the owner is not said, so nobody can tell
 // before a cleanup whose a folder is, or one orphaned project prints a line

@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/hookrunner"
 )
 
-// #1840: a closed hook that times out denies and an open one allows with
+// A closed hook that times out denies and an open one allows with
 // unread; output over the token budget is cut for an open hook and denies
 // for a closed one; over the time budget, a closed hook denies and an open
 // one allows with unread.
@@ -64,7 +64,7 @@ func TestATeamHookIsClosedOrOpen(t *testing.T) {
 	}
 }
 
-// #1840: a hook that names no program is a failure by its mode, never an
+// A hook that names no program is a failure by its mode, never an
 // allow of a closed hook, and a hook with no timeout is still bounded.
 //
 // What it costs when this fails: a closed hook with an empty run allows

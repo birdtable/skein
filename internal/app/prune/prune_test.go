@@ -108,7 +108,7 @@ func byPath(agents string, items []Item) map[string]Item {
 	return out
 }
 
-// #3475's prune: a roster agent's scratch untouched for After goes, and
+// The prune: a roster agent's scratch untouched for After goes, and
 // what is recent, holds a commit or a change no remote has, or can't be
 // read stays, each with why; a live agent's folder stays whole (R3); an
 // orphan, a folder no roster names, goes whole, its read-only module files

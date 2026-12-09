@@ -50,7 +50,7 @@ func ChangeData(home string, c Change) ([]byte, error) {
 }
 
 // Unhome is an answer with every path under home, the person's home folder
-// as skein read it at its start (#3455), written from ~:
+// as skein read it at its start, written from ~:
 // /Users/<name>/.config/skein/machine.toml is ~/.config/skein/machine.toml, so
 // no answer, error or unread reason carries the person's user name. In
 // one place, the encoder, so a reader's message cannot forget it. An

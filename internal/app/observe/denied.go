@@ -17,7 +17,7 @@ type Denial struct {
 }
 
 // MarkDenied sets each agent's refusals by deny rule since the day began,
-// in UTC, from the guard's own events (#3590). at names an agent and where
+// in UTC, from the guard's own events. at names an agent and where
 // its count goes. The events are the wired event source's, skein-engine's
 // rows. What it returns is why they could not be read, and then it marks
 // nothing: no count is shown, never a 0.

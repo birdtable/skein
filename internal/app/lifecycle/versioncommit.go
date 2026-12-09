@@ -1,6 +1,6 @@
 package lifecycle
 
-// The version names its commit (#1983): a start keeps the roster clone's
+// The version names its commit: a start keeps the roster clone's
 // last commit to the roster's files beside its configuration version, so a
 // reviewed-change check can ask the forge who approved that commit. The
 // commit is not part of the id: the same files on another commit are the
