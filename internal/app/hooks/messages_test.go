@@ -9,9 +9,9 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -24,7 +24,7 @@ import (
 // running: every binding is absent, so every teammate is down.
 type msgWorld struct {
 	d      hooks.Deps
-	events []spool.Event
+	events []event.Event
 }
 
 func newMsgWorld(t *testing.T) *msgWorld {
@@ -43,7 +43,7 @@ func newMsgWorld(t *testing.T) *msgWorld {
 		Sends:  &contract.Kept{},
 		Bound:  func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, bound.ErrNone },
 		Holds:  func(string) (map[string]plan.Stop, error) { return nil, nil },
-		Record: func(_ paths.Dirs, e spool.Event) error { w.events = append(w.events, e); return nil },
+		Record: func(_ paths.Dirs, e event.Event) error { w.events = append(w.events, e); return nil },
 	}
 	return w
 }
@@ -85,7 +85,7 @@ func TestMessages(t *testing.T) {
 		if err != nil || len(lines) != 1 || lines[0].Action != ledger.Sent || lines[0].Agent != "builder-2" || lines[0].By != "hub" {
 			t.Fatalf("runs.jsonl: %+v %v", lines, err)
 		}
-		if k := w.kinds(); len(k) != 2 || k[0] != spool.MessageSent || k[1] != spool.GuardDecision || w.events[1].Data["guard"] != "held" || w.events[0].Data["held"] != true {
+		if k := w.kinds(); len(k) != 2 || k[0] != event.MessageSent || k[1] != event.GuardDecision || w.events[1].Data["guard"] != "held" || w.events[0].Data["held"] != true {
 			t.Errorf("recorded: %v", k)
 		}
 	})
@@ -95,7 +95,7 @@ func TestMessages(t *testing.T) {
 		if why := hooks.Messages(send("nobody", "hi"), w.d); why != "" {
 			t.Errorf("a message to no roster agent was held: %q", why)
 		}
-		if k := w.kinds(); len(k) != 1 || k[0] != spool.MessageSent || w.events[0].Data["sent"] != true {
+		if k := w.kinds(); len(k) != 1 || k[0] != event.MessageSent || w.events[0].Data["sent"] != true {
 			t.Errorf("recorded: %v", k)
 		}
 	})
@@ -112,7 +112,7 @@ func TestMessages(t *testing.T) {
 			t.Fatalf("over the limit: %q", why)
 		}
 		last := w.events[len(w.events)-1]
-		if last.Kind != spool.GuardDecision || last.Data["guard"] != "messages" {
+		if last.Kind != event.GuardDecision || last.Data["guard"] != "messages" {
 			t.Errorf("the deny is recorded as %s %v", last.Kind, last.Data)
 		}
 	})
@@ -187,7 +187,7 @@ func TestPastTheLimitAMessageJoinsTheInbox(t *testing.T) {
 	if err != nil || len(notes) != held || notes[0].Text != "note 6" || notes[len(notes)-1].Text != "note 29" || notes[0].From != "hub" {
 		t.Fatalf("builder-2's inbox holds %d of %d: %+v %v", len(notes), held, notes, err)
 	}
-	if last := w.events[len(w.events)-1]; last.Kind != spool.GuardDecision || last.Data["guard"] != "digest" {
+	if last := w.events[len(w.events)-1]; last.Kind != event.GuardDecision || last.Data["guard"] != "digest" {
 		t.Errorf("the hold is recorded as %s %v", last.Kind, last.Data)
 	}
 	why := hooks.Messages(msg(config.DefaultMessageCeiling), w.d)

@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -36,7 +36,7 @@ func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	machine, now := spool.LocalMachine(), time.Now().UTC()
+	machine, now := event.LocalMachine(), time.Now().UTC()
 	db, err := store.OpenFleetWriter(t.Context(), d, "tidy")
 	if err != nil {
 		t.Fatal(err)

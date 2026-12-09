@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -67,9 +67,9 @@ func TestWrapProc(t *testing.T) {
 	for _, tc := range cases {
 		inner := &fakeProcs{err: tc.err, table: table, alive: tc.alive}
 		bare := &fakeProcs{err: tc.err, table: table, alive: tc.alive}
-		var events []spool.Event
+		var events []event.Event
 		r := &Recorder{Now: func() time.Time { return time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC) },
-			Append: func(e spool.Event) error { events = append(events, e); return nil }}
+			Append: func(e event.Event) error { events = append(events, e); return nil }}
 		p, err := WrapProc(r, inner)
 		if err != nil {
 			t.Fatal(err)
@@ -112,7 +112,7 @@ func TestWrapProc(t *testing.T) {
 
 // checkProcEdge holds one event to the table read it records: its kind,
 // its target, its outcome, and its reason code when the read failed.
-func checkProcEdge(t *testing.T, name string, ev spool.Event, op, target, reason string) {
+func checkProcEdge(t *testing.T, name string, ev event.Event, op, target, reason string) {
 	t.Helper()
 	if want := "skein.edge.proc." + op; ev.Kind != want {
 		t.Errorf("%s, %s: the event's kind is %s, want %s", name, op, ev.Kind, want)
@@ -154,9 +154,9 @@ func (a *argsProcs) Args(_ context.Context, program string) ([]spec.ProcArgs, er
 // hand-run resume goes unseen.
 func TestWrapProcReadsCommandLines(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
-	var events []spool.Event
+	var events []event.Event
 	r := &Recorder{Now: func() time.Time { return time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC) },
-		Append: func(e spool.Event) error { events = append(events, e); return nil }}
+		Append: func(e event.Event) error { events = append(events, e); return nil }}
 	inner := &argsProcs{lines: []spec.ProcArgs{{PID: 41, Argv: []string{"claude", "--resume", "secret-ish"}}}}
 	p, err := WrapProc(r, inner)
 	if err != nil {

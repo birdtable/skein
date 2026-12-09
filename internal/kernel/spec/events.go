@@ -2,9 +2,9 @@ package spec
 
 import "time"
 
-// What the event spool holds, and the port a package reads it through (D1):
-// report, talk and watch read the spool by an EventSource handed in, never
-// by facts/spool, which keeps the files, Parse and the schema version. The
+// What an event holds, and the port a package reads events through (D1):
+// report, talk and watch read them by an EventSource handed in, never by
+// facts/event, which keeps Parse, the schema version and the send. The
 // names carry Spool because Event, Runtime and kernel/fact's Event already
 // name other things.
 
@@ -74,9 +74,9 @@ type SpoolEvent struct {
 	Src        string         `json:"src"`
 	Native     string         `json:"native,omitempty"`
 	Data       map[string]any `json:"data,omitempty"`
-	// DataBlob is the sha256 of the data kept as a blob, for a line its data
-	// would not fit, and DataBytes the blob's size; both unset otherwise
-	// (facts/spool's large.go).
+	// DataBlob is the sha256 of data kept apart, for an event its data would
+	// not fit, and DataBytes its size; both unset otherwise. No line keeps
+	// either: Parse refuses one that names them.
 	DataBlob  string `json:"data_blob,omitempty"`
 	DataBytes int    `json:"data_bytes,omitempty"`
 }

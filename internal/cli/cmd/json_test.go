@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // stamps are what changes from run to run in a --json form: a time and a
@@ -82,6 +83,7 @@ func TestGoldenJSONForms(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	at := time.Date(2026, 10, 21, 7, 30, 0, 0, time.UTC)
 	swap(t, &fleetNow, func() time.Time { return at })
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	dryRun(t, true)
 	dirs := append(stateRoot(t), p.home, p.claude, p.file)
 

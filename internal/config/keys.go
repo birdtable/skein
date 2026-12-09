@@ -117,15 +117,15 @@ const (
 	keyIdle           = "idle_timeout"
 	keyParkAfter      = "park_after"
 	keyIdleNotice     = "idle_notice_after"
-	keyWakeWindow     = "wake_window"
 	keyResumeMax      = "resume_max"
 	keyContext        = "context"
 	keyContextMax     = "context_max"
+	keyContextWarn    = "context_warn"
+	keyContextWindow  = "context_window"
 	keyMCP            = "mcp"
 	keyRemote         = "remote_control"
 	keyStartPrompt    = "start_prompt"
 	keyMax            = "max"
-	keyTTL            = "ttl"
 	keyWorktree       = "worktree"
 	keySummary        = "summary"
 	keyKind           = "kind"
@@ -138,12 +138,17 @@ const (
 	keyStart          = "start"
 	keyAccount        = "account"
 	keyAccountResume  = "account_resume"
+	keyAccountDialog  = "account_dialog"
 	keyChrome         = "chrome"
 	keyPlugins        = "plugins"
 	keyPluginsEnabled = "plugins_enabled"
+	keySkillsEnabled  = "skills_enabled"
 	keyClaudeAISkills = "claude_ai_skills"
 	keyMCPStrict      = "mcp_strict"
 	keyEnv            = "env"
+	// keyBudget is a kind file's budget = { per_run, per_item }: read past
+	// by the key table, and read whole in the application layer (app/usage).
+	keyBudget = "budget"
 )
 
 // Inbounds are cross_session_inbound's values, Claude's crossSessionInbound
@@ -151,6 +156,23 @@ const (
 // notice, refuse drops. Unset is Claude's own, decided per message from the
 // two sessions' permission-mode classes.
 var Inbounds = []string{"accept", "hold", "refuse"}
+
+// account_dialog's values: what a start does where the account it runs on
+// is not the one that wrote the session it would resume, which the runtime meets
+// with a dialog asking whether to resume another account's session.
+// AccountDialogFresh avoids the dialog by starting fresh with the brief;
+// AccountDialogReport resumes into it, and the agent's lead is told.
+const (
+	AccountDialogFresh  = "fresh"
+	AccountDialogReport = "report"
+)
+
+// AccountDialogs are account_dialog's values, and DefaultAccountDialog the
+// one a start takes where no level sets it: the one place it is defined.
+func AccountDialogs() []string { return []string{AccountDialogFresh, AccountDialogReport} }
+
+// DefaultAccountDialog avoids the dialog by starting fresh.
+const DefaultAccountDialog = AccountDialogFresh
 
 // renamed are keys skein once read under another name: the old name is
 // told the new one, not "not a key skein knows".
@@ -195,6 +217,10 @@ var keys = []key{
 	// knows off; [] turns every known one off, and unset leaves the home's
 	// own (G-528).
 	{name: keyPluginsEnabled, typ: tList, levels: pka, check: pluginIDs},
+	// The skills of the config home a session lists, an allow-list as
+	// plugins_enabled is: each named one on, every other one the home holds
+	// off; [] turns them all off, and unset leaves the home's own (#136).
+	{name: keySkillsEnabled, typ: tList, levels: pka, check: skillNames},
 	// The skills the account syncs to every session: false turns them off,
 	// through the runtime's own switch, and unset leaves the runtime's own.
 	// The runtime honours false only, so true writes nothing either (G-528).
@@ -203,6 +229,9 @@ var keys = []key{
 	// A conversation crosses accounts only where this is on: off, a
 	// start whose home changed is a fresh one.
 	{name: keyAccountResume, typ: tBool, levels: pka},
+	// What a start does where its account is not the one that wrote the
+	// session it would resume: fresh (DefaultAccountDialog) or report.
+	{name: keyAccountDialog, typ: tString, levels: pka, check: oneOf(AccountDialogs())},
 	{name: "priority", typ: tInt, levels: pka},
 	{name: keyIdle, typ: tString, levels: pka, check: duration},
 	// How long an agent idles at its prompt before it is parked for a start
@@ -212,9 +241,13 @@ var keys = []key{
 	// before the agent it reports to is told. Unset or never tells
 	// no one: the roster opts in.
 	{name: keyIdleNotice, typ: tString, levels: pka, check: duration},
-	// How long a note to an idle agent may wait for the next one, so several
-	// cost one wake; 0 wakes per note.
-	{name: keyWakeWindow, typ: tString, levels: pka, check: durationOrZero},
+	// The share of its context limit, in percent, at which an agent and its
+	// lead are told, once each climb, to write the queue state down before
+	// compaction: DefaultContextWarn unset.
+	{name: keyContextWarn, typ: tInt, levels: pka, check: warnShare},
+	// How far back status reads an agent's replies for its context's rise:
+	// DefaultContextWindow unset.
+	{name: keyContextWindow, typ: tString, levels: pka, check: riseWindow},
 	{name: keyRemote, typ: tBool, levels: pka},
 	{name: keyStartPrompt, typ: tString, levels: pka},
 	// Claude in Chrome: true passes --chrome, false --no-chrome, and unset
@@ -243,7 +276,6 @@ var keys = []key{
 	{name: keyEnv, typ: tTable, levels: mpka, check: envNames},
 	// A kind's own: how many run at once, and a throwaway's life (001).
 	{name: keyMax, class: Ceiling, typ: tInt, levels: kOnly, check: positive},
-	{name: keyTTL, typ: tString, levels: kOnly, check: duration},
 	{name: keyWorktree, typ: tBool, levels: kOnly},
 	{name: keySummary, typ: tString, levels: kOnly, check: oneLine},
 }
@@ -318,6 +350,20 @@ func pluginIDs(v any) string {
 	return ""
 }
 
+// skillNames is why a skills_enabled list is not skill names, "" when it is.
+func skillNames(v any) string {
+	names, ok := v.([]string)
+	if !ok {
+		return "is a list of strings"
+	}
+	for _, n := range names {
+		if strings.TrimSpace(n) == "" || strings.ContainsAny(n, "/\\") {
+			return fmt.Sprintf("%q is not a skill's name, as its SKILL.md names it", n)
+		}
+	}
+	return ""
+}
+
 func envNames(v any) string {
 	m, _ := v.(map[string]string)
 	for _, name := range sortedKeys(m) {
@@ -339,6 +385,32 @@ func contextRange(v any) string {
 	n, _ := v.(int)
 	if n < MinContext || n > MaxContext {
 		return fmt.Sprintf("%d is outside %d to %d, which Claude takes, so Claude would ignore it", n, MinContext, MaxContext)
+	}
+	return ""
+}
+
+// The context warning's share and the rise's window: their defaults, and
+// the range check takes.
+const (
+	DefaultContextWarn   = 80
+	MinContextWarn       = 50
+	MaxContextWarn       = 95
+	DefaultContextWindow = 30 * time.Minute
+	MinContextWindow     = 5 * time.Minute
+	MaxContextWindow     = 2 * time.Hour
+)
+
+func warnShare(v any) string {
+	if n, ok := v.(int); !ok || n < MinContextWarn || n > MaxContextWarn {
+		return fmt.Sprintf("%d is outside %d to %d, a share of the context limit in percent", n, MinContextWarn, MaxContextWarn)
+	}
+	return ""
+}
+
+func riseWindow(v any) string {
+	s, ok := v.(string)
+	if d, err := time.ParseDuration(s); !ok || err != nil || d < MinContextWindow || d > MaxContextWindow {
+		return fmt.Sprintf("%q is not a time from %s to %s, like 30m", s, MinContextWindow, MaxContextWindow)
 	}
 	return ""
 }

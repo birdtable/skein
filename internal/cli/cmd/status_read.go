@@ -7,7 +7,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -15,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
-	"github.com/birdtable/skein/internal/view/read"
 )
 
 // readStatus is ReadStatus for a loaded roster, with the homes it read.
@@ -41,10 +41,10 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 	}
 	for i := range r.Agents {
-		r.Agents[i].Account = accountOf(found, r.Agents[i].Home)
+		r.Agents[i].Account, r.Agents[i].Note = accountOf(found, r.Agents[i].Home, r.Agents[i].Note, fleetNow())
 	}
 	markTalking(f, &r, fleetNow())
-	readContexts(f, &r, homes, fleetNow())
+	readContexts(ctx, f, &r, homes, fleetNow(), contextLimits(r.dirs, f))
 	return r, homes, 0
 }
 
@@ -100,40 +100,33 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 	return nil
 }
 
-// readContexts fills each agent's context from its transcripts, by the
-// view's own reader, so status and the view say the same figure.
-func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time) {
-	dirs := make([]string, 0, len(homes))
-	for _, h := range homes {
-		dirs = append(dirs, h.Dir)
-	}
+// readContexts fills each agent's context and its rise as skein-engine reads
+// them from its transcripts; with no answer every one is unread, never 0.
+func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
 	cands, _ := candidates(r.dirs, f)
-	for i := range r.Agents {
-		a := &r.Agents[i]
+	q := spec.ContextsAsk{Project: f.Project, At: now, Homes: statusread.HomeDirs(homes)}
+	for _, a := range r.Agents {
 		for _, c := range cands {
 			if c.Agent == a.Name && c.Dir != "" {
-				a.Context = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now)
+				q.Agents = append(q.Agents, statusread.ContextAskOf(c, a.Session, othersSessions(r, cands, a.Name), limits[a.Name]))
 			}
 		}
 	}
+	got, unread := statusread.Contexts(ctx, EngineReads, r.dirs.State, q)
+	for i := range r.Agents {
+		r.Agents[i].Context, r.Agents[i].ContextRise = got[r.Agents[i].Name].Context, got[r.Agents[i].Name].Rise
+	}
+	r.Unread = append(r.Unread, unread...)
 }
 
-// othersSessions is the session ids every agent but name holds, by its record
-// or its binding: agents that share a dir share its transcripts, and each
-// reads only its own (#336).
-func othersSessions(r *StatusReport, cands []state.Candidate, name string) map[string]bool {
-	out := map[string]bool{}
+// othersSessions is the session ids every agent of r but name holds
+// (statusread.Others).
+func othersSessions(r *StatusReport, cands []contract.Candidate, name string) map[string]bool {
+	sessions := map[string]string{}
 	for _, a := range r.Agents {
-		if a.Name != name && a.Session != "" {
-			out[a.Session] = true
-		}
+		sessions[a.Name] = a.Session
 	}
-	for _, c := range cands {
-		if c.Agent != name && c.Binding != nil && c.Binding.SessionID != "" {
-			out[c.Binding.SessionID] = true
-		}
-	}
-	return out
+	return statusread.Others(sessions, cands, name)
 }
 
 // blind marks r when a home's own list could not be read: NoList says
@@ -145,7 +138,7 @@ func blind(r *StatusReport, noList []string) {
 		return
 	}
 	r.NoList = "claude's session list is unread: " + strings.Join(noList, "; ")
-	nothing := observe.Derive(observe.Agent{}, observe.Project{}, nil, statusDrift)
+	nothing := observe.Derive(observed.Agent{}, observed.Project{}, nil, statusread.StatusDrift())
 	for i := range r.Agents {
 		a := &r.Agents[i]
 		switch {

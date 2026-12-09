@@ -6,6 +6,9 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
@@ -22,6 +25,10 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	// the binary wires them (cmd/skein/wire_transcript.go, wire_claude.go),
+	// so the screens read the transcripts as a person's would
+	spec.RegisterTranscripts(transcript.Reader{})
+	spec.RegisterSessionFiles(claude.SessionFiles{})
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER"), testkit.SelfOnPath("skein"))
 	if err != nil {
 		panic(err) // the isolation could not be made or taken down

@@ -49,7 +49,7 @@ func Rename(o RenameOptions) int {
 	}
 	switch {
 	case !a.Entry():
-		return ending.As(ending.Usage, ui.Die("%s is an [[agent]] block, and rename edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest")))
+		return ending.As(ending.Usage, ui.Die("%s is an [[agent]] block, and rename edits [agents] lines: write it as an [agents] line first", a.Name))
 	case !agentName.MatchString(o.New):
 		return ending.As(ending.Usage, ui.Die("%s is not a name: lowercase letters, digits and hyphens, starting with a letter, 40 at most", o.New))
 	case o.New == a.Name:

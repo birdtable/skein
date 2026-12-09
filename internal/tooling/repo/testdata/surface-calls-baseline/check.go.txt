@@ -1,3 +1,2 @@
-check.go config.Split
 check.go formation.Operator
 check.go formation.RunLog

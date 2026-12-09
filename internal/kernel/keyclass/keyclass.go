@@ -46,4 +46,7 @@ func Refused(path []string, near string) bool {
 type Unknown struct {
 	Line int
 	Msg  string
+	// Inert is a key skein knows that this version reads and nothing acts
+	// on: Msg is Inert's warning.
+	Inert bool
 }

@@ -15,3 +15,5 @@ notes[].seen string omitempty
 notes[].hold string omitempty
 notes[].handed time.Time omitzero
 notes[].seq int64 omitempty
+notes[].decides string omitempty
+notes[].opinion string omitempty

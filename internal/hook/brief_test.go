@@ -151,7 +151,7 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	}
 	var o sessionStartOut
 	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || !strings.Contains(o.HookSpecificOutput.AdditionalContext, "you are          builder-2") ||
-		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/inbox.jsonl") {
+		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
 		t.Errorf("%v %s", err, x.out.String())
 	}
 	x.loadErr = errAny
@@ -162,7 +162,7 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	// briefed on nothing, but the inbox is still watched (#290, B-561)
 	o = sessionStartOut{}
 	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || o.HookSpecificOutput.AdditionalContext != "" ||
-		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/inbox.jsonl") {
+		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
 		t.Errorf("an unreadable project: %v %q", err, x.out.String())
 	}
 	x.d.Env.InstanceOf = "reviewer"

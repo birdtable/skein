@@ -26,7 +26,7 @@ type reading struct{ fl *crew }
 
 func (r reading) Bound(agent string) (loop.Bound, error) {
 	b, err := bound.Read(r.fl.Dirs, r.fl.Roster.Project, agent)
-	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, PID: b.PID,
+	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, Account: b.Account, PID: b.PID,
 		Adopted: b.Source == SourceAdopt, Closed: b.Source == bound.SourceAdoptClosed}
 	if b.AccountBy == bound.AccountByCommand {
 		out.CommandHome, out.By = b.Home, b.AccountBy
@@ -64,7 +64,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList}
 	for _, a := range rep.Agents {
-		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, State: a.State, Why: a.Why, Adopted: a.Adopted,
+		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
 	}
 	return out

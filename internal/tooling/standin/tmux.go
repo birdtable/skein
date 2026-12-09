@@ -16,8 +16,10 @@ import (
 //	                       probe's, which go to probe.log
 //	<session>/sent         what send-keys typed, a line a call
 //	<session>/dead         a status: the pane's process has exited
+//	<session>/respawned    the command respawn-pane -k ran in the pane
 //	SKEIN_FAKE_TMUX_FAIL   a word: any call naming it exits 1
-//	SKEIN_FAKE_TMUX_PROBE  the status a skein-probe-* pane reports once dead:
+//	SKEIN_FAKE_TMUX_PROBE  the status a skein-probe-* pane respawned into a
+//	                       command reports once dead:
 //	                       7 unless set, as tmux reports it; 0 plays psmux
 //	                       v3.4.0 (#3462)
 func tmux(s sys, args []string) (int, bool) {
@@ -61,6 +63,8 @@ func tmux(s sys, args []string) (int, bool) {
 		return t.listSessions()
 	case "list-panes":
 		return t.listPanes()
+	case "respawn-pane":
+		return t.respawnPane()
 	case "-V":
 		return say(s.out, 0, "tmux fake")
 	}
@@ -162,13 +166,6 @@ func (t tmuxCall) newSession() (int, bool) {
 		}
 	}
 	files := map[string]string{"env": strings.Join(env, ""), "dir": dir + "\n", "argv": argv}
-	if strings.HasPrefix(name, "skein-probe-") {
-		probe := t.env("SKEIN_FAKE_TMUX_PROBE")
-		if probe == "" {
-			probe = "7"
-		}
-		files["dead"] = probe + "\n"
-	}
 	if err := os.MkdirAll(sd, 0o750); err != nil {
 		return failed(t.sys, err)
 	}
@@ -264,4 +261,35 @@ func (t tmuxCall) listPanes() (int, bool) {
 		return say(t.out, 0, "1 %s", firstLine(filepath.Join(sd, "dead")))
 	}
 	return say(t.out, 0, "0 ")
+}
+
+// respawnPane plays respawn-pane -k -t <pane> <command>: the pane's command
+// is replaced. A skein-probe-* pane's command exits at once, with
+// SKEIN_FAKE_TMUX_PROBE's status.
+func (t tmuxCall) respawnPane() (int, bool) {
+	if t.arg(0) != "-k" || t.arg(1) != "-t" || len(t.args) != 4 {
+		return say(t.errOut, 64, "fake tmux: respawn-pane: want -k -t <pane> <command>")
+	}
+	name, ok := t.pane(t.arg(2))
+	if !ok {
+		return 1, true
+	}
+	sd := t.session(name)
+	if !exists(sd) {
+		return say(t.errOut, 1, "can't find session")
+	}
+	if err := os.WriteFile(filepath.Join(sd, "respawned"), []byte(t.arg(3)+"\n"), 0o600); err != nil {
+		return failed(t.sys, err)
+	}
+	if !strings.HasPrefix(name, "skein-probe-") {
+		return 0, true
+	}
+	probe := t.env("SKEIN_FAKE_TMUX_PROBE")
+	if probe == "" {
+		probe = "7"
+	}
+	if err := os.WriteFile(filepath.Join(sd, "dead"), []byte(probe+"\n"), 0o600); err != nil {
+		return failed(t.sys, err)
+	}
+	return 0, true
 }

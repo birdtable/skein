@@ -14,8 +14,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/hookrunner"
 )
@@ -53,11 +53,11 @@ type Deps struct {
 // agent.
 type Who struct{ Agent, Kind string }
 
-// Run runs every hook of hs whose on is event and whose scope takes who on
+// Run runs every hook of hs whose on is on and whose scope takes who on
 // e, in order, and is the first deny's reason, "" when none denies.
-func Run(ctx context.Context, d Deps, hs []read.Hook, event string, who Who, e spec.Event) string {
+func Run(ctx context.Context, d Deps, hs []read.Hook, on string, who Who, e spec.Event) string {
 	for _, h := range hs {
-		if h.On != event || !takes(h.Scope, who) {
+		if h.On != on || !takes(h.Scope, who) {
 			continue
 		}
 		var start time.Time
@@ -74,9 +74,9 @@ func Run(ctx context.Context, d Deps, hs []read.Hook, event string, who Who, e s
 				data[hooks.KeyDuration] = took.Nanoseconds()
 			}
 		}
-		kind := spool.GuardDecision
+		kind := event.GuardDecision
 		if v.Unread {
-			kind = spool.GuardUnread
+			kind = event.GuardUnread
 		}
 		if d.Record != nil {
 			_ = d.Record(kind, data) //nolint:errcheck // R9: a hook that only records fails open

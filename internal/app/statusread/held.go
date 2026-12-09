@@ -52,7 +52,7 @@ func (h HeldReading) Mark(agent string, state, why, note *string) {
 	}
 	down := []contract.State{contract.StoppedUnexpectedly, contract.Exited, contract.NotStarted, contract.Queued}
 	if slices.Contains(down, contract.State(*state)) {
-		*state, *why, *note = string(contract.Queued), observe.QueuedWhy(reason), ""
+		*state, *why, *note = string(contract.Queued), observe.StatusWhy(reason), ""
 	}
 }
 

@@ -12,13 +12,11 @@ config.go config.Effective
 config.go config.Effective
 config.go config.ErrNotStarted
 config.go config.Fields
-config.go config.Fields
 config.go config.Load
 config.go config.Paths
 config.go config.Source
 config.go config.Started
 config.go config.Tree
-config.go config.Unacted
 config.go config.Unset
 config.go formation.FileName
 config.go formation.Formation

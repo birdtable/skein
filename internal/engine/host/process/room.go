@@ -1,7 +1,9 @@
 package process
 
 import (
+	"context"
 	"errors"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -14,6 +16,40 @@ func (f *Fleets) Room() (spec.MachineRoom, error) {
 		return nil, errors.New("this engine has no machine's database open, so nothing held is kept")
 	}
 	return r, nil
+}
+
+// JobHistory is skein job's runs, in the machine's database, refused where
+// the engine opened none, each write dropping the runs older than the
+// machine keeps.
+func (f *Fleets) JobHistory() (spec.JobHistory, error) {
+	f.mu.Lock()
+	h, ok := f.machine.(spec.JobHistory)
+	f.mu.Unlock()
+	if !ok {
+		return nil, errors.New("this engine has no machine's database open, so no job run is kept")
+	}
+	return keptFor{JobHistory: h, keep: f.jobKeep, now: f.now}, nil
+}
+
+// keptFor is a job history whose writes drop the runs started longer ago
+// than keep says, where it is set.
+type keptFor struct {
+	spec.JobHistory
+	keep func() time.Duration
+	now  func() time.Time
+}
+
+// KeepJobRun is spec.JobHistory's: r, and the drop of the runs before the
+// later of before and the machine's keep.
+func (k keptFor) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time) error {
+	if k.keep != nil {
+		if d := k.keep(); d > 0 {
+			if cut := k.now().Add(-d); cut.After(before) {
+				before = cut
+			}
+		}
+	}
+	return k.JobHistory.KeepJobRun(ctx, r, before)
 }
 
 // MachineEvents is the write of the events no fleet holds, into the

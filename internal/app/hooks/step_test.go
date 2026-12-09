@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/standdown"
@@ -24,7 +24,7 @@ type steps struct {
 	binding state.Binding
 	readErr error
 	bindErr error
-	events  []spool.Event
+	events  []event.Event
 	tries   int // reads and writes of the binding
 }
 
@@ -33,20 +33,20 @@ func newSteps(t *testing.T) *steps {
 	return &steps{t: t, dirs: paths.Dirs{State: t.TempDir()}, binding: state.Binding{Project: "acme", Agent: "builder-2", SessionID: "s1"}}
 }
 
-// run runs event as the binary's hook does and returns the exit code and
+// run runs native as the binary's hook does and returns the exit code and
 // the step id the event was spooled with.
-func (s *steps) run(event, session string) (int, string) {
+func (s *steps) run(native, session string) (int, string) {
 	s.t.Helper()
-	active := strings.HasSuffix(event, "+active") // a Stop while it goes on for a stop hook
-	event = strings.TrimSuffix(event, "+active")
-	payload := `{"hook_event_name":"` + event + `","session_id":"` + session + `","cwd":"/w","tool_name":"Read","tool_use_id":"t1","stop_hook_active":` +
+	active := strings.HasSuffix(native, "+active") // a Stop while it goes on for a stop hook
+	native = strings.TrimSuffix(native, "+active")
+	payload := `{"hook_event_name":"` + native + `","session_id":"` + session + `","cwd":"/w","tool_name":"Read","tool_use_id":"t1","stop_hook_active":` +
 		strconv.FormatBool(active) + `}`
 	before := len(s.events)
 	d := hook.Deps{Read: claude.ReadEvent, Encode: claude.Encode, EncodeDeny: claude.EncodeDeny, Says: &claude.Claude{},
 		In: strings.NewReader(payload), Out: &strings.Builder{}, Err: &strings.Builder{}, Deps: hooks.Deps{
 			Env:    hooks.Env{Project: "acme", Agent: "builder-2"},
 			Dirs:   s.dirs,
-			Record: func(_ paths.Dirs, e spool.Event) error { s.events = append(s.events, e); return nil },
+			Record: func(_ paths.Dirs, e event.Event) error { s.events = append(s.events, e); return nil },
 			Bound: func(paths.Dirs, string, string) (state.Binding, error) {
 				s.tries++
 				if s.readErr != nil {
@@ -63,15 +63,15 @@ func (s *steps) run(event, session string) (int, string) {
 				return nil
 			},
 		}}
-	code := hook.Run(hook.Runtime, event, "", d)
+	code := hook.Run(hook.Runtime, native, "", d)
 	// one line per event, and for a Stop the hook blocks for a stand-down
 	// the telling's guard.decision beside it, under the same step
 	added := s.events[before:]
 	if len(added) == 0 || len(added) > 2 {
-		s.t.Fatalf("%s spooled %d events, want 1", event, len(added))
+		s.t.Fatalf("%s spooled %d events, want 1", native, len(added))
 	}
-	if len(added) == 2 && (added[1].Kind != spool.GuardDecision || added[1].Data["guard"] != "standdown" || added[1].Step != added[0].Step) {
-		s.t.Fatalf("%s spooled a second line %s %v at step %q, want only a stand-down's telling at %q", event, added[1].Kind, added[1].Data, added[1].Step, added[0].Step)
+	if len(added) == 2 && (added[1].Kind != event.GuardDecision || added[1].Data["guard"] != "standdown" || added[1].Step != added[0].Step) {
+		s.t.Fatalf("%s spooled a second line %s %v at step %q, want only a stand-down's telling at %q", native, added[1].Kind, added[1].Data, added[1].Step, added[0].Step)
 	}
 	return code, added[len(added)-1].Step
 }
@@ -180,7 +180,7 @@ func TestAResumedSessionGoesOnCounting(t *testing.T) {
 			Deps: hooks.Deps{
 				Env:    hooks.Env{Project: "acme", Agent: "builder-2"},
 				Load:   func(string) (*hooks.Project, error) { return nil, errors.New("no roster in this test") },
-				Record: func(paths.Dirs, spool.Event) error { return nil },
+				Record: func(paths.Dirs, event.Event) error { return nil },
 				Bound: func(paths.Dirs, string, string) (state.Binding, error) {
 					return state.Binding{Project: "acme", Agent: "builder-2", SessionID: "s1", Step: 4, InTurn: true}, nil
 				},
