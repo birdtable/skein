@@ -137,3 +137,16 @@ func hasWarning(tr *Tree, want string) bool {
 	}
 	return false
 }
+
+// A project whose skein.toml tells no person says so in each agent's
+// notes, which config show prints.
+//
+// What it costs when this fails: no notice reaches a person and nothing
+// an agent's config shows says it is meant.
+func TestOperatorNoneIsANote(t *testing.T) {
+	t.Parallel()
+	tr := mustTree(t, map[string]string{"skein.toml": roster + "\n[notify]\noperator = \"none\"\n", "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"})
+	if e := resolve(t, tr, "builder-2"); !strings.Contains(strings.Join(e.Notes, "\n"), "notices to a person: none, by skein.toml") {
+		t.Errorf("notes: %q", e.Notes)
+	}
+}

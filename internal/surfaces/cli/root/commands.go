@@ -725,7 +725,8 @@ that runs unattended.
 
   skein {job}
   skein {job} heavy-test -- npm test
-  skein {job} stop [<name>]`),
+  skein {job} stop [<name>]
+  skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
 			o := cmd.JobOptions{JSON: asJSON}
@@ -743,7 +744,36 @@ that runs unattended.
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
-	c.AddCommand(jobStopCmd())
+	c.AddCommand(jobStopCmd(), jobHistoryCmd())
+	return c
+}
+
+// jobHistoryCmd is skein job history: the machine's job runs as the Engine
+// keeps them.
+func jobHistoryCmd() *cobra.Command {
+	var o cmd.JobHistoryOptions
+	c := &cobra.Command{
+		Use:   "history",
+		Short: "List this machine's heavy-job runs: queued, started, ended, exit and load",
+		Long: names.Expand(`Each run of skein {job} <name> -- <command> is kept by the Engine, in the
+machine's database: when it was queued, when it took its slot and which,
+when it ended and its exit status, who ran it, the command, masked, and the
+machine's one-minute load and memory pressure at its start and end. A run
+with no end still runs, or its holder died first. Runs are kept for
+[engine] job_history_days in machine.toml, 90 days unless set. --json gives
+each run with waited_s and ran_s.
+
+  skein {job} history
+  skein {job} history --since 24h --agent builder-2
+  skein {job} history --json`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.JobHistory(c.Context(), d, o) })
+		},
+	}
+	c.Flags().DurationVar(&o.Since, "since", 0, "Only the runs started within this time, such as 24h")
+	c.Flags().StringVar(&o.Agent, "agent", "", "Only this agent's runs")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the runs in the machine-readable form")
 	return c
 }
 
@@ -851,6 +881,13 @@ prompt of one started or resumed for it, inside the checks on a start. A session
 that is not running cannot be sent a message any other way. A stop holds an
 agent down: the note waits until it starts. A running skein {up} --apply --watch
 wakes an on-demand agent for a note too.
+
+send waits for the fleet's turn no longer than the roster's [send] wait (30s
+unless it says, at most 45s, short of the Engine's minute on a command). Past it,
+the note waits in the inbox and the fleet's next round delivers it: it nudges an
+agent idle at its prompt and starts a stopped or parked one, so no second
+command is needed. An agent whose hook does not take a note, idle at its
+prompt, is parked, and the next round resumes it with the note.
 
 An agent of another project on this machine, named <project>/<name> or by
 a name only another registered project declares, is refused, naming its

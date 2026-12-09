@@ -1,0 +1,4 @@
+body: |-
+  - `skein status` shows how fast each agent's context is rising, and the time left to its limit at that rate: "context 240,873 of 300,000, rising 2,900 a minute, about 20m left". It reads the agent's replies over `context_window` (30m unless set) and says nothing where fewer than two replies fall in it.
+  - When an agent's context passes `context_warn` percent of its limit (80 unless set), the agent and its lead each get one note asking it to write its queue state to the run log before compaction. Each climb is told once; after a compaction, the next climb is told again. Both settings go in a roster, kind or agent file, and `skein check` refuses a share outside 50 to 95 or a window outside 5m to 2h.
+time: 2026-12-09T00:45:00.000000+01:00

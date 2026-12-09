@@ -31,7 +31,7 @@ func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (nam
 			continue
 		}
 		if hold, ok := ledger.Holding(lines, name); ok {
-			*st, *why, *note = string(contract.Queued), QueuedWhy(hold.Reason), ""
+			*st, *why, *note = string(contract.Queued), StatusWhy(hold.Reason), ""
 		}
 	}
 }
@@ -49,4 +49,13 @@ func QueuedWhy(reason string) string {
 		return "queued: " + reason
 	}
 	return ""
+}
+
+// StatusWhy is QueuedWhy as status says it, naming the cap: the guard's
+// "cap" is skein.toml's, which a team's share is of too, so a person reads
+// it apart from the machine cap. The view keeps QueuedWhy's words, which
+// the page reads.
+func StatusWhy(reason string) string {
+	why := strings.Replace(QueuedWhy(reason), "queued: cap ", "queued: skein.toml's cap ", 1)
+	return strings.Replace(why, " of cap ", " of skein.toml's cap ", 1)
 }

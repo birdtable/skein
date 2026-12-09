@@ -19,10 +19,15 @@ import (
 // engineReads is a skein-engine's read of the test's own: the rows it
 // holds, or why it does not answer.
 type engineReads struct {
-	rows   []spec.AgentState
-	hooks  []spec.LastHook
-	events []spec.SpoolEvent
-	err    error
+	rows    []spec.AgentState
+	hooks   []spec.LastHook
+	events  []spec.SpoolEvent
+	notices []spec.Notice
+	err     error
+}
+
+func (e engineReads) OpenNotices(context.Context, string) ([]spec.Notice, error) {
+	return e.notices, e.err
 }
 
 func (e engineReads) EventsOfKind(context.Context, string, string, time.Time, time.Time) ([]spec.SpoolEvent, error) {

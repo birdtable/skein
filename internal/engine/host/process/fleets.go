@@ -37,8 +37,10 @@ type Fleets struct {
 	// names; both set before the door opens.
 	decide Decide
 	host   string
-	// registered is Config's Registered, set as decide is.
+	// registered is Config's Registered, and jobKeep its JobHistoryKeep,
+	// set as decide is.
 	registered func(fleet string) (bool, error)
+	jobKeep    func() time.Duration
 	keep       func(spec.Fleet) error
 	drop       func(name string) error
 	// unread is whether the list could not be read when last followed, and
