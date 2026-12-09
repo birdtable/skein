@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - A start or a heavy run that begins to wait on the disk floor now has the Engine prune the agents' folders in that round, instead of up to an hour later at `[disk] prune_floor_every`. The start goes in the next round, and the run as soon as it reads the disk again, once the prune leaves the disk above `[disk] available`. A wait the prune already ran for does not ask for another, so a disk the prune can't free waits for `prune_floor_every` as before.
+time: 2026-12-09T03:20:00.000000+00:00

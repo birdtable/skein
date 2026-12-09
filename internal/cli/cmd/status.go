@@ -42,11 +42,11 @@ type StatusReport struct {
 	Sync []string `json:"sync,omitempty"`
 	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed (#3482).
 	Unarmed []string `json:"unarmed,omitempty"`
-	// Roster is the line saying the roster's clone is behind its origin,
-	// so what was pushed to it is not what runs, "" when it is in step or
-	// can't be told.
+	// Roster says the roster's clone is behind its origin, so what was pushed
+	// to it is not what runs; "" when it is in step or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
+	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has (#4695).
 	LastRound string `json:"lastRound,omitempty"`
 	// statusBudgets is the budgets past warn_at (status_budgets.go).

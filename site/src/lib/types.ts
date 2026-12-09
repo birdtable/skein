@@ -83,7 +83,14 @@ export interface Machine {
     cpuPct: number | null
     rest: Usage | null
     cpuSeries: number[]
+    /** held heavy-job slots whose holder could not be read: no Needs you item, only this */
+    unreadSlots: UnreadSlot[]
     source: Source
+}
+export interface UnreadSlot {
+    queue: string
+    slot: number
+    why: string
 }
 export interface Account {
     name: string
