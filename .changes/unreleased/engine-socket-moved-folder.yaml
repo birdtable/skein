@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - `skein up --apply --watch` hands the fleet to the Engine's login unit when the unit's temporary folder is not the shell's. Where the Engine a command started from the shell had stopped, the up waited out the Engine's whole start on that Engine's old socket and refused the hand-over, while the unit's Engine answered on its own.
+time: 2026-12-09T12:45:00.000000+00:00
