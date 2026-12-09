@@ -5,6 +5,7 @@ package engineclient
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -39,4 +40,18 @@ func (c Client) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHoldin
 		out = append(out, h.Row())
 	}
 	return out, nil
+}
+
+// DatabaseSizes is spec.DatabaseSizes' read: the machine's databases'
+// sizes from since's day on, by database and the oldest day first.
+func (c Client) DatabaseSizes(ctx context.Context, machine string, since time.Time) ([]spec.DatabaseSize, error) {
+	var got spec.EngineSizes
+	err := c.ask(ctx, spec.EngineDatabaseSizesPath, spec.EngineSizesAsk{Contract: spec.DoorVersion, Machine: machine, Since: since}, &got)
+	if err == nil {
+		err = contract(got.Contract)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return got.Sizes, nil
 }

@@ -157,7 +157,6 @@ internal/facts/agentdir	HOST-2
 internal/facts/binding	HOST-2
 internal/facts/clirun	HOST-9
 internal/facts/configrecord	ORCH-1
-internal/facts/configrecord/legacy	ORCH-1
 internal/facts/inbox	HOST-8
 internal/facts/ledger	HOST-9
 internal/facts/roster/read	ORCH-1
@@ -222,7 +221,6 @@ internal/talk	HOST-15
 internal/tooling/acceptance	tooling
 internal/tooling/acceptance/enginetest	tooling
 internal/tooling/acceptance/journey	tooling
-internal/tooling/acceptance/noloss	tooling
 internal/tooling/ask	tooling
 internal/tooling/clitest	tooling
 internal/tooling/differential	tooling

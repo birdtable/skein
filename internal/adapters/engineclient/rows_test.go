@@ -180,9 +180,22 @@ func (k *rowsKeeper) EventPage(_ context.Context, project, kind string, from, to
 		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, false, nil
 }
 
+// Usage echoes what was asked in the row it answers with: the day's start
+// as the day's tokens and the week's as the week's, in seconds.
+func (k *rowsKeeper) Usage(_ context.Context, q spec.UsageAsk) (spec.FleetUsage, error) {
+	return spec.FleetUsage{Agents: []spec.AgentTokens{{Agent: q.Project, Day: q.Day.Unix(), Week: q.Week.Unix(), WeekUnread: q.To.Unix()}}}, nil
+}
+
 // LastHooks echoes what was asked in the row it answers with.
 func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
 	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
+}
+
+// Report answers one agent whose session names a transcript, which the
+// door reads for its sent messages and never sends.
+func (k *rowsKeeper) Report(_ context.Context, q spec.ReportAsk) ([]spec.ReportAgent, error) {
+	return []spec.ReportAgent{{Agent: "hub", Sessions: []spec.ReportSession{{ID: "s1", Started: q.From, Transcript: "/nowhere/s1.jsonl", Woke: true}},
+		Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Unread: 5, Notes: 6}}, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {

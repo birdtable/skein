@@ -6,12 +6,13 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
-
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 func (k *rowsKeeper) Room() (spec.MachineRoom, error) { return k, nil }
+
+func (k *rowsKeeper) Sizes() (spec.DatabaseSizes, error) { return k, nil }
 
 // The client over the socket keeps the room's contract the machine's
 // database keeps, so a holding is not lost or changed on the way, and a
@@ -37,5 +38,23 @@ func TestTheClientKeepsTheRoomContract(t *testing.T) {
 		if !errors.Is(err, spec.ErrEngineDown) {
 			t.Errorf("%s with nothing listening: %v, want ErrEngineDown", call, err)
 		}
+	}
+}
+
+// The client reads the databases' sizes through the door, none kept being
+// an empty read, and a socket nothing listens on is ErrEngineDown, never
+// an empty read.
+//
+// What it costs when this fails: doctor says no database grows while the
+// Engine is down, an unread growth read as none.
+func TestTheClientReadsTheDatabasesSizes(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	got, err := keptClient(t).DatabaseSizes(t.Context(), "box", since)
+	if err != nil || len(got) != 0 {
+		t.Errorf("none kept: %+v (%v), want an empty read", got, err)
+	}
+	if _, err := AtSocket(testkit.ShortDir(t)).DatabaseSizes(t.Context(), "box", since); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("nothing listening: %v, want ErrEngineDown", err)
 	}
 }

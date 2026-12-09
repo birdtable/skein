@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -38,6 +39,19 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 // Has is whether name's database was made.
 func (b databases) Has(name string) (bool, error) {
 	return store.HasFleet(b.dirs, name)
+}
+
+// Size is process.Sizer's: the bytes the database name, "machine" or
+// "fleet-<name>", takes on disk.
+func (b databases) Size(name string) (int64, error) {
+	p, err := b.dirs.MachineDatabase()
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); ok {
+		p, err = b.dirs.FleetDatabase(fleet)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return store.FileSize(p)
 }
 
 // restoreMachine is Restore of the machine's database.
