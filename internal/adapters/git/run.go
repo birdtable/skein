@@ -87,31 +87,37 @@ func words(ss ...string) []gitrun.Arg {
 // it printed on stderr>"; one ended by ctx or its deadline is told to stop
 // and given gitrun's grace to take its lock files away.
 func write(ctx context.Context, what, dir string, v gitrun.Verb, env []string, vals ...gitrun.Value) error {
+	_, err := writeIn(ctx, what, dir, v, gitrun.Input{Env: env}, vals...)
+	return err
+}
+
+// writeIn is write with in handed to git (its Stdin, its Index), answering
+// what git printed on stdout.
+func writeIn(ctx context.Context, what, dir string, v gitrun.Verb, in gitrun.Input, vals ...gitrun.Value) ([]byte, error) {
 	g, err := git()
 	if err != nil {
-		return fmt.Errorf("git %s: %w", what, err)
+		return nil, fmt.Errorf("git %s: %w", what, err)
 	}
 	hooks, err := os.MkdirTemp("", "skein-nohooks-")
 	if err != nil {
-		return fmt.Errorf("git %s: %w", what, err)
+		return nil, fmt.Errorf("git %s: %w", what, err)
 	}
 	defer func() { _ = os.Remove(hooks) }() //nolint:errcheck // an empty folder of the machine's temp: one left behind costs nothing
-	in, err := gitrun.Path().Value(hooks)
-	if err != nil {
-		return fmt.Errorf("git %s: %w", what, err)
+	if in.Hooks, err = gitrun.Path().Value(hooks); err != nil {
+		return nil, fmt.Errorf("git %s: %w", what, err)
 	}
 	v.Max, v.Writes, v.Deadline = 1<<20, true, Timeout
-	_, err = g.Run(ctx, dir, v, gitrun.Input{Hooks: in, Env: env}, vals...)
+	out, err := g.Run(ctx, dir, v, in, vals...)
 	switch {
 	case err == nil:
-		return nil
+		return out, nil
 	case ctx.Err() != nil:
-		return fmt.Errorf("git %s: %w", what, ctx.Err())
+		return nil, fmt.Errorf("git %s: %w", what, ctx.Err())
 	}
 	if ex, ok := errors.AsType[*gitrun.Exited](err); ok && len(bytes.TrimSpace(ex.Stderr)) > 0 {
-		return fmt.Errorf("git %s: %s", what, bytes.TrimSpace(ex.Stderr))
+		return nil, fmt.Errorf("git %s: %s", what, bytes.TrimSpace(ex.Stderr))
 	}
-	return fmt.Errorf("git %s: %w", what, err)
+	return nil, fmt.Errorf("git %s: %w", what, err)
 }
 
 // path is p as a gitrun Path: absolute and clean.
