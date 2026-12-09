@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Every field of the binding comes back through bound as it went in: the
@@ -113,5 +114,23 @@ func TestABindingSaysWhichAccountItRunsOn(t *testing.T) {
 	}
 	if after, _ := bound.Read(t.Context(), d, "acme", "lead"); !after.At.Equal(before.At) || after.AccountBy != bound.AccountByRoster {
 		t.Errorf("a binding the roster chose was rewritten: %+v, was %+v", after, before)
+	}
+}
+
+// A command's binding write waits as long as a write through the Engine
+// may take, never a read's short wait: the first write to a fleet makes its
+// database, which a loaded machine takes seconds over.
+//
+// What it costs when this fails: adopt on a loaded machine writes
+// skein.toml and then says it could not write the binding, so the agent's
+// next start is fresh and its conversation is not resumed.
+func TestABindingsWriteWaitsAsLongAsAnEngineWriteMay(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	if err := bound.Write(t.Context(), d, bound.Binding{Project: "acme", Agent: "hub", SessionID: "s-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := bindings.Of(d.State).Within(); !ok || got < spec.EngineWriteWait-5*time.Second {
+		t.Errorf("the write was given %v (a deadline: %v), want about %v", got, ok, spec.EngineWriteWait)
 	}
 }

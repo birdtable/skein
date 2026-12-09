@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -22,6 +23,9 @@ type Configs struct {
 	rows    map[key]spec.ConfigRow
 	started map[[2]string]spec.ConfigRow
 	err     error
+	// within is the least time a write was given, where one had a
+	// deadline (Within).
+	within *time.Duration
 }
 
 var _ spec.ConfigRows = (*Configs)(nil)
@@ -35,7 +39,10 @@ func (f *Configs) Break(err error) {
 }
 
 // PutConfig keeps c, and where it is Started marks it its agent's last.
-func (f *Configs) PutConfig(_ context.Context, c spec.ConfigRow) error {
+func (f *Configs) PutConfig(ctx context.Context, c spec.ConfigRow) error {
+	f.mu.Lock()
+	f.given(ctx)
+	f.mu.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -156,4 +163,26 @@ func (s *ByState) Of(state string) *Configs {
 		s.held[state] = &Configs{}
 	}
 	return s.held[state]
+}
+
+// given notes the time ctx gives a write; f.mu is held.
+func (f *Configs) given(ctx context.Context) {
+	dl, ok := ctx.Deadline()
+	if !ok {
+		return
+	}
+	if d := time.Until(dl); f.within == nil || d < *f.within {
+		f.within = &d
+	}
+}
+
+// Within is the least time any write was given before its deadline, false
+// where no write had one.
+func (f *Configs) Within() (time.Duration, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.within == nil {
+		return 0, false
+	}
+	return *f.within, true
 }

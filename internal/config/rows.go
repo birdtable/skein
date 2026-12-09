@@ -30,7 +30,9 @@ var errUnwired = errors.New("the configs have no store: the program wired none (
 // errNoState is a Dirs with no state folder.
 var errNoState = errors.New("skein's state folder is not known")
 
-// wait is how long one read or write of a config waits for its answer.
+// wait is how long one read of a config waits for its answer; a write
+// waits spec.EngineWriteWait, as the first write to a fleet makes its
+// database.
 const wait = 2 * time.Second
 
 // rows is the configs under d's state folder, or why there are none.
@@ -51,7 +53,7 @@ func put(ctx context.Context, d paths.Dirs, c spec.ConfigRow) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, wait)
+	ctx, cancel := context.WithTimeout(ctx, spec.EngineWriteWait)
 	defer cancel()
 	return r.PutConfig(ctx, c)
 }

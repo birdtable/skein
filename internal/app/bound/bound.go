@@ -59,7 +59,9 @@ var errUnwired = errors.New("the bindings have no store: the program wired none 
 // errNoState is a Dirs with no state folder.
 var errNoState = errors.New("skein's state folder is not known")
 
-// wait is how long one read or write of a binding waits for its answer.
+// wait is how long one read of a binding waits for its answer; a write
+// waits spec.EngineWriteWait, as the first write to a fleet makes its
+// database.
 const wait = 2 * time.Second
 
 // rows is the bindings under d's state folder, or why there are none.
@@ -103,7 +105,7 @@ func Write(ctx context.Context, d paths.Dirs, b Binding) error {
 		b.At = time.Now().UTC()
 	}
 	b.Schema = Schema
-	ctx, cancel := context.WithTimeout(ctx, wait)
+	ctx, cancel := context.WithTimeout(ctx, spec.EngineWriteWait)
 	defer cancel()
 	return r.PutBinding(ctx, b)
 }

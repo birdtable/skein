@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -11,7 +12,9 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The watch: a trigger runs a round at once, an account's reset
@@ -162,6 +165,60 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 		cancel()
 		if err := <-done; err != nil {
 			t.Fatal(err)
+		}
+	})
+}
+
+// A line that lands after the ledger trigger is made and before its
+// goroutine first reads the ledger is still a change: the baseline is the
+// ledger as it stood when the trigger was made, so a stand-down that lands
+// while a loaded machine is slow to start the poll runs its round, and not
+// the floor's, a minute on. It fails against the trigger that took its
+// baseline in its goroutine.
+func TestALineBeforeTheTriggersFirstReadStillRunsARound(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dir := isolate.TempDir(t)
+		trigger := RunsChanged(time.Second, ledgerOf(dir))
+		if err := ledger.Append(paths.Dirs{State: dir}, ledger.Line{Project: "acme", Action: ledger.Closed, Reason: "x"}); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		ch := make(chan string, 4)
+		go trigger(ctx, ch)
+		pass(time.Second)
+		select {
+		case <-ch:
+		default:
+			t.Fatal("a line landed before the trigger's first read ran no round")
+		}
+	})
+}
+
+// A ledger the first read could not read is read again on the first poll,
+// and whatever landed meanwhile runs a round: after a failed first read
+// anything may have landed.
+func TestAFailedFirstReadFiresOnTheFirstPoll(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		reads := 0
+		read := func() ([]spec.LedgerLine, int, error) {
+			reads++
+			if reads == 1 {
+				return nil, 0, errors.New("not yet")
+			}
+			return nil, 0, nil
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		ch := make(chan string, 4)
+		go RunsChanged(time.Second, read)(ctx, ch)
+		pass(time.Second)
+		select {
+		case <-ch:
+		default:
+			t.Fatal("a first read that failed ran no round on the first poll")
 		}
 	})
 }

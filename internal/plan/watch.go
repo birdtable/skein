@@ -209,9 +209,15 @@ func since(read Ledger, was where) (where, bool) {
 // watch ran, seen in the first live trial. What a round starts or
 // queues still fires one more round, which writes only its watch line, so
 // the watch settles. A ledger that cannot be read fires nothing.
+//
+// Its baseline is the ledger as it stands when the trigger is made, before
+// the first of the rounds of up --watch, and not when its goroutine first
+// runs: on a loaded machine that read can come late, and a line that landed in
+// between (a stand-down's closes) was in the baseline and ran no round until
+// the floor.
 func RunsChanged(poll time.Duration, read Ledger) Trigger {
+	last, _ := since(read, where{})
 	return func(ctx context.Context, ch chan<- string) {
-		last, _ := since(read, where{})
 		for {
 			select {
 			case <-ctx.Done():

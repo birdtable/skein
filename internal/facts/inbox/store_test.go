@@ -293,3 +293,47 @@ func TestTheTablesStoreMarksWhatLeftTheInbox(t *testing.T) {
 		t.Errorf("the notes let go: %v, want %v", f.let, want)
 	}
 }
+
+// given is an inbox table that notes the deadline each note's hold was
+// given.
+type given struct {
+	fakeRows
+	by []time.Time
+}
+
+func (g *given) HoldNote(ctx context.Context, n spec.HeldNote) error {
+	if dl, ok := ctx.Deadline(); ok {
+		g.mu.Lock()
+		g.by = append(g.by, dl)
+		g.mu.Unlock()
+	}
+	return g.fakeRows.HoldNote(ctx, n)
+}
+
+// A command's note is a write through the Engine, which may make the
+// fleet's database first, so its hold waits as long as an Engine write
+// may; a hook's waits rowsWait, inside its budget (R9).
+//
+// What it costs when this fails: skein send on a loaded machine says it
+// could not post to the inbox while the Engine is up and committing, or a
+// hook outlives its budget waiting on one.
+func TestACommandsNoteWaitsAsLongAsAnEngineWriteAndAHooksDoesNot(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	for _, c := range []struct {
+		hook bool
+		want time.Duration
+	}{{false, spec.EngineWriteWait}, {true, rowsWait}} {
+		in := &given{}
+		r := rowsOver(in)
+		r.Hook = c.hook
+		before := time.Now()
+		if err := r.Post(d, "acme", "builder-2", Note{ID: "send-1", At: before, From: "hub", Text: "x"}); err != nil {
+			t.Fatal(err)
+		}
+		after := time.Now()
+		if len(in.by) != 1 || in.by[0].Before(before.Add(c.want)) || in.by[0].After(after.Add(c.want)) {
+			t.Errorf("hook %v: the hold's deadline was %v, want %v after the post began, by %v", c.hook, in.by, c.want, before.Add(c.want))
+		}
+	}
+}

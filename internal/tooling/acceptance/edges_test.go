@@ -141,14 +141,45 @@ type fakeCalls struct {
 	posts        int
 }
 
-// edgeFaults are the fakes' calls the sums do not account for: each count of
-// edges is at least the calls before the read and at most those after it.
-func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
-	edges := map[string]int{}
+// edgeCounts are the sums as counts by adapter and op: all, the edges of a call that
+// ran (ok or failed), and bounded, those the fake must have seen: every one but a
+// failed edge whose reason says the call ran past its deadline or was cancelled, which
+// the machine can kill before the fake logs it. A refused edge, held back before it ran,
+// is in neither. The calls before the read are at most all, and the calls after it at
+// least bounded.
+func edgeCounts(sums []spec.EventSum) (all, bounded map[string]int) {
+	all, bounded = map[string]int{}, map[string]int{}
 	for _, s := range sums {
-		edges[s.Adapter+" "+s.Op] += s.Count
+		k := s.Adapter + " " + s.Op
+		if s.Outcome == spec.OutcomeRefused {
+			continue
+		}
+		all[k] += s.Count
+		// the reasons edges.ReasonTimeout and edges.ReasonCanceled, which a test package does not import
+		if s.Outcome == spec.OutcomeOK || (s.Reason != "timeout" && s.Reason != "canceled") {
+			bounded[k] += s.Count
+		}
 	}
-	faults := tmuxFaults(before.tmux, after.tmux, edges)
+	return all, bounded
+}
+
+// outcomesOf is each edge of one adapter and op with its outcome and count, for a failure's text.
+func outcomesOf(sums []spec.EventSum, edge string) string {
+	var out []string
+	for _, s := range sums {
+		if s.Adapter+" "+s.Op == edge {
+			out = append(out, fmt.Sprintf("%s x%d %s", s.Outcome, s.Count, s.Reason))
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
+// edgeFaults are the fakes' calls the sums do not account for: each count of
+// edges that ran is at least the calls before the read, and the edges that did not time out
+// or cancel at most those after it.
+func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
+	edges, answered := edgeCounts(sums)
+	faults := tmuxFaults(before.tmux, after.tmux, edges, answered)
 	// A start's version probe calls claude --version, each matched
 	// by a runtime claude.detect edge; every other call is a session list.
 	ending := func(calls []string, suffix string) int {
@@ -174,8 +205,8 @@ func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
 		{"--version calls of the claude fake", ending(before.claude, " --version"), ending(after.claude, " --version"), "runtime claude.detect"},
 		{"POSTs to the ntfy fake", before.posts, after.posts, "notify send"},
 	} {
-		if e := edges[c.edge]; e < c.low || e > c.high {
-			faults = append(faults, fmt.Sprintf("%d to %d %s, and the Engine holds %d %s edges", c.low, c.high, c.what, e, c.edge))
+		if e, a := edges[c.edge], answered[c.edge]; e < c.low || a > c.high {
+			faults = append(faults, fmt.Sprintf("%d to %d %s, and the Engine holds %d %s edges that ran, %d of them not a timeout or a cancel (%s)", c.low, c.high, c.what, e, c.edge, a, outcomesOf(sums, c.edge)))
 		}
 	}
 	return faults
@@ -183,8 +214,9 @@ func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
 
 // tmuxFaults are the tmux calls no edge accounts for: a subcommand no op
 // runs, an anchor with fewer edges than its calls before the read or more
-// than its calls after it, or a follower whose ops have no event.
-func tmuxFaults(before, after []string, edges map[string]int) []string {
+// than its calls after it, or a follower whose ops have no event. Edges that ran
+// bound the calls before the read, those that did not time out or cancel the calls after it.
+func tmuxFaults(before, after []string, edges, answered map[string]int) []string {
 	by := func(calls []string) map[string][]string {
 		out := map[string][]string{}
 		for _, c := range calls {
@@ -197,14 +229,15 @@ func tmuxFaults(before, after []string, edges map[string]int) []string {
 	var faults []string
 	for _, sub := range slices.Sorted(maps.Keys(last)) {
 		m, known := tmuxOps[sub]
-		n := 0
+		n, nOK := 0, 0
 		for _, op := range m.ops {
 			n += edges["launcher "+op]
+			nOK += answered["launcher "+op]
 		}
 		switch {
 		case !known:
 			faults = append(faults, fmt.Sprintf("tmux %s: no edge op records it", last[sub][0]))
-		case m.anchor && (n < len(first[sub]) || n > len(last[sub])):
+		case m.anchor && (n < len(first[sub]) || nOK > len(last[sub])):
 			faults = append(faults, fmt.Sprintf("tmux %s: %d to %d calls and %d edges of %v:\n%s",
 				sub, len(first[sub]), len(last[sub]), n, m.ops, strings.Join(last[sub], "\n")))
 		case !m.anchor && n == 0 && len(first[sub]) > 0:
