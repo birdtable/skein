@@ -642,7 +642,7 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		"[memory]\nswap_usd = \"4G\"\n": "2: memory.swap_usd is not a key skein knows. Did you mean swap_used?",
 		"[jobs.t]\nslots = 1\nslot = 1\ncommands = [\"Bash(x)\"]\n":                 "3: jobs.t.slot is not a key skein knows. Did you mean slots?",
 		"[jobs.t]\nslots = 1\ncommands = [\"Bash(x*)\"]\nexcepts = [\"Bash(x)\"]\n": "4: jobs.t.excepts is not a key skein knows. Did you mean except?",
-		// go-toml leaves an inline table's key out of the path it names
+		// go-toml leaves an inline table's key out of the path it names:
 		// the whole path, and its nearest.
 		"[jobs]\nheavy = { slots = 1, commands = [\"Bash(x)\"], slotz = 1 }\n": "2: jobs.heavy.slotz is not a key skein knows. Did you mean slots?",
 		"[disk]\nfree = \"9G\"\n":         "2: disk.free is not a key skein knows",
@@ -708,7 +708,7 @@ func TestTheForgeTableReadsAndChecks(t *testing.T) {
 	}
 }
 
-// [floor] write is the operator's switch for the managed-file writer
+// [floor] write is the operator's switch for the managed-file writer:
 // off when missing, a bool when set, a value of
 // another type refused by name, and a misspelt key read as missing, so off,
 // with nearest's "Did you mean" naming write.
