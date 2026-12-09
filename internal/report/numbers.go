@@ -86,8 +86,7 @@ func (r *Report) numbers(in Inputs) {
 		fleet.Kinds = []KindTokens{}
 	}
 	for _, a := range in.Agents {
-		n := AgentNumbers{Agent: a.Name, Flagged: []string{}}
-		n.Kinds = kindsOf(in, a.Name)
+		n := AgentNumbers{Agent: a.Name, Kinds: kindsOf(in, a.Name), Flagged: []string{}}
 		if read {
 			n.Restarts, n.LimitsHit, n.FailedTurns = new(restarts[a.Name]), new(limits[a.Name]), new(failed[a.Name])
 			n.RuntimeMinutes = runtime(in, a)
