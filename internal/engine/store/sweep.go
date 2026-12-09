@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,6 +17,17 @@ import (
 )
 
 var _ spec.Sweeper = (*Writer)(nil)
+
+// The detail tables the sweep names more than once, its always-true
+// condition, and the column most of them are dated by.
+const (
+	toolCallsTable = "tool_calls"
+	apiCallsTable  = "api_calls"
+	stepsTable     = "steps"
+	costLinesTable = "cost_lines"
+	sqlTrue        = "TRUE"
+	atColumn       = `"at"`
+)
 
 // An ageOut is one detail table's: the column its rows are dated by, and the
 // rows of it a kept row names, which it keeps (keeps, a condition on the
@@ -45,13 +57,13 @@ func stepGoes(has func(string) bool) string {
 // stepFree is a step s no remaining row of the detail names.
 func stepFree(has func(string) bool) string {
 	var conds []string
-	for _, t := range []string{"events", "tool_calls", "api_calls"} {
+	for _, t := range []string{eventsTable, toolCallsTable, apiCallsTable} {
 		if has(t) {
 			conds = append(conds, fmt.Sprintf(`NOT EXISTS (SELECT 1 FROM %[1]s x WHERE x.step_id = s.id)`, t))
 		}
 	}
 	if len(conds) == 0 {
-		return "TRUE"
+		return sqlTrue
 	}
 	return strings.Join(conds, " AND ")
 }
@@ -59,30 +71,30 @@ func stepFree(has func(string) bool) string {
 // sweeps are the detail tables in the order they are swept: a row before
 // the rows it names, so what a deleted row named can go after it.
 func sweeps() []ageOut {
-	none := func(func(string) bool) string { return "TRUE" }
+	none := func(func(string) bool) string { return sqlTrue }
 	return []ageOut{
-		{table: "events", at: `"at"`, keeps: none},
-		{table: "tool_calls", at: `"at"`, keeps: func(has func(string) bool) string {
-			conds := []string{"TRUE"}
+		{table: eventsTable, at: atColumn, keeps: none},
+		{table: toolCallsTable, at: atColumn, keeps: func(has func(string) bool) string {
+			conds := []string{sqlTrue}
 			if has("decisions") {
 				conds = append(conds, `tool_calls.id NOT IN (SELECT tool_call_id FROM decisions WHERE tool_call_id IS NOT NULL)`)
 			}
 			if has("messages") {
 				conds = append(conds, `tool_calls.id NOT IN (SELECT action_id FROM messages WHERE action_id IS NOT NULL)`)
 			}
-			if has("steps") {
+			if has(stepsTable) {
 				conds = append(conds, `NOT EXISTS (SELECT 1 FROM steps s WHERE s.from_action_id = tool_calls.id AND NOT (`+stepGoes(has)+`))`)
 			}
 			return strings.Join(conds, " AND ")
 		}},
-		{table: "api_calls", at: `"at"`, keeps: func(has func(string) bool) string {
-			if !has("tool_calls") {
-				return "TRUE"
+		{table: apiCallsTable, at: atColumn, keeps: func(has func(string) bool) string {
+			if !has(toolCallsTable) {
+				return sqlTrue
 			}
 			return `api_calls.id NOT IN (SELECT api_call_id FROM tool_calls WHERE api_call_id IS NOT NULL)`
 		}},
-		{table: "cost_lines", needs: []string{"steps"}},
-		{table: "steps", at: "started_at", keeps: func(has func(string) bool) string {
+		{table: costLinesTable, needs: []string{stepsTable}},
+		{table: stepsTable, at: "started_at", keeps: func(has func(string) bool) string {
 			return `steps.id IN (SELECT s.id FROM steps s WHERE ` + stepGoes(has) + ` AND ` + stepFree(has) + `)`
 		}},
 	}
@@ -130,11 +142,11 @@ func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, err
 // run is sw's delete at cutoff, and its count of rows kept waiting.
 func (sw ageOut) run(ctx context.Context, tx *sql.Tx, has func(string) bool, cutoff time.Time) (spec.Swept, error) {
 	s := spec.Swept{Table: sw.table, Cutoff: cutoff}
-	if sw.table == "cost_lines" {
+	if sw.table == costLinesTable {
 		// a step's cost lines go with it: they have no session or date of
 		// their own
-		res, err := tx.ExecContext(ctx, `DELETE FROM cost_lines WHERE step_id IN (SELECT s.id FROM steps s WHERE `+
-			stepGoes(has)+` AND `+stepFree(has)+`)`, cutoff)
+		res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM cost_lines WHERE step_id IN (SELECT s.id FROM steps s WHERE %s AND %s)`,
+			stepGoes(has), stepFree(has)), cutoff)
 		if err != nil {
 			return s, err
 		}
@@ -164,13 +176,13 @@ func all(has func(string) bool, names []string) bool {
 }
 
 // tables are the tables of the database's main schema, by name.
-func tables(ctx context.Context, tx *sql.Tx) (map[string]bool, error) {
+func tables(ctx context.Context, tx *sql.Tx) (held map[string]bool, err error) {
 	rows, err := tx.QueryContext(ctx, `SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' AND table_type = 'BASE TABLE'`)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	held := map[string]bool{}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	held = map[string]bool{}
 	for rows.Next() {
 		var n string
 		if err := rows.Scan(&n); err != nil {

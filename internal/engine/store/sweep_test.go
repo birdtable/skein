@@ -19,12 +19,10 @@ import (
 
 // sweepDay is the day the tests' sweeps run; old is past a 30-day cut-off
 // and fresh inside it.
-var (
-	sweepDay = time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
-	cutoff   = sweepDay.AddDate(0, 0, -30)
-	old      = sweepDay.AddDate(0, 0, -90)
-	fresh    = sweepDay.AddDate(0, 0, -2)
-)
+func sweepDay() time.Time { return time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC) }
+func cutoff() time.Time   { return sweepDay().AddDate(0, 0, -30) }
+func old() time.Time      { return sweepDay().AddDate(0, 0, -90) }
+func fresh() time.Time    { return sweepDay().AddDate(0, 0, -2) }
 
 // sqlExec runs q on w's database, failing the test.
 func sqlExec(t *testing.T, w *Writer, q string, a ...any) {
@@ -81,18 +79,18 @@ func detailOf(t *testing.T, w *Writer, prefix string) int {
 func TestSweepAgesDetailOnly(t *testing.T) {
 	t.Parallel()
 	w := fleetWriter(t)
-	aSession(t, w, "s-old", "old", old, true)
-	aSession(t, w, "s-new", "new", fresh, true)
-	aSession(t, w, "s-held", "held", old, true)
+	aSession(t, w, "s-old", "old", old(), true)
+	aSession(t, w, "s-new", "new", fresh(), true)
+	aSession(t, w, "s-held", "held", old(), true)
 	sqlExec(t, w, `INSERT INTO decisions (id, kind, "by", outcome, source_id, tool_call_id) VALUES ('d1', 'guard', 'hook', 'allow', 1, 'held-tool')`)
-	sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) VALUES ('lone', ?, 'engine', 'skein')`, old)
+	sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) VALUES ('lone', ?, 'engine', 'skein')`, old())
 
-	got, err := w.Sweep(t.Context(), cutoff)
+	got, err := w.Sweep(t.Context(), cutoff())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := detailOf(t, w, "old"); n != 0 {
-		t.Errorf("an old, totalled session keeps %d rows of detail, want none", n)
+		t.Errorf("an old(), totalled session keeps %d rows of detail, want none", n)
 	}
 	if n := detailOf(t, w, "new"); n != 4 {
 		t.Errorf("a fresh session keeps %d rows of detail, want 4", n)
@@ -111,8 +109,8 @@ func TestSweepAgesDetailOnly(t *testing.T) {
 	deleted := map[string]int64{}
 	for _, s := range got {
 		deleted[s.Table] = s.Deleted
-		if !s.Cutoff.Equal(cutoff) {
-			t.Errorf("%s's cut-off %s, want %s", s.Table, s.Cutoff, cutoff)
+		if !s.Cutoff.Equal(cutoff()) {
+			t.Errorf("%s's cut-off %s, want %s", s.Table, s.Cutoff, cutoff())
 		}
 	}
 	if want := map[string]int64{"events": 3, "tool_calls": 1, "api_calls": 1, "steps": 1}; !maps.Equal(deleted, want) {
@@ -128,8 +126,8 @@ func TestSweepAgesDetailOnly(t *testing.T) {
 func TestSweepKeepsDetailWithoutTotals(t *testing.T) {
 	t.Parallel()
 	w := fleetWriter(t)
-	aSession(t, w, "s-open", "open", old, false)
-	got, err := w.Sweep(t.Context(), cutoff)
+	aSession(t, w, "s-open", "open", old(), false)
+	got, err := w.Sweep(t.Context(), cutoff())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,16 +177,16 @@ func TestVerifyPassesAfterSweep(t *testing.T) {
 		}
 	}
 	appendLine(func(h spec.Head) ([]byte, error) {
-		return ledger.Next(h, ledger.Line{Machine: "box", At: old, Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"})
+		return ledger.Next(h, ledger.Line{Machine: "box", At: old(), Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"})
 	})
-	aSession(t, w, "s-old", "old", old, true)
-	got, err := w.Sweep(ctx, cutoff)
+	aSession(t, w, "s-old", "old", old(), true)
+	got, err := w.Sweep(ctx, cutoff())
 	if err != nil {
 		t.Fatal(err)
 	}
 	rule := spec.SweepRule{KeepDays: 30, From: "skein.toml [record] keep_days", Config: "abc123"}
 	for _, s := range got {
-		appendLine(func(h spec.Head) ([]byte, error) { return ledger.SweptLine(h, "box", "acme", sweepDay, s, rule) })
+		appendLine(func(h spec.Head) ([]byte, error) { return ledger.SweptLine(h, "box", "acme", sweepDay(), s, rule) })
 	}
 	lines := chainOf(t, w)
 	if len(lines) != 1+len(got) || lines[len(lines)-1].Action != ledger.Swept || lines[len(lines)-1].Config != "abc123" {
@@ -224,9 +222,9 @@ func TestStoreStopsGrowingAfterSweep(t *testing.T) {
 	var sizes []int64
 	for day := range 8 {
 		for i := range 300 {
-			aSession(t, w, fmt.Sprintf("s-%d-%d", day, i), fmt.Sprintf("d%d-%d", day, i), old, true)
+			aSession(t, w, fmt.Sprintf("s-%d-%d", day, i), fmt.Sprintf("d%d-%d", day, i), old(), true)
 		}
-		if _, err := w.Sweep(t.Context(), cutoff); err != nil {
+		if _, err := w.Sweep(t.Context(), cutoff()); err != nil {
 			t.Fatal(err)
 		}
 		sizes = append(sizes, size())

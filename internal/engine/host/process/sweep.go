@@ -45,7 +45,7 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 				continue
 			}
 			last[name] = now()
-			f.sweep(ctx, c, name, db, rule, now(), say)
+			f.sweep(ctx, c, name, db, rule, now())
 		}
 		select {
 		case <-ctx.Done():
@@ -58,31 +58,47 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 // sweep ages name's detail out under rule at at, adds a line for each table
 // to its ledger, and removes the long notes' files no note needs. What
 // fails is said, and the engine goes on (R9).
-func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time, say func(string, ...any)) {
-	if sw, ok := db.(spec.Sweeper); ok && rule.KeepDays > 0 {
-		swept, err := sw.Sweep(ctx, at.AddDate(0, 0, -rule.KeepDays))
-		if err != nil {
-			say("%s's database was not swept whole: %v", name, err)
-		}
-		for _, s := range swept {
-			head, err := db.Head(ctx, c.Machine)
-			var line []byte
-			if err == nil {
-				line, err = c.Swept(head, c.Machine, name, at, s, rule)
-			}
-			if err == nil {
-				_, err = db.Append(ctx, line)
-			}
-			if err != nil {
-				say("%s's ledger does not say what the sweep of %s did: %v", name, s.Table, err)
-			}
-		}
+func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) {
+	if rule.KeepDays > 0 {
+		sweepDetail(ctx, c, name, db, rule, at)
 	}
-	nk, ok := db.(spec.NoteKeeper)
-	if !ok || c.Notes == nil || rule.NoteKeepDays <= 0 {
+	if nk, ok := db.(spec.NoteKeeper); ok && c.Notes != nil && rule.NoteKeepDays > 0 {
+		sweepNotes(ctx, c, name, nk, at.AddDate(0, 0, -rule.NoteKeepDays))
+	}
+}
+
+// sweepDetail ages name's detail out under rule at at, and says in its
+// ledger what went from each table. A database that can't be swept is
+// left as it is.
+func sweepDetail(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) {
+	sw, ok := db.(spec.Sweeper)
+	if !ok {
 		return
 	}
-	since := at.AddDate(0, 0, -rule.NoteKeepDays)
+	say := said(c.Say)
+	swept, err := sw.Sweep(ctx, at.AddDate(0, 0, -rule.KeepDays))
+	if err != nil {
+		say("%s's database was not swept whole: %v", name, err)
+	}
+	for _, s := range swept {
+		head, err := db.Head(ctx, c.Machine)
+		var line []byte
+		if err == nil {
+			line, err = c.Swept(head, c.Machine, name, at, s, rule)
+		}
+		if err == nil {
+			_, err = db.Append(ctx, line)
+		}
+		if err != nil {
+			say("%s's ledger does not say what the sweep of %s did: %v", name, s.Table, err)
+		}
+	}
+}
+
+// sweepNotes removes name's long notes' files written before since that no
+// note taken since, or not yet taken, names.
+func sweepNotes(ctx context.Context, c Config, name string, nk spec.NoteKeeper, since time.Time) {
+	say := said(c.Say)
 	old, err := c.Notes.Old(name, since)
 	if err != nil {
 		say("%s's long notes are not all read: %v", name, err)

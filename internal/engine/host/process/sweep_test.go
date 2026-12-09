@@ -53,7 +53,7 @@ func TestTheEngineSweepsEachFleetAtItsKeepDays(t *testing.T) {
 	t.Parallel()
 	dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
 	var cutoffs []time.Time
-	db := sweptDB{chainDB: chainDB{all: dbs, name: "acme"}, cutoffs: &cutoffs,
+	db := sweptDB{all: dbs, name: "acme", cutoffs: &cutoffs,
 		swept:  []spec.Swept{{Table: "events", Deleted: 5}, {Table: "steps", Deleted: 1, Waiting: 2}},
 		needed: map[string]bool{"/s/held.md": true}}
 	n := &notes{old: []string{"/s/done.md", "/s/held.md"}}
@@ -94,7 +94,7 @@ func TestASweepWithNoRuleDeletesNothing(t *testing.T) {
 	dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
 	var cutoffs []time.Time
 	f := NewFleets(time.Now)
-	f.dbs["acme"] = sweptDB{chainDB: chainDB{all: dbs, name: "acme"}, cutoffs: &cutoffs}
+	f.dbs["acme"] = sweptDB{all: dbs, name: "acme", cutoffs: &cutoffs}
 	var told []string
 	c := Config{Machine: "box", Swept: ledger.SweptLine, Say: func(format string, a ...any) { told = append(told, format) },
 		Sweep: func(string) (spec.SweepRule, error) { return spec.SweepRule{KeepDays: 400}, errors.New("unreadable") }}
