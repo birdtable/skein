@@ -257,7 +257,7 @@ func withTrust(b []byte, root string) (out []byte, changed bool, err error) {
 var ErrNoGit = errors.New("no git to read the repository's root, so nothing is trusted")
 
 // Trust is Trust for the folder dir in the home labelled label: the root of
-// dir's repository, or dir itself where it is in none (Untrusted), when
+// dir's repository, or dir itself where it is in none (UntrustedAdded), when
 // every home read and none trusts it. It says which folder it trusted, ""
 // when there was nothing to do. It is runtime.Truster.
 func (c *Claude) Trust(ctx context.Context, label, dir string) (string, error) {
@@ -268,7 +268,7 @@ func (c *Claude) Trust(ctx context.Context, label, dir string) (string, error) {
 		if h.Label != label {
 			continue
 		}
-		root := Untrusted(ctx, c.Git, []Home{h}, dir)
+		root := UntrustedAdded(ctx, c.Git, []Home{h}, dir)
 		if root == "" {
 			return "", nil
 		}
