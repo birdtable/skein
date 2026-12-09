@@ -34,13 +34,13 @@ const scopedUsage = `{"schemaVersion": 2, "accounts": {
                      "scoped": {"name": "plan-a", "pct": 50.0}}}
 }}`
 
-// TestTheViewSaysTheScopedWindow is #3383's gate: the view's account
+// TestTheViewSaysTheScopedWindow is the gate: the view's account
 // reading names each model-scoped weekly window by the switcher's name,
 // with its own share and reset, apart from the week every model shares; a
 // window whose share was not read is null, never 0; an account with none
 // has [] and never null; a list that does not read says why, the
 // account's other windows still read (R5); and binds is null on every
-// account, since no rule says which window binds (#3386).
+// account, since no rule says which window binds.
 //
 // What it costs when this fails: the page shows an account with room
 // while its model's week is spent, or a share it never read as 0.
@@ -87,7 +87,7 @@ func TestTheViewSaysTheScopedWindow(t *testing.T) { //nolint:paralleltest // ser
 
 	for _, a := range h.Accounts {
 		if a.Binds != nil {
-			t.Errorf("%s binds %q: no rule says which window binds until #3386, so binds is null", a.Name, *a.Binds)
+			t.Errorf("%s binds %q: no rule says which window binds until one does, so binds is null", a.Name, *a.Binds)
 		}
 	}
 

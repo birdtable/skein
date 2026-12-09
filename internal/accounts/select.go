@@ -46,8 +46,8 @@ type Extra struct {
 // homes, then def, the default the runtime's environment names. A folder two
 // sources name is the first's. A home that will not read is kept with its
 // Err, and a machine.toml home from ~ is read from d's home, an Err where
-// that was not read (#3455).
-func Discover(d paths.Dirs, r Report, extra []Extra, def spec.Home) []Home { //nolint:gocognit // as on main; the signature only takes the run's Dirs (#3455)
+// that was not read.
+func Discover(d paths.Dirs, r Report, extra []Extra, def spec.Home) []Home { //nolint:gocognit // as on main; the signature only takes the run's Dirs
 	var out []Home
 	seen := map[string]bool{}
 	labels := map[string]bool{}

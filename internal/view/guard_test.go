@@ -184,7 +184,7 @@ func TestTheViewHoldsItsLimits(t *testing.T) {
 		t.Error("no Retry-After")
 	}
 	// The page and its files are not held back by it: they read nothing, and a refused
-	// document is a page with nothing in it (#4706). An unknown route under /api/ is
+	// document is a page with nothing in it. An unknown route under /api/ is
 	// still an answer.
 	for _, path := range []string{"/", "/p/acme/", "/_astro/page.js"} {
 		rec = httptest.NewRecorder()

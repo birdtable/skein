@@ -8,7 +8,7 @@ import (
 
 // [send] wait is how long send and release wait for the fleet's turn: 30s
 // unset, what the roster says, and refused where it is not a time, never,
-// or past what leaves the Engine's minute room to deliver (#4694).
+// or past what leaves the Engine's minute room to deliver.
 //
 // What it costs when this fails: a send under a busy round waits past the
 // Engine's bound and its sender reads "has not said it is done", or a

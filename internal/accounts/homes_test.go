@@ -76,7 +76,7 @@ func TestEveryHomeIsFoundInOrderAndNamedByALabel(t *testing.T) {
 
 // A machine.toml home written from ~ is read from the home folder skein read
 // at its start, and is unread, never the working folder's ~, when that home
-// is not known (#3455). The default home is the runtime's own folder.
+// is not known. The default home is the runtime's own folder.
 //
 // What it costs when this fails: a home is looked for under a folder named ~
 // in whatever folder the command ran from, or trust is read from no file.

@@ -490,7 +490,7 @@ func TestTheCapacityPlanSaysWhatItCouldNotRead(t *testing.T) { //nolint:parallel
 // reader that parses more files, or a file again, fails it on any machine
 // at any load (no retry, no best of N). The half
 // second the view's first answer is held to is a time budget, measured at
-// low load, not here (#3089).
+// low load, not here.
 //
 // What it costs when this fails: the view's first answer reads a month of
 // every agent's transcripts, 27 MB here and gigabytes on a live fleet.

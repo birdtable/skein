@@ -213,7 +213,7 @@ func TestAnOutsideSessionShowsWhatTheListSaysOfIt(t *testing.T) {
 
 // Every session outside the fleet that the project talked to is one entry:
 // a session in no roster, whose label is its own name, as well as another
-// project's agent, and two refs of one name once (#1411).
+// project's agent, and two refs of one name once.
 //
 // What it costs when this fails: OUTSIDE leaves out every session in no
 // roster, and the page never shows the one most likely to need a look.
