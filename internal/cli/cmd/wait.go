@@ -24,11 +24,10 @@ type WaitOptions struct {
 
 // Wait records the calling agent's wait (waitfor.Record).
 func Wait(o WaitOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := runningIf(true)(startFleet(o.File))
 	if fl == nil {
 		return code
 	}
-	runningLine(fl.Roster.Project)
 	said, err := waitfor.Record(context.Background(), //nolint:forbidigo // the command has no context of its own, as on main (#3455)
 		watch.WiredForge(), engineKept(fl.Dirs.State), fl.Roster,
 		waitfor.Ask{Agent: caller(), Repo: o.Repo, On: o.On, For: o.For, Now: fleetNow()}, con.DryRun())
