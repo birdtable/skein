@@ -1,6 +1,6 @@
 package cmd
 
-// skein's folders, read once a run (#3455): cmd/skein wires the one read of
+// skein's folders, read once a run: cmd/skein wires the one read of
 // the process, and a command or a hook calls it at its start, once, and
 // hands the Dirs it gets down by parameter. Nothing below that start calls
 // ReadDirs again.

@@ -18,7 +18,7 @@ func doctorWarnings(p *project) string {
 	return strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
 }
 
-// #2736: on a WSL machine whose clones are on a Windows drive, doctor warns
+// on a WSL machine whose clones are on a Windows drive, doctor warns
 // with the fix; off WSL it reads no wsl.conf and says nothing.
 //
 // What it costs when this fails: git and its locks run slow on a drive and
@@ -50,7 +50,7 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 	}
 }
 
-// #2736, R9: a wsl.conf doctor cannot read is unread, never "systemd is off".
+// R9: a wsl.conf doctor cannot read is unread, never "systemd is off".
 //
 // What it costs when this fails: a person is told to edit a file as root
 // for a setting that was never read.

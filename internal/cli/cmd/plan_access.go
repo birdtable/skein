@@ -1,6 +1,6 @@
 package cmd
 
-// An access finding in the plan (#2489, G-603): the line doctor prints for a
+// An access finding in the plan: the line doctor prints for a
 // missing login is printed once, at the plan's top, in its own words, and
 // each start it holds back points to it by its id. A hundred agents held
 // back by one login are one finding and a hundred short lines, never the

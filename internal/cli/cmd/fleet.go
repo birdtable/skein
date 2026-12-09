@@ -1,7 +1,7 @@
 package cmd
 
 // What plan, up, start, run and stop share: the roster resolved through
-// config.Effective (never formation.Agent's settings, G-082), what the
+// config.Effective (never formation.Agent's settings), what the
 // launcher holds and what Claude says of each session, counted into the
 // World the planner reads, R4's guards in order, and the start's files.
 
@@ -37,7 +37,7 @@ var (
 	}
 	machineInfo          = machine.Read         //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	phaseSource          = phase.SourceOf       //nolint:gochecknoglobals // test seam: a test puts its own in its place
-	fleetNow, fleetAfter = time.Now, time.After //nolint:gochecknoglobals // test seam: a test puts its own in its place (B-604's first wait)
+	fleetNow, fleetAfter = time.Now, time.After //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	newID                = spec.NewSessionID    //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	statusPoll           = 2 * time.Second      //nolint:gochecknoglobals // test seam: a test puts its own in its place
 )
@@ -47,7 +47,7 @@ var (
 type crew struct {
 	loop.Crew
 	found accounts.Found
-	// report is the status the world was read from, with its runtime readings (B-666).
+	// report is the status the world was read from, with its runtime readings.
 	report StatusReport
 	// by is when the command's own --wait ends, zero where it has none:
 	// no hand-off to the Engine is waited on past it and enginecmd.Margin.
@@ -81,7 +81,7 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 
 // rosterFolder is the folder a start of a named agent runs in, as spec
 // computes it under dirs, "" for a name the roster does not hold: what a launcher
-// looks an old record's folder up by (B-650).
+// looks an old record's folder up by.
 func rosterFolder(dirs paths.Dirs, f *formation.Formation) func(string) string {
 	return func(agent string) string {
 		ag, ok := f.Agent(agent)
@@ -97,7 +97,7 @@ func rosterFolder(dirs paths.Dirs, f *formation.Formation) func(string) string {
 }
 
 // projectLaunchers is t's launchers: the project's, and each one an agent
-// or a kind names (G-240), as one Mux, keeping their records under d's
+// or a kind names, as one Mux, keeping their records under d's
 // state folder.
 func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 	f := t.Formation

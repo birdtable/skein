@@ -24,7 +24,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	fl.AsRound()
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	// --log's day log: the Engine runs one worker for a fleet, so its file
-	// has one writer (#3527)
+	// has one writer
 	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
@@ -38,7 +38,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
-	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
+	// its CI runs' reads, the held notes each agent was nudged for, and what its rounds could not tell
 	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)

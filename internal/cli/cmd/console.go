@@ -1,7 +1,7 @@
 package cmd
 
 // The session every command prints through: go-console's ui, skein's one
-// look (#3460). It holds what the old ui package held as package state (the
+// look. It holds what the old ui package held as package state (the
 // dry run, the gap before an ending, the changes made), on one value.
 
 import (
@@ -25,7 +25,7 @@ func NewConsole(opts ...ui.SessionOption) *ui.Session {
 		ui.WithMessages(skeinui.Words()), ui.WithTheme(skeinui.Theme()),
 		// the closing words stay skein's (skeinui.End); Execute builds from this
 		// table only what a command never reached, which the root's error page
-		// answers first (#3460)
+		// answers first
 		ui.Endings(ending.Table(), ui.EndKinds{
 			Failed: ending.Failed, Usage: ending.Usage, Declined: ending.Declined,
 			Busy: ending.Busy, NotReady: ending.NotReady, Refused: ending.Refused,
@@ -49,7 +49,7 @@ func SetConsole(s *ui.Session) {
 func Console() *ui.Session { return con }
 
 // InitAsker is what init's wizard asks through: the session, or a test's
-// stand-in that backs out at a question, which lines can't (#3460).
+// stand-in that backs out at a question, which lines can't.
 type InitAsker interface {
 	AskForText(title, description, initial string, check func(string) error) (string, bool)
 	Pick(title string, choices []ui.Choice, flag string) (string, bool)

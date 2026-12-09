@@ -85,17 +85,17 @@ func TestMain(m *testing.M) {
 	read.Wired = read.Host{Machine: machine.Read, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
 		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
-	// so a box low on space plans as any other (#3475)
+	// so a box low on space plans as any other
 	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
 	// no reading of a login reaches the network: a test that wants
 	// one missing sets its own
 	readAccess = reached
-	// the repository's root is read as the binary reads it (#771)
+	// the repository's root is read as the binary reads it
 	GitRead = gitread.DefaultBranch{}
-	// skein's folders, read from the test's environment as the binary reads its own (#3455)
+	// skein's folders, read from the test's environment as the binary reads its own
 	ReadDirs = testDirs
 	ReadLogin = signedInTo
-	// the Service, as cmd/skein's wire hands it in (#781)
+	// the Service, as cmd/skein's wire hands it in
 	UseService(service.New())
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
@@ -107,13 +107,13 @@ func TestMain(m *testing.M) {
 	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
-	// a short git read past three seconds at a load of 19 is the machine (#211)
+	// a short git read past three seconds at a load of 19 is the machine
 	gitread.SetTimeout(2 * time.Minute)
 	// the agent or lander this runs under is not the one under test
 	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
 	config.Use(configs.Rows)
 	code, err := testkit.Main(tests(func() int {
-		// the tests run in child processes side by side, each with its own env and globals (#3450)
+		// the tests run in child processes side by side, each with its own env and globals
 		flag.Parse() // Shard reads the run's flags, and m.Run parses them once
 		if code, parent := clitest.Shard(context.Background(), false); parent {
 			return code
@@ -127,7 +127,7 @@ func TestMain(m *testing.M) {
 			panic(err)
 		}
 		// doctor measures the build caches it names; here none exists, so it
-		// walks nothing, where the machine's holds millions of entries (#3159).
+		// walks nothing, where the machine's holds millions of entries.
 		// A doctor test that wants a real cache sets its own variable to a
 		// folder it made, with t.Setenv.
 		for k, v := range map[string]string{
@@ -139,7 +139,7 @@ func TestMain(m *testing.M) {
 				panic(err)
 			}
 		}
-		// the launchers and the runtime, as cmd/skein's wire registers them (#787, #782 to #784, #844)
+		// the launchers and the runtime, as cmd/skein's wire registers them (#787, #782 to #784)
 		if err := errors.Join(tmux.Register(spec.Wired), superset.Register(spec.Wired), claude.Register(spec.Wired, "")); err != nil {
 			panic(err)
 		}

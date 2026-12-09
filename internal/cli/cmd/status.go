@@ -38,16 +38,16 @@ type StatusReport struct {
 	NoList string `json:"noList,omitempty"`
 	// Sync is each of the project's clones whose last fetch failed, with
 	// why and since when: its roster and phase are as old as the last fetch
-	// that worked (#334).
+	// that worked.
 	Sync []string `json:"sync,omitempty"`
-	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed (#3482).
+	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed.
 	Unarmed []string `json:"unarmed,omitempty"`
 	// Roster says the roster's clone is behind its origin, so what was pushed
 	// to it is not what runs; "" when it is in step or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
-	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has (#4695).
+	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has.
 	LastRound string `json:"lastRound,omitempty"`
 	// statusBudgets is the budgets past warn_at (status_budgets.go).
 	statusBudgets
@@ -66,7 +66,7 @@ type AgentStatus struct {
 	// Note is what the runtime adds: why it waits, or parked.
 	Note string `json:"note,omitempty"`
 	// Source is the runtime's reader its state came from, in R5's order:
-	// hook, list or record; absent where no session spoke (#249).
+	// hook, list or record; absent where no session spoke.
 	Source string `json:"source,omitempty"`
 	// Home is the config home the session runs in, by its label, and
 	// Account the cswap account that home runs on now, where it is known.
@@ -89,7 +89,7 @@ type AgentStatus struct {
 	// started: none of skein's hooks are in it, so it has no ask guard and
 	// no push gate until it starts through skein.
 	Adopted bool             `json:"adopted,omitempty"`
-	Denied  []observe.Denial `json:"denied,omitempty"` // calls each deny rule refused it today (#3590)
+	Denied  []observe.Denial `json:"denied,omitempty"` // calls each deny rule refused it today
 	// several is more than one session matching it, none by anything
 	// stronger than its folder: the plan starts nothing beside them.
 	several bool
@@ -137,7 +137,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		return statusFormatted(o)
 	}
 	o.JSON = o.JSON || o.Format == FormatSkein
-	r, code := ReadStatus(context.Background(), d, o.File) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	r, code := ReadStatus(context.Background(), d, o.File) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	if code != 0 {
 		return code
 	}

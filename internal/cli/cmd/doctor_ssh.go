@@ -1,6 +1,6 @@
 package cmd
 
-// What doctor says of the ssh launcher's host (#4424): the checks app/doctor words with their
+// What doctor says of the ssh launcher's host: the checks app/doctor words with their
 // fixes and app/doctor/hostfacts asks through the probe handed in here, printed beside the
 // other lists.
 

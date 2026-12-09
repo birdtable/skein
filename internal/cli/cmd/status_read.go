@@ -90,7 +90,7 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 		if !ok || contract.State(a.State).Running() || a.State == string(contract.Unknown) {
 			continue
 		}
-		// the hold's words replace the note, never the notes it holds (#3601)
+		// the hold's words replace the note, never the notes it holds
 		a.Note = lifecycle.WithHeld(plan.HoldNote(h, a.Name), lifecycle.HeldFor(r.dirs, f.Project, a.Name, fleetNow()))
 	}
 	return nil

@@ -27,7 +27,7 @@ func (g showGit) Show(ctx context.Context, clone, file string) ([]byte, error) {
 // check lists, per job, the scripts each glob catches among those the
 // agents' repos declare at their default branch, and warns of a glob that
 // catches more than one, of a gate no job catches and of a repo it could
-// not read, which leaves the check green (G-537, R9).
+// not read, which leaves the check green (R9).
 //
 // What it costs when this fails: Bash(npm run gates*) holds the heavy slot
 // for gates:fast again, as on 26 Oct, and nothing a person runs shows it.

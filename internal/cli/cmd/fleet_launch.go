@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// launchCheck is plan.Deps.Running for this fleet (#3594, #3595): its homes'
+// launchCheck is plan.Deps.Running for this fleet: its homes'
 // sessions through the build's session list, recorded, as the plan read
 // them, and rt's own command lines.
 func (fl *crew) launchCheck(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error) {

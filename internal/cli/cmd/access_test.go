@@ -26,7 +26,7 @@ func signedInTo(label, _ string, _ bool) access.Access {
 // The acceptance for a missing login: a fresh machine
 // whose git login does not reach the roster's repo. doctor prints one
 // finding, the plan prints that same text once and points every start it
-// blocks to it (#2489), and up ends not ready having cloned and started nothing. The token git's
+// blocks to it, and up ends not ready having cloned and started nothing. The token git's
 // words carried reaches neither (R6). The control: the login reaches it,
 // doctor finds nothing and the plan blocks nothing.
 //

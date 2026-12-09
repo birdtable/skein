@@ -32,7 +32,7 @@ func TestAQueuedFreshStartStartsFresh(t *testing.T) {
 		want  string
 	}{
 		{"start --fresh, queued", true, "fresh: asked for with --fresh"},
-		{"a queue line from before B-660", false, "resume: its conversation"},
+		{"a queue line from before fresh was recorded", false, "resume: its conversation"},
 	} {
 		t.Run(c.name, func(t *testing.T) { queuedFresh(t, c.fresh, c.want) })
 	}
@@ -153,7 +153,7 @@ func TestAQueuedFreshStartWhoseLineIsLostSaysSo(t *testing.T) {
 }
 
 // A plain start a guard queues, with no --fresh and no --account, logs its
-// queued line too, in the reason it printed, as up's round does (#2778),
+// queued line too, in the reason it printed, as up's round does,
 // and its dry run logs nothing (R1).
 //
 // What it costs when this fails: a person's start is refused and the run

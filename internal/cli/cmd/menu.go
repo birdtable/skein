@@ -1,7 +1,7 @@
 package cmd
 
 // What `skein` on its own does at a terminal: offers the commands, in the
-// order a person meets them, and runs the one picked (#137). A command that names an agent asks which, from the roster, and
+// order a person meets them, and runs the one picked. A command that names an agent asks which, from the roster, and
 // send asks for its note, so no row needs a second line typed. Off a
 // terminal, or in an agent's session, the root prints the help instead: a
 // pipe or an agent waiting on a keypress is a hang.
@@ -69,8 +69,8 @@ func MenuNames() []string {
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
 // and not an agent's session, which runs skein through its own tools with
-// nobody at the keys. Every question skein asks waits on it (#137).
-func CanAsk() bool { return con.CanAsk() && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before #3460, which moved only the session
+// nobody at the keys. Every question skein asks waits on it.
+func CanAsk() bool { return con.CanAsk() && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before the move to go-console, which moved only the session
 
 // Menu offers the commands and returns the argv for the one picked, the
 // agent and the note asked for where it takes them. file is the roster the

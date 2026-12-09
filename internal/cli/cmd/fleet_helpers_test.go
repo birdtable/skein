@@ -2,7 +2,7 @@ package cmd
 
 // The fixtures the fleet, asleep, ended, alive and holder tests share: a
 // project is a roster in a folder of its own on a fake launcher, and the
-// helpers that read what the launcher and the ledger were asked (#1210).
+// helpers that read what the launcher and the ledger were asked.
 
 import (
 	"encoding/json"
@@ -52,7 +52,7 @@ func abs(t *testing.T, path string) string {
 
 func newProject(t *testing.T, roster string) *project {
 	t.Helper()
-	// a test run from inside a Claude session is not the caller of stop --all (G-516)
+	// a test run from inside a Claude session is not the caller of stop --all
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	dir := t.TempDir()
 	p := &project{file: filepath.Join(dir, "skein.toml"), home: filepath.Join(dir, "home"), claude: t.TempDir(), fake: fakelauncher.New()}
@@ -73,7 +73,7 @@ func newProject(t *testing.T, roster string) *project {
 	swap(t, &deliveredWithin, 0)
 	t.Setenv("SKEIN_PROJECT", "")
 	// launchd only ever the fake, loading nothing, into a folder of the
-	// test's own (#138)
+	// test's own
 	fake := standin.Place(t, t.TempDir(), "launchctl")
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	swap(t, &placedLaunchctl, fake)
@@ -85,7 +85,7 @@ func newProject(t *testing.T, roster string) *project {
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return p.fake, nil })
 	swap(t, &statusPoll, 5*time.Millisecond)
 	swap(t, &stopPoll, 5*time.Millisecond)
-	// every agent's folder is there unless a test says otherwise (G-605)
+	// every agent's folder is there unless a test says otherwise
 	swap(t, &folderReads, lifecycle.Reads(&there{}))
 	return p
 }
@@ -107,7 +107,7 @@ func trustHome(t *testing.T, claude, dir, home string) {
 }
 
 // worktree makes agent's folder a git clone whose branch is pushed: a copy
-// of the test process's one pushed pair, so it runs no git (#178).
+// of the test process's one pushed pair, so it runs no git.
 func (p *project) worktree(t *testing.T, agent string) string {
 	t.Helper()
 	dir := filepath.Join(p.home, "agents", agent)

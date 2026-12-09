@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 )
 
-// G-353, the third live trial: up at its cap started one agent and queued
+// A live trial: up at its cap started one agent and queued
 // the other, and status showed the queued one as its last run ended,
 // stopped unexpectedly or not started, while plan said "queued 1st: cap 1
 // reached". status says what the plan said: queued, with the plan's reason,

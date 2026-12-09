@@ -20,5 +20,5 @@ func Brief(d paths.Dirs, project, agent string) string {
 	if err != nil {
 		return ""
 	}
-	return hooks.Brief(context.Background(), p, agent, hook.BriefDeps(d)) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	return hooks.Brief(context.Background(), p, agent, hook.BriefDeps(d)) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 }

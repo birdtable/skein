@@ -67,7 +67,7 @@ func noneDropped(t *testing.T) {
 //
 // What it costs when this fails: a lead's batch after a drain is reported
 // delivered, "nothing is held", and two of five seats never hear of their
-// next ticket (#4694, 8 Dec).
+// next ticket.
 func TestABatchOfSendsToSeveralSeatsLeavesEachNoteWithItsSeat(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, deliveredWithin and ticketState, the package's own
 	p := landed(t)
 	seats := []string{"builder-1", "builder-2", "builder-3"}
@@ -140,7 +140,7 @@ func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //
 // character.
 //
 // What it costs when this fails: a long brief is reported delivered, the
-// agent reads its first thousand characters and works from them (#4707).
+// agent reads its first thousand characters and works from them.
 func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, deliveredWithin and ticketState, the package's own
 	p := landed(t)
 	dir := isolate.TempDir(t)

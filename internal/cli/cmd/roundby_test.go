@@ -18,7 +18,7 @@ import (
 //
 // What it costs when this fails: the ledger says the operator dropped a
 // note or stood an agent down when no person ran anything, and whoever reads
-// it looks for a person who was never there (#4705).
+// it looks for a person who was never there.
 func TestARoundsLedgerLinesNameSkein(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, keepsRoster)
 	dryRun(t, false)

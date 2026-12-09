@@ -10,7 +10,7 @@ import (
 )
 
 // What it costs when this fails: the disk fills and status and the report
-// do not say which agent holds it (#3481).
+// do not say which agent holds it.
 func TestDiskLinesNameFreeSpaceAndEachAgentsLargest(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()

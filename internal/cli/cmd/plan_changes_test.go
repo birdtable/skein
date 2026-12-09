@@ -10,12 +10,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
-// TestPlanPrintsARunningAgentsChangedModel drives #1766's printer through
+// TestPlanPrintsARunningAgentsChangedModel drives the changed-model printer through
 // the plan command: a running builder whose start recorded another model
 // than the roster's now is one line, its key, its old and new value and
 // that it applies at its next start, and plan ends failed; before the
 // start's config differs there is no such line, and hub, which does not
-// run, has none (G-536).
+// run, has none.
 //
 // What it costs when this fails: plan shows nothing of a roster edit under
 // a running fleet, and the steward reads each change back by hand.
