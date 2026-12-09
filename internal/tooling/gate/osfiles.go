@@ -11,15 +11,17 @@ import (
 	"sync"
 )
 
-// osfilesFormat is go list's line for a package: its folder, then the Go files its build left
-// out. A file is left out for a system's name or build line, for a tag (race), or for cgo, and go
-// list does not say which.
-const osfilesFormat = `{{.Dir}}|{{range .IgnoredGoFiles}}{{.}} {{end}}`
+// osfilesFormat is go list's line for a package: its folder, then the Go files its build keeps,
+// tests among them. A package whose every file is for one system is not listed at all for the
+// others, so the files a system builds are read, never the ones it leaves out: a file left out
+// for a tag (race) or for cgo is built on no system and is no file of one.
+const osfilesFormat = `{{.Dir}}|{{range .GoFiles}}{{.}} {{end}}{{range .TestGoFiles}}{{.}} {{end}}{{range .XTestGoFiles}}{{.}} {{end}}`
 
-// osfiles is 1 when a Go file is built for some of systems and left out of the build for
-// others, and gate/exemptions.yaml holds no row for its path: the file names a system, in its
-// file name or on a //go:build line (arch.ports.24). A file left out on every system, for cgo or
-// a tag, is not one: only the file that differs by system is. A static check of the tree: go list,
+// osfiles is 1 when a Go file is built for some of systems and not for others, its package
+// absent from the others included, and gate/exemptions.yaml holds no row for its path: the file
+// names a system, in its file name or on a //go:build line (arch.ports.24). A file built on no
+// system, for cgo or a tag, is not one. The systems are the same architecture, so a file named for
+// an architecture (_arm64, 386) is os-code's to hold, the drain's full scan. A static check of the tree: go list,
 // no compile, no test, with cgo off so a cgo file is left out everywhere and the host does not
 // differ from the rest.
 //
@@ -61,7 +63,7 @@ func osfiles(root string, list func(goos string) ([]byte, error), exemptions str
 			continue
 		}
 		if rel := relTo(root, p); !slices.Contains(rows, rel) {
-			bad = append(bad, rel+": left out on "+strings.Join(on, ", ")+" and built on the rest")
+			bad = append(bad, rel+": built on "+strings.Join(on, ", ")+" and not on the rest")
 		}
 	}
 	slices.Sort(bad)

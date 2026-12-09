@@ -462,7 +462,7 @@ tasks:
     vars: *select
     cmds: [{task: member, vars: {ID: tempdirs, CMD: '{{.GATE}} tempdirs gate/tempdirs.txt {{splitLines .CHANGED | join " "}}'}}]
   os-files:
-    desc: No Go file is built on some systems and left out on others without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
+    desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
   budget-rise:
     desc: A limit in gate/budgets.yaml that rose carries its reason in the change file (#3088)
