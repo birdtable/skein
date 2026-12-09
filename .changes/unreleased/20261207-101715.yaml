@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine keeps the count of the messages agents send and the CI runs they asked to be told of: the count in the machine's database, each wait in its fleet's, where skein kept two files per agent and per fleet. With no skein-engine answering, a message is sent uncounted and the guard records that it could not count, and with the fleet not handed to the Engine `skein wait --apply` ends not ready, naming the line to type, and the fleet watch reports the waits as unread. The two old files are not read.
-time: 2026-12-07T10:17:15.000000+01:00

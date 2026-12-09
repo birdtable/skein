@@ -1,4 +1,0 @@
-kind: Added
-body: |-
-  - `skein engine stop --park-first` parks each agent idle at its prompt before the Engine stops, keeping its worktree and its conversation for its next start. If any agent is mid turn or waiting on a person, it is named, and nothing is parked or stopped.
-time: 2026-12-07T13:45:00.000000+00:00

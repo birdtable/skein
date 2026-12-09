@@ -1,3 +1,0 @@
-body: |-
-  - `skein status` says each agent's model, effort and account on its line, and for a queued agent the limit that holds it. Its JSON carries the model and effort too.
-time: 2026-12-09T01:12:46.000000+01:00

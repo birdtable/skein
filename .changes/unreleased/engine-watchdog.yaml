@@ -1,3 +1,0 @@
-body: |-
-  - A fleet's round that hangs no longer holds the fleet's starts for good. Past `round_limit` in machine.toml's `[engine]` (15 minutes unless set), the worker writes every goroutine's stack to its log and ends, and the Engine runs it again. An Engine whose own socket stops answering (checked every `door_every`, within `door_limit`) ends the same way, and its unit starts it again. `skein status` says when the fleet's worker last finished a round.
-time: 2026-12-10T00:05:00.000000+01:00

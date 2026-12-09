@@ -1,3 +1,0 @@
-body: |-
-  - When skein and skein-engine speak different door numbers, either side refuses the message in one sentence of its own: `door mismatch`, the two numbers, and the line to type, `skein engine restart`. A tool call refused for it says that sentence, and the hook starts and restarts nothing.
-time: 2026-12-08T23:30:00+01:00

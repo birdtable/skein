@@ -1,3 +1,0 @@
-body: |-
-  - doctor counts the notices to you that failed in the last day because machine.toml's [notify] names no push channel, status warns that no notice reaches you while the Engine runs a fleet with no channel, and the morning report lists each recipient's notices delivered and failed, with failures to you under what needs you.
-time: 2026-12-09T02:55:00.000000+00:00

@@ -1,3 +1,0 @@
-body: |-
-  - skein.toml takes a `[notify]` table: `digest` (how long info notices are held so they go out as one), `quiet` (a span of the day, such as `22:00-07:00`, when only the `urgent` kinds go out at once; ask and approval by default), `[[notify.route]]` (the notice kinds a route carries, `to` the operator, the agent's lead or a named agent, through `inbox` or the operator's `push` channel, with `escalate` after which the next route for the kind is the next step), and `[notify.channel.<name>] content`. `skein check` reads and checks each, by line, with the nearest word for a misspelt one. Notices are not yet sent by route.
-time: 2026-12-07T09:02:25.000000+00:00

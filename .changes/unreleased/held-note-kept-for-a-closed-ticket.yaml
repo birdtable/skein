@@ -1,3 +1,0 @@
-body: |-
-  - A note that points at a ticket already closed when it was sent, such as a merged pull request, is no longer dropped as soon as it is posted. Before, send or release then said "nothing is held" and the agent never got the note. A held note is now dropped for its ticket only when the ticket closed or moved after the note was sent, and only once the note is older than the five minutes a ticket's state is kept.
-time: 2026-12-08T23:51:20.000000+00:00

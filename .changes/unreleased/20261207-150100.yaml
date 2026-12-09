@@ -1,3 +1,0 @@
-kind: Changed
-body: "- The watch tells each stall and wait once, as skein-engine's notices for the fleet remember, and no longer keeps notified.json or notify-retry.json. A lead, and a CI run's pusher, is told as before. The operator is told only where skein.toml's [notify] routes the finding: with no route, nothing is pushed. While the Engine can't be reached, a round tells nothing, says so once, and the next round that reaches it tells what was missed."
-time: 2026-12-07T15:01:00.000000Z

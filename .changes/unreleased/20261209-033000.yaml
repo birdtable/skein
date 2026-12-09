@@ -1,4 +1,0 @@
-body: |-
-  - On macOS, skein now reads the memory in use, as Activity Monitor's Memory Used counts it, where it said it could not before; the view's memory card shows it.
-  - A start reads the machine's claude command lines the same way on every system, and is refused, saying so, when they are too large to read whole, rather than going ahead beside a claude it could not see.
-time: 2026-12-09T03:30:00.000000+00:00
