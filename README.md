@@ -234,6 +234,7 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
+| `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein prune` | the agents' folders in skein's state that may go |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
@@ -545,6 +546,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   after `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
   (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
   Engine's log, until its fleet is handed over again or the Engine starts again.
+  `job_history_days` is how long the Engine keeps
+  `skein job`'s runs, which `skein job history` reads (90 unless set, at least 1).
 - **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set,
   at least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker,
   which the Engine runs again. The Engine asks its own door "are you up" every `door_every`

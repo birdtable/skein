@@ -146,16 +146,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			limit, every := doorBounds(d)
 			go worker.Door(ctx, limit, every, engineclient.New(addr, engineclient.Dial{}).Up, errw)
 		},
-		Databases: databases{dirs: d},
-		List:      worker.At(d.State),
-		Traces:    engineclient.TracesAt(d.State),
-		Workers:   bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
-		Web:       bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
-		StartedBy: startedBy(getenv),
-		Say:       say,
-		Schedule:  backupSchedule(d),
-		Decide:    decide(getenv, skein),
-		Down:      ledger.DownLine,
+		Databases:      databases{dirs: d},
+		List:           worker.At(d.State),
+		Traces:         engineclient.TracesAt(d.State),
+		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
+		Web:            bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
+		StartedBy:      startedBy(getenv),
+		Say:            say,
+		Schedule:       backupSchedule(d),
+		JobHistoryKeep: jobHistoryKeep(d),
+		Decide:         decide(getenv, skein),
+		Down:           ledger.DownLine,
 		Registered: func(fleet string) (bool, error) {
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err

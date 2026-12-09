@@ -8,7 +8,8 @@ package machine
 // check, made every door_every, within door_limit ends the Engine, which
 // its unit starts again; each leaves every goroutine's stack in its log.
 // The worker_restart keys bound the Engine's own start again of a
-// fleet's worker that ended.
+// fleet's worker that ended, and job_history_days is how long the Engine
+// keeps skein job's runs.
 
 import (
 	"fmt"
@@ -26,7 +27,8 @@ import (
 // fleet's worker that keeps ending: it runs again after the gap, doubled for
 // each other end in the window, and one that ended WorkerRestartMax times in
 // the window is held, said once, until its fleet is listed anew or the
-// Engine starts again. 0 and "" for the defaults.
+// Engine starts again. 0 and "" for the defaults. JobHistoryDays is how
+// many days of skein job's runs are kept, 90 unset.
 type Engine struct {
 	Restart             string `toml:"restart"`
 	RestartPause        string `toml:"restart_pause"`
@@ -36,6 +38,20 @@ type Engine struct {
 	WorkerRestartMax    int    `toml:"worker_restart_max"`
 	WorkerRestartWindow string `toml:"worker_restart_window"`
 	WorkerRestartGap    string `toml:"worker_restart_gap"`
+	JobHistoryDays      *int   `toml:"job_history_days"`
+}
+
+// DefaultJobHistoryDays is [engine] job_history_days unset.
+const DefaultJobHistoryDays = 90
+
+// JobHistoryKeep is how long a job run is kept: [engine] job_history_days,
+// DefaultJobHistoryDays unset or refused by check.
+func (e Engine) JobHistoryKeep() time.Duration {
+	days := DefaultJobHistoryDays
+	if e.JobHistoryDays != nil && *e.JobHistoryDays >= 1 {
+		days = *e.JobHistoryDays
+	}
+	return time.Duration(days) * 24 * time.Hour
 }
 
 // The watchdog's defaults and floors. A round reads every agent and
@@ -132,6 +148,9 @@ func (e Engine) check() []error {
 		if d, err := time.ParseDuration(t.v); err != nil || d < t.least || d%time.Second != 0 {
 			errs = append(errs, fmt.Errorf("engine.%s %q is not a time in whole seconds of %s or more, such as %s", t.key, t.v, t.least, t.like))
 		}
+	}
+	if n := e.JobHistoryDays; n != nil && *n < 1 {
+		errs = append(errs, fmt.Errorf("engine.job_history_days is %d, and a job run is kept at least 1 day", *n))
 	}
 	if e.WorkerRestartMax < 0 {
 		errs = append(errs, fmt.Errorf("engine.worker_restart_max %d is not a count of ends, 1 or more", e.WorkerRestartMax))

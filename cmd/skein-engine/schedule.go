@@ -32,6 +32,20 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 	}
 }
 
+// jobHistoryKeep is how long skein job's runs are kept, as the machine file
+// under d says it now: [engine] job_history_days, its default without a file
+// or where the file can't be read, since a run is never kept for good.
+func jobHistoryKeep(d paths.Dirs) func() time.Duration {
+	return func() time.Duration {
+		if path, err := machine.ConfigPath(d); err == nil {
+			if c, err := machine.ReadConfig(path); err == nil {
+				return c.Engine.JobHistoryKeep()
+			}
+		}
+		return machine.Engine{}.JobHistoryKeep()
+	}
+}
+
 // doorBounds is [engine]'s door_limit and door_every as the machine file
 // under d says them now, the defaults without a file or with one that does
 // not read, which the Engine's other reads of it say.
