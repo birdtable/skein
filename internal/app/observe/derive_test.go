@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/binding"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -23,7 +23,7 @@ func runs(int, string) spec.Tri { return spec.Yes }
 // surface's answer with it, unseen.
 func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
 	pid := 4101
-	bound := &state.Binding{SessionID: "0b6e9c1f-aaaa", PID: &pid}
+	bound := &spec.Binding{SessionID: "0b6e9c1f-aaaa", PID: &pid}
 	record := spec.SessionRead{Record: spec.Session{PID: 4101, Status: spec.StatusIdle}}
 	for _, c := range []struct {
 		name     string
@@ -44,10 +44,10 @@ func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
 		{"ledger unended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
 		{"DeadUnlogged off", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "no live session record", nil},
 		{"DeadUnlogged on", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{DeadUnlogged: true}, contract.NotStarted, "", nil},
-		{"BindingRan off", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.NotStarted, "", nil},
-		{"BindingRan on", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{BindingRan: true}, contract.Unknown, "", nil},
-		{"AdoptedDown off", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
-		{"AdoptedDown on", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{AdoptedDown: true}, contract.Exited, "", func(a observed.Answer) bool { return a.AdoptedDown && a.Unended }},
+		{"BindingRan off", observed.Agent{Binding: &spec.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.NotStarted, "", nil},
+		{"BindingRan on", observed.Agent{Binding: &spec.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{BindingRan: true}, contract.Unknown, "", nil},
+		{"AdoptedDown off", observed.Agent{Binding: &spec.Binding{Source: binding.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
+		{"AdoptedDown on", observed.Agent{Binding: &spec.Binding{Source: binding.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{AdoptedDown: true}, contract.Exited, "", func(a observed.Answer) bool { return a.AdoptedDown && a.Unended }},
 		{"several", observed.Agent{Records: []spec.SessionRead{record, record}}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "2 sessions match", func(a observed.Answer) bool { return a.Several }},
 		{"binding unread", observed.Agent{BindingErr: errors.New("bad json"), Records: []spec.SessionRead{record}, Alive: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "its binding could not be read: bad json", nil},
 		{"live", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Idle, "", nil},
