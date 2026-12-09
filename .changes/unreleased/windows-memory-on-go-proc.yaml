@@ -1,0 +1,3 @@
+body: |-
+  - On Windows, skein reads memory, swap, boot time and cores the same way it does on Linux and macOS. Swap in use is now the pages in use of every page file, and the line saying Windows keeps no memory pressure has new words.
+time: 2026-12-08T23:05:27.000000+00:00

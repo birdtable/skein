@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
@@ -76,7 +77,9 @@ const unreadCommand = kspec.SlotUnread
 // and no longer.
 type Held struct {
 	Slot int
-	s    kspec.HeldSlot
+	// mu keeps the tree's record and the progress samples (Watch) apart.
+	mu sync.Mutex
+	s  kspec.HeldSlot
 	// holder is what the slot says, kept to write it again.
 	holder Holder
 }
@@ -84,11 +87,16 @@ type Held struct {
 // RecordTree writes the id of the command's tree into the slot, beside who
 // holds it, so Stop can end the run by its tree and by nothing else. An empty id is refused.
 func (h *Held) RecordTree(id string) error {
-	if h == nil || h.s == nil {
+	if h == nil {
 		return errors.New("no slot is held")
 	}
 	if id == "" {
 		return errors.New("no tree id to record")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.s == nil {
+		return errors.New("no slot is held")
 	}
 	h.holder.Tree = id
 	return h.s.Record(h.holder)
@@ -96,7 +104,12 @@ func (h *Held) RecordTree(id string) error {
 
 // Release lets the slot go.
 func (h *Held) Release() error {
-	if h == nil || h.s == nil {
+	if h == nil {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.s == nil {
 		return nil
 	}
 	err := h.s.Release()

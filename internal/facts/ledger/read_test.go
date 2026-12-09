@@ -113,3 +113,27 @@ func TestADecisionLineEndsNoRunAndOpensNoClose(t *testing.T) {
 		t.Error("closed, then a decision: reads as open")
 	}
 }
+
+// Unended is the run of starts back to the last one skein ended: starts
+// with no close between them count, a close, a park, an asked stand-down or
+// an expiry clears them, and another agent's lines are not this one's.
+//
+// What it costs when this fails: the restart bound holds an agent that
+// stood down cleanly between its starts, or never holds one that dies.
+func TestUnendedCountsTheStartsSinceSkeinLastEndedARun(t *testing.T) {
+	t.Parallel()
+	at := func(m int) time.Time { return time.Date(2026, 12, 9, 1, m, 0, 0, time.UTC) }
+	line := func(m int, agent, action string) Line { return Line{At: at(m), Agent: agent, Action: action} }
+	lines := []Line{
+		line(0, "hub", Started), line(1, "hub", Closed),
+		line(2, "hub", Started), line(3, "lead-1", Started), line(4, "hub", Resumed), line(5, "hub", Queued), line(6, "hub", Started),
+	}
+	if got := Unended(lines, "hub"); len(got) != 3 || !got[0].Equal(at(2)) || !got[2].Equal(at(6)) {
+		t.Errorf("starts since the close: %v", got)
+	}
+	for _, end := range []string{Closed, Parked, Requested, Expired} {
+		if got := Unended(append(lines, line(7, "hub", end)), "hub"); got != nil {
+			t.Errorf("%s ended the last run, and: %v", end, got)
+		}
+	}
+}

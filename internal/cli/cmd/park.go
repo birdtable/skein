@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -73,28 +74,15 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code, ended := parkHanded(ctx, fl, a.Name, o.Quiet); ended {
 		return code
 	}
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
-	}
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not hold %s parked, so nothing was closed: %v", a.Name, err))
-	}
-	// Read again just before the close: a note may have given it a turn
-	// since the first read.
-	fl.read(ctx)
-	if why := fl.Unparkable(a); why != "" || ctx.Err() != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck // it runs on; a hold left keeps it down only once it ends
-		if why == "" {
-			why = a.Name + " is not parked, and is left as it was: reading what runs took past " + parkWithin.String()
+	if refused, err := fl.ParkAtPrompt(ctx, a, fl.read, parkWithin); err != nil {
+		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
+			return ending.As(ending.Failed, ui.Die("%v", unheld))
 		}
-		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
+		return ui.Die("%v", err)
+	} else if refused != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(refused)))
 	}
-	if err := fl.Launcher.Close(context.WithoutCancel(ctx), fl.World.Observed[a.Name].Handle, time.Second); err != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck // the close's failure is what is said
-		return ui.Die("could not close %s: %v", a.Name, err)
-	}
-	waitGone(fl.report, a.Name)
+	path, _ := stoppedFile(fl.Dirs, fl.Roster.Project) //nolint:errcheck // ParkAtPrompt read it a moment ago
 	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
 	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
 		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))

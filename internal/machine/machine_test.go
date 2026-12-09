@@ -184,6 +184,8 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		"[memory]\nagents_per_core = -1\n":          "memory.agents_per_core -1 is below 0",
 		"[disk]\navailable = \"lots\"\n":            `disk.available: "lots" is not a size`,
 		"[disk]\nscratch_days = 0\n":                "disk.scratch_days is 0, and scratch is kept at least 1 day",
+		"[disk]\nprune_every = \"daily\"\n":         `disk.prune_every "daily" is not a time like 24h`,
+		"[disk]\nprune_floor_every = \"0s\"\n":      `disk.prune_floor_every "0s" is not a time like 24h`,
 		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
 		"[guards]\naccount_threshold = 70\n":        "guards.account_threshold was removed in v0.1.3; use account_reserve",
 		"[guards]\naccount_reserve = 0\n":           "guards.account_reserve is 0",
@@ -213,6 +215,8 @@ func TestAJobsExceptKeyReadsAndChecks(t *testing.T) {
 	}
 	for body, want := range map[string]string{
 		"[jobs.t]\nslots = 1\nexcept = [\"Bash(x*)\"]\n": "jobs.t: except leaves out of commands, and the job has none",
+		"[jobs.t]\nslots = 1\nstall_after = \"soon\"\n":  "jobs.t.stall_after \"soon\" is not a time like 30m",
+		"[jobs.t]\nslots = 1\nstall_after = \"-5m\"\n":   "jobs.t.stall_after \"-5m\" is not a time like 30m",
 	} {
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -395,9 +399,9 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 	for _, n := range []string{
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
-		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter",
+		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes",
 		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter",
-		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Pressures",
+		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
 		"Forge", "DefaultForgeShare", "DefaultForgeCache", "Config.ForgeShare", "Config.ForgeCache", "Forge.check",
@@ -526,6 +530,20 @@ func TestScratchIsKeptSevenDaysUnlessSet(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[disk]\nscratch_days = 3\n"))
 	if err != nil || c.ScratchAfter() != 3*24*time.Hour {
 		t.Errorf("3 days: %v %v", c.ScratchAfter(), err)
+	}
+}
+
+// [disk] prune_every and prune_floor_every are how often the Engine prunes,
+// and how often again while the disk is below its floor: a day and an hour
+// unset, what they say where set.
+func TestThePruneRunsDailyAndHourlyOnTheFloorUnlessSet(t *testing.T) {
+	t.Parallel()
+	if every, floor := (Config{}).PruneTimes(); every != 24*time.Hour || floor != time.Hour {
+		t.Errorf("unset: %v %v", every, floor)
+	}
+	c, err := ParseConfig("machine.toml", []byte("[disk]\nprune_every = \"6h\"\nprune_floor_every = \"10m\"\n"))
+	if every, floor := c.PruneTimes(); err != nil || every != 6*time.Hour || floor != 10*time.Minute {
+		t.Errorf("set: %v %v %v", every, floor, err)
 	}
 }
 

@@ -120,6 +120,26 @@ func LastRan(lines []Line, agent string) time.Time {
 	return at
 }
 
+// Unended is when each of agent's last runs began, back to the last one a
+// line of skein's ended: a close, a park, a stand-down asked or an expiry.
+// Each went down by itself, a crash or an exit, but the last, which may
+// still run. nil when skein ended the last run. Oldest first.
+func Unended(lines []Line, agent string) []time.Time {
+	var out []time.Time
+	for _, l := range lines {
+		if l.Agent != agent {
+			continue
+		}
+		switch l.Action {
+		case Started, Resumed, Adopted:
+			out = append(out, l.At)
+		case Closed, Parked, Requested, Expired:
+			out = nil
+		}
+	}
+	return out
+}
+
 // Ended is what the log says of agent's last session (spec.LedgerEnded).
 func Ended(lines []Line, agent string) (ran, clean spec.Tri) {
 	return spec.LedgerEnded(lines, agent)

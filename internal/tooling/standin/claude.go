@@ -14,9 +14,10 @@ import (
 //
 //	CLAUDE_CONFIG_DIR, else $HOME/.claude   the home, as claude reads it
 //	<home>/fake-agents.json                 what agents --json prints ([] without it)
-//	<home>/fake-mode, else FAKE_CLAUDE_MODE slow, garbage, fail, huge or left
-//	                                        (left: a hold left behind holds stdout)
-//	FAKE_CLAUDE_SLEEP                       how long slow sleeps (30 s)
+//	<home>/fake-mode, else FAKE_CLAUDE_MODE slow, late, garbage, fail, huge or left
+//	                                        (left: a hold left behind holds stdout;
+//	                                        late: slow's sleep, then the fixture)
+//	FAKE_CLAUDE_SLEEP                       how long slow and late sleep (30 s)
 //	FAKE_CLAUDE_VERSION                     what --version prints (2.1.304)
 //	FAKE_CLAUDE_LOG                         a file each call appends its home to
 func claude(s sys, args []string) (int, bool) {
@@ -52,13 +53,15 @@ func claude(s sys, args []string) (int, bool) {
 		return say(s.errOut, 64, "the fake claude refuses: %s", line)
 	}
 	switch mode {
-	case "slow":
+	case "slow", "late":
 		secs, err := strconv.Atoi(s.env("FAKE_CLAUDE_SLEEP"))
 		if err != nil {
 			secs = 30
 		}
 		time.Sleep(time.Duration(secs) * time.Second)
-		return 0, true
+		if mode == "slow" {
+			return 0, true
+		}
 	case "garbage":
 		return say(s.out, 0, `{"sessionId": "not an array`)
 	case "fail":

@@ -171,7 +171,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.findings = append(g.findings, watch.Assess(wa, ev.Events, now, th)...)
 	}
-	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Forge: watch.WiredForge(), After: mc.Notify.QuietDuration(), Now: now}, g.findings, append(g.unread, jobsUnread...))
+	stalled := append(g.findings, watch.SlotStallFindings(jobs.StalledRuns(st.dirs, f.Project, mc.Jobs, now), f.Agent)...)
+	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Forge: watch.WiredForge(), After: mc.Notify.QuietDuration(), Now: now}, stalled, append(g.unread, jobsUnread...))
 	g.assessLeads(st.dirs, f, byName, watchAgents, members, now)
 	return g
 }

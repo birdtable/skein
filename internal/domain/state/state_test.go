@@ -121,8 +121,9 @@ func TestTheTableCatchesUnreadReadAsAFact(t *testing.T) {
 // hook event first, and names the hook as its source. A hook event of
 // another session, of a dead record's, a session's end, or a kind or why
 // the rule does not know says nothing, and the record says, naming itself.
-// A wait answered by a tool call is working again, and a stand-down sent
-// wins over the hook.
+// A wait answered by a tool call is working again, whatever its why, so a
+// list still saying "dialog open" after an account's dialog says nothing
+// then; a stand-down sent wins over the hook.
 //
 // What it costs when this fails: status and the view show a session
 // waiting on a person after the person answered, idle in a turn, or a
@@ -131,6 +132,11 @@ func TestAHookEventIsTheFirstWordOnALiveSession(t *testing.T) {
 	live := func(status string) *spec.SessionRead {
 		r := rec(status)
 		r.Record.SessionID, r.Source = "s1", spec.SourceList
+		return r
+	}
+	dialog := func() *spec.SessionRead {
+		r := live(spec.StatusWaiting)
+		r.Record.WaitingFor = "dialog open"
 		return r
 	}
 	hook := func(kind, detail string, after bool) *contract.HookReading {
@@ -155,6 +161,9 @@ func TestAHookEventIsTheFirstWordOnALiveSession(t *testing.T) {
 		{"a session's end", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookSessionEnd, "", false)}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
 		{"a kind it does not know", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook("Stop", "", false)}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
 		{"a why it does not know", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "auth_success", false)}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
+		{"a why it does not know, a tool after it", Facts{Record: dialog(), Alive: spec.Yes, Hook: hook(contract.HookAttention, "auth_success", true)}, contract.Derived{State: contract.Working, Source: contract.SourceHook}},
+		{"a why it does not know, nothing after it", Facts{Record: dialog(), Alive: spec.Yes, Hook: hook(contract.HookAttention, "auth_success", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "dialog open", Source: spec.SourceList}},
+		{"idle, then a tool", Facts{Record: live(spec.StatusIdle), Alive: spec.Yes, Hook: hook(contract.HookAttention, "idle", true)}, contract.Derived{State: contract.Working, Source: contract.SourceHook}},
 		{"no hook read", Facts{Record: live(spec.StatusWaiting), Alive: spec.Yes}, contract.Derived{State: contract.WaitingOnYou, Source: spec.SourceList}},
 		{"a dead record", Facts{Record: live(spec.StatusBusy), Alive: spec.No, EndedClean: spec.No, Hook: hook(contract.HookTurnStart, "", false)}, contract.Derived{State: contract.StoppedUnexpectedly}},
 		{"liveness unread", Facts{Record: live(spec.StatusBusy), Alive: spec.Unread, Hook: hook(contract.HookTurnStart, "", false)},

@@ -1,0 +1,4 @@
+body: |-
+  - `hold_awake = "while-working"` holds the machine through the same code on every system. On Linux the hold now asks logind to hold off both idle and sleep (`systemd-inhibit --what=sleep:idle`), and the hook no longer writes a log file to start it. A `/clear` or a compaction says `kept` and adds no second hold.
+  - The root check (R6) reads one cross-system answer: root on Linux and macOS, and on Windows an elevated token. What it refuses has not changed.
+time: 2026-12-09T00:30:00.000000+01:00
