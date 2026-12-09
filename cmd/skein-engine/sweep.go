@@ -1,11 +1,8 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -36,7 +33,7 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 			rule.Every, rule.NoteKeepDays = c.SweepEvery(), c.NoteKeepDays()
 			if c.Store.KeepDays != nil {
 				rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
-				if rule.Config, err = version(path); err != nil {
+				if rule.Config, err = machine.ConfigVersion(path); err != nil {
 					return rule, err
 				}
 			}
@@ -45,32 +42,13 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		if err != nil || !ok {
 			return rule, err
 		}
-		b, err := os.ReadFile(e.File)
-		if err != nil {
-			return rule, err
-		}
-		f, err := formation.Parse(e.File, b)
+		f, v, err := formation.ReadVersioned(e.File)
 		if err != nil {
 			return rule, fmt.Errorf("%s's skein.toml: %w", fleet, err)
 		}
 		if n, set := f.KeepDays(); set {
-			rule.KeepDays, rule.From, rule.Config = n, "skein.toml [record] keep_days", digest(b)
+			rule.KeepDays, rule.From, rule.Config = n, "skein.toml [record] keep_days", v
 		}
 		return rule, nil
 	}
-}
-
-// version is the digest of the file at path as it is now.
-func version(path string) (string, error) {
-	b, err := os.ReadFile(path) //nolint:gosec // machine.toml, skein's own config
-	if err != nil {
-		return "", err
-	}
-	return digest(b), nil
-}
-
-// digest is b's sha256, its first 12 hex digits: a config's version.
-func digest(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:6])
 }

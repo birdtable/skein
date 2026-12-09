@@ -6,6 +6,8 @@ package retain
 // [store] and [inbox] and skein.toml's [record] read them.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"time"
 )
@@ -51,4 +53,11 @@ func SweepEvery(s string, def time.Duration) (time.Duration, error) {
 		return 0, fmt.Errorf("sweep_every %q is not a duration of 1h or more, such as 24h", s)
 	}
 	return d, nil
+}
+
+// Version is a config file's version as a sweep's ledger line names it:
+// the first 12 hex digits of its bytes' sha256.
+func Version(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:6])
 }
