@@ -1,4 +1,4 @@
-package accounts
+package account
 
 // The Claude config homes on this machine, and the account each runs on.
 // Everything Claude keeps per account lives under one home, the folder

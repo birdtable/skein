@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/bound"
@@ -41,7 +41,7 @@ func TestTheViewReadsEveryHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	lost := filepath.Join(work, "lost-home-of-someone")
-	cfg.Homes = []accounts.Home{
+	cfg.Homes = []account.Home{
 		{Label: "default", Dir: cfg.ClaudeDir, Switched: true},
 		{Label: "work", Dir: work, Account: 3},
 		{Label: "spare", Dir: lost, Err: &os.PathError{Op: "stat", Path: lost, Err: os.ErrNotExist}},
@@ -108,7 +108,7 @@ func TestTheWindowIsCappedByTheAgentsOwnHome(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(work, "settings.json"), []byte(`{"cleanupPeriodDays":60}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Homes = []accounts.Home{{Label: "default", Dir: cfg.ClaudeDir}, {Label: "work", Dir: work}}
+	cfg.Homes = []account.Home{{Label: "default", Dir: cfg.ClaudeDir}, {Label: "work", Dir: work}}
 	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "55555555-5555-4555-8555-555555555555", Home: "work"}); err != nil {
 		t.Fatal(err)
 	}
@@ -138,11 +138,11 @@ func TestHomesAppear(t *testing.T) {
 	now := readtest.Now
 	finds := 0
 	made := false
-	f := &read.HomeFinder{TTL: read.HomesTTL, Now: func() time.Time { return now }, Find: func() []accounts.Home {
+	f := &read.HomeFinder{TTL: read.HomesTTL, Now: func() time.Time { return now }, Find: func() []account.Home {
 		finds++
-		hs := []accounts.Home{{Label: "default", Dir: cfg.ClaudeDir}}
+		hs := []account.Home{{Label: "default", Dir: cfg.ClaudeDir}}
 		if made {
-			hs = append(hs, accounts.Home{Label: "work", Dir: work})
+			hs = append(hs, account.Home{Label: "work", Dir: work})
 		}
 		return hs
 	}}

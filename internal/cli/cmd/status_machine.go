@@ -5,33 +5,33 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// machineHomes is every config home on the machine (accounts.OnMachine),
+// machineHomes is every config home on the machine (account.OnMachine),
 // as the list reads them, and the ones that could not be read.
-func machineHomes(d paths.Dirs) (accounts.Found, []spec.Home, []string, error) {
+func machineHomes(d paths.Dirs) (account.Found, []spec.Home, []string, error) {
 	def, err := spec.Wired.Runtime("").Homes.EnvHome(d.Home)
 	if err != nil {
-		return accounts.Found{}, nil, nil, err
+		return account.Found{}, nil, nil, err
 	}
-	cswap, err := accounts.Dir()
+	cswap, err := account.Dir()
 	if err != nil {
-		return accounts.Found{}, nil, nil, err
+		return account.Found{}, nil, nil, err
 	}
 	mf, err := machine.ConfigPath(d)
 	if err != nil {
-		return accounts.Found{}, nil, nil, err
+		return account.Found{}, nil, nil, err
 	}
 	cfg, cfgErr := readMachineConfig(mf)
-	found := accounts.OnMachine(d, cswap, extraHomes(cfg), def)
+	found := account.OnMachine(d, cswap, extraHomes(cfg), def)
 	homes, unread := spec.Wired.Runtime("").Homes.HomesOf(found.Homes)
 	if cfgErr != nil {
-		unread = append(unread, "machine.toml: "+accounts.Pathless(cfgErr))
+		unread = append(unread, "machine.toml: "+account.Pathless(cfgErr))
 	}
 	return found, homes, unread, nil
 }
@@ -56,17 +56,17 @@ func thisMachineConfig(d paths.Dirs) (machine.Config, error) {
 }
 
 // extraHomes are the homes machine.toml's [accounts] names.
-func extraHomes(c machine.Config) []accounts.Extra {
-	var extra []accounts.Extra
+func extraHomes(c machine.Config) []account.Extra {
+	var extra []account.Extra
 	for _, h := range c.Accounts.Homes {
-		extra = append(extra, accounts.Extra{Label: h.Label, Dir: h.Dir, Account: h.Account})
+		extra = append(extra, account.Extra{Label: h.Label, Dir: h.Dir, Account: h.Account})
 	}
 	return extra
 }
 
 // accountOf is the label of the account the home labelled home runs on now,
 // "" where it is not known, and note with its reset (observe.LimitedNote).
-func accountOf(f accounts.Found, home, note string, now time.Time) (label, noted string) {
+func accountOf(f account.Found, home, note string, now time.Time) (label, noted string) {
 	if f.ReportErr != nil {
 		return "", observe.LimitedNote(note, false, nil, now)
 	}

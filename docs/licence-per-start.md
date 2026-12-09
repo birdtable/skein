@@ -10,7 +10,7 @@ its own starts fresh with the brief (G-629).**
 
 | ask | state |
 |---|---|
-| a licence per project | built: `account` in `[defaults]`, a kind's file or an agent's file, with the home named in `machine.toml`'s `[accounts] homes`. An account in cswap's rotation can't be pinned, because it has no home of its own (`accounts.Choose`) |
+| a licence per project | built: `account` in `[defaults]`, a kind's file or an agent's file, with the home named in `machine.toml`'s `[accounts] homes`. An account in cswap's rotation can't be pinned, because it has no home of its own (`account.Choose`) |
 | no felt difference | built as far as it can be: `--settings`, `--plugin-dir` and `--mcp-config` are per agent and outside the home, trust and the mode acceptance are written to the chosen home, and the resume rule reads the home the binding started in (G-624, G-625). What is left is what skein can't remove, said in the plan (G-626) |
 | an override on the command | built: `--account` on `start`, `run` and `up` (G-621) |
 

@@ -2,8 +2,8 @@ folder	domain
 cmd/skein	wiring
 cmd/skein-engine	wiring
 cmd/skein-plain	wiring
-internal/accounts	HOST-5
 internal/adapters	HOST-11
+internal/adapters/account	HOST-5
 internal/adapters/account/apikey	HOST-11
 internal/adapters/account/cswap	HOST-11
 internal/adapters/account/fake	HOST-11

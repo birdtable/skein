@@ -20,7 +20,7 @@ Every extension keeps three rules:
 |---|---|---|---|---|
 | a launcher | `spec.Launcher` | `internal/adapters/launcher/tmux/tmux.go` | `spec.Wired`, through `spec.Launchers.Add` | `fake.Launcher` (`internal/adapters/launcher/fake`) |
 | a status source | `contract.Source` (`internal/domain/state/contract`) | `internal/adapters/runtime/claude` (`Claude.Sessions`, the list then the records) | `contract.Sources` | `contract.FakeSource` |
-| an account reader | `accounts.Source` | `accounts.Cswap` | `accounts.Sources(dir)` | `accounts.Fake` |
+| an account reader | `account.Source` | `account.Cswap` | `account.Sources(dir)` | `account.Fake` |
 | an opener | a launcher's `Open(handle)` (`spec.Opener`); the runtime's own, `spec.TargetOpener` | `tmux.Launcher.Open`; `claude.Attach` | the launcher's own; `claude.Openers()`, asked after the launcher by `spec.First` | a `TargetOpener` or `Opener` a test writes |
 | a guard | `contract.Guard` | `guard.Account` | `guard.Registry` | `guard.Fake` |
 | a file the hook delivers through | `hook.Watcher` | `hook.Inbox` | `hook.Deps.Watchers` | a `Watcher` a test writes |
@@ -90,11 +90,11 @@ the list lacks, across every config home, merged by session id (`claude.List`).
 A reader is a report: each account's usage and resets, which is active, and the threshold.
 It never runs the switcher, never writes its files and never opens a credential.
 
-1. Implement `accounts.Source` (`Name()`, `Read(ctx) (Report, error)`). A machine without
-   the switcher is `accounts.ErrNoSwitcher`, which the guard reads as "nothing to read".
+1. Implement `account.Source` (`Name()`, `Read(ctx) (Report, error)`). A machine without
+   the switcher is `account.ErrNoSwitcher`, which the guard reads as "nothing to read".
 2. Name every account by `Account.Label()`, never its email: the label is what leaves the
    machine.
-3. Add it to `accounts.Sources`.
+3. Add it to `account.Sources`.
 4. Copy the tests: `accounts_test.go` (a slot reused by another account is unread; nothing
    under the folder is written), `homes_test.go` (the homes in their order, a swap mid-run)
    and `fuzz_test.go`.
@@ -122,7 +122,7 @@ A guard is one of the checks on a start. It reads and never acts, and says how i
 
 1. Implement `contract.Guard` (`Name()`, `Check(ctx, contract.Start) contract.Verdict`, from `internal/domain/guard/contract`, which imports only the kernel) in `internal/domain/guard`.
 2. Take everything it reads through an interface with a fake (the account guard takes an
-   `accounts.Source` and a clock), so the test drives every branch.
+   `account.Source` and a clock), so the test drives every branch.
 3. Add it to the registry the planner asks (`fleet.guards` in `internal/cli/cmd/fleet.go`),
    in `guard.Order`: the cap, the share, a kind's max, the phase, the
    machine cap, memory, the disk, the account. A guard that counts what runs reads the

@@ -56,7 +56,7 @@ vars:
   # written. TestLinkedTmpRunsEveryPackageThatResolvesAFolder holds the list to the code, so a
   # package that gains a guard, or moves, is not left out.
   LINKED_PKGS: >-
-    ./internal/accounts ./internal/adapters/dirs ./internal/adapters/forge/github/shim ./internal/adapters/git ./internal/adapters/gitread
+    ./internal/adapters/account ./internal/adapters/dirs ./internal/adapters/forge/github/shim ./internal/adapters/git ./internal/adapters/gitread
     ./internal/adapters/launcher/superset
     ./internal/adapters/runtime/claude ./internal/adapters/runtime/claude/transcript ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
     ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/jobs

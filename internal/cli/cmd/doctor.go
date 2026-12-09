@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/doctor/hostfacts"
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -231,14 +231,14 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 			}
 		}
 		if h.Err != nil {
-			d.Unread = accounts.Pathless(h.Err)
+			d.Unread = account.Pathless(h.Err)
 			r.Unread = append(r.Unread, h.Label+": "+d.Unread)
 			r.Homes = append(r.Homes, d)
 			continue
 		}
 		report, noContinue, err := spec.Wired.Runtime("").Doctor.HomeSettings(h.Dir)
 		if err != nil {
-			d.Unread = "settings.json: " + accounts.Pathless(err)
+			d.Unread = "settings.json: " + account.Pathless(err)
 			r.Unread = append(r.Unread, h.Label+": "+d.Unread)
 		}
 		d.Settings = report
@@ -261,9 +261,9 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	guardsOff := statusRead{dirs: dirs}.guardsOff
 	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs))...)
 	switch {
-	case errors.Is(found.ReportErr, accounts.ErrNoSwitcher):
+	case errors.Is(found.ReportErr, account.ErrNoSwitcher):
 	case found.ReportErr != nil:
-		r.Cswap.Unread = append(r.Cswap.Unread, accounts.Pathless(found.ReportErr))
+		r.Cswap.Unread = append(r.Cswap.Unread, account.Pathless(found.ReportErr))
 	default:
 		r.Cswap.Present, r.Cswap.Windows = true, found.Report.Windows()
 		for _, a := range found.Report.Accounts {
@@ -279,16 +279,16 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	r.Machine = "read"
 	cfg, cfgErr := thisMachineConfig(dirs)
 	if cfgErr != nil {
-		r.Machine = accounts.Pathless(cfgErr)
+		r.Machine = account.Pathless(cfgErr)
 		r.Unread = append(r.Unread, "machine.toml: "+r.Machine)
 	}
 	hostfacts.SSHInto(ctx, cfg.Launcher.SSH, SSHProbe, SSHNeeds, &r.SSH, &r.Unread)
 	on := cfg.Guards.AccountGuard()
 	r.Guard.Account = map[bool]string{true: "on", false: "off"}[on]
-	dir, _ := accounts.Dir()
-	g := &guard.Account{Accounts: accountsAt(dir, func() []accounts.Home { return found.Homes }), On: on, Reserve: cfg.Guards.AccountReserve, Now: now}
-	acct, pickErr := found.Account(accounts.Auto)
-	v := g.Check(ctx, guard.Start{Account: accounts.Auto, Acct: acct, PickErr: pickErr})
+	dir, _ := account.Dir() //nolint:errcheck // no home folder leaves the switcher unread, which the guard's verdict says
+	g := &guard.Account{Accounts: accountsAt(dir, func() []account.Home { return found.Homes }), On: on, Reserve: cfg.Guards.AccountReserve, Now: now}
+	acct, pickErr := found.Account(account.Auto)
+	v := g.Check(ctx, guard.Start{Account: account.Auto, Acct: acct, PickErr: pickErr})
 	r.Guard.Verdict = v.Reason
 	if v.Refused {
 		r.Guard.Verdict = "a start now would be refused: " + v.Reason
