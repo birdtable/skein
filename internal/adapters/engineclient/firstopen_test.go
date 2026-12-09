@@ -17,7 +17,7 @@ type slowOpen struct{ *rowsKeeper }
 
 func (k slowOpen) Ledger(fleet string, write bool) (door.Rows, error) {
 	if write {
-		time.Sleep(Timeout + time.Second/2)
+		<-time.After(Timeout + time.Second/2)
 	}
 	return k.rowsKeeper.Ledger(fleet, write)
 }
