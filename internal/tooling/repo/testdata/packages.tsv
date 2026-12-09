@@ -86,6 +86,7 @@ internal/app/owners	ORCH-1
 internal/app/prune	HOST-2
 internal/app/query/shape	contract
 internal/app/runrecord	HOST-9
+internal/app/startctx	HOST-6
 internal/app/statusread	HOST-2
 internal/app/usage	ORCH-8
 internal/app/waitfor	HOST-15
