@@ -47,7 +47,6 @@ func FuzzLoad(f *testing.F) {
 			}
 		}
 		_ = tr.Warnings()
-		_, _ = tr.Suggest()
 	})
 }
 

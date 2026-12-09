@@ -114,6 +114,20 @@ type SlotHolder struct {
 	Group   int       `json:"group,omitempty"`
 	Command string    `json:"command"`
 	Since   time.Time `json:"since"`
+	// Progress is when the holder's command last used CPU time, as skein job
+	// samples its tree once a minute: zero where no sample has read it, which
+	// is never stalled (jobs.Stalled).
+	Progress time.Time `json:"progress,omitzero"`
+}
+
+// A StalledSlot is a held slot whose run has used no CPU time for its job's
+// stall_after (#396): the holder as the slot says it, the queue it holds a
+// slot of, how long its run has been quiet, and how many wait behind it.
+type StalledSlot struct {
+	Holder  SlotHolder
+	Queue   string
+	Quiet   time.Duration
+	Waiting int
 }
 
 // Who is the holder as one word: project/agent, or the pid of a person's

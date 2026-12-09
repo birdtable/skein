@@ -1,0 +1,11 @@
+spec.EngineAgentState
+contract int
+project string
+agent string
+machine string
+state string
+session string omitempty
+launcher string
+since time.Time
+seen time.Time
+wake time.Time omitzero

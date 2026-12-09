@@ -495,13 +495,12 @@ the tree: every reports_to is an agent or the operator, there are no loops, and
 a team has a lead only when it runs two or more agents. Every problem is
 listed, with its line, and exits 78. A crowded file, more than 40 lines of
 keys, is a warning that names where each value belongs. In skein.toml only
-[defaults] and the [[agent]] and [[kind]] blocks count: the roster, its teams,
-phases, gate and runs live nowhere else. --suggest prints a single-file roster
-split into kinds/ and agents/, every agent's config unchanged, and writes
-nothing.
+[defaults] counts: the roster, its teams, phases, gate and runs live nowhere
+else. An agent's settings go in agents/<name>.toml and a kind's in
+kinds/<kind>.toml; an [[agent]] block holding one, or a [[kind]] block, is
+refused, naming the file.
 
   skein {check}
-  skein {check} --suggest
   skein {check} --file ../fleet/skein.toml`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -509,7 +508,6 @@ nothing.
 			return withDirs(func(d paths.Dirs) int { return cmd.CheckWith(c.Context(), d, o) })
 		},
 	}
-	c.Flags().BoolVar(&o.Suggest, "suggest", false, "Print the roster split into kinds/ and agents/, and write nothing")
 	return c
 }
 
@@ -586,10 +584,12 @@ func runCmd() *cobra.Command {
 	c := withApply(&cobra.Command{
 		Use:   names.Run + " <kind> [task]",
 		Short: "Start a throwaway agent of a declared kind, reporting to whoever ran it",
-		Long: names.Expand(`Starts an instance of a [[kind]], named <kind>-<4 hex>, told its task, to report
+		Long: names.Expand(`Starts an instance of a kind in kinds/<kind>.toml, named <kind>-<4 hex>, told its task, to report
 to its parent and then to stand down. It counts against the cap, its kind's
 max and the parent's team. Refused at once when there is no room, or with
 --wait queued until there is, and expired with exit 75 when the wait runs out.
+With --wait, a start the Engine took and has not answered by the end of the wait
+and 30s more ends not ready, exit 4.
 
   skein {run} scout "list every caller of parseRoster" --apply
   skein {run} scout "list every caller of parseRoster" --wait 30m --apply`),
@@ -599,7 +599,7 @@ max and the parent's team. Refused at once when there is no room, or with
 			if len(a) > 1 {
 				o.Task = a[1]
 			}
-			return exitErr(cmd.Run(o))
+			return exitErr(cmd.Run(c.Context(), o))
 		},
 	}, "Start it (default: say what would start)")
 	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built: G-087)")
@@ -625,6 +625,10 @@ it is never killed. A session that runs where no launcher of skein's holds it
 
 Several names stand each one down on its own: one that is refused does not hold
 the others, and the summary says which stopped.
+
+--wait bounds the whole command, its hand-off to the Engine too: where the
+Engine took the stop and has not said it is done by the end of the wait and 30s
+more, the command ends not ready, exit 4, with the line that asks again.
 
 --all asks every running agent at once, except the one that ran the command, and --team every running agent of one
 team, then closes each as stop NAME does, the agents that report to a lead
@@ -721,7 +725,8 @@ that runs unattended.
 
   skein {job}
   skein {job} heavy-test -- npm test
-  skein {job} stop [<name>]`),
+  skein {job} stop [<name>]
+  skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
 			o := cmd.JobOptions{JSON: asJSON}
@@ -739,7 +744,36 @@ that runs unattended.
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
-	c.AddCommand(jobStopCmd())
+	c.AddCommand(jobStopCmd(), jobHistoryCmd())
+	return c
+}
+
+// jobHistoryCmd is skein job history: the machine's job runs as the Engine
+// keeps them.
+func jobHistoryCmd() *cobra.Command {
+	var o cmd.JobHistoryOptions
+	c := &cobra.Command{
+		Use:   "history",
+		Short: "List this machine's heavy-job runs: queued, started, ended, exit and load",
+		Long: names.Expand(`Each run of skein {job} <name> -- <command> is kept by the Engine, in the
+machine's database: when it was queued, when it took its slot and which,
+when it ended and its exit status, who ran it, the command, masked, and the
+machine's one-minute load and memory pressure at its start and end. A run
+with no end still runs, or its holder died first. Runs are kept for
+[engine] job_history_days in machine.toml, 90 days unless set. --json gives
+each run with waited_s and ran_s.
+
+  skein {job} history
+  skein {job} history --since 24h --agent builder-2
+  skein {job} history --json`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.JobHistory(c.Context(), d, o) })
+		},
+	}
+	c.Flags().DurationVar(&o.Since, "since", 0, "Only the runs started within this time, such as 24h")
+	c.Flags().StringVar(&o.Agent, "agent", "", "Only this agent's runs")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the runs in the machine-readable form")
 	return c
 }
 
@@ -836,7 +870,7 @@ tells nothing. A pull request's own runs are told to its pusher without this.
 }
 
 func sendCmd() *cobra.Command {
-	var body, ticket, withdraw string
+	var body, ticket, withdraw, decides, opinion string
 	var held bool
 	c := withApply(&cobra.Command{
 		Use:   names.Send + " <name> [<text>]",
@@ -847,6 +881,13 @@ prompt of one started or resumed for it, inside the checks on a start. A session
 that is not running cannot be sent a message any other way. A stop holds an
 agent down: the note waits until it starts. A running skein {up} --apply --watch
 wakes an on-demand agent for a note too.
+
+send waits for the fleet's turn no longer than the roster's [send] wait (30s
+unless it says, at most 45s, short of the Engine's minute on a command). Past it,
+the note waits in the inbox and the fleet's next round delivers it: it nudges an
+agent idle at its prompt and starts a stopped or parked one, so no second
+command is needed. An agent whose hook does not take a note, idle at its
+prompt, is parked, and the next round resumes it with the note.
 
 An agent of another project on this machine, named <project>/<name> or by
 a name only another registered project declares, is refused, naming its
@@ -869,7 +910,13 @@ sender takes a held note back with --withdraw, and --held lists them.
 
   skein {send} builder-2 "ticket 41 is yours" --ticket owner/repo#41 --apply
   skein {send} builder-2 --held
-  skein {send} builder-2 --withdraw send-1a2b3c4d --apply`),
+  skein {send} builder-2 --withdraw send-1a2b3c4d --apply
+
+While the phase is unattended, a question that climbs to a person goes to the
+agent's lead instead, with the line that answers it: the answer is the note, and
+--decides keeps it as the question's decision, which the morning report lists.
+
+  skein {send} builder-2 "take the second" --decides "builder-2|ask|2026-12-08T03:00:00Z" --apply`),
 		Args: func(c *cobra.Command, a []string) error {
 			if body != "" || held || withdraw != "" {
 				return cobra.ExactArgs(1)(c, a)
@@ -881,7 +928,7 @@ sender takes a held note back with --withdraw, and --held lists them.
 			if code != 0 {
 				return exitErr(code)
 			}
-			o := cmd.SendOptions{File: f, Name: a[0], BodyFile: body, Ticket: ticket, Withdraw: withdraw, List: held}
+			o := cmd.SendOptions{File: f, Name: a[0], BodyFile: body, Ticket: ticket, Withdraw: withdraw, List: held, Decides: decides, Opinion: opinion}
 			if len(a) > 1 {
 				o.Text = a[1]
 			}
@@ -892,6 +939,8 @@ sender takes a held note back with --withdraw, and --held lists them.
 	c.Flags().StringVar(&ticket, "ticket", "", "The ticket the note is about, its url or owner/repo#N: the note is dropped when it closes or moves (default: the first url in the text)")
 	c.Flags().StringVar(&withdraw, "withdraw", "", "Take back the held note with this id, one you sent")
 	c.Flags().BoolVar(&held, "held", false, "List the notes you sent that are still held for the agent")
+	c.Flags().StringVar(&decides, "decides", "", "The question the note answers, the key its note named: kept as that question's decision")
+	c.Flags().StringVar(&opinion, "opinion", "", "With --decides, the agent whose opinion the answer took")
 	return c
 }
 

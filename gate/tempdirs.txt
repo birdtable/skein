@@ -73,12 +73,10 @@
 2 internal/adapters/machine/disk_test.go
 2 internal/adapters/machine/gpu_test.go
 3 internal/adapters/machine/lock_test.go
-1 internal/adapters/machine/platform_windows_test.go
 10 internal/adapters/machine/pool_test.go
 1 internal/adapters/machine/reader_test.go
 8 internal/adapters/machine/trusted_test.go link
 1 internal/adapters/proc/args_test.go
-3 internal/adapters/proc/awake_inhibit_test.go
 2 internal/adapters/runtime/claude/claude_test.go
 2 internal/adapters/runtime/claude/contract_fake_test.go
 1 internal/adapters/runtime/claude/contract_test.go
@@ -101,8 +99,8 @@
 2 internal/adapters/runtime/claude/transcript/transcript_test.go
 1 internal/adapters/runtime/claude/transcript_port_test.go
 2 internal/adapters/runtime/claude/transcriptsize_test.go
-5 internal/adapters/runtime/claude/trust_test.go
-5 internal/adapters/runtime/claude/trustwrite_test.go link
+4 internal/adapters/runtime/claude/trust_test.go
+4 internal/adapters/runtime/claude/trustwrite_test.go link
 3 internal/adapters/runtime/codex/exec_test.go
 3 internal/adapters/runtime/codex/probe_test.go
 4 internal/adapters/service/contract_test.go
@@ -135,7 +133,7 @@
 2 internal/cli/cmd/check_jobs_test.go
 2 internal/cli/cmd/check_park_test.go
 7 internal/cli/cmd/cmd_test.go
-12 internal/cli/cmd/config_test.go
+11 internal/cli/cmd/config_test.go
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
 4 internal/cli/cmd/doctor_test.go
@@ -149,7 +147,7 @@
 2 internal/cli/cmd/job_test.go
 2 internal/cli/cmd/jobtake_test.go
 1 internal/cli/cmd/json_test.go
-5 internal/cli/cmd/launchd_test.go
+4 internal/cli/cmd/launchd_test.go
 1 internal/cli/cmd/launcherfor_test.go
 1 internal/cli/cmd/licence_test.go
 1 internal/cli/cmd/main_test.go
@@ -172,7 +170,6 @@
 1 internal/config/drift_test.go
 2 internal/config/fuzz_test.go
 2 internal/config/store_test.go
-4 internal/config/suggest_test.go
 1 internal/domain/guard/guard_test.go
 2 internal/domain/state/holders_test.go link
 2 internal/domain/state/match_test.go link
@@ -184,10 +181,7 @@
 3 internal/facts/configrecord/started_test.go
 1 internal/facts/inbox/cursor_test.go
 7 internal/facts/inbox/inbox_test.go
-3 internal/facts/inbox/lockfree_test.go
-1 internal/facts/inbox/process_test.go
 1 internal/facts/ledger/append_test.go
-4 internal/facts/ledger/facts_test.go
 1 internal/facts/ledger/hookreason_test.go
 1 internal/facts/ledger/line_test.go
 1 internal/facts/ledger/runbook_test.go

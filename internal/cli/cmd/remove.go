@@ -170,7 +170,7 @@ func settledOrRefuse(name string, s Settle) int {
 func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 	var sh shrink
 	if !a.Entry() {
-		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest"))
+		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: write it as an [agents] line first", a.Name)
 	}
 	if a.Team != "" {
 		for _, b := range f.Agents {
@@ -206,7 +206,7 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 	}
 	for _, b := range sh.stay {
 		if !b.Entry() {
-			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: %s first", b.Name, a.Team, names.Expand(names.Tool+" {check} --suggest"))
+			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: write it as an [agents] line first", b.Name, a.Team)
 		}
 	}
 	return sh, ""

@@ -61,6 +61,10 @@ type Config struct {
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// JobHistoryKeep, when not nil, is how long skein job's runs are kept,
+	// read at each run written, so a change takes no restart; nil keeps
+	// every run.
+	JobHistoryKeep func() time.Duration
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -122,7 +126,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
-	fl.decide, fl.host, fl.registered = c.Decide, c.Machine, c.Registered
+	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err

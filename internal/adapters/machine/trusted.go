@@ -178,3 +178,19 @@ func fixLine(fix trust.Fix) string {
 	}
 	return strings.Join(lines, " && ")
 }
+
+// ConfigFiles is the names of the files in dir, a folder of config files
+// such as the kinds/ beside a roster, sorted; its folders are left out.
+func ConfigFiles(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
+}

@@ -1,6 +1,6 @@
 // Package perf makes the made-up state folder every counted bound in the
-// view and the index is held to: agents, spool days, ledger
-// lines, config records and fake transcripts, in the sizes a caller asks for
+// view is held to: agents, spool days, config records and fake
+// transcripts, in the sizes a caller asks for
 // and from a seed. A test asks for ten agents and five days; a perf run for a
 // hundred agents and four hundred days. The bounds are counted in lines and
 // files, never timed, so a loaded machine cannot flake them (B-618 to B-622).
@@ -41,7 +41,6 @@ type Counts struct {
 	Agents      int // config records
 	Days        int // spool files
 	SpoolLines  int // Agents x Days x Lines
-	LedgerLines int // one per agent per day
 	Transcripts int // one per agent
 	Transcript  int // transcript lines, Lines per agent
 }
@@ -74,9 +73,6 @@ func Generate(dir string, s Spec) (Counts, error) {
 					at.Format(time.RFC3339), agentName(a), pick(r, events()), r.IntN(1000))
 				c.SpoolLines++
 			}
-			fmt.Fprintf(put(filepath.Join("ledger", "runs.jsonl")), "{\"at\":%q,\"agent\":%q,\"action\":%q,\"why\":%q}\n",
-				day.Add(time.Duration(a)*time.Second).Format(time.RFC3339), agentName(a), pick(r, actions()), "counted")
-			c.LedgerLines++
 		}
 	}
 	for a := range s.Agents {
@@ -98,7 +94,6 @@ func kinds() []string { return []string{"builder", "fixer", "reviewer", "lead"} 
 func events() []string {
 	return []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "FileChanged"}
 }
-func actions() []string { return []string{"start", "stop", "park", "send"} }
 
 // pick is one of list, drawn from r.
 func pick(r *rand.Rand, list []string) string { return list[r.IntN(len(list))] }

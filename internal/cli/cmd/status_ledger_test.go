@@ -44,7 +44,7 @@ func TestQueuedOrStartingIsStatusOwn(t *testing.T) { //nolint:paralleltest // se
 		started, queued = queued, started
 	}
 	got := read()
-	if q := got[queued]; q.State != string(contract.Queued) || q.Why != "queued: cap 1 reached (1 running)" {
+	if q := got[queued]; q.State != string(contract.Queued) || q.Why != "queued: skein.toml's cap 1 reached (1 running)" {
 		t.Errorf("the queued %s: %s %q, want queued with the plan's reason", queued, q.State, q.Why)
 	}
 	if s := got[started]; s.State != string(contract.Starting) {

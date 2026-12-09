@@ -57,7 +57,7 @@ func TestTheClientAsksForAnExport(t *testing.T) {
 	c := AtSocket(state)
 
 	got, err := c.Export(t.Context(), "acme", "first")
-	want := spec.EngineExported{Contract: spec.ContractVersion, Folder: "/acme/exports/first", Tables: []spec.ExportedTable{{Name: "events", File: "events.parquet", Rows: 2}}}
+	want := spec.EngineExported{Contract: spec.DoorVersion, Folder: "/acme/exports/first", Tables: []spec.ExportedTable{{Name: "events", File: "events.parquet", Rows: 2}}}
 	if err != nil || !reflect.DeepEqual(got, want) || <-k.asked != "acme first" {
 		t.Fatalf("Export: %+v, %v", got, err)
 	}

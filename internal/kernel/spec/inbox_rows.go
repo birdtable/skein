@@ -21,6 +21,10 @@ type HeldNote struct {
 	Seen   string
 	Hold   string
 	Handed time.Time
+	// Decides is the ask key (a notice's Ask) the note answers, kept as that
+	// question's decision as the note is held, and Opinion the agent whose
+	// opinion the answer took. Neither is read back.
+	Decides, Opinion string
 }
 
 // InboxRows are a fleet's inbox, the notes its Host holds for the agents
