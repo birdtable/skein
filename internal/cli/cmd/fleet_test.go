@@ -703,7 +703,9 @@ builder = { kind = "builder", repo = "me/acme" }
 		})
 		want := "started builder: declared, not running; fresh: its session " + short(id) + " has no transcript to resume"
 		if had {
-			want = "resumed builder: declared, not running; resume: its conversation, session " + short(id)
+			// a binding written with no account, on a home the switcher
+			// rewrites, resumes and says which side it could not read (#341)
+			want = "resumed builder: declared, not running; resume: its conversation, session " + short(id) + "; the account it ran on is unread"
 		}
 		// the restart places its start, so it trusts the folder first (B-653),
 		// and the scratch it adds, which is in no repository (#3476)
