@@ -113,7 +113,8 @@ func fullAutoQuestions(t *testing.T) {
 	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
 		t.Fatalf("a first row: %v", err)
 	}
-	ask := `{"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`
+	ask := `{"tool_name":"AskUserQuestion","tool_use_id":"toolu_1","tool_input":{"questions":[{"question":"Ship the night's build?"}]}}`
+	asked := time.Now()
 	for _, agent := range []string{"builder-2", "lead-1", "hub"} {
 		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
@@ -128,6 +129,21 @@ func fullAutoQuestions(t *testing.T) {
 		if strings.Contains(r.Stdout, "could not be read") {
 			t.Errorf("%s's question was refused on an unread phase, not on the unattended state: %q", agent, r.Stdout)
 		}
+	}
+	// the hub's question is kept, its text with it, for its record and the morning report; the
+	// others' are not, as they went up the chain
+	lines, err := engineclient.AtSocket(filepath.Join(state, "skein")).EventsOfKind(ctx, "acme", spec.SpoolGuardDecision, asked.Add(-time.Minute), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, e := range lines {
+		if e.Str("guard") == spec.GuardAskName && e.Str("decision") == spec.GuardRecord {
+			kept = append(kept, e.Agent+": "+e.Str(spec.KeyQuestion))
+		}
+	}
+	if want := []string{"hub: Ship the night's build?"}; !slices.Equal(kept, want) {
+		t.Errorf("the recorded questions are %q, want %q", kept, want)
 	}
 }
 
