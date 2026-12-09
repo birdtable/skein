@@ -125,32 +125,11 @@ exemptions:
     exit: internal/jobs/pool_unix_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-jobs-stop
-    rule: arch.ports.24
-    path: internal/jobs/stop.go
-    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
-    exit: internal/jobs/stop.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-jobs-stop-test
     rule: arch.ports.24
     path: internal/jobs/stop_test.go
     reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
     exit: internal/jobs/stop_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-jobs-stop-unix
-    rule: arch.ports.24
-    path: internal/jobs/stop_unix.go
-    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
-    exit: internal/jobs/stop_unix.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-jobs-stop-windows
-    rule: arch.ports.24
-    path: internal/jobs/stop_windows.go
-    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
-    exit: internal/jobs/stop_windows.go
     owner: skein
     expires: "2027-06-30"
   - id: os-jobs-stopcmd-test
