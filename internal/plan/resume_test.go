@@ -155,11 +155,11 @@ func TestTheRuleForAStartWhoseAccountTheSwitcherChanged(t *testing.T) {
 		why    string
 	}{
 		{"switched, the default", base, spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,
-			"fresh: its session ran on account work and this start runs on play, where Claude would ask whether to resume another account's session"},
+			"fresh: its session ran on account work and this start runs on play, where the runtime would ask whether to resume another account's session"},
 		{"switched, fresh set", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogFresh, Start,
 			"fresh: its session ran on account work and this start runs on play"},
 		{"switched, report", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogReport, Resume,
-			"resume: its session ran on account work and this start runs on play, so Claude asks whether to resume another account's session, and its lead is told (account_dialog = report)"},
+			"resume: its session ran on account work and this start runs on play, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)"},
 		{"a binding with no home read", with(base, func(o *Observed) { o.Home = "" }), spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,
 			"fresh: its session ran on account work and this start runs on play"},
 		{"the same account", base, spec.Account{Home: "main", Label: "work", Switched: true}, "", Resume,

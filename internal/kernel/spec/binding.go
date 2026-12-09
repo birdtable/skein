@@ -39,7 +39,7 @@ type Binding struct {
 	// Account is the label of the account the home ran on at the start,
 	// SKEIN_ACCOUNT: on a home the switcher rewrites, whichever account was
 	// active. A start in the same home on another account takes
-	// account_dialog's rule, since Claude asks before it resumes a session
+	// account_dialog's rule, since the runtime asks before it resumes a session
 	// another account wrote.
 	Account string `json:"account,omitempty"`
 	// AccountBy is who chose the home: AccountByCommand for a command's
