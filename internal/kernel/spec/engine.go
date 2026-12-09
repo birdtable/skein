@@ -213,4 +213,6 @@ type EngineReads interface { //nolint:iface // port: the engine's client impleme
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
 	EngineLastHooks // each session's last hook event (enginelasthooks.go)
+	// OpenNotices is the fleet's notice rows that are not closed.
+	OpenNotices(ctx context.Context, project string) ([]Notice, error)
 }

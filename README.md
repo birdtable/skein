@@ -234,7 +234,8 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
-| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
+| `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
+| `skein prune` | the agents' folders in skein's state that may go |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
@@ -363,6 +364,7 @@ a mistake at its line.
 ```
 # skein.toml
 [notify]
+operator = "none"         # tells no person: plan and doctor stop asking for a channel
 digest = "30m"            # info notices held this long, then sent as one
 quiet  = "22:00-07:00"    # local time; inside it only the urgent kinds go at once
 urgent = ["ask", "approval"]   # the default
@@ -382,10 +384,18 @@ channels = ["push"]
 content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
 ```
 
+`operator = "none"` is a project that tells no person: `plan` and `doctor` say nothing of a
+missing channel or route to a person, `check` refuses a route with `to = "operator"`, and `config
+show` and each agent's brief say `notices to a person: none, by skein.toml`.
+
+A notice to you that can't be sent is said by `skein status`, `skein doctor` and the view, from
+the first failure until one is delivered again: how many, since when, the last try and what it
+said, and when skein tries again. Where the Engine does not answer, they say whether notices
+reach you is unread.
+
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
-database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
-the project's state folder, are read no more, and `skein prune` removes them.
+database.
 
 ## What the record keeps
 
@@ -536,6 +546,15 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   after `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
   (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
   Engine's log, until its fleet is handed over again or the Engine starts again.
+  `job_history_days` is how long the Engine keeps
+  `skein job`'s runs, which `skein job history` reads (90 unless set, at least 1).
+- **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set,
+  at least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker,
+  which the Engine runs again. The Engine asks its own door "are you up" every `door_every`
+  (`"1m"`, at least `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at
+  least `"5s"`) ends the Engine the same way, stacks in its log, for its unit to start again.
+  Each is an `[engine]` key in machine.toml, a time in whole seconds. `skein status` says
+  when the fleet's worker last finished a round.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless

@@ -16,3 +16,5 @@ notices[].closed time.Time omitzero
 notices[].created time.Time
 notices[].attempts int
 notices[].err string omitempty
+notices[].tried time.Time omitzero
+notices[].failing time.Time omitzero

@@ -79,7 +79,7 @@ func sameWait(a, b spec.Wait) bool {
 	return a.Same(b) && a.Since.Equal(b.Since) && a.Until.Equal(b.Until) && a.Created.Equal(b.Created)
 }
 
-// Kept is a SendLog, a WaitRecord, a MachineRoom (room.go) and an EngineRuns in memory,
+// Kept is a SendLog, a WaitRecord, a MachineRoom (room.go), an EngineRuns and a JobHistory (jobruns.go) in memory,
 // for the tests of what uses them, one call at a time. Down, when set, is the error every call ends on.
 type Kept struct {
 	Down error
@@ -88,6 +88,8 @@ type Kept struct {
 	waits map[string][]spec.Wait
 	room  []spec.RoomHolding
 	runs  []spec.EngineRun
+
+	jobRuns []spec.JobRun
 }
 
 // CountSend is spec.SendLog's.
