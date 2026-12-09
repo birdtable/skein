@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// G-093: a session tmux starts inherits the tmux server's environment, and -e
+// A session tmux starts inherits the tmux server's environment, and -e
 // sets a variable and cannot unset one, so a default-home agent's command
 // starts through env -u. An agent with a label has the variable set by -e and
 // runs as it is.

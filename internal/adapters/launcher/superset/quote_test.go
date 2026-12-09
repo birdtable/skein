@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #3522: a session's argv with a newline in it, a second command once it is
+// A session's argv with a newline in it, a second command once it is
 // a shell line, is refused before Superset is asked anything: no workspace,
 // no terminal, nothing run. The refusal is the one quoter's.
 //

@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// #3545: HoldJob gives each record the id of the command's tree as
+// HoldJob gives each record the id of the command's tree as
 // soon as the command runs, a tree whose leader leads the command's group,
 // so skein job can write it into the slot for jobs.Stop; with no record it
 // runs the same.
@@ -65,7 +65,7 @@ const (
 	groupEnv = "HOLDJOB_TEST_GROUP"
 )
 
-// TestHoldJobHelper is skein job, cut to what #3521 is about: it locks the
+// TestHoldJobHelper is skein job, cut to its slot lock: it locks the
 // slot file, then runs a sleeping command through HoldJob. It runs only as
 // the child of the test below.
 func TestHoldJobHelper(t *testing.T) { //nolint:paralleltest // serial: the child of TestAKilledSkeinJobFreesItsSlotAtOnce, alone in a process of its own
@@ -83,12 +83,12 @@ func TestHoldJobHelper(t *testing.T) { //nolint:paralleltest // serial: the chil
 	})
 }
 
-// #3521: a skein job killed with SIGKILL while its command runs lets
+// A skein job killed with SIGKILL while its command runs lets
 // its slot go at once. The lock is skein job's alone; the command, in a
 // group of its own, runs on but holds nothing.
 //
 // What it costs when this fails: the slot stays held for hours by an orphan
-// the slot does not name, with every waiter behind it (#3478).
+// the slot does not name, with every waiter behind it.
 func TestAKilledSkeinJobFreesItsSlotAtOnce(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -126,7 +126,7 @@ func TestAKilledSkeinJobFreesItsSlotAtOnce(t *testing.T) {
 	_ = l.Release()
 }
 
-// #3545: a process the command left behind that ignores the
+// A process the command left behind that ignores the
 // terminate is killed once jobLeft has passed, and HoldJob says so, rather
 // than holding the slot for as long as the process likes.
 //
@@ -157,7 +157,7 @@ func TestALeftoverThatIgnoresTheTerminateIsKilledAfterLeft(t *testing.T) { //nol
 	}
 	// The kill lands before HoldJob returns, but the leftover, now launchd's
 	// or init's, is reaped a moment later: until then it answers signal 0
-	// as a zombie, which at load reads as still running (#3840).
+	// as a zombie, which at load reads as still running.
 	tick, end := time.NewTicker(20*time.Millisecond), time.After(10*time.Second)
 	defer tick.Stop()
 	var err error

@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
-// #856 (G-503): Superset runs the Launcher's contract suite, through the
+// #856: Superset runs the Launcher's contract suite, through the
 // stand-in SKEIN_SUPERSET names. Every call that reaches superset is
 // counted, and a workspace a person made by hand in acme's Superset
 // project is the one skein did not start.

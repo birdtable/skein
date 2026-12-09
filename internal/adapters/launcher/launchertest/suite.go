@@ -1,9 +1,9 @@
-// Package launchertest is the Launcher's contract (5, 7.5; G-001): one
+// Package launchertest is the Launcher's contract (5, 7.5): one
 // suite every launcher runs, the fake included, and a launcher another
 // owner writes runs it too. Start hosts a session as the process the
 // handle leads to, Open names the line a person runs to reach it, a stop
 // takes a settled session only (R3) while a park closes one with no
-// stand-down (B-518), Send reaches the session, and List holds what skein
+// stand-down, Send reaches the session, and List holds what skein
 // started while Outside holds what it did not (R2). ListAll holds both, each
 // once, for the machine cap (listall.go).
 //
@@ -137,7 +137,7 @@ func open(t testing.TB, c Case) {
 // Closes is the close row, a stop and then a park. A stop takes a settled
 // session only (R3): one not settled is refused and still held, a settled
 // one is closed and gone, and closing it again is no error. A park closes
-// a session with no stand-down, which is the caller's to judge (B-518):
+// a session with no stand-down, which is the caller's to judge:
 // the launcher closes it and reads it gone, and a second close is no
 // error. List may still hold it, as Superset keeps a workspace for the
 // resume. It is exported so a test can show the row fails a launcher that

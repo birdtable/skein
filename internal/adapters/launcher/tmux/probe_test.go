@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #3462: the first start asks the fake tmux how it reports a pane that
+// The first start asks the fake tmux how it reports a pane that
 // exited 7. One that answers "1 0", as psmux v3.4.0 does, is refused, naming
 // the program, its version and what skein needs; the start makes no session
 // and the probe leaves none, and the answer is kept, so a second start asks
@@ -49,7 +49,7 @@ func TestTheFirstStartRefusesATmuxThatHidesTheExitCode(t *testing.T) {
 	}
 }
 
-// #3462: the probe pane is one string, "exit 7", sent through
+// The probe pane is one string, "exit 7", sent through
 // respawn-pane once remain-on-exit is set, so tmux runs it through its own
 // default shell: sh on Unix, and whatever psmux runs on a Windows PC, where
 // there is no sh. The answer decides the same way whatever the shell: a pane

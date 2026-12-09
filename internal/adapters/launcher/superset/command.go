@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// The command form (G-016): Superset's agent preset passes no flags and no
+// The command form: Superset's agent preset passes no flags and no
 // environment, so a start hands --command the whole session as one shell
 // line, which carries the runtime's own flags (--settings, --plugin-dir) and
 // every variable of the command (SKEIN_PROJECT, SKEIN_AGENT and the rest), so a
@@ -20,7 +20,7 @@ import (
 // environment, set or unset, as it would from a tmux server skein started:
 // where claude and skein are found, and skein's folders, so its hooks write
 // where skein reads. The temporary folder is the agent's own, in the
-// command (#3481). The terminal is the person's
+// command. The terminal is the person's
 // login shell, whose values for these are its own.
 func inherited() []string {
 	return []string{"PATH", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"}

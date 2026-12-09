@@ -34,7 +34,7 @@ func listAllRow(t *testing.T, mode fake.Mode) []string {
 	return r.failed
 }
 
-// #2403: the fake lists a session skein did not start in ListAll, and the
+// The fake lists a session skein did not start in ListAll, and the
 // one skein started once.
 //
 // What it costs when this fails: the machine cap counts a launcher's
@@ -47,7 +47,7 @@ func TestListAllHoldsEverySessionOnceInTheFake(t *testing.T) {
 	}
 }
 
-// #2403: under HidesOutside the row is red, naming the session skein did
+// Under HidesOutside the row is red, naming the session skein did
 // not start, and under ListsTwice it is red naming the one skein started.
 //
 // What it costs when this fails: a launcher that leaves outside sessions

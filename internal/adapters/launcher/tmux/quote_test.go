@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #3522: an error that names a command is no shell input: it prints the argv
+// An error that names a command is no shell input: it prints the argv
 // as Go quotes it, a newline as \n, and never refuses.
 //
 // What it costs when this fails: an error splits across two lines, the second
