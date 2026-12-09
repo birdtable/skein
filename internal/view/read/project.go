@@ -58,7 +58,7 @@ type project struct {
 	// status reads it.
 	ledger    []spec.LedgerLine
 	ledgerErr error
-	// stops are the agents a person's skein stop holds down (stopped.json):
+	// stops are the agents a person's skein stop holds down (the holds table):
 	// held by you, until start or up releases them.
 	stops    map[string]plan.Stop
 	stopsErr error
@@ -427,7 +427,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
 	ans := p.w.r.cfg.Observe.Derive(in, p.matched, nil, viewDrift())
-	if ans.Several || ag.bindErr != nil || len(ag.records) == 0 && p.matched.Unreadable > 0 {
+	if ans.Several || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0 {
 		return ans.Derived
 	}
 	d := p.held(ag, ans.Derived)
@@ -451,13 +451,13 @@ func (p *project) derive(ag *agent) contract.Derived {
 	return d
 }
 
-// readStops is the project's stop holds, none when there is no file, and
+// readStops is the project's stop holds, none when it holds none, and
 // when each idle stand-down among them was asked.
 func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]time.Time, error) {
 	if d.State == "" {
 		return nil, nil, errNoDirs
 	}
-	holds, err := plan.ReadStopped(filepath.Join(d.State, project, "stopped.json"))
+	holds, err := plan.HoldsAt(d.State, project).ReadStopped()
 	asleep := map[string]time.Time{}
 	for a, h := range holds {
 		if h.Reason == plan.Asleep {

@@ -48,11 +48,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
 		Woke: func(a plan.Agent) error {
-			path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-			if err == nil {
-				err = plan.LetGo(path, a.Name)
-			}
-			return err
+			return holdsOf(fl.Dirs, fl.Roster.Project).LetGo(a.Name)
 		}}
 }
 

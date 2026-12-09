@@ -90,6 +90,7 @@ func TestMain(m *testing.M) {
 	Engine = spec.Engine{List: memoryList}
 	// what a start launched and a run made, as wire_engineclient.go hands in the door's
 	EngineLaunches = memoryLaunches
+	spec.RegisterHolds(memoryHolds)
 	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)

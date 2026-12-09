@@ -148,7 +148,7 @@ func (r Reader) Report(in Input) Report {
 		if ans.AdoptedDown {
 			d.Note = in.Words.AdoptedDown
 		}
-		if len(mine) == 1 && a.BindingErr == nil {
+		if len(mine) == 1 {
 			rd := mine[0]
 			s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
 			if d.State == contract.Idle && rd.Err == nil {

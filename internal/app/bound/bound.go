@@ -75,7 +75,9 @@ func rows(d paths.Dirs) (spec.BindingRows, error) {
 }
 
 // Read is the agent's binding under d's state folder: ErrNone when it has
-// none, and any other failure unread, the agent unknown, never not started.
+// none, as in a state folder where no Engine has ever run, so nothing was
+// ever bound; any other failure is unread, the agent unknown, never not
+// started.
 func Read(d paths.Dirs, project, agent string) (Binding, error) {
 	r, err := rows(d)
 	if err != nil {
@@ -83,7 +85,11 @@ func Read(d paths.Dirs, project, agent string) (Binding, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
-	return r.Binding(ctx, project, agent)
+	b, err := r.Binding(ctx, project, agent)
+	if errors.Is(err, spec.ErrEngineNeverRan) {
+		return Binding{}, ErrNone
+	}
+	return b, err
 }
 
 // Write keeps b in place of its agent's binding. A binding that says no

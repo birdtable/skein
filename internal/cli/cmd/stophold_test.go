@@ -59,12 +59,9 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 		t.Fatalf("up: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	p.session(t, map[string]string{"builder": "idle"})
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := holdsOf(envDirs(t), "acme")
 	// what stop --all leaves on an agent it asked and could not close yet
-	if err := plan.HoldStopped(path, []string{"builder"}, "stop --all", fleetNow()); err != nil {
+	if err := path.HoldStopped([]string{"builder"}, "stop --all", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -73,7 +70,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 		strings.Contains(out, "or a note sent to it") {
 		t.Fatalf("park: exit %d closes %d\n%s", code, p.closes(), out)
 	}
-	if h, err := plan.ReadStopped(path); err != nil || h["builder"].Reason != "" || h["builder"].By != "stop --all" {
+	if h, err := path.ReadStopped(); err != nil || h["builder"].Reason != "" || h["builder"].By != "stop --all" {
 		t.Fatalf("the park did not keep the stop's hold: %+v %v", h, err)
 	}
 	p.gone(t)

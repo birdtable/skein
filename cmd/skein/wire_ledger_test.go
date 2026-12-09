@@ -76,13 +76,20 @@ func TestTheBinaryKeepsNoLedgerFile(t *testing.T) {
 func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	// oldFiles are the files an older skein kept in its state folder, by where
 	// it kept them, each with a line it would have read: the ledger, the chain
-	// heads' log, an agent's inbox holding a note, and the run log.
+	// heads' log, an agent's inbox holding a note, the run log, an agent's
+	// binding and its last launch, the fleet's holds, an instance's record and
+	// the fleets the Engine owned.
 	oldFiles := map[string]string{
 		"runs.jsonl":                              `{"schema":1,"project":"acme","agent":"builder-2","action":"sent","at":"2026-01-02T03:04:05Z"}`,
 		"anchors/heads.jsonl":                     `{"seq":1,"root":"00"}`,
 		"acme/agents/builder-2/inbox.jsonl":       `{"id":"send-0","at":"2026-01-02T03:04:05Z","from":"hub","text":"a note from before"}`,
 		"cli-runs.jsonl":                          `{"run":"r-0","argv":["skein","start"],"code":0}`,
 		"acme/agents/builder-2/inbox.jsonl.taken": "0",
+		"acme/agents/builder-2/session.json":      `{"schema":2,"project":"acme","agent":"builder-2","sessionId":"s0","pid":null,"at":"2026-01-02T03:04:05Z"}`,
+		"acme/agents/builder-2/launch.json":       `{"session":"s0","at":"2026-01-02T03:04:05Z"}`,
+		"acme/stopped.json":                       `{"builder-2":{"by":"hub","at":"2026-01-02T03:04:05Z"}}`,
+		"acme/instances/reviewer-1a2b.json":       `{"kind":"reviewer","parent":"hub","at":"2026-01-02T03:04:05Z"}`,
+		"engine/fleets.json":                      `{"acme":{"file":"/acme/skein.toml"}}`,
 	}
 	state := isolate.TempDir(t)
 	d := paths.Dirs{State: state}

@@ -873,8 +873,8 @@ builder = { kind = "builder", repo = "me/acme" }
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
-	held, _ := stoppedFile(envDirs(t), "acme")
-	if out, err := plan.ReleaseStopped(held, nil); err != nil || len(out) != 1 {
+	held := holdsOf(envDirs(t), "acme")
+	if out, err := held.ReleaseStopped(nil); err != nil || len(out) != 1 {
 		t.Fatalf("release: %v %v", out, err)
 	}
 	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")

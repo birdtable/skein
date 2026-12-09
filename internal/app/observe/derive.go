@@ -11,11 +11,14 @@ import (
 
 // Derive is a's state, by the state table, among p's records, alive the
 // liveness a binding's pid is asked by. Whatever cannot be decided from
-// what was read is Unknown with the reason.
+// what was read is Unknown with the reason. A binding that could not be
+// read, as with the Engine down, leaves the state to the one record its
+// folder matched, the note saying the binding's fields are unread; with no
+// such record it is Unknown.
 func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer {
 	var ans observed.Answer
 	switch n := len(a.Records); {
-	case a.BindingErr != nil:
+	case a.BindingErr != nil && n != 1:
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: "its binding could not be read: " + a.BindingErr.Error()}
 	case n > 1:
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("%d sessions match this agent", n)}
@@ -49,6 +52,9 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 			}
 		}
 		ans.Derived = state.Derive(f)
+		if a.BindingErr != nil {
+			ans.Note = joinNote(ans.Note, "its binding could not be read, so its run, step and account are unread: "+a.BindingErr.Error())
+		}
 	default:
 		ans.Derived, ans.Unended = noRecord(a, d)
 	}
@@ -95,4 +101,12 @@ func short(id string) string {
 		return id[:8]
 	}
 	return id
+}
+
+// joinNote is note with more after it, either alone where the other is "".
+func joinNote(note, more string) string {
+	if note == "" {
+		return more
+	}
+	return note + "; " + more
 }

@@ -75,11 +75,7 @@ func markTalking(f *formation.Formation, r *StatusReport, now time.Time) {
 // runs: asleep, until start wakes it; and each a park holds: parked,
 // until start resumes it.
 func markAsleep(f *formation.Formation, r *StatusReport) error {
-	path, err := stoppedFile(r.dirs, f.Project)
-	if err != nil {
-		return err
-	}
-	holds, err := plan.ReadStopped(path)
+	holds, err := holdsOf(r.dirs, f.Project).ReadStopped()
 	if err != nil {
 		return err
 	}

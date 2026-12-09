@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
@@ -126,6 +127,7 @@ func Config(t testing.TB) read.Config {
 	if err := Copy(filepath.Join(root, "claude"), claude); err != nil {
 		t.Fatal(err)
 	}
+	holdfake.Wire(t, filepath.Join(state, "skein")) // the made-up fleet holds nobody, until a test says
 	return read.Config{
 		ClaudeDir:    claude,
 		CswapDir:     filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),

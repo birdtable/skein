@@ -94,7 +94,7 @@ type Deps struct {
 	// Jobs is the heavy-job slot's answer for a Bash command: a deny that
 	// names the wrapper, or nothing. It fails open.
 	Jobs func(command string) ([]byte, bool)
-	// Holds is the project's stop holds (stopped.json): who a person
+	// Holds is the project's stop holds (the fleet's holds table): who a person
 	// stopped and who sleeps.
 	Holds func(project string) (map[string]plan.Stop, error)
 	// Ticket is a ticket's state as one comparable word, for the note a held

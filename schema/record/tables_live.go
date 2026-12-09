@@ -216,6 +216,18 @@ func init() {
 		},
 	})
 	Register(Table{
+		Name: "holds", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "why one agent is held down: a person's stop, an idle stand-down or a park; only the Engine writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "held_by", Type: Text, Note: "the command or agent that held it, or skein for a hold it made on its own"},
+			{Name: "at", Type: Time, Note: "when it was held"},
+			{Name: "reason", Type: Text, Nullable: true, Check: "reason IN ('asleep', 'parked')", Note: "null for a person's stop"},
+			{Name: "made_for", Type: Text, Nullable: true, Note: "why skein held it: idle_timeout, or why a park made room"},
+		},
+	})
+	Register(Table{
 		Name: "engine_runs", Kind: Live, PrimaryKey: []string{"machine", "started_at"},
 		Note: "one start of the Engine on a machine",
 		Columns: []Column{

@@ -2,8 +2,6 @@ package plan
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -14,8 +12,8 @@ import (
 
 // A worker's round reads and plans before it takes the fleet's turn,
 // and reads again in it only when a Command applied something
-// meanwhile: a ledger line that is not a watch's, a ledger cut short, or a
-// change of the holds' file. Its own watch lines move nothing.
+// meanwhile: a ledger line that is not a watch's, or a ledger cut short. Its
+// own watch lines move nothing.
 //
 // What it costs when this fails: a round plans from a world a start under
 // the lock has changed and starts the same agent twice, or reads
@@ -23,7 +21,7 @@ import (
 func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	d, holds := paths.Dirs{State: dir}, filepath.Join(dir, "stopped.json")
+	d := paths.Dirs{State: dir}
 	line := func(action string) {
 		if err := ledger.Append(d, ledger.Line{Project: "acme", Agent: "builder", Action: action, Reason: "x"}); err != nil {
 			t.Fatal(err)
@@ -31,7 +29,7 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	}
 	book := ledgerOf(dir)
 	line(ledger.Watch)
-	m := MarkNow(book, holds)
+	m := MarkNow(book)
 	if m.Moved() {
 		t.Fatal("a mark moved with nothing written")
 	}
@@ -43,14 +41,7 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	if !m.Moved() {
 		t.Error("another command's start did not move the mark")
 	}
-	m = MarkNow(book, holds)
-	if err := os.WriteFile(holds, []byte(`{"builder":{}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if !m.Moved() {
-		t.Error("a hold written did not move the mark")
-	}
-	m = MarkNow(book, holds)
+	m = MarkNow(book)
 	testBook.Edit(d, func([]byte) []byte { return nil })
 	if !m.Moved() {
 		t.Error("a ledger cut short did not move the mark")

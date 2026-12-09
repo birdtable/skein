@@ -36,7 +36,7 @@ var auxiliary = []string{
 //
 //nolint:gochecknoglobals // the test's data, read only
 var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "notices", "host_timers", "host_queue", "machine_room", "engine_fleets", "engine_runs", "job_runs",
-	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes", "launches", "instances", "bindings",
+	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes", "launches", "instances", "holds", "bindings",
 	"fleet_hosts", "deliveries", "outbox", "inbox"}
 
 // stored are the tables of large content, apart from 12.2, which kept it

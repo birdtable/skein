@@ -1,12 +1,14 @@
 package bound_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Every field of the binding comes back through bound as it went in: the
@@ -47,5 +49,69 @@ func TestBoundReadsBackEveryFieldItWrote(t *testing.T) {
 	}
 	if _, err := bound.Read(d, "acme", "nobody"); err != bound.ErrNone { //nolint:errorlint // the sentinel itself, as callers test it
 		t.Errorf("no binding: %v", err)
+	}
+}
+
+// A binding read where no Engine has ever run is no binding: nothing was
+// ever bound there. An Engine that ran and does not answer is unread, never
+// none, and so is a program that wired no bindings.
+//
+// What it costs when this fails: a machine before its first start reads
+// every agent as unknown, or a machine whose Engine is down reads a running
+// agent as never started.
+func TestABindingWhereNoEngineRanIsNone(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: "/state/never-ran"} // the bindings are the test's own, held in memory by state folder
+	bindings.Of(d.State).Break(spec.ErrEngineNeverRan)
+	if _, err := bound.Read(d, "acme", "hub"); !errors.Is(err, bound.ErrNone) {
+		t.Errorf("no Engine ever ran: %v, want ErrNone", err)
+	}
+	down := paths.Dirs{State: "/state/down"}
+	bindings.Of(down.State).Break(spec.ErrEngineDown)
+	if _, err := bound.Read(down, "acme", "hub"); err == nil || errors.Is(err, bound.ErrNone) {
+		t.Errorf("an Engine that does not answer: %v, want unread", err)
+	}
+	if _, err := bound.Read(paths.Dirs{}, "acme", "hub"); err == nil || errors.Is(err, bound.ErrNone) {
+		t.Errorf("no state folder: %v, want unread", err)
+	}
+}
+
+// G-624: a binding says which home and account its session runs on and
+// whether a command chose it, and a completed stop's ClearAccountBy hands
+// the choice back to the roster, keeping the rest. An agent with no binding
+// is nothing to clear, and a binding the roster chose is left as it is.
+//
+// What it costs when this fails: a command's --account outlives the stop it
+// was meant to end at, or a stop clears the home a session runs on.
+func TestABindingSaysWhichAccountItRunsOn(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: "/state/accounts"} // the bindings are the test's own, held in memory by state folder
+	want := bound.Binding{Project: "acme", Agent: "hub", SessionID: "s-1", Home: "work", Account: "work", AccountBy: bound.AccountByCommand}
+	if err := bound.Write(d, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := bound.Read(d, "acme", "hub")
+	if err != nil || got.Schema != bound.Schema || got.Home != "work" || got.Account != "work" || got.AccountBy != bound.AccountByCommand {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if err := bound.ClearAccountBy(d, "acme", "hub"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = bound.Read(d, "acme", "hub"); got.AccountBy != bound.AccountByRoster || got.Home != "work" || got.SessionID != "s-1" {
+		t.Errorf("cleared: %+v", got)
+	}
+	if err := bound.ClearAccountBy(d, "acme", "nobody"); err != nil {
+		t.Errorf("no binding: %v", err)
+	}
+	roster := bound.Binding{Project: "acme", Agent: "lead", SessionID: "s-2", Home: "work", AccountBy: bound.AccountByRoster}
+	if err := bound.Write(d, roster); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := bound.Read(d, "acme", "lead")
+	if err := bound.ClearAccountBy(d, "acme", "lead"); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := bound.Read(d, "acme", "lead"); !after.At.Equal(before.At) || after.AccountBy != bound.AccountByRoster {
+		t.Errorf("a binding the roster chose was rewritten: %+v, was %+v", after, before)
 	}
 }
