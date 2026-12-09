@@ -263,6 +263,10 @@ type Observed struct {
 	// exited, its person's to end, and its start resumes its conversation
 	// as adopt promised.
 	AdoptedDown bool
+	// Limited is an agent whose last turn the account's usage limit ended:
+	// idle until the reset, and not asked to stand down, since its turn
+	// would end on the limit again.
+	Limited bool
 	// IdleSince is when its session went idle, from Claude's own record:
 	// zero when it is not idle or that could not be read, which never
 	// sleeps it (R5).
@@ -872,15 +876,16 @@ const ParkedNote = statecontract.ParkedNote
 
 // sleepy is why a held agent is stood down for being idle: idle at
 // least its idle_timeout, as Claude's own record dates it, and not asked
-// since a stand-down of it was refused. Never one with idle_timeout never or
-// unset, never one adopted (it is its person's), never one a start names (a
+// since a stand-down of it was refused. Never one at the account's limit
+// (Limited), which could not take the turn a stand-down asks for, never one
+// with idle_timeout never or unset, never one adopted (it is its person's), never one a start names (a
 // person asking for it is not stood down idle in the same breath, and its
 // config, which the start records, keeps its idle_timeout), and never one
 // whose idle start could not be read (R5).
 func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
 	limit, ok := formation.ParseDuration(a.Effective.IdleTimeout)
 	switch {
-	case !ok || a.Adopted || a.Instance || a.Named || o.State != statecontract.Idle || o.IdleSince.IsZero() || o.StoodDownRefused:
+	case !ok || a.Adopted || a.Instance || a.Named || o.State != statecontract.Idle || o.IdleSince.IsZero() || o.StoodDownRefused || o.Limited:
 		return "", false
 	case now.Sub(o.IdleSince) < limit:
 		return "", false

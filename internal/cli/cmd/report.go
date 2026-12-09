@@ -118,7 +118,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
-	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration()}
+	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount()}
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
 	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
 	stopped, _ := stoppedFile(st.dirs, f.Project) //nolint:errcheck // unread holds date nothing: the lead's own idle stands
