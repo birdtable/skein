@@ -74,7 +74,7 @@ move between homes is read from the home alone (G-625). Inside one home, where t
 the start runs on is not the one the binding says wrote the session, Claude would ask whether
 to resume another account's session before the brief reaches it. `account_dialog` decides:
 `fresh`, the default, starts it fresh with its brief, and `report` resumes into the dialog,
-which the watch tells the agent's lead, naming the agent and its kind. Both accounts are
+and the agent's lead is told of it, naming the agent and its kind. Both accounts are
 cswap's labels, the binding's from `SKEIN_ACCOUNT` at its start. An unread one is no change:
 the start resumes, and on a home cswap rewrites the plan says which account was unread. A binding
 whose home is unread (written before the home was recorded) takes today's rule, and a home

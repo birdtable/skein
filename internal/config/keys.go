@@ -152,10 +152,10 @@ const (
 var Inbounds = []string{"accept", "hold", "refuse"}
 
 // account_dialog's values: what a start does where the account it runs on
-// is not the one that wrote the session it would resume, which Claude meets
+// is not the one that wrote the session it would resume, which the runtime meets
 // with a dialog asking whether to resume another account's session.
 // AccountDialogFresh avoids the dialog by starting fresh with the brief;
-// AccountDialogReport resumes into it, and the watch tells the agent's lead.
+// AccountDialogReport resumes into it, and the agent's lead is told.
 const (
 	AccountDialogFresh  = "fresh"
 	AccountDialogReport = "report"

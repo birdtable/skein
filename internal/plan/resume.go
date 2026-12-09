@@ -87,7 +87,7 @@ func how(w World, a Agent, o Observed) (do, why string) {
 
 // switched is the rule for a session whose home is the same but whose
 // account is not: the switcher moved the home's login between the session's
-// start and this one, and Claude asks before it resumes a session another
+// start and this one, and the runtime asks before it resumes a session another
 // account wrote. Both sides are the switcher's account labels: the binding's
 // is SKEIN_ACCOUNT, the pick's Label at that start. account_dialog decides:
 // fresh with its brief (the default), or a resume into the dialog, which the
@@ -110,9 +110,9 @@ func switched(w World, a Agent, o Observed) (d move, ok bool, unread string) {
 		return move{}, false, ""
 	}
 	if a.Effective.AccountDialogOr() == config.AccountDialogReport {
-		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so Claude asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label)}, true, ""
+		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label)}, true, ""
 	}
-	return move{do: Start, why: fmt.Sprintf("fresh: its session ran on account %s and this start runs on %s, where Claude would ask whether to resume another account's session (account_dialog = report resumes into it)", o.Account, acct.Label)}, true, ""
+	return move{do: Start, why: fmt.Sprintf("fresh: its session ran on account %s and this start runs on %s, where the runtime would ask whether to resume another account's session (account_dialog = report resumes into it)", o.Account, acct.Label)}, true, ""
 }
 
 // A move is the rule's answer for a session whose home changed.
