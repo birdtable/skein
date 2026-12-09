@@ -31,10 +31,11 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd())                 // hidden, in no group of help's
-	root.AddCommand(engineCmd(version, commit)) // hidden, in no group of help's
-	root.AddCommand(exportCmd())                // hidden, as the engine is
-	root.AddCommand(backupCmd(), restoreCmd())  // hidden, as the engine is
+	for _, c := range []*cobra.Command{engineCmd(version, commit), exportCmd(), backupCmd(), restoreCmd()} {
+		c.GroupID = groupMore
+		root.AddCommand(c)
+	}
+	root.AddCommand(forgeCmd()) // hidden: an agent's own forge command, in no group of help's
 }
 
 // stub is a command this build declares and does not do.
@@ -343,9 +344,9 @@ While claude's session list can't be read, nothing starts and it ends failed (ex
 --watch waits for a round that reads it. Without --apply it is the
 plan, each start with the config home and account it runs on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
-changed, reading the file again each round, and one watch runs per project:
-a second, such as a second {engine} worker, exits 3 and names the first's
-pid.
+changed, reading the file again each round. The Engine runs one worker per
+fleet, and a command that needs the fleet's turn while a round holds it ends
+busy (exit 3) and says so.
 
 With --watch, under launchd on macOS or systemd's user manager on Linux,
 the watch goes to skein's Engine, one per user on the machine: up
@@ -1065,9 +1066,8 @@ func forgeCmd() *cobra.Command {
 func exportCmd() *cobra.Command {
 	var o cmd.ExportOptions
 	c := withApply(&cobra.Command{
-		Use:    names.Export + " <fleet>",
-		Short:  "Export a fleet's database to Parquet",
-		Hidden: true,
+		Use:   names.Export + " <fleet>",
+		Short: "Export a fleet's database to Parquet",
 		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
 own, in a new folder beside the database, with a manifest of the rows and a sum
 of the files, and checks the folder before it answers. --name names the folder;
@@ -1090,9 +1090,8 @@ the time in UTC when unset, which the --apply line repeats.
 func backupCmd() *cobra.Command {
 	var o cmd.BackupOptions
 	c := withApply(&cobra.Command{
-		Use:    names.Backup,
-		Short:  "Back up the Engine's databases into a folder",
-		Hidden: true,
+		Use:   names.Backup,
+		Short: "Back up the Engine's databases into a folder",
 		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
 each, while agents run. The folder is --to, or [backup] to in machine.toml, and
 the newest --keep of each database stay there ([backup] keep, 7 unless set).
@@ -1112,9 +1111,8 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 func restoreCmd() *cobra.Command {
 	var o cmd.RestoreOptions
 	c := withApply(&cobra.Command{
-		Use:    names.Restore,
-		Short:  "Restore a database from its newest backup",
-		Hidden: true,
+		Use:   names.Restore,
+		Short: "Restore a database from its newest backup",
 		Long: names.Expand(`The Engine puts the newest backup of the fleet's database in its place, and
 keeps the one it replaced beside it. The folder is --from, or [backup] to in
 machine.toml. The plan names the backup, its age and how many ledger lines were
@@ -1161,14 +1159,13 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 	}
 }
 
-// engineCmd is the Engine, one per user on the machine: hidden from help,
-// since a person needs it only where the Engine is down.
+// engineCmd is the Engine, one per user on the machine; a person needs it
+// where the Engine is down, to start or restart it, and to read its log.
 func engineCmd(version, commit string) *cobra.Command {
 	c := &cobra.Command{
-		Use:    names.Engine,
-		Short:  "The Engine: one per user, a worker for each fleet handed to it",
-		Hidden: true,
-		Args:   cobra.NoArgs,
+		Use:   names.Engine,
+		Short: "The Engine: one per user, a worker for each fleet handed to it",
+		Args:  cobra.NoArgs,
 	}
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	var parkFirst bool
@@ -1218,6 +1215,18 @@ func engineCmd(version, commit string) *cobra.Command {
 	page.Flags().StringVar(&web.Addr, "addr", "", "Serve on this loopback address: machine.toml's view_addr, else "+view.DefaultAddr)
 	page.Flags().BoolVar(&web.All, "all", false, "Open on every project, wherever this runs, as the Engine runs it")
 	c.AddCommand(page)
+	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each, and serves Skein Web. It
+runs at login, and again if it dies; these commands start, stop and restart it
+by hand and read its log.
+
+  skein {engine} start
+  skein {engine} log`)
+	for _, sub := range c.Commands() {
+		if sub.Long == "" {
+			sub.Long = sub.Short + "."
+		}
+		sub.Long += "\n\n  " + names.Tool + " " + names.Engine + " " + sub.Name()
+	}
 	return c
 }
 
