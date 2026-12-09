@@ -24,6 +24,6 @@ func usageRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineUsageRows{Contract: spec.ContractVersion, Usage: got})
+		answer(w, http.StatusOK, spec.EngineUsageRows{Contract: spec.DoorVersion, Usage: got})
 	})
 }

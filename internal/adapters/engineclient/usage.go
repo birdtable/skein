@@ -13,7 +13,7 @@ var _ spec.EngineUsage = Client{}
 // Usage is q's tokens of a fleet, from the engine's rows:
 // spec.ErrEngineNotOwned when the engine does not own the fleet.
 func (c Client) Usage(ctx context.Context, q spec.UsageAsk) (spec.FleetUsage, error) {
-	q.Contract = spec.ContractVersion
+	q.Contract = spec.DoorVersion
 	body, err := json.Marshal(q)
 	if err != nil {
 		return spec.FleetUsage{}, err
