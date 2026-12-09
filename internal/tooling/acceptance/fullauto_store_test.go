@@ -67,7 +67,13 @@ func fullAutoStore(t *testing.T) {
 	if got := held(); got != 1 {
 		t.Fatalf("after a sweep at keep_days 1 the database holds %d tool calls, want only today's", got)
 	}
-	if ledger := enginetest.Ledger(t, env, "acme"); !strings.Contains(ledger, "swept") {
-		t.Errorf("the ledger does not say the database was swept:\n%s", ledger)
+	// the sweep takes the rows and then says so in the ledger, so the line can land after the
+	// count has fallen: wait for it as the count was waited for
+	ledger := enginetest.Ledger(t, env, "acme")
+	for end := time.Now().Add(time.Minute); !strings.Contains(ledger, "swept") && time.Now().Before(end); ledger = enginetest.Ledger(t, env, "acme") {
+		pauseFor(t, 200*time.Millisecond)
+	}
+	if !strings.Contains(ledger, "swept") {
+		t.Errorf("the ledger never said the database was swept, though the rows went:\n%s", ledger)
 	}
 }
