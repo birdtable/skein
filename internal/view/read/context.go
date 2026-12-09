@@ -66,13 +66,13 @@ func ContextNow(homes []string, dir string, b *spec.Binding, session string, oth
 // contextNow is ContextNow, and how many bytes of transcript it read.
 func contextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) (*int, int64) {
 	mains, _, _ := transcripts(transcriptDirs(homes, dir, b)) //nolint:errcheck // a folder that will not list holds no reply read
-	mains = slices.DeleteFunc(mains, func(f tfile) bool {
-		id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
+	mains = slices.DeleteFunc(mains, func(f spec.TranscriptEntry) bool {
+		id := strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")
 		return id != session && others[id]
 	})
 	newest := -1
 	for i, f := range mains {
-		if newest < 0 || f.mod.After(mains[newest].mod) {
+		if newest < 0 || f.Mod.After(mains[newest].Mod) {
 			newest = i
 		}
 	}
@@ -80,10 +80,10 @@ func contextNow(homes []string, dir string, b *spec.Binding, session string, oth
 	var read int64
 	bestAt := int64(-1)
 	for i, f := range mains {
-		if i != newest && (session == "" || filepath.Base(f.path) != session+".jsonl") {
+		if i != newest && (session == "" || filepath.Base(f.Path) != session+".jsonl") {
 			continue
 		}
-		t, n, err := tailOf(f.path, false)
+		t, n, err := tailOf(f.Path, false)
 		read += n
 		if err != nil || !t.HasContext {
 			continue
@@ -198,10 +198,10 @@ func ModeNow(homes []string, dir string, b *spec.Binding, session string) (mode,
 	}
 	mains, _, err := transcripts(transcriptDirs(homes, dir, b))
 	for _, f := range mains {
-		if filepath.Base(f.path) != session+".jsonl" {
+		if filepath.Base(f.Path) != session+".jsonl" {
 			continue
 		}
-		t, _, rerr := tailOf(f.path, true)
+		t, _, rerr := tailOf(f.Path, true)
 		switch {
 		case rerr != nil:
 			return "", "its transcript could not be read"

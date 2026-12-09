@@ -9,14 +9,10 @@ package read
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -548,73 +544,16 @@ func ProjectDir(claudeDir, cwd string) string {
 	return rd.Dir(claudeDir, cwd)
 }
 
-// A tfile is one transcript a folder listing found, with when it was last
-// written: a file not written since a window began holds nothing in it.
-type tfile struct {
-	path string
-	mod  time.Time
-	info os.FileInfo
-}
-
-// transcripts are the files of every folder in dirs: the sessions' own and,
-// apart, each one's subagents. A folder that is not there holds none;
-// one that will not list is the error. Folders are one where they resolve
-// to one: a config home whose projects folder links to another's lists
-// its transcripts once, not twice.
-func transcripts(dirs []string) (main, subs []tfile, err error) {
-	seen := map[string]bool{}
-	for _, d := range dirs {
-		where := d
-		if r, err := filepath.EvalSymlinks(d); err == nil {
-			where = r
-		}
-		if seen[where] {
-			continue
-		}
-		seen[where] = true
-		m, s, e := listTranscripts(d)
-		main, subs, err = append(main, m...), append(subs, s...), errors.Join(err, e)
-	}
-	byPath := func(s []tfile) func(i, j int) bool { return func(i, j int) bool { return s[i].path < s[j].path } }
-	sort.Slice(main, byPath(main))
-	sort.Slice(subs, byPath(subs))
-	return main, subs, err
-}
-
-func listTranscripts(d string) (main, subs []tfile, err error) {
-	entries, err := os.ReadDir(d)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, nil
-	}
+// transcripts are the files of every folder in dirs, as the wired
+// transcript reader lists them (spec.TranscriptReader.List): the sessions'
+// own and, apart, each one's subagents, a folder that will not list the
+// error.
+func transcripts(dirs []string) (main, subs []spec.TranscriptEntry, err error) {
+	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, en := range entries {
-		name := en.Name()
-		if !en.IsDir() {
-			if info, e := en.Info(); e == nil && strings.HasSuffix(name, ".jsonl") {
-				main = append(main, tfile{filepath.Join(d, name), info.ModTime(), info})
-			}
-			continue
-		}
-		sub := filepath.Join(d, name, "subagents")
-		files, e := os.ReadDir(sub)
-		if errors.Is(e, fs.ErrNotExist) {
-			continue
-		}
-		if e != nil {
-			// listed in part: said, and the sweep skipped, so no file in
-			// it is taken for one Claude swept
-			err = errors.Join(err, e)
-			continue
-		}
-		for _, f := range files {
-			if info, e := f.Info(); e == nil && strings.HasSuffix(f.Name(), ".jsonl") {
-				subs = append(subs, tfile{filepath.Join(sub, f.Name()), info.ModTime(), info})
-			}
-		}
-	}
-	return main, subs, err
+	return rd.List(dirs)
 }
 
 // cleanup is cleanupPeriodDays from Claude's user settings, read-only: how
@@ -632,19 +571,14 @@ func (r *Reader) cleanup(dirs ...string) int {
 	return days
 }
 
-// cleanupDays is cleanupPeriodDays in the settings of the home at dir.
+// cleanupDays is cleanupPeriodDays in the settings of the home at dir, as
+// the wired transcript reader reads it, Claude's 30 where none is wired.
 func cleanupDays(dir string) int {
-	b, err := os.ReadFile(filepath.Join(dir, "settings.json")) //nolint:gosec // Claude's own settings, read
+	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return 30
 	}
-	var s struct {
-		Days *int `json:"cleanupPeriodDays"`
-	}
-	if json.Unmarshal(b, &s) != nil || s.Days == nil || *s.Days < 1 {
-		return 30
-	}
-	return *s.Days
+	return rd.CleanupDays(dir)
 }
 
 // agentHome is the folder of the home agent's session runs in, by the label

@@ -51,63 +51,6 @@ func TestContextNowReadsAMegabyteOfA700MBTranscript(t *testing.T) {
 	}
 }
 
-// Two config homes whose projects folders resolve to one folder, as
-// one whose projects is a link to the other's, list each transcript once.
-//
-// What it costs when this fails: every transcript is read twice, and a
-// count drawn from them is doubled.
-func TestTwoHomesOnOneFolderListEachTranscriptOnce(t *testing.T) {
-	dir := "/acme/agents/hub"
-	one := homeWith(t, dir, "s1", 5, 0)
-	two := t.TempDir()
-	if err := os.Symlink(filepath.Join(one, "projects"), filepath.Join(two, "projects")); err != nil {
-		t.Fatal(err)
-	}
-	mains, _, err := transcripts(transcriptDirs([]string{one, two}, dir, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(mains) != 1 {
-		t.Errorf("two homes on one folder listed %d transcripts, want 1: %v", len(mains), mains)
-	}
-}
-
-// A subagents folder that will not list is an error,
-// with every file that did list, so the sweep is skipped and no file in
-// it is retired as one Claude swept; a session with no subagents folder
-// is none.
-//
-// What it costs when this fails: a folder that fails to list for a moment
-// retires its transcripts, and the next read writes their rows again.
-func TestASubagentsFolderThatWillNotListIsAnError(t *testing.T) {
-	d := t.TempDir()
-	for _, p := range []string{"s1.jsonl", "s2.jsonl", "s1/subagents/a1.jsonl"} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(d, p)), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(d, p), []byte("{}\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.MkdirAll(filepath.Join(d, "s2"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if mains, subs, err := listTranscripts(d); err != nil || len(mains) != 2 || len(subs) != 1 {
-		t.Fatalf("listed whole: %d, %d, %v", len(mains), len(subs), err)
-	}
-	locked := filepath.Join(d, "s1", "subagents")
-	if err := os.Chmod(locked, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) }) //nolint:gosec // the test's own folder
-	if _, err := os.ReadDir(locked); err == nil {
-		t.Skip("this user reads a folder of mode 0")
-	}
-	if mains, subs, err := listTranscripts(d); err == nil || len(mains) != 2 || len(subs) != 0 {
-		t.Errorf("listed in part: %d, %d, %v, want the two transcripts and an error", len(mains), len(subs), err)
-	}
-}
-
 // Agents that share a dir share its transcripts folder. An agent with
 // no session of its own reads no context from the other's transcript, and an
 // agent with one reads its own even when the other's is newer.
