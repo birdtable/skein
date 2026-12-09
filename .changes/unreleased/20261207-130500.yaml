@@ -1,3 +1,0 @@
-body: |-
-  - `skein setup` says, where launchd or systemd runs skein-engine, that it starts at your login and not at boot with nobody logged in, and the step that changes that (on Linux, `loginctl enable-linger`). skein never takes that step itself.
-time: 2026-12-07T13:05:00.000000+01:00

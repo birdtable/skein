@@ -1,3 +1,0 @@
-body: |-
-  - `skein check` suggests the nearest name for a misspelt table too: `[teamz.core]` in skein.toml or `[jbos.heavy-test]` in machine.toml now says "Did you mean teams?" or "Did you mean jobs?" with its file and line, as a misspelt key already did. A misspelt security table, such as `[rulez.irreversible]`, is now refused, as a misspelt key in it is: check used to only warn of it and read the file past it, so a roster holding one that ran before stops at check until the table is spelt right.
-time: 2026-12-07T06:40:34.000000+00:00

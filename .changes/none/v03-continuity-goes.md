@@ -1,1 +1,0 @@
-The test of an upgrade over a v0.2.1 state folder, its fixture and its script go, and so do the readers of a 12-hex stored configuration and the record's legacy columns, none of which a person running skein reaches.

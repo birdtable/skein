@@ -1,3 +1,0 @@
-body: |-
-  - `skein status --json` carries, for each agent of a fleet handed to the Engine, the row skein-engine holds of it: running, parked or stopped, on which machine, since when, and when it was last seen alive, as `engine` with source `engine`. It sits beside the agent's state, which it never replaces. Where skein-engine does not answer within 2 seconds, status says so once under "not read" and reads every state as before; it never starts skein-engine, and a fleet never handed to the Engine reads nothing from it.
-time: 2026-12-07T09:33:43.000000+01:00

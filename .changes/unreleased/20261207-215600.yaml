@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - **A stop just after the Engine lets a fleet go is answered.** A stop or start handed to the Engine a moment after it let the fleet go no longer waits five minutes for a worker that was ending: it goes to the worker the Engine starts for it.
-time: 2026-12-07T21:56:00.000000+00:00

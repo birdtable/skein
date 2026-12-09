@@ -1,4 +1,0 @@
-kind: changed
-body: |-
-  - `skein send` no longer leaves a note for someone to release by hand. It waits for the fleet's turn up to `[send] wait` in skein.toml (30s unless set, at most 45s), and past that the fleet's next round delivers the note. An agent whose hook does not take a note while it sits idle at its prompt is parked, and the next round resumes it with the note.
-time: 2026-12-09T00:12:44.000000+01:00

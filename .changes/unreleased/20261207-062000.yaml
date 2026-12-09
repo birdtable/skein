@@ -1,3 +1,0 @@
-body: |-
-  - The Engine runs each fleet's rounds as `skein engine worker --apply --fleet <roster>`, a hidden command of its own, in place of `skein up --apply --watch --foreground`. Each worker is still a process of its own, with the environment of the `up` that handed the fleet over, so a fault or a slow step in one fleet's rounds reaches no other fleet. A stop's signal ends a worker's watch cleanly, its round finished. Without `--apply` the worker is refused and plans nothing.
-time: 2026-12-07T06:20:00.000000+01:00

@@ -1,3 +1,0 @@
-body: |-
-  - The help and the messages skein prints no longer carry the project's private ticket and register numbers, and every `--help` names the exit codes skein ends on (1 failed, 4 not ready, 5 refused) where it still said the old 69, 75 and 78. `skein setup --help` now says the systemd user unit brings the watch back at login on Linux, as it does.
-time: 2026-12-09T12:00:00.000000+01:00

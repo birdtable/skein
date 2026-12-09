@@ -1,3 +1,0 @@
-body: |-
-  - An agent whose context climbs past its warning is now told to its lead by the Engine's own round, once for the climb. The round read no agent's context before, so only `status` showed the climb and no lead was warned in the night.
-time: 2026-12-09T07:00:00.000000+01:00

@@ -1,3 +1,0 @@
-body: |-
-  - The worker now reads each agent's transcripts into the fleet's record every round, so an item's budget warning and a context warning reach the lead on a night when nobody has the view open. A round reads for at most `[sweep] feed_for` (5s unless set), newest files first; what it leaves waits for the next round, and `skein status` says how many transcripts wait or could not be read, never a spend of 0.
-time: 2026-12-09T08:20:00.000000+01:00

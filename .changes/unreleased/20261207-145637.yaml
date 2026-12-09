@@ -1,3 +1,0 @@
-body: |-
-  - skein also keeps its record of calls to outside programs in the database skein-engine holds for the machine. They are sent several at a time, about every 10 seconds and when a command ends, so a crash can lose from that database the ones not yet sent.
-time: 2026-12-07T14:56:37+01:00
