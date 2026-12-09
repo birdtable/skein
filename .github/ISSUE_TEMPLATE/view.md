@@ -19,7 +19,7 @@ labels: enhancement, "layer:L5 surfaces"
 **Rules it touches** (docs/agents/view-ui.md): <V-ids>
 
 **Acceptance**
-- The frames are in `site/test/reference/view.html` with made-up names (`acme`, `box`, `hub`, `builder-2`). `task parity` shows 0 differences at every size and in both themes, the stamp is committed, and the designer signs off the reference change.
+- The frames are in `site/test/reference/view.html` with made-up names (`acme`, `box`, `hub`, `builder-2`). `task parity` shows 0 differences at every size and in both themes, the stamp is committed, and a person signs off the reference change.
 - A journey in `e2e/journeys/` proves each click at 1512 and 390.
 - `task page-tests` covers each state, read from the made-up machine (`e2e/page/machine.mjs`).
 - No file goes over 300 lines (V-23), and no `any` is added (V-24).

@@ -1,4 +1,4 @@
-# The long runs (#3574): what a pull request and a drain leave out, every night on main and by hand
+# The long runs: what a pull request and a drain leave out, every night on main and by hand
 # at any branch. go test on Windows and on macOS, arm
 # and Intel; every package under the race detector; the store's writer for five minutes; the
 # suite three times, shuffled; every fuzz
