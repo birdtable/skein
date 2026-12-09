@@ -81,6 +81,9 @@ func (p *project) snapshot(at time.Time) api.Snapshot {
 	s.Sources = p.sources(live)
 	s.Outside = p.outside(at.Add(-feedWindow), at)
 	s.NeedsYou = needsYou(p.f.Project, s.Agents)
+	if live {
+		s.NeedsYou, s.Unread = p.notices(s.NeedsYou, s.Unread)
+	}
 	s.Events = p.events(at.Add(-feedWindow), at, maxFeed)
 	s.MCP = top(p.mcp(nil, at.Add(-feedWindow), at), 10)
 	if live {
@@ -240,6 +243,27 @@ func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 	}
 	sortNeeds(out)
 	return out
+}
+
+// notices adds to needs the item that says the notices to the operator do
+// not get through, decided by spec.FailingOf alone, or to unread why their
+// rows were not read: with them unread there is no item (V-9, V-11).
+func (p *project) notices(needs []api.NeedsYou, why []api.Unread) ([]api.NeedsYou, []api.Unread) {
+	if p.w.r.cfg.Notices == nil {
+		return needs, why
+	}
+	f, err := p.w.r.cfg.Notices(p.w.ctx, p.f.Project)
+	switch {
+	case err != nil:
+		return needs, append(why, unread("notices to you", api.FromRunLog, err.Error()))
+	case f == nil:
+		return needs, why
+	}
+	since := f.Since
+	needs = append(needs, api.NeedsYou{Project: p.f.Project, Kind: string(contract.NeedNotices), Since: &since,
+		Headline: spec.NoticesHeadline, Title: spec.NoticesTitle, What: f.What(time.Local)})
+	sortNeeds(needs)
+	return needs, why
 }
 
 // needWords are each need as the list says it.

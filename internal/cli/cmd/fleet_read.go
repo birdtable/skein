@@ -64,7 +64,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList}
 	for _, a := range rep.Agents {
-		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, State: a.State, Why: a.Why, Adopted: a.Adopted,
+		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
 	}
 	return out

@@ -1,1 +1,1 @@
-internal/view/read/read.go 27
+internal/view/read/read.go 26

@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -44,9 +44,9 @@ func TestWrapArmer(t *testing.T) { //nolint:paralleltest // serial: freshLinks s
 		{"no hatch", spec.ErrNoArmer, spec.OutcomeFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
+			var got []event.Event
 			var asked, wrappedAsked []string
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			bare := stubArmer{err: tc.err, asked: &asked}
 			w, err := WrapArmer(stubArmer{err: tc.err, asked: &wrappedAsked}, r, ArmerLink())
 			if err != nil {

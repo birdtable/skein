@@ -288,8 +288,8 @@ func TestSQLRefusesWhatItDoesNotRead(t *testing.T) {
 	}
 }
 
-// The record's own DDL, every table in both dialects and every view as
-// each dialect runs it, reads whole: no statement is refused, the same
+// The record's own DDL, every table and every view as PostgreSQL runs
+// it, reads whole: no statement is refused, the same
 // text is no change, and each view's columns are the ones it says it
 // returns.
 //
@@ -300,7 +300,7 @@ func TestSQLReadsTheRecord(t *testing.T) {
 	for _, c := range []struct {
 		d       Dialect
 		dialect ddl.Dialect
-	}{{SQLite, ddl.SQLite}, {PostgreSQL, ddl.Postgres}} {
+	}{{PostgreSQL, ddl.Postgres}} {
 		src, err := ddl.Render(c.dialect, record.Tables())
 		if err != nil {
 			t.Fatal(err)

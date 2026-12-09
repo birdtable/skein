@@ -10,15 +10,15 @@ import (
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 )
 
-// The runtime's keys are the seven a runtime's own block holds
+// The runtime's keys are the eight a runtime's own block holds
 // ([runtime.<name>]): the permission mode, cross-session inbound, Remote
-// Control, the runtime's browser extension, the plugins, plugins_enabled
-// and claude_ai_skills. A file sets them
+// Control, the runtime's browser extension, the plugins, plugins_enabled,
+// skills_enabled and claude_ai_skills. A file sets them
 // in the block and nowhere else, at the project's, a kind's or an agent's
 // level; the old place is refused, never read. Once read they merge as every
 // other key does.
 func runtimeKeys() []string {
-	return []string{keyMode, keyInbound, keyRemote, keyChrome, keyPlugins, keyPluginsEnabled, keyClaudeAISkills}
+	return []string{keyMode, keyInbound, keyRemote, keyChrome, keyPlugins, keyPluginsEnabled, keySkillsEnabled, keyClaudeAISkills}
 }
 
 // isRuntimeKey is whether name is one of the runtime's keys.

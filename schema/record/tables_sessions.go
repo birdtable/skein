@@ -37,7 +37,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "steps", Kind: Fact, PrimaryKey: []string{"id"},
+		Name: "steps", Kind: Fact, Class: ClassDetail, PrimaryKey: []string{"id"},
 		Note: "one turn: a prompt in, a stop out; today's prompts",
 		Columns: []Column{
 			{Name: "id", Type: Text, Note: "the runtime's prompt id"},

@@ -109,7 +109,7 @@ func (Plugin) PluginFiles(s spec.PluginSpec) (map[string][]byte, error) {
 	}
 	manifest := []byte(`{
   "name": "` + PluginName + `",
-  "description": "skein's hooks for the sessions it starts: the spool, the brief and the guards",
+  "description": "skein's hooks for the sessions it starts: the hook events, the brief and the guards",
   "hookContract": ` + strconv.Itoa(s.Contract) + `
 }
 `)

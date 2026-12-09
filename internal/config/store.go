@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/write"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -176,20 +177,9 @@ func Diff(old, now Effective) []Change {
 	return out
 }
 
-// Unacted are the keys that are resolved, hashed and shown, and that nothing
-// acts on, each with its register id: a change to one takes nothing.
-// None now: resume_max is read by the start's resume-or-fresh rule.
-var Unacted = map[string]string{keyWakeWindow: "G-534"}
-
-// NothingYet is what a change to an Unacted key takes.
-func NothingYet(field string) string { return "nothing: not acted on (" + Unacted[field] + ")" }
-
 func applies(field string) string {
-	if _, ok := Unacted[field]; ok {
-		return NothingYet(field)
-	}
 	switch field {
-	case keyIdle, keyParkAfter, keyIdleNotice:
+	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow:
 		return NextRound
 	case keyResumeMax, keyAccountResume, keyAccountDialog:
 		return NextStart
@@ -228,9 +218,12 @@ func Fields(e Effective) []Field {
 			mcp = "(none)"
 		}
 	}
-	enabled := list(e.PluginsEnabled)
+	enabled, skills := list(e.PluginsEnabled), list(e.SkillsEnabled)
 	if e.PluginsEnabled != nil && len(e.PluginsEnabled) == 0 {
 		enabled = "(none)"
+	}
+	if e.SkillsEnabled != nil && len(e.SkillsEnabled) == 0 {
+		skills = "(none)"
 	}
 	ins := make([]string, len(e.Instructions))
 	for i, in := range e.Instructions {
@@ -258,6 +251,7 @@ func Fields(e Effective) []Field {
 		{"add_dirs", list(e.AddDirs)},
 		{"plugins", list(e.Plugins)},
 		{keyPluginsEnabled, enabled},
+		{keySkillsEnabled, skills},
 		{keyClaudeAISkills, triText(e.ClaudeAISkills)},
 		{"account", e.Account},
 		{keyAccountResume, boolText(e.AccountResume)},
@@ -266,7 +260,8 @@ func Fields(e Effective) []Field {
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},
 		{keyIdleNotice, e.IdleNoticeAfter},
-		{keyWakeWindow, e.WakeWindow},
+		{keyContextWarn, num(e.WarnShare())},
+		{keyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},
 		{keyChrome, triText(e.Chrome)},
@@ -275,7 +270,6 @@ func Fields(e Effective) []Field {
 		{keyInbound, e.Inbound},
 		{keyMessageMax, num(e.MessageMax)},
 		{keyMax, num(e.Limits.KindMax)},
-		{keyTTL, e.Limits.TTL},
 		{keyWorktree, boolText(e.Limits.Worktree)},
 		{"cap", num(e.Limits.Cap)},
 		{"instructions", list(ins)},

@@ -8,12 +8,15 @@ package main
 // recorded.
 
 import (
+	"context"
+	"time"
+
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -57,6 +60,12 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineReads = func(state string) spec.EngineReads {
 		return linked(edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineUsage = func(state string) spec.EngineUsage {
+		return linked(edges.WrapEngineUsage(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineReport = func(state string) spec.EngineReport {
+		return linked(edges.WrapEngineReport(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	cmd.EngineLedger = func(state string) spec.EngineLedger {
 		return linked(edges.WrapEngineLedger(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
@@ -90,10 +99,19 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineRoom = func(state string) spec.MachineRoom {
 		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineSizes = func(state string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+		r := linked(edges.WrapDatabaseSizeReader(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+		return func(ctx context.Context, since time.Time) ([]spec.DatabaseSize, error) {
+			return r.DatabaseSizes(ctx, event.LocalMachine(), since)
+		}
+	}
+	cmd.EngineJobHistory = func(state string) spec.JobHistory {
+		return linked(edges.WrapJobHistory(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	read.FactRows = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
-	read.Machine = spool.LocalMachine
+	read.Machine = event.LocalMachine
 }
 
 // ledgerRecords sends the ledger's lines, each one recorded.

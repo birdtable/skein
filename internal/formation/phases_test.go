@@ -12,16 +12,19 @@ const top = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n
 const roster = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
 
 // [states], [rules.irreversible], [gate] and [runs] are checked as the gate and the brief will
-// read them: a table without [phase], an ask in an attended state or for
-// no agent, a gate key that moved, a repo that is not
+// read them: a table without [phase], an ask or a tell in an attended
+// state, an ask for no agent, a tell of no notice kind, a gate key that moved, a repo that is not
 // owner/name, and a run log folder outside the repo each fail.
 func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 	ok := top + "[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\nmax_age = \"5m\"\n" +
-		"[states.night]\nroles = [\"*\"]\nrepos = [\"*\"]\nunattended = true\nask = [\"hub\", \"lead\"]\n" +
+		"[states.night]\nroles = [\"*\"]\nrepos = [\"*\"]\nunattended = true\nask = [\"hub\", \"lead\"]\ntell = [\"ask\"]\n" +
 		"[rules.irreversible]\ntags = [\"bash:git push *\"]\nallow_paths = [\"docs/**\"]\n[runs]\nrepo = \"acme/hq\"\n" + roster
 	f, err := Parse("skein.toml", []byte(ok))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := f.Phases["night"].Tell; len(got) != 1 || got[0] != NoticeAsk {
+		t.Errorf("[states.night] tell: %q", got)
 	}
 	if f.Phase.Age().Minutes() != 5 || f.Runs.Folder() != DefaultRunsDir || (Runs{Dir: "/logs/"}).Folder() != "logs" || (Phase{}).Age() != DefaultMaxAge {
 		t.Error("defaults")
@@ -48,6 +51,8 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		"gate with no phase":     {top + "[gate]\nland_requires = \"verdict\"\n" + roster, "[gate] holds pushes"},
 		"ask for nobody":         {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask = [\"nobody\"]\n" + roster, "is no agent"},
 		"ask while attended":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask = [\"hub\"]\n" + roster, "is not unattended"},
+		"tell while attended":    {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\ntell = [\"ask\"]\n" + roster, "tell lists what a person is still sent in an unattended state, and the state is not unattended"},
+		"tell unknown kind":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\ntell = [\"stall\"]\n" + roster, `tell holds "stall", which is no notice kind: one of info, ask, approval`},
 		"repo not owner/name":    {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nrepos = [\"shop\"]\n" + roster, "not owner/name or *"},
 		"gate commands moved":    {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\ncommands = [\"Bash(git push *)\"]\n" + roster, "write it as [rules.irreversible] tags"},
 		"land_requires unknown":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nland_requires = \"review\"\n" + roster, "land_requires"},
@@ -172,11 +177,8 @@ func TestAMovedPhasesTableIsRefused(t *testing.T) {
 			t.Errorf("%s: a roster was read", name)
 		}
 	}
-	f, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := f.Phases["build"]; !Allows(r.Roles, "lead") || r.Rollout == nil || *r.Rollout {
-		t.Errorf("[states.build] with its rollout in [phases.build]: %+v", r)
+	_, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
+	if err == nil || !strings.Contains(err.Error(), "skein.toml:12: phases.<name>.rollout was removed in v0.4.0") {
+		t.Errorf("[states.build] with a rollout in [phases.build]: %v, want it refused as removed", err)
 	}
 }

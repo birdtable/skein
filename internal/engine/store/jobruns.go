@@ -1,0 +1,106 @@
+//go:build cgo
+
+package store
+
+// job_runs, the job history, written by the machine database's one writer.
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+var _ spec.JobHistory = (*Writer)(nil)
+
+// KeepJobRun is spec.JobHistory's, on job_runs: the row and the drop of
+// the runs past before commit in one transaction.
+func (w *Writer) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time) error {
+	if err := r.Check(); err != nil {
+		return err
+	}
+	var ended sql.NullTime
+	if r.EndedAt != nil {
+		ended = sql.NullTime{Time: r.EndedAt.UTC(), Valid: true}
+	}
+	var exit sql.NullInt64
+	if r.Exit != nil {
+		exit = sql.NullInt64{Int64: int64(*r.Exit), Valid: true}
+	}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO job_runs (machine, job, slot, started_at, queued_at, ended_at, "exit",
+			project, agent, kind, priority, command, load_start, load_end, pressure_start, pressure_end)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (machine, job, slot, started_at) DO UPDATE SET
+			ended_at = excluded.ended_at, "exit" = excluded."exit", load_end = excluded.load_end, pressure_end = excluded.pressure_end`,
+			r.Machine, r.Job, r.Slot, r.StartedAt.UTC(), r.QueuedAt.UTC(), ended, exit,
+			null(r.Project), null(r.Agent), null(r.Kind), r.Priority, r.Command,
+			nullFloat(r.LoadStart), nullFloat(r.LoadEnd), null(r.PressureStart), null(r.PressureEnd))
+		if err != nil {
+			return fmt.Errorf("record the %s run on %s from %s: %w", r.Job, r.Machine, r.StartedAt.UTC().Format(time.RFC3339), refusedRow(err))
+		}
+		if before.IsZero() {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM job_runs WHERE machine = ? AND started_at < ?`, r.Machine, before.UTC()); err != nil {
+			return fmt.Errorf("drop the job runs on %s from before %s: %w", r.Machine, before.UTC().Format(time.RFC3339), err)
+		}
+		return nil
+	})
+}
+
+// JobRuns is spec.JobHistory's, read from the database directly: what has
+// committed.
+func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.JobRun, err error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT job, slot, started_at, queued_at, ended_at, "exit", project, agent, kind,
+		priority, command, load_start, load_end, pressure_start, pressure_end FROM job_runs
+		WHERE machine = ? AND started_at >= ? AND (? = '' OR agent = ?) ORDER BY started_at, job, slot`,
+		ask.Machine, ask.Since.UTC(), ask.Agent, ask.Agent)
+	if err != nil {
+		return nil, fmt.Errorf("read the job runs on %s: %w", ask.Machine, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		r := spec.JobRun{Machine: ask.Machine}
+		var ended sql.NullTime
+		var exit sql.NullInt64
+		var project, agent, kind, pStart, pEnd sql.NullString
+		var lStart, lEnd sql.NullFloat64
+		if err := rows.Scan(&r.Job, &r.Slot, &r.StartedAt, &r.QueuedAt, &ended, &exit, &project, &agent, &kind,
+			&r.Priority, &r.Command, &lStart, &lEnd, &pStart, &pEnd); err != nil {
+			return nil, fmt.Errorf("read the job runs on %s: %w", ask.Machine, err)
+		}
+		r.StartedAt, r.QueuedAt = r.StartedAt.UTC(), r.QueuedAt.UTC()
+		if ended.Valid {
+			t := ended.Time.UTC()
+			r.EndedAt = &t
+		}
+		if exit.Valid {
+			x := int(exit.Int64)
+			r.Exit = &x
+		}
+		r.Project, r.Agent, r.Kind, r.PressureStart, r.PressureEnd = project.String, agent.String, kind.String, pStart.String, pEnd.String
+		r.LoadStart, r.LoadEnd = floatOf(lStart), floatOf(lEnd)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// nullFloat is f as a column takes it: NULL for nil.
+func nullFloat(f *float64) sql.NullFloat64 {
+	if f == nil {
+		return sql.NullFloat64{}
+	}
+	return sql.NullFloat64{Float64: *f, Valid: true}
+}
+
+// floatOf is a column's f: nil for NULL.
+func floatOf(f sql.NullFloat64) *float64 {
+	if !f.Valid {
+		return nil
+	}
+	return &f.Float64
+}

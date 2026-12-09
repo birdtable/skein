@@ -50,7 +50,7 @@ type Source string
 
 // The sources, one per kind of reader a value can come from.
 const (
-	FromHook       Source = "hook"       // the runtime's hook events, through the spool
+	FromHook       Source = "hook"       // the runtime's hook events, as skein-engine keeps them
 	FromTranscript Source = "transcript" // the runtime's transcripts
 	FromList       Source = "list"       // Claude's own session list, claude agents --json
 	FromRecord     Source = "record"     // the runtime's live session records
@@ -59,7 +59,7 @@ const (
 	FromAccounts   Source = "accounts"   // the account switcher's own report (cswap)
 	FromRegistry   Source = "registry"   // the project registry
 	FromRoster     Source = "roster"     // skein.toml and its role cards
-	FromRunLog     Source = "runlog"     // skein's own runs.jsonl and assignments
+	FromRunLog     Source = "runlog"     // skein's own ledger and assignments
 	FromLauncher   Source = "launcher"   // a launcher's handle: tmux, Superset
 	FromMachine    Source = "machine"    // the OS: memory pressure, swap, cores
 )
@@ -236,7 +236,9 @@ type NeedsYou struct {
 	Project string `json:"project"`
 	Agent   string `json:"agent,omitempty"`
 	// Kind is what a person can do: permission prompt, question, trust or
-	// login, refused stand-down (state.NeedOf). Nothing else is a need.
+	// login, refused stand-down (state.NeedOf), or notices, the project's
+	// notices to the operator not getting through (spec.FailingOf), which
+	// names no agent. Nothing else is a need.
 	Kind string `json:"kind"`
 	// Since is when the need began, null when nothing said: never
 	// the zero time.
@@ -245,8 +247,8 @@ type NeedsYou struct {
 	// Headline is the need in a few words, as a list leads with it: "hub is
 	// waiting on you", "claude:work at 93% of its 5 hours".
 	Headline string `json:"headline"`
-	// Title is who it is about as a person reads it: the agent's title, or
-	// the account's name.
+	// Title is who it is about as a person reads it: the agent's title, the
+	// account's name, or "Your notices" for the notices to the operator.
 	Title string `json:"title"`
 	// Dirty and Unpushed are a stopped agent's unsaved work, null
 	// when its worktree could not be read.

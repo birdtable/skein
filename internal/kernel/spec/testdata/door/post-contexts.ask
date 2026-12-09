@@ -1,0 +1,31 @@
+spec.ContextsAsk
+contract int
+project string
+at time.Time
+homes []string
+agents []spec.ContextAsk
+agents[].agent string
+agents[].dir string
+agents[].session string omitempty
+agents[].binding *spec.Binding omitempty
+agents[].binding.schema int
+agents[].binding.project string
+agents[].binding.agent string
+agents[].binding.sessionId string
+agents[].binding.transcript string omitempty
+agents[].binding.cwd string omitempty
+agents[].binding.pid *int
+agents[].binding.pidStart string omitempty
+agents[].binding.source string omitempty
+agents[].binding.config string omitempty
+agents[].binding.home string omitempty
+agents[].binding.account string omitempty
+agents[].binding.account_by string omitempty
+agents[].binding.runId string omitempty
+agents[].binding.at time.Time
+agents[].binding.step int omitempty
+agents[].binding.inTurn bool omitempty
+agents[].others []string omitempty
+agents[].limit int omitempty
+agents[].share int omitempty
+agents[].window time.Duration omitempty

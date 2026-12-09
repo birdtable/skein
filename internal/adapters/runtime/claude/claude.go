@@ -61,7 +61,7 @@ func (*Claude) Name() string { return binary }
 // person's home folder it read (#3455).
 func Register(l *spec.Launchers, home string) error {
 	c := &Claude{UserHome: home}
-	return l.AddRuntime(binary, spec.RuntimeCaps{Settings: c, MCP: c, Sessions: c, Env: c, StandDown: c, Floor: floorCaps{}, Homes: homeCaps{}, Trust: homeCaps{}, Open: homeCaps{}, Maker: examiner{}, Doctor: examiner{}, Plugin: Plugin{}})
+	return l.AddRuntime(binary, spec.RuntimeCaps{Settings: c, MCP: c, Sessions: c, Env: c, StandDown: c, Floor: floorCaps{}, Homes: homeCaps{}, Trust: homeCaps{}, Open: homeCaps{}, Maker: examiner{}, Doctor: examiner{}, Plugin: Plugin{}, StartContext: startContext{}})
 }
 
 // Caps is what Claude can do, by name: its hooks can be told to fail closed, it says

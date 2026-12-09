@@ -44,10 +44,13 @@ var (
 // are kept in, owned or not (ledger.go, events.go); MachineEvents the write of
 // the events no fleet holds, and MachineEventSums their sums; Sends is the
 // machine's count of the messages
-// its agents send, whichever fleet they are of, and Room what its agents and
-// jobs hold of the things it shares (room.go). OnCall has a worker answer
+// its agents send, whichever fleet they are of, Room what its agents and
+// jobs hold of the things it shares (room.go), JobHistory skein job's runs
+// (jobruns.go), and Sizes each database's size a day (below). OnCall has a
+// worker answer
 // the Commands of a fleet not owned, whose roster is file, in env over the
-// engine's own, and makes no round for it. A refusal wraps one of the
+// engine's own, and makes no round for it. What the machine's database holds
+// for every fleet at once is its MachineKeeper. A refusal wraps one of the
 // errors above.
 type Keeper interface {
 	Own(name, file string) ([]spec.EngineFleet, error)
@@ -56,10 +59,21 @@ type Keeper interface {
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
 	Ledger(fleet string, write bool) (Rows, error)
+	MachineKeeper
+}
+
+// A MachineKeeper is what the machine's database keeps, whichever fleet it
+// is of: MachineEvents the write of the events no fleet holds, and
+// MachineEventSums their sums; Sends the count of the messages its agents
+// send; Room what its agents and jobs hold of the things it shares
+// (room.go); and JobHistory skein job's runs (jobruns.go).
+type MachineKeeper interface {
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
 	MachineEventSums() (spec.MachineEventSums, error)
 	Room() (spec.MachineRoom, error)
+	Sizes() (spec.DatabaseSizes, error)
+	JobHistory() (spec.JobHistory, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -109,6 +123,8 @@ func handler(k Keeper, stop func()) http.Handler {
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
+	sizesRoute(mux, k)
+	jobRunsRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
@@ -188,4 +204,26 @@ func answer(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
+}
+
+// sizesRoute adds the read of the databases' sizes to mux, reaching k's.
+func sizesRoute(mux *http.ServeMux, k Keeper) {
+	mux.HandleFunc("POST "+spec.EngineDatabaseSizesPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineSizesAsk
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		sizes, err := k.Sizes()
+		out := spec.EngineSizes{Contract: spec.DoorVersion, Sizes: []spec.DatabaseSize{}}
+		if err == nil {
+			var got []spec.DatabaseSize
+			got, err = sizes.DatabaseSizes(r.Context(), m.Machine, m.Since)
+			out.Sizes = append(out.Sizes, got...)
+		}
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, out)
+	})
 }
