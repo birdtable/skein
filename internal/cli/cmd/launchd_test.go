@@ -176,7 +176,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
 		t.Errorf("the Engine's unit carries the caller's TMPDIR (%v):\n%s", err, b)
 	}
-	if got := strings.Join(launchctlCalls(t), " "); got != "print print print print bootstrap print" {
+	if got := strings.Join(launchctlCalls(t), " "); got != "print print bootstrap print" {
 		t.Errorf("launchctl calls: %s", got)
 	}
 	if got := handed(t); len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) ||

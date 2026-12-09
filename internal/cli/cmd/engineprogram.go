@@ -60,6 +60,15 @@ func installedEngine(d paths.Dirs) (path, skein, from string) {
 	return resolved(EngineBeside(p)), resolved(p), from
 }
 
+// moveUnits is setup's move of the Engine's login unit to its program
+// (moveEngine): 1 when it failed.
+func moveUnits(ctx context.Context, d paths.Dirs, project string) int {
+	if moveEngine(ctx, d, project) {
+		return 1
+	}
+	return 0
+}
+
 // unitFailed is the end of a command that could not tell the Engine's
 // unit: not ready where its program is not there, else failed.
 func unitFailed(err error) int {

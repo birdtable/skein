@@ -259,11 +259,8 @@ func Setup(o SetupOptions) int {
 		return code
 	}
 	ctx := context.Background()
-	viewFailed := 0 // the Engine's unit, moved to its program where it runs another
-	if moveEngine(ctx, d, f.Project) {
-		viewFailed++
-	}
-	unread := 0 // reads of the launcher that failed: a move or sweep left undone
+	viewFailed := moveUnits(ctx, d, f.Project) // the Engine's unit, moved to its program where it runs another
+	unread := 0                                // reads of the launcher that failed: a move or sweep left undone
 	moves, ml, err := movesOf(ctx, d, t)
 	if err != nil {
 		unread++
