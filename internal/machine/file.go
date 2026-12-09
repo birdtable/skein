@@ -349,7 +349,7 @@ type Job struct {
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
 	// StallAfter is how long a holder's run may use no CPU time before skein
-	// job, the watch and the holder's lead read it as stalled. Unset is
+	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
