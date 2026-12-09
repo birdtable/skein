@@ -371,7 +371,7 @@ func (t *Tree) chains() [][]layer {
 
 // projectSettings is skein.toml's lines of keys in its movable table.
 func (t *Tree) projectSettings() int {
-	return formation.TableLines(t.project.raw)[movable]
+	return t.reader.TableLines(t.project.raw)[movable]
 }
 
 // keyCount is the lines of src that hold a key or a table, not a comment or

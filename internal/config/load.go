@@ -182,7 +182,7 @@ func (t *Tree) read(path, show string, level Level, name string) (*source, map[s
 		}
 		return nil, nil, fmt.Errorf("%s: %w", show, err)
 	}
-	s := &source{path: path, show: show, raw: b, lines: formation.KeyLines(b), level: level, name: name}
+	s := &source{path: path, show: show, raw: b, lines: t.reader.KeyLines(b), level: level, name: name}
 	t.files = append(t.files, s)
 	return s, m, nil
 }

@@ -31,16 +31,6 @@ func Starter(name string) ([]byte, bool) {
 	return b, err == nil
 }
 
-// StarterKinds is the starters as a spec.StarterKinds, which the binaries
-// hand the config files' reader.
-type StarterKinds struct{}
-
-// Starters is Starters.
-func (StarterKinds) Starters() []string { return Starters() }
-
-// Starter is Starter.
-func (StarterKinds) Starter(name string) ([]byte, bool) { return Starter(name) }
-
 // StarterShow is how a starter is named where a file's path would be: it is
 // in no file.
 func StarterShow(name string) string { return "skein's starter " + name }

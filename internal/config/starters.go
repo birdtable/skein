@@ -40,7 +40,7 @@ func (t *Tree) readStarters() []error {
 			errs = append(errs, fmt.Errorf("the starter kind %s does not read, which is a bug in skein: %w", name, err))
 			continue
 		}
-		s := &source{show: starterShow(name), raw: b, lines: formation.KeyLines(b), level: Kind, name: name}
+		s := &source{show: starterShow(name), raw: b, lines: t.reader.KeyLines(b), level: Kind, name: name}
 		l, more := t.settings(m, Kind, s, "", name, blockSkip(m)...)
 		errs = append(errs, more...)
 		errs = append(errs, t.runtimeBlock(l, m, Kind, s, name)...)

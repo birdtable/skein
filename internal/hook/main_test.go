@@ -20,7 +20,7 @@ var book eventbook.Book //nolint:gochecknoglobals // the build's one event sourc
 // variable of the agent or lander that started them, and a HOME of their
 // own.
 func TestMain(m *testing.M) {
-	machine.Wire(rosterread.StarterKinds{}) // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	machine.Wire(rosterread.Reader{}) // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	book.Register()
 	inbox.Use(inbox.NewMemory()) // the notes held in this process, as the binary holds them in the Engine's table (wire_inbox.go)
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER"), testkit.SelfOnPath("skein"))
