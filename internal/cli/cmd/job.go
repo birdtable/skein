@@ -25,11 +25,11 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/signal"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/app/jobtake"
 	"github.com/birdtable/skein/internal/app/owners"
@@ -75,7 +75,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
 	defer stop()
 	project, agent, kind := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	// a slot file is read by every agent on the machine, so it holds the command masked (#3395)
