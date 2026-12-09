@@ -1,0 +1,1 @@
+Two imports between domains are cut: the Orchestrator's anchoring takes the roster's anchor as plain values, and the fleet worker's rows take this machine's name from their caller. A person running skein notices nothing.

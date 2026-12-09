@@ -1,7 +1,6 @@
 package loop
 
 import (
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -10,7 +9,7 @@ import (
 // the machine: a running one needs what limits, machine.toml's [memory],
 // takes one start to need, else skein's flat guess.
 func RoomRoundOf(project string, agents []plan.Agent, sights []spec.AgentSight, limits *spec.MemoryLimits, whole bool) spec.RoomRound {
-	r := spec.RoomRound{Project: project, Whole: whole, Memory: guard.DefaultPerStart, Sights: sights}
+	r := spec.RoomRound{Project: project, Whole: whole, Memory: spec.DefaultPerStart, Sights: sights}
 	if limits != nil && limits.PerStart.Text != "" && limits.PerStart.OK {
 		r.Memory = limits.PerStart.Bytes
 	}

@@ -257,7 +257,7 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 // and that a place the record refuses is ErrRefusedRow in the engine's words.
 func theOrchestratorsRowGoes(t *testing.T, c Client, k *rowsKeeper, at time.Time) {
 	t.Helper()
-	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
+	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.DoorVersion}
 	if err := c.PutOrchestrator(t.Context(), o); err != nil {
 		t.Fatalf("PutOrchestrator: %v", err)
 	}

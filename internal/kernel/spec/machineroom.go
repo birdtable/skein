@@ -92,7 +92,7 @@ type EngineHoldRoom struct {
 
 // HoldRoomOf is the message that writes h, of this binary's contract.
 func HoldRoomOf(h RoomHolding) EngineHoldRoom {
-	return EngineHoldRoom{Contract: ContractVersion, Machine: h.Machine, Resource: h.Resource, Holder: h.Holder,
+	return EngineHoldRoom{Contract: DoorVersion, Machine: h.Machine, Resource: h.Resource, Holder: h.Holder,
 		Project: h.Project, Amount: h.Amount, Since: h.Since}
 }
 

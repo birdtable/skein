@@ -37,6 +37,6 @@ func restoreRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineRestored{Contract: spec.ContractVersion, Kept: kept})
+		answer(w, http.StatusOK, spec.EngineRestored{Contract: spec.DoorVersion, Kept: kept})
 	})
 }

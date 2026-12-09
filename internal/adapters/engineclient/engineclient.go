@@ -156,40 +156,40 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 // Own asks the engine to own the fleet name, its roster file, an absolute
 // path.
 func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
-	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.ContractVersion, Name: name, File: file})
+	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.DoorVersion, Name: name, File: file})
 }
 
 // LetGo asks the engine to let the fleet name go.
 func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
-	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.ContractVersion, Name: name})
+	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.DoorVersion, Name: name})
 }
 
 // PutOrchestrator sends o, the one place that orchestrates the fleet
 // o.Project, and returns once the engine has committed it:
 // spec.ErrRefusedRow where the record refuses the row.
 func (c Client) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error {
-	return c.write(ctx, spec.EngineOrchestratorPath, spec.EngineOrchestrator{Contract: spec.ContractVersion, Project: o.Project,
+	return c.write(ctx, spec.EngineOrchestratorPath, spec.EngineOrchestrator{Contract: spec.DoorVersion, Project: o.Project,
 		Place: o.Place, Machine: o.Machine, Since: o.Since, HandedFrom: o.HandedFrom, Protocol: o.Protocol})
 }
 
 // PutAgentState sends a's agent_state row whole to the fleet a.Project,
 // and returns once the engine has committed it.
 func (c Client) PutAgentState(ctx context.Context, a spec.AgentState) error {
-	return c.write(ctx, spec.EngineAgentStatePath, spec.EngineAgentState{Contract: spec.ContractVersion, Project: a.Project,
+	return c.write(ctx, spec.EngineAgentStatePath, spec.EngineAgentState{Contract: spec.DoorVersion, Project: a.Project,
 		Agent: a.Agent, Machine: a.Machine, State: a.State, Session: a.Session, Launcher: a.Launcher, Since: a.Since, Seen: a.Seen, Wake: a.Wake})
 }
 
 // SeeAgent sends agent's sign of life at at, on machine, to the fleet
 // project: spec.ErrNoAgentState when the engine holds no row for it there.
 func (c Client) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
-	return c.write(ctx, spec.EngineSeenPath, spec.EngineSeen{Contract: spec.ContractVersion, Project: project, Machine: machine, Agent: agent, At: at})
+	return c.write(ctx, spec.EngineSeenPath, spec.EngineSeen{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent, At: at})
 }
 
 // AgentStates are the fleet project's agent_state rows, by agent, as the
 // engine has committed them: spec.ErrEngineNotOwned when it does not own
 // the fleet.
 func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
-	body, err := json.Marshal(spec.EngineAgentsAsk{Contract: spec.ContractVersion, Project: project})
+	body, err := json.Marshal(spec.EngineAgentsAsk{Contract: spec.DoorVersion, Project: project})
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentSt
 // oldest first, every page of them: spec.ErrEngineNotOwned when it does not
 // own the fleet.
 func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
-	ask := spec.EngineEventsAsk{Contract: spec.ContractVersion, Project: project, Kind: kind, From: from, To: to}
+	ask := spec.EngineEventsAsk{Contract: spec.DoorVersion, Project: project, Kind: kind, From: from, To: to}
 	var out []spec.SpoolEvent
 	for {
 		body, err := json.Marshal(ask)
@@ -240,7 +240,7 @@ func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to
 // MachineEventSums are the sums of the machine's events, those no fleet
 // holds, of kind as spec.KindAsked reads it, from from to to, latest first.
 func (c Client) MachineEventSums(ctx context.Context, kind string, from, to time.Time) ([]spec.EventSum, error) {
-	body, err := json.Marshal(spec.EngineMachineEventSumsAsk{Contract: spec.ContractVersion, Kind: kind, From: from, To: to})
+	body, err := json.Marshal(spec.EngineMachineEventSumsAsk{Contract: spec.DoorVersion, Kind: kind, From: from, To: to})
 	if err != nil {
 		return nil, err
 	}
@@ -353,8 +353,13 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
 		// refused, so not taken: no worker, a fleet not owned, another
-		// contract, a Command it could not read
+		// door, a Command it could not read
+		if mismatched(resp, r) {
+			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch(r.Error))
+		}
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
+	case mismatched(resp, r):
+		return doorMismatch(r.Error)
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 }
@@ -385,11 +390,23 @@ func dialErr(addr string, err error) error {
 	return fmt.Errorf("skein-engine's socket %s: %w", addr, err)
 }
 
-// contract refuses an answer of another contract than this binary's, as the
-// engine refuses a request of one: this binary is the caller.
+// contract refuses an answer of another door number than this binary's, as
+// the engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
-	if got != spec.ContractVersion {
-		return errors.New(reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(got)))
+	if got != spec.DoorVersion {
+		return doorMismatch(reasons.DoorMismatch(strconv.Itoa(got), strconv.Itoa(spec.DoorVersion)))
 	}
 	return nil
 }
+
+// mismatched is whether the engine refused a message for its door number.
+func mismatched(resp *http.Response, r spec.EngineRefusal) bool {
+	return resp.StatusCode == http.StatusConflict && strings.HasPrefix(r.Error, spec.ErrDoorMismatch.Error()+":")
+}
+
+// doorMismatch is spec.ErrDoorMismatch whose text is the refusal's sentence
+// alone, so that what says it says the sentence as it is.
+type doorMismatch string
+
+func (m doorMismatch) Error() string      { return string(m) }
+func (doorMismatch) Is(target error) bool { return target == spec.ErrDoorMismatch }

@@ -17,7 +17,7 @@ var _ spec.FactRows = Client{}
 // FactsHeld is spec.FactRows' FactsHeld through the engine:
 // spec.ErrEngineNotOwned when it does not own the fleet.
 func (c Client) FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read spec.FactRead) (transcriptfact.Held, bool, error) {
-	body, err := json.Marshal(spec.EngineFactsAsk{Contract: spec.ContractVersion, Project: project, ID: id, Read: read})
+	body, err := json.Marshal(spec.EngineFactsAsk{Contract: spec.DoorVersion, Project: project, ID: id, Read: read})
 	if err != nil {
 		return transcriptfact.Held{}, false, err
 	}
@@ -35,7 +35,7 @@ func (c Client) FactsHeld(ctx context.Context, project string, id transcriptfact
 // engine takes up to spec.EngineFactsMax: spec.ErrEngineNotOwned when it
 // does not own the fleet.
 func (c Client) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
-	body, err := json.Marshal(spec.EngineFactsPut{Contract: spec.ContractVersion, Project: project, Notes: notes, Sweeps: sweeps})
+	body, err := json.Marshal(spec.EngineFactsPut{Contract: spec.DoorVersion, Project: project, Notes: notes, Sweeps: sweeps})
 	if err != nil {
 		return spec.FactRound{}, err
 	}

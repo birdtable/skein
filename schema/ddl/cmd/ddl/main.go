@@ -1,4 +1,4 @@
-// Command ddl writes the record schema's DDL, both dialects, to its golden
+// Command ddl writes the record schema's DDL, each dialect, to its golden
 // files (ddl.Goldens under ddl.GoldenDir), run from the repository's root
 // by task schema-ddl. With -check it renders in memory, compares with the
 // committed files and writes nothing, exiting 1 with each stale file and
@@ -49,9 +49,9 @@ func write(dir string) error {
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		// The schema module takes the standard library only (schema/record's
-		// TestNoImports), so go-files' write is out of its reach; a golden is a
-		// test file the generator replaces whole.
+		// The schema module takes the standard library and go-sql only
+		// (schema/record's TestNoImports), so go-files' write is out of its
+		// reach; a golden is a test file the generator replaces whole.
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(files[name]), 0o600); err != nil { //nolint:forbidigo // above
 			return err
 		}

@@ -197,7 +197,7 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 	if r.Code != 3 || !strings.HasPrefix(r.Stderr, want) {
 		t.Errorf("the second engine: code %d, want 3 and the line %q...:\n%s", r.Code, want, r.Out())
 	}
-	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.ContractVersion {
+	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.DoorVersion {
 		t.Errorf("the first, after the second was refused: %d %+v", code, u)
 	}
 }

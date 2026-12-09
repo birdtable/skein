@@ -87,8 +87,8 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	go func() { done <- d.Serve(ctx) }()
 
 	got, code, err := up(t.Context(), d.Addr())
-	if err != nil || code != http.StatusOK || got.Contract != spec.ContractVersion {
-		t.Errorf("are you up: %+v %d %v, want contract %d", got, code, err, spec.ContractVersion)
+	if err != nil || code != http.StatusOK || got.Contract != spec.DoorVersion {
+		t.Errorf("are you up: %+v %d %v, want contract %d", got, code, err, spec.DoorVersion)
 	}
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+UpPath, nil)
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -129,7 +129,7 @@ func TestASecondDoorAtALiveSocketIsRefused(t *testing.T) {
 		_ = second.Close()
 		t.Fatal("a second door opened at a live socket")
 	}
-	if got, _, err := up(t.Context(), d.Addr()); err != nil || got.Contract != spec.ContractVersion {
+	if got, _, err := up(t.Context(), d.Addr()); err != nil || got.Contract != spec.DoorVersion {
 		t.Errorf("the first door after the refusal: %+v %v", got, err)
 	}
 }
@@ -188,7 +188,7 @@ func TestAnotherAccountsConnectionIsClosedBeforeAByteIsRead(t *testing.T) {
 	if !ok {
 		t.Skip("this system has no Unix user, and so no Unix socket") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the door refuses it by name
 	}
-	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/acme/skein.toml"}`, spec.ContractVersion)
+	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/acme/skein.toml"}`, spec.DoorVersion)
 	for _, tc := range []struct {
 		who     string
 		trusted string
