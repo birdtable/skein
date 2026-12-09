@@ -29,6 +29,11 @@ func (Reader) ReadTail(path string, mode bool) (spec.TranscriptTail, error) {
 	return ReadTail(path, mode)
 }
 
+// ReadReplies is the package's ReadReplies.
+func (Reader) ReadReplies(path string, stop func(spec.TranscriptReading) bool) ([]spec.TranscriptReading, error) {
+	return ReadReplies(path, stop)
+}
+
 // SentText is the package's SentText.
 func (Reader) SentText(f *spec.TranscriptFile, s spec.TranscriptSent) (string, bool) {
 	return SentText(f, s)

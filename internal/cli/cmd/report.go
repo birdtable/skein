@@ -148,7 +148,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			ra.Transcript, ra.TranscriptErr = readTranscript(b.Transcript)
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince}
+		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
 			wa.Inbox = &n
 		}

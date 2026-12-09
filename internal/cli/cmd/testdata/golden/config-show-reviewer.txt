@@ -8,6 +8,8 @@ an instance of reviewer  kind reviewer  config af1b27302ef4
   mcp              (none)                             skein.toml:21
   mcp_deny         notes                              machine.toml:14
   account          auto → default (account unread)    skein's default
+  context_warn     80
+  context_window   30m
   remote_control   true                               skein's default
   max              2                                  kinds/reviewer.toml:4
   ttl              45m                                kinds/reviewer.toml:5
