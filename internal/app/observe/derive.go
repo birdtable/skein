@@ -6,6 +6,7 @@ import (
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/binding"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -52,7 +53,7 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 	default:
 		ans.Derived, ans.Unended = noRecord(a, d)
 	}
-	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
+	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == binding.SourceAdopt {
 		// Its person ended it, or it ended where they ran it: either way
 		// it is theirs, and the surface says so in the plan's words.
 		ans.Derived = contract.Derived{State: contract.Exited}
