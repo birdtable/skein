@@ -10,10 +10,9 @@ docs/extending.md	runner	1
 docs/extending.md	the watch	2
 docs/register/B-086.md	runner	1
 docs/register/B-107.md	the watch	1
-docs/register/B-111.md	the watch	1
 docs/register/B-202.md	the watch	1
 docs/register/B-225.md	runner	1
-docs/register/B-243.md	the watch	3
+docs/register/B-243.md	the watch	2
 docs/register/B-270.md	the watch	1
 docs/register/B-275.md	the watch	1
 docs/register/B-331.md	the watch	2
