@@ -13,7 +13,7 @@ import (
 // Rounds reads when fleet's last round finished, the zero time when none
 // has. The binary wires the Engine worker's own reader (wire_worker.go),
 // beside the file's writer.
-var Rounds func(state, fleet string) (time.Time, error)
+var Rounds func(state, fleet string) (time.Time, error) //nolint:gochecknoglobals // the binary's wiring, as plan.RoundWatchdog
 
 // LastRound is when fleet's last round finished, as a stamp, "" when no
 // worker has finished one here; a file that can't be read adds its line to
