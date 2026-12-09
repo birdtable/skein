@@ -1,0 +1,3 @@
+body: |-
+  - When skein.toml's cap is below machine.toml's, `plan` and `doctor` say so, with the seats each team's share gives at each cap: a raised machine cap gives a team no seat while the project's own cap holds. `status` says which cap holds a queued agent, "skein.toml's cap" or the machine cap.
+time: 2026-12-09T00:48:17.000000+01:00

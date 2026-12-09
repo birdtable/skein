@@ -1,0 +1,43 @@
+package read
+
+// How status and the context warning say an agent's context: what it holds, of its
+// limit, and how fast it rises (the transcript reader's spec.ContextRise).
+
+import (
+	"fmt"
+
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ContextText is how status says an agent's context of used tokens of
+// limit, rising by r: "context 240,873 of 300,000, rising 2,900 a minute,
+// about 20m left"; "context unread" where used is nil.
+func ContextText(used *int, limit int, r *spec.ContextRise) string {
+	ctx := "context unread"
+	if used != nil {
+		ctx = "context " + config.Thousands(*used)
+	}
+	if limit > 0 {
+		ctx += " of " + config.Thousands(limit)
+	}
+	return ctx + riseText(r, used, limit)
+}
+
+// riseText is the rise ContextText says: ", rising 2,900 a minute, about
+// 20m left", and "" where the rise is unread or nothing rises.
+func riseText(r *spec.ContextRise, used *int, limit int) string {
+	if r == nil || !r.Read || r.PerMinute <= 0 {
+		return ""
+	}
+	s := ", rising " + config.Thousands(r.PerMinute) + " a minute"
+	if used != nil && limit > *used {
+		m := (limit - *used) / r.PerMinute
+		left := fmt.Sprintf("%dm", m)
+		if m >= 60 {
+			left = fmt.Sprintf("%dh%02dm", m/60, m%60)
+		}
+		s += ", about " + left + " left"
+	}
+	return s
+}

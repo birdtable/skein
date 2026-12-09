@@ -13,7 +13,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -63,7 +63,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil { // as up --apply --watch's hand-over has it
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
 		if err == nil {

@@ -9,7 +9,7 @@ package hooks
 import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -35,12 +35,12 @@ func Messages(in spec.Event, d Deps) string {
 	}
 	reason, err := rateGuard(s.To, d)
 	if err != nil {
-		record(spool.GuardUnread, map[string]any{keyGuard: "messages", "what": err.Error()})
+		record(event.GuardUnread, map[string]any{keyGuard: "messages", "what": err.Error()})
 	}
 	name, held := "messages", ""
 	if reason == "" {
 		if held, err = heldFor(in, s, d); err != nil {
-			record(spool.GuardUnread, map[string]any{keyGuard: "held", "what": err.Error()})
+			record(event.GuardUnread, map[string]any{keyGuard: "held", "what": err.Error()})
 		}
 		if held != "" {
 			name, reason = "held", held
@@ -53,9 +53,9 @@ func Messages(in spec.Event, d Deps) string {
 	if s.Summary != "" {
 		data["local_summary"] = Clip(s.Summary, HeadLen)
 	}
-	record(spool.MessageSent, data)
+	record(event.MessageSent, data)
 	if reason != "" {
-		record(spool.GuardDecision, map[string]any{keyGuard: name, keyDecision: decideDeny, keyReason: reason, keyTool: in.Tool})
+		record(event.GuardDecision, map[string]any{keyGuard: name, keyDecision: decideDeny, keyReason: reason, keyTool: in.Tool})
 	}
 	return reason
 }

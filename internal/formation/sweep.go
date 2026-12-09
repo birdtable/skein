@@ -23,13 +23,24 @@ type Sweep struct {
 	// restart, so one that ends as it starts is not started every round: ""
 	// for DefaultRestartAfter.
 	RestartAfter string `toml:"restart_after"`
+	// RestartMax, RestartWindow and RestartGap bound every restart of an
+	// agent that went down, on-demand or not: after its second start in the
+	// window its next restart waits RestartGap, doubled for each other start, and one
+	// started RestartMax times in RestartWindow is held, its lead told
+	// once, until skein start. 0 and "" for the defaults.
+	RestartMax    int    `toml:"restart_max"`
+	RestartWindow string `toml:"restart_window"`
+	RestartGap    string `toml:"restart_gap"`
 }
 
 // The defaults of [sweep], each key unset.
 const (
-	DefaultSweepEvery   = time.Minute
-	DefaultSweepRestart = true
-	DefaultRestartAfter = 30 * time.Minute
+	DefaultSweepEvery    = time.Minute
+	DefaultSweepRestart  = true
+	DefaultRestartAfter  = 30 * time.Minute
+	DefaultRestartMax    = 5
+	DefaultRestartWindow = 2 * time.Hour
+	DefaultRestartGap    = time.Minute
 )
 
 // The bounds of [sweep] every: below the least, rounds would run back to
@@ -68,6 +79,25 @@ func (f *Formation) SweepRestart() (bool, time.Duration) {
 	return on, after
 }
 
+// RestartBound is the most starts of one agent in the window before it is
+// held, the window, and the gap before its second start in it.
+func (f *Formation) RestartBound() (most int, window, gap time.Duration) {
+	most, window, gap = DefaultRestartMax, DefaultRestartWindow, DefaultRestartGap
+	if f.Sweep == nil {
+		return most, window, gap
+	}
+	if f.Sweep.RestartMax > 0 {
+		most = f.Sweep.RestartMax
+	}
+	if d, err := time.ParseDuration(f.Sweep.RestartWindow); err == nil && d > 0 {
+		window = d
+	}
+	if d, err := time.ParseDuration(f.Sweep.RestartGap); err == nil && d > 0 {
+		gap = d
+	}
+	return most, window, gap
+}
+
 // checkSweep is what is wrong with [sweep].
 func (f *Formation) checkSweep(bad func(line int, format string, a ...any)) {
 	if f.Sweep == nil {
@@ -82,9 +112,13 @@ func (f *Formation) checkSweep(bad func(line int, format string, a ...any)) {
 			bad(f.line("sweep.every"), "[sweep] every %q is outside %s to %s", s, LeastSweepEvery, strings.TrimSuffix(MostSweepEvery.String(), "0m0s"))
 		}
 	}
-	if s := f.Sweep.RestartAfter; s != "" {
-		if d, err := time.ParseDuration(s); err != nil || d <= 0 {
-			bad(f.line("sweep.restart_after"), "[sweep] restart_after %q is not a time like 30m or 2h", s)
+	for _, kv := range [][2]string{{"restart_after", f.Sweep.RestartAfter}, {"restart_window", f.Sweep.RestartWindow}, {"restart_gap", f.Sweep.RestartGap}} {
+		key, s := kv[0], kv[1]
+		if d, err := time.ParseDuration(s); s != "" && (err != nil || d <= 0) {
+			bad(f.line("sweep."+key), "[sweep] %s %q is not a time like 30m or 2h", key, s)
 		}
+	}
+	if f.Sweep.RestartMax < 0 {
+		bad(f.line("sweep.restart_max"), "[sweep] restart_max %d is not a count of starts, 1 or more", f.Sweep.RestartMax)
 	}
 }

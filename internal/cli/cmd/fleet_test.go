@@ -812,6 +812,11 @@ skein = "0.1"
 launcher = "tmux"
 cap = 2
 
+# its three starts go down within a second: the restart bound's gap is not
+# what this test is about
+[sweep]
+restart_gap = "1ns"
+
 [agents]
 builder = { kind = "builder", repo = "me/acme" }
 `)

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -42,9 +42,9 @@ func TestWrapSessionLister(t *testing.T) {
 	noList := spec.SessionListing{Reads: read.Reads, Unread: []string{"work: its list: exit 1"}, NoList: []string{"work: its list: exit 1"}}
 	for _, listing := range []spec.SessionListing{read, noList} {
 		inner, bare := &fakeLister{listing: listing}, &fakeLister{listing: listing}
-		var events []spool.Event
+		var events []event.Event
 		r := &Recorder{Now: func() time.Time { return time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC) },
-			Append: func(e spool.Event) error { events = append(events, e); return nil }}
+			Append: func(e event.Event) error { events = append(events, e); return nil }}
 		w, err := WrapSessionLister(r, "cli", inner)
 		if err != nil {
 			t.Fatal(err)
@@ -102,7 +102,7 @@ func TestWrapSessionLister(t *testing.T) {
 // checkListEdge holds one event to the list it records: its kind, its
 // target, and failed with the reason unread where a home's list was not
 // read.
-func checkListEdge(t *testing.T, ev spool.Event, failed bool) {
+func checkListEdge(t *testing.T, ev event.Event, failed bool) {
 	t.Helper()
 	if ev.Kind != "skein.edge.runtime.cli.session_list" {
 		t.Errorf("the event's kind is %s", ev.Kind)

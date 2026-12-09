@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -18,8 +18,8 @@ func TestDenialsAreCountedByRule(t *testing.T) {
 		return spec.SpoolEvent{Kind: kind, Data: map[string]any{"rule": rule}}
 	}
 	got := denials([]spec.SpoolEvent{
-		said(spool.GuardDecision, "Bash(b)"), said(spool.GuardDecision, "Bash(a)"), said(spool.GuardDecision, "Bash(b)"),
-		said(spool.GuardDecision, ""), said(spool.ToolBefore, "Bash(a)"),
+		said(event.GuardDecision, "Bash(b)"), said(event.GuardDecision, "Bash(a)"), said(event.GuardDecision, "Bash(b)"),
+		said(event.GuardDecision, ""), said(event.ToolBefore, "Bash(a)"),
 	})
 	if want := []Denial{{"Bash(a)", 1}, {"Bash(b)", 2}}; !slices.Equal(got, want) {
 		t.Errorf("counted %v, want %v", got, want)

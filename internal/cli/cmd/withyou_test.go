@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 )
 
@@ -33,8 +33,8 @@ func TestStatusSaysWhoIsWithYou(t *testing.T) {
 		{"typed", time.Minute, "look again at the footer"},
 		{"started", time.Minute, "Act on skein's brief: go on with B-12"},
 	} {
-		e := spool.Event{TS: now.Add(-c.ago), Project: "acme", Agent: c.who, Kind: spool.TurnStart, Src: "hook", Data: map[string]any{"head": c.head}}
-		if err := spool.Append(envDirs(t), e); err != nil {
+		e := event.Event{TS: now.Add(-c.ago), Project: "acme", Agent: c.who, Kind: event.TurnStart, Src: "hook", Data: map[string]any{"head": c.head}}
+		if err := book.Append(envDirs(t), e); err != nil {
 			t.Fatal(err)
 		}
 	}

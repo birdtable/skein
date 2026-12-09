@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -95,9 +95,9 @@ func TestWrapLauncher(t *testing.T) {
 				outs: []spec.Outside{{Launcher: "box", Key: "notes", Name: "notes"}}}
 		}
 		inner, bare := fake(), fake()
-		var events []spool.Event
+		var events []event.Event
 		r := &Recorder{Now: func() time.Time { return time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC) },
-			Append: func(e spool.Event) error { events = append(events, e); return nil }}
+			Append: func(e event.Event) error { events = append(events, e); return nil }}
 		l, err := WrapLauncher(r, inner)
 		if err != nil {
 			t.Fatal(err)
@@ -154,7 +154,7 @@ func TestWrapLauncher(t *testing.T) {
 
 // checkLauncherEdge holds one event to the launcher call it records: its
 // kind, its outcome, and its reason code when the call failed.
-func checkLauncherEdge(t *testing.T, ev spool.Event, op string, failing error) {
+func checkLauncherEdge(t *testing.T, ev event.Event, op string, failing error) {
 	t.Helper()
 	if want := "skein.edge.launcher.box." + op; ev.Kind != want {
 		t.Errorf("%s: the event's kind is %s, want %s", op, ev.Kind, want)
@@ -201,9 +201,9 @@ func TestAWrappedLauncherRecordsItsListAllAndDeadCloses(t *testing.T) {
 	freshLinks(t)
 	ctx := context.Background()
 	h := spec.Handle{Launcher: "box", Agent: "builder-2", Key: "acme_builder-2"}
-	var events []spool.Event
+	var events []event.Event
 	r := &Recorder{Now: func() time.Time { return time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC) },
-		Append: func(e spool.Event) error { events = append(events, e); return nil }}
+		Append: func(e event.Event) error { events = append(events, e); return nil }}
 	with := &roledLauncher{all: []spec.Labelled{{Project: "acme", Handle: h}}}
 	w, err := WrapLauncher(r, with)
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
 )
@@ -345,6 +346,7 @@ func TestAWokenAgentIsStartingUntilItsRecordLands(t *testing.T) {
 // park printed.
 func parkedAfterExit(t *testing.T, exit time.Duration, text string) string {
 	t.Helper()
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	p := newProject(t, parkRoster)
 	wt := p.worktree(t, "builder")
 	dryRun(t, false)

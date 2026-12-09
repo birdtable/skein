@@ -79,7 +79,7 @@ func sameWait(a, b spec.Wait) bool {
 	return a.Same(b) && a.Since.Equal(b.Since) && a.Until.Equal(b.Until) && a.Created.Equal(b.Created)
 }
 
-// Kept is a SendLog, a WaitRecord, a MachineRoom (room.go) and an EngineRuns in memory,
+// Kept is a SendLog, a WaitRecord, a MachineRoom (room.go), an EngineRuns and a JobHistory (jobruns.go) in memory,
 // for the tests of what uses them, one call at a time. Down, when set, is the error every call ends on.
 type Kept struct {
 	Down error
@@ -88,6 +88,9 @@ type Kept struct {
 	waits map[string][]spec.Wait
 	room  []spec.RoomHolding
 	runs  []spec.EngineRun
+	sizes []spec.DatabaseSize
+
+	jobRuns []spec.JobRun
 }
 
 // CountSend is spec.SendLog's.
@@ -137,4 +140,93 @@ func (k *Kept) Waits(_ context.Context, project string) ([]spec.Wait, error) {
 		return nil, k.Down
 	}
 	return slices.Clone(k.waits[project]), nil
+}
+
+// The made-up names DatabaseSizes's rows carry.
+const (
+	sizedFleet   = "fleet-acme"
+	sizedMachine = "machine"
+	elsewhere    = "other"
+)
+
+// DatabaseSizes checks spec.DatabaseSizes: a database's size is one row a
+// day, a measure taken again that day writes over it, the rows come back by
+// database and the oldest day first, from since's day on and each
+// machine's alone, an unread size reads back unread, and a size the record
+// would not keep is ErrRefusedRow.
+func DatabaseSizes(t *testing.T, factory func(*testing.T) spec.DatabaseSizes) {
+	t.Helper()
+	r, ctx := factory(t), t.Context()
+	day := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	next := day.AddDate(0, 0, 1)
+	put := func(s spec.DatabaseSize) {
+		t.Helper()
+		if err := r.PutDatabaseSize(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := spec.DatabaseSize{Machine: givenOn, Database: sizedFleet, Day: day, MeasuredAt: day.Add(time.Hour), Bytes: 100}
+	again := spec.DatabaseSize{Machine: givenOn, Database: sizedFleet, Day: day, MeasuredAt: day.Add(2 * time.Hour), Bytes: 150}
+	later := spec.DatabaseSize{Machine: givenOn, Database: sizedFleet, Day: next, MeasuredAt: next, Bytes: 250}
+	unread := spec.DatabaseSize{Machine: givenOn, Database: sizedMachine, Day: day, MeasuredAt: day, Unread: "permission denied"}
+	away := spec.DatabaseSize{Machine: elsewhere, Database: sizedMachine, Day: day, MeasuredAt: day, Bytes: 9}
+	for _, s := range []spec.DatabaseSize{later, first, again, unread, away} {
+		put(s)
+	}
+	sizes := func(since time.Time, want ...spec.DatabaseSize) {
+		t.Helper()
+		got, err := r.DatabaseSizes(ctx, givenOn, since)
+		if err != nil || !slices.EqualFunc(got, want, sameSize) {
+			t.Errorf("from %s: %+v (%v), want %+v", since, got, err, want)
+		}
+	}
+	sizes(day, again, later, unread)
+	sizes(next.Add(time.Hour), later)
+	for _, bad := range []spec.DatabaseSize{
+		{Machine: givenOn, Database: sizedMachine, Day: day.Add(time.Hour), MeasuredAt: day, Bytes: 1},
+		{Machine: givenOn, Database: sizedMachine, Day: day, MeasuredAt: day, Bytes: -1},
+		{Machine: givenOn, Database: sizedMachine, Day: day, MeasuredAt: day, Bytes: 3, Unread: "gone"},
+		{Database: sizedMachine, Day: day, MeasuredAt: day},
+	} {
+		if err := r.PutDatabaseSize(ctx, bad); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("%+v: %v, want ErrRefusedRow", bad, err)
+		}
+	}
+	sizes(day, again, later, unread)
+}
+
+func sameSize(a, b spec.DatabaseSize) bool {
+	return a.Machine == b.Machine && a.Database == b.Database && a.Day.Equal(b.Day) && a.MeasuredAt.Equal(b.MeasuredAt) &&
+		a.Bytes == b.Bytes && a.Unread == b.Unread
+}
+
+// PutDatabaseSize is spec.DatabaseSizes'.
+func (k *Kept) PutDatabaseSize(_ context.Context, s spec.DatabaseSize) error {
+	if err := errors.Join(k.Down, s.Check()); err != nil {
+		return err
+	}
+	k.sizes = slices.DeleteFunc(k.sizes, func(o spec.DatabaseSize) bool {
+		return o.Machine == s.Machine && o.Database == s.Database && o.Day.Equal(s.Day)
+	})
+	k.sizes = append(k.sizes, s)
+	return nil
+}
+
+// DatabaseSizes is spec.DatabaseSizes'.
+func (k *Kept) DatabaseSizes(_ context.Context, machine string, since time.Time) ([]spec.DatabaseSize, error) {
+	if k.Down != nil {
+		return nil, k.Down
+	}
+	from := spec.SizeDay(since)
+	out := slices.DeleteFunc(slices.Clone(k.sizes), func(s spec.DatabaseSize) bool { return s.Machine != machine || s.Day.Before(from) })
+	slices.SortFunc(out, func(a, b spec.DatabaseSize) int {
+		if a.Database != b.Database {
+			if a.Database < b.Database {
+				return -1
+			}
+			return 1
+		}
+		return a.Day.Compare(b.Day)
+	})
+	return out, nil
 }

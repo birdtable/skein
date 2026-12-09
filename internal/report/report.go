@@ -46,9 +46,6 @@ type Agent struct {
 	Name, Kind, Parent string
 	State              contract.State
 	Note               string
-	// Tokens is the agent's transcript, nil when not read, with why.
-	Transcript    *spec.TranscriptFile
-	TranscriptErr string
 	// ConfigFields are the fields changed since its start, nil for none
 	// or unread.
 	ConfigFields []string
@@ -82,6 +79,17 @@ type Inputs struct {
 	Fields func(agent, from, to string) []string
 	// Disk is the free space and what scratch and tmp take, a line each.
 	Disk []string
+	// Budgets are the agents and open items at warn_at of a budget or past
+	// it, a line each: warned, never stopped.
+	Budgets []string
+	// Spans are what the Engine's rows say each agent did over the span,
+	// by agent: every session's, not only the one it is bound to now. An
+	// agent with no rows is absent and did nothing; SpansErr is why the
+	// rows were not read, when none of it was.
+	Spans    map[string]spec.ReportAgent
+	SpansErr string
+	// Questions are those routed up the chain: decided and still open.
+	Questions Questions
 	// Flags are the roster's [report] flags: an agent's restarts or failed
 	// turns at or over one are flagged in the night in numbers, and 0, or
 	// no Flags, flags nothing.
@@ -141,8 +149,11 @@ type Role struct {
 	Role   string   `json:"role"`
 	Agents []string `json:"agents"`
 	Tokens Tokens   `json:"tokens"`
-	// TokensUnread are the agents whose transcripts were not read.
+	// TokensUnread are the agents whose tokens were not read, and
+	// CallsUnread the calls of its agents one of whose counts was not:
+	// each adds nothing, unread, never 0.
 	TokensUnread []string `json:"tokensUnread,omitempty"`
+	CallsUnread  int64    `json:"callsUnread,omitempty"`
 	// RAMPeak is the sum of each agent's largest sampled footprint, nil
 	// when no sample was kept.
 	RAMPeak *int64 `json:"ramPeak"`
@@ -169,6 +180,8 @@ type Report struct {
 	Project       string         `json:"project"`
 	Since         time.Time      `json:"since"`
 	Until         time.Time      `json:"until"`
+	Decided       []Item         `json:"decided"`
+	Open          []Item         `json:"open"`
 	NeedsYou      []Need         `json:"needsYou"`
 	ReviewMinutes int            `json:"reviewMinutes"`
 	E2E           E2E            `json:"e2e"`
@@ -180,21 +193,26 @@ type Report struct {
 	Numbers       Numbers        `json:"numbers"`
 	Roles         []Role         `json:"roles"`
 	QueueWaits    []Wait         `json:"queueWaits"`
+	Spans         []Span         `json:"spans"`
+	Wakes         *Wakes         `json:"wakes"`
 	Unread        []string       `json:"unread"`
 	Disk          []string       `json:"-"`
+	Budgets       []string       `json:"budgets,omitempty"`
 }
 
 // Build is the report over in.
 func Build(in Inputs) Report {
-	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{},
-		Refusals: []Refusal{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Unread: []string{},
+	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, Decided: []Item{}, Open: []Item{}, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{},
+		Refusals: []Refusal{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Spans: []Span{}, Unread: []string{},
 		E2E: E2E{Proven: []spec.Verdict{}, Waiting: []spec.Verdict{}, Failed: []spec.Verdict{}}}
 	if in.EventsErr != "" {
-		r.Unread = append(r.Unread, "the spool: "+in.EventsErr)
+		r.Unread = append(r.Unread, "skein-engine's events: "+in.EventsErr)
 	}
 	r.Unread = append(r.Unread, in.Events.Unread...)
+	r.Decided, r.Open = append(r.Decided, in.Questions.Decided...), append(r.Open, in.Questions.Open...)
+	r.Unread = append(r.Unread, in.Questions.Unread...)
 	if in.Events.Torn > 0 {
-		r.Unread = append(r.Unread, english.Plural(in.Events.Torn, "spool line", "")+" torn, skipped")
+		r.Unread = append(r.Unread, english.Plural(in.Events.Torn, "event", "")+" torn, skipped")
 	}
 	r.e2e(in)
 	r.failures(in)
@@ -204,9 +222,10 @@ func Build(in Inputs) Report {
 	r.numbers(in)
 	r.roles(in)
 	r.queue(in)
+	r.spans(in)
 	r.needs(in)
 	r.inZone(in.Now.Location())
-	r.Disk = in.Disk
+	r.Disk, r.Budgets = in.Disk, in.Budgets
 	return r
 }
 
@@ -221,7 +240,7 @@ func (r *Report) inZone(loc *time.Location) {
 	}
 	in(&r.Since)
 	in(&r.Until)
-	for _, l := range [][]Item{r.Failures, r.Stalls} {
+	for _, l := range [][]Item{r.Failures, r.Stalls, r.Decided, r.Open} {
 		for i := range l {
 			in(&l[i].At)
 		}
@@ -324,36 +343,7 @@ func (r *Report) e2e(in Inputs) {
 	for _, f := range files {
 		all = append(all, r.verdicts(read, in.Logs[f], f)...)
 	}
-	var msgs []spec.Verdict
-	rd, rdErr := spec.WiredTranscripts()
-	for _, a := range in.Agents {
-		if a.Transcript == nil {
-			continue
-		}
-		lost := 0
-		for _, s := range a.Transcript.Sent {
-			if s.At.Before(in.Since) || s.At.After(in.Now) {
-				continue
-			}
-			text, ok := "", false
-			if rdErr == nil {
-				text, ok = rd.SentText(a.Transcript, s)
-			}
-			if !ok {
-				// the line moved or went since it was read: a verdict in it
-				// is not seen, and said so
-				lost++
-				continue
-			}
-			for _, v := range r.verdicts(read, text, "a message from "+a.Name+" to "+s.To) {
-				v.At = s.At
-				msgs = append(msgs, v)
-			}
-		}
-		if lost > 0 {
-			r.Unread = append(r.Unread, english.Plural(lost, "message", "")+" from "+a.Name+" could not be read again for its verdicts")
-		}
-	}
+	msgs := r.sentVerdicts(read, in)
 	slices.SortStableFunc(msgs, func(a, b spec.Verdict) int { return a.At.Compare(b.At) })
 	for _, v := range latest(append(all, msgs...)) {
 		switch v.Verdict {
@@ -541,18 +531,15 @@ func (r *Report) roles(in Inputs) {
 		}
 		x := by[role]
 		x.Agents = append(x.Agents, a.Name)
-		if a.Transcript == nil {
+		if in.SpansErr != "" {
 			x.TokensUnread = append(x.TokensUnread, a.Name)
 		} else {
-			from, to := in.Since.Unix()/60, in.Now.Unix()/60
-			for m, v := range a.Transcript.Minutes {
-				if m >= from && m <= to {
-					x.Tokens.Input += v.Tokens.Input
-					x.Tokens.Output += v.Tokens.Output
-					x.Tokens.CacheRead += v.Tokens.CacheRead
-					x.Tokens.CacheWrite += v.Tokens.CacheWrite
-				}
-			}
+			sp := in.Spans[a.Name]
+			x.Tokens.Input += sp.Input
+			x.Tokens.Output += sp.Output
+			x.Tokens.CacheRead += sp.CacheRead
+			x.Tokens.CacheWrite += sp.CacheWrite
+			x.CallsUnread += sp.Unread
 		}
 		if sampled[a.Name] {
 			sum := peak[a.Name]
@@ -566,7 +553,7 @@ func (r *Report) roles(in Inputs) {
 		r.Roles = append(r.Roles, *by[k])
 	}
 	if len(sampled) == 0 && len(in.Agents) > 0 {
-		r.Unread = append(r.Unread, "RAM per role: no resource sample in the spool for the span (the sampler is register G-031)")
+		r.Unread = append(r.Unread, "RAM per role: no resource sample among the events of the span (the sampler is register G-031)")
 	}
 }
 

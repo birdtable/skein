@@ -35,7 +35,7 @@ func TestTheReportReadsOneZoneAcrossTheClockChange(t *testing.T) {
 	first := time.Date(2026, 10, 25, 0, 30, 0, 0, time.UTC)  // 02:30 CEST
 	second := time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC) // 02:30 CET
 	r := Build(Inputs{Project: "acme", Since: since, Now: now,
-		Agents: []Agent{{Name: "builder", Kind: "builder", State: contract.Idle, TranscriptErr: "no binding"}},
+		Agents: []Agent{{Name: "builder", Kind: "builder", State: contract.Idle}},
 		Events: spec.SpoolRead{Events: []spec.SpoolEvent{
 			e(first, "builder", spec.SpoolQueueHeld, map[string]any{"why": "cap 1 reached"}),
 			e(second, "builder-2", spec.SpoolQueueHeld, map[string]any{"why": "cap 1 reached"}),

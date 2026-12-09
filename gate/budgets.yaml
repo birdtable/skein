@@ -27,7 +27,7 @@ budgets:
   - {id: repeat, limit: 60, reason: "one package's test three times, about 5 s; the limit is the test timeout's"}
   - {id: tool-mods, limit: 60, reason: "go mod tidy -diff over each tools modfile, from the module cache, about 10 s"}
   - {id: os-code, limit: 60, reason: "four tests of tooling/repo over every tracked Go file's OS code (#3872)"}
-  - {id: accept, limit: 60, reason: "the acceptance suite alone on main 1db6427d: 34 s at load 13.75 (acceptance 33.3 s, journey 4.0 s, noloss 0.4 s, warm cache; #975). In verify it read 88 to 125 s, the load of the members beside it. Not measured above load 15"}
+  - {id: accept, limit: 60, reason: "the acceptance suite alone on main 1db6427d: 34 s at load 13.75 (acceptance 33.3 s, journey 4.0 s, warm cache; #975). In verify it read 88 to 125 s, the load of the members beside it. Not measured above load 15"}
   - {id: docs-tests, limit: 60, reason: "tooling/repo and tooling/register over every tracked file"}
   - {id: goldens-check, limit: 30, reason: "every golden compared with what the code prints, none written"}
   - {id: mod-verify, limit: 10, reason: "go mod verify over the module cache"}

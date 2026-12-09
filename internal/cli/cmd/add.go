@@ -129,8 +129,8 @@ func addRefusal(t *config.Tree, o AddOptions) string {
 	if !t.HasKindFile(o.Kind) {
 		for _, a := range f.Agents {
 			if !a.Entry() && a.Role == o.Kind {
-				return fmt.Sprintf("%s's [[agent]] block has the role %s, and a new %s/%s.toml would change its config: %s first",
-					a.Name, o.Kind, config.KindsDir, o.Kind, names.Expand(names.Tool+" {check} --suggest"))
+				return fmt.Sprintf("%s's [[agent]] block has the role %s, and a new %s/%s.toml would change its config: write it as an [agents] line first",
+					a.Name, o.Kind, config.KindsDir, o.Kind)
 			}
 		}
 	}

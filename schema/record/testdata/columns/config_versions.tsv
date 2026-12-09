@@ -16,4 +16,3 @@ first_seen_at	time	no	0
 last_seen_at	time	no	0
 stored_at	text	yes	0
 # not in 12.2: the record adds it
-legacy	bool	no	0
