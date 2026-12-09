@@ -6,13 +6,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -41,6 +44,8 @@ func TestAQueuedFreshStartStartsFresh(t *testing.T) {
 // queuedFresh is the test's run: a start queued under the floor, fresh as
 // asked or from an old queue line, then started when room comes, as want.
 func queuedFresh(t *testing.T, fresh bool, want string) {
+	listing := &noClaudeRunning{}
+	t.Cleanup(spec.RegisterProcesses(listing))
 	p := downWithAConversation(t)
 	memoryShort(t)
 	dryRun(t, false)
@@ -79,6 +84,24 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 	if _, ok := heldLine(t); ok {
 		t.Error("the hold stands after the start")
 	}
+	if listing.asked.Load() == 0 {
+		t.Error("the launch check read the machine's command lines, not the test's")
+	}
+}
+
+// noClaudeRunning is the machine's process table with no claude in its
+// command lines. The launch check reads this listing, never the machine's,
+// which a loaded machine can hold past its wait, refusing a start the test
+// does not mean to refuse.
+type noClaudeRunning struct {
+	proc.Reader
+	asked atomic.Int32
+}
+
+// Args is no claude running, counted.
+func (n *noClaudeRunning) Args(context.Context, string) ([]spec.ProcArgs, error) {
+	n.asked.Add(1)
+	return nil, nil
 }
 
 // downWithAConversation is acme's builder started once, its transcript
