@@ -4,6 +4,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -24,4 +25,5 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	bound.Wire()   // an agent's binding in those folders, as the view reads it
 	machine.Wire() // and the config files in them, read only where no other account can write them
 	bound.Use(bindingRows)
+	config.Use(configRows)
 }

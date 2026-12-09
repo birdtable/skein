@@ -88,7 +88,7 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "started hub: declared, not running") || !strings.Contains(got, "queued builder: waits for its parent hub") {
 		t.Errorf("log:\n%s", got)
 	}
-	e, err := config.Started(envDirs(t), "acme", "hub")
+	e, err := config.Started(t.Context(), envDirs(t), "acme", "hub")
 	if err != nil || e.Kind != "lead" {
 		t.Errorf("no config recorded: %v", err)
 	}

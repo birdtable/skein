@@ -2,6 +2,7 @@ package plan
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 
@@ -48,14 +49,14 @@ func appliesAt(takes string) string {
 // warning for each running agent whose recorded config could not be read:
 // unread is never unchanged (R5). An agent no start recorded a config for,
 // a session skein did not start, has nothing to compare and is left out.
-func ConfigChanges(w World, d paths.Dirs) ([]KeyChange, []string) {
+func ConfigChanges(ctx context.Context, w World, d paths.Dirs) ([]KeyChange, []string) {
 	var out []KeyChange
 	var unread []string
 	for _, a := range w.Agents {
 		if o := w.Observed[a.Name]; !o.Held || o.Dead {
 			continue
 		}
-		was, err := config.Started(d, w.Project, a.Name)
+		was, err := config.Started(ctx, d, w.Project, a.Name)
 		switch {
 		case errors.Is(err, config.ErrNotStarted):
 			continue

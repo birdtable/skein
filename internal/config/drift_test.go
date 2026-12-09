@@ -18,26 +18,26 @@ func TestDriftNamesTheChangedFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := DriftOf(tr, "web-builder", now.Hash); d.Changed() || d.Unread != "" {
+	if d := DriftOf(t.Context(), tr, "web-builder", now.Hash); d.Changed() || d.Unread != "" {
 		t.Errorf("%+v", d)
 	}
 	old := now
 	old.Context, old.Summary = 300_000, "the old line"
 	old.Hash = old.digest()
-	if err := Record(d, old); err != nil {
+	if err := Record(t.Context(), d, old); err != nil {
 		t.Fatal(err)
 	}
-	dr := DriftOf(tr, "web-builder", old.Hash)
+	dr := DriftOf(t.Context(), tr, "web-builder", old.Hash)
 	if !dr.Changed() || strings.Join(dr.Fields(), "; ") != "summary (next compaction); context (restart, resume)" {
 		t.Errorf("%+v %v", dr, dr.Fields())
 	}
-	if d := DriftOf(tr, "web-builder", ""); d.Changed() || !strings.Contains(d.Unread, EnvVar) {
+	if d := DriftOf(t.Context(), tr, "web-builder", ""); d.Changed() || !strings.Contains(d.Unread, EnvVar) {
 		t.Errorf("%+v", d)
 	}
-	if d := DriftOf(tr, "web-builder", "0123456789ab"); !d.Changed() || !strings.Contains(d.Unread, "not stored") {
+	if d := DriftOf(t.Context(), tr, "web-builder", "0123456789ab"); !d.Changed() || !strings.Contains(d.Unread, "not stored") {
 		t.Errorf("%+v", d)
 	}
-	if d := DriftOf(tr, "nobody", "0123456789ab"); d.Unread == "" {
+	if d := DriftOf(t.Context(), tr, "nobody", "0123456789ab"); d.Unread == "" {
 		t.Error("an agent that no longer resolves")
 	}
 	if (Effective{}).MessageLimit() != DefaultMessageMax || (Effective{MessageMax: 3}).MessageLimit() != 3 {

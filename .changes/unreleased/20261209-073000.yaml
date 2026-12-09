@@ -1,0 +1,3 @@
+body: |-
+  - The configs an agent is started with, its effective config, its configuration version and which config it started with last, are rows of the fleet's database, kept through the Engine, and no agent's `config/` folder is read or written. Nothing is carried over: an agent running from before shows no config change in the plan, and its config as not stored in status, until its next start keeps one. With the Engine down, the plan, `config show` and the view say the config an agent started with is unread, never the same as now; a start refuses when its config can't be kept. Renaming an agent moves its configs with it.
+time: 2026-12-09T07:30:00.000000+01:00
