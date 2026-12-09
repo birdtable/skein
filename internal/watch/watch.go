@@ -91,6 +91,9 @@ type Agent struct {
 	JobsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
+	// IdleSince is when an idle session went idle, from its record: zero
+	// where it is not idle or that was not read.
+	IdleSince time.Time
 }
 
 // A Finding is one agent needing someone, from Since.

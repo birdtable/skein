@@ -220,6 +220,23 @@ type Notify struct {
 	// HeldAfter is how long a note may wait in an agent's inbox before its
 	// sender and its lead are told it has not arrived. Default 5m.
 	HeldAfter string `toml:"held_after"`
+	// QuietAfter is how long an agent may sit idle at its prompt while it
+	// holds live work, an open ticket or unsaved work in its folder, before
+	// its lead is told. Default 30m.
+	QuietAfter string `toml:"quiet_after"`
+}
+
+// DefaultQuietAfter is [notify] quiet_after unset.
+const DefaultQuietAfter = 30 * time.Minute
+
+// QuietDuration is [notify] quiet_after, DefaultQuietAfter when unset.
+func (n *Notify) QuietDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.QuietAfter); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultQuietAfter
 }
 
 // Memory is [memory]. Sizes are bytes as ParseSize reads them.
@@ -863,7 +880,7 @@ func (n Notify) check() []error {
 			errs = append(errs, fmt.Errorf("notify.ntfy holds a login, and skein holds no credential (R6): let the tailnet be the lock"))
 		}
 	}
-	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter} {
+	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "quiet_after": n.QuietAfter} {
 		if v == "" {
 			continue
 		}
