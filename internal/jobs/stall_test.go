@@ -215,12 +215,12 @@ func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest //
 	was := slots
 	t.Cleanup(func() { slots = was })
 	slots = &readsInTurn{says: []Status{st}}
-	got, unread := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]machine.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
-	if len(got) != 1 || got[0].Holder.Agent != "builder-2" || got[0].Quiet != 42*time.Minute || got[0].Waiting != 1 {
-		t.Errorf("stalled %+v, want builder-2's alone, quiet 42m, one waiting", got)
+	got, unread, why := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]machine.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
+	if len(got) != 1 || got[0].Holder.Agent != "builder-2" || got[0].Quiet != 42*time.Minute || got[0].Waiting != 1 || !slices.Equal(got[0].Waiters, []string{"acme/hub"}) {
+		t.Errorf("stalled %+v, want builder-2's alone, quiet 42m, acme/hub waiting", got)
 	}
-	want := []string{"heavy-test slot 1: its holder could not be read, so whether its run stalls is unread"}
-	if !slices.Equal(unread, want) {
-		t.Errorf("unread %q, want %q", unread, want)
+	want := []kspec.UnreadSlot{{Queue: "heavy-test", Slot: 1, Why: "its holder's note could not be read"}}
+	if !slices.Equal(unread, want) || why != "" {
+		t.Errorf("unread %+v, %q; want %+v", unread, why, want)
 	}
 }

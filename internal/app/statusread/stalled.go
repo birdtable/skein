@@ -24,6 +24,19 @@ func StalledLines(slots []spec.StalledSlot) []string {
 	return out
 }
 
+// UnreadSlotLines are status's lines for slots whose holder, or the slots
+// themselves (why), could not be read: unread, never stalled.
+func UnreadSlotLines(slots []spec.UnreadSlot, why string) []string {
+	var out []string
+	if why != "" {
+		out = append(out, "the job slots: "+why+", so whether a run stalls is unread")
+	}
+	for _, s := range slots {
+		out = append(out, fmt.Sprintf("%s slot %d: %s, so whether its run stalls is unread", s.Queue, s.Slot, s.Why))
+	}
+	return out
+}
+
 // quietFor is a quiet run's length as skein job says it: 42m, 1h5m.
 func quietFor(d time.Duration) string {
 	return strings.TrimSuffix(d.Round(time.Minute).String(), "0s")

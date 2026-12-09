@@ -30,3 +30,20 @@ func TestStatusSaysEachStalledSlot(t *testing.T) {
 		t.Errorf("no stalled slot gave %q", got)
 	}
 }
+
+// A holder that could not be read, and slots that could not be read at all,
+// are each said unread, never stalled.
+//
+// What it costs when this fails: status calls a run it could not read
+// stalled, or says nothing of it.
+func TestStatusSaysAnUnreadSlotUnread(t *testing.T) {
+	t.Parallel()
+	got := UnreadSlotLines([]spec.UnreadSlot{{Queue: "heavy-test", Slot: 1, Why: "its holder's note could not be read"}}, "permission denied")
+	want := []string{
+		"the job slots: permission denied, so whether a run stalls is unread",
+		"heavy-test slot 1: its holder's note could not be read, so whether its run stalls is unread",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("lines %q, want %q", got, want)
+	}
+}

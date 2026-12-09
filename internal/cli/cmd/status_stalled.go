@@ -13,7 +13,7 @@ import (
 // could not be read of the slots (#396).
 func printStalled(d paths.Dirs, project string, now time.Time) {
 	mc, _ := machineConfig(d) //nolint:errcheck // no machine.toml: the defaults, and no slots
-	slots, unread := jobs.StalledRead(d, project, mc.Jobs, now)
+	slots, unread, why := jobs.StalledRead(d, project, mc.Jobs, now)
 	printEach(con.Attn, "", statusread.StalledLines(slots))
-	printEach(con.Note, "not read: ", unread)
+	printEach(con.Note, "not read: ", statusread.UnreadSlotLines(unread, why))
 }
