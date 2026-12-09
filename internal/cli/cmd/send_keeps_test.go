@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // keepsRoster is a lead and three on-demand seats, each with its folder.
@@ -128,4 +131,50 @@ func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //
 		t.Errorf("the release once the turn is free: exit %d\n%s", code, out)
 	}
 	noneDropped(t)
+}
+
+// A note of 1,400, 4,000 or 16,000 characters is never reported delivered
+// and lost: sent as the text it is refused at once with the usage exit, nothing posted,
+// the refusal saying to split it or put it in a file the agent reads; sent
+// with --body-file it is posted as a pointer, and the file keeps every
+// character.
+//
+// What it costs when this fails: a long brief is reported delivered, the
+// agent reads its first thousand characters and works from them (#4707).
+func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, deliveredWithin and ticketState, the package's own
+	p := landed(t)
+	dir := isolate.TempDir(t)
+	for i, n := range []int{1400, 4000, 16000} {
+		seat := []string{"builder-1", "builder-2", "builder-3"}[i]
+		text := "brief for " + seat + ": " + strings.Repeat("0123456789", n/10)[:n]
+		out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: seat, Text: text}) })
+		if code != ending.Code(ending.Usage) || !strings.Contains(out, "Split it, or put the text in a file the agent reads") || strings.Contains(out, "posted to") {
+			t.Errorf("%d characters as text: exit %d\n%s", n, code, out)
+		}
+		if held, err := inbox.Pending(envDirs(t), "acme", seat); err != nil || held != 0 {
+			t.Errorf("%d characters as text left %d notes held for %s (%v)", n, held, seat, err)
+		}
+		file := filepath.Join(dir, seat+".md")
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, code = capture(t, func() int { return Send(SendOptions{File: p.file, Name: seat, BodyFile: file}) })
+		if code != 0 {
+			t.Fatalf("%d characters by --body-file: exit %d\n%s", n, code, out)
+		}
+		notes, _, err := inbox.Held(envDirs(t), "acme", seat)
+		if err != nil || len(notes) > 1 || (len(notes) == 1 && (len(notes[0].Text) > inbox.MaxText || !strings.Contains(notes[0].Text, "is in "))) {
+			t.Fatalf("%d characters by --body-file left %+v (%v), want its pointer note or none", n, notes, err)
+		}
+		if !strings.Contains(out, "posted to "+seat+"'s inbox") {
+			t.Errorf("%d characters by --body-file: the send does not say it posted a note:\n%s", n, out)
+		}
+		kept, err := inbox.BodyPath(envDirs(t), "acme", seat, inbox.BodyID(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(kept); err != nil || string(got) != text {
+			t.Errorf("%d characters by --body-file: the kept file holds %d bytes (%v), want all of them", n, len(got), err)
+		}
+	}
 }
