@@ -25,6 +25,12 @@ func (Reader) ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.Co
 // in its folders: another one there is not its session's.
 func ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextReading {
 	out := spec.ContextReading{Agent: q.Agent}
+	if q.Mode {
+		out.Mode, out.ModeUnread = Mode(Folders(homes, q.Dir, boundTranscript(q.Binding)), q.Session)
+	}
+	if q.LastText {
+		out.LastText, out.LastUnread = lastText(boundTranscript(q.Binding))
+	}
 	paths, own, err := chosen(homes, q)
 	if q.Session != "" && !own {
 		out.Unread = "no transcript of its session " + q.Session + " in its folders"
@@ -86,11 +92,7 @@ func chosen(homes []string, q spec.ContextAsk) (out []string, own bool, err erro
 	}
 	var newest string
 	var newestAt time.Time
-	transcript := ""
-	if q.Binding != nil {
-		transcript = q.Binding.Transcript
-	}
-	files, err := Mains(Folders(homes, q.Dir, transcript))
+	files, err := Mains(Folders(homes, q.Dir, boundTranscript(q.Binding)))
 	for _, f := range files {
 		id := strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")
 		if others[id] {
@@ -108,6 +110,32 @@ func chosen(homes []string, q spec.ContextAsk) (out []string, own bool, err erro
 		out = append(out, newest)
 	}
 	return out, own, err
+}
+
+// boundTranscript is b's transcript, "" for no binding.
+func boundTranscript(b *spec.Binding) string {
+	if b == nil {
+		return ""
+	}
+	return b.Transcript
+}
+
+// lastText is the last text of the transcript at path, read whole, and why
+// it is "" where it could not be read.
+func lastText(path string) (text, unread string) {
+	if path == "" {
+		return "", "no transcript bound"
+	}
+	f, err := os.Open(path) //nolint:gosec // a transcript, by the path its binding gave
+	if err != nil {
+		return "", err.Error()
+	}
+	defer func() { _ = f.Close() }() //nolint:errcheck // opened to read: a failed close loses nothing
+	p := NewParser(path)
+	if err := p.Feed(f); err != nil {
+		return "", err.Error()
+	}
+	return p.File().LastText, ""
 }
 
 func earlier(a, b time.Time) time.Time {

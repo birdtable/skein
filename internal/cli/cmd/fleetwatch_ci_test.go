@@ -39,6 +39,12 @@ func (*pullsForge) Protection(context.Context, string, string) (spec.Protection,
 func (*pullsForge) Reviews(context.Context, string) ([]spec.Review, error) {
 	return nil, spec.ErrNotBuilt
 }
+func (*pullsForge) RunLog(context.Context, string, string, string) (spec.RunLogFile, error) {
+	return spec.RunLogFile{}, spec.ErrNotBuilt
+}
+func (*pullsForge) PutRunLog(context.Context, spec.RunLogPut) (string, error) {
+	return "", spec.ErrNotBuilt
+}
 func (*pullsForge) Runs(context.Context, string, time.Time) ([]spec.CIRun, error) {
 	return nil, spec.ErrNotBuilt
 }

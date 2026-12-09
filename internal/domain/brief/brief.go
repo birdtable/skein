@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Max is the brief's budget. Claude passes additionalContext of up to
-// 10,000 characters as it is, and past that writes it to a file and passes
-// a 2,000-character preview (hooks, "Add context for Claude"), so the brief
-// stays under it with room for the JSON around it.
-const Max = 9_500
+// Max is the brief's budget, spec.BriefMax: the most a roster's [brief]
+// max_chars may cap it at, and its cap where the roster sets none.
+const Max = spec.BriefMax
 
 // Pickup names the plugin's pickup skill: the brief already carries
 // what a fresh agent used to spend 23 to 84 seconds re-reading.
@@ -157,7 +157,7 @@ func render(in Input, limit int) (string, []Dropped) {
 	case in.LogErr != "":
 		line("log", "unread: "+in.LogErr)
 	case in.Log != "":
-		l := in.Log + " (" + in.LogWhere + "). Write your NOW (" + in.Agent + "): line there as you work, citing a ticket, a sha or a decision, never HEAD."
+		l := in.Log + " (" + in.LogWhere + "). Write your NOW line there as you work, with `skein log now \"<text>\" --apply` and no git: it is written as " + in.Agent + ". Cite a ticket, a sha or a decision, never HEAD."
 		if in.LogNote != "" {
 			l += " Careful: " + in.LogNote + "."
 		}

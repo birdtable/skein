@@ -3,23 +3,20 @@ package cmd
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
 
 // inbound is plan.Bypassing, plan.Inbound, plan.NoChannel, plan.NoRoute and plan.CapBelow for fl as read: the mode each
-// adopted parent runs in is read off its own transcript, since nothing of
-// skein's set it.
-func (fl *crew) inbound() []string {
-	dirs := make([]string, 0, len(fl.Homes))
-	for _, h := range fl.Homes {
-		dirs = append(dirs, h.Dir)
-	}
+// adopted parent runs in is read off its own transcript by skein-engine,
+// since nothing of skein's set it; with no answer each is unread.
+func (fl *crew) inbound(ctx context.Context) []string {
 	cands, _ := candidates(fl.Dirs, fl.Roster)
-	live := map[string]plan.LiveMode{}
+	q := spec.ContextsAsk{Project: fl.Roster.Project, At: time.Now(), Homes: statusread.HomeDirs(fl.Homes)}
 	for _, a := range fl.Agents {
 		o := fl.World.Observed[a.Name]
 		if !o.Adopted {
@@ -27,10 +24,13 @@ func (fl *crew) inbound() []string {
 		}
 		for _, c := range cands {
 			if c.Agent == a.Name {
-				m, why := observe.ModeNow(dirs, c.Dir, c.Binding, o.Session)
-				live[a.Name] = plan.LiveMode{Mode: m, Unread: why}
+				q.Agents = append(q.Agents, spec.ContextAsk{Agent: a.Name, Dir: c.Dir, Session: o.Session, Binding: c.Binding, Mode: true})
 			}
 		}
+	}
+	live := map[string]plan.LiveMode{}
+	for name, g := range statusread.Readings(ctx, EngineReads, fl.Dirs.State, q) {
+		live[name] = plan.LiveMode{Mode: g.Mode, Unread: g.ModeUnread}
 	}
 	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
 	return append(append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(machineOf(fl.Tree.Machine).NotifyURL()), fl.Roster.Notify.TellsNoPerson())...), plan.NoRoute(fl.Agents, machineOf(fl.Tree.Machine).NotifyURL(), fl.Roster.Notify.Routed() || fl.Roster.Notify.TellsNoPerson())...), plan.CapBelow(fl.Roster, machineOf(fl.Tree.Machine).Cap)...)

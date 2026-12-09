@@ -30,7 +30,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
 	r := sr.report(f, l.Reads)
-	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f.Project, &r))...)
+	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), &r))...)
 	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
 	var unreadLag string
 	if r.Roster, unreadLag = rosterBehind(ctx, f.Path(), false); unreadLag != "" {
@@ -41,7 +41,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 	}
 	for i := range r.Agents {
-		r.Agents[i].Account, r.Agents[i].Note = accountOf(found, r.Agents[i].Home, r.Agents[i].Note, fleetNow())
+		r.Agents[i].Account, r.Agents[i].Note, r.Agents[i].limitUntil = accountOf(found, r.Agents[i].Home, r.Agents[i].Note, fleetNow())
 	}
 	markTalking(f, &r, fleetNow())
 	readContexts(ctx, f, &r, homes, fleetNow(), contextLimits(r.dirs, f))

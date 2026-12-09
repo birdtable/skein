@@ -42,7 +42,7 @@ func TestTheStopCommand(t *testing.T) {
 			c := newCommands(time.Now)
 			c.stop, c.exitIn = func() { ended <- struct{}{} }, time.Hour
 			k := &keeper{}
-			if _, err := k.Own("acme", "/w/acme/skein.toml"); err != nil {
+			if _, err := k.Own(spec.Fleet{Name: "acme", File: "/w/acme/skein.toml"}); err != nil {
 				t.Fatal(err)
 			}
 			mux := http.NewServeMux()

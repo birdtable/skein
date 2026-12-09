@@ -39,9 +39,6 @@ func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 	if s.Reads == nil {
 		return spec.SpoolRead{}, errors.New("skein-engine's event rows: this build reads none")
 	}
-	if !asked(s.List, s.State, project) {
-		return spec.SpoolRead{}, nil
-	}
 	wait := s.Deadline
 	switch {
 	case wait > 0:
@@ -52,6 +49,9 @@ func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the EventSource port takes no context
 	defer cancel()
+	if !asked(ctx, s.List, s.State, project) {
+		return spec.SpoolRead{}, nil
+	}
 	rows, err := within(ctx, wait, func(ctx context.Context) ([]spec.SpoolEvent, error) {
 		return s.Reads(s.State).EventsOfKind(ctx, project, kind, from, to)
 	})

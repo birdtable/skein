@@ -92,4 +92,4 @@ type memoryFleets struct {
 	have []spec.Fleet
 }
 
-func (m *memoryFleets) Read() ([]spec.Fleet, error) { return m.have, nil }
+func (m *memoryFleets) Read(context.Context) ([]spec.Fleet, error) { return m.have, nil }

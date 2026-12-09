@@ -81,7 +81,7 @@ func TestMain(m *testing.M) {
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in
-	Engine = spec.Engine{List: worker.At}
+	Engine = spec.Engine{List: memoryList}
 	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)

@@ -42,11 +42,11 @@ type StatusReport struct {
 	Sync []string `json:"sync,omitempty"`
 	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed (#3482).
 	Unarmed []string `json:"unarmed,omitempty"`
-	// Roster is the line saying the roster's clone is behind its origin,
-	// so what was pushed to it is not what runs, "" when it is in step or
-	// can't be told.
+	// Roster says the roster's clone is behind its origin, so what was pushed
+	// to it is not what runs; "" when it is in step or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
+	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has (#4695).
 	LastRound string `json:"lastRound,omitempty"`
 	// statusBudgets is the budgets past warn_at (status_budgets.go).
@@ -82,8 +82,7 @@ type AgentStatus struct {
 	Context     *int              `json:"context"`
 	ContextRise *spec.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
-	// now, with the fields that changed; absent for an
-	// agent not running.
+	// now, with the fields that changed; absent for an agent not running.
 	Config *config.Drift `json:"config,omitempty"`
 	Engine *EngineAgent  `json:"engine,omitempty"` // skein-engine's row, beside State (status_engine.go)
 	// Adopted is a session adopt bound that still runs where it was
@@ -109,7 +108,8 @@ type AgentStatus struct {
 	// started is the ledger's last start of an agent it read no session
 	// record for, and zero otherwise: markPanes asks its launcher whether
 	// its pane still runs.
-	started time.Time
+	started    time.Time
+	limitUntil time.Time // a limited agent's reset as its account says it now, zero where unread
 }
 
 // OtherSession is a session record no declared agent matched.

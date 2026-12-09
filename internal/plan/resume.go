@@ -90,9 +90,10 @@ func how(w World, a Agent, o Observed) (do, why string) {
 // start and this one, and the runtime asks before it resumes a session another
 // account wrote. Both sides are the switcher's account labels: the binding's
 // is SKEIN_ACCOUNT, the pick's Label at that start. account_dialog decides:
-// fresh with its brief (the default), or a resume into the dialog, which the
-// watch tells the agent's lead. An unread side is no change: false, and on a
-// home the switcher rewrites, unread names the side that was not read.
+// fresh with its brief (the default), a resume past the dialog with the
+// runtime's own switch, or a resume into it, which Apply tells the agent's
+// lead as it launches (move.dialog). An unread side is no change: false, and
+// on a home the switcher rewrites, unread names the side that was not read.
 func switched(w World, a Agent, o Observed) (d move, ok bool, unread string) {
 	if w.Pick == nil {
 		return move{}, false, ""
@@ -109,17 +110,42 @@ func switched(w World, a Agent, o Observed) (d move, ok bool, unread string) {
 	case o.Account == "" || acct.Label == "" || o.Account == acct.Label:
 		return move{}, false, ""
 	}
-	if a.Effective.AccountDialogOr() == config.AccountDialogReport {
-		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label)}, true, ""
+	switch a.Effective.AccountDialogOr() {
+	case config.AccountDialogReport:
+		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)", o.Account, acct.Label),
+			dialog: fmt.Sprintf("the runtime's dialog asking whether to resume account %s's session on account %s", o.Account, acct.Label)}, true, ""
+	case config.AccountDialogResume:
+		return move{do: Resume, why: fmt.Sprintf("resume: its session ran on account %s and this start runs on %s, past the runtime's dialog on another account's session, which its own switch keeps shut (account_dialog = resume)", o.Account, acct.Label)}, true, ""
 	}
 	return move{do: Start, why: fmt.Sprintf("fresh: its session ran on account %s and this start runs on %s, where the runtime would ask whether to resume another account's session (account_dialog = report resumes into it)", o.Account, acct.Label)}, true, ""
 }
 
-// A move is the rule's answer for a session whose home changed.
+// A move is the rule's answer for a session whose home or account changed.
 type move struct {
 	do, why string
 	// transcript is the file a resume names instead of the id, "" for the id.
 	transcript string
+	// dialog is the runtime dialog the resume launches into, which Apply
+	// tells the agent's lead of as it launches: "" for none.
+	dialog string
+}
+
+// dialogAhead is the runtime dialog act, a's start, launches into and skein
+// knows of before it does: account_dialog = report's resume into the dialog
+// on another account's session. "" where act resumes nothing or meets none.
+func dialogAhead(w World, a Agent, act Action) string {
+	if act.Do != Resume && act.Then != Resume {
+		return ""
+	}
+	o := w.Observed[a.Name]
+	if _, crossed := crossing(w, a, o); crossed {
+		return ""
+	}
+	d, ok, _ := switched(w, a, o)
+	if !ok || d.do != Resume {
+		return ""
+	}
+	return d.dialog
 }
 
 // crossing is the rule for an agent whose home is not the one its binding

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ownNeeds } from '../src/lib/own-needs.ts'
+import { ownNeeds, stalledNeeds } from '../src/lib/own-needs.ts'
 
 test("the project's own needs are the snapshot's items that name no agent, as the server words them", () => {
     const headline = 'Notices to you are not getting through'
@@ -46,4 +46,27 @@ test('notices to you that could not be read are said to be unread, with why', ()
             unread: why,
         },
     ])
+})
+
+test("a stalled slot is the holder's need on the project page, its name before the server's headline", () => {
+    const snap = {
+        needsYou: [
+            {
+                project: 'acme',
+                kind: 'stalled',
+                agent: 'builder-2',
+                headline: 'heavy-test run has stalled',
+                what: 'No CPU time for 42m. Nothing waits behind it. Nothing was ended: it or its lead decides.',
+            },
+            { project: 'acme', kind: 'notices', headline: 'Notices', what: 'x' },
+        ],
+    }
+    assert.deepEqual(stalledNeeds(snap), [
+        {
+            agent: 'builder-2',
+            b: "builder-2's heavy-test run has stalled",
+            t: 'No CPU time for 42m. Nothing waits behind it. Nothing was ended: it or its lead decides.',
+        },
+    ])
+    assert.deepEqual(stalledNeeds(null), [])
 })

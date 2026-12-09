@@ -354,7 +354,10 @@ the copy of the ignored files `.worktreeinclude` names into it (G-604, G-605), a
 only when it is clean and behind, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied (B-665, #657),
-`internal/adapters/forge/github` (read-only `gh`, spec.Forge: a ticket's state and a repo's default branch),
+`internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
+a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
+it read and never forced, for `skein log now` as the Engine's worker runs it; a path outside that folder is
+refused before gh runs, since an API write passes no hook, #4694),
 `internal/adapters/forge/github/shim` (an agent's own `gh`, run as the agent asked once skein counted the call, spec.ForgeCLI, #3586),
 `internal/adapters/hatch` (`hatch hook arm` and `hatch hook armed`, spec.HookArmer: a main clone's hooks armed
 from origin's default branch, never a package install, #3482), and
@@ -414,8 +417,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
-                           its own (the skein beside it, engine worker), kept in its
-                           fleets.json so a restart owns them again, and says which,
+                           its own (the skein beside it, engine worker), kept in the
+                           machine's database so a restart owns them again, and says which,
                            serves Skein Web, the page, through the same skein (engine
                            web, on view_addr), stops on a signal, every worker ended and
                            every database closed
@@ -463,7 +466,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            inbox/, notes to an agent, kept by skein-engine in its fleet's
                            inbox table and delivered by its FileChanged hook, which watches
                            the agent's wake file; runlog/, the run logs on the default
-                           branch, NOW lines and E2E verdicts, read through a spec.Git;
+                           branch, NOW lines and E2E verdicts, read through a spec.Git,
+                           and a NOW line appended through the forge's one write;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where

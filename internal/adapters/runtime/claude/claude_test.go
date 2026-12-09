@@ -250,3 +250,26 @@ func TestClaudeDeclaresItsCapabilitiesByName(t *testing.T) {
 		}
 	}
 }
+
+// A resume with account_dialog = resume carries Claude's own switch that
+// keeps its "This session belongs to another account" dialog shut, and any
+// other resume or start carries none.
+//
+// What it costs when this fails: a resume on another account sits at the
+// dialog before its brief, or every session loses a dialog its roster wanted.
+func TestAResumePastTheAccountDialogCarriesClaudesSwitch(t *testing.T) {
+	t.Parallel()
+	c := &Claude{}
+	past, err := c.Resume(spec.SessionRef{ID: sid}, spec.StartSpec{Agent: "hub", PastAccountDialog: true})
+	if err != nil || past.Env[AccountDialogVar] != "1" || AccountDialogVar != "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG" {
+		t.Errorf("a resume past the dialog: %v %v", past.Env, err)
+	}
+	plain, err := c.Resume(spec.SessionRef{ID: sid}, spec.StartSpec{Agent: "hub"})
+	if _, set := plain.Env[AccountDialogVar]; err != nil || set {
+		t.Errorf("a resume that asks nothing: %v %v", plain.Env, err)
+	}
+	start, err := c.Start(spec.StartSpec{Agent: "hub", SessionID: sid, PastAccountDialog: true})
+	if _, set := start.Env[AccountDialogVar]; err != nil || set {
+		t.Errorf("a fresh start, which meets no dialog: %v %v", start.Env, err)
+	}
+}

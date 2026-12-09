@@ -130,3 +130,23 @@ func (w wrappedForge) Run(ctx context.Context, repo, id string) (spec.CIRun, err
 	})
 	return r, err
 }
+
+// RunLog is the forge's, recorded as skein.edge.forge.run_log.
+func (w wrappedForge) RunLog(ctx context.Context, repo, file, commit string) (spec.RunLogFile, error) {
+	var f spec.RunLogFile
+	err := w.rec.Call(forgeEdge, "run_log", repo+" "+file, func() (sent Sent, err error) {
+		f, err = w.f.RunLog(ctx, repo, file, commit)
+		return sent, err
+	})
+	return f, err
+}
+
+// PutRunLog is the forge's one write, recorded as skein.edge.forge.put_run_log.
+func (w wrappedForge) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error) {
+	var commit string
+	err := w.rec.Call(forgeEdge, "put_run_log", p.Repo+" "+p.File, func() (sent Sent, err error) {
+		commit, err = w.f.PutRunLog(ctx, p)
+		return sent, err
+	})
+	return commit, err
+}

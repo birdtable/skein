@@ -7,8 +7,11 @@ package jobs
 // holder's own agent decides.
 
 import (
+	"errors"
 	"strings"
 	"time"
+
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -20,31 +23,27 @@ import (
 // table a minute.
 const Every = time.Minute
 
-// A sample is the CPU time a run's tree has used, and how many processes it
-// holds.
+// A sample is the CPU time a run's tree has used, and how many of its
+// processes live.
 type sample struct {
 	used time.Duration
 	n    int
 }
 
-// treeSample is what the tree below root has used, from one read of the
-// table. root, skein job itself, is left out: its own sampling uses CPU.
-// false is unread: root is not in the table, or a process's CPU time is
-// unread, which is not 0.
-func treeSample(t kspec.ProcTable, root int) (sample, bool) {
-	tree := t.Tree(root)
-	if len(tree) == 0 {
+// errNoTree is a sample taken before the command's tree is recorded.
+var errNoTree = errors.New("the run's tree is not recorded yet")
+
+// treeSample is what a run's tree has used, from one proc.Usage of the id
+// its slot records: the command's own tree, which skein job, whose sampling
+// uses CPU, is not in. false is unread, never quiet: the read failed, the
+// tree is gone (proc.ErrStale), a live process's CPU time is refused
+// (Unread above 0, another user's on macOS), or no process of it is listed
+// while it lives (Live 0, every one hidden under Linux's hidepid).
+func treeSample(u proc.TreeUsage, err error) (sample, bool) {
+	if err != nil || u.Unread > 0 || u.Live == 0 {
 		return sample{}, false
 	}
-	var s sample
-	for _, p := range tree[1:] {
-		if !p.UsedRead {
-			return sample{}, false
-		}
-		s.used += p.Used
-		s.n++
-	}
-	return s, true
+	return sample{used: u.CPU, n: u.Live}, true
 }
 
 // progress turns samples into a slot's Progress. The first read, and any read
@@ -69,31 +68,31 @@ func (p *progress) next(s sample, ok bool, at, was time.Time) time.Time {
 	return was
 }
 
-// Watch samples the tree below root, this process, at once and then every
-// Every, through the build's process table, and records its progress in the
-// slot. stop ends it, and returns once the last record is written, so it is
-// called before Release. With no table wired every sample is unread.
-func (h *Held) Watch(root int) (stop func()) {
-	procs, err := kspec.WiredProcesses()
-	read := func() (kspec.ProcTable, error) {
-		if err != nil {
-			return nil, err
+// Watch samples the run's tree, by the id RecordTree wrote into the slot,
+// at once and then every Every, through go-proc's Usage, and records its
+// progress in the slot. stop ends it, and returns once the last record is
+// written, so it is called before Release. A sample before the tree is
+// recorded is unread.
+func (h *Held) Watch() (stop func()) {
+	read := func(tree string) (proc.TreeUsage, error) {
+		if tree == "" {
+			return proc.TreeUsage{}, errNoTree
 		}
-		return procs.ReadTable()
+		return proc.Usage(proc.TreeID(tree))
 	}
 	t := time.NewTicker(Every)
-	end := h.watch(root, read, time.Now, t.C)
+	end := h.watch(read, time.Now, t.C)
 	return func() { end(); t.Stop() }
 }
 
-// watch is Watch on the given table, clock and ticks.
-func (h *Held) watch(root int, read func() (kspec.ProcTable, error), now func() time.Time, tick <-chan time.Time) (stop func()) {
+// watch is Watch on the given reader of a tree's usage, clock and ticks.
+func (h *Held) watch(read func(tree string) (proc.TreeUsage, error), now func() time.Time, tick <-chan time.Time) (stop func()) {
 	quit, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
 		var p progress
 		for {
-			h.sampled(&p, root, read, now)
+			h.sampled(&p, read, now)
 			select {
 			case <-quit:
 				return
@@ -104,14 +103,14 @@ func (h *Held) watch(root int, read func() (kspec.ProcTable, error), now func() 
 	return func() { close(quit); <-done }
 }
 
-// sampled reads one sample and records the progress it makes. A record that
-// fails leaves the slot's last Progress, and the next sample writes again.
-func (h *Held) sampled(p *progress, root int, read func() (kspec.ProcTable, error), now func() time.Time) {
-	var s sample
-	ok := false
-	if t, err := read(); err == nil {
-		s, ok = treeSample(t, root)
-	}
+// sampled reads one sample of the tree the slot records and records the
+// progress it makes. A record that fails leaves the slot's last Progress,
+// and the next sample writes again.
+func (h *Held) sampled(p *progress, read func(tree string) (proc.TreeUsage, error), now func() time.Time) {
+	h.mu.Lock()
+	tree := h.holder.Tree
+	h.mu.Unlock()
+	s, ok := treeSample(read(tree))
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.s == nil {
@@ -166,7 +165,8 @@ func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now t
 	return out
 }
 
-// StalledRead is StalledRuns, with the holders it could not read, which
+// StalledRead is StalledRuns, every holder's where project is "", pid
+// holders too, with the holders it could not read, which
 // may be project's, are not known to stall and are never said stalled
 // (#396), and why the slots themselves were not read, "" when they were.
 func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
@@ -182,7 +182,7 @@ func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now t
 				unread = append(unread, kspec.UnreadSlot{Queue: q.Name, Slot: h.Slot, Why: "its holder's note could not be read"})
 				continue
 			}
-			if h.Project != project || h.Agent == "" {
+			if project != "" && (h.Project != project || h.Agent == "") {
 				continue
 			}
 			if quiet, ok := Stalled(h, now, q.Stall(h)); ok {
@@ -191,6 +191,26 @@ func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now t
 		}
 	}
 	return out, unread, ""
+}
+
+// StalledNow is StalledRead of every holder, machine.toml's [jobs] read at
+// each call: the view's reading (#396). No machine.toml declares no slots,
+// which is nothing unread; one that does not read is why the slots were not.
+func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
+	return func(now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
+		mf, err := machine.ConfigPath(d)
+		if err != nil {
+			return nil, nil, "machine.toml: " + err.Error()
+		}
+		c, err := machine.ReadConfig(mf)
+		switch {
+		case errors.Is(err, machine.ErrNoConfig):
+			return nil, nil, ""
+		case err != nil:
+			return nil, nil, "machine.toml: " + err.Error()
+		}
+		return StalledRead(d, "", c.Jobs, now)
+	}
 }
 
 // waiters are those waiting in a queue, in turn, each as Who says it.

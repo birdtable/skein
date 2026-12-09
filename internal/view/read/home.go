@@ -49,6 +49,7 @@ func (r *Reader) Home(ctx context.Context) (api.Home, error) {
 		h.NeedsYou = append(h.NeedsYou, snap.NeedsYou...)
 		h.Projects = append(h.Projects, s)
 	}
+	h.NeedsYou = append(h.NeedsYou, stalledNeeds(w.stalledSlots().slots, "")...)
 	sortNeeds(h.NeedsYou)
 	h.Machine = w.machine(running, &h.Unread)
 	return h, nil
@@ -124,6 +125,7 @@ func (w *world) machine(running int, unreadList *[]api.Unread) api.Machine {
 	}
 	*unreadList = append(*unreadList, unread("the machine's CPU and the rest of the machine", api.FromMachine, "the machine is not sampled"))
 	var err error
+	m.UnreadSlots = w.slotsUnread(unreadList)
 	m.Cap, m.Config, m.ConfigFile, err = w.r.machineFile()
 	if err != nil {
 		*unreadList = append(*unreadList, unread("machine.toml", api.FromRegistry, err.Error()))

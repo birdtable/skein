@@ -51,7 +51,8 @@ type ReportSent struct {
 // A ReportAgent is one agent's span: its main sessions, the four token
 // counts of every call of its sessions and their subagents in the span,
 // Unread the calls one of whose counts was not read, which add nothing
-// (unread, never 0), and Notes the notes delivered to its sessions in the
+// (unread, never 0), Kinds its tokens in the span by the kind of action
+// that spent them, and Notes the notes delivered to its sessions in the
 // span.
 type ReportAgent struct {
 	Agent      string          `json:"agent"`
@@ -61,7 +62,24 @@ type ReportAgent struct {
 	CacheRead  int64           `json:"cache_read"`
 	CacheWrite int64           `json:"cache_write"`
 	Unread     int64           `json:"unread"`
+	Kinds      []ReportKind    `json:"kinds"`
 	Notes      int64           `json:"notes"`
+}
+
+// A ReportKind is a row of kind_tokens_v over the span: an agent's tokens
+// spent by one kind of action on one model and effort, the calls' own, ""
+// where a call did not record it. Tool names an unclassed action. In sums
+// the shares that were read, and InUnread counts those that were not, which
+// add nothing.
+type ReportKind struct {
+	Kind     string  `json:"kind"`
+	Tool     string  `json:"tool,omitempty"`
+	Model    string  `json:"model"`
+	Effort   string  `json:"effort"`
+	Actions  int64   `json:"actions"`
+	Out      float64 `json:"out_tokens"`
+	In       float64 `json:"in_tokens"`
+	InUnread int64   `json:"in_unread"`
 }
 
 // EngineReportRows answers it, an agent's row each, by agent.

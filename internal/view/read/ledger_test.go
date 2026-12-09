@@ -172,7 +172,7 @@ func TestAParkedOrAsleepAgentIsNotHeldByYou(t *testing.T) {
 	if err := plan.HoldParked(path, "builder-2", "operator", "", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.HoldAsleep(path, "shop-lead", "idle", readtest.Now); err != nil {
+	if err := plan.HoldAsleep(path, "shop-lead", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})

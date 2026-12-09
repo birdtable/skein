@@ -31,7 +31,7 @@ func TestAStandDownTheIdleAgentNeverReadNoLongerBlocksAPark(t *testing.T) {
 	}
 	asked := func(ago time.Duration) {
 		t.Helper()
-		if err := plan.HoldAsleep(path, "builder", "operator", time.Now().Add(-ago)); err != nil {
+		if err := plan.HoldAsleep(path, "builder", time.Now().Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 	}

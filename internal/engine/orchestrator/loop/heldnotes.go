@@ -79,7 +79,7 @@ func (c *Crew) sweep(agent string) (gone, waking int, err error) {
 		if n.Quiet || !n.Sent {
 			continue
 		}
-		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why, c.By) {
+		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why) {
 			gone++
 			continue
 		}
@@ -114,7 +114,7 @@ func (c *Crew) stale(n Note, now time.Time, ttl time.Duration, limited bool, sta
 
 // dropHeld takes n out of agent's inbox unread, logs it and tells its
 // sender, and says whether n is gone (or would be, under a dry run).
-func (c *Crew) dropHeld(agent string, n Note, why, by string) bool {
+func (c *Crew) dropHeld(agent string, n Note, why string) bool {
 	if c.Dry() {
 		c.Say("would drop the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 		return true
@@ -124,7 +124,7 @@ func (c *Crew) dropHeld(agent string, n Note, why, by string) bool {
 		c.Say("could not drop the note %s held for %s: %v", n.ID, agent, err)
 		return false
 	}
-	c.Mail.Dropped(c.Roster.Project, agent, n, why, by, at)
+	c.Mail.Dropped(c.Roster.Project, agent, n, why, plan.BySkein, at) // its rule dropped it, whoever ran the command
 	c.Say("dropped the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 	c.tellSender(agent, n, why)
 	return true

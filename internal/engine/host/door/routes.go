@@ -53,7 +53,7 @@ var (
 // for every fleet at once is its MachineKeeper. A refusal wraps one of the
 // errors above.
 type Keeper interface {
-	Own(name, file string) ([]spec.EngineFleet, error)
+	Own(f spec.Fleet) ([]spec.EngineFleet, error)
 	OnCall(name, file string, env map[string]string) error
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
@@ -98,7 +98,7 @@ func handler(k Keeper, stop func()) http.Handler {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		kept(w)(k.Own(m.Name, m.File))
+		kept(w)(k.Own(spec.Fleet{Name: m.Name, File: m.File, Env: m.Env}))
 	})
 	mux.HandleFunc("POST "+LetGoPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineLetGo

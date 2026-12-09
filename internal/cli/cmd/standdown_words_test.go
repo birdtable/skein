@@ -54,7 +54,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 
 	for _, ago := range []time.Duration{3 * time.Minute, 15 * time.Minute} {
 		now := time.Now()
-		if err := plan.HoldAsleep(path, "builder", "operator", now.Add(-ago)); err != nil {
+		if err := plan.HoldAsleep(path, "builder", now.Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 		want := plan.UnreadWords(f, "builder", now.Add(-ago), time.Now())
@@ -63,7 +63,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 		}
 
 		cliSays(t, p.file, ago, want)
-		if err := plan.HoldAsleep(path, viewAgent, "operator", readtest.Now.Add(-ago)); err != nil {
+		if err := plan.HoldAsleep(path, viewAgent, readtest.Now.Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 		viewSaysWords(t, cfg, viewAgent, ago, plan.UnreadWords(vf, viewAgent, readtest.Now.Add(-ago), readtest.Now))

@@ -126,7 +126,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	for _, s := range out {
 		if d.Record != nil {
 			_ = d.Record(d.Dirs, spec.SpoolEvent{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spec.SpoolNotified, Src: "reconcile", //nolint:errcheck // a record of a notice; the notices are the truth
-				Data: map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}})
+				Data: notifiedData(s)})
 		}
 	}
 	// A send that failed is said in its Sent, and tried again: only what
@@ -149,14 +149,19 @@ func ask(f Finding, now time.Time) notice.Ask {
 		kind = formation.NoticeAsk
 	}
 	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget}
-	if f.Kind == TurnContinue {
+	if f.Kind == TurnContinue || f.Kind == TurnResumed {
 		// the agent's own continue: its text is the prompt, and no person
 		// is routed it
 		a.Text, a.Own = f.Detail, true
 	}
-	if f.Kind == NoteHeld {
+	switch f.Kind {
+	case NoteHeld:
 		a.Record = f.Lead != "" || len(f.Senders) > 0
-	} else {
+	case TurnLimited:
+		// a limit's reset, kept for the round that continues it, told to
+		// no one
+		a.Record, a.Own = true, true
+	default:
 		a.Agents = f.told()
 	}
 	return a
@@ -194,7 +199,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 	case formation.ChannelInbox:
 		from := n.Agent
 		switch {
-		case f.Kind == TurnContinue:
+		case f.Kind == TurnContinue || f.Kind == TurnResumed:
 			from = "skein"
 		case n.Step == 0:
 			text += then(f)
@@ -202,7 +207,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: from, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
-			return errors.New("no push channel: machine.toml's [notify] names none")
+			return errors.New(spec.NoticeNoChannel)
 		}
 		priority := 4
 		if n.Kind == formation.NoticeInfo {
@@ -266,4 +271,14 @@ func endWait(ctx context.Context, project string, f Finding, rows []spec.Notice,
 		return []Sent{{Finding: f, To: "the record of waits", Err: err.Error()}}
 	}
 	return nil
+}
+
+// notifiedData is the record of s: its finding's kind, start and words, who
+// it went to and why it failed, and the reset a limit's record keeps.
+func notifiedData(s Sent) map[string]any {
+	d := map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}
+	if !s.Finding.Until.IsZero() {
+		d["until"] = s.Finding.Until
+	}
+	return d
 }

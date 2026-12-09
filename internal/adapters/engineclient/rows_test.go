@@ -103,9 +103,9 @@ func (k *rowsKeeper) LedgerAfter(_ context.Context, machine string, _ uint64, w 
 
 func (k *rowsKeeper) Sends() (spec.SendLog, error) { return k, nil }
 
-func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
-func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
-func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
+func (k *rowsKeeper) Own(spec.Fleet) ([]spec.EngineFleet, error) { return nil, nil }
+func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)   { return nil, nil }
+func (k *rowsKeeper) Owned() []spec.EngineFleet                  { return nil }
 
 // OnCall puts no fleet on call: this engine answers only for what it owns.
 func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {

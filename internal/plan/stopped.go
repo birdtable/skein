@@ -59,14 +59,26 @@ func locked(path string, change func() error) error {
 
 // A Stop is who stood an agent down, and when.
 type Stop struct {
-	By string    `json:"by"` // the command: "stop", "stop --team core", "stop --all"
+	// By is who held it: the command a person or an agent ran ("stop",
+	// "stop --team core", "stop --all"), the one who ran skein park, or
+	// BySkein for a hold skein made on its own.
+	By string    `json:"by"`
 	At time.Time `json:"at"`
 	// Reason is Asleep for an idle stand-down, Parked for a park, "" for a
 	// person's stop.
 	Reason string `json:"reason,omitempty"`
-	// For is why a park made room, whom for: "" for a park asked by name.
+	// For is why skein held it: IdleTimeout for an idle stand-down, or why
+	// a park made room and whom for; "" for a park asked by name.
 	For string `json:"for,omitempty"`
 }
+
+// BySkein is the By of a hold skein made on its own, which no person asked
+// for: an idle stand-down, and a park a round made for room or for notes.
+const BySkein = "skein"
+
+// IdleTimeout is the For of an idle stand-down's hold: idle past its
+// idle_timeout.
+const IdleTimeout = "idle_timeout"
 
 // Asleep is the hold of an agent stood down idle: past its idle_timeout, or
 // the longest idle while a start waits on memory.
@@ -131,9 +143,10 @@ func HoldStopped(path string, agents []string, by string, now time.Time) error {
 	})
 }
 
-// HoldAsleep holds agent asleep at path: stood down idle, by by at now.
-func HoldAsleep(path, agent, by string, now time.Time) error {
-	return hold(path, agent, Stop{By: by, At: now.UTC(), Reason: Asleep})
+// HoldAsleep holds agent asleep at path: stood down by skein at now, idle
+// past its idle_timeout, whoever ran the round.
+func HoldAsleep(path, agent string, now time.Time) error {
+	return hold(path, agent, Stop{By: BySkein, At: now.UTC(), Reason: Asleep, For: IdleTimeout})
 }
 
 // HoldParked holds agent parked at path: closed at its prompt, by by at now,

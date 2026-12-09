@@ -14,7 +14,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
@@ -99,6 +101,49 @@ func asleepHold(t *testing.T) (plan.Stop, bool) {
 	}
 	s, ok := h["builder"]
 	return s, ok && s.Reason == plan.Asleep
+}
+
+// An idle sleep is skein's, whoever ran the round: up --apply from a
+// person's shell, where every command of theirs says operator, holds builder
+// asleep by skein for idle_timeout at the round's time, and asks its stand-down
+// as skein; and a person's own stop still records the command they ran.
+//
+// What it costs when this fails: stopped.json says the operator held an
+// agent the Engine put to sleep at 3 a.m., and its lead asks a person who did
+// nothing whether it was a hold or a restart.
+func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
+	p := newAsleepProject(t)
+	p.worktree(t, "builder")
+	p.fake.Hold("acme", "builder")
+	p.fake.Hold("acme", "hub")
+	p.session(t, map[string]string{"builder": "idle", "hub": "idle"})
+	p.idleFor(t, 31*time.Minute)
+	startedFresh(t)
+	dryRun(t, false)
+	if caller() != formation.Operator {
+		t.Fatalf("the test's own commands say %q, want the operator's", caller())
+	}
+	before := time.Now().Add(-time.Second)
+	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "past its idle_timeout of 30m") {
+		t.Fatalf("up --apply: exit %d:\n%s", code, out)
+	}
+	h, ok := asleepHold(t)
+	if !ok || h.By != plan.BySkein || h.For != plan.IdleTimeout || h.At.Before(before) || h.At.After(time.Now()) {
+		t.Errorf("the idle sleep's hold: %+v (asleep %v), want by %s for %s at the round's time", h, ok, plan.BySkein, plan.IdleTimeout)
+	}
+	if r, err := standdown.Read(envDirs(t), "acme", "builder"); err != nil || r.By != plan.BySkein {
+		t.Errorf("the idle sleep's stand-down request: %+v %v, want asked by %s", r, err, plan.BySkein)
+	}
+	path, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.HoldStopped(path, []string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := plan.PersonsStop(path, "hub"); !ok || s.By != names.Stop+" hub" {
+		t.Errorf("a person's stop: %+v %v, want by the command they ran", s, ok)
+	}
 }
 
 // Through up --apply: an agent idle past its idle_timeout is asked to
