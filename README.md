@@ -426,13 +426,26 @@ A question that reaches the lead then says how to decide it: `skein send <asker>
 answer goes to the asker as any note does, and the fleet's database keeps it as the question's
 decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
 it took, and a line in the ledger. `skein report` puts what was decided first, then the questions
-still cut with no answer, each with the `--decides` key that answers it.
+still cut or recorded with no answer, each with the `--decides` key that answers it.
+
+A question an agent asks a person with AskUserQuestion is not left waiting at the dialog. In an
+unattended state, a question from an agent `ask` names, or from one that reports to no one, is
+recorded instead: the agent is told to carry on with its own default, its lead gets the
+question with the line that decides it, the record keeps it, and a person gets it only where
+`tell` lists asks. An agent `ask` leaves out that has a lead is told to send its question up the
+ladder. `ask_mode = "block"` on the state, or in an agent's or a kind's file, lets a question
+from an agent `ask` names wait for a person instead; an agent's or kind's `ask_mode` wins over
+the state's, and `record` is the default. Where the question can't be recorded, it waits, so it
+is never lost. `skein report` adds the minutes sessions sat blocked on a person, per phase and
+config version, and a question still waiting is unread there, never 0 minutes.
 
 ```
 # skein.toml
 [states.night]
 unattended = true
+ask        = ["hub"]
 tell       = ["approval"]   # an approval still reaches a person at night
+ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
 
 ## What the record keeps

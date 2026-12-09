@@ -31,6 +31,10 @@ const Ladder = "disagree in a message, then follow it or escalate it one rung; n
 // with nobody at its prompt sends its questions up the ladder instead.
 const Unattended = "unattended run: send your question up the ladder to your lead with SendMessage, state your recommended default, and carry on with it unless the work is irreversible."
 
+// Recorded is the reason the ask guard gives a question it records, word
+// for word: the agent is not left waiting at the dialog.
+const Recorded = "unattended run: skein recorded your question, and no one is waiting at the dialog: carry on with your recommended default unless the work is irreversible; an answer comes back to you as a note."
+
 // An Instruction is one level's Markdown, read.
 type Instruction struct {
 	Level string // machine, project, kind, agent
@@ -57,6 +61,9 @@ type Input struct {
 
 	Phase, PhaseAllows string // phase.Reading's Line and Allows; "" for no [phase]
 	MayAsk             bool   // false in an unattended phase the agent may not ask in
+	// Records is an unattended phase that records the agent's question
+	// instead of letting it wait for a person.
+	Records bool
 
 	Worktree, Branch string
 	AddDirs          []string
@@ -131,6 +138,8 @@ func render(in Input, limit int) (string, []Dropped) {
 	line("card", in.Card)
 	line("the ladder", Ladder)
 	switch {
+	case in.Records:
+		line("questions", "AskUserQuestion is recorded in this phase, not asked. "+Recorded)
 	case !in.MayAsk && strings.HasPrefix(in.Phase, "unread"):
 		line("questions", "AskUserQuestion is refused while the phase can't be read. "+Unattended)
 	case !in.MayAsk:

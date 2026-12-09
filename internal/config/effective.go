@@ -122,6 +122,10 @@ type Effective struct {
 	// Inbound is cross_session_inbound, crossSessionInbound in the settings
 	// file: accept, hold or refuse, "" for Claude's own.
 	Inbound string `json:"inbound,omitempty"`
+	// AskMode is ask_mode, what a question to a person does in an
+	// unattended state: formation.AskRecord or AskBlock, "" for the
+	// state's own (formation.AskModeOf).
+	AskMode string `json:"askMode,omitempty"`
 	// MessageMax is how many messages to one receiver in MessageWindow, 0
 	// for DefaultMessageMax (F6).
 	MessageMax int `json:"messageMax,omitempty"`
@@ -273,6 +277,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
 	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
 	e.MessageWindow, e.MessageCeiling = str(keyMessageWindow), num(keyMessageCeiling)
+	e.AskMode = str(keyAskMode)
 	e.ContextWarn, e.ContextWindow = num(keyContextWarn), str(keyContextWindow)
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)

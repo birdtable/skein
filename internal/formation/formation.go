@@ -267,6 +267,8 @@ type PhaseRules struct {
 	// Tell is the notice kinds a person is still sent while unattended:
 	// [states.<name>] tell, which only [states] sets.
 	Tell []string `toml:"-"`
+	// AskMode is [states.<name>] ask_mode, which only [states] sets.
+	AskMode string `toml:"-"`
 }
 
 // Allows is whether list, a roles or repos list, holds v or "*".
