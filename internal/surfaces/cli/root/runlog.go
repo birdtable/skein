@@ -69,7 +69,7 @@ func (j *journal) finish(code int) {
 	onChange = nil
 	word, what := closing()
 	if err := j.rec.Finish(code, word, what); err != nil {
-		ui.Warn("this run was not recorded whole: %v", err)
+		ui.Warn("this run was not recorded whole yet: %v", err)
 	}
 }
 

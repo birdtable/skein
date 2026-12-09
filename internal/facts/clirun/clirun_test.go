@@ -3,6 +3,7 @@ package clirun
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -154,5 +155,28 @@ func TestARunTheEngineWentDownOnIsKeptAndSentByTheNext(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(filepath.Join(state, keptFolder)); len(left) != 0 {
 		t.Errorf("%d records still kept after they were sent", len(left))
+	}
+}
+
+// A run that is not the Engine's stop, with no Engine at its end, keeps its
+// record the same way and says so: the record is behind, and the next run
+// with the Engine up sends it.
+//
+// What it costs when this fails: a status that is behind says nothing why, or
+// a record that was kept is lost.
+func TestARunWithNoEngineKeepsItsRecordAndSaysSo(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	e := &engine{ids: map[string]bool{}}
+	rec, err := records{to: e, state: state}.Begin([]string{"skein", "park", "builder-2", "--apply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = rec.Finish(0, "done", "parked")
+	if err == nil || !strings.Contains(err.Error(), "kept") || !errors.Is(err, spec.ErrEngineDown) {
+		t.Fatalf("Finish gave %v, want the kept record and the Engine that is down", err)
+	}
+	if kept, _ := os.ReadDir(filepath.Join(state, keptFolder)); len(kept) != 1 {
+		t.Errorf("%d records kept, want 1", len(kept))
 	}
 }

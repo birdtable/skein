@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -63,7 +65,7 @@ type records struct {
 // Begin implements spec.RunRecords. It never fails: a start that was not
 // taken is sent again at the end.
 func (r records) Begin(argv []string) (spec.RunRecord, error) {
-	one := &run{to: r.to, state: r.state, id: event.NewID(time.Now()), set: map[string]any{}}
+	one := &run{to: r.to, state: r.state, stop: stopsEngine(argv), id: event.NewID(time.Now()), set: map[string]any{}}
 	one.now(Started, map[string]any{"argv": argv})
 	return one, nil
 }
@@ -74,6 +76,7 @@ func (r records) Begin(argv []string) (spec.RunRecord, error) {
 type run struct {
 	to     spec.MachineEvents
 	state  string
+	stop   bool
 	id     string
 	set    map[string]any
 	held   []spec.SpoolEvent
@@ -87,10 +90,11 @@ func (r *run) Change(line string) { r.now(Changed, map[string]any{"line": line})
 func (r *run) Set(field string, v any) { r.set[field] = v }
 
 // Finish implements spec.RunRecord. What the Engine does not take is kept in
-// the state folder for the next run that finds the Engine up, as after
-// `engine stop`, whose Engine is gone by the end; the error is only a record
-// that could not be kept either. A send that is taken sends the records kept
-// before.
+// the state folder for the next run that finds the Engine up. A run that
+// stopped the Engine itself has nothing to say of it: its Engine is gone by
+// the end. Any other run is told its record is behind, and why, and a record
+// that could not be kept either gives that error. A send that is taken sends
+// the records kept before.
 func (r *run) Finish(code int, outcome, summary string) error {
 	data := map[string]any{"exit": code, "word": outcome, "what": summary}
 	maps.Copy(data, r.set)
@@ -103,10 +107,24 @@ func (r *run) Finish(code int, outcome, summary string) error {
 		if kept := r.keep(); kept != nil {
 			return errors.Join(err, kept)
 		}
-		return nil
+		if r.stop {
+			return nil
+		}
+		return fmt.Errorf("the Engine did not take it, so it is kept and the next run with the Engine up sends it: %w", err)
 	}
 	r.sendKept()
 	return nil
+}
+
+// stopsEngine is whether argv is `skein engine stop`, flags aside.
+func stopsEngine(argv []string) bool {
+	var words []string
+	for _, a := range argv[min(1, len(argv)):] {
+		if !strings.HasPrefix(a, "-") {
+			words = append(words, a)
+		}
+	}
+	return len(words) >= 2 && words[0] == names.Engine && words[1] == names.Stop
 }
 
 // keep writes what is held under the state folder, one file a run.
