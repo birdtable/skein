@@ -40,6 +40,9 @@ type Ask struct {
 	Key, Agent, Lead, Kind, Text string
 	Agents                       []string
 	Record                       bool
+	// NoPerson keeps the ask to its Agents and its record: no route of
+	// [notify] carries it to a person, whatever its kind.
+	NoPerson bool
 }
 
 // ChannelRecord is the channel of an ask kept as a record and posted to no
@@ -272,6 +275,9 @@ func (r Round) routes(kind string) []formation.NotifyRoute {
 // passed. An ask that was info and is now an ask climbs the ask's routes
 // from the first, skipping a row it was told as info.
 func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
+	if a.NoPerson {
+		return nil, nil
+	}
 	routes := r.routes(a.Kind)
 	step, since, have := latest(a, rows)
 	for step < len(routes) {

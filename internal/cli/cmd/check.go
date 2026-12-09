@@ -10,6 +10,7 @@ import (
 
 	"github.com/dustin/go-humanize/english"
 
+	"github.com/birdtable/skein/internal/app/usage"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -29,7 +30,7 @@ type CheckOptions struct {
 // ends failed; a crowded file is a warning, naming the file each value is in.
 func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 	t, code := loadTree(d, o.File)
-	if t == nil {
+	if t == nil || budgetsRefused(usage.BudgetFindings(t), &code) {
 		return ending.As(ending.Failed, code)
 	}
 	f := t.Formation

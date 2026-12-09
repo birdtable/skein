@@ -69,6 +69,12 @@ func sections(b *strings.Builder, r Report, z zone) {
 	refusalSection(b, r.Refusals, z)
 	restartSection(b, r.Restarts, z)
 	roleSection(b, r.Roles)
+	if len(r.Budgets) > 0 {
+		p("\n## Budgets\n\n")
+		for _, l := range r.Budgets {
+			p("- %s\n", l)
+		}
+	}
 	spanSection(b, r)
 	queueSection(b, r.QueueWaits, z)
 	if len(r.Disk) > 0 {

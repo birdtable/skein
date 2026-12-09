@@ -118,6 +118,9 @@ type Formation struct {
 	// RunsWarnPerHour is how many lines the ledger may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
 	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
+	// Budgets is [budgets], read and checked through facts/roster/read by
+	// app/usage: per_run, per_item, warn_at and the windows.
+	Budgets map[string]any `toml:"budgets"`
 	// TrustFolders is whether a start marks the folders skein hands the
 	// runtime trusted in the start's config home first, so no trust dialog
 	// waits on a person: nil for DefaultTrustFolders, false for none.
