@@ -34,11 +34,13 @@ import (
 // Agents are the agents it is posted to as a message, whatever the routes
 // say, since telling an agent is not telling a person: each gets a row at
 // step 0, through its inbox, due at once. Record keeps it as a row at step
-// 0 posted to no one (ChannelRecord), so the sender records it once.
+// 0 posted to no one (ChannelRecord), so the sender records it once. Own
+// is told to its Agents alone, never routed to a person: a failed turn's
+// continue to the agent itself.
 type Ask struct {
 	Key, Agent, Lead, Kind, Text string
 	Agents                       []string
-	Record                       bool
+	Record, Own                  bool
 }
 
 // ChannelRecord is the channel of an ask kept as a record and posted to no
@@ -99,7 +101,11 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 		res.Closed++
 	}
 	for _, a := range r.Asks {
-		for _, add := range []func(context.Context, Ask, []spec.Notice) ([]spec.Notice, []error){r.messages, r.add} {
+		steps := []func(context.Context, Ask, []spec.Notice) ([]spec.Notice, []error){r.messages, r.add}
+		if a.Own {
+			steps = steps[:1]
+		}
+		for _, add := range steps {
 			added, errs := add(ctx, a, rows)
 			rows = append(rows, added...)
 			res.Added += len(added)

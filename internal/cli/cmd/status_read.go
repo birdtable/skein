@@ -41,7 +41,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 	}
 	for i := range r.Agents {
-		r.Agents[i].Account = accountOf(found, r.Agents[i].Home)
+		r.Agents[i].Account, r.Agents[i].Note = accountOf(found, r.Agents[i].Home, r.Agents[i].Note, fleetNow())
 	}
 	markTalking(f, &r, fleetNow())
 	readContexts(f, &r, homes, fleetNow())

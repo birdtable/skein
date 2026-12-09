@@ -303,7 +303,8 @@
         "kind": "turn.error",
         "src": "hook",
         "data": {
-          "error": "rate_limit"
+          "error": "rate_limit",
+          "why": "rate_limit"
         }
       }
     ]

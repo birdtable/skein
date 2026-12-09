@@ -3,8 +3,10 @@ package cmd
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -62,20 +64,20 @@ func extraHomes(c machine.Config) []accounts.Extra {
 	return extra
 }
 
-// accountOf is the label of the account the home labelled home runs on
-// now, "" where it is not known.
-func accountOf(f accounts.Found, home string) string {
+// accountOf is the label of the account the home labelled home runs on now,
+// "" where it is not known, and note with its reset (observe.LimitedNote).
+func accountOf(f accounts.Found, home, note string, now time.Time) (label, noted string) {
 	if f.ReportErr != nil {
-		return ""
+		return "", observe.LimitedNote(note, false, nil, now)
 	}
 	for _, h := range f.Homes {
 		if h.Label == home {
 			if a, ok := f.Report.AccountOf(h); ok {
-				return a.Label()
+				return a.Label(), observe.LimitedNote(note, a.ReadAt != nil, a.Windows(), now)
 			}
 		}
 	}
-	return ""
+	return "", observe.LimitedNote(note, false, nil, now)
 }
 
 // allUnread is whether every home lost both its sources.

@@ -220,7 +220,19 @@ type Notify struct {
 	// HeldAfter is how long a note may wait in an agent's inbox before its
 	// sender and its lead are told it has not arrived. Default 5m.
 	HeldAfter string `toml:"held_after"`
+	// TurnRetryGap is how long after a turn the runtime ended on an API
+	// error, not the account's limit, before skein continues it. Default 2m.
+	TurnRetryGap string `toml:"turn_retry_gap"`
+	// TurnRetries is how many failed turns in a row skein continues before
+	// the agent's lead is told instead; 0 continues none. Default 3.
+	TurnRetries *int `toml:"turn_retries"`
 }
+
+// The defaults of [notify]'s turn_retry_gap and turn_retries.
+const (
+	DefaultTurnRetryGap = 2 * time.Minute
+	DefaultTurnRetries  = 3
+)
 
 // Memory is [memory]. Sizes are bytes as ParseSize reads them.
 type Memory struct {
@@ -863,7 +875,10 @@ func (n Notify) check() []error {
 			errs = append(errs, fmt.Errorf("notify.ntfy holds a login, and skein holds no credential (R6): let the tailnet be the lock"))
 		}
 	}
-	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter} {
+	if n.TurnRetries != nil && *n.TurnRetries < 0 {
+		errs = append(errs, fmt.Errorf("notify.turn_retries %d is below 0: 0 continues no failed turn", *n.TurnRetries))
+	}
+	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "turn_retry_gap": n.TurnRetryGap} {
 		if v == "" {
 			continue
 		}
@@ -882,6 +897,25 @@ func (n *Notify) HeldDuration() time.Duration {
 		}
 	}
 	return 5 * time.Minute
+}
+
+// RetryGapDuration is [notify] turn_retry_gap, DefaultTurnRetryGap when
+// unset.
+func (n *Notify) RetryGapDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.TurnRetryGap); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultTurnRetryGap
+}
+
+// RetryCount is [notify] turn_retries, DefaultTurnRetries when unset.
+func (n *Notify) RetryCount() int {
+	if n != nil && n.TurnRetries != nil && *n.TurnRetries >= 0 {
+		return *n.TurnRetries
+	}
+	return DefaultTurnRetries
 }
 
 // Durations are [notify]'s times, each its default when unset: stall_after

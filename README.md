@@ -377,6 +377,20 @@ channels = ["push"]
 content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
 ```
 
+A turn the account's usage limit ended reads `idle`, with the note `limit, until 14:40Z`: the latest
+reset of the account's full windows, as the switcher read it, or `limit, reset unread`. Until then
+the watch tells no one of it and the idle stand-down leaves it be. A turn that ended on any other
+API error is continued: once `turn_retry_gap` has passed, skein posts the agent a note telling it to
+continue, one for each failed turn and never to a person. After `turn_retries` failed turns in a row,
+skein stops continuing it and tells its lead once:
+
+```
+# machine.toml
+[notify]
+turn_retry_gap = "2m"   # the default
+turn_retries   = 3      # the default; 0 continues none
+```
+
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
 database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in

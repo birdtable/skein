@@ -280,6 +280,26 @@ func TestNotifyIsChecked(t *testing.T) {
 	}
 }
 
+// A failed turn is continued after turn_retry_gap, turn_retries times in a
+// row, 2m and 3 when unset; 0 continues none, and a time that is no time or
+// a count below 0 is refused by name.
+func TestTurnRetriesAreChecked(t *testing.T) {
+	t.Parallel()
+	var none *Notify
+	if g, n := none.RetryGapDuration(), none.RetryCount(); g != 2*time.Minute || n != 3 {
+		t.Errorf("the defaults: %v %d", g, n)
+	}
+	c, err := ParseConfig("machine.toml", []byte("[notify]\nturn_retry_gap = \"30s\"\nturn_retries = 0\n"))
+	if g, n := c.Notify.RetryGapDuration(), c.Notify.RetryCount(); err != nil || g != 30*time.Second || n != 0 {
+		t.Errorf("30s and 0: %v %d %v", g, n, err)
+	}
+	for bad, says := range map[string]string{"turn_retry_gap = \"soon\"": "notify.turn_retry_gap", "turn_retries = -1": "notify.turn_retries"} {
+		if _, err := ParseConfig("machine.toml", []byte("[notify]\n"+bad+"\n")); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want it refused naming %s", bad, err, says)
+		}
+	}
+}
+
 // B-474: [git] status_timeout is a time, read, and a value that is not one
 // is refused by name.
 func TestGitStatusTimeoutIsATime(t *testing.T) {
@@ -384,7 +404,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter",
-		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations",
+		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",

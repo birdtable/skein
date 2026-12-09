@@ -58,10 +58,16 @@ type Thresholds struct {
 	// HeldAfter is how long a note may wait in an inbox before its sender
 	// and the agent's lead are told. 0 tells nothing.
 	HeldAfter time.Duration
+	// RetryGap is how long after a failed turn before skein continues it,
+	// and Retries how many failed turns in a row it continues before the
+	// lead is told instead (machine.toml's [notify]).
+	RetryGap time.Duration
+	Retries  int
 }
 
-// Defaults are 15 and 10 minutes, and 5 for a held note.
-var Defaults = Thresholds{StallAfter: 15 * time.Minute, WaitAfter: 10 * time.Minute, HeldAfter: 5 * time.Minute}
+// Defaults are 15 and 10 minutes, 5 for a held note, and a failed turn
+// continued after 2 minutes, 3 times in a row.
+var Defaults = Thresholds{StallAfter: 15 * time.Minute, WaitAfter: 10 * time.Minute, HeldAfter: 5 * time.Minute, RetryGap: 2 * time.Minute, Retries: 3} //nolint:gochecknoglobals // a value read, never written: the thresholds machine.toml leaves unset
 
 // An Agent is one roster agent as status reads it now.
 type Agent struct {
@@ -256,6 +262,9 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
 			Detail: "alive, and no hook event in the spool: the session may sit at a trust dialog or run without skein's plugin"}}
 	}
+	if Limited(a) {
+		return nil // at the account's limit until its reset, which its note says
+	}
 	if f, ok := stalled(a, mine, now, th); ok && !waitingIdle(a) {
 		f.Lead = lead
 		out = append(out, f)
@@ -263,7 +272,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		f.Lead = lead
 		out = append(out, f)
 	}
-	return out
+	return append(out, turnFindings(a, mine, now, th, lead)...)
 }
 
 // eventsOf is a's own of events: its session's where both name one, and
@@ -305,8 +314,9 @@ func stalled(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Findi
 	for _, e := range ev[at+1:] {
 		switch e.Kind {
 		// A turn that ended answered it, in text alone or by handing off
-		// to background tasks.
-		case spec.SpoolToolBefore, spec.SpoolToolAfter, spec.SpoolToolFailed, spec.SpoolMessageSent, spec.SpoolSubagentStart, spec.SpoolTurnEnd:
+		// to background tasks; one the API failed is a failed turn's
+		// finding (turnFindings), not a stall.
+		case spec.SpoolToolBefore, spec.SpoolToolAfter, spec.SpoolToolFailed, spec.SpoolMessageSent, spec.SpoolSubagentStart, spec.SpoolTurnEnd, spec.SpoolTurnError:
 			return Finding{}, false
 		case spec.SpoolAttention:
 			if e.Str("why") != "idle" {

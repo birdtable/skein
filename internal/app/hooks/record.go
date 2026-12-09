@@ -129,6 +129,10 @@ func From(prompt string) string {
 // HeadLen is how much of a prompt the spool keeps, redacted.
 const HeadLen = 120
 
+// whyLen is how much of a failed turn's error type its why keeps: a word
+// such as rate_limit or server_error.
+const whyLen = 40
+
 // dataOf is the spool's data for a native event.
 func dataOf(event string, in spec.Event) map[string]any {
 	d := map[string]any{}
@@ -159,7 +163,9 @@ func dataOf(event string, in spec.Event) map[string]any {
 		}
 		stopUsage(d, in.Transcript)
 	case EvStopFailure:
-		d["error"] = Clip(in.Error, HeadLen)
+		// the error's type is the turn's why: rate_limit is a limit, any
+		// other a failed turn (contract.HookSays)
+		d["error"], d["why"] = Clip(in.Error, HeadLen), Clip(in.Error, whyLen)
 	case EvSubagentStart, EvSubagentStop:
 		d["id"], d["type"] = in.Agent, in.AgentType
 	case EvPreCompact, EvPostCompact:
