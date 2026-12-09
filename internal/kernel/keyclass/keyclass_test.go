@@ -7,7 +7,7 @@ import (
 
 // An unknown key is refused when its path runs through the security class,
 // when the name nearest it is in the class, or when it is a near miss of
-// one; every other unknown key is a warning (#1780).
+// one; every other unknown key is a warning.
 //
 // What it costs when this fails: a typo in deny leaves an agent's denies
 // off with a warning, or a typo in model stops a start as hard as one in
@@ -45,9 +45,9 @@ func TestOnlyTheSecurityClassIsRefused(t *testing.T) {
 }
 
 // The class is the ticket's list, each name once: the roster's, the
-// machine's and the codex runtime's, plugins_enabled (#2635),
-// claude_ai_skills (#2656), and machine.toml's [forge] (#3586) and
-// [launcher] (#4422), and the roster's [record] classes and retention.
+// machine's and the codex runtime's, plugins_enabled,
+// claude_ai_skills, and machine.toml's [forge] and
+// [launcher], and the roster's [record] classes and retention.
 func TestTheSecurityClassIsTheTicketsList(t *testing.T) {
 	t.Parallel()
 	want := []string{"accounts", "allow", "approval_policy", "classes", "claude_ai_skills", "deny", "forge", "guards", "launcher", "locked", "mcp_deny", "plugins_enabled", "protected_paths", "retention", "rules", "sandbox_mode", "scope"}
@@ -57,7 +57,7 @@ func TestTheSecurityClassIsTheTicketsList(t *testing.T) {
 	}
 }
 
-// The ssh launcher's table in machine.toml is in the locked class (#4422):
+// The ssh launcher's table in machine.toml is in the locked class:
 // a misspelling under [launcher], or of launcher itself, is refused rather
 // than read past, so the machine never runs on a launcher its owner did not
 // spell. internal/machine's test of the same name holds the rest of the rule.

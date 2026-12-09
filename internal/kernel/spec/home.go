@@ -1,7 +1,7 @@
 package spec
 
 // A runtime's config home, which the session list, trust and a start's
-// environment name (#3177): the type lives here so the commands can name a
+// environment name: the type lives here so the commands can name a
 // home without importing the runtime that reads it.
 
 // ConfigDirVar is the variable that names Claude's config home, the one

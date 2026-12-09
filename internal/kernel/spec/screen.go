@@ -6,7 +6,7 @@ import (
 )
 
 // A Screen is the machine's screen as the OS reader last read it, for the
-// GUI guard (#3592): whether it is locked, how long since a person last
+// GUI guard: whether it is locked, how long since a person last
 // typed or moved the pointer, and the app in front. A figure the OS did not
 // give is nil or "" and its reason is in Unread, never a guess (R5).
 type Screen struct {

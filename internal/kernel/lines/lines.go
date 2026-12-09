@@ -1,5 +1,5 @@
 // Package lines reads whole lines from an offset, the one rule skein's
-// append-only logs are read by (#3550, A-38): the spool's days, the
+// append-only logs are read by: the spool's days, the
 // ledger, and the watch's look at the ledger's tail. It is the standard
 // library's bufio over a reader the caller places at the offset, often an
 // io.SectionReader: go-files has no lines package.

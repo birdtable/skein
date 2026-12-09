@@ -45,7 +45,7 @@ func (d Dirs) FleetDatabase(fleet string) (string, error) { return d.inFleet(fle
 
 // LastRound is the file that keeps when fleet's worker last finished a
 // round, <state>/<fleet>/last-round: the Engine's worker writes it and
-// status reads it (#4695).
+// status reads it.
 func (d Dirs) LastRound(fleet string) (string, error) { return d.inFleet(fleet, "last-round") }
 
 // inFleet is name in fleet's own folder of the state folder.

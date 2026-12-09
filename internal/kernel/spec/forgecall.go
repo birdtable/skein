@@ -6,7 +6,7 @@ import (
 )
 
 // The APIs a forge call reaches: its REST API or its GraphQL API, which a
-// forge meters apart, each with a quota of its own an hour (#3586).
+// forge meters apart, each with a quota of its own an hour.
 const (
 	ForgeREST    = "rest"
 	ForgeGraphQL = "graphql"
@@ -14,7 +14,7 @@ const (
 
 // A ForgeCall is what an agent's call of the forge's program asks, in
 // skein's words: the adapter that knows the program's arguments says it,
-// so nothing above it reads them (#3586).
+// so nothing above it reads them.
 type ForgeCall struct {
 	// API is ForgeREST or ForgeGraphQL: the one the call mostly reaches.
 	API string
@@ -27,7 +27,7 @@ type ForgeCall struct {
 }
 
 // A ForgeCLI is the forge's own program as an agent runs it, through
-// skein's shim on the agent's PATH (#3586): Of says what a call asks, and
+// skein's shim on the agent's PATH: Of says what a call asks, and
 // Run runs the real program with the agent's arguments, in this process's
 // streams, folder and environment.
 type ForgeCLI interface {
@@ -39,7 +39,7 @@ type ForgeCLI interface {
 	// Cached is args with the program asked to keep the answer for ttl and
 	// read it from there while it is fresh, where args are a read it can
 	// keep; args as they are otherwise, or where they ask for a cache of
-	// their own (#3586).
+	// their own.
 	Cached(args []string, ttl time.Duration) []string
 	// Link puts the shim in dir, made where it is missing: a link named for
 	// the program, to this binary, so dir first on a PATH runs the shim.

@@ -2,7 +2,7 @@
 // and the short commit beside it. go-run's version package reads what the
 // toolchain recorded, in the surface; this lays the Makefile's stamp over it
 // and keeps skein's mark for a build no release tag reaches, v0.0.0 and its
-// commit (#3448).
+// commit.
 package buildname
 
 import "strings"

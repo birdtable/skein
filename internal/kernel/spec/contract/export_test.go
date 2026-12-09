@@ -62,7 +62,7 @@ func exportCase(*testing.T) ExportCase {
 	return ExportCase{Export: up, Down: &place{held: map[spec.Head]spec.Receipt{}, down: "the server answered 503"}, Written: up.count}
 }
 
-// #2566: the suite every Export is held to, run against a place in memory.
+// The suite every Export is held to, run against a place in memory.
 //
 // What it costs when this fails: each anchor decides on its own what a
 // receipt holds, and a head written twice, or a write that failed, reads
@@ -135,7 +135,7 @@ func (n noProof) Anchor(ctx context.Context, head spec.Head) (spec.Receipt, erro
 	return r, err
 }
 
-// #2566: the suite fails the adapters it exists to catch, each fault the
+// The suite fails the adapters it exists to catch, each fault the
 // promise named.
 //
 // What it costs when this fails: the suite passes an Export that hands
