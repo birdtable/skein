@@ -44,7 +44,7 @@ echo "## main...origin/main"
 	if len(calls) < 7 {
 		t.Fatalf("only %d git calls were made:\n%s", len(calls), b)
 	}
-	// gitrun's runs (the status, #3517) carry the flag in their own prefix,
+	// gitrun's runs (the status) carry the flag in their own prefix,
 	// which keeps the index unwritten; Command's carry the variable too.
 	for _, c := range calls {
 		viaGitrun := strings.HasPrefix(strings.TrimSpace(c), "--no-replace-objects")

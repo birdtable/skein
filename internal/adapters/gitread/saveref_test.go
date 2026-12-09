@@ -13,7 +13,7 @@ import (
 
 // gatedClone is a clone of a bare origin with one commit, whose pre-push
 // hook is a gate that refuses every push to a branch, refs/heads/…, and
-// lets any other ref through: the repo G-520's agents met.
+// lets any other ref through, as a repo with such a gate does.
 func gatedClone(t *testing.T) (clone, origin string) {
 	t.Helper()
 	root := t.TempDir()
@@ -42,7 +42,7 @@ func agentPush(t *testing.T, clone, refspec string) error {
 }
 
 // A save ref is where a stand-down's work goes past a pre-push gate that
-// guards the branches (G-520): the agent's push of HEAD to it goes through
+// guards the branches: the agent's push of HEAD to it goes through
 // the gate, which lets it by, and SavedAt reads it as holding HEAD; a push
 // to a branch is refused at the gate and saves nothing. SavedAt is false
 // once HEAD moves past what the ref holds, and a read it cannot take is an

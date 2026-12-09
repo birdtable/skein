@@ -129,7 +129,7 @@ func TestARemoteURLNamesItsRepo(t *testing.T) {
 
 // A git past its timeout is told to stop, not killed, so it takes its lock
 // files away: a fetch killed outright left a ref's .lock in the live
-// trial's clone (B-112). The stand-in git traps SIGTERM and says so; it
+// trial's clone. The stand-in git traps SIGTERM and says so; it
 // fails against the kill that exec.CommandContext sends by default.
 func TestAGitPastItsTimeoutIsToldToStop(t *testing.T) {
 	bin, mark := t.TempDir(), filepath.Join(t.TempDir(), "term")
@@ -203,7 +203,7 @@ func pastTheFetchLimit(t *testing.T, bin string, n int) {
 	}()
 }
 
-// B-496: a fetch that runs past its limit is tried once more before the
+// A fetch that runs past its limit is tried once more before the
 // phase is unread, and a deadline the caller set is not tried again.
 //
 // What it costs when this fails: at a load of 20 to 40 the 2 second fetch
@@ -242,8 +242,8 @@ func TestASlowFetchIsTriedAgain(t *testing.T) {
 	}
 }
 
-// B-496: the fetch limit is machine.toml's [git] fetch_timeout, 15s unset.
-// B-474: the status limit is its [git] status_timeout, and its default is
+// The fetch limit is machine.toml's [git] fetch_timeout, 15s unset.
+// The status limit is its [git] status_timeout, and its default is
 // gitread's.
 func TestTheStatusAndFetchLimitsAreSetAndDefault(t *testing.T) {
 	t.Cleanup(func() { SetFetchTimeout(0) })
@@ -388,7 +388,7 @@ func TestAFolderIsReadAsTheMainClonesWorktreeOrNot(t *testing.T) {
 	}
 }
 
-// T-75, the read half (D26, G-604): the files .worktreeinclude names are
+// T-75, the read half (D26): the files .worktreeinclude names are
 // read as Claude reads them, only those that match and are gitignored: a
 // tracked file it names is not one, and an ignored file it does not name
 // is not one. A clone with no .worktreeinclude names none.

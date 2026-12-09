@@ -15,7 +15,7 @@ import (
 
 // gitConfig sets git's config for this test alone, as the global config
 // of a home of its own: gitrun reads the account's config from its home,
-// and no GIT_CONFIG_ variable of this process (#3541).
+// and no GIT_CONFIG_ variable of this process.
 func gitConfig(t *testing.T, kv ...string) {
 	t.Helper()
 	home := t.TempDir()
@@ -33,7 +33,7 @@ func gitConfig(t *testing.T, kv ...string) {
 	}
 }
 
-// A-1 (G-603), against real git and no network: github.com
+// A-1, against real git and no network: github.com
 // is a folder of this test's through git's own insteadOf. A repo that is
 // there is reached; one that is not is no access in git's words; a remote
 // that cannot be asked is unread. Where the login is set names the
@@ -45,7 +45,7 @@ func gitConfig(t *testing.T, kv ...string) {
 // config is printed in a finding.
 func TestTheGitLoginIsReadWithoutAskingAnyoneOrPrintingWhatItHolds(t *testing.T) {
 	// git's refusal names this folder in its first line, so it is a short
-	// one of the test's own, whatever TMPDIR is (B-674)
+	// one of the test's own, whatever TMPDIR is
 	root, err := os.MkdirTemp("/tmp", "skein-git-")
 	if err != nil {
 		t.Fatal(err)

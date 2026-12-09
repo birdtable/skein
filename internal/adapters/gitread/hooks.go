@@ -47,7 +47,7 @@ var managers = []manager{
 }
 
 // MaxHook is the most read of one hook's text: a hook is a short script,
-// and one past it is refused whole, never read for its start (#3547).
+// and one past it is refused whole, never read for its start.
 const MaxHook = 1 << 20
 
 // ErrNoFolder is spec.ErrNoFolder: an agent's folder that is not there yet.
@@ -85,7 +85,7 @@ type Hooks struct {
 // a worktree shares), reads each hook's text and asks git which manager
 // configs the repo tracks. home is the person's home folder, where git reads
 // their global config, "" for none. It runs no hook and no program the
-// config names: every git here goes through gitrun (#3541).
+// config names: every git here goes through gitrun.
 func ReadHooks(ctx context.Context, home, dir string) (Hooks, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return Hooks{}, fmt.Errorf("%w: %s", ErrNoFolder, dir)
@@ -113,7 +113,7 @@ func ReadHooks(ctx context.Context, home, dir string) (Hooks, error) {
 }
 
 // hooksFolder is where git runs dir's hooks from: the last core.hooksPath of
-// gitrun.Programs' answer (#3518), the account's global config read through
+// gitrun.Programs' answer, the account's global config read through
 // home, and the command line's own left out, as skein pins it; a value
 // is answered as stored, so ~/ is the home, and a relative path is relative
 // to the work tree, as git takes it. Without one the hooks are in the common
@@ -155,7 +155,7 @@ func hooksFolder(ctx context.Context, home, dir string) (string, error) {
 func readHook(path, name string) Hook {
 	hk := Hook{Name: name, Path: path}
 	// nowait.Read: a FIFO planted at the path is refused at once as not a
-	// file, never waited on for a writer (A-03, #3507; A-35, #3547).
+	// file, never waited on for a writer.
 	var b []byte
 	abs, err := filepath.Abs(path)
 	if err == nil {

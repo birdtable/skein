@@ -19,7 +19,7 @@ func accountHook(t *testing.T, event, mark string) {
 	gitConfig(t, "hook.check-"+event+".command", prog, "hook.check-"+event+".event", event)
 }
 
-// #3541's regression on v0.2.3: an account whose global config names a
+// The regression on v0.2.3: an account whose global config names a
 // config hook had skein rename's worktree move refused by gitrun ("the
 // configuration names a hook"). A move needs nothing of the account's
 // config, so it reads none, and runs no hook of it.

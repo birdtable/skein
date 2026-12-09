@@ -109,7 +109,7 @@ func TestAFetchTakesTheOperatorsGlobalSshCommand(t *testing.T) {
 	}
 }
 
-// A-02 (#3518): the keys refused are gitrun.Programs' table, not a list of
+// The keys refused are gitrun.Programs' table, not a list of
 // skein's: a url.<base>.insteadOf or pushInsteadOf in the clone's own config
 // sends the fetch somewhere else, and is refused naming it, as is a local
 // http proxy. What every clone sets is not: its remotes' url, and the
