@@ -77,7 +77,7 @@ func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, bel
 }
 
 // DiskQueue is the queue a run holds a place in while it waits on the disk
-// floor, so the watch can tell its agent's lead (#3475). DiskPlaces is how
+// floor, so the watch can tell its agent's lead. DiskPlaces is how
 // many it holds.
 const (
 	DiskQueue  = "disk-wait"

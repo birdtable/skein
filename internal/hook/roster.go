@@ -2,7 +2,7 @@ package hook
 
 // A roster that does not load never reaches the default branch of its repo,
 // and while the live one does not load, a push that carries one that does is
-// the one the gate lets through (#3480).
+// the one the gate lets through.
 
 import (
 	"context"

@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #3594, #3595: the plan read hub down, and by the time its start launches
+// The plan read hub down, and by the time its start launches
 // hub runs again, by a resume or a wake skein made, or by a hand-run
 // `claude --resume` in another launcher. The start asks who runs hub at the
 // launch, and launches nothing while a process holds its session or its

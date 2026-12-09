@@ -4,8 +4,7 @@ package plan
 // room by parking, not by standing down, since a park costs seconds and a
 // stand-down a push through the repo's gates. While a start waits on the
 // cap, the machine, memory, its team's share or its kind's max, one agent
-// idle at its prompt in the wait's scope is parked for it, and no more (#3880,
-// narrowing B-520's sweep, which parked every one idle past its park_after,
+// idle at its prompt in the wait's scope is parked for it, and no more (this narrows a sweep that parked every one idle past its park_after,
 // twelve for one start): the longest idle past its park_after, else the
 // longest idle once it has been idle ParkFloor. The scope is the
 // project for the cap, the machine and memory, the waiter's team for a share,

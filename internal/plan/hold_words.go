@@ -1,6 +1,6 @@
 package plan
 
-// What a hold is said as, by status, park and stop (#3601): a person's stop
+// What a hold is said as, by status, park and stop: a person's stop
 // outranks every note, so each says that nothing wakes the agent it holds
 // and that its notes wait for a start.
 

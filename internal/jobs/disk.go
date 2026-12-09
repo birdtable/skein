@@ -1,6 +1,6 @@
 package jobs
 
-// skein job's wait on the disk floor (#3475): a heavy run starts only while
+// skein job's wait on the disk floor: a heavy run starts only while
 // the volume skein's state folder is on has machine.toml's [disk] available
 // free, as a start does.
 
@@ -94,8 +94,7 @@ func awaitDisk(ctx context.Context, below func() string, wait func(string)) erro
 
 // DiskWaitBegan is when the latest run still waiting on the disk floor
 // began to wait, any project's, from its place in DiskQueue: zero where
-// none waits. The Engine's prune runs for a wait that began after its last
-// (#4697).
+// none waits. The Engine's prune runs for a wait that began after its last prune.
 func DiskWaitBegan(d paths.Dirs) (time.Time, error) {
 	dir, err := Dir(d, DiskQueue)
 	if err != nil {

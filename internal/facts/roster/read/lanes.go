@@ -1,8 +1,7 @@
 package read
 
 // [lanes] declares the pairs and groups of agents that may message each
-// other across teams, besides the chain of a lead and its reports (#1903,
-// G-522): `[lanes] review = ["builder-2", "reviewer"]`. Each lane names two
+// other across teams, besides the chain of a lead and its reports: `[lanes] review = ["builder-2", "reviewer"]`. Each lane names two
 // or more of the roster's agents. Nothing sends by it.
 
 import (

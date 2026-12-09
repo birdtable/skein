@@ -1,7 +1,7 @@
 package read
 
 // The key-line reader: where a TOML file's keys are, from one walk of
-// go-toml's parser, since the decoder keeps no positions (#1010). It is
+// go-toml's parser, since the decoder keeps no positions. It is
 // formation's walk, which formation keeps as its own until it stops reading
 // TOML: domain may not import facts, nor facts domain.
 

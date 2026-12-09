@@ -10,9 +10,8 @@ import (
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 )
 
-// #125, #146: a start waiting on the cap parks the agent idle longest at its
-// prompt at once, once it has been idle ParkFloor, and only that one (#3880:
-// one park for one waiter, though more are past their park_after); never a
+// A start waiting on the cap parks the agent idle longest at its
+// prompt at once, once it has been idle ParkFloor, and only that one (one park for one waiter, though more are past their park_after); never a
 // top agent or a lead with an agent running
 // under it. A park in flight, its process not yet exited, is room already
 // made for one waiter, so the rounds before it lands park nobody else.

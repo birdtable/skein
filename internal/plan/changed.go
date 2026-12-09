@@ -11,7 +11,7 @@ import (
 )
 
 // A KeyChange is one key of a running agent's config that differs from the
-// config its start recorded (G-536, #1766): the roster changed under a
+// config its start recorded: the roster changed under a
 // session that keeps what it started with until it starts again. Applies
 // is what it takes, config's word.
 type KeyChange struct {

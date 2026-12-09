@@ -145,14 +145,14 @@ func Move(from, to string) error {
 	if _, err := os.Stat(to); err == nil {
 		return fmt.Errorf("%s is there already", to)
 	}
-	if err := os.Rename(from, to); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept, #3472)
+	if err := os.Rename(from, to); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept)
 		return fmt.Errorf("move %s: %w", from, err)
 	}
 	return nil
 }
 
 // pruned is the file in skein's state folder that holds when the Engine's
-// prune last ran (#4697).
+// prune last ran.
 const pruned = "pruned"
 
 // LastPruned is when the Engine's prune last ran, from state's file: zero

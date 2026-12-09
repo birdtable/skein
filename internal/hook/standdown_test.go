@@ -240,7 +240,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 }
 
 // A Stop reads the stand-down request under the folders its run read at its
-// start, never under the environment's (#3455): one asked there blocks the
+// start, never under the environment's: one asked there blocks the
 // Stop, and one asked only under the environment's is not this run's.
 //
 // What it costs when this fails: a stop asks under one state folder and the

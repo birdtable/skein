@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// #3599: a heavy run gets a TMPDIR of its own under the agent's scratch, and
+// A heavy run gets a TMPDIR of its own under the agent's scratch, and
 // once the run ends, killed mid-test among them, that folder is gone with
 // the go-build and testkit folders the run left in it, a read-only one
 // too; the TMPDIR skein job was given is untouched and set back.

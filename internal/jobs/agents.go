@@ -10,7 +10,7 @@ import (
 // name as machine.toml declares them (machine.Config.JobSlots), each of
 // project's agents holds or waits for, in d's state folder, as skein job lists them, and a line
 // for each job whose slots could not be read: an agent with a heavy run in hand is not idle for its lead, whatever
-// its prompt shows (#3354). The second result is the agents with a run waiting
+// its prompt shows. The second result is the agents with a run waiting
 // on the disk floor (DiskQueue).
 func AgentsHolding(d paths.Dirs, project string, slots map[string]int) (map[string]int, map[string]bool, []string) {
 	n, unread := map[string]int{}, []string(nil)
