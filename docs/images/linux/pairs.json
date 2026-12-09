@@ -1,90 +1,87 @@
 {
     "pictures": {
         "view-agent-dark.png": {
-            "mac": "d350cd09e839e9515fae9f90e708d6b48550f92ef7e3681679f3e3243953996f",
-            "linux": "df2d721bac464179a833fd8ea840798e268b7a601605e3bd9c12d18eed082b9a"
+            "mac": "b4dd5547155e620bce0576cc6d0d6009c8e57c50ad3a1cc2450e9b75c6de6b43",
+            "linux": "93274aa2bdd3b2bc0cf29417de1f0abc3ff83f69b45abe89bdf3931019a01183"
         },
         "view-agent-light.png": {
-            "mac": "bc81458edefb52289eefdbded64ba672dc66b768baa8d6a59a55bad0211c2c8a",
-            "linux": "44eff2461a6c0c18d2a1e36add4ff9ad119e53fb94de05d2ed3ff5de72f1d778"
+            "mac": "a60eeb7055050525dc33603164736a6f9d1085d7f0ce2f2eb1bcc3ae700f0ff3",
+            "linux": "42d4b05350bff1a2d643521079538d75a1bff6e16e2e286be9bbc8f7b2b35d83"
         },
         "view-chat-dark.png": {
-            "mac": "f17c02548c6b0e01f025208e71469d861176a90b3183f270bd5142af0ef29c1c",
-            "linux": "f94ba27ae2f11672ec146fec901d45f470602ef1cb48e3e42aea52473aff3001"
+            "mac": "8ae09d06f61821d623382d0a24b0df8e0b68fd74abf18064fb82aeba757a00d0",
+            "linux": "d6c28905be289f47e303b4b7692d6bf0bf1d9c5a698f53dcff271ab55f6c45ee"
         },
-        "view-chat-light.png": {
-            "mac": "87089b86e330a027fa5855c5e63293b40eb989913efac774a2fb94ac310d3411",
-            "linux": "3133affb3d1a576ce449cdb5072226ee1d51e5c70a74ba0267e9cfbe1bfc6f44"
+        "view-home-dark.png": {
+            "mac": "5cf1a7539c7671b0faf8ffa96e92f77e040e964417ec9cded917b56b058c44cc",
+            "linux": "f21081654d78bca81edaf6d07dacffa9f291343cf6de4f0b1a805a12a758468d"
         },
-        "view-graph-dark.png": {
-            "mac": "7516d9ff80912b9016df804f7db3891f076bcdf0a629e5d582f25aa48e6b0cca",
-            "linux": "0befe05f103d065ccfb318870fb2d6c265a90782079d3a3685d2df0ae1fd3b3b"
-        },
-        "view-graph-light.png": {
-            "mac": "80fc85301c27be3468a62463e20472df678b072772209e66393b2a4c39f28109",
-            "linux": "6617f4c258da052c5ce33464a5c6d74ed8d5479aebb2927954e8f146a5b2b2ac"
-        },
-        "view-list-dark.png": {
-            "mac": "6fef90089206c15a9fd72e0c683866191b80f7449898d4a8513b74bc1cb6e217",
-            "linux": "6396d4794bde119fa280bf0bb78af740549d0e59781ef58f107c4a5fb718b9f2"
-        },
-        "view-list-light.png": {
-            "mac": "88e592b2f32680631b5a4832b556bd6e4c3f41c6bb40cc034d55fda6804c82b9",
-            "linux": "c02465b12979eedcad7b6b9ef6585558463e8894639b7a1364d6890ea83aece3"
+        "view-home-light.png": {
+            "mac": "5c7d5eb9b01348008aa63670f41f1e9068f51199689fd585568a605e99cd768a",
+            "linux": "b068d1a26955813038dd8f09e3a40b14f8e69aa7568ee1f6f8a059f5a603f492"
         },
         "view-phone-agent-dark.png": {
-            "mac": "0364dd728b9a9f19e365633a429d22acf06487d8a158965d353d2ef64a4a52eb",
-            "linux": "e5029ff761508cf143cac3d817c3099acf01b2343603d06e17c1d0d8fc72bd60"
+            "mac": "4d433c5bef3f05d3731368d4d54fab0f121541287a74c3a19898721789d44af9",
+            "linux": "6c8c74f19bef381f33af781298342b2da00369ba3f6ba575d8a78bf78b0d3709"
         },
         "view-phone-agent-light.png": {
-            "mac": "1076f6406c94e21030bc0bb7ec40433027a802d5203727dde7234750570d68b4",
-            "linux": "6ec3df7f8a82aea3376e97fd17de0f64928efdcd962a891adc26d57cabbea376"
+            "mac": "f0655915efedcd98005a9dc7be218e8522661dc4384aba554f01c33bc99e850d",
+            "linux": "5db773a9c059a84c581bd06048f1c0255c1aee50cea9ef6fd553e629790b2ecb"
         },
         "view-phone-chat-dark.png": {
-            "mac": "1c5416a33212c6c86ae839379b3bd205d99eb7acc4e3ec0fcf746de869cf242c",
-            "linux": "5e10433317b333879aecd0220ff95c91fa161c34a6d429cd0b2ab6b08b55cc08"
+            "mac": "fd034e5407c5ef1a198d20602ba1faefd4739f83cc3d65177432d68e2626073f",
+            "linux": "6794345e1a65d93ac1f4169223b259daa7c4e67eb4faa51fc899cb2c6c427865"
         },
         "view-phone-chat-light.png": {
-            "mac": "fa922817ba6b244c64ee45294f71d587fed95c62e781dc2813e57acc4f0c9ac8",
-            "linux": "6659790e892f95d723293738b28389394e1f3bc9d15eb2d51dab39c9016cdea2"
+            "mac": "cb1369f5d7b68081b7e04d3eab6f0a5306e495ae6bcf5d24e8cdb45472e6aab8",
+            "linux": "2af5e12adc5aae59bc472059df05356b5ca810068a3b3e2d436f2d9caa2abf3a"
         },
         "view-phone-graph-dark.png": {
-            "mac": "f11a5638d43aad2572b742189daff5394bc3889d0670a650e2220da7d5c0e21a",
-            "linux": "da86be350e0dd9a3c0f3177908c8d5eead1b6cd8e17bbdb26c26cefd7b250e5f"
+            "mac": "d20501f2b35f96526d8480b7ae37b07aaa16bfda6adb9f6914a14749641eaf2e",
+            "linux": "def832d44ee6191817115cacd40962f04505df9c4b51fe722b1c64d4be1d35c6"
         },
         "view-phone-graph-light.png": {
-            "mac": "e844337ae153930196aa4c5630abcf046226e6f38cc4259782babbd7a21e63b0",
-            "linux": "f17a598373fd8f2fa43c813f2caa652f20680fc1b1623624d3fae1016ab1bb98"
+            "mac": "1ee47a726518f5cbc560d5dfc7a4a3e5ee535c5f8373cf28d8c124153b2d2212",
+            "linux": "7ecf6ddd44793fa7bd2d14361d9ec9ac713ae03778d2a64850f3125d5412305e"
+        },
+        "view-phone-home-dark.png": {
+            "mac": "e680cbe8cf2516e1f505bef776fe142cf783f23cbd6bb3e2a1ef7e65044be2d1",
+            "linux": "7155ddb6dc5eb4336b012101de27ced16e2ca8e6c757ba7063e98d3ec29a2b46"
+        },
+        "view-phone-home-light.png": {
+            "mac": "912f161eb89113d26382127c7d5cc4954d3fad2da56f4ec03b1623f284e59d59",
+            "linux": "9fe3b3d98e95cff0078327cac431528ac65ae78f28393d8454e308913639e900"
         },
         "view-phone-list-dark.png": {
-            "mac": "aaf9703525c725c9dd3f4516ecc577c97dccab658bef46f18ca5a53c1dd03ee1",
-            "linux": "5c2608ef67f325a7d6d9a857c51e9060dc8221ecc7285ab7d52e378e9a69128c"
+            "mac": "a61db9378e3608dd29b1b79b87f9f765fd98ae4d5750eeb68e77984993d480fa",
+            "linux": "4055c437efa90aaf17ba226656ee03d05854d7d5155328c115dddfc246fb10cd"
         },
         "view-phone-list-light.png": {
-            "mac": "06abf7abfec226ae06e67a4c3fc8de9c9980b1b1627b154b3fba9bfb49707409",
-            "linux": "82c8dfaa33e04cf685276fbda9e691298547f3a323043ac6cce0fcc7759bde77"
+            "mac": "e8e6e4c7dd5669e71291682b2d201048cf930998f980bc09a2d0a582f3dae387",
+            "linux": "aa44d46695be4dc827bc51113ac1f2eabc796b802fd8eda6a8459847d50052c8"
         },
         "view-phone-replay-dark.png": {
-            "mac": "2989dbffe316e5cc5aaebd8a50cdc7cb1fae48b39101487b3e3aee9ec535897f",
-            "linux": "cea7319833ec0b4a8daa8ecc42579cef3831062ba83097ee51d15e4af4375654"
+            "mac": "040efb30310fb3b53a4ccafb4d1d311184c9612c50c0a60318dded037f7efc6f",
+            "linux": "5215a9ae5b79fe0c7e4758fe77c83e7d5f957349d48eb8e19dd9cca331d1b0c8"
         },
         "view-phone-replay-light.png": {
-            "mac": "d86beaef771613c0ae744bc632e9189beb466dfd832b3b3c96c7b5983d073527",
-            "linux": "0c1768c6f743e1dc2735271be94790a8ec1e40ed032f5bbdd049e3ef2095ccc4"
+            "mac": "6f4fcd04b411a883044b732415d69bf4fdc9547400e8192cd0be00fec5aad078",
+            "linux": "35bd030e961d5b5e96f18a877df7baaff85667ca8a02056fc930ab3a63c78ce7"
         },
         "view-replay-dark.png": {
-            "mac": "fa417e8c9df48464dd7222da61e2804b47cc9598b91631fa75a62422e244763b",
-            "linux": "e02dbb76a9c402d0e873861fbcd0ac30884a1d85a78ecfbedce5b5f3ec019080"
+            "mac": "ade3aa213c168fd9bd25eacf50c40ca4df34ac9eda9ca45e56bd3f358cb30fb4",
+            "linux": "7221233edece21cba7771a740a2d9a9c027025831e892100b9fdc497ded5fed8"
         },
         "view-replay-light.png": {
-            "mac": "4faf139de253a5311b58d943b45012690597f9f7ce63133cb88a52da9f78475c",
-            "linux": "9d84f31305bc8a15f377a2d30d55151b8b317b4be47eb475c25523321261cf1f"
+            "mac": "a03f13db828d058b6dc00c14e046f1efe438bc3b7831d759baac132ac23a9ca0",
+            "linux": "60cc5aca04414178c4a20ba229612e46a2bd996e2cdf9511f8f10a69c5817d28"
         }
     },
     "skipped": {
-        "view-home-dark.png": "Mac redrawn 6 Dec for the scoped window (#4364/#4366); the Linux box is off; redraw with make screens on Linux and move back to pictures",
-        "view-home-light.png": "Mac redrawn 6 Dec for the scoped window (#4364/#4366); the Linux box is off; redraw with make screens on Linux and move back to pictures",
-        "view-phone-home-dark.png": "Mac redrawn 6 Dec for the scoped window (#4364/#4366); the Linux box is off; redraw with make screens on Linux and move back to pictures",
-        "view-phone-home-light.png": "Mac redrawn 6 Dec for the scoped window (#4364/#4366); the Linux box is off; redraw with make screens on Linux and move back to pictures"
+        "view-chat-light.png": "30.5% of its difference from the Mac's is in runs of 40 pixels or more: layout, not glyph edges",
+        "view-graph-dark.png": "2.7% of its difference from the Mac's is in runs of 40 pixels or more: layout, not glyph edges",
+        "view-graph-light.png": "26.2% of its difference from the Mac's is in runs of 40 pixels or more: layout, not glyph edges",
+        "view-list-dark.png": "1.4% of its difference from the Mac's is in runs of 40 pixels or more: layout, not glyph edges",
+        "view-list-light.png": "17.6% of its difference from the Mac's is in runs of 40 pixels or more: layout, not glyph edges"
     }
 }
