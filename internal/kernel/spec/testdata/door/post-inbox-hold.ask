@@ -13,3 +13,5 @@ seen string omitempty
 hold string omitempty
 handed time.Time omitzero
 seq int64 omitempty
+decides string omitempty
+opinion string omitempty

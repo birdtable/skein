@@ -1,0 +1,19 @@
+spec.EngineJobRuns
+contract int
+runs []spec.JobRun
+runs[].machine string
+runs[].job string
+runs[].slot int
+runs[].started_at time.Time
+runs[].queued_at time.Time
+runs[].ended_at *time.Time omitempty
+runs[].exit *int omitempty
+runs[].project string omitempty
+runs[].agent string omitempty
+runs[].kind string omitempty
+runs[].priority int
+runs[].command string
+runs[].load_start *float64 omitempty
+runs[].load_end *float64 omitempty
+runs[].pressure_start string omitempty
+runs[].pressure_end string omitempty
