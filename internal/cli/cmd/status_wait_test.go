@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // status reads a wait from Claude's list as the list holds it while a
@@ -23,11 +24,11 @@ import (
 // as the list keeps a wait nobody answers (4 Nov: 48 minutes), while the
 // agent works.
 func TestStatusReadsAListsWaitOlderThanTheLastToolEventAsWorking(t *testing.T) {
-	def, data := t.TempDir(), t.TempDir()
+	def, data := isolate.TempDir(t), isolate.TempDir(t)
 	t.Setenv("CLAUDE_CONFIG_DIR", def)
 	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
 	agents := filepath.Join(data, "skein", "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {

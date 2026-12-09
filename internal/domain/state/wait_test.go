@@ -21,6 +21,7 @@ import (
 // person is needed while the agent works, and the watch tells them again and
 // again (seen 4 Nov: 48 minutes, 102 notices).
 func TestAWaitOlderThanTheSessionsLastToolEventIsNotWaiting(t *testing.T) {
+	t.Parallel()
 	set := time.Date(2026, 11, 4, 3, 20, 31, 0, time.UTC)
 	waiting := func(bg bool) *spec.SessionRead {
 		r := rec(spec.StatusWaiting)
