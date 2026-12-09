@@ -21,7 +21,7 @@ func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 			t.Errorf("%q %q was given a scratch folder", c[0], c[1])
 		}
 	}
-	if p, err := d.Agent("acme", "hub"); err != nil || p != "/home/you/.local/state/skein/acme/agents/hub" {
+	if p, err := d.Agent("acme", "hub"); err != nil || p != d.State+"/acme/agents/hub" {
 		t.Errorf("%s %v", p, err)
 	}
 	if p, err := d.Scratch("acme", "hub"); err != nil || p != "/home/you/.local/state/skein/acme/agents/hub/scratch" {
