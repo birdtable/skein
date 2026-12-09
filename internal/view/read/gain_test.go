@@ -29,7 +29,6 @@ func TestAViewOverAFedRecordParsesOnlyWhatWasAppended(t *testing.T) { //nolint:p
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedFormat = rd.CheckpointVersion()
 	fr := spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()}
 	rows := &factfake.FactRows{}
 	var paths []string
@@ -42,7 +41,7 @@ func TestAViewOverAFedRecordParsesOnlyWhatWasAppended(t *testing.T) { //nolint:p
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := &seeder{}
+	st := &seeder{format: rd.CheckpointVersion()}
 	cache := rd.NewCache(st)
 	for _, p := range paths {
 		if _, err := cache.Read(p); err != nil {
@@ -76,17 +75,17 @@ func TestAViewOverAFedRecordParsesOnlyWhatWasAppended(t *testing.T) { //nolint:p
 }
 
 // seeder is a TranscriptStore that holds nothing and keeps each note.
-type seeder struct{ notes []spec.FactNote }
+type seeder struct {
+	notes  []spec.FactNote
+	format int
+}
 
 func (*seeder) Resume(_ context.Context, _ fact.FileID) (fact.Held, bool, error) {
 	return fact.Held{}, false, nil
 }
 
 func (s *seeder) Note(id fact.FileID, path string, from, to int64, state []byte, f fact.Facts) {
-	s.notes = append(s.notes, spec.FactNote{ID: id, Path: path, From: from, To: to, State: state, Format: seedFormat, Facts: f})
+	s.notes = append(s.notes, spec.FactNote{ID: id, Path: path, From: from, To: to, State: state, Format: s.format, Facts: f})
 }
 
 func (*seeder) Refused(fact.FileID) bool { return false }
-
-// seedFormat is the checkpoint format the seeder files its notes under.
-var seedFormat int

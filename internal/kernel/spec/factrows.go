@@ -54,7 +54,7 @@ type FactRound struct {
 // it: FactsHeld is where the record stopped reading a file, the parser's
 // state there and what its rows hold before it, as read says, false when it
 // holds no state to go on from. It writes nothing.
-type FactHolder interface { //nolint:iface // a port: engine/store fills it and the view calls it, outside spec
+type FactHolder interface {
 	FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read FactRead) (transcriptfact.Held, bool, error)
 }
 
