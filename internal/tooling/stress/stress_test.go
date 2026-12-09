@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // hunt runs the stress tool with this test binary as go, on pkg, count times.
@@ -28,7 +30,7 @@ func hunt(t *testing.T, pkg string, count string, more ...string) (string, int) 
 // What it costs when this fails: a fix is shown by a line that miscounts, and a flake is called
 // fixed on 3 of 10.
 func TestAHuntOfPassingRunsSaysSoAndExitsZero(t *testing.T) {
-	t.Setenv("STRESS_FAKE_DIR", t.TempDir())
+	t.Setenv("STRESS_FAKE_DIR", isolate.TempDir(t))
 	out, code := hunt(t, "./pass", "4")
 	if code != 0 || !strings.HasPrefix(out, "stress TestX ./pass: pass 4, fail 0 of 4, load ") {
 		t.Errorf("exit %d\n%s", code, out)
@@ -40,12 +42,12 @@ func TestAHuntOfPassingRunsSaysSoAndExitsZero(t *testing.T) {
 //
 // What it costs when this fails: a fix is shown by "no failure yet" instead of 10 of 10.
 func TestAHuntCountsEveryFailureAndPrintsEachMessageOnce(t *testing.T) {
-	t.Setenv("STRESS_FAKE_DIR", t.TempDir())
+	t.Setenv("STRESS_FAKE_DIR", isolate.TempDir(t))
 	out, code := hunt(t, "./two", "6")
 	if code != 1 || !strings.Contains(out, "pass 0, fail 6 of 6, load ") || !strings.Contains(out, "  4× first\n") || !strings.Contains(out, "  2× second\n") {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	t.Setenv("STRESS_FAKE_DIR", t.TempDir())
+	t.Setenv("STRESS_FAKE_DIR", isolate.TempDir(t))
 	out, code = hunt(t, "./flaky", "6")
 	if code != 1 || !strings.Contains(out, "pass 3, fail 3 of 6, load ") || !strings.Contains(out, "  3× the queue is empty\n") {
 		t.Errorf("a flaky test: exit %d\n%s", code, out)
@@ -57,7 +59,7 @@ func TestAHuntCountsEveryFailureAndPrintsEachMessageOnce(t *testing.T) {
 //
 // What it costs when this fails: a typo in the test's name proves a flake fixed.
 func TestARunThatCannotBeReadIsNeverAPass(t *testing.T) {
-	t.Setenv("STRESS_FAKE_DIR", t.TempDir())
+	t.Setenv("STRESS_FAKE_DIR", isolate.TempDir(t))
 	for _, c := range []struct{ pkg, why string }{
 		{"./notest", "no such test in the package"},
 		{"./nobuild", "the package did not build"},
@@ -79,7 +81,7 @@ func TestARunThatCannotBeReadIsNeverAPass(t *testing.T) {
 //
 // What it costs when this fails: a hunt cut short reads as a clean 3 of 3.
 func TestARunOutOfTimeLeavesTheRestUnread(t *testing.T) {
-	t.Setenv("STRESS_FAKE_DIR", t.TempDir())
+	t.Setenv("STRESS_FAKE_DIR", isolate.TempDir(t))
 	out, code := hunt(t, "./hang", "5", "-timeout", "300ms")
 	if code != 4 || !strings.Contains(out, "pass 0, fail 0 of 5") || !strings.Contains(out, ", unread 5") {
 		t.Errorf("exit %d\n%s", code, out)
