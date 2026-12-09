@@ -495,13 +495,12 @@ the tree: every reports_to is an agent or the operator, there are no loops, and
 a team has a lead only when it runs two or more agents. Every problem is
 listed, with its line, and exits 78. A crowded file, more than 40 lines of
 keys, is a warning that names where each value belongs. In skein.toml only
-[defaults] and the [[agent]] and [[kind]] blocks count: the roster, its teams,
-phases, gate and runs live nowhere else. --suggest prints a single-file roster
-split into kinds/ and agents/, every agent's config unchanged, and writes
-nothing.
+[defaults] counts: the roster, its teams, phases, gate and runs live nowhere
+else. An agent's settings go in agents/<name>.toml and a kind's in
+kinds/<kind>.toml; an [[agent]] block holding one, or a [[kind]] block, is
+refused, naming the file.
 
   skein {check}
-  skein {check} --suggest
   skein {check} --file ../fleet/skein.toml`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
@@ -509,7 +508,6 @@ nothing.
 			return withDirs(func(d paths.Dirs) int { return cmd.CheckWith(c.Context(), d, o) })
 		},
 	}
-	c.Flags().BoolVar(&o.Suggest, "suggest", false, "Print the roster split into kinds/ and agents/, and write nothing")
 	return c
 }
 
@@ -586,7 +584,7 @@ func runCmd() *cobra.Command {
 	c := withApply(&cobra.Command{
 		Use:   names.Run + " <kind> [task]",
 		Short: "Start a throwaway agent of a declared kind, reporting to whoever ran it",
-		Long: names.Expand(`Starts an instance of a [[kind]], named <kind>-<4 hex>, told its task, to report
+		Long: names.Expand(`Starts an instance of a kind in kinds/<kind>.toml, named <kind>-<4 hex>, told its task, to report
 to its parent and then to stand down. It counts against the cap, its kind's
 max and the parent's team. Refused at once when there is no room, or with
 --wait queued until there is, and expired with exit 75 when the wait runs out.

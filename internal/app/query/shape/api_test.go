@@ -370,3 +370,26 @@ func TestEveryShapeCarriesTheSchema(t *testing.T) {
 		t.Errorf("an event without its schema: %q %v", b.String(), err)
 	}
 }
+
+// The roster's agents carry the model, effort and context their own
+// agents/<name>.toml sets.
+//
+// What it costs when this fails: the view's roster shows no model, effort
+// or context for an agent that sets them.
+func TestTheRosterCarriesEachAgentsOwnFile(t *testing.T) {
+	t.Parallel()
+	f, err := formation.Load(paths.Dirs{}, filepath.Join("..", "..", "..", "formation", "testdata", "acme.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range Roster(f).Agents {
+		if a.Name != "hub" {
+			continue
+		}
+		if a.Model != "opus" || a.Effort != "high" || a.Context == nil || a.Context.Limit != 400_000 {
+			t.Errorf("hub is %q, %q, %+v, not agents/hub.toml's", a.Model, a.Effort, a.Context)
+		}
+		return
+	}
+	t.Fatal("the roster has no hub")
+}

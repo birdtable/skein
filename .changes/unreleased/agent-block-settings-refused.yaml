@@ -1,0 +1,3 @@
+kind: Changed
+body: 'skein.toml refuses a setting in an [[agent]] block and a [[kind]] block, naming the file it goes in: agents/<name>.toml or kinds/<kind>.toml. `skein check --suggest`, which split the old single-file form, is gone.'
+time: 2026-12-09T00:00:00.000000Z

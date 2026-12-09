@@ -209,14 +209,15 @@ func (f *Formation) checkGateAndRuns() []error {
 	return errs
 }
 
-// hasRole is whether some agent has role, or a kind is called it.
+// hasRole is whether some agent has role, or a kind, a block or a file in
+// kinds/, is called it.
 func (f *Formation) hasRole(role string) bool {
 	for _, a := range f.Agents {
 		if a.Role == role {
 			return true
 		}
 	}
-	for _, k := range f.Kinds {
+	for _, k := range slices.Concat(f.Kinds, f.filed) {
 		if k.Name == role {
 			return true
 		}
