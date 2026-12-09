@@ -229,7 +229,7 @@ func TestTheWatchdogHoldsEachRoundAndItsTelling(t *testing.T) {
 		var seen []string
 		say := func(s string) { mu.Lock(); seen = append(seen, s); mu.Unlock() }
 		w := &Watcher{Floor: time.Minute,
-			Watchdog: func(string) func() { say("armed"); return func() { say("done") } },
+			Watchdog: func(why string) func() { say("armed: " + why); return func() { say("done") } },
 			Round:    func(context.Context, string) (Plan, error) { say("round"); return Plan{}, nil },
 			Rounds:   func(string, Plan, error) { say("told") }}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -243,7 +243,7 @@ func TestTheWatchdogHoldsEachRoundAndItsTelling(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		want := []string{"armed", "round", "told", "done", "armed", "round", "told", "done"}
+		want := []string{"armed: the watch started", "round", "told", "done", "armed: the floor timer", "round", "told", "done"}
 		if strings.Join(seen, "|") != strings.Join(want, "|") {
 			t.Errorf("seen %q, want %q", seen, want)
 		}
