@@ -1,0 +1,10 @@
+spec.EngineHeld
+contract int
+starts []spec.EngineHoldStart
+starts[].contract int
+starts[].project string
+starts[].machine string
+starts[].agent string
+starts[].waits_for string
+starts[].reason string
+starts[].since time.Time

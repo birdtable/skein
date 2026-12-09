@@ -19,7 +19,7 @@ func (c Client) HoldRoom(ctx context.Context, h spec.RoomHolding) error {
 
 // ReleaseRoom is spec.MachineRoom's.
 func (c Client) ReleaseRoom(ctx context.Context, machine, resource, holder string) error {
-	return c.write(ctx, spec.EngineReleaseRoomPath, spec.EngineReleaseRoom{Contract: spec.ContractVersion,
+	return c.write(ctx, spec.EngineReleaseRoomPath, spec.EngineReleaseRoom{Contract: spec.DoorVersion,
 		Machine: machine, Resource: resource, Holder: holder})
 }
 
@@ -27,7 +27,7 @@ func (c Client) ReleaseRoom(ctx context.Context, machine, resource, holder strin
 // first, as the engine has committed them.
 func (c Client) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHolding, error) {
 	var got spec.EngineRoom
-	err := c.ask(ctx, spec.EngineRoomHeldPath, spec.EngineRoomAsk{Contract: spec.ContractVersion, Machine: machine}, &got)
+	err := c.ask(ctx, spec.EngineRoomHeldPath, spec.EngineRoomAsk{Contract: spec.DoorVersion, Machine: machine}, &got)
 	if err == nil {
 		err = contract(got.Contract)
 	}

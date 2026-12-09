@@ -117,7 +117,7 @@ func TestEveryValueNamesItsSourceAndUnreadIsNull(t *testing.T) {
 	for _, u := range s.Unread {
 		saw = append(saw, u.What)
 	}
-	for _, w := range []string{"the spool", "shop-lead's worktree", "shop-lead's footprint (pid 4250)"} {
+	for _, w := range []string{"the hook events", "shop-lead's worktree", "shop-lead's footprint (pid 4250)"} {
 		if !strings.Contains(strings.Join(saw, "|"), w) {
 			t.Errorf("unread lacks %q: %v", w, saw)
 		}
@@ -282,12 +282,12 @@ func TestABindingNamesItsAgent(t *testing.T) {
 
 // History reaches as far back as the oldest transcript, and before it a
 // bucket has no source: a gap, said, never quiet. Its range names the
-// oldest transcript, and the spool only where one exists, from the oldest
-// day it holds, a gzipped day among them; history does not read the
-// spool's events by bucket.
+// oldest transcript and no spool, whatever day files an old spool left;
+// history does not read the hook events by bucket, and says so.
 //
 // What it costs when this fails: a day before any transcript reads as a
-// quiet day, or the page offers a spool range there is no spool for.
+// quiet day, or the page offers a spool range from files skein no longer
+// writes.
 func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 	r := read.New(readtest.Config(t))
 	h, err := r.History(bg, "acme", read.Window{From: time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)}, "day")
@@ -312,14 +312,25 @@ func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 	cfg.Dirs.State = t.TempDir()
 	events := filepath.Join(cfg.Dirs.State, "acme", "events")
 	_ = os.MkdirAll(events, 0o700)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-20.jsonl.gz"), nil, 0o600)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-21.jsonl"), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(events, "2026-10-20.jsonl"), nil, 0o600)
+	cfg.LastHooks = func(string) observe.HookRows {
+		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) { return nil, nil }
+	}
 	h, err = read.New(cfg).History(bg, "acme", read.Window{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Range.Spool == nil || !h.Range.Spool.Equal(time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)) || h.Bucket != "hour" {
-		t.Errorf("with a spool: %+v, bucket %q", h.Range, h.Bucket)
+	if h.Range.Spool != nil || h.Bucket != "hour" {
+		t.Errorf("a day file of the old spool was read: %+v, bucket %q", h.Range, h.Bucket)
+	}
+	var why []string
+	for _, u := range h.Unread {
+		if u.What == "history from the hook events" {
+			why = append(why, u.Why)
+		}
+	}
+	if len(why) != 1 || !strings.Contains(why[0], "by bucket") {
+		t.Errorf("the hook events wired: history says %q of them; want that it does not read them by bucket", why)
 	}
 }
 

@@ -406,7 +406,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            temp folder for skein), to this account alone, records the
                            socket's path in the state folder's engine/socket, where every
                            client reads it, answers "are you up" with the
-                           contract version, owns and lets go the fleets it is told to, each
+                           door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in its
                            fleets.json so a restart owns them again, and says which,

@@ -3,6 +3,8 @@ package service
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Each login unit starts skein-engine again after it ends with 4, as it
@@ -17,12 +19,16 @@ import (
 // new program and nothing starts it again, so no fleet's rounds run.
 func TestEachUnitStartsTheEngineAgainAfterItsUpgradeEnd(t *testing.T) {
 	t.Parallel()
-	plist := string(Host{}.Unit(unitFor()))
-	keep := "\t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n"
-	if !strings.Contains(plist, keep) || !strings.Contains(plist, "<key>ThrottleInterval</key>\n\t<integer>60</integer>") {
-		t.Errorf("the plist does not keep the Engine alive on exit 4, a minute apart:\n%s", plist)
+	if manager() == spec.ManagerLaunchd {
+		plist := string(Host{}.Unit(unitFor()))
+		keep := "<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>\n"
+		if !strings.Contains(plist, keep) || !strings.Contains(plist, "<key>ThrottleInterval</key><integer>60</integer>") {
+			t.Errorf("the plist does not keep the Engine alive on exit 4, a minute apart:\n%s", plist)
+		}
+		return
 	}
-	unit := string(Host{GOOS: "linux"}.Unit(unitFor()))
+	drives(t, spec.ManagerSystemd)
+	unit := string(Host{Kind: spec.ManagerSystemd}.Unit(unitFor()))
 	if !strings.Contains(unit, "\nRestart=on-failure\nRestartSec=60\n") {
 		t.Errorf("the systemd unit does not restart the Engine on exit 4, a minute apart:\n%s", unit)
 	}

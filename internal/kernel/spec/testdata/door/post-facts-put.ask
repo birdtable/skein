@@ -1,0 +1,242 @@
+spec.EngineFactsPut
+contract int
+project string
+notes []spec.FactNote
+notes[].ID fact.FileID
+notes[].Path string
+notes[].From int64
+notes[].To int64
+notes[].State []uint8
+notes[].Format int
+notes[].Facts fact.Facts
+notes[].Facts.Sessions []fact.Session
+notes[].Facts.Sessions[].Machine string omitempty
+notes[].Facts.Sessions[].ID string
+notes[].Facts.Sessions[].Kind string
+notes[].Facts.Sessions[].Parent string
+notes[].Facts.Sessions[].Project string
+notes[].Facts.Sessions[].Agent string
+notes[].Facts.Sessions[].StartedAt time.Time
+notes[].Facts.Sessions[].EndedAt time.Time
+notes[].Facts.Sessions[].End string
+notes[].Facts.Sessions[].Exit *int
+notes[].Facts.Totals []fact.Total
+notes[].Facts.Totals[].Machine string omitempty
+notes[].Facts.Totals[].Session string
+notes[].Facts.Totals[].Model string
+notes[].Facts.Totals[].In int64
+notes[].Facts.Totals[].Out int64
+notes[].Facts.Totals[].Thinking int64
+notes[].Facts.Totals[].CacheRead int64
+notes[].Facts.Totals[].CacheWrite int64
+notes[].Facts.Totals[].WebSearches int64
+notes[].Facts.Totals[].CostUSD *float64
+notes[].Facts.Totals[].LinesAdded *int64
+notes[].Facts.Totals[].LinesRemoved *int64
+notes[].Facts.Totals[].APIMillis *int64
+notes[].Facts.Totals[].APIMillisNoRetry *int64
+notes[].Facts.Totals[].ToolMillis *int64
+notes[].Facts.Totals[].At time.Time
+notes[].Facts.Totals[].Offset int64
+notes[].Facts.Prompts []fact.Prompt
+notes[].Facts.Prompts[].Machine string omitempty
+notes[].Facts.Prompts[].ID string
+notes[].Facts.Prompts[].Session string
+notes[].Facts.Prompts[].Origin string
+notes[].Facts.Prompts[].PermissionMode string
+notes[].Facts.Prompts[].FromAction string
+notes[].Facts.Prompts[].At time.Time
+notes[].Facts.Prompts[].Offset int64
+notes[].Facts.Calls []fact.Call
+notes[].Facts.Calls[].Machine string omitempty
+notes[].Facts.Calls[].ID string
+notes[].Facts.Calls[].Session string
+notes[].Facts.Calls[].Prompt string
+notes[].Facts.Calls[].Seq int64
+notes[].Facts.Calls[].At time.Time
+notes[].Facts.Calls[].Model string
+notes[].Facts.Calls[].RequestedModel string
+notes[].Facts.Calls[].Effort string
+notes[].Facts.Calls[].ServiceTier string
+notes[].Facts.Calls[].Speed string
+notes[].Facts.Calls[].Branch string
+notes[].Facts.Calls[].StopReason string
+notes[].Facts.Calls[].Endpoint string
+notes[].Facts.Calls[].Sidechain bool
+notes[].Facts.Calls[].Duration *time.Duration
+notes[].Facts.Calls[].In int64
+notes[].Facts.Calls[].Out int64
+notes[].Facts.Calls[].Thinking int64
+notes[].Facts.Calls[].CacheRead int64
+notes[].Facts.Calls[].Cache5m int64
+notes[].Facts.Calls[].Cache1h int64
+notes[].Facts.Calls[].WebSearches int64
+notes[].Facts.Calls[].Offset int64
+notes[].Facts.Actions []fact.Action
+notes[].Facts.Actions[].Machine string omitempty
+notes[].Facts.Actions[].ID string
+notes[].Facts.Actions[].Call string
+notes[].Facts.Actions[].Session string
+notes[].Facts.Actions[].At time.Time
+notes[].Facts.Actions[].Tool string
+notes[].Facts.Actions[].MCPServer string
+notes[].Facts.Actions[].Target string
+notes[].Facts.Actions[].TargetSum []uint8
+notes[].Facts.Actions[].Async bool
+notes[].Facts.Actions[].Task string
+notes[].Facts.Actions[].OK *bool
+notes[].Facts.Actions[].EndedAt time.Time
+notes[].Facts.Actions[].ResultOffset *int64
+notes[].Facts.Actions[].ResultBytes *int64
+notes[].Facts.Actions[].Spawned string
+notes[].Facts.Actions[].Offset int64
+notes[].Facts.Messages []fact.Message
+notes[].Facts.Messages[].Machine string omitempty
+notes[].Facts.Messages[].Action string
+notes[].Facts.Messages[].To string
+notes[].Facts.Messages[].DeliveredAt time.Time
+notes[].Facts.Messages[].Bytes int64
+notes[].Facts.Messages[].ToName string
+notes[].Facts.Messages[].Summary string
+notes[].Facts.Messages[].TextSum string
+notes[].Facts.Messages[].MsgID string
+notes[].Facts.Messages[].OK *bool
+notes[].Facts.Messages[].LineBytes int64
+notes[].Facts.Events []fact.Event
+notes[].Facts.Events[].Machine string omitempty
+notes[].Facts.Events[].Session string
+notes[].Facts.Events[].Project string
+notes[].Facts.Events[].Agent string
+notes[].Facts.Events[].Kind string
+notes[].Facts.Events[].Detail string
+notes[].Facts.Events[].At time.Time
+notes[].Facts.Events[].Offset int64
+notes[].Facts.Events[].Fields map[string]string
+notes[].Facts.Compactions []fact.Compaction
+notes[].Facts.Compactions[].Machine string omitempty
+notes[].Facts.Compactions[].Session string
+notes[].Facts.Compactions[].Trigger string
+notes[].Facts.Compactions[].At time.Time
+notes[].Facts.Compactions[].PreTokens *int64
+notes[].Facts.Compactions[].PostTokens *int64
+notes[].Facts.Compactions[].Dropped *int64
+notes[].Facts.Compactions[].Offset int64
+notes[].Facts.Failures []fact.Failure
+notes[].Facts.Failures[].Machine string omitempty
+notes[].Facts.Failures[].Session string
+notes[].Facts.Failures[].Kind string
+notes[].Facts.Failures[].Detail string
+notes[].Facts.Failures[].At time.Time
+notes[].Facts.Failures[].Offset int64
+notes[].Facts.Work []fact.Work
+notes[].Facts.Work[].Machine string omitempty
+notes[].Facts.Work[].Session string
+notes[].Facts.Work[].How string
+notes[].Facts.Work[].Ticket string
+notes[].Facts.Work[].At time.Time
+notes[].Facts.Work[].Offset int64
+notes[].Facts.Outcomes []fact.Outcome
+notes[].Facts.Outcomes[].Machine string omitempty
+notes[].Facts.Outcomes[].Ticket string
+notes[].Facts.Outcomes[].Kind string
+notes[].Facts.Outcomes[].Ref string
+notes[].Facts.Outcomes[].At time.Time
+notes[].Facts.Outcomes[].Offset int64
+notes[].Facts.Commits []fact.Commit
+notes[].Facts.Commits[].Machine string omitempty
+notes[].Facts.Commits[].Ref string
+notes[].Facts.Commits[].Ticket string
+notes[].Facts.Commits[].Session string
+notes[].Facts.Commits[].At time.Time
+notes[].Facts.Commits[].Files int64
+notes[].Facts.Commits[].Added int64
+notes[].Facts.Commits[].Removed int64
+notes[].Facts.Commits[].Offset int64
+notes[].Facts.PRs []fact.PR
+notes[].Facts.PRs[].Machine string omitempty
+notes[].Facts.PRs[].Repo string
+notes[].Facts.PRs[].Number int64
+notes[].Facts.PRs[].Ticket string
+notes[].Facts.PRs[].Session string
+notes[].Facts.PRs[].At time.Time
+notes[].Facts.PRs[].Offset int64
+notes[].Facts.SkeinActions []fact.SkeinAction
+notes[].Facts.SkeinActions[].Machine string omitempty
+notes[].Facts.SkeinActions[].Project string
+notes[].Facts.SkeinActions[].Agent string
+notes[].Facts.SkeinActions[].Action string
+notes[].Facts.SkeinActions[].Reason string
+notes[].Facts.SkeinActions[].By string
+notes[].Facts.SkeinActions[].Config string
+notes[].Facts.SkeinActions[].Exit *int
+notes[].Facts.SkeinActions[].At time.Time
+notes[].Facts.SkeinActions[].Offset int64
+notes[].Facts.Received []fact.Received
+notes[].Facts.Received[].Machine string omitempty
+notes[].Facts.Received[].Session string
+notes[].Facts.Received[].From string
+notes[].Facts.Received[].TextSum string
+notes[].Facts.Received[].MsgID string
+notes[].Facts.Received[].Seq int
+notes[].Facts.Received[].At time.Time
+notes[].Facts.Received[].LineBytes int64
+notes[].Facts.Received[].Offset int64
+notes[].Facts.Backgrounds []fact.Background
+notes[].Facts.Backgrounds[].Machine string omitempty
+notes[].Facts.Backgrounds[].Action string
+notes[].Facts.Backgrounds[].Session string
+notes[].Facts.Backgrounds[].Kind string
+notes[].Facts.Backgrounds[].What string
+notes[].Facts.Backgrounds[].Status string
+notes[].Facts.Backgrounds[].Task string
+notes[].Facts.Backgrounds[].At time.Time
+notes[].Facts.Backgrounds[].EndedAt time.Time
+notes[].Facts.Backgrounds[].Tokens *int64
+notes[].Facts.Backgrounds[].Async bool
+notes[].Facts.Backgrounds[].Offset int64
+notes[].Facts.Starts []fact.Start
+notes[].Facts.Starts[].Machine string omitempty
+notes[].Facts.Starts[].At time.Time
+notes[].Facts.Starts[].Offset int64
+notes[].Facts.RunNows []fact.RunNow
+notes[].Facts.RunNows[].Machine string omitempty
+notes[].Facts.RunNows[].Project string
+notes[].Facts.RunNows[].Agent string
+notes[].Facts.RunNows[].Ticket string
+notes[].Facts.RunNows[].At time.Time
+notes[].Facts.RunNows[].Offset int64
+notes[].Facts.JobTakes []fact.JobTake
+notes[].Facts.JobTakes[].Machine string omitempty
+notes[].Facts.JobTakes[].Project string
+notes[].Facts.JobTakes[].By string
+notes[].Facts.JobTakes[].Job string
+notes[].Facts.JobTakes[].Command string
+notes[].Facts.JobTakes[].StartedAt time.Time
+notes[].Facts.JobTakes[].EndedAt time.Time
+notes[].Facts.JobTakes[].WaitedS int64
+notes[].Facts.JobTakes[].Offset int64
+notes[].Facts.ForgeCalls []fact.ForgeCall
+notes[].Facts.ForgeCalls[].Machine string omitempty
+notes[].Facts.ForgeCalls[].Project string
+notes[].Facts.ForgeCalls[].Agent string
+notes[].Facts.ForgeCalls[].API string
+notes[].Facts.ForgeCalls[].Write bool
+notes[].Facts.ForgeCalls[].At time.Time
+notes[].Facts.ForgeCalls[].Offset int64
+notes[].Facts.Steps []fact.Step
+notes[].Facts.Steps[].Machine string omitempty
+notes[].Facts.Artifacts []fact.Artifact
+notes[].Facts.Artifacts[].Machine string omitempty
+notes[].Facts.Proofs []fact.Proof
+notes[].Facts.Proofs[].Machine string omitempty
+notes[].Facts.Decisions []fact.Decision
+notes[].Facts.Decisions[].Machine string omitempty
+notes[].Facts.Links []fact.Link
+notes[].Facts.Links[].Machine string omitempty
+notes[].Facts.CostLines []fact.CostLine
+notes[].Facts.CostLines[].Machine string omitempty
+sweeps []spec.FactSweep
+sweeps[].Machine string
+sweeps[].Seen []fact.FileID
+sweeps[].Under []string
+sweeps[].At time.Time

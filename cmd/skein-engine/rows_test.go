@@ -86,7 +86,7 @@ func TestTheEngineCommitsAnAgentsRowsIntoItsFleetsDatabase(t *testing.T) {
 		t.Fatalf("own acme: %d", code)
 	}
 
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	for _, w := range []struct {
 		what, path, body string
 		status           int

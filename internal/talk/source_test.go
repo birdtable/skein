@@ -26,6 +26,17 @@ func (w wired) OfKind(_, kind string, _, _ time.Time) (spec.SpoolRead, error) {
 	return spec.SpoolRead{Events: w.events, Behind: []string{"no answer"}}, nil
 }
 
+// kept is an event source of the events it holds, of every kind, and of
+// what it says it could not read.
+type kept struct {
+	events []spec.SpoolEvent
+	unread []string
+}
+
+func (k *kept) Between(string, time.Time, time.Time) (spec.SpoolRead, error) {
+	return spec.SpoolRead{Events: k.events, Unread: k.unread}, nil
+}
+
 // A focus the wired source holds and the spool's files do not is read, by
 // asking for the turns' starts alone, and a source that is behind holds no
 // agent the events don't.

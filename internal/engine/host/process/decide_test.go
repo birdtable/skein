@@ -87,7 +87,7 @@ func TestAnAnswerTooLateForItsHookIsNeverRecordedAsAllow(t *testing.T) {
 			if c.decides {
 				<-ctx.Done()
 			}
-			return spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow}, nil
+			return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
 		}
 		file := filepath.Join(isolate.TempDir(t), "skein.toml")
 		if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
@@ -133,7 +133,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 		if err := put(ctx, spec.SpoolEvent{ID: ask.ID + ".stop.1"}, nil); err != nil {
 			return spec.HookAnswer{}, err
 		}
-		return spec.HookAnswer{Contract: spec.ContractVersion, Decision: answers, Exit: 2}, nil
+		return spec.HookAnswer{Contract: spec.DoorVersion, Decision: answers, Exit: 2}, nil
 	}
 	file := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
@@ -145,7 +145,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	h := door.Handler(fl)
 	ask := func(change func(*spec.HookAsk)) (int, spec.HookAnswer) {
 		t.Helper()
-		q := spec.HookAsk{Contract: spec.ContractVersion, ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "gate",
+		q := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "gate",
 			Caller: spec.HookCaller{Project: "acme", Agent: "hub", Run: "r1"}, Payload: []byte(strings.Repeat("x", 100<<10)), Started: asked}
 		change(&q)
 		b, err := json.Marshal(q)
@@ -230,7 +230,7 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 		fl.has = func(string) (bool, error) { return c.has, nil }
 		fl.registered = func(string) (bool, error) { return c.registered, nil }
 		fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent) (spec.HookAnswer, error) {
-			return spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow}, nil
+			return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
 		}
 		_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}})
 		switch {
