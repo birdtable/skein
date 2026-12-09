@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - A message to a teammate past `message_max` in the window is no longer refused: it waits in the teammate's inbox with the others, and skein delivers them together at the next delivery. Only past `message_ceiling` (30 when unset) is a message refused, as a sender in a loop. `message_window` (10m when unset) sets the window; `skein check` reads both.
+time: 2026-12-09T01:33:06+01:00

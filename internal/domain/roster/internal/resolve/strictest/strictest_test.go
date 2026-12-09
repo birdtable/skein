@@ -41,13 +41,13 @@ func TestCapIsTheStrictestOfItsLevels(t *testing.T) {
 // should be strictest is overridden by the narrowest level.
 func TestEachStrictestKeyHasItsDirection(t *testing.T) {
 	t.Parallel()
-	want := map[string]Direction{"cap": Lowest, "context_max": Lowest, "message_max": Lowest, "max": Lowest, "floor_min": Highest, "floor_fraction": Highest}
+	want := map[string]Direction{"cap": Lowest, "context_max": Lowest, "message_max": Lowest, "message_ceiling": Lowest, "max": Lowest, "floor_min": Highest, "floor_fraction": Highest}
 	for k, d := range want {
 		if got, ok := Is(k); !ok || got != d {
 			t.Errorf("%s: %v, %v, want %v", k, got, ok, d)
 		}
 	}
-	if !slices.Equal(Names(), []string{"cap", "context_max", "floor_fraction", "floor_min", "max", "message_max"}) {
+	if !slices.Equal(Names(), []string{"cap", "context_max", "floor_fraction", "floor_min", "max", "message_ceiling", "message_max"}) {
 		t.Errorf("the strictest keys are %v", Names())
 	}
 	if _, ok := Is("permission_mode"); ok {

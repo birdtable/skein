@@ -10,7 +10,7 @@ folder           You work in /w/builder-2 (branch skein/builder-2).
                  Work only here. Don't create, enter or switch worktrees, and don't work in the main clone.
 scratch          /s/builder-2: notes, drafts and throwaway files go here, never in the worktree, where unsaved work stops a stand-down.
 pickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.
-messages         batch them: one message per checkpoint, and no reply that only acknowledges. The 7th to one agent in 10 minutes is refused. Questions and findings go to shop-lead.
+messages         batch them: one message per checkpoint, and no reply that only acknowledges. Past 6 to one agent in 10 minutes, the rest wait in its inbox; the 31st is refused. Questions and findings go to shop-lead.
                  To reach a teammate, run `skein send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.
 
 --- kind instructions: kinds/builder.md
