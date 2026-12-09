@@ -3,13 +3,11 @@ package lifecycle
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/configrecord"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,29 +32,18 @@ func (g *lastGit) LastCommit(_ context.Context, dir string, paths []string) (spe
 }
 
 // kept is the one configuration version a start keeps through rec, read
-// back: its file's name and what it holds.
+// back: its id and what it holds.
 func kept(t *testing.T, rec *Recorder) (string, configrecord.Config) {
 	t.Helper()
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	if err := rec.Record(d, started("builder-2")); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	dir, err := config.Dir(d, "acme", "builder-2")
-	if err != nil {
-		t.Fatal(err)
+	vs := versions(t, d)
+	if len(vs) != 1 {
+		t.Fatalf("the start kept %d versions, want 1", len(vs))
 	}
-	files, _ := os.ReadDir(dir)
-	for _, f := range files {
-		if id := strings.TrimSuffix(f.Name(), ".json"); hex16.MatchString(id) {
-			c, err := configrecord.Stored(dir, id)
-			if err != nil {
-				t.Fatalf("Stored(%s): %v", id, err)
-			}
-			return f.Name(), c
-		}
-	}
-	t.Fatalf("config/ holds no version: %v", files)
-	return "", configrecord.Config{}
+	return vs[0].ID, vs[0]
 }
 
 // A start's version names the roster's last commit when the roster's files

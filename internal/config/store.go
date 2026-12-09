@@ -4,19 +4,17 @@ package config
 // changed since.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/birdtable/go-files/write"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // EnvVar carries the hash into the session, in the settings file's env, so
@@ -31,91 +29,60 @@ func marshal(v any) ([]byte, error) { return json.Marshal(v) }
 
 var hashOK = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
-// Dir is where project's agent's configs are kept:
-// <state>/<project>/agents/<agent>/config, in d's state folder.
-func Dir(d paths.Dirs, project, agent string) (string, error) {
-	p, err := d.Agent(project, agent)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(p, "config"), nil
-}
-
-// Record keeps e as config/<hash>.json and marks it the one the agent was
-// started with, in config/started: its first line the hash, and a second,
-// "flags" and the names of the flags the runtime passed, where it says them
-// (G-052). A name is never a value (R6), and a word that is not a flag's
-// name is refused. The start calls it, before the launch.
-func Record(d paths.Dirs, e Effective, flags ...string) error {
+// Record keeps e as the config project's agent was started with, under
+// its hash, with the names of the flags the runtime passed, where it says
+// them (G-052): a row of the fleet's database, kept by the Engine. A name is
+// never a value (R6), and a word that is not a flag's name is refused. The
+// start calls it, before the launch.
+func Record(ctx context.Context, d paths.Dirs, e Effective, flags ...string) error {
 	name := e.Agent
 	if name == "" {
 		return errors.New("an instance's config is recorded under its own name, which run gives it")
 	}
 	for _, f := range flags {
 		if !flagOK.MatchString(f) {
-			return fmt.Errorf("%q is not a flag's name, and the started file holds names alone", f)
+			return fmt.Errorf("%q is not a flag's name, and a start keeps names alone", f)
 		}
 	}
-	dir, err := Dir(d, e.Project, name)
+	b, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	b, err := json.MarshalIndent(e, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := write.File(filepath.Join(dir, e.Hash+".json"), append(b, '\n'), write.Mode(0o600)); err != nil {
-		return err
-	}
-	started := e.Hash + "\n"
-	if len(flags) > 0 {
-		started += "flags " + strings.Join(flags, " ") + "\n"
-	}
-	return write.File(filepath.Join(dir, "started"), []byte(started), write.Mode(0o600))
+	return put(ctx, d, spec.ConfigRow{Project: e.Project, Agent: name, Kind: spec.ConfigEffective, Key: e.Hash, Body: b,
+		At: time.Now().UTC(), Started: true, Flags: flags})
 }
 
 // flagOK is a flag's name: a dash or two and a lowercase word, with no
 // room for a value.
 var flagOK = regexp.MustCompile(`^--?[a-z][a-z0-9-]*$`)
 
-// StartedHash is the hash a started file's bytes name: its first line.
-func StartedHash(b []byte) string {
-	first, _, _ := strings.Cut(string(b), "\n")
-	return strings.TrimSpace(first)
-}
-
 // Started is the config project's agent was last started with.
-func Started(d paths.Dirs, project, agent string) (Effective, error) {
-	dir, err := Dir(d, project, agent)
-	if err != nil {
-		return Effective{}, err
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "started")) //nolint:gosec // skein's own state folder
-	if errors.Is(err, fs.ErrNotExist) {
+// ErrNotStarted where no start kept one; any other error is unread.
+func Started(ctx context.Context, d paths.Dirs, project, agent string) (Effective, error) {
+	c, err := kept(ctx, d, project, agent, "", "")
+	if errors.Is(err, spec.ErrNoConfig) {
 		return Effective{}, fmt.Errorf("%w for %s: nothing started it through skein yet", ErrNotStarted, agent)
 	}
 	if err != nil {
 		return Effective{}, err
 	}
-	return Stored(d, project, agent, StartedHash(b))
+	return effectiveOf(c.Key, c.Body)
 }
 
 // Stored is the config kept under hash for project's agent.
-func Stored(d paths.Dirs, project, agent, hash string) (Effective, error) {
+func Stored(ctx context.Context, d paths.Dirs, project, agent, hash string) (Effective, error) {
 	if !hashOK.MatchString(hash) {
 		return Effective{}, fmt.Errorf("%q is not a config hash", hash)
 	}
-	dir, err := Dir(d, project, agent)
+	c, err := kept(ctx, d, project, agent, spec.ConfigEffective, hash)
 	if err != nil {
 		return Effective{}, err
 	}
-	b, err := os.ReadFile(filepath.Join(dir, hash+".json")) //nolint:gosec // skein's own state folder
-	if err != nil {
-		return Effective{}, err
-	}
+	return effectiveOf(hash, c.Body)
+}
+
+// effectiveOf is the config b holds, kept under hash.
+func effectiveOf(hash string, b []byte) (Effective, error) {
 	var e Effective
 	if err := json.Unmarshal(b, &e); err != nil {
 		return Effective{}, fmt.Errorf("config %s: %w", hash, err)

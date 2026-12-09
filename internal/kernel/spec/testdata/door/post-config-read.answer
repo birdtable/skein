@@ -1,0 +1,12 @@
+spec.EngineConfig
+contract int
+found bool omitempty
+config spec.ConfigRow
+config.project string
+config.agent string
+config.kind string
+config.key string
+config.body json.RawMessage
+config.at time.Time
+config.started bool omitempty
+config.flags []string omitempty

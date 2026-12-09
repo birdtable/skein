@@ -31,7 +31,7 @@ func TestPlanPrintsARunningAgentsChangedModel(t *testing.T) { //nolint:parallelt
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := config.Record(envDirs(t), now); err != nil {
+	if err := config.Record(t.Context(), envDirs(t), now); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
@@ -40,7 +40,7 @@ func TestPlanPrintsARunningAgentsChangedModel(t *testing.T) { //nolint:parallelt
 	}
 	was := now
 	was.Model, was.Hash = "vendor-a", "0123456789ab"
-	if err := config.Record(envDirs(t), was); err != nil {
+	if err := config.Record(t.Context(), envDirs(t), was); err != nil {
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })

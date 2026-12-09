@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +15,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -125,5 +129,35 @@ func TestTheLastRoundReadsBackAsItWasKept(t *testing.T) {
 	}
 	if _, err := LastRound(state, "acme"); err == nil {
 		t.Error("a file holding no time read as one")
+	}
+}
+
+// watchdogEnd is the argument after -- that makes this test binary, re-run
+// by TestTheWatchdogsEndExitsFailed, run the watchdog's own end.
+const watchdogEnd = "watchdog-end"
+
+// The watchdog's own end, not a test's hang: run in a child, it writes
+// why and every goroutine's stack to its stream and exits with failed's
+// code, which the Engine's unit starts again (internal/adapters/service's
+// restart test holds the unit to any exit but 0).
+//
+// What it costs when this fails: a hung Engine or worker ends with 0, or
+// with no stacks, so its unit leaves it down and nobody can say where it
+// hung.
+func TestTheWatchdogsEndExitsFailed(t *testing.T) {
+	if slices.Contains(os.Args, watchdogEnd) {
+		end(os.Stderr, "a test's hang") //nolint:forbidigo // the child's own stream, which the parent reads
+		return
+	}
+	t.Parallel()
+	c := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestTheWatchdogsEndExitsFailed$", "--", watchdogEnd) //nolint:gosec // this test's own binary
+	c.Env = testkit.Clean(os.Environ())
+	out, err := c.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != ending.Code(ending.Failed) || exit.ExitCode() == 0 {
+		t.Fatalf("the watchdog's end exits %v, want failed's code %d:\n%s", err, ending.Code(ending.Failed), out)
+	}
+	if !strings.Contains(string(out), "a test's hang: every goroutine's stack follows") || !strings.Contains(string(out), "goroutine ") {
+		t.Errorf("the watchdog's end wrote no stacks:\n%s", out)
 	}
 }

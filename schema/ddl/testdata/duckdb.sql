@@ -1,3 +1,12 @@
+CREATE TABLE IF NOT EXISTS agent_configs (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL CHECK (kind IN ('effective', 'version')),
+  key VARCHAR NOT NULL,
+  body JSON NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent, kind, key)
+);
 CREATE TABLE IF NOT EXISTS agent_state (
   project VARCHAR NOT NULL,
   agent VARCHAR NOT NULL,
@@ -166,6 +175,14 @@ CREATE TABLE IF NOT EXISTS config_parts (
   mode VARCHAR,
   value_digest VARCHAR,
   PRIMARY KEY (config_version_id, part_kind, name)
+);
+CREATE TABLE IF NOT EXISTS config_starts (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  key VARCHAR NOT NULL,
+  flags VARCHAR,
+  "at" TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent)
 );
 CREATE TABLE IF NOT EXISTS config_versions (
   id VARCHAR NOT NULL,

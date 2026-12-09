@@ -126,7 +126,7 @@ func markDrift(ctx context.Context, f *formation.Formation, r *StatusReport) {
 		case terr != nil:
 			a.Config = &config.Drift{Started: b.Config, Unread: terr.Error()}
 		default:
-			d := config.DriftOf(t, a.Name, b.Config)
+			d := config.DriftOf(ctx, t, a.Name, b.Config)
 			a.Config = &d
 		}
 	}

@@ -193,6 +193,8 @@ var PrimaryKeys = map[string][]string{
 	"inbox":              {"project", "machine", "agent", "id"},
 	"instances":          {"project", "name"},
 	"bindings":           {"project", "agent"},
+	"agent_configs":      {"project", "agent", "kind", "key"},
+	"config_starts":      {"project", "agent"},
 	"launches":           {"project", "agent"},
 	"incidents":          {"id"},
 	"leases":             {"project", "scope_kind", "scope", "from_at"},

@@ -49,6 +49,21 @@ Only starts that ended by themselves count toward `restart_max`. A close, a
 park, a stand-down asked for or a session that expired ends the run, and the
 count starts again from the next start.
 
+## `[notify]` quiet_after (machine.toml)
+
+An agent idle at its prompt while it holds live work, an open ticket or work in
+its folder that no remote holds, is told to its lead once for each idle spell.
+`quiet_after` in machine.toml's `[notify]` table says how long it may sit idle first.
+
+```toml
+[notify]
+quiet_after = "30m"
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `quiet_after` | `30m` | How long an agent may be idle on live work before its lead is told. `skein check` refuses a value that is not a time. |
+
 ## `[report]`
 
 The morning report (`skein report`) has a section called the night in numbers.

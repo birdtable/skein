@@ -225,7 +225,7 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 	if now.Agent == "" {
 		return ending.As(ending.Usage, ui.Die("%s is a kind: diff an instance by the name run gave it", o.Agent))
 	}
-	was, err := config.Started(d, t.Formation.Project, o.Agent)
+	was, err := config.Started(rootCtx(), d, t.Formation.Project, o.Agent)
 	if err != nil && o.JSON {
 		printJSON(DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()})
 		return ending.Code(ending.Failed)

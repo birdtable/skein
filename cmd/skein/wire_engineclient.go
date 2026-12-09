@@ -150,6 +150,12 @@ func bindingRows(state string) (spec.BindingRows, error) {
 	return edges.WrapBindingRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 }
 
+// configRows is the configs the fleets' starts kept, through skein-engine's
+// socket for the state folder state, each call recorded.
+func configRows(state string) (spec.ConfigRows, error) {
+	return edges.WrapConfigRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+}
+
 // inboxRows is the fleets' inbox tables, through skein-engine's socket for
 // the state folder state, each note held, handed or dropped recorded, and
 // each read that fails.

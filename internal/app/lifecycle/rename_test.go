@@ -1,0 +1,42 @@
+package lifecycle
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// A rename moves the configs the agent's starts kept to its new name, the
+// config it started with last and its version, and leaves the old name none.
+//
+// What it costs when this fails: a renamed agent reads as never started, so
+// the plan shows no key that changed since its start, and its old name
+// still holds what it ran under.
+func TestARenameMovesTheConfigsItsStartsKept(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	e := started("builder-2")
+	e.Schema = config.Schema // as a resolved config holds it, which Started reads back
+	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(d, e); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	if err := RenameAgent(t.Context(), d, "acme", "builder-2", "builder-3"); err != nil {
+		t.Fatalf("RenameAgent: %v", err)
+	}
+	if got, err := config.Started(t.Context(), d, "acme", "builder-3"); err != nil || got.Hash != e.Hash {
+		t.Errorf("builder-3 started with %q (%v), want %q", got.Hash, err, e.Hash)
+	}
+	if _, err := config.Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, config.ErrNotStarted) {
+		t.Errorf("builder-2 after the rename: %v, want none", err)
+	}
+	vs := versions(t, d)
+	if len(vs) != 1 {
+		t.Fatalf("%d versions kept, want 1", len(vs))
+	}
+	if _, err := config.Version(t.Context(), d, "acme", "builder-3", vs[0].ID); err != nil {
+		t.Errorf("builder-3's version %s: %v", vs[0].ID, err)
+	}
+}

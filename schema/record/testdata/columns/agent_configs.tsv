@@ -1,0 +1,7 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+kind	text	no	3
+key	text	no	4
+body	json	no	0
+at	time	no	0
