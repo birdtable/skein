@@ -17,8 +17,9 @@ type stubService struct {
 	asked *[]string
 }
 
-func (stubService) Label(project string) string { return "dev.skein." + project }
-func (stubService) EngineLabel() string         { return "dev.skein.engine" }
+func (stubService) Label(project string) string  { return "dev.skein." + project }
+func (stubService) Manager() spec.ServiceManager { return spec.ManagerLaunchd }
+func (stubService) EngineLabel() string          { return "dev.skein.engine" }
 
 func (s stubService) Install(_ context.Context, u spec.ServiceUnit) error {
 	*s.asked = append(*s.asked, "install "+u.Label+" "+u.Skein)

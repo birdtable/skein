@@ -46,7 +46,7 @@ func TestTheStopCommand(t *testing.T) {
 			s := httptest.NewServer(mux)
 			t.Cleanup(s.Close)
 			var q spec.EngineQueued
-			m := spec.EngineCommand{Contract: spec.ContractVersion, Command: spec.EngineCommandStop, Plan: tc.plan, Caller: tc.caller}
+			m := spec.EngineCommand{Contract: spec.DoorVersion, Command: spec.EngineCommandStop, Plan: tc.plan, Caller: tc.caller}
 			if code := served(t, s, http.MethodPost, ApplyPath, m, &q); code != http.StatusOK {
 				t.Fatalf("the stop: %d", code)
 			}

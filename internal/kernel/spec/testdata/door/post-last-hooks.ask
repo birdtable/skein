@@ -1,0 +1,8 @@
+spec.LastHooksAsk
+contract int
+project string
+sessions []string omitempty
+kinds []string
+after []string
+from time.Time
+to time.Time

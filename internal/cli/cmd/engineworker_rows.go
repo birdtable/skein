@@ -46,7 +46,7 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			return
 		}
 		if ctx.Err() == nil {
-			failed := anchoring.Fleet{Record: c.Roster.Anchoring(), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
+			failed := anchoring.Fleet{Setting: anchoring.Setting(c.Roster.Anchoring().Setting()), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
 			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 		}
 		if err == nil {

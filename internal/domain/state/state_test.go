@@ -91,16 +91,16 @@ func TestTheElevenStatesAreEleven(t *testing.T) {
 // as never ran, or an unread anything as idle, must fail it. Each planted
 // mutation is caught by at least one row.
 func TestTheTableCatchesUnreadReadAsAFact(t *testing.T) {
-	for name, mutant := range map[string]func(Facts) Derived{
-		"unread ledger is not started": func(f Facts) Derived {
+	for name, mutant := range map[string]func(Facts) contract.Derived{
+		"unread ledger is not started": func(f Facts) contract.Derived {
 			if f.EverRan == spec.Unread && f.Record == nil && !f.Queued && !f.Held && f.EndedClean == spec.Unread && f.LauncherLive != spec.Yes {
-				return Derived{State: contract.NotStarted}
+				return contract.Derived{State: contract.NotStarted}
 			}
 			return Derive(f)
 		},
-		"unread pid is idle": func(f Facts) Derived {
+		"unread pid is idle": func(f Facts) contract.Derived {
 			if f.Record != nil && f.Alive == spec.Unread {
-				return Derived{State: contract.Idle}
+				return contract.Derived{State: contract.Idle}
 			}
 			return Derive(f)
 		},
@@ -133,32 +133,32 @@ func TestAHookEventIsTheFirstWordOnALiveSession(t *testing.T) {
 		r.Record.SessionID, r.Source = "s1", spec.SourceList
 		return r
 	}
-	hook := func(kind, detail string, after bool) *HookReading {
-		return &HookReading{Session: "s1", Kind: kind, Detail: detail, ToolAfter: after}
+	hook := func(kind, detail string, after bool) *contract.HookReading {
+		return &contract.HookReading{Session: "s1", Kind: kind, Detail: detail, ToolAfter: after}
 	}
 	cases := []struct {
 		name string
 		f    Facts
-		want Derived
+		want contract.Derived
 	}{
-		{"a turn started", Facts{Record: live(spec.StatusIdle), Alive: spec.Yes, Hook: hook(HookTurnStart, "", false)}, Derived{State: contract.Working, Source: SourceHook}},
-		{"a turn ended", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookTurnEnd, "", true)}, Derived{State: contract.Idle, Source: SourceHook}},
-		{"a turn failed", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookTurnError, "", false)}, Derived{State: contract.Idle, Source: SourceHook}},
-		{"a session started, no turn yet", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, HasTurn: spec.No, Hook: hook(HookSessionStart, "", false)}, Derived{State: contract.Starting, Source: SourceHook}},
-		{"a permission asked", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookAttention, "permission", false)}, Derived{State: contract.WaitingOnYou, Note: "permission prompt", Source: SourceHook}},
-		{"a question asked", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookAttention, "question", false)}, Derived{State: contract.WaitingOnYou, Note: "question", Source: SourceHook}},
-		{"an elicitation", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookAttention, "elicitation", false)}, Derived{State: contract.WaitingOnYou, Note: "elicitation", Source: SourceHook}},
-		{"a wait answered", Facts{Record: live(spec.StatusWaiting), Alive: spec.Yes, Hook: hook(HookAttention, "permission", true)}, Derived{State: contract.Working, Source: SourceHook}},
-		{"idle at its prompt", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookAttention, "idle", false)}, Derived{State: contract.Idle, Source: SourceHook}},
-		{"a stand-down sent", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, StanddownSent: spec.Yes, Hook: hook(HookTurnStart, "", false)}, Derived{State: contract.StandingDown, Source: SourceHook}},
-		{"another session's", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: &HookReading{Session: "s2", Kind: HookTurnEnd}}, Derived{State: contract.Working, Source: spec.SourceList}},
-		{"a session's end", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookSessionEnd, "", false)}, Derived{State: contract.Working, Source: spec.SourceList}},
-		{"a kind it does not know", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook("Stop", "", false)}, Derived{State: contract.Working, Source: spec.SourceList}},
-		{"a why it does not know", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(HookAttention, "auth_success", false)}, Derived{State: contract.Working, Source: spec.SourceList}},
-		{"no hook read", Facts{Record: live(spec.StatusWaiting), Alive: spec.Yes}, Derived{State: contract.WaitingOnYou, Source: spec.SourceList}},
-		{"a dead record", Facts{Record: live(spec.StatusBusy), Alive: spec.No, EndedClean: spec.No, Hook: hook(HookTurnStart, "", false)}, Derived{State: contract.StoppedUnexpectedly}},
-		{"liveness unread", Facts{Record: live(spec.StatusBusy), Alive: spec.Unread, Hook: hook(HookTurnStart, "", false)},
-			Derived{State: contract.Unknown, Why: "could not tell whether the session's process is still the one that wrote its record"}},
+		{"a turn started", Facts{Record: live(spec.StatusIdle), Alive: spec.Yes, Hook: hook(contract.HookTurnStart, "", false)}, contract.Derived{State: contract.Working, Source: contract.SourceHook}},
+		{"a turn ended", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookTurnEnd, "", true)}, contract.Derived{State: contract.Idle, Source: contract.SourceHook}},
+		{"a turn failed", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookTurnError, "", false)}, contract.Derived{State: contract.Idle, Source: contract.SourceHook}},
+		{"a session started, no turn yet", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, HasTurn: spec.No, Hook: hook(contract.HookSessionStart, "", false)}, contract.Derived{State: contract.Starting, Source: contract.SourceHook}},
+		{"a permission asked", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "permission", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "permission prompt", Source: contract.SourceHook}},
+		{"a question asked", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "question", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "question", Source: contract.SourceHook}},
+		{"an elicitation", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "elicitation", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "elicitation", Source: contract.SourceHook}},
+		{"a wait answered", Facts{Record: live(spec.StatusWaiting), Alive: spec.Yes, Hook: hook(contract.HookAttention, "permission", true)}, contract.Derived{State: contract.Working, Source: contract.SourceHook}},
+		{"idle at its prompt", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "idle", false)}, contract.Derived{State: contract.Idle, Source: contract.SourceHook}},
+		{"a stand-down sent", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, StanddownSent: spec.Yes, Hook: hook(contract.HookTurnStart, "", false)}, contract.Derived{State: contract.StandingDown, Source: contract.SourceHook}},
+		{"another session's", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: &contract.HookReading{Session: "s2", Kind: contract.HookTurnEnd}}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
+		{"a session's end", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookSessionEnd, "", false)}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
+		{"a kind it does not know", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook("Stop", "", false)}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
+		{"a why it does not know", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "auth_success", false)}, contract.Derived{State: contract.Working, Source: spec.SourceList}},
+		{"no hook read", Facts{Record: live(spec.StatusWaiting), Alive: spec.Yes}, contract.Derived{State: contract.WaitingOnYou, Source: spec.SourceList}},
+		{"a dead record", Facts{Record: live(spec.StatusBusy), Alive: spec.No, EndedClean: spec.No, Hook: hook(contract.HookTurnStart, "", false)}, contract.Derived{State: contract.StoppedUnexpectedly}},
+		{"liveness unread", Facts{Record: live(spec.StatusBusy), Alive: spec.Unread, Hook: hook(contract.HookTurnStart, "", false)},
+			contract.Derived{State: contract.Unknown, Why: "could not tell whether the session's process is still the one that wrote its record"}},
 	}
 	for _, c := range cases {
 		if got := Derive(c.f); got != c.want {

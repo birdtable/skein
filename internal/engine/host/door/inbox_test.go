@@ -24,7 +24,7 @@ func TestTheDoorRefusesAnInboxItCantKeep(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := strconv.Itoa(spec.ContractVersion)
+	c := strconv.Itoa(spec.DoorVersion)
 	note := `{"contract":` + c + `,"project":"acme","machine":"box","agent":"builder-2","id":"send-1","at":"2026-12-07T09:00:00Z","from":"hub","text":"hi"}`
 	ask := `{"contract":` + c + `,"project":"acme","machine":"box","agent":"builder-2","ids":["send-1"],"at":"2026-12-07T09:00:00Z"}`
 	for _, r := range []struct {
@@ -35,7 +35,7 @@ func TestTheDoorRefusesAnInboxItCantKeep(t *testing.T) {
 		{"a read of a fleet with no database", InboxHeldPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusOK},
 		{"a hand in a fleet with no database", InboxHandPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusOK},
 		{"a drop in a fleet with no database", InboxDropPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusOK},
-		{"a note of another contract", InboxHoldPath, strings.Replace(note, `"contract":`+c, `"contract":`+strconv.Itoa(spec.ContractVersion+1), 1), http.StatusConflict},
+		{"a note of another contract", InboxHoldPath, strings.Replace(note, `"contract":`+c, `"contract":`+strconv.Itoa(spec.DoorVersion+1), 1), http.StatusConflict},
 		{"a note where the fleet keeps no inbox", InboxHoldPath, note, http.StatusInternalServerError},
 		{"a read where the fleet keeps no inbox", InboxHeldPath, ask, http.StatusInternalServerError},
 		{"a hand where the fleet keeps no inbox", InboxHandPath, ask, http.StatusInternalServerError},

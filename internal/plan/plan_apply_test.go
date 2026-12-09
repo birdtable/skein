@@ -64,7 +64,7 @@ func TestARestartWithNoConversationRunsANewSessionID(t *testing.T) {
 // apply is a fake launcher and the real Claude runtime, recording.
 type applied struct {
 	l      *fakelauncher.Launcher
-	lines  []ledger.Line
+	lines  []spec.LedgerLine
 	record []string
 	flags  map[string][]string
 	ids    int
@@ -86,7 +86,7 @@ func (x *applied) deps() Deps {
 			x.flags[e.Agent] = flags
 			return nil
 		},
-		Log: func(l ledger.Line) error { x.lines = append(x.lines, l); return nil },
+		Log: func(l spec.LedgerLine) error { x.lines = append(x.lines, l); return nil },
 		NewID: func() (string, error) {
 			x.ids++
 			return "0f1e2d3c-4b5a-4968-8776-65544332211" + string(rune('0'+x.ids%10)), nil

@@ -16,7 +16,7 @@ import (
 func TestAHookAskWithNoEngineIsEngineDown(t *testing.T) {
 	t.Parallel()
 	c := AtSocket(filepath.Join(isolate.TempDir(t), "state"))
-	if _, err := c.AskHook(t.Context(), spec.HookAsk{Contract: spec.ContractVersion}); !errors.Is(err, spec.ErrEngineDown) {
+	if _, err := c.AskHook(t.Context(), spec.HookAsk{Contract: spec.DoorVersion}); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the engine down", err)
 	}
 }
@@ -29,7 +29,7 @@ func TestAHookAskWithNoEngineIsEngineDown(t *testing.T) {
 func TestAHookAskNotTheEnginesSaysSo(t *testing.T) {
 	t.Parallel()
 	_, state := served(t)
-	_, err := AtSocket(state).AskHook(t.Context(), spec.HookAsk{Contract: spec.ContractVersion, ID: "q1", Event: "PreToolUse", Guard: "gate",
+	_, err := AtSocket(state).AskHook(t.Context(), spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Event: "PreToolUse", Guard: "gate",
 		Caller: spec.HookCaller{Project: "tidy"}})
 	if !errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the question left to the hook", err)
