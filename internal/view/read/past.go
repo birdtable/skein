@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 )
 
@@ -37,7 +37,7 @@ func (p *project) hooksAt(at time.Time) map[string]*contract.HookReading {
 	for _, ag := range p.agents {
 		agents = append(agents, ag.a.Name)
 	}
-	hooks, err := observe.RowHooksAt(p.w.ctx, p.w.hookRows(p.f.Project), observe.AtQuery{Project: p.f.Project, Agents: agents, From: at.Add(-pastReach), At: at})
+	hooks, err := p.w.r.cfg.Observe.RowHooksAt(p.w.ctx, p.w.hookRows(p.f.Project), observed.AtQuery{Project: p.f.Project, Agents: agents, From: at.Add(-pastReach), At: at})
 	p.past = pastHooks{at: at, read: true, hooks: hooks, err: err}
 	return hooks
 }
