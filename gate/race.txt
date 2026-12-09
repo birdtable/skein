@@ -31,6 +31,7 @@ internal/facts/inbox
 internal/facts/ledger
 internal/facts/spool
 internal/hook
+internal/jobs
 internal/kernel/spec
 internal/kernel/spec/factfake
 internal/kernel/spec/hookrunner
