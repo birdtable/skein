@@ -152,7 +152,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	enginetest.Register(t, engine, "acme", acme(t))
 	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-		"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "CLAUDE_PID": "", "SKEIN_CONFIG": "3f2a9c1d0e4b"}
+		"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "SKEIN_ROSTER": acme(t), "CLAUDE_PID": "", "SKEIN_CONFIG": "3f2a9c1d0e4b"}
 	r := clitest.RunStdin(t, t.TempDir(), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
 	var out struct {
 		H struct {

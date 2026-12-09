@@ -36,7 +36,7 @@ func TestThePushedCommitsRosterIsTheOneLoaded(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(commits bool) (bool, error) {
-		return pushedRoster(context.Background(), dirs, "acme", other, "HEAD", commits)
+		return pushedRoster(context.Background(), dirs, rosterOf{"acme", filepath.Join(home, "skein.toml")}, other, "HEAD", commits)
 	}
 	if fleet, err := read(false); !fleet || err != nil {
 		t.Fatalf("the good commit: fleet %v, %v", fleet, err)
@@ -61,7 +61,7 @@ func TestThePushedCommitsRosterIsTheOneLoaded(t *testing.T) {
 	if fleet, err := read(false); !fleet || err == nil {
 		t.Errorf("the bad commit loaded: fleet %v, %v", fleet, err)
 	}
-	if _, err := pushedRoster(context.Background(), dirs, "acme", filepath.Join(other, "agents"), good, false); err != nil {
+	if _, err := pushedRoster(context.Background(), dirs, rosterOf{"acme", filepath.Join(home, "skein.toml")}, filepath.Join(other, "agents"), good, false); err != nil {
 		t.Errorf("a push from a folder below the root did not read the whole roster: %v", err)
 	}
 }

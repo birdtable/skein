@@ -112,6 +112,10 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		t.Errorf("the view, with the Engine stopped: %q, want the registry unread, naming the Engine", said)
 	}
 
+	if said := homeAnswer(t, dir, env); !strings.Contains(said, "the project registry") || !strings.Contains(said, "does not answer") {
+		t.Errorf("the view's home, with the Engine stopped: %q, want a 200 whose unread names the registry and the Engine", said)
+	}
+
 	listFailsRecordStays(t, home, sid, ops)
 	if st, src := builder("no list"); st != "idle" || src != "record" {
 		t.Errorf("with the list unread: %s from %q, want idle from the records", st, src)
@@ -150,6 +154,29 @@ func snapshotRefused(t *testing.T, dir string, env map[string]string) string {
 				return string(raw)
 			}
 			t.Fatalf("the view answered a snapshot with no Engine to read the registry from:\n%s", raw)
+		}
+		<-time.After(50 * time.Millisecond)
+	}
+	t.Fatalf("the view never answered:\n%s", p.Out())
+	return ""
+}
+
+// homeAnswer is the view's home with the registry unread: its body, once it
+// answers 200, so the page still answers with the projects unread.
+func homeAnswer(t *testing.T, dir string, env map[string]string) string {
+	t.Helper()
+	addr := freeAddr(t)
+	p := clitest.Start(t, dir, env, "engine", "web", "--addr", addr)
+	defer p.Stop()
+	for range 200 {
+		resp, err := http.Get("http://" + addr + "/api/v1/projects") //nolint:noctx // the binary under test, on loopback
+		if err == nil {
+			raw, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("the view's home answered %d, want 200 with the registry unread:\n%s", resp.StatusCode, raw)
+			}
+			return string(raw)
 		}
 		<-time.After(50 * time.Millisecond)
 	}

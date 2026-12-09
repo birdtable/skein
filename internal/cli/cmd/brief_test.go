@@ -63,6 +63,11 @@ func TestTheBriefSaysWhatTheAgentIsResponsibleFor(t *testing.T) {
 // brief, or a hook with no registry to read fails the session's start.
 func TestSessionStartPrintsTheBrief(t *testing.T) {
 	registerAcme(t)
+	roster, err := filepath.Abs("../../formation/testdata/acme.toml") // a launch hands the session its roster
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKEIN_ROSTER", roster)
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Setenv("CLAUDE_PID", "")
@@ -75,6 +80,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	says(t, "the hook's stdout", b.String(), "responsible for  The shop's tickets")
 	b.Reset()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SKEIN_ROSTER", "") // a session that was not handed its roster
 	hookIn = strings.NewReader(`{}`)
 	if code := Hook("claude", "SessionStart", ""); code != 0 || strings.Contains(b.String(), "additionalContext") || !strings.Contains(b.String(), "builder-2/wake") {
 		t.Errorf("no registry: exit %d:\n%s", code, b.String())

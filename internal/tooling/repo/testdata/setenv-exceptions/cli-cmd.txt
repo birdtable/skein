@@ -15,6 +15,8 @@ adopt_test.go TestTheMachinesLifecycleReadsAndRefusesToAct XDG_DATA_HOME: held b
 brief_test.go registerAcme XDG_STATE_HOME: a later group
 brief_test.go TestSessionStartPrintsTheBrief SKEIN_PROJECT: a later group
 brief_test.go TestSessionStartPrintsTheBrief SKEIN_AGENT: a later group
+brief_test.go TestSessionStartPrintsTheBrief SKEIN_ROSTER: a launch hands the session its roster; the hook reads it from its environment, and the registry is the Engine's
+brief_test.go TestSessionStartPrintsTheBrief SKEIN_ROSTER: the same, emptied for a session that was not handed it
 brief_test.go TestSessionStartPrintsTheBrief CLAUDE_PID: a later group
 brief_test.go TestSessionStartPrintsTheBrief XDG_STATE_HOME: a later group
 check_jobs_test.go TestCheckSaysWhatEachJobCatches XDG_CONFIG_HOME: a later group

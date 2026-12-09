@@ -278,6 +278,10 @@ type StartSpec struct {
 	// Kind and Config ride in the environment: the agent's kind, which the
 	// job slot reads, and its effective config's hash.
 	Kind, Config string
+	// Roster is the project's skein.toml, as SKEIN_ROSTER: the session's
+	// hooks read the roster there, since the registry is a row of the Engine's
+	// database and a hook at a session's start never asks the Engine (R9).
+	Roster string
 	// Home, Account and AccountBy ride in the environment as SKEIN_HOME,
 	// SKEIN_ACCOUNT and SKEIN_ACCOUNT_BY, for the SessionStart hook to write
 	// into the binding: the home's label, the account's label ("" when
@@ -319,6 +323,9 @@ func Env(s StartSpec) map[string]string {
 	env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
 	if s.StartID != "" {
 		env["SKEIN_START_ID"] = s.StartID
+	}
+	if s.Roster != "" {
+		env["SKEIN_ROSTER"] = s.Roster
 	}
 	if s.Kind != "" {
 		env["SKEIN_KIND"] = s.Kind

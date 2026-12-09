@@ -23,7 +23,11 @@ func (r *Reader) Home(ctx context.Context) (api.Home, error) {
 	h := api.Home{Schema: api.Schema, At: w.now, Accounts: []api.Account{}, Projects: []api.ProjectSummary{},
 		NeedsYou: []api.NeedsYou{}, Unread: []api.Unread{}}
 	if w.projErr != nil {
-		return h, fmt.Errorf("the project registry could not be read: %w", w.projErr)
+		// the registry is the Engine's: with it unread the projects are
+		// unread, not none, and the page still answers (R5)
+		h.Unread = append(h.Unread, unread("the project registry", api.FromRegistry, w.projErr.Error()))
+		h.Machine = w.machine(0, &h.Unread)
+		return h, nil //nolint:nilerr // the unread registry is the answer, in h
 	}
 	h.Accounts, h.SwitchPct = w.apiAccounts()
 	h.Unread = append(h.Unread, w.accountsUnread()...)
@@ -163,13 +167,14 @@ var errNoMachineView = errors.New("this reader was handed no reader of machine.t
 // Registry is /api/v1/registry: the projects' names and status, from the
 // registry alone, so it answers at once where /api/v1/projects reads them all.
 func (r *Reader) Registry() (api.Registry, error) {
-	g := api.Registry{Schema: api.Schema, Projects: []api.Registered{}, Machine: r.layout()}
+	g := api.Registry{Schema: api.Schema, Projects: []api.Registered{}, Machine: r.layout(), Unread: []api.Unread{}}
 	if r.cfg.Projects == nil {
 		return g, nil
 	}
 	ps, err := r.cfg.Projects()
 	if err != nil {
-		return g, fmt.Errorf("the project registry could not be read: %w", err)
+		g.Unread = append(g.Unread, unread("the project registry", api.FromRegistry, err.Error()))
+		return g, nil
 	}
 	for _, p := range ps {
 		g.Projects = append(g.Projects, api.Registered{Name: p.Name, Path: "/p/" + p.Name + "/", Status: p.Status})
