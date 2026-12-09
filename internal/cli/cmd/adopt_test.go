@@ -449,9 +449,7 @@ func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "x"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := envDirs(t).Binding("tidy", "builder")
-	_ = os.MkdirAll(filepath.Dir(p), 0o700)
-	_ = os.WriteFile(p, []byte("{"), 0o600)
+	bindings.Of(envDirs(t).State).Break(errors.New("the binding's row could not be read"))
 	if got := (machineLife{}).Settled(context.Background(), tg); !strings.HasPrefix(got.Unread, "its binding could not be read") {
 		t.Errorf("a torn binding: %+v", got)
 	}

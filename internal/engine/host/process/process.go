@@ -103,6 +103,11 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// TakeInFleet, when not nil, is TakeIn of one fleet's events alone,
+	// which a hook's question has taken in before it is answered: a
+	// session's start, kept unsent since it never asks the Engine, binds its
+	// agent before the session's first prompt is counted (decide.go).
+	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
 	// StartedBy is who started this run, spec.EngineStartedByService or
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
@@ -136,6 +141,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl := NewFleets(now)
 	fl.traces = c.Traces
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
+	fl.takeFleet = c.TakeInFleet
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err

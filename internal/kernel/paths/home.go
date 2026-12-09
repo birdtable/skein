@@ -18,12 +18,12 @@ type Dirs struct {
 
 var errNoHome = errors.New("the person's home folder is not known")
 
-// Binding is project's agent's binding: <state>/<project>/agents/<agent>/session.json.
-func (d Dirs) Binding(project, agent string) (string, error) {
-	return BindingIn(d.State, project, agent)
+// Agent is project's agent's folder in skein's state: <state>/<project>/agents/<agent>.
+func (d Dirs) Agent(project, agent string) (string, error) {
+	return AgentIn(d.State, project, agent)
 }
 
-// Scratch is project's agent's scratch folder, beside its binding, where git
+// Scratch is project's agent's scratch folder, in its folder, where git
 // never sees it; Tmp is its TMPDIR beside it, pruned with it.
 func (d Dirs) Scratch(project, agent string) (string, error) {
 	return d.beside(project, agent, "scratch")
@@ -37,11 +37,11 @@ func (d Dirs) Shims(project, agent string) (string, error) { return d.beside(pro
 func (d Dirs) Tmp(project, agent string) (string, error) { return d.beside(project, agent, "tmp") }
 
 func (d Dirs) beside(project, agent, name string) (string, error) {
-	p, err := d.Binding(project, agent)
+	p, err := d.Agent(project, agent)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(p), name), nil
+	return filepath.Join(p, name), nil
 }
 
 // ProjectHome is a project's home with ~ expanded: configured, the roster's

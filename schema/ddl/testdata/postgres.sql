@@ -96,6 +96,25 @@ CREATE TABLE IF NOT EXISTS backgrounds (
   at_offset BIGINT NOT NULL,
   PRIMARY KEY (action_id)
 );
+CREATE TABLE IF NOT EXISTS bindings (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  transcript TEXT,
+  cwd TEXT,
+  pid BIGINT,
+  pid_start TEXT,
+  source TEXT,
+  config TEXT,
+  home TEXT,
+  account TEXT,
+  account_by TEXT CHECK (account_by IN ('command', 'roster')),
+  run_id TEXT,
+  at BIGINT NOT NULL,
+  step BIGINT NOT NULL DEFAULT 0 CHECK (step >= 0),
+  in_turn BIGINT NOT NULL DEFAULT 0 CHECK (in_turn IN (0, 1)),
+  PRIMARY KEY (project, agent)
+);
 CREATE TABLE IF NOT EXISTS checkpoints (
   source_id BIGINT NOT NULL,
   format BIGINT NOT NULL,

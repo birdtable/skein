@@ -272,8 +272,7 @@ func TestABindingNamesItsAgent(t *testing.T) {
 	if b3 := agents(t, s)["builder-3"]; b3.State != "unknown" || b3.Open.RemoteControl == nil || *b3.Open.RemoteControl != "acme · builder-3" {
 		t.Errorf("a bound agent with no record: %+v", b3)
 	}
-	path, _ := cfg.Dirs.Binding("acme", "builder-3")
-	_ = os.WriteFile(path, []byte("{"), 0o600)
+	bindings.Of(cfg.Dirs.State).Break(errors.New("the binding's row could not be read"))
 	s, _ = read.New(cfg).Snapshot(bg, "acme", time.Time{})
 	if b3 := agents(t, s)["builder-3"]; b3.State != "unknown" || !strings.Contains(b3.Why, "binding") {
 		t.Errorf("a broken binding: %+v", b3)

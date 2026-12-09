@@ -31,13 +31,12 @@ func stateFile(t *testing.T, rel string, ago time.Duration) string {
 // #3475: prune's dry run names what goes and what stays, and deletes
 // nothing (R1); --apply deletes a roster agent's scratch untouched for
 // [disk] scratch_days and the folder of an agent no roster names, and
-// keeps recent scratch and the agent's binding.
+// keeps recent scratch.
 func TestPruneDeletesOnlyOnApply(t *testing.T) {
 	roster, _ := grow(t, &fakeLife{})
 	old := stateFile(t, "builder/scratch/old.md", 10*24*time.Hour)
 	recent := stateFile(t, "builder/scratch/recent.md", time.Hour)
 	bindTo(t, "tidy", "builder", session1)
-	bind := filepath.Join(filepath.Dir(filepath.Dir(old)), "session.json")
 	gone := filepath.Dir(stateFile(t, "gone/scratch/notes.md", time.Hour))
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Prune(PruneOptions{File: roster}) })
@@ -47,8 +46,8 @@ func TestPruneDeletesOnlyOnApply(t *testing.T) {
 	says(t, "dry run", out, "delete", "old.md", "untouched for 10 days", "no roster names gone", "keep", "recent.md", "under the 7 days", "dry run, nothing deleted", "prune --apply")
 	con.SetDryRun(false)
 	out, code = capture(t, func() int { return Prune(PruneOptions{File: roster}) })
-	if code != 0 || exists(old) || exists(gone) || !exists(recent) || !exists(bind) {
-		t.Fatalf("apply: exit %d; old %v, gone %v, recent %v, binding %v:\n%s", code, exists(old), exists(gone), exists(recent), exists(bind), out)
+	if code != 0 || exists(old) || exists(gone) || !exists(recent) {
+		t.Fatalf("apply: exit %d; old %v, gone %v, recent %v:\n%s", code, exists(old), exists(gone), exists(recent), out)
 	}
 	says(t, "apply", out, "pruned")
 	if out, code := capture(t, func() int { return Prune(PruneOptions{File: roster}) }); code != 0 {

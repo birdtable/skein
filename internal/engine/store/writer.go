@@ -47,6 +47,9 @@ type Writer struct {
 	// announce, where set, is told after each commit the tables its writes
 	// that named one moved (Announce).
 	announce atomic.Pointer[func(tables []string)]
+	// starts, where set, is what a session's start makes of its agent's
+	// binding as its event is taken in (BindStarts).
+	starts atomic.Pointer[StartBinder]
 }
 
 var _ spec.Store = (*Writer)(nil)

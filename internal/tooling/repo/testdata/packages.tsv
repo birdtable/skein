@@ -155,7 +155,6 @@ internal/engine/orchestrator/anchoring	ORCH-7
 internal/engine/orchestrator/loop	ORCH-2
 internal/engine/store	HOST-10
 internal/facts/agentdir	HOST-2
-internal/facts/binding	HOST-2
 internal/facts/clirun	HOST-9
 internal/facts/configrecord	ORCH-1
 internal/facts/event	HOST-9

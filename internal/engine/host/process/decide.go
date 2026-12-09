@@ -16,9 +16,10 @@ import (
 )
 
 // Decide answers one hook's question as the hook would, reading what the
-// fleet's session reads with fleet's environment, and giving put each event
-// it records in doing so.
-type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error)
+// fleet's session reads with fleet's environment, giving put each event
+// it records in doing so, and reading and writing its agents' bindings in
+// binds, the fleet's own rows, nil where its database keeps none.
+type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent, binds spec.BindingRows) (spec.HookAnswer, error)
 
 // PutEvent writes one event and its payload into the asked fleet's database.
 type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) error
@@ -70,7 +71,16 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
 		defer cancel()
 	}
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent)
+	if f.takeFleet != nil {
+		// what the fleet's hooks kept unsent, its sessions' starts among
+		// them, is taken in first, so the answer reads the binding a start
+		// made; one that can't be taken in is said by the take-in's own loop
+		_ = f.takeFleet(ask.Caller.Project, func(e spec.SpoolEvent, payload []byte) error { //nolint:errcheck // said by takeIn's loop, every unsentEvery
+			return f.putUnsent(ctx, e, payload)
+		})
+	}
+	binds, _ := rows.(spec.BindingRows) // a database that keeps none reads every binding as unread
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, binds)
 	if err != nil || ask.Guard == "" {
 		return a, err
 	}

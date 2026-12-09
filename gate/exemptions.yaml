@@ -132,13 +132,6 @@ exemptions:
     exit: internal/cli/cmd/job.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-facts-binding-nowait-test
-    rule: arch.ports.24
-    path: internal/facts/binding/nowait_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/facts/binding/nowait_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-jobs-pool-unix-test
     rule: arch.ports.24
     path: internal/jobs/pool_unix_test.go

@@ -15,9 +15,12 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Check is check of the formation file at path and every config file
@@ -228,9 +231,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	says(t, "status --tree", out, "operator", "`- hub", "`- builder-2", "may be this agent's", "1 session here that skein did not start",
 		"2 other sessions on this machine, outside the project's folders")
 
-	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "acme", "agents", "shop-lead", "session.json"), []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	bindings.Of(envDirs(t).State).Break(errors.New("the binding's row could not be read"))
 	out, _ = capture(t, func() int {
 		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
 	})
@@ -270,10 +271,11 @@ func TestViewRefusesBeforeItListens(t *testing.T) {
 	}
 }
 
-// Claude's SessionStart writes the agent's binding: the session id, the
-// transcript, the cwd and $CLAUDE_PID, for a session skein started. One
-// without SKEIN_PROJECT and SKEIN_AGENT is not skein's and is left alone,
-// and a payload that cannot be read still exits 0 and prints nothing (R9).
+// Claude's SessionStart records what binds the agent, which the Engine keeps
+// as it takes the start in (takeIn here): the session id, the transcript,
+// the cwd and $CLAUDE_PID, for a session skein started. One without
+// SKEIN_PROJECT and SKEIN_AGENT is not skein's and is left alone, and a
+// payload that cannot be read still exits 0 and prints nothing (R9).
 //
 // What it costs when this fails: a /clear's new session id is missed and
 // the agent is matched to nothing, or a broken payload stops a session.
@@ -288,6 +290,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
+	takeIn(t)
 	if _, err := bound.Read(envDirs(t), "acme", "hub"); !errors.Is(err, state.ErrNoBinding) {
 		t.Fatalf("a session skein did not start was bound: %v", err)
 	}
@@ -299,6 +302,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || strings.Contains(out, "additionalContext") {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
+	takeIn(t)
 	b, err := bound.Read(envDirs(t), "acme", "hub")
 	if err != nil || b.SessionID != "0f1e2d3c-4b5a-4968-8776-655443322110" || b.Source != "clear" || b.Cwd != "/w/acme/hub" ||
 		b.PID == nil || *b.PID != os.Getpid() || b.PIDStart == "" {
@@ -310,8 +314,27 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
 		t.Errorf("a broken payload: exit %d:\n%s", code, out)
 	}
+	takeIn(t)
 	if b, _ := bound.Read(envDirs(t), "acme", "hub"); b.Source != "clear" {
 		t.Error("a broken payload replaced the binding")
+	}
+}
+
+// takeIn takes in the events the hook kept for the Engine, as the Engine's
+// writer does: each session's start keeps its agent's binding by the hook's
+// rules.
+func takeIn(t *testing.T) {
+	t.Helper()
+	d := envDirs(t)
+	err := unsent.TakeIn(d.State, func(e spec.SpoolEvent, _ []byte) error {
+		old, err := bound.Read(d, e.Project, e.Agent)
+		if b, put, _ := hooks.BindAtStart(e, old, err, proc.Alive); put {
+			return bound.Write(d, b)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

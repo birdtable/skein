@@ -37,6 +37,8 @@ type Fleets struct {
 	// names; both set before the door opens.
 	decide Decide
 	host   string
+	// takeFleet is Config's TakeInFleet, set as decide is.
+	takeFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
 	// registered is Config's Registered, and jobKeep its JobHistoryKeep,
 	// set as decide is.
 	registered func(fleet string) (bool, error)

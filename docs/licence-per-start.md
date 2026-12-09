@@ -50,7 +50,7 @@ Black packages decide, outlined ones change, and the rest are not touched.
 | L3 | `domain/reconcile` | applies the override, resolves the label, says resume, move or fresh, with the reason |
 | L3 | `domain/guard` | checks the chosen account (R4), from a `Reading` |
 | L3 | `domain/authority` | refuses `--account` from an agent |
-| L2 | `facts/binding` | the home and the account a session runs on, and whether a command set it (`home`, `account`, `account_by`) |
+| L1 | `engine/store` | the home and the account a session runs on, and whether a command set it (`home`, `account`, `account_by`), in the fleet's bindings |
 | L2 | `facts/ledger` | the override of a queued start, and a line for each move |
 | L2 | `facts/configrecord` | treats the override as wanted, so it is not drift |
 | L1 | `adapters/runtime/claude/accounts` | lists labelled accounts; `machine.toml`'s homes reach it as a value |

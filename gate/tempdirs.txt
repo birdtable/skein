@@ -173,8 +173,6 @@
 2 internal/domain/state/holders_test.go link
 2 internal/domain/state/match_test.go link
 1 internal/facts/agentdir/agentdir_test.go
-4 internal/facts/binding/binding_test.go
-2 internal/facts/binding/nowait_test.go link
 4 internal/facts/configrecord/record_test.go
 1 internal/facts/inbox/cursor_test.go
 7 internal/facts/inbox/inbox_test.go

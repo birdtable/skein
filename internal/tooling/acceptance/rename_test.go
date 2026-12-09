@@ -98,10 +98,8 @@ func seedRename(t *testing.T, dir string, env map[string]string) (roster string,
 	if err := os.MkdirAll(oldState, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	binding := `{"schema":1,"project":"acme","agent":"builder-2","sessionId":"0c3e1d52-aaaa-bbbb-cccc-000000000001","pid":null,"at":"2026-10-24T08:00:00Z"}`
-	if err := os.WriteFile(filepath.Join(oldState, "session.json"), []byte(binding), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Bind(t, env, spec.Binding{Project: "acme", Agent: "builder-2", SessionID: "0c3e1d52-aaaa-bbbb-cccc-000000000001",
+		At: time.Date(2026, 10, 24, 8, 0, 0, 0, time.UTC)})
 	if err := os.WriteFile(filepath.Join(oldState, "wake"), []byte(".\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -152,8 +150,11 @@ func renamed(t *testing.T, run func(args ...string) clitest.Result, roster strin
 		}
 	}
 	newState := filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "fixer-1")
-	if b, err := os.ReadFile(filepath.Join(newState, "session.json")); err != nil || !strings.Contains(string(b), `"fixer-1"`) || !strings.Contains(string(b), "0c3e1d52") {
-		t.Errorf("the binding after: %s %v", b, err)
+	if b, ok := enginetest.Bound(t, env, "acme", "fixer-1"); !ok || b.Agent != "fixer-1" || !strings.HasPrefix(b.SessionID, "0c3e1d52") {
+		t.Errorf("the binding after: %+v %v", b, ok)
+	}
+	if b, ok := enginetest.Bound(t, env, "acme", "builder-2"); ok {
+		t.Errorf("the old name is still bound: %+v", b)
 	}
 	if _, err := os.Stat(filepath.Join(newState, "wake")); err != nil {
 		t.Error("the wake file did not follow")

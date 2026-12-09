@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"regexp"
 	"time"
 
@@ -56,11 +55,7 @@ func writeInstance(d paths.Dirs, in spec.Instance) error {
 }
 
 func agentState(d paths.Dirs, project, agent string) (string, error) {
-	p, err := d.Binding(project, agent)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(p), nil
+	return d.Agent(project, agent)
 }
 
 // readLaunched is the session agent's last start launched: fs.ErrNotExist

@@ -175,10 +175,13 @@ func Machine(d paths.Dirs) Deps {
 		},
 		Watchers: watchers(d, nil, nil), // Told gives them the stand-down's words
 		Record:   hooks.KeepUnsent,
-		Bind:     bound.Write,
-		Bound:    bound.Read,
-		Jobs:     MachineJobs(d),
-		Awake:    proc.HoldAwake,
+		// no Bind or Bound: the hook's own process reads no binding, so an
+		// event costs no second call to the Engine. Its start's binding
+		// rides the start's event, which the Engine applies as it takes it
+		// in, and the Engine stamps the turn on the events it takes in; the
+		// Engine's own answers read the fleet's rows (BindingsIn).
+		Jobs:  MachineJobs(d),
+		Awake: proc.HoldAwake,
 		Holds: func(project string) (map[string]plan.Stop, error) {
 			if d.State == "" {
 				return nil, errNoState
@@ -187,6 +190,25 @@ func Machine(d paths.Dirs) Deps {
 		},
 	}
 }
+
+// BindingsIn is the binding's write and read over a fleet's own rows, for
+// the hook's answers the Engine gives: each call within ctx. A fleet whose
+// database keeps no bindings reads every one as unread and keeps none.
+func BindingsIn(ctx context.Context, rows spec.BindingRows) (bind func(paths.Dirs, bound.Binding) error, read func(paths.Dirs, string, string) (bound.Binding, error)) {
+	if rows == nil {
+		return func(paths.Dirs, bound.Binding) error { return errNoBindings },
+			func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, errNoBindings }
+	}
+	return func(_ paths.Dirs, b bound.Binding) error {
+			b.Schema = bound.Schema
+			return rows.PutBinding(ctx, b)
+		}, func(_ paths.Dirs, project, agent string) (bound.Binding, error) {
+			return rows.Binding(ctx, project, agent)
+		}
+}
+
+// errNoBindings is a fleet whose database keeps no bindings.
+var errNoBindings = errors.New("the fleet's database keeps no bindings")
 
 // errNoState is a Dirs with no state folder: the home and XDG_STATE_HOME
 // were not read.

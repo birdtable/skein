@@ -1,0 +1,17 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+session_id	text	no	0
+transcript	text	yes	0
+cwd	text	yes	0
+pid	integer	yes	0
+pid_start	text	yes	0
+source	text	yes	0
+config	text	yes	0
+home	text	yes	0
+account	text	yes	0
+account_by	text	yes	0
+run_id	text	yes	0
+at	time	no	0
+step	integer	no	0
+in_turn	bool	no	0

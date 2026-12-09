@@ -170,6 +170,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		State:   d.State,
 		Inbox:   hostInbox(machine),
 		TakeIn:  func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
+		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
+			return unsent.TakeInProject(d.State, fleet, put)
+		},
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {

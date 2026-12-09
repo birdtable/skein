@@ -21,4 +21,5 @@ func readDirs() (paths.Dirs, error) {
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.ReadDirs = readDirs
 	bound.Wire() // an agent's binding in those folders, as the view reads it
+	bound.Use(bindingRows)
 }

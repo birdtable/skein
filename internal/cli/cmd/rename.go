@@ -155,12 +155,12 @@ func renamePlanFor(t *config.Tree, a formation.Agent, newName string, tg Target)
 		}
 		rp.files = append(rp.files, [2]string{from, to})
 	}
-	oldState, _ := t.Dirs().Binding(f.Project, a.Name) //nolint:errcheck // no binding path is no binding to move, as on main (#3455: the line only takes the run's Dirs)
-	newState, err := t.Dirs().Binding(f.Project, newName)
+	oldState, _ := t.Dirs().Agent(f.Project, a.Name) //nolint:errcheck // no folder's path is no folder to move, as on main (#3455: the line only takes the run's Dirs)
+	newState, err := t.Dirs().Agent(f.Project, newName)
 	if err != nil {
 		return rp, ending.As(ending.Usage, ui.Die("%v", err))
 	}
-	rp.oldState, rp.newState = filepath.Dir(oldState), filepath.Dir(newState)
+	rp.oldState, rp.newState = oldState, newState
 	rp.haveState = pathExists(rp.oldState)
 	if rp.haveState && pathExists(rp.newState) {
 		return rp, ending.As(ending.Usage, ui.Die("%s is there already", ui.Name(rp.newState)))
