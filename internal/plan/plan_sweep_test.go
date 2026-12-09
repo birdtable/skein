@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -56,14 +57,14 @@ func TestTheSweepEverySetsTheFloorRound(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var mu sync.Mutex
-		var at []time.Duration
+		var at []time.Time // the bubble's clock, which only pass moves
 		every := 5 * time.Minute
 		start := time.Now()
 		w := &Watcher{Floor: time.Hour, Every: func() time.Duration { mu.Lock(); defer mu.Unlock(); return every },
 			Round: func(context.Context, string) (Plan, error) {
 				mu.Lock()
 				defer mu.Unlock()
-				at = append(at, time.Since(start))
+				at = append(at, time.Now())
 				every = 2 * time.Minute
 				return Plan{}, nil
 			}}
@@ -77,8 +78,12 @@ func TestTheSweepEverySetsTheFloorRound(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if len(at) != 3 || at[0] != 0 || at[1] != 2*time.Minute || at[2] != 4*time.Minute {
-			t.Errorf("rounds at %v, want 0s, 2m, 4m", at)
+		var after []time.Duration
+		for _, a := range at {
+			after = append(after, a.Sub(start))
+		}
+		if !slices.Equal(after, []time.Duration{0, 2 * time.Minute, 4 * time.Minute}) {
+			t.Errorf("rounds at %v, want 0s, 2m, 4m", after)
 		}
 	})
 }
