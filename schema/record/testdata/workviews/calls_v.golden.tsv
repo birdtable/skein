@@ -10,6 +10,6 @@ k3	m1	3	NULL	1795136100000	m-a	NULL	NULL	NULL	NULL	0	skein/b2	tool_use	NULL	90	3
 k4	m1	4	NULL	1795137300000	m-b	NULL	NULL	NULL	NULL	0	NULL	end_turn	NULL	80	40	0	0	50	0	0	1	404	2026-11-20 01:15:00	130	main	acme	builder-2	NULL	box	fleet	builder	core	m-b	acct-2	acme/acme#4	dispatch	0.000342500	1	USD
 k5	m1	5	NULL	1795138500000	m-a	NULL	NULL	NULL	fast	0	NULL	end_turn	NULL	10	5	0	0	7	9	2	1	405	2026-11-20 01:35:00	26	main	acme	builder-2	NULL	box	fleet	builder	core	m-b	acct-2	acme/acme#4	dispatch	0.020185250	1	USD
 k6	m2	1	NULL	1795140300000	m-a	NULL	NULL	NULL	NULL	0	NULL	end_turn	NULL	1	2	0	3	4	5	0	1	406	2026-11-20 02:05:00	13	main	acme	builder-2	NULL	box	fleet	builder	core	m-b	acct-2	acme/acme#7	now-line	0.000078900	1	USD
-k7	m2	2	NULL	1795141200000	m-z	NULL	NULL	NULL	NULL	0	NULL	end_turn	NULL	1	2	0	3	4	5	0	1	407	2026-11-20 02:20:00	13	main	acme	builder-2	NULL	box	fleet	builder	core	m-b	acct-2	NULL	NULL	NULL	0	NULL
+k7	m2	2	NULL	1795141200000	m-z	m-a	NULL	NULL	NULL	0	NULL	end_turn	NULL	1	2	0	3	4	5	0	1	407	2026-11-20 02:20:00	13	main	acme	builder-2	NULL	box	fleet	builder	core	m-b	acct-2	NULL	NULL	NULL	0	NULL
 k8	h1	1	NULL	1795132860000	m-a	NULL	NULL	NULL	NULL	0	NULL	end_turn	NULL	5	5	0	5	5	5	0	1	408	2026-11-20 00:01:00	20	main	acme	hub	NULL	box	fleet	hub	NULL	m-a	acct-1	acme/acme#5	pr-link	0.000140250	1	USD
-k9	h1	2	NULL	1795135500000	m-a	NULL	NULL	NULL	NULL	0	NULL	end_turn	NULL	6	6	0	6	6	6	0	1	409	2026-11-20 00:45:00	24	main	acme	hub	NULL	box	fleet	hub	NULL	m-a	acct-1	acme/acme#5	pr-link	0.000168300	1	USD
+k9	h1	2	NULL	1795135500000	m-a	NULL	NULL	NULL	NULL	0	NULL	end_turn	NULL	NULL	6	0	6	6	6	0	1	409	2026-11-20 00:45:00	NULL	main	acme	hub	NULL	box	fleet	hub	NULL	m-a	acct-1	acme/acme#5	pr-link	NULL	1	USD
