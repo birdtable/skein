@@ -3,19 +3,13 @@ package proc
 // The command lines of one program (#3594, #3595), for the runtime that
 // names it (R8), which reads its own flags from them and drops the rest.
 // They are never shown or logged: arguments are where secrets travel, and
-// ReadTable never reads them.
+// ReadTable never reads them. go-proc's Cmdlines reads them on every system
+// (A-32), so nothing here is decided by the system's name.
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -24,96 +18,98 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// linux is the GOOS whose /proc holds each process's command line.
-const linux = "linux"
-
-// psMaxOutput is the most of ps's table read back: a full table on a busy
-// machine is well under a megabyte.
-const psMaxOutput = 16 << 20
+// argsWait is the longest Args waits for the listing: on Linux a process can
+// stall the read of its own command line, and Cmdlines has no bound of its own.
+const argsWait = 5 * time.Second
 
 // Args are the live processes whose program's base name is program, each
-// with its command line: ps on macOS, /proc's cmdline on Linux, gopsutil on
-// Windows (args_windows.go). It is an error only when the table could not be
-// read at all, and ps's read ends with ctx or after 5s.
+// with its command line, as go-proc's Cmdlines reads them. It is an error
+// when the listing could not be read whole, and the read ends with ctx or
+// after 5s.
 func Args(ctx context.Context, program string) ([]spec.ProcArgs, error) {
-	switch runtime.GOOS {
-	case linux:
-		return linuxArgs("/proc", program)
-	case "windows":
-		return windowsArgs(ctx, program)
+	ctx, cancel := context.WithTimeout(ctx, argsWait)
+	defer cancel()
+	type listing struct {
+		lines []gp.Cmdline
+		err   error
 	}
-	ps, err := exec.LookPath("ps")
-	if err != nil {
-		return nil, err
+	done := make(chan listing, 1)
+	// The read runs in a goroutine Args can leave, as Cmdlines asks of a
+	// caller that can't wait; it ends when the stalled read does.
+	go func() {
+		lines, err := gp.Cmdlines()
+		done <- listing{lines, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("the command lines: %w", ctx.Err())
+	case l := <-done:
+		return argsOf(l.lines, l.err, program)
 	}
-	// -ww: the whole line, never cut to a width
-	r, err := gp.Run(ctx, gp.Cmd{
-		Path: ps, Args: []string{"-A", "-ww", "-o", "pid=,args="},
-		Env:     append(os.Environ(), "LC_ALL=C"), //nolint:forbidigo // this process's environment, as os/exec gave ps, in the C locale
-		Timeout: 5 * time.Second, MaxOutput: psMaxOutput,
-	})
+}
+
+// argsOf keeps the lines of program from Cmdlines' listing. A listing cut at
+// go-proc's budget is an error, never the lines read before it: a process it
+// left out would read as not running, where it is unknown (R5), and a start
+// would go ahead beside a claude holding its session (R4). So is a listing
+// with no process at all, which at least this one would be.
+func argsOf(lines []gp.Cmdline, err error, program string) ([]spec.ProcArgs, error) {
 	switch {
+	case errors.Is(err, gp.ErrCmdlinesBudget):
+		return nil, fmt.Errorf("the command lines past the first %d are unread: %w", len(lines), err)
 	case err != nil:
 		return nil, err
-	case r.Code != 0:
-		return nil, fmt.Errorf("ps: exit status %d", r.Code)
+	case len(lines) == 0:
+		return nil, errors.New("no process's command line could be read")
 	}
-	return parseArgs(r.Stdout, program)
-}
-
-// parseArgs reads ps's lines, a pid then the command line, and keeps the
-// lines of program. ps joins the words with spaces, so a word that held one
-// is split: the flags a runtime reads take values without them.
-func parseArgs(out []byte, program string) ([]spec.ProcArgs, error) {
 	var got []spec.ProcArgs
-	n := 0
-	sc := bufio.NewScanner(bytes.NewReader(out))
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
-	for sc.Scan() {
-		f := strings.Fields(sc.Text())
-		if len(f) < 2 {
+	for _, l := range lines {
+		if len(l.Argv) == 0 {
 			continue
 		}
-		pid, err := strconv.Atoi(f[0])
-		if err != nil {
-			continue
+		if argv, ok := programLine(l.Argv, program); ok {
+			got = append(got, spec.ProcArgs{PID: l.Pid, Argv: argv})
 		}
-		n++
-		if filepath.Base(f[1]) == program {
-			got = append(got, spec.ProcArgs{PID: pid, Argv: f[1:]})
-		}
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
-	if n == 0 {
-		return nil, errors.New("ps listed no processes")
 	}
 	return got, nil
 }
 
-// linuxArgs reads /proc/<pid>/cmdline for every pid under root, its words
-// split at NUL as the process was handed them. A process gone between the
-// listing and the read is skipped.
-func linuxArgs(root, program string) ([]spec.ProcArgs, error) {
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return nil, err
+// entries are the npm entry scripts of a program, by its name: the script
+// node runs, through the npm shim or by hand, for an npm install (#3461). A
+// launch check that missed those would let two processes open one
+// transcript (R4).
+var entries = map[string][]string{"claude": {"@anthropic-ai/claude-code/cli.js"}}
+
+// programLine is argv as program's command line: as it is where argv's first
+// word is program's image; for node's, from the argument that names
+// program's entry script on, so that script stands where the program would
+// and node's own flags are dropped; and no line at all otherwise.
+func programLine(argv []string, program string) ([]string, bool) {
+	if isImage(base(argv[0]), program) {
+		return argv, true
 	}
-	var got []spec.ProcArgs
-	for _, e := range entries {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join(root, e.Name(), "cmdline")) //nolint:gosec // /proc/<pid>/cmdline
-		if err != nil || len(b) == 0 {
-			continue
-		}
-		argv := strings.Split(strings.TrimRight(string(b), "\x00"), "\x00")
-		if filepath.Base(argv[0]) == program {
-			got = append(got, spec.ProcArgs{PID: pid, Argv: argv})
+	if !isImage(base(argv[0]), "node") {
+		return nil, false
+	}
+	for i, a := range argv {
+		a = strings.ToLower(strings.ReplaceAll(a, `\`, "/"))
+		for _, e := range entries[program] {
+			if strings.HasSuffix(a, e) {
+				return argv[i:], true
+			}
 		}
 	}
-	return got, nil
+	return nil, false
+}
+
+// base is the last element of a program's path, split at either separator:
+// a Windows command line names its image with backslashes.
+func base(path string) string {
+	return path[strings.LastIndexAny(path, `/\`)+1:]
+}
+
+// isImage is whether name, a program's base name, is program's: Windows
+// names it with its .exe and folds case.
+func isImage(name, program string) bool {
+	return strings.EqualFold(strings.TrimSuffix(strings.ToLower(name), ".exe"), program)
 }

@@ -7,18 +7,18 @@ import (
 	"testing"
 )
 
-// #3461: gopsutil fills the process and machine ports on Windows alone.
-// Linux and macOS keep their own readers, measured and cheap. So in go list
-// -deps of the binary for Linux and macOS no package of this module imports
-// gopsutil, and the macOS build links none at all (A-31: its purego takes
-// over the runtime's cgo hooks). On Linux go-proc's load is built on
-// gopsutil's load.Avg, so that build links what go-proc imports, and no more.
-// For Windows this module's adapters import it, so the test is seen to read
-// the build it names.
+// A-31, A-32: go-proc reads the process and machine ports on every system,
+// Windows too, so in go list -deps of the binary for Linux, macOS and Windows
+// no package of this module imports gopsutil, and the macOS build links none
+// at all (its purego takes over the runtime's cgo hooks). go-proc's load is
+// built on gopsutil's load.Avg, so the other builds link what go-proc
+// imports, and no more. Each build's listing must name the module's own
+// packages, so the test is seen to read the build it names.
 //
 // What it costs when this fails: gopsutil's process, memory and host readers
-// are linked into every Linux and Mac build again, which A-31 took out.
-func TestGopsutilIsLinkedOnWindowsAlone(t *testing.T) {
+// are linked into skein's builds again, beside go-proc's, which A-31 and A-32
+// took out.
+func TestNoPackageImportsGopsutil(t *testing.T) {
 	t.Parallel()
 	module, _ := goImports(t)
 	root := filepath.Join("..", "..", "..")
@@ -29,12 +29,13 @@ func TestGopsutilIsLinkedOnWindowsAlone(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s/%s: %v", goos, goarch, err)
 			}
+			if !strings.Contains(string(out), module+"/cmd/skein ") {
+				t.Fatalf("%s/%s: go list names no package of %s, so this reads no build", goos, goarch, module)
+			}
 			ours, linked := gopsutilUse(string(out), module)
 			switch {
-			case goos == "windows" && len(ours) == 0:
-				t.Errorf("%s/%s: no package of %s imports gopsutil, so this reads no build that holds it", goos, goarch, module)
-			case goos != "windows" && len(ours) > 0:
-				t.Errorf("%s/%s: %s import gopsutil: it is the Windows adapters' alone (#3461)", goos, goarch, strings.Join(ours, ", "))
+			case len(ours) > 0:
+				t.Errorf("%s/%s: %s import gopsutil: go-proc reads every system (A-32)", goos, goarch, strings.Join(ours, ", "))
 			case goos == "darwin" && len(linked) > 0:
 				t.Errorf("%s/%s links %s: the macOS build links no gopsutil (A-31)", goos, goarch, strings.Join(linked, ", "))
 			}
