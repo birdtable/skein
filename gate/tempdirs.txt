@@ -191,7 +191,6 @@
 3 internal/hook/record_test.go
 1 internal/hook/roster_git_test.go
 3 internal/hook/standdown_test.go
-1 internal/hook/start_runid_test.go
 4 internal/jobs/clock_test.go
 1 internal/jobs/pool_test.go
 1 internal/jobs/pool_unix_test.go

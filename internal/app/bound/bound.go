@@ -83,7 +83,7 @@ func Read(d paths.Dirs, project, agent string) (Binding, error) {
 	if err != nil {
 		return Binding{}, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; bound's callers hand in no context
 	defer cancel()
 	b, err := r.Binding(ctx, project, agent)
 	if errors.Is(err, spec.ErrEngineNeverRan) {
@@ -103,7 +103,7 @@ func Write(d paths.Dirs, b Binding) error {
 		b.At = time.Now().UTC()
 	}
 	b.Schema = Schema
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; bound's callers hand in no context
 	defer cancel()
 	return r.PutBinding(ctx, b)
 }
@@ -145,7 +145,7 @@ func RenameAgent(d paths.Dirs, project, old, newName string) error {
 	if err := agentdir.Move(from, to); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; bound's callers hand in no context
 	defer cancel()
 	if err := r.MoveBinding(ctx, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and its binding did not: %w", err)

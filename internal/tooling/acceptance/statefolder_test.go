@@ -64,7 +64,7 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 // beside the agent.
 func roomForTwo(t *testing.T, path string) {
 	t.Helper()
-	b, err := os.ReadFile(path) //nolint:gosec // the case's own roster
+	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

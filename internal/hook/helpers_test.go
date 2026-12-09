@@ -106,7 +106,7 @@ func (x *fixture) takeIn(e spec.SpoolEvent) spec.SpoolEvent {
 	if e.Kind != spec.SpoolSessionStart {
 		return e
 	}
-	old, err := state.Binding{}, error(state.ErrNoBinding)
+	old, err := state.Binding{}, state.ErrNoBinding
 	if x.d.Bound != nil {
 		old, err = x.d.Bound(x.d.Dirs, e.Project, e.Agent)
 	}
@@ -116,7 +116,7 @@ func (x *fixture) takeIn(e spec.SpoolEvent) spec.SpoolEvent {
 	}
 	b, put, note := hooks.BindAtStart(e, old, err, alive)
 	if put && x.d.Bind != nil {
-		_ = x.d.Bind(x.d.Dirs, b) //nolint:errcheck // the Engine's write, which the hook never waits on
+		_ = x.d.Bind(x.d.Dirs, b) // the Engine's write, which the hook never waits on
 	}
 	if note != "" {
 		e.Data = maps.Clone(e.Data)

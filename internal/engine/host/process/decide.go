@@ -79,7 +79,10 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 			return f.putUnsent(ctx, e, payload)
 		})
 	}
-	binds, _ := rows.(spec.BindingRows) // a database that keeps none reads every binding as unread
+	var binds spec.BindingRows // a database that keeps none reads every binding as unread
+	if b, ok := rows.(spec.BindingRows); ok {
+		binds = b
+	}
 	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, binds)
 	if err != nil || ask.Guard == "" {
 		return a, err
