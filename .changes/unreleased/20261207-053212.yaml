@@ -1,3 +1,0 @@
-body: |-
-  - The release carries skein-engine beside skein: every archive holds it, and the Linux .deb and .rpm put it at `/usr/bin/skein-engine`. It is built with cgo, for DuckDB's library, on each system's own machine. On macOS it needs macOS 15.0 or later. On Linux it is statically linked, so the packages still depend on no other package. THIRD_PARTY_NOTICES now also carries DuckDB's own licence files.
-time: 2026-12-07T05:32:12.000000+01:00

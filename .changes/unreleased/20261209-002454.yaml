@@ -1,4 +1,0 @@
-kind: Added
-body: |-
-  - The view says in Needs you when notices to you are not getting through: how many, since the first failure, and the last try and what it said, until one is delivered. A notice whose ask has closed still counts until then, in the view, `skein status` and `skein doctor`.
-time: 2026-12-09T00:25:00.000000+00:00

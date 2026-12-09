@@ -67,7 +67,13 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
+	// the roster by its real path, which the command's park names: the Engine
+	// owns a fleet by the file's path, and a temp folder under a link has two
+	roster, err := filepath.EvalSymlinks(filepath.Join(dir, "skein.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	// the worker asks for its Commands from its start, and its round starts

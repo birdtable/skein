@@ -1,1 +1,0 @@
-skein finds cswap's folder through go-files' appdirs, without naming a system. On Linux and macOS it is the same folder as before. On FreeBSD, for which no archive ships, it is now the XDG data folder, as on Linux.

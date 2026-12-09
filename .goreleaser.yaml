@@ -1,8 +1,8 @@
 # GoReleaser builds a release from its tag: the release workflow (.github/workflows/release.yml)
 # runs it twice with --skip=publish, holds what it built to checksums.txt, runs the Linux archive's
 # binary (hatch release check --run), and only when the two builds are the same publishes the
-# release with the version's change notes (#3457, #3574). The workflow names the tag in GORELEASER_CURRENT_TAG, as a second tag on
-# one commit would otherwise be read as the release's (B-673). The four archives and
+# release with the version's change notes. The workflow names the tag in GORELEASER_CURRENT_TAG, as a second tag on
+# one commit would otherwise be read as the release's. The four archives and
 # checksums.txt are the release's assets. GoReleaser builds skein alone: skein-engine is built
 # with cgo, for DuckDB's library, so the release's engine jobs build it on each system's own runner (task
 # release-engine) into .tools/engine/<os>_<arch>, and the archives and packages carry it from
@@ -15,8 +15,8 @@ project_name: skein
 
 # The licences of every module the binary links, against the list, and THIRD_PARTY_NOTICES,
 # which each archive carries: a licence off the list stops the build (the Taskfile's licences
-# member, run alone and judged, #3450).
-# The page every archive's skein carries is built here too (B-719): task release-page installs
+# member, run alone and judged).
+# The page every archive's skein carries is built here too: task release-page installs
 # it from its lock, builds it and writes go build's -overlay, which the build below reads, so
 # nothing is written where the binary embeds it. Without it, v0.2.3's archives served no page.
 # The licences run keeps its results in a folder of its own (SKEIN_GATE_DIR): inside smoke-install,
@@ -35,7 +35,7 @@ builds:
     # The first user is on a Mac; Linux is the other system a person runs it on.
     goos: [darwin, linux]
     goarch: [amd64, arm64]
-    # A build of the same tag makes the same bytes (#3574: the release builds twice and compares):
+    # A build of the same tag makes the same bytes (the release builds twice and compares):
     # no path of the runner in the binary, and its time the commit's, not the build's.
     flags:
       - -trimpath
@@ -62,7 +62,7 @@ archives:
       - {src: '.tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*', strip_parent: true, info: {mode: 0755, mtime: '{{ .CommitDate }}'}}
 
 # The Linux packages: a .deb and an .rpm of skein, skein-hook and skein-engine, for amd64 and arm64,
-# from one stanza (#2746). skein-hook is skein's own hook command, which `skein setup` copies into the
+# from one stanza. skein-hook is skein's own hook command, which `skein setup` copies into the
 # state folder; the package ships the same binary under that name. skein-engine is fully static, so
 # the packages depend on no glibc or libstdc++. No unit file and nothing under
 # /etc: `skein setup` writes the user's unit, not root (R6). TestDebContents holds this as data.

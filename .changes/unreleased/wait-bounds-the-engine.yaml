@@ -1,3 +1,0 @@
-body: |-
-  - `skein stop --wait` and `skein run --wait` end by the end of the wait and 30 seconds more, even when the Engine took the stop or the start and has not said it is done. Before, they could wait up to five minutes on the Engine whatever `--wait` said. They end not ready (exit 4), and `skein stop` gives the line that asks again.
-time: 2026-12-08T22:48:48.000000+00:00

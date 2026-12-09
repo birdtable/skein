@@ -73,7 +73,7 @@ func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
 		return ending.As(ending.Usage, ui.End(ui.Refused(fmt.Sprintf("something else holds %s (%v). Name another in machine.toml's view_addr", at.addr, err))))
 	}
 	return ending.As(ending.NotReady, ui.End(ui.Refused(fmt.Sprintf("nothing answers on %s. The Engine serves Skein Web there while it runs: %s starts it, and %s says why the page is not served",
-		at.addr, ui.Name("skein engine start"), ui.Name(filepath.Join(d.State, "web.log"))))))
+		at.addr, ui.Name("skein engine start --apply"), ui.Name(filepath.Join(d.State, "web.log"))))))
 }
 
 // viewAt is where a view of scope is: the address as given, the one to

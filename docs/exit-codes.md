@@ -26,7 +26,7 @@ the kind. No skein command ends on it.
 
 ## The old codes
 
-Until #3453, skein exited with sysexits' codes, and a script that branched on
+Earlier releases of skein exited with sysexits' codes, and a script that branched on
 them reads these instead:
 
 | Was | Now |

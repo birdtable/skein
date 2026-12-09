@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine sweeps each fleet's database once a day: the detail of what a session did (its events, tool calls, API calls, steps and cost lines) older than `keep_days` (400 when unset) goes once Claude has written the session's total, the facts of a run and the ledger stay, and each table's sweep is a `swept` line in the ledger with its cut-off and count. `keep_days` is set under `[record]` in `skein.toml`, or for every fleet under `[store]` in machine.toml beside `sweep_every`; `[inbox] note_keep_days` (7 when unset) removes a long note's file that many days after its delivery. `skein check` refuses a value under a day.
-time: 2026-12-09T01:45:00.000000+00:00

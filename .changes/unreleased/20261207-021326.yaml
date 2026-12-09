@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine owns fleets: on its socket, `POST /own` with a fleet's name and its roster file owns it, `POST /let-go` lets it go, and `GET /fleets` says which it owns and since when. Each message carries the contract version, and one of another version is refused.
-time: 2026-12-07T02:13:26.481101+01:00

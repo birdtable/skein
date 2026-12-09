@@ -1,3 +1,0 @@
-body: |-
-  - One skein-engine runs for a user. It takes its lock, `engine.lock` in skein's state folder, before it opens a database or listens. A second skein-engine of the same user is refused with exit code 3 and a line naming the process that holds the lock and since when.
-time: 2026-12-07T08:04:24.000000+01:00

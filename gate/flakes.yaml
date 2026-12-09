@@ -1,9 +1,9 @@
-# The known flakes (#3840, LC-4; the operator approved one retry on 4 Dec 2026): one line a
+# The known flakes: one line a
 # flake, with the test, its package below the module, a regexp of the failure text it shows, the
 # ticket or register row that tracks it, and the day it was added. A red that matches a row by
 # its name and its text is run again once, alone (gate retry); any other red stays red, with no
 # ruling asked. A hunt, -count=N or a package run many times, is by hand and never in a proof.
 format: 1
 flakes:
-  # held: the Mac only, 0 in 500 on Linux; dropped when #3609's dump names why e2e left Waiting
-  - {test: TestPriorityThenArrival, package: internal/adapters/machine, text: "the queue: <nil> .*Waiting:\[\{Slot:-1 Project:zeta Agent:builder-1", ticket: "#3609", added: 2026-12-04}
+  # held: the Mac only, 0 in 500 on Linux; dropped when the dump names why e2e left Waiting
+  - {test: TestPriorityThenArrival, package: internal/adapters/machine, text: "the queue: <nil> .*Waiting:\[\{Slot:-1 Project:zeta Agent:builder-1", ticket: B-464, added: 2026-12-04}

@@ -24,7 +24,7 @@ import (
 // Unwrap's.
 func WrapRuntime(r *Recorder, rt spec.Runtime) (spec.Runtime, error) {
 	link := Link{Adapter: "runtime/" + rt.Name(), Direction: localExecAndFiles, Protocol: "process and file read",
-		R9: "closed for starts while its session list can't be read (B-106)"}
+		R9: "closed for starts while its session list can't be read"}
 	if err := Register(link); err != nil {
 		return nil, err
 	}

@@ -18,8 +18,8 @@ import (
 func TestCaps(t *testing.T) {
 	t.Parallel()
 	d := Declared()
-	if e := d[spec.CapGuardClosed]; e.State != spec.CapOff || !strings.Contains(e.Reason, "G-293") {
-		t.Errorf("guard-closed is %s (%q), want off with G-293 as the reason", e.State, e.Reason)
+	if e := d[spec.CapGuardClosed]; e.State != spec.CapOff || !strings.Contains(e.Reason, "fails open") {
+		t.Errorf("guard-closed is %s (%q), want off, saying the hook fails open", e.State, e.Reason)
 	}
 	fixtures := map[spec.Capability]runtimetest.Fixture{}
 	for c := range d {

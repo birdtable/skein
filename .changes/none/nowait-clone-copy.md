@@ -1,1 +1,0 @@
-no change a person sees: the copy of a worktree's ignored files opens each one through go-files' confine.OpenNoWait, which never waits on a pipe and follows a link inside the clone, as the open it replaces did

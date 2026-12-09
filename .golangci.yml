@@ -114,7 +114,7 @@ linters:
               desc: "cli.look.1: terminal styling belongs to the shared UI module"
             - pkg: github.com/muesli/termenv
               desc: "cli.look.1: terminal styling belongs to the shared UI module"
-        # cli.look.1, #3460: go-console draws and skein's look is its own. Charm (fang,
+        # cli.look.1: go-console draws and skein's look is its own. Charm (fang,
         # lipgloss, huh, bubbletea and the x modules) is imported by the terminal app,
         # under internal/surfaces/tui; by skein's style layer, internal/surfaces/cli/ui,
         # whose lipgloss styles the app shares; and by the test tooling, whose
@@ -298,7 +298,7 @@ linters:
               desc: "supply.intake.6: row file-owner-and-mode: it parses a garbled group id as 0, so a trust decision cannot rest on it; instead: golang.org/x/sys"
             - pkg: github.com/hectane/go-acl
               desc: "supply.intake.6: row file-owner-and-mode: x/sys/windows sets the same ACL with no new dependency; instead: golang.org/x/sys"
-        # The register of libraries for skein (#3472, .gragas/uses.yaml): each module a
+        # The register of libraries for skein (.gragas/uses.yaml): each module a
         # pick bans that no row above denies. Nothing in skein imports one, so the
         # rule is silent until a change adds one. A ban on a module skein still imports
         # waits in uses.yaml as denied_later, and lands with the ticket that removes it.
@@ -307,57 +307,57 @@ linters:
           files: ["$all"]
           deny:
             - pkg: github.com/google/renameio
-              desc: "#3472: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
+              desc: "register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
             - pkg: github.com/moby/sys/atomicwriter
-              desc: "#3472: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
+              desc: "register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
             - pkg: github.com/natefinch/atomic
-              desc: "#3472: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
+              desc: "register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
             - pkg: github.com/dchest/safefile
-              desc: "#3472: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
+              desc: "register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
             - pkg: tailscale.com/atomicfile
-              desc: "#3472: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
+              desc: "register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
             - pkg: github.com/alexflint/go-filemutex
-              desc: "#3472: register row go-files/lock: one holder per path with a holder note; instead: github.com/birdtable/go-files/lock"
+              desc: "register row go-files/lock: one holder per path with a holder note; instead: github.com/birdtable/go-files/lock"
             - pkg: github.com/juju/fslock
-              desc: "#3472: register row go-files/lock: one holder per path with a holder note; instead: github.com/birdtable/go-files/lock"
+              desc: "register row go-files/lock: one holder per path with a holder note; instead: github.com/birdtable/go-files/lock"
             - pkg: github.com/nightlyone/lockfile
-              desc: "#3472: register row go-files/lock: one holder per path with a holder note; instead: github.com/birdtable/go-files/lock"
+              desc: "register row go-files/lock: one holder per path with a holder note; instead: github.com/birdtable/go-files/lock"
             - pkg: github.com/cyphar/filepath-securejoin
-              desc: "#3472: register row go-files/confine: a name stays beneath a folder and follows no link; instead: github.com/birdtable/go-files/confine"
+              desc: "register row go-files/confine: a name stays beneath a folder and follows no link; instead: github.com/birdtable/go-files/confine"
             - pkg: github.com/google/safeopen
-              desc: "#3472: register row go-files/confine: a name stays beneath a folder and follows no link; instead: github.com/birdtable/go-files/confine"
+              desc: "register row go-files/confine: a name stays beneath a folder and follows no link; instead: github.com/birdtable/go-files/confine"
             - pkg: github.com/containerd/continuity
-              desc: "#3472: register row go-files/confine: a name stays beneath a folder and follows no link; instead: github.com/birdtable/go-files/confine"
+              desc: "register row go-files/confine: a name stays beneath a folder and follows no link; instead: github.com/birdtable/go-files/confine"
             - pkg: github.com/adrg/xdg
-              desc: "#3472: register row go-files/appdirs: config; instead: github.com/birdtable/go-files/appdirs"
+              desc: "register row go-files/appdirs: config; instead: github.com/birdtable/go-files/appdirs"
             - pkg: github.com/kirsle/configdir
-              desc: "#3472: register row go-files/appdirs: config; instead: github.com/birdtable/go-files/appdirs"
+              desc: "register row go-files/appdirs: config; instead: github.com/birdtable/go-files/appdirs"
             - pkg: github.com/carlmjohnson/versioninfo
-              desc: "#3472: register row go-run/version: the build version: stamp; instead: github.com/birdtable/go-run/version"
+              desc: "register row go-run/version: the build version: stamp; instead: github.com/birdtable/go-run/version"
             - pkg: github.com/caarlos0/go-version
-              desc: "#3472: register row go-run/version: the build version: stamp; instead: github.com/birdtable/go-run/version"
+              desc: "register row go-run/version: the build version: stamp; instead: github.com/birdtable/go-run/version"
             - pkg: github.com/kardianos/service
-              desc: "#3472: register row go-proc/service: install; instead: github.com/birdtable/go-proc/service"
+              desc: "register row go-proc/service: install; instead: github.com/birdtable/go-proc/service"
             - pkg: howett.net/plist
-              desc: "#3472: register row go-proc/service: install; instead: github.com/birdtable/go-proc/service"
+              desc: "register row go-proc/service: install; instead: github.com/birdtable/go-proc/service"
             - pkg: github.com/takama/daemon
-              desc: "#3472: register row go-proc/service: install; instead: github.com/birdtable/go-proc/service"
+              desc: "register row go-proc/service: install; instead: github.com/birdtable/go-proc/service"
             - pkg: github.com/cloudflare/tableflip
-              desc: "#3472: register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
+              desc: "register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
             - pkg: github.com/ory/graceful
-              desc: "#3472: register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
+              desc: "register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
             - pkg: github.com/pseidemann/finish
-              desc: "#3472: register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
+              desc: "register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
             - pkg: github.com/libp2p/go-socket-activation
-              desc: "#3472: register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
+              desc: "register row go-socket/listen: bind a Unix socket with a mode under a lock held for the listener's life; instead: github.com/birdtable/go-socket/listen"
             - pkg: github.com/tailscale/peercred
-              desc: "#3472: register row go-socket/peer: who is at the other end of a socket or pipe; DialPipe on Windows; instead: github.com/birdtable/go-socket/peer"
+              desc: "register row go-socket/peer: who is at the other end of a socket or pipe; DialPipe on Windows; instead: github.com/birdtable/go-socket/peer"
             - pkg: github.com/natefinch/npipe
-              desc: "#3472: register row go-socket/peer: who is at the other end of a socket or pipe; DialPipe on Windows; instead: github.com/birdtable/go-socket/peer"
+              desc: "register row go-socket/peer: who is at the other end of a socket or pipe; DialPipe on Windows; instead: github.com/birdtable/go-socket/peer"
             - pkg: github.com/charmbracelet/x/exp/teatest
-              desc: "#3472: register row go-console/uitest: a synchronous test driver and goldens for terminal screens; instead: github.com/birdtable/go-console/uitest"
+              desc: "register row go-console/uitest: a synchronous test driver and goldens for terminal screens; instead: github.com/birdtable/go-console/uitest"
             - pkg: github.com/kballard/go-shellquote
-              desc: "#3472: register row al.essio.dev/pkg/shellescape: quote one word for a POSIX shell; instead: al.essio.dev/pkg/shellescape"
+              desc: "register row al.essio.dev/pkg/shellescape: quote one word for a POSIX shell; instead: al.essio.dev/pkg/shellescape"
         # per-project (go.logging.1, daemon kind only):
         # no-std-log:
         #   files: ["$all"]
@@ -955,13 +955,13 @@ linters:
         - pattern: ^unix\.Umask$
           pkg: ^golang\.org/x/sys/unix$
           msg: "supply.intake.6: row unix-socket-listen: bind a Unix socket with a mode and take sockets passed by the service manager; instead: github.com/birdtable/go-socket"
-        # #3472: a volume's free space is go-files' appdirs.Free, on every system.
+        # A volume's free space is go-files' appdirs.Free, on every system.
         - pattern: ^syscall\.Statfs$
           pkg: ^syscall$
-          msg: "#3472: register row go-files/appdirs: a volume's free space, the share kept for root left out, on every system; instead: github.com/birdtable/go-files/appdirs"
+          msg: "register row go-files/appdirs: a volume's free space, the share kept for root left out, on every system; instead: github.com/birdtable/go-files/appdirs"
         - pattern: ^unix\.Statfs$
           pkg: ^golang\.org/x/sys/unix$
-          msg: "#3472: register row go-files/appdirs: a volume's free space, the share kept for root left out, on every system; instead: github.com/birdtable/go-files/appdirs"
+          msg: "register row go-files/appdirs: a volume's free space, the share kept for root left out, on every system; instead: github.com/birdtable/go-files/appdirs"
         # arch.ports.24: the identity and ownership calls of os mean a
         # different thing on each system (Windows answers -1, or no support), so a
         # product asks go-files and go-proc, which hold what differs.
@@ -970,7 +970,7 @@ linters:
         # arch.shared.8: the ban on each shared primitive's call outside its owner
         # is rendered from the project's shared registry, never written here.
         # slot shared-calls begin
-        # rendered from .gragas/uses.yaml's calls (#3861), never written here:
+        # rendered from .gragas/uses.yaml's calls, never written here:
         # TestTheSharedCallsAreRenderedFromTheRegister holds the two equal.
         - pattern: ^os\.(WriteFile|Create|CreateTemp|Rename)$
           msg: "arch.shared.8: register row go-files/write: replace a file whole; instead: github.com/birdtable/go-files/write"
@@ -1344,7 +1344,7 @@ linters:
         linters: [forbidigo]
         text: "tests\\.(admission\\.5|isolation\\.6):"
 # slot overrides begin
-      # shared-calls spared begin: rendered from .gragas/uses.yaml's calls (#3861), never written here
+      # shared-calls spared begin: rendered from .gragas/uses.yaml's calls, never written here
       # go-files/write: a test, and the tooling only tests run, write their own fixtures and scratch with std.
       - path: (^|/)internal/tooling/|_test\.go$
         linters: [forbidigo]
@@ -1366,7 +1366,7 @@ linters:
         linters: [forbidigo]
         text: "cli\\.(config\\.3|errors\\.3):"
       # skein's lint baseline: a finding on a line no ticket can fix in place, each row
-      # #3455: cmd's one read of skein's folders, a global that cmd/skein wires, until the
+      # Cmd's one read of skein's folders, a global that cmd/skein wires, until the
       # commands are handed a Dirs by the root.
       - path: ^internal/cli/cmd/dirs\.go$
         linters: [gochecknoglobals]
@@ -1471,19 +1471,18 @@ linters:
       # layer baseline end
       # core's lint baseline: each row names the ticket whose change retires it; delete a
       # row with its finding, and warn-unused names one that matches nothing.
-      # #3458: the system checks move into the platform libraries, with no new OS-named file meanwhile.
+      # The system checks move into the platform libraries, with no new OS-named file meanwhile.
       - path: ^internal/adapters/machine/hostfault_test\.go$
         linters: [forbidigo]
         text: "use of `os\\.Getuid`"
-      # #3458: a system with no sleep, Windows, skips the child this test starts.
+      # A system with no sleep, Windows, skips the child this test starts.
       - path: ^internal/adapters/proc/procstart_test\.go$
         linters: [forbidigo]
         text: "use of `t\\.Skip`"
-      # #1828: TestProtectedPaths skips its deny half.
+      # TestProtectedPaths skips its deny half.
       - path: ^internal/tooling/acceptance/protected_paths_test\.go$
         linters: [forbidigo]
         text: "use of `t\\.Skip`"
-      # #3540.
       - path: ^internal/kernel/redact/shapes\.go$
         linters: [forbidigo]
         text: "use of `panic`"

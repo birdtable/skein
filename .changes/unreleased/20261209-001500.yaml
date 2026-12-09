@@ -1,3 +1,0 @@
-body: |-
-  - An on-demand agent that crashed or exited with its work unfinished starts again by itself: an open ticket, or a commit or a change no remote holds, starts it through the plan under every start check. One a person or a lead stopped, parked or asked to stand down stays down. The Engine's worker also runs a round at least once a minute when nothing changes. Both are skein.toml's new `[sweep]` table (`every`, `restart`, `restart_after`), and docs/configuration.md says each key's default.
-time: 2026-12-09T00:15:00.000000+01:00

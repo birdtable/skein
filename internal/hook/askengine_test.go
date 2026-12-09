@@ -62,8 +62,8 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 		event, guard, payload, says string
 		engine                      asked
 	}{
-		"a guarded tool call, no engine":  {event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), says: "skein engine start", engine: asked{err: spec.ErrEngineDown}},
-		"a recorded tool call, no engine": {event: EvPreToolUse, payload: bash("ls"), says: "skein engine start", engine: asked{err: spec.ErrEngineDown}},
+		"a guarded tool call, no engine":  {event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), says: "skein engine start --apply", engine: asked{err: spec.ErrEngineDown}},
+		"a recorded tool call, no engine": {event: EvPreToolUse, payload: bash("ls"), says: "skein engine start --apply", engine: asked{err: spec.ErrEngineDown}},
 		"a tool call, an answer too late": {event: EvPreToolUse, payload: bash("ls"), says: "no answer within", engine: asked{held: true}},
 		"a prompt, no engine":             {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, engine: asked{err: spec.ErrEngineDown}},
 		"a stop, no engine":               {event: EvStop, payload: `{"session_id":"s1"}`, engine: asked{err: spec.ErrEngineDown}},

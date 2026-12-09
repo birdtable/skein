@@ -1,4 +1,0 @@
-body: |-
-  - Removed keys nothing acted on: `wake_window`, the top-level `standdown`, a phase's `rollout`, `[record]` `classes` and `retention`, and a kind's `ttl`. A file that still sets one is refused, naming the key and the version that removed it. Delete it.
-  - A kind is no longer required to set a `ttl`.
-time: 2026-12-09T00:34:17.000000+01:00

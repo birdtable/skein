@@ -1,3 +1,0 @@
-body: |-
-  - `skein log now "<text>" --apply` writes your NOW line, `NOW (<you>): <HH:MM>Z <text>`, as the last line of today's run log on its repo's default branch. You run no git and need no push right: the fleet's worker under the Engine writes it as you, through GitHub, in the order lines were asked for. A line that meets the log moved by another is read and written again, `[runlog] push_retries` times (2 unless skein.toml says, at most 3); past that, or when the forge or a branch rule refuses the write, it says so by name and exits 1. The brief and the stand-down skill now name the command.
-time: 2026-12-09T04:15:00.000000+00:00

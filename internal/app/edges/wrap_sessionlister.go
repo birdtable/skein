@@ -22,7 +22,7 @@ import (
 // run nothing. Where l carries no SetupEnv they answer "" and nil.
 func WrapSessionLister(r *Recorder, runtime string, l spec.SessionLister) (*SessionListerEdge, error) {
 	if err := Register(Link{Adapter: "runtime/" + runtime + "/sessions", Direction: localExecAndFiles,
-		Protocol: "process and file read", R9: "closed for starts while its list can't be read (B-106)"}); err != nil {
+		Protocol: "process and file read", R9: "closed for starts while its list can't be read"}); err != nil {
 		return nil, err
 	}
 	return &SessionListerEdge{r: r, l: l, runtime: runtime}, nil

@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine serves the live view on machine.toml's `view_addr` while it runs, through the `skein` beside it, and stops serving it when it stops. A view that ends is started again after a pause.
-time: 2026-12-07T13:55:16.000000+01:00

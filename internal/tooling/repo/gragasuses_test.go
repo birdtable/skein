@@ -99,7 +99,7 @@ func banFaults(rows []usesRow, golangci string) []string {
 			if denies(all, m) {
 				out = append(out, fmt.Sprintf("%s: %s is denied already; move it to denied", r.field["pick"], m))
 			}
-			if !regexp.MustCompile(`#\d+`).MatchString(r.field["lands_with"]) {
+			if r.field["lands_with"] == "" {
 				out = append(out, fmt.Sprintf("%s: %s waits on no ticket", r.field["pick"], m))
 			}
 		}
@@ -122,7 +122,7 @@ func removedFaults(rows []usesRow, tree map[string]treeFile) []string {
 			continue
 		}
 		f := r.field
-		if !slices.Contains([]string{"removed", "live", "kept"}, f["status"]) || !regexp.MustCompile(`^#\d+$`).MatchString(f["ticket"]) || f["paths"] == "" || f["pattern"] == "" || f["status"] == "kept" && f["note"] == "" {
+		if !slices.Contains([]string{"removed", "live", "kept"}, f["status"]) || f["ticket"] == "" || f["paths"] == "" || f["pattern"] == "" || f["status"] == "kept" && f["note"] == "" {
 			out = append(out, fmt.Sprintf("%s: status %q, ticket %q, paths %q or pattern %q is not whole, or kept with no note", f["where"], f["status"], f["ticket"], f["paths"], f["pattern"]))
 			continue
 		}
@@ -187,7 +187,7 @@ func TestGragasUsesHoldsTheGolangciBans(t *testing.T) {
 		t.Errorf("a ban with no deny row was let through: %v", got)
 	}
 	// Planted: a copy is called kept and says no ruling.
-	unruled := []usesRow{{section: "findings", field: map[string]string{"where": "planted", "status": "kept", "ticket": "#1", "paths": "internal", "pattern": "x"}}}
+	unruled := []usesRow{{section: "findings", field: map[string]string{"where": "planted", "status": "kept", "ticket": "wave-0", "paths": "internal", "pattern": "x"}}}
 	if got := removedFaults(unruled, tree); len(got) != 1 {
 		t.Errorf("a kept copy with no note was let through: %v", got)
 	}

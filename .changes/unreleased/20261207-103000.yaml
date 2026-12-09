@@ -1,4 +1,0 @@
-kind: added
-body: |-
-  - `skein doctor` says how old the newest backup of each database is and where it is, or that no backup is set.
-time: 2026-12-07T10:30:00+01:00
