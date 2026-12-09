@@ -181,11 +181,11 @@ func Machine(d paths.Dirs) Deps {
 		// Engine's own answers read the fleet's rows (BindingsIn).
 		Jobs:  MachineJobs(d),
 		Awake: proc.HoldAwake,
-		Holds: func(project string) (map[string]plan.Stop, error) {
+		Holds: func(ctx context.Context, project string) (map[string]plan.Stop, error) {
 			if d.State == "" {
 				return nil, errNoState
 			}
-			return plan.HoldsAt(d.State, project).ReadStopped()
+			return plan.HoldsAt(d.State, project).ReadStoppedIn(ctx)
 		},
 	}
 }

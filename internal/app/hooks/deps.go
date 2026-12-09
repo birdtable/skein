@@ -96,7 +96,7 @@ type Deps struct {
 	Jobs func(command string) ([]byte, bool)
 	// Holds is the project's stop holds (the fleet's holds table): who a person
 	// stopped and who sleeps.
-	Holds func(project string) (map[string]plan.Stop, error)
+	Holds func(ctx context.Context, project string) (map[string]plan.Stop, error)
 	// Ticket is a ticket's state as one comparable word, for the note a held
 	// message becomes: nil, or an error, leaves it unread, and the
 	// note is held all the same.

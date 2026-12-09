@@ -1,6 +1,7 @@
 package hooks_test
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,7 +43,7 @@ func newMsgWorld(t *testing.T) *msgWorld {
 		Load:   func(string) (*hooks.Project, error) { return &hooks.Project{Tree: tr}, nil },
 		Sends:  &contract.Kept{},
 		Bound:  func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, bound.ErrNone },
-		Holds:  func(string) (map[string]plan.Stop, error) { return nil, nil },
+		Holds:  func(context.Context, string) (map[string]plan.Stop, error) { return nil, nil },
 		Record: func(_ paths.Dirs, e event.Event) error { w.events = append(w.events, e); return nil },
 	}
 	return w
