@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/machine"
@@ -112,6 +113,12 @@ type Effective struct {
 	// MessageMax is how many messages to one receiver in MessageWindow, 0
 	// for DefaultMessageMax (F6).
 	MessageMax int `json:"messageMax,omitempty"`
+	// MessageWindow is message_window, "10m", what MessageMax and
+	// MessageCeiling count over; "" for DefaultMessageWindow.
+	MessageWindow string `json:"messageWindow,omitempty"`
+	// MessageCeiling is how many messages to one receiver in the window
+	// before one is refused, 0 for DefaultMessageCeiling.
+	MessageCeiling int `json:"messageCeiling,omitempty"`
 
 	// Instructions are the Markdown files, general first: the brief
 	// carries them.
@@ -254,6 +261,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Account, e.IdleTimeout, e.StartPrompt = str(keyAccount), str("idle_timeout"), str("start_prompt")
 	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
 	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
+	e.MessageWindow, e.MessageCeiling = str(keyMessageWindow), num(keyMessageCeiling)
 	e.WakeWindow = str(keyWakeWindow)
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)
@@ -468,6 +476,26 @@ func (e Effective) MessageLimit() int {
 		return e.MessageMax
 	}
 	return DefaultMessageMax
+}
+
+// MessageSpan is MessageWindow, or DefaultMessageWindow when unset or not a
+// time (check refuses that).
+func (e Effective) MessageSpan() time.Duration {
+	if d, err := time.ParseDuration(e.MessageWindow); err == nil && d > 0 {
+		return d
+	}
+	return DefaultMessageWindow
+}
+
+// MessageStop is MessageCeiling, or DefaultMessageCeiling when unset, and
+// never below MessageLimit: the digest holds what is past the limit, up to
+// the ceiling.
+func (e Effective) MessageStop() int {
+	c := e.MessageCeiling
+	if c <= 0 {
+		c = DefaultMessageCeiling
+	}
+	return max(c, e.MessageLimit())
 }
 
 // Thousands is n with commas, as a person reads a token count.

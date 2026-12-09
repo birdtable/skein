@@ -145,3 +145,56 @@ func TestAMessageIsRedactedAndClipped(t *testing.T) {
 		t.Errorf("the text kept %d bytes", len(long))
 	}
 }
+
+// Past message_max a message to a report that runs is not lost: it joins the
+// notes in the report's inbox, which skein delivers together, and the sender
+// is told so. At message_ceiling the next is refused and nothing is held, so
+// a sender in a loop still stops.
+//
+// What it costs when this fails: a lead's verdict, sent in a burst with a
+// re-cover and a queue change, is refused, and the report never hears it
+// unless the lead sees the refusal and sends it again later.
+func TestPastTheLimitAMessageJoinsTheInbox(t *testing.T) {
+	t.Parallel()
+	w := newMsgWorld(t)
+	pid := 4242
+	w.d.Bound = func(_ paths.Dirs, _, agent string) (bound.Binding, error) {
+		if agent != "builder-2" {
+			return bound.Binding{}, bound.ErrNone
+		}
+		return bound.Binding{Project: "acme", Agent: agent, PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026"}, nil
+	}
+	w.d.Alive = func(int, string) spec.Tri { return spec.Yes }
+	msg := func(i int) spec.Event {
+		e := send("builder-2", "note "+strconv.Itoa(i))
+		e.ToolUse = "tu" + strconv.Itoa(i)
+		return e
+	}
+	for i := range config.DefaultMessageMax {
+		if why := hooks.Messages(msg(i), w.d); why != "" {
+			t.Fatalf("message %d to a running builder-2 was held: %q", i, why)
+		}
+	}
+	held := 0
+	for i := config.DefaultMessageMax; i < config.DefaultMessageCeiling; i++ {
+		why := hooks.Messages(msg(i), w.d)
+		if !strings.HasPrefix(why, "held for builder-2: you are past message_max to it in the window") || !strings.Contains(why, "msg-tu"+strconv.Itoa(i)) {
+			t.Fatalf("message %d, past the limit: %q", i, why)
+		}
+		held++
+	}
+	notes, _, err := inbox.Held(w.d.Dirs, "acme", "builder-2")
+	if err != nil || len(notes) != held || notes[0].Text != "note 6" || notes[len(notes)-1].Text != "note 29" || notes[0].From != "hub" {
+		t.Fatalf("builder-2's inbox holds %d of %d: %+v %v", len(notes), held, notes, err)
+	}
+	if last := w.events[len(w.events)-1]; last.Kind != spool.GuardDecision || last.Data["guard"] != "digest" {
+		t.Errorf("the hold is recorded as %s %v", last.Kind, last.Data)
+	}
+	why := hooks.Messages(msg(config.DefaultMessageCeiling), w.d)
+	if !strings.HasPrefix(why, "stopped: you sent builder-2 30 messages in the last 10m0s, and 30 is the ceiling") {
+		t.Fatalf("at the ceiling: %q", why)
+	}
+	if after, _, _ := inbox.Held(w.d.Dirs, "acme", "builder-2"); len(after) != held {
+		t.Errorf("a message at the ceiling was held: %d notes", len(after))
+	}
+}
