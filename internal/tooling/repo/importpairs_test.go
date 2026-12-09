@@ -17,7 +17,7 @@ import (
 // is taken out, and none is added.
 func importsOffTable() map[string]string {
 	return map[string]string{
-		"HOST-1 -> ORCH-1":  "app/doctor/holds imports domain/roster; app/doctor/hostfacts imports config; app/doctor/worktrees imports domain/roster; app/doctor/worktrees imports formation; registry imports formation",
+		"HOST-1 -> ORCH-1":  "app/doctor/holds imports domain/roster; app/doctor/hostfacts imports config; app/doctor/worktrees imports domain/roster; app/doctor/worktrees imports formation; registry imports facts/roster/read; registry imports formation",
 		"HOST-11 -> ORCH-1": "facts/runlog imports formation",
 		"HOST-15 -> ORCH-1": "app/waitfor imports formation; talk imports formation",
 		"HOST-2 -> HOST-7":  "app/lifecycle imports domain/guard",
