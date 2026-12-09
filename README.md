@@ -67,16 +67,14 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 ```
 
 Every command that changes something prints its plan and does nothing until you add `--apply`.
-`setup` lists a trust step for each repo's clone; a start marks those folders trusted in Claude
-itself, unless `skein.toml` sets `trust_folders = false`.
+A start marks the folders it starts in trusted in Claude itself, so no trust dialog waits for
+you; with `trust_folders = false` in `skein.toml`, `setup` lists a trust step for each repo's clone instead.
 
 ```console
 $ skein check
 ok  2 agents, 0 teams, 2 kinds, depth 2
 
 $ skein setup --apply            # skein's Claude Code plugin, and the project registered
-  you: trust it once: claude in ~/.local/share/skein/acme/repos/acme/hq, accept the dialog, then /exit
-  you: trust it once: claude in ~/.local/share/skein/acme/repos/acme/shop, accept the dialog, then /exit
 
 $ skein up
   would start      the Engine  it does not answer on its socket, as skein engine start does

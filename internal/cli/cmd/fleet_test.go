@@ -487,7 +487,7 @@ func TestStopTakesANameAllOrATeam(t *testing.T) {
 
 // T-108, setup: a dry run writes nothing and says what it would; --apply
 // writes the plugin, whose hooks.json is a golden, and the launchd agent,
-// and prints each step that is a person's (trust), and never a git line:
+// and prints no trust step, since a start trusts its folders, and never a git line:
 // the clone and an agent's worktree are made by its start (G-604, G-605); a
 // second run writes nothing more.
 //
@@ -500,7 +500,7 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 	pd, _ := pluginDir(envDirs(t))
 	if code != 0 || exists(pd) || !strings.Contains(out, "would write") || strings.Contains(out, "gh repo clone") ||
-		strings.Contains(out, "worktree add") || !strings.Contains(out, "trust it once") {
+		strings.Contains(out, "worktree add") || strings.Contains(out, "trust it once") {
 		t.Fatalf("dry: exit %d\n%s", code, out)
 	}
 	con.SetDryRun(false)
@@ -523,6 +523,31 @@ func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 	if strings.Contains(out, "write      "+pd) || strings.Contains(out, "gh repo clone") || strings.Contains(out, "worktree add") {
 		t.Errorf("a second setup:\n%s", out)
+	}
+}
+
+// setup and the trust dialog: a start marks the folders it starts in trusted
+// (R6), so setup asks a person for no trust step; a roster with
+// trust_folders = false trusts nothing, so setup names the clone to trust
+// once, a step for the person, and ends on it.
+//
+// What it costs when this fails: setup tells a person to accept a dialog skein accepts itself, or a roster that turned trust off is never told to trust its clone.
+func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:paralleltest // serial: it swaps skeinPath, installedSkein and con.DryRun()
+	for _, off := range []bool{false, true} {
+		roster := fmt.Sprintf(twoAgents, 2)
+		if off {
+			roster = strings.Replace(roster, "cap = 2\n", "cap = 2\ntrust_folders = false\n", 1)
+		}
+		p := newProject(t, roster)
+		swap(t, &skeinPath, func() string { return "/opt/skein" })
+		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" })
+		dryRun(t, true)
+		out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		clone := filepath.Join(p.home, "repos", "me", "acme")
+		want := "trust it once: claude in " + clone + ", accept the dialog, then /exit"
+		if got := strings.Count(out, "trust it once"); code != 0 || (off && (got != 1 || !strings.Contains(out, want))) || (!off && got != 0) {
+			t.Errorf("trust_folders off=%v: exit %d, %d trust step(s), want %v once:\n%s", off, code, got, off, out)
+		}
 	}
 }
 
@@ -549,7 +574,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	if want := "make " + notes + " (add_dirs of builder)"; code != 0 || strings.Count(out, want) != 1 {
 		t.Errorf("setup lacks %q once: exit %d\n%s", want, code, out)
 	}
-	if strings.Contains(out, "gh repo clone") || strings.Count(out, "trust it once") != 1 || strings.Contains(out, there) {
+	if strings.Contains(out, "gh repo clone") || strings.Contains(out, "trust it once") || strings.Contains(out, there) {
 		t.Errorf("a clone twice, trust for an added folder, or a step for one that is there:\n%s", out)
 	}
 	out, _ = capture(t, func() int { return Check(p.file) })

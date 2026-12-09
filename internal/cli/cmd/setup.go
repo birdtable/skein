@@ -110,7 +110,11 @@ func personSteps(t *config.Tree) ([]string, int) {
 					steps = append(steps, fmt.Sprintf("suggested: your clone %s is %s; to hang its worktrees off it and clone nothing, add to machine.toml's [clones]: %q = %q", c, a.Repo, a.Repo, c))
 				}
 			}
-			steps = append(steps, "trust it once: claude in "+main+", accept the dialog, then /exit")
+			// a start marks its folders trusted itself (R6); only a roster that turned that off
+			// leaves the dialog to a person
+			if !f.Trusts() {
+				steps = append(steps, "trust it once: claude in "+main+", accept the dialog, then /exit")
+			}
 		}
 	}
 	dirs, err := missingAddDirs(t)
