@@ -277,3 +277,51 @@ func TestAgentsSharingAFolderKeepEachOthersRows(t *testing.T) {
 		}
 	}
 }
+
+// entering is a record whose put says it has begun, then waits for its context as a slow door does.
+type entering struct {
+	spec.FactRows
+	began chan struct{}
+}
+
+func (e entering) PutFacts(ctx context.Context, p string, n []spec.FactNote, s []spec.FactSweep) (spec.FactRound, error) {
+	close(e.began)
+	return slow{e.FactRows}.PutFacts(ctx, p, n, s)
+}
+
+// While one agent's put is slow, what status reads of the same record and the feed's own lookups
+// answer at once, and the pass is held to its bound: the feed holds no lock a reader needs and
+// does not run on the reader's goroutine.
+//
+// What it costs when this fails: a slow put holds `skein status` and the view for as long as the
+// door is slow, though the guard only needs the put to give up at its bound.
+func TestASlowPutDoesNotHoldWhatReadsTheRecord(t *testing.T) {
+	t.Parallel()
+	dir, bound := isolate.TempDir(t), 300*time.Millisecond
+	p := session(t, dir, "s1", 1_000)
+	rows := entering{&factfake.FactRows{}, make(chan struct{})}
+	f := New(t.Context(), Options{Project: "tidy", Rows: rows, Reader: transcript.Reader{}, Machine: "box", After: time.Hour,
+		Bound: func() time.Duration { return bound }, Now: time.Now})
+	done := make(chan []string, 1)
+	go func() { done <- f.Round(t.Context(), []Agent{{Name: "builder", Folders: []string{dir}}}) }()
+	<-rows.began
+	answered := make(chan struct{})
+	go func() {
+		f.resolve("s1")           // the feeder's lookup of a session's owner
+		held(t, rows.FactRows, p) // status's read of the record
+		close(answered)
+	}()
+	select {
+	case <-answered:
+	case <-time.After(bound / 2): // the put gives up at bound: a reader that waits that long was held
+		t.Fatal("a reader of the record waited behind the slow put")
+	}
+	select {
+	case lines := <-done:
+		if len(lines) == 0 || !strings.Contains(lines[len(lines)-1], "were not put in the record") {
+			t.Errorf("the pass says %q, want that the calls were not put", lines)
+		}
+	case <-time.After(10 * bound):
+		t.Fatal("the pass is held past its bound")
+	}
+}
