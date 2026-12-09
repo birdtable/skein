@@ -218,9 +218,12 @@ func Fields(e Effective) []Field {
 			mcp = "(none)"
 		}
 	}
-	enabled := list(e.PluginsEnabled)
+	enabled, skills := list(e.PluginsEnabled), list(e.SkillsEnabled)
 	if e.PluginsEnabled != nil && len(e.PluginsEnabled) == 0 {
 		enabled = "(none)"
+	}
+	if e.SkillsEnabled != nil && len(e.SkillsEnabled) == 0 {
+		skills = "(none)"
 	}
 	ins := make([]string, len(e.Instructions))
 	for i, in := range e.Instructions {
@@ -248,6 +251,7 @@ func Fields(e Effective) []Field {
 		{"add_dirs", list(e.AddDirs)},
 		{"plugins", list(e.Plugins)},
 		{keyPluginsEnabled, enabled},
+		{keySkillsEnabled, skills},
 		{keyClaudeAISkills, triText(e.ClaudeAISkills)},
 		{"account", e.Account},
 		{keyAccountResume, boolText(e.AccountResume)},

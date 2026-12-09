@@ -141,6 +141,7 @@ const (
 	keyChrome         = "chrome"
 	keyPlugins        = "plugins"
 	keyPluginsEnabled = "plugins_enabled"
+	keySkillsEnabled  = "skills_enabled"
 	keyClaudeAISkills = "claude_ai_skills"
 	keyMCPStrict      = "mcp_strict"
 	keyEnv            = "env"
@@ -206,6 +207,10 @@ var keys = []key{
 	// knows off; [] turns every known one off, and unset leaves the home's
 	// own (G-528).
 	{name: keyPluginsEnabled, typ: tList, levels: pka, check: pluginIDs},
+	// The skills of the config home a session lists, an allow-list as
+	// plugins_enabled is: each named one on, every other one the home holds
+	// off; [] turns them all off, and unset leaves the home's own (#136).
+	{name: keySkillsEnabled, typ: tList, levels: pka, check: skillNames},
 	// The skills the account syncs to every session: false turns them off,
 	// through the runtime's own switch, and unset leaves the runtime's own.
 	// The runtime honours false only, so true writes nothing either (G-528).
@@ -327,6 +332,20 @@ func pluginIDs(v any) string {
 	for _, id := range ids {
 		if !pluginID.MatchString(id) {
 			return fmt.Sprintf("%q is not a plugin's id: name@marketplace, as enabledPlugins names it", id)
+		}
+	}
+	return ""
+}
+
+// skillNames is why a skills_enabled list is not skill names, "" when it is.
+func skillNames(v any) string {
+	names, ok := v.([]string)
+	if !ok {
+		return "is a list of strings"
+	}
+	for _, n := range names {
+		if strings.TrimSpace(n) == "" || strings.ContainsAny(n, "/\\") {
+			return fmt.Sprintf("%q is not a skill's name, as its SKILL.md names it", n)
 		}
 	}
 	return ""

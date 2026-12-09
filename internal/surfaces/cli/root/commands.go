@@ -1386,6 +1386,7 @@ JSON line on stdout.
 			return exitErr(cmd.Hook(hook.Runtime, a[0], guard))
 		},
 	})
+	c.AddCommand(hookFloorCmd())
 	c.AddCommand(stub(&cobra.Command{
 		Use:   names.List,
 		Short: "What skein passes to each runtime, and where. It only reads",
@@ -1395,6 +1396,32 @@ passed: a launch flag, the plugin, or a settings file.
   skein {hook} list`),
 		Args: cobra.NoArgs,
 	}))
+	return c
+}
+
+// hookFloorCmd is hook floor: an agent's start context, by part.
+func hookFloorCmd() *cobra.Command {
+	var asJSON bool
+	c := &cobra.Command{
+		Use:   names.Floor + " <agent>",
+		Short: "What a start puts in the agent's context before any work, by part. It only reads",
+		Long: names.Expand(`The agent's start context, part by part: skein's brief and skills, the
+plugins and the config home's skills the runtime lists, and the runtime's own
+tool definitions and system prompt, each in tokens, estimated as the bytes over
+skein.toml's [brief] chars_per_token (4 unset). A part that can't be read says
+unread, never 0, and the total says the start context is more than it counts.
+It names the keys that cut what is on: plugins_enabled and skills_enabled in
+the runtime block of the agent's or its kind's file.
+
+  skein {hook} floor builder-2
+  skein {hook} floor builder-2 --json`),
+		Args: cobra.ExactArgs(1),
+	}
+	c.Flags().BoolVar(&asJSON, "json", false, "Emit the machine-readable form")
+	c.RunE = func(c *cobra.Command, a []string) error {
+		o := cmd.FloorOptions{File: file(c), Agent: a[0], JSON: asJSON}
+		return withDirs(func(d paths.Dirs) int { return cmd.Floor(d, o) })
+	}
 	return c
 }
 

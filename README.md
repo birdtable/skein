@@ -452,10 +452,10 @@ the actions in the local ledger file.
 
 ## Permissions
 
-Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
+Eight keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
 `skein.toml`, `kinds/<kind>.toml` or `agents/<name>.toml`: `permission_mode`,
-`cross_session_inbound`, `remote_control`, `chrome`, `plugins`, `plugins_enabled` and
-`claude_ai_skills`. Set anywhere else, they are refused at their line. A table runs to the next one, so the block goes after a file's other keys:
+`cross_session_inbound`, `remote_control`, `chrome`, `plugins`, `plugins_enabled`,
+`skills_enabled` and `claude_ai_skills`. Set anywhere else, they are refused at their line. A table runs to the next one, so the block goes after a file's other keys:
 
 ```
 # kinds/builder.toml
@@ -472,6 +472,20 @@ the ones the home's settings and the worktree's `.claude` settings name. `[]` tu
 off, and unset leaves the home's own. Where those files can't be read, the start writes no
 plugin list and says so; a misspelling of the key is refused, since it guards what runs in a
 session.
+
+`skills_enabled = ["review", ...]` is the skills of the config home's `skills` folder a session
+lists, an allow-list as `plugins_enabled` is: skein writes each named skill `"on"` and every
+other one the folder holds `"off"` in Claude's `skillOverrides`, in the session's settings, which
+takes a skill out of what the session is told. A plugin's own skills are its plugin's, cut by
+`plugins_enabled`. `[]` turns every one off, and unset leaves the home's own. Where the folder
+can't be read, the start writes no skill list and says so.
+
+`skein hook floor <agent>` shows what a start puts in the agent's context before any work, part
+by part: skein's brief and skills, the plugins and the config home's skills, and Claude's own
+tool definitions and system prompt. Each is in tokens, estimated as its bytes over
+`[brief] chars_per_token` in `skein.toml` (4 unset). A part skein can't read, Claude's own two
+always among them, says unread, never 0, and the total says the start context is more than it
+counts. It names the keys that would cut what is on, and it only reads.
 
 `claude_ai_skills = false` keeps the skills the account syncs from claude.ai out of a session:
 skein writes Claude's own `syncClaudeAiSkills = false` in the session's settings, which blocks

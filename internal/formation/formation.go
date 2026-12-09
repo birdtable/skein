@@ -132,6 +132,8 @@ type Formation struct {
 	Sweep *Sweep `toml:"sweep"`
 	// Notify is [notify]: who is told what, by which channel and when.
 	Notify *Notify `toml:"notify"`
+	// Brief is [brief]: how a start's context is estimated (brief.go).
+	Brief *Brief `toml:"brief"`
 	// Lanes are [lanes]: the groups of agents that may message each other
 	// across teams (G-522). facts/roster/read checks each lane against the
 	// roster; send reads them there.
@@ -765,6 +767,9 @@ func (f *Formation) checkTop() []error {
 		} else if d, ok := ParseDuration(f.Talk.Window); ok && d > MaxTalkWindow {
 			bad(f.line("talk.window"), "[talk] window %q is over the longest focus, %s", f.Talk.Window, strings.TrimSuffix(MaxTalkWindow.String(), "0m0s"))
 		}
+	}
+	if f.Brief != nil && (f.Brief.CharsPerToken < 0 || f.Brief.CharsPerToken > MaxCharsPerToken) {
+		bad(f.line("brief.chars_per_token"), "[brief] chars_per_token %d is not between 1 and %d: leave it out for the default, %d", f.Brief.CharsPerToken, MaxCharsPerToken, DefaultCharsPerToken)
 	}
 	f.checkSend(bad)
 	f.checkSweep(bad)

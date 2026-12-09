@@ -245,6 +245,20 @@ func (f Found) Place(pin string) Place {
 	return p
 }
 
+// HomeOf is the folder of the config home a start pinned to pin runs in,
+// as a start finds it, or why it can't be told.
+func (f Found) HomeOf(pin string) (string, error) {
+	acct, err := f.Account(pin)
+	if err != nil {
+		return "", err
+	}
+	dir, _, ok := DirOf(acct, f.Homes)
+	if !ok {
+		return "", fmt.Errorf("no config home holds the account %s", acct.Label)
+	}
+	return dir, nil
+}
+
 // Account is the account a start pinned to pin runs on (Match), with its
 // label left empty where the switcher could not be read (R5).
 func (f Found) Account(pin string) (spec.Account, error) {

@@ -388,6 +388,36 @@ func TestPluginsEnabled(t *testing.T) {
 	}
 }
 
+// skills_enabled is read in [runtime.claude] as an allow-list, as
+// plugins_enabled is: the narrowest level that sets it wins, unset is nil
+// and left out of the hash, [] is no skill, and a name with a path in it is
+// refused (#136).
+//
+// What it costs when this fails: a kind's list is widened by the project's,
+// or an agent that never set it reads as changed after an upgrade.
+func TestSkillsEnabled(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n",
+		"kinds/builder.toml":    "[runtime.claude]\nskills_enabled = [\"review\"]\n",
+		"agents/builder-2.toml": "[runtime.claude]\nskills_enabled = []\n"}
+	tr := mustTree(t, files)
+	if e := resolve(t, tr, "builder-2"); e.SkillsEnabled == nil || len(e.SkillsEnabled) != 0 {
+		t.Errorf("the agent's [] wins over its kind's: %#v", e.SkillsEnabled)
+	}
+	delete(files, "agents/builder-2.toml")
+	if e := resolve(t, mustTree(t, files), "builder-2"); !slices.Equal(e.SkillsEnabled, []string{"review"}) {
+		t.Errorf("the kind's list: %#v", e.SkillsEnabled)
+	}
+	hub := resolve(t, tr, "hub")
+	if b, _ := marshal(hub); hub.SkillsEnabled != nil || strings.Contains(string(b), "skillsEnabled") {
+		t.Errorf("unset is nil and not in the hash: %#v", hub.SkillsEnabled)
+	}
+	bad := map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "x\n", "kinds/builder.toml": "[runtime.claude]\nskills_enabled = [\"../x\"]\n"}
+	if _, err := tree(t, bad); err == nil || !strings.Contains(err.Error(), "is not a skill's name") {
+		t.Errorf("a name with a path: %v", err)
+	}
+}
+
 // claude_ai_skills is read in [runtime.claude], the narrowest level that
 // sets it winning: unset is nil, Claude's own, and left out of the hash.
 // config show and the plan show it as a field, so a roster that turns the
