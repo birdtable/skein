@@ -27,11 +27,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if act.Load() != nil {
 		return 0
 	}
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	var held []string
-	if err == nil {
-		held, err = plan.Liftable(path, agents)
-	}
+	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
 	}
@@ -40,7 +36,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	}
 	door := commandDoor(fl)
 	if door == nil {
-		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' lock bounds its own wait
+		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' calls bound their own wait
 	}
 	keep := plan.Plan{}
 	for _, name := range held {

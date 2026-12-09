@@ -37,11 +37,8 @@ worktree = "builder"
 
 func heldParked(t *testing.T) (plan.Stop, bool) {
 	t.Helper()
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := plan.ReadStopped(path)
+	path := holdsOf(envDirs(t), "acme")
+	h, err := path.ReadStopped()
 	if err != nil {
 		t.Fatal(err)
 	}

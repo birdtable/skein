@@ -91,11 +91,8 @@ func startedFresh(t *testing.T) {
 
 func asleepHold(t *testing.T) (plan.Stop, bool) {
 	t.Helper()
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := plan.ReadStopped(path)
+	path := holdsOf(envDirs(t), "acme")
+	h, err := path.ReadStopped()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,14 +131,11 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 	if r, err := standdown.Read(envDirs(t), "acme", "builder"); err != nil || r.By != plan.BySkein {
 		t.Errorf("the idle sleep's stand-down request: %+v %v, want asked by %s", r, err, plan.BySkein)
 	}
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldStopped([]string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.HoldStopped(path, []string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if s, ok := plan.PersonsStop(path, "hub"); !ok || s.By != names.Stop+" hub" {
+	if s, ok := path.PersonsStop("hub"); !ok || s.By != names.Stop+" hub" {
 		t.Errorf("a person's stop: %+v %v, want by the command they ran", s, ok)
 	}
 }
@@ -358,8 +352,8 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	if !strings.Contains(strings.Join(lines(t), "\n"), "closed builder: closed: stood down clean") {
 		t.Errorf("the close is not logged: %v", lines(t))
 	}
-	path, _ := stoppedFile(envDirs(t), "acme")
-	if h, err := plan.ReadStopped(path); err != nil || h["builder"].Reason != "" || h["builder"].By == "" {
+	path := holdsOf(envDirs(t), "acme")
+	if h, err := path.ReadStopped(); err != nil || h["builder"].Reason != "" || h["builder"].By == "" {
 		t.Errorf("the close let its stop's hold go: %+v %v", h, err)
 	}
 }

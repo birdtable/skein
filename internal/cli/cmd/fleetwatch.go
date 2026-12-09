@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/clock"
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -24,10 +23,6 @@ import (
 func watchFleet(ctx context.Context, fl *crew) int {
 	fl.Watching, fl.By = true, plan.BySkein
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
-	holds, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("%v", err))
-	}
 	// --log's day log: the Engine runs one worker for a fleet, so its file
 	// has one writer (#3527)
 	defer WatchLog(fl.WatchLog)()
@@ -51,7 +46,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
 			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
-			mark := plan.MarkNow(book, holds)
+			mark := plan.MarkNow(book)
 			fl = reread(fl)
 			p, code := planFor(ctx, fl)
 			// The round's line is written in its turn, so a Command that

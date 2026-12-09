@@ -634,8 +634,8 @@ team, then closes each as stop NAME does, the agents that report to a lead
 before the lead. It ends on one summary: who stood down clean, who was refused
 and what each left unsaved, who was not running. Exit 75 when any was refused.
 
-Before it asks, --apply holds each agent it names down (stopped.json in the
-project's state folder): the plan leaves a held agent, so a running up --apply
+Before it asks, --apply holds each agent it names down (a row of the
+fleet's database): the plan leaves a held agent, so a running up --apply
 --watch does not start it again. The next up --apply releases every hold, and
 start NAME --apply releases its one.
 

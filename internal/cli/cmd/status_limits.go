@@ -41,16 +41,12 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	return warn
 }
 
-// stopHolds is which agents a person's stop holds down (stopped.json),
+// stopHolds is which agents a person's stop holds down (the holds table),
 // each held by you; none when the file can't be read, which then
 // says nothing of an agent's state.
 func stopHolds(d paths.Dirs, project string) map[string]bool {
 	out := map[string]bool{}
-	path, err := stoppedFile(d, project)
-	if err != nil {
-		return out
-	}
-	holds, _ := plan.ReadStopped(path)
+	holds, _ := holdsOf(d, project).ReadStopped() //nolint:errcheck // holds that can't be read say nothing of a state
 	for a, h := range holds {
 		out[a] = !plan.Wakes(h.Reason) // asleep or parked is not a person's hold
 	}

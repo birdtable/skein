@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // A note sent to a worker whose lead is not running starts the worker at
@@ -65,11 +64,8 @@ func TestANoteHeldForAParkedWorkerStartsItWhileItsLeadIsDown(t *testing.T) {
 	p := newProject(t, dispatchRoster)
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := plan.HoldParked(path, "builder", "operator", "", fleetNow()); err != nil {
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldParked("builder", "operator", "", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, false)

@@ -1,0 +1,9 @@
+spec.EngineHolds
+contract int
+project string
+holds []spec.EngineHold
+holds[].agent string
+holds[].by string
+holds[].at time.Time omitzero
+holds[].reason string omitempty
+holds[].for string omitempty

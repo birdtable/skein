@@ -82,15 +82,14 @@ func Park(ctx context.Context, o ParkOptions) int {
 	} else if refused != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(refused)))
 	}
-	path, _ := stoppedFile(fl.Dirs, fl.Roster.Project) //nolint:errcheck // ParkAtPrompt read it a moment ago
 	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
 	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
 		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))
 		_ = standdown.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
 		con.Info("%s", why)
 	}
-	logStop(fl, a.Name, parkedAction, why)          //nolint:contextcheck // the record is written whatever the context says
-	stop, stopped := plan.PersonsStop(path, a.Name) // the park closed it, and a stop's hold stands
+	logStop(fl, a.Name, parkedAction, why)                                   //nolint:contextcheck // the record is written whatever the context says
+	stop, stopped := holdsOf(fl.Dirs, fl.Roster.Project).PersonsStop(a.Name) // the park closed it, and a stop's hold stands
 	return o.ends(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
 }
 

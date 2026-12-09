@@ -20,7 +20,7 @@ const (
 	Starting     State = "starting"
 	Queued       State = "queued"
 	StandingDown State = "standing down"
-	// Held is an agent a person stopped (skein stop, stopped.json), which
+	// Held is an agent a person stopped (skein stop, the holds table), which
 	// only start or up brings back. "paused" is the project's phase, never
 	// an agent's state.
 	Held                State = "held by you"
