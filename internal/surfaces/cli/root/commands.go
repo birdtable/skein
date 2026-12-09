@@ -1108,6 +1108,15 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 	return c
 }
 
+// runWithDirs is the run of a command that takes the roster's file from its flags,
+// then runs against skein's folders: restore and verify share it.
+func runWithDirs(set func(*cobra.Command), do func(*cobra.Command, paths.Dirs) int) func(*cobra.Command, []string) error {
+	return func(c *cobra.Command, _ []string) error {
+		set(c)
+		return withDirs(func(d paths.Dirs) int { return do(c, d) })
+	}
+}
+
 func restoreCmd() *cobra.Command {
 	var o cmd.RestoreOptions
 	c := withApply(&cobra.Command{
@@ -1122,12 +1131,9 @@ no ledger.
 
   skein {restore} --from ~/backups
   skein {restore} --from ~/backups --apply`),
-		Args: cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			o.File = file(run)
-			return withDirs(func(d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) })
-		},
+		RunE: runWithDirs(func(run *cobra.Command) { o.File = file(run) }, func(run *cobra.Command, d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) }),
 	}, "Restore it (default: say what would be restored)")
+	c.Args = cobra.NoArgs
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup the plan named: refused once it is no longer the newest")
 	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
@@ -1268,10 +1274,7 @@ Exits 0 when every chain holds, 1 when one breaks, 4 when the Engine could not b
   skein {verify}
   skein {verify} --machine box`),
 		Args: cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			o.File = file(c)
-			return withDirs(func(d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) })
-		},
+		RunE: runWithDirs(func(c *cobra.Command) { o.File = file(c) }, func(c *cobra.Command, d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) }),
 	}
 	c.Flags().StringVar(&o.Machine, "machine", "", "check only this machine's chain")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
