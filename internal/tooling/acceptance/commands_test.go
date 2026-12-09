@@ -226,3 +226,23 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 		t.Errorf("the report does not list the two refusals the guards just made:\n%s", r.Out())
 	}
 }
+
+// A session that was never handed its roster's path, one started before the
+// registry moved into the database, is briefed with the roster unread, naming
+// the missing SKEIN_ROSTER and saying to start the agent again (R5). Its
+// pushes are not held for this: the Engine answers the gate from the registry.
+//
+// What it costs when this fails: every agent started before a release begins
+// with no brief and no word of why, and has nothing to act on.
+func TestASessionWithoutItsRosterIsBriefedThatItIsUnread(t *testing.T) {
+	t.Parallel()
+	engine := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), engine)
+	enginetest.Register(t, engine, "acme", acme(t))
+	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
+		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_ROSTER": ""}
+	r := clitest.RunStdin(t, t.TempDir(), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
+	if r.Code != 0 || !strings.Contains(r.Stdout, "roster          the roster is unread") || !strings.Contains(r.Stdout, "SKEIN_ROSTER") || !strings.Contains(r.Stdout, "start the agent again") {
+		t.Errorf("exit %d\nstdout %q\nstderr %q", r.Code, r.Stdout, r.Stderr)
+	}
+}

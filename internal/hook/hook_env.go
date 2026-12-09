@@ -244,7 +244,7 @@ func FromRegistry(m Deps, d paths.Dirs) Deps {
 
 // errRosterNotGiven is a hook whose session was not handed its roster: the
 // registry is a row of the Engine's database, which a hook never asks.
-var errRosterNotGiven = errors.New("the roster is unread: the session was not given its path (SKEIN_ROSTER)")
+var errRosterNotGiven = errors.New("the roster is unread: the session was not given its path (SKEIN_ROSTER); start the agent again")
 
 // loadGiven is the project from the roster file its launch named, never the
 // registry's: a hook makes no call on the Engine to find it (R9).

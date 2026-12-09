@@ -57,7 +57,7 @@ func TestTheBriefSaysWhatTheAgentIsResponsibleFor(t *testing.T) {
 }
 
 // The hook writes the brief on SessionStart, for a session skein started,
-// and still exits 0 with nothing printed when the registry holds nothing (R9).
+// and, with no roster handed to it, says the roster is unread and still exits 0 (R5, R9).
 //
 // What it costs when this fails: a session skein started begins without the
 // brief, or a hook with no registry to read fails the session's start.
@@ -82,7 +82,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("SKEIN_ROSTER", "") // a session that was not handed its roster
 	hookIn = strings.NewReader(`{}`)
-	if code := Hook("claude", "SessionStart", ""); code != 0 || strings.Contains(b.String(), "additionalContext") || !strings.Contains(b.String(), "builder-2/wake") {
-		t.Errorf("no registry: exit %d:\n%s", code, b.String())
+	if code := Hook("claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), "builder-2/wake") {
+		t.Errorf("no roster: exit %d:\n%s", code, b.String())
 	}
 }
