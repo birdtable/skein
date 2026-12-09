@@ -599,6 +599,13 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   Engine's log, until its fleet is handed over again or the Engine starts again.
   `job_history_days` is how long the Engine keeps
   `skein job`'s runs, which `skein job history` reads (90 unless set, at least 1).
+- **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set,
+  at least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker,
+  which the Engine runs again. The Engine asks its own door "are you up" every `door_every`
+  (`"1m"`, at least `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at
+  least `"5s"`) ends the Engine the same way, stacks in its log, for its unit to start again.
+  Each is an `[engine]` key in machine.toml, a time in whole seconds. `skein status` says
+  when the fleet's worker last finished a round.
 - **The Engine's log.** The Engine started by its unit or by skein writes its log to
   `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones
   beside it named for their day. `log_keep` under `[engine]` in machine.toml is how many
