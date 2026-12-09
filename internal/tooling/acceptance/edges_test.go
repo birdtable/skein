@@ -142,21 +142,25 @@ type fakeCalls struct {
 }
 
 // edgeCounts are the sums as counts by adapter and op: all, the edges of a call that
-// ran (ok or failed), and ok, those that answered. A call the machine killed before the
-// fake logged it, or one skein held back, is an edge with no logged call, so the calls
-// before the read are at most all, and the calls after it at least ok.
-func edgeCounts(sums []spec.EventSum) (all, ok map[string]int) {
-	all, ok = map[string]int{}, map[string]int{}
+// ran (ok or failed), and bounded, those the fake must have seen: every one but a
+// failed edge whose reason says the call ran past its deadline or was cancelled, which
+// the machine can kill before the fake logs it. A refused edge, held back before it ran,
+// is in neither. The calls before the read are at most all, and the calls after it at
+// least bounded.
+func edgeCounts(sums []spec.EventSum) (all, bounded map[string]int) {
+	all, bounded = map[string]int{}, map[string]int{}
 	for _, s := range sums {
 		k := s.Adapter + " " + s.Op
-		if s.Outcome != spec.OutcomeRefused {
-			all[k] += s.Count
+		if s.Outcome == spec.OutcomeRefused {
+			continue
 		}
-		if s.Outcome == spec.OutcomeOK {
-			ok[k] += s.Count
+		all[k] += s.Count
+		// the reasons edges.ReasonTimeout and edges.ReasonCanceled, which a test package does not import
+		if s.Outcome == spec.OutcomeOK || (s.Reason != "timeout" && s.Reason != "canceled") {
+			bounded[k] += s.Count
 		}
 	}
-	return all, ok
+	return all, bounded
 }
 
 // outcomesOf is each edge of one adapter and op with its outcome and count, for a failure's text.
@@ -171,8 +175,8 @@ func outcomesOf(sums []spec.EventSum, edge string) string {
 }
 
 // edgeFaults are the fakes' calls the sums do not account for: each count of
-// edges that ran is at least the calls before the read, and the edges that answered at
-// most those after it.
+// edges that ran is at least the calls before the read, and the edges that did not time out
+// or cancel at most those after it.
 func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
 	edges, answered := edgeCounts(sums)
 	faults := tmuxFaults(before.tmux, after.tmux, edges, answered)
@@ -202,7 +206,7 @@ func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
 		{"POSTs to the ntfy fake", before.posts, after.posts, "notify send"},
 	} {
 		if e, a := edges[c.edge], answered[c.edge]; e < c.low || a > c.high {
-			faults = append(faults, fmt.Sprintf("%d to %d %s, and the Engine holds %d %s edges that ran, %d of them answered (%s)", c.low, c.high, c.what, e, c.edge, a, outcomesOf(sums, c.edge)))
+			faults = append(faults, fmt.Sprintf("%d to %d %s, and the Engine holds %d %s edges that ran, %d of them not a timeout or a cancel (%s)", c.low, c.high, c.what, e, c.edge, a, outcomesOf(sums, c.edge)))
 		}
 	}
 	return faults
@@ -211,7 +215,7 @@ func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
 // tmuxFaults are the tmux calls no edge accounts for: a subcommand no op
 // runs, an anchor with fewer edges than its calls before the read or more
 // than its calls after it, or a follower whose ops have no event. Edges that ran
-// bound the calls before the read, those that answered the calls after it.
+// bound the calls before the read, those that did not time out or cancel the calls after it.
 func tmuxFaults(before, after []string, edges, answered map[string]int) []string {
 	by := func(calls []string) map[string][]string {
 		out := map[string][]string{}
