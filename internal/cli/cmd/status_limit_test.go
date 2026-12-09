@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -18,7 +19,7 @@ import (
 //
 // What it costs when this fails: a limited agent reads idle, so a lead wakes
 // it into the same wall, or nobody knows when the fleet comes back.
-func TestStatusSaysALimitedAgentsReset(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+func TestStatusSaysALimitedAgentsReset(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads and the switcher's folder
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	p.session(t, map[string]string{"builder": "idle"})
 	now := time.Now()
@@ -30,7 +31,8 @@ func TestStatusSaysALimitedAgentsReset(t *testing.T) { //nolint:paralleltest // 
 	}
 	builder := func(pct int) AgentStatus {
 		t.Helper()
-		t.Setenv("SKEIN_CSWAP_DIR", switcherAt(t, now, week, pct))
+		sw := switcherAt(t, now, week, pct)
+		swap(t, &accounts.Dir, func() (string, error) { return sw, nil })
 		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
 		if code != 0 {
 			t.Fatalf("status ended %d", code)

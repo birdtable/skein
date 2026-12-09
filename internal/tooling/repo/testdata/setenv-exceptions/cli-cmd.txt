@@ -163,7 +163,6 @@ status_homes_test.go TestOpenPrintsTheLineAndRunsNothing CLAUDE_CONFIG_DIR: a la
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_DATA_HOME: a later group
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_STATE_HOME: a later group
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_CONFIG_HOME: a later group
-status_limit_test.go TestStatusSaysALimitedAgentsReset SKEIN_CSWAP_DIR: cswap.Dir reads the switcher's folder only from the environment, as account_reserve_test.go's
 stillheld_test.go TestSendSaysAHeldNoteIsStillHeldAndADeliveredOneIsNot k: a later group
 stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_PROJECT: held by #3822, #3939
 stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_AGENT: held by #3822, #3939
