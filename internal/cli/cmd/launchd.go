@@ -11,6 +11,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -125,6 +126,9 @@ func Down(d paths.Dirs, o DownOptions) int {
 	var found engine.Found
 	if err == nil {
 		found, err = engine.Find(ctx, list, project)
+	}
+	if errors.Is(err, spec.ErrEngineDown) && systemdHere && !unitInstalled(ctx) {
+		return ui.End(ui.Done(project + " is not handed to the Engine: there is no " + unitWord() + " to run it"))
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err)))

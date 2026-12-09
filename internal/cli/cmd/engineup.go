@@ -7,6 +7,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -54,6 +55,9 @@ func downHere(d paths.Dirs, project string) int {
 	var have []spec.Fleet
 	if err == nil {
 		have, err = list.Read(ctx)
+	}
+	if errors.Is(err, spec.ErrEngineDown) && !unitInstalled(ctx) {
+		return ui.End(ui.Done(project + " is not handed to the Engine: there is no " + unitWord() + " to run it"))
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err)))
