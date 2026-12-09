@@ -11,10 +11,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/treesum"
+	"github.com/birdtable/go-files/write"
 )
 
 // An Entry is one name in a folder.
@@ -132,4 +134,43 @@ func Remove(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
+}
+
+// Move renames the agent's folder from to to: nothing to do where from is
+// not there, and refused where to is.
+func Move(from, to string) error {
+	if _, err := os.Stat(from); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if _, err := os.Stat(to); err == nil {
+		return fmt.Errorf("%s is there already", to)
+	}
+	if err := os.Rename(from, to); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept, #3472)
+		return fmt.Errorf("move %s: %w", from, err)
+	}
+	return nil
+}
+
+// pruned is the file in skein's state folder that holds when the Engine's
+// prune last ran (#4697).
+const pruned = "pruned"
+
+// LastPruned is when the Engine's prune last ran, from state's file: zero
+// where none has, and an error where the file can't be read.
+func LastPruned(state string) (time.Time, error) {
+	b, err := os.ReadFile(filepath.Join(state, pruned)) //nolint:gosec // skein's own file in its state folder
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
+}
+
+// MarkPruned writes at as when the Engine's prune last ran, whole, to the
+// nanosecond: a wait on the disk floor that began in the same second, before
+// it, is not read as one after it.
+func MarkPruned(state string, at time.Time) error {
+	return write.File(filepath.Join(state, pruned), []byte(at.UTC().Format(time.RFC3339Nano)+"\n"), write.Mode(0o600))
 }

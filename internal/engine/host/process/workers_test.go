@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -113,7 +112,7 @@ func engine(t *testing.T, c Config) (addr string, stop func() error) {
 func owns(t *testing.T, addr, name, file string) {
 	t.Helper()
 	var v spec.EngineFleets
-	if code := ask(t, addr, door.OwnPath, fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.ContractVersion, name, file), &v); code != http.StatusOK {
+	if code := ask(t, addr, door.OwnPath, fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.DoorVersion, name, file), &v); code != http.StatusOK {
 		t.Fatalf("own %s: %d", name, code)
 	}
 }
@@ -157,7 +156,7 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	}
 
 	var left spec.EngineFleets
-	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"broken"}`, spec.ContractVersion), &left); code != http.StatusOK || len(left.Fleets) != 1 {
+	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"broken"}`, spec.DoorVersion), &left); code != http.StatusOK || len(left.Fleets) != 1 {
 		t.Fatalf("let broken go: %d %+v", code, left)
 	}
 	s.until(t, "the broken fleet's worker kept from running again", func() bool {
@@ -180,7 +179,7 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 	t.Parallel()
 	dir := testkit.ShortDir(t)
-	list := worker.List{Path: filepath.Join(dir, "state", "engine", "fleets.json")}
+	list := &heldList{}
 	acme, gone := roster(t, "skein.toml"), filepath.Join(dir, "gone", "skein.toml")
 	if _, err := list.Hand(t.Context(), spec.Fleet{Name: "tidy", File: gone}); err != nil {
 		t.Fatal(err)
@@ -202,10 +201,10 @@ func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 		t.Errorf("tidy, whose roster is gone, was not said:\n%s", s)
 	}
 	var left spec.EngineFleets
-	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme"}`, spec.ContractVersion), &left); code != http.StatusOK {
+	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme"}`, spec.DoorVersion), &left); code != http.StatusOK {
 		t.Fatalf("let acme go: %d %+v", code, left)
 	}
-	listed, err := list.Read()
+	listed, err := list.Read(t.Context())
 	if err != nil || len(listed) != 1 || listed[0].Name != "tidy" {
 		t.Errorf("the list after acme was let go: %+v %v, want tidy alone", listed, err)
 	}

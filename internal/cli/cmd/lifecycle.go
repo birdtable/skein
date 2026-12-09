@@ -18,7 +18,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -101,7 +102,7 @@ var readGit = gitread.Read
 
 // Settled reads the runtime's list in every home, then the worktree.
 func (machineLife) Settled(ctx context.Context, t Target) Settle {
-	cands, unbound := candidates(t.Dirs, t.Formation)
+	cands, unbound := candidates(ctx, t.Dirs, t.Formation)
 	s := readRunning(ctx, t.Dirs, t.Agent.Name, cands, unbound)
 	if s.Unread != "" || s.Running {
 		// A running session's worktree is its stand-down's to settle.
@@ -113,7 +114,7 @@ func (machineLife) Settled(ctx context.Context, t Target) Settle {
 
 // readRunning is whether agent's session runs, by every home's list read now
 // and matched among cands (running).
-func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []state.Candidate, unbound map[string]string) Settle {
+func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contract.Candidate, unbound map[string]string) Settle {
 	reads, unread, err := listSessions(ctx, d)
 	if err != nil {
 		return Settle{Unread: noHomes + err.Error()}
@@ -142,9 +143,9 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 		if len(noList) > 0 {
 			return false, "the runtime's own session list could not be read, so a session its records miss may run: " + strings.Join(noList, "; ")
 		}
-		cands, unbound := candidates(sr.dirs, f)
-		if !slices.ContainsFunc(cands, func(c state.Candidate) bool { return c.Agent == agent }) {
-			more, bad := observe.Candidates(bound.Read, sr.dirs, f.Project, []observe.Member{{Name: agent, Dir: dir}})
+		cands, unbound := candidates(ctx, sr.dirs, f)
+		if !slices.ContainsFunc(cands, func(c contract.Candidate) bool { return c.Agent == agent }) {
+			more, bad := observe.Candidates(ctx, bound.Read, sr.dirs, f.Project, []observed.Member{{Name: agent, Dir: dir}})
 			cands = append(cands, more...)
 			for a, err := range bad {
 				unbound[a] = err.Error()
@@ -158,7 +159,7 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 // running is whether agent's session is among reads, matched among cands
 // by the candidates' order: a session that could not be read, or a home that could
 // not, may be it.
-func running(agent string, cands []state.Candidate, unbound map[string]string, reads []spec.SessionRead, unread []string) Settle {
+func running(agent string, cands []contract.Candidate, unbound map[string]string, reads []spec.SessionRead, unread []string) Settle {
 	if why := unbound[agent]; why != "" {
 		return Settle{Unread: "its binding could not be read: " + why}
 	}
@@ -214,10 +215,10 @@ func unsaved(ctx context.Context, dir string) ([]string, string) {
 
 // target is a's Target in f, under the folders d: its worktree and its
 // binding's session.
-func target(d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
+func target(ctx context.Context, d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
 	t := Target{Dirs: d, Formation: f, Agent: a}
 	t.Dir, _ = f.AgentDir(d, a) //nolint:errcheck // no folder is the target's empty Dir, as on main (#3455: the line only takes the run's Dirs)
-	if b, err := bound.Read(d, f.Project, a.Name); err == nil {
+	if b, err := bound.Read(ctx, d, f.Project, a.Name); err == nil {
 		t.Session = b.SessionID
 	}
 	return t
@@ -225,7 +226,7 @@ func target(d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
 
 // sessionLine says which session an agent keeps, as a plan prints it.
 func sessionLine(d paths.Dirs, f *formation.Formation, name string) string {
-	b, err := bound.Read(d, f.Project, name)
+	b, err := bound.Read(rootCtx(), d, f.Project, name)
 	switch {
 	case errors.Is(err, bound.ErrNone):
 		return "no session yet, so its first start is fresh"

@@ -1,5 +1,13 @@
 # acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00
 
+## Decided
+
+- 02:10 builder-2: answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z
+
+## Open questions
+
+- 03:00 builder-3: builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)
+
 ## Needs you: 1 item, about 2 minutes
 
 - builder-2 waiting on permission for 42m: permission prompt (2 min)
@@ -35,17 +43,47 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 
 - gate, builder-2: 2 refusals, last at 01:25: skein gate: the phase is paused (ruling 12)
 
+## Blocked on a person
+
+- phase night, config 9c1d044e7f21: 2 questions, 6 min, 1 with no end yet, unread
+
 ## Restarts
 
 - 02:10 builder-2, resume: config 3f2a9c1 → 9c1d044 (context (restart, resume))
+
+## The night in numbers
+
+| agent | restarts | limits hit | failed turns | runtime |
+|---|---|---|---|---|
+| hub | unread | unread | unread | unread |
+| shop-lead | unread | unread | unread | unread |
+| builder-2 | unread | unread | unread | unread |
+| builder-3 | unread | unread | unread | unread |
+| e2e | unread | unread | unread | unread |
+| fleet | unread | unread | unread | unread |
+- tokens by kind: none in the span
+- databases at the night's start and end: unread
+- runtime version: unread
 
 ## Tokens and RAM per role
 
 | role | agents | input | output | cache read | cache write | RAM peak |
 |---|---|---|---|---|---|---|
-| lead | hub, shop-lead (transcript unread: hub, shop-lead) | 0 | 0 | 0 | 0 | unread |
-| builder | builder-2, builder-3 (transcript unread: builder-2, builder-3) | 0 | 0 | 0 | 0 | unread |
+| lead | hub, shop-lead | 0 | 0 | 0 | 0 | unread |
+| builder | builder-2, builder-3 | 0 | 0 | 0 | 0 | unread |
 | e2e | e2e | 150 | 60 | 50,000 | 500 | 600 MiB |
+
+## Sessions and wakes per agent
+
+| agent | sessions | notes | wakes | notes per wake |
+|---|---|---|---|---|
+| hub | 0 | 0 | 0 | - |
+| shop-lead | 0 | 0 | 0 | - |
+| builder-2 | 0 | 0 | 0 | - |
+| builder-3 | 0 | 0 | 0 | - |
+| e2e | 1 | 0 | 0 | - |
+
+0 notes woke 0 times: 0 wakes saved against one wake per note.
 
 ## Queue waits
 
@@ -54,4 +92,4 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 
 ## Not read
 
-- 1 spool line torn, skipped
+- 1 event torn, skipped

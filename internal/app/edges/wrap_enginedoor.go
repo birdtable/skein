@@ -71,11 +71,11 @@ func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
 // Own is spec.EngineDoor's Own, recorded.
 //
 //nolint:dupl // one recorded call a method, as every edge here
-func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
+func (w engineDoorEdge) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
 	var out spec.EngineFleets
-	err := w.r.CallContext(ctx, w.adapter, "own", name, func() (Sent, error) {
+	err := w.r.CallContext(ctx, w.adapter, "own", f.Name, func() (Sent, error) {
 		var err error
-		out, err = w.d.Own(ctx, name, file)
+		out, err = w.d.Own(ctx, f)
 		return Sent{}, err
 	})
 	return out, err
@@ -240,24 +240,14 @@ type engineReadsEdge struct {
 
 // AgentStates is spec.EngineReads' AgentStates, recorded.
 func (w engineReadsEdge) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
-	var out []spec.AgentState
-	err := w.r.CallContext(ctx, w.adapter, "agents", project, func() (Sent, error) {
-		var err error
-		out, err = w.reads.AgentStates(ctx, project)
-		return Sent{}, err
-	})
-	return out, err
+	return recordedRead(ctx, w, "agents", project, func() ([]spec.AgentState, error) { return w.reads.AgentStates(ctx, project) })
 }
 
 // EventsOfKind is spec.EngineReads' EventsOfKind, recorded.
 func (w engineReadsEdge) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
-	var out []spec.SpoolEvent
-	err := w.r.CallContext(ctx, w.adapter, "events", project, func() (Sent, error) {
-		var err error
-		out, err = w.reads.EventsOfKind(ctx, project, kind, from, to)
-		return Sent{}, err
+	return recordedRead(ctx, w, "events", project, func() ([]spec.SpoolEvent, error) {
+		return w.reads.EventsOfKind(ctx, project, kind, from, to)
 	})
-	return out, err
 }
 
 // WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,
@@ -370,8 +360,6 @@ type engineAnchorsEdge struct {
 }
 
 // AnchorState is spec.EngineAnchors' AnchorState, recorded.
-//
-//nolint:dupl // one recorded call a method, as every edge here
 func (w engineAnchorsEdge) AnchorState(ctx context.Context, project, machine string) (spec.AnchorState, error) {
 	var out spec.AnchorState
 	err := w.r.CallContext(ctx, w.adapter, "anchor-state", project, func() (Sent, error) {

@@ -23,6 +23,9 @@ type Run struct {
 	// Out is where the host's own lines go: skein job's, beside the
 	// command's stderr (#3609)
 	Out io.Writer
+	// Held is the slot the run holds, which says while it runs when the
+	// run last used CPU time (Held.Watch, #396); nil watches nothing.
+	Held *Held
 }
 
 // Hold runs run.Argv through host with a TMPDIR of the run's own (#3599): a
@@ -33,7 +36,8 @@ type Run struct {
 // passed, failed or was killed. The go-build and testkit folders of a run
 // killed mid-test go with it: the killed run cannot remove them, and the
 // test library cannot either. A folder that cannot be made runs nothing; one
-// that cannot be removed is said, beside the run's own error.
+// that cannot be removed is said, beside the run's own error. While host
+// runs, run.Held's slot says when the run last used CPU time.
 func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree string) error) (int, error) {
 	parent := os.TempDir()
 	if run.Project != "" && run.Agent != "" {
@@ -51,7 +55,12 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if err := os.Setenv("TMPDIR", dir); err != nil {
 		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
 	}
+	unwatch := func() {}
+	if run.Held != nil {
+		unwatch = run.Held.Watch()
+	}
 	code, err := host(ctx, run.Out, run.Argv, record...)
+	unwatch()
 	restore := os.Unsetenv("TMPDIR")
 	if had {
 		restore = os.Setenv("TMPDIR", prev)

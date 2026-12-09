@@ -40,7 +40,7 @@ func anchorState(ctx context.Context, r Rows, machine string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := spec.EngineAnchorState{Contract: spec.ContractVersion, Seq: s.Head.Seq, Hash: s.Head.Hash}
+	out := spec.EngineAnchorState{Contract: spec.DoorVersion, Seq: s.Head.Seq, Hash: s.Head.Hash}
 	if s.Last != nil {
 		last := spec.AnchorMessage(*s.Last)
 		out.Last = &last
@@ -54,7 +54,7 @@ func anchorList(ctx context.Context, r Rows, machine string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := spec.EngineAnchorList{Contract: spec.ContractVersion, Anchors: []spec.EngineAnchorRow{}}
+	out := spec.EngineAnchorList{Contract: spec.DoorVersion, Anchors: []spec.EngineAnchorRow{}}
 	for _, row := range rows {
 		out.Anchors = append(out.Anchors, spec.AnchorMessage(row))
 	}

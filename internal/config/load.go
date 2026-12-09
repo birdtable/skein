@@ -16,13 +16,13 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The folders beside skein.toml that hold a kind's and an agent's files.
 const (
-	KindsDir  = "kinds"
-	AgentsDir = "agents"
+	KindsDir  = formation.KindsDir
+	AgentsDir = formation.AgentsDir
 )
 
 const (
@@ -58,17 +58,19 @@ type Paths struct {
 // checked: the roster, the machine's, each kind's and each agent's.
 type Tree struct {
 	Formation *formation.Formation
-	Machine   machine.Config
+	// Machine is machine.toml as the tree read it, nil when there is none;
+	// machine.Of gives the machine file's own type.
+	Machine spec.MachineFile
 
 	dir     string
 	machine *source // nil when there is no machine.toml
+	reader  spec.ConfigFiles
 	project *source
 	files   []*source
 
 	machineL, projectL layer
 	kinds              map[string]*kindDef
-	agents             map[string]layer // each agent's own: agents/<name>.toml and its [[agent]] block
-	legacy             map[string]bool  // agents whose settings sit in an [[agent]] block
+	agents             map[string]layer // each agent's own: agents/<name>.toml
 	agentMD            map[string]string
 	rosterStart        map[string]bool   // agents whose start is the roster's own line
 	cards              map[string]string // an [[agent]]'s card
@@ -112,17 +114,17 @@ func (v value) str() string { s, _ := v.v.(string); return s }
 type layer map[string]value
 
 type kindDef struct {
-	name   string
-	layer  layer
-	file   string // kinds/x.toml, or skein.toml for an old [[kind]] block
-	md     string // kinds/x.md, "" when there is none
-	card   string // an [[kind]] block's card
-	legacy bool
+	name  string
+	layer layer
+	file  string // kinds/x.toml
+	md    string // kinds/x.md, "" when there is none
 	// builtin is a starter kind no kinds/<kind>.toml has replaced. It is
 	// the kind of an [agents] line only: an [[agent]] block's role never
 	// took a starter's values, and still doesn't.
 	builtin bool
 	line    int
+	// src is the kind's own file, nil for a starter or an [[kind]] block.
+	src *source
 }
 
 var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
@@ -130,8 +132,11 @@ var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 // Load reads and checks every file of the tree. Every problem is returned,
 // each with its file and line, never the defaults in its place.
 func Load(p Paths) (*Tree, error) {
+	reader, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil, err
+	}
 	var f *formation.Formation
-	var err error
 	if p.Source != nil {
 		f, err = formation.Parse(p.Roster, p.Source)
 	} else {
@@ -141,8 +146,8 @@ func Load(p Paths) (*Tree, error) {
 		return nil, err
 	}
 	t := &Tree{
-		Formation: f, dir: filepath.Dir(p.Roster), source: p.Source, dirs: p.Dirs,
-		kinds: map[string]*kindDef{}, agents: map[string]layer{}, legacy: map[string]bool{},
+		Formation: f, dir: filepath.Dir(p.Roster), source: p.Source, dirs: p.Dirs, reader: reader,
+		kinds: map[string]*kindDef{}, agents: map[string]layer{},
 		agentMD: map[string]string{}, cards: map[string]string{}, rosterStart: map[string]bool{},
 	}
 	errs := t.readStarters()
@@ -197,15 +202,15 @@ func (t *Tree) bytes(path, show string, level Level) ([]byte, error) {
 	if st.Size() > MaxFile {
 		return nil, fmt.Errorf("%s: %d bytes, more than the %d a config file may hold", show, st.Size(), MaxFile)
 	}
-	return machine.ReadTrusted(path, MaxFile)
+	return t.reader.Read(path, MaxFile)
 }
 
 func (t *Tree) readMachine(path string) []error {
 	if path == "" {
 		return nil
 	}
-	c, err := machine.ReadConfig(path)
-	if errors.Is(err, machine.ErrNoConfig) {
+	c, err := t.reader.Machine(path)
+	if errors.Is(err, spec.ErrNoMachineFile) {
 		return nil
 	}
 	if err == nil {
@@ -215,7 +220,7 @@ func (t *Tree) readMachine(path string) []error {
 		return []error{err}
 	}
 	t.Machine = c
-	t.Formation.Clones = c.Clones
+	t.Formation.Clones = c.MachineClones()
 	s, m, err := t.read(path, "machine.toml", Machine, "")
 	if err != nil {
 		return []error{err}
@@ -245,32 +250,22 @@ func (t *Tree) readProject(path string) []error {
 	errs = append(errs, t.runtimeBlock(t.projectL, m, Project, s, "")...)
 	for i, b := range blocks(m, "agent") {
 		name, _ := b["name"].(string)
-		prefix := fmt.Sprintf("agent[%d].", i)
 		if card, ok := b["card"].(string); ok {
 			t.cards[name] = card
 		}
-		if tools, ok := b["tools"]; ok {
-			b = maps(b)
-			b["allow"] = tools
-			delete(b, "tools")
-			s.lines[prefix+"allow"] = s.lines[prefix+"tools"]
-		}
-		l, more := t.settings(b, Agent, s, prefix, name, rosterKeys...)
-		errs = append(errs, more...)
-		t.agents[name] = l
-		if len(l) > 0 {
-			t.legacy[name] = true
+		for _, k := range sortedKeys(b) {
+			if slices.Contains(rosterKeys, k) {
+				continue
+			}
+			at := formation.LineOf(s.lines, fmt.Sprintf("agent[%d].%s", i, k))
+			errs = append(errs, fmt.Errorf("%s:%d: %s in agent %s's [[agent]] block: an agent's settings go in %s/%s.toml, and what its kind shares in %s/<kind>.toml",
+				s.show, at, k, name, AgentsDir, name, KindsDir))
 		}
 	}
 	for i, b := range blocks(m, "kind") {
 		name, _ := b["name"].(string)
-		prefix := fmt.Sprintf("kind[%d].", i)
-		k := &kindDef{name: name, file: s.show, legacy: true, line: s.lines[fmt.Sprintf("kind[%d]", i)]}
-		k.card, _ = b["card"].(string)
-		var more []error
-		k.layer, more = t.settings(b, Kind, s, prefix, name, "name", "card", keyRuntime)
-		errs = append(errs, more...)
-		t.kinds[name] = k
+		errs = append(errs, fmt.Errorf("%s:%d: [[kind]] %s: a kind goes in %s/%s.toml, its card in %s/%s.md",
+			s.show, s.lines[fmt.Sprintf("kind[%d]", i)], name, KindsDir, name, KindsDir, name))
 	}
 	return errs
 }
@@ -285,14 +280,6 @@ func (t *Tree) readKinds() []error {
 			continue
 		}
 		k := t.kinds[name]
-		if k != nil && k.legacy {
-			if ext == extTOML {
-				errs = append(errs, fmt.Errorf("%s: kind %s is also an [[kind]] block in %s:%d: keep one, this file", show, name, k.file, k.line))
-			} else {
-				k.md = show
-			}
-			continue
-		}
 		if k == nil || (k.builtin && ext == extTOML) {
 			k = &kindDef{name: name, file: KindsDir + "/" + name + ".toml"}
 			t.kinds[name] = k
@@ -307,7 +294,8 @@ func (t *Tree) readKinds() []error {
 			continue
 		}
 		var more []error
-		k.layer, more = t.settings(m, Kind, s, "", name, blockSkip(m)...)
+		k.src = s
+		k.layer, more = t.settings(m, Kind, s, "", name, append(blockSkip(m), keyBudget)...)
 		errs = append(errs, more...)
 		errs = append(errs, t.runtimeBlock(k.layer, m, Kind, s, name)...)
 	}
@@ -343,18 +331,7 @@ func (t *Tree) readAgents() []error {
 		l, more := t.settings(m, Agent, s, "", name, blockSkip(m)...)
 		errs = append(errs, more...)
 		errs = append(errs, t.runtimeBlock(l, m, Agent, s, name)...)
-		own := t.agents[name]
-		if own == nil {
-			own = layer{}
-			t.agents[name] = own
-		}
-		for _, k := range sortedKeys(l) {
-			if old, ok := own[k]; ok {
-				errs = append(errs, fmt.Errorf("%s:%d: %s is set for %s in %s:%d too: keep one, this file", show, l[k].line, k, name, old.file, old.line))
-				continue
-			}
-			own[k] = l[k]
-		}
+		t.agents[name] = l
 	}
 	return errs
 }
@@ -449,6 +426,10 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 			errs = append(errs, fmt.Errorf("%s: %s", at, t.moved(k, lv, owner)))
 			continue
 		}
+		if msg, gone := keyclass.Removed(k); gone {
+			errs = append(errs, fmt.Errorf("%s: %s", at, msg))
+			continue
+		}
 		def, ok := keyNamed(k)
 		if w, warned := t.unknownKey(k, ok, lv, s, prefix, line); warned {
 			t.unknown = append(t.unknown, w)
@@ -484,6 +465,9 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 			}
 		}
 		out[k] = val
+		if msg, inert := keyclass.Inert(k); inert && lv == Kind && s.show != starterShow(s.name) {
+			t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: msg, Inert: true}) // a kind's key read and not acted on; a starter's is skein's own
+		}
 	}
 	return out, errs
 }
@@ -644,7 +628,7 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 
 // RunsWarn is the project of the roster t and the lines an hour of
-// runs.jsonl doctor warns above: "" and the default for a roster that
+// the ledger doctor warns above: "" and the default for a roster that
 // did not load (nil), whose reading is then the zero one.
 func (t *Tree) RunsWarn() (project string, limit int) {
 	if t == nil || t.Formation == nil {

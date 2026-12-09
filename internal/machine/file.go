@@ -24,14 +24,13 @@ import (
 	"unicode"
 
 	"code.cloudfoundry.org/bytefmt"
-	"github.com/pelletier/go-toml/v2"
-	"github.com/pelletier/go-toml/v2/unstable"
-
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // Config is machine.toml: a person writes it, and skein never does (R1).
@@ -97,6 +96,11 @@ type Config struct {
 	Engine Engine `toml:"engine"`
 	// Backup is [backup]: where the databases are backed up to.
 	Backup Backup `toml:"backup"`
+	// Store is [store]: how long the databases keep a session's detail, and
+	// how often the Engine sweeps them (store.go).
+	Store Store `toml:"store"`
+	// Inbox is [inbox]: how long a long note's file is kept once delivered.
+	Inbox Inbox `toml:"inbox"`
 }
 
 // Forge is [forge] (#3586). Share is how many calls of the forge's program
@@ -220,6 +224,52 @@ type Notify struct {
 	// HeldAfter is how long a note may wait in an agent's inbox before its
 	// sender and its lead are told it has not arrived. Default 5m.
 	HeldAfter string `toml:"held_after"`
+	// TurnRetryGap is how long after a turn the runtime ended on an API
+	// error, not the account's limit, before skein continues it. Default 2m.
+	TurnRetryGap string `toml:"turn_retry_gap"`
+	// TurnRetries is how many failed turns in a row skein continues before
+	// the agent's lead is told instead; 0 continues none. Default 3.
+	TurnRetries *int `toml:"turn_retries"`
+	// QuietAfter is how long an agent may sit idle at its prompt while it
+	// holds live work, an open ticket or unsaved work in its folder, before
+	// its lead is told. Default 30m.
+	QuietAfter string `toml:"quiet_after"`
+	// LimitResumeAfter is how long after the reset of the account's limit
+	// that ended an agent's turn before skein continues it. Default 5m.
+	LimitResumeAfter string `toml:"limit_resume_after"`
+}
+
+// The defaults of [notify]'s turn_retry_gap and turn_retries.
+const (
+	DefaultTurnRetryGap = 2 * time.Minute
+	DefaultTurnRetries  = 3
+)
+
+// DefaultQuietAfter is [notify] quiet_after unset.
+const DefaultQuietAfter = 30 * time.Minute
+
+// DefaultLimitResumeAfter is [notify] limit_resume_after unset.
+const DefaultLimitResumeAfter = 5 * time.Minute
+
+// ResumeAfterDuration is [notify] limit_resume_after,
+// DefaultLimitResumeAfter when unset.
+func (n *Notify) ResumeAfterDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.LimitResumeAfter); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultLimitResumeAfter
+}
+
+// QuietDuration is [notify] quiet_after, DefaultQuietAfter when unset.
+func (n *Notify) QuietDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.QuietAfter); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultQuietAfter
 }
 
 // Memory is [memory]. Sizes are bytes as ParseSize reads them.
@@ -287,10 +337,44 @@ type Disk struct {
 	// ScratchDays is how many days an agent's scratch is kept untouched
 	// before skein prune takes it; unset is DefaultScratchDays.
 	ScratchDays *int `toml:"scratch_days"`
+	// StoreGrowth is the growth a day past which doctor warns of a
+	// database (StoreGrowth, below); unset is DefaultStoreGrowth.
+	StoreGrowth string `toml:"store_growth"`
+	// PruneEvery is how often the Engine prunes every project's agents'
+	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	PruneEvery string `toml:"prune_every"`
+	// PruneFloorEvery is how often it prunes again while the disk is below
+	// available, where a start or a job waits; unset is
+	// DefaultPruneFloorEvery. A start or a job that begins to wait there has
+	// it prune in that round, whatever this says.
+	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
 // DefaultScratchDays is [disk] scratch_days unset (#3475).
 const DefaultScratchDays = 7
+
+// DefaultPruneEvery and DefaultPruneFloorEvery are [disk] prune_every and
+// prune_floor_every unset.
+const (
+	DefaultPruneEvery      = 24 * time.Hour
+	DefaultPruneFloorEvery = time.Hour
+)
+
+// PruneTimes are [disk] prune_every and prune_floor_every, each its default
+// where unset or not a time (check says which).
+func (c Config) PruneTimes() (every, onFloor time.Duration) {
+	every, onFloor = DefaultPruneEvery, DefaultPruneFloorEvery
+	if c.Disk == nil {
+		return every, onFloor
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneEvery); err == nil && d > 0 {
+		every = d
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneFloorEvery); err == nil && d > 0 {
+		onFloor = d
+	}
+	return every, onFloor
+}
 
 // ScratchAfter is how long scratch is kept untouched: [disk] scratch_days,
 // or DefaultScratchDays.
@@ -313,6 +397,14 @@ func (d *Disk) check() []error {
 	}
 	if n := d.ScratchDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("disk.scratch_days is %d, and scratch is kept at least 1 day", *n))
+	}
+	if _, err := ParseSize(d.StoreGrowth); d.StoreGrowth != "" && err != nil {
+		errs = append(errs, fmt.Errorf("disk.store_growth: %w", err))
+	}
+	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
+		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
+			errs = append(errs, fmt.Errorf("disk.%s %q is not a time like 24h", k, v))
+		}
 	}
 	return errs
 }
@@ -348,10 +440,26 @@ type Job struct {
 	// leaves out: a command one matches takes no slot of this job, though a
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
+	// StallAfter is how long a holder's run may use no CPU time before skein
+	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
+	// DefaultStallAfter.
+	StallAfter string `toml:"stall_after"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own (#3419). ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
+}
+
+// DefaultStallAfter is a job's stall_after when machine.toml leaves it unset.
+const DefaultStallAfter = 30 * time.Minute
+
+// Stall is the job's stall_after, DefaultStallAfter when unset or not a time
+// (checkJobs says which).
+func (j Job) Stall() time.Duration {
+	if d, err := time.ParseDuration(j.StallAfter); err == nil && d > 0 {
+		return d
+	}
+	return DefaultStallAfter
 }
 
 // Queue is the name of the slots and the queue the job named name waits
@@ -520,8 +628,9 @@ func ConfigPath(d paths.Dirs) (string, error) {
 // XDG_CONFIG_HOME were not read.
 var errNoConfigDir = errors.New("skein's config folder is not known")
 
-// ErrNoConfig is a machine with no machine.toml: read, and none written.
-var ErrNoConfig = errors.New("no machine.toml")
+// ErrNoConfig is a machine with no machine.toml: read, and none written
+// (spec.ErrNoMachineFile, the one error).
+var ErrNoConfig = spec.ErrNoMachineFile
 
 // ReadConfig reads machine.toml from path. A key it does not know is an
 // error, as skein.toml's are: a typo read as the default is the failure
@@ -692,6 +801,7 @@ func (c Config) check() error {
 	errs = append(errs, c.Forge.check()...)
 	errs = append(errs, c.Engine.check()...)
 	errs = append(errs, c.Backup.check()...)
+	errs = append(errs, c.checkStore()...)
 	if n := c.Notify; n != nil {
 		errs = append(errs, n.check()...)
 	}
@@ -785,6 +895,11 @@ func (c Config) checkJobs() []error {
 		if len(j.Except) > 0 && len(j.Commands) == 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: except leaves out of commands, and the job has none", name))
 		}
+		if v := j.StallAfter; v != "" {
+			if d, err := time.ParseDuration(v); err != nil || d <= 0 {
+				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
+			}
+		}
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {
@@ -863,7 +978,10 @@ func (n Notify) check() []error {
 			errs = append(errs, fmt.Errorf("notify.ntfy holds a login, and skein holds no credential (R6): let the tailnet be the lock"))
 		}
 	}
-	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter} {
+	if n.TurnRetries != nil && *n.TurnRetries < 0 {
+		errs = append(errs, fmt.Errorf("notify.turn_retries %d is below 0: 0 continues no failed turn", *n.TurnRetries))
+	}
+	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "turn_retry_gap": n.TurnRetryGap, "quiet_after": n.QuietAfter, "limit_resume_after": n.LimitResumeAfter} {
 		if v == "" {
 			continue
 		}
@@ -882,6 +1000,25 @@ func (n *Notify) HeldDuration() time.Duration {
 		}
 	}
 	return 5 * time.Minute
+}
+
+// RetryGapDuration is [notify] turn_retry_gap, DefaultTurnRetryGap when
+// unset.
+func (n *Notify) RetryGapDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.TurnRetryGap); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultTurnRetryGap
+}
+
+// RetryCount is [notify] turn_retries, DefaultTurnRetries when unset.
+func (n *Notify) RetryCount() int {
+	if n != nil && n.TurnRetries != nil && *n.TurnRetries >= 0 {
+		return *n.TurnRetries
+	}
+	return DefaultTurnRetries
 }
 
 // Durations are [notify]'s times, each its default when unset: stall_after
@@ -954,4 +1091,28 @@ func (c Config) NotifyURL() string {
 		return ""
 	}
 	return c.Notify.Ntfy
+}
+
+// [disk] store_growth: how fast a database of skein's may grow before
+// doctor warns of it (#747).
+
+// DefaultStoreGrowth is [disk] store_growth unset: a database that grows
+// more than this a day is one whose old rows are not swept, or a fleet
+// writing far more than it should.
+const DefaultStoreGrowth = "1G"
+
+// StoreGrowth is the bytes a day past which doctor warns of a database's
+// growth: [disk] store_growth, or DefaultStoreGrowth, and 0 where it is
+// "0", which turns the warning off. A value check refuses reads as the
+// default here.
+func (c Config) StoreGrowth() int64 {
+	text := DefaultStoreGrowth
+	if c.Disk != nil && c.Disk.StoreGrowth != "" {
+		text = c.Disk.StoreGrowth
+	}
+	n, err := ParseSize(text)
+	if err != nil { // check refuses it; a file read past that keeps the default
+		n, _ = ParseSize(DefaultStoreGrowth) //nolint:errcheck // the default is a size
+	}
+	return n
 }

@@ -14,24 +14,29 @@ mcp_deny               deny       list   machine project kind agent
 add_dirs               grant      list   project kind agent
 plugins                accumulate list   project kind agent
 plugins_enabled        override   list   project kind agent
+skills_enabled         override   list   project kind agent
 claude_ai_skills       override   bool   project kind agent
 account                override   string project kind agent
 account_resume         override   bool   project kind agent
+account_dialog         override   string project kind agent
 priority               override   int    project kind agent
 idle_timeout           override   string project kind agent
 park_after             override   string project kind agent
 idle_notice_after      override   string project kind agent
-wake_window            override   string project kind agent
+context_warn           override   int    project kind agent
+context_window         override   string project kind agent
 remote_control         override   bool   project kind agent
 start_prompt           override   string project kind agent
 chrome                 override   bool   project kind agent
 launcher               override   string kind agent
 start                  override   string kind agent
+ask_mode               override   string kind agent
 cross_session_inbound  override   string project kind agent
 message_max            strictest  int    machine project kind agent
+message_window         override   string machine project kind agent
+message_ceiling        strictest  int    machine project kind agent
 env                    override   table  machine project kind agent
 max                    strictest  int    kind
-ttl                    override   string kind
 worktree               override   bool   kind
 summary                override   string kind
 rules.redact           override   table  project  proposed, default tools = ["Bash", "Read", "Grep"], notify_lead = true

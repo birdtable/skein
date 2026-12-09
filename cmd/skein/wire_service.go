@@ -1,6 +1,6 @@
 package main
 
-// The watch's host: the machine's service manager, through
+// The Engine's host: the machine's service manager, through
 // go-proc/service, each call to it recorded, whether the Engine's program
 // its unit runs is there.
 
@@ -16,6 +16,6 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	if err != nil {
 		panic(err)
 	}
-	cmd.Service = s
+	cmd.UseService(s)
 	cmd.Runnable = machine.Runnable
 }

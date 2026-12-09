@@ -113,6 +113,10 @@ type awayForge struct{}
 
 func (awayForge) State(context.Context, string) (string, error)         { return "", errAway }
 func (awayForge) DefaultBranch(context.Context, string) (string, error) { return "", errAway }
+func (awayForge) RunLog(context.Context, string, string, string) (spec.RunLogFile, error) {
+	return spec.RunLogFile{}, errAway
+}
+func (awayForge) PutRunLog(context.Context, spec.RunLogPut) (string, error) { return "", errAway }
 func (awayForge) Protection(context.Context, string, string) (spec.Protection, error) {
 	return spec.Protection{Unread: "not reached"}, errAway
 }
@@ -166,6 +170,7 @@ func (h host) run(label string) error {
 }
 
 func (host) Label(project string) string    { return "com.example.skein." + project }
+func (host) Manager() spec.ServiceManager   { return spec.ManagerLaunchd }
 func (host) EngineLabel() string            { return "com.example.skein.engine" }
 func (host) Unit(u spec.ServiceUnit) []byte { return []byte(u.Label) }
 func (host) Units() ([]string, error)       { return nil, nil }

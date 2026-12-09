@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -15,7 +14,6 @@ import (
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -138,7 +136,7 @@ func watchers(dirs paths.Dirs, says spec.StandDownSayer, told func(spec.Event, m
 // The hook names no runtime.
 func (d Deps) Told(says spec.StandDownSayer) Deps {
 	rec := d
-	d.Says, d.Watchers = says, watchers(d.Dirs, says, func(in spec.Event, data map[string]any) { rec.record(in, spool.GuardDecision, data) })
+	d.Says, d.Watchers = says, watchers(d.Dirs, says, func(in spec.Event, data map[string]any) { rec.record(in, spec.SpoolGuardDecision, data) })
 	return d
 }
 
@@ -175,19 +173,41 @@ func Machine(d paths.Dirs) Deps {
 			return s.Branch
 		},
 		Watchers: watchers(d, nil, nil), // Told gives them the stand-down's words
-		Record:   spool.Keep,
-		Bind:     bound.Write,
-		Bound:    bound.Read,
-		Jobs:     MachineJobs(d),
-		Awake:    func(pid int) string { return proc.HoldAwake(d, pid) },
-		Holds: func(project string) (map[string]plan.Stop, error) {
+		Record:   hooks.KeepUnsent,
+		// no Bind or Bound: the hook's own process reads no binding, so an
+		// event costs no second call to the Engine. Its start's binding
+		// rides the start's event, which the Engine applies as it takes it
+		// in, and the Engine stamps the turn on the events it takes in; the
+		// Engine's own answers read the fleet's rows (BindingsIn).
+		Jobs:  MachineJobs(d),
+		Awake: proc.HoldAwake,
+		Holds: func(ctx context.Context, project string) (map[string]plan.Stop, error) {
 			if d.State == "" {
 				return nil, errNoState
 			}
-			return plan.ReadStopped(filepath.Join(d.State, project, "stopped.json"))
+			return plan.HoldsAt(d.State, project).ReadStoppedIn(ctx)
 		},
 	}
 }
+
+// BindingsIn is the binding's write and read over a fleet's own rows, for
+// the hook's answers the Engine gives: each call within ctx. A fleet whose
+// database keeps no bindings reads every one as unread and keeps none.
+func BindingsIn(ctx context.Context, rows spec.BindingRows) (bind func(paths.Dirs, bound.Binding) error, read func(paths.Dirs, string, string) (bound.Binding, error)) {
+	if rows == nil {
+		return func(paths.Dirs, bound.Binding) error { return errNoBindings },
+			func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, errNoBindings }
+	}
+	return func(_ paths.Dirs, b bound.Binding) error {
+			b.Schema = bound.Schema
+			return rows.PutBinding(ctx, b)
+		}, func(_ paths.Dirs, project, agent string) (bound.Binding, error) {
+			return rows.Binding(ctx, project, agent)
+		}
+}
+
+// errNoBindings is a fleet whose database keeps no bindings.
+var errNoBindings = errors.New("the fleet's database keeps no bindings")
 
 // errNoState is a Dirs with no state folder: the home and XDG_STATE_HOME
 // were not read.
@@ -214,7 +234,7 @@ func LoadProject(d paths.Dirs, name string) (*Project, error) {
 	if t.Formation.Project != name {
 		return nil, fmt.Errorf("the registry's file for %s holds project %s", name, t.Formation.Project)
 	}
-	gitread.SetFetchTimeout(t.Machine.Git.FetchTimeoutDur())
+	gitread.SetFetchTimeout(machine.Of(t.Machine).Git.FetchTimeoutDur())
 	return &Project{Tree: t}, nil
 }
 
@@ -227,7 +247,7 @@ func failed(p any, event, guard string, in spec.Event, d Deps) int {
 	if guard != "" {
 		return refuse(d, "skein: the guard failed: "+what)
 	}
-	d.record(in, spool.GuardUnread, map[string]any{keyReason: "the hook failed: " + what, "event": event})
+	d.record(in, spec.SpoolGuardUnread, map[string]any{keyReason: "the hook failed: " + what, "event": event})
 	return 0
 }
 

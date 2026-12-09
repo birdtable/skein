@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -158,16 +158,15 @@ func TestSendPostsUnderItsFolders(t *testing.T) { //nolint:paralleltest // seria
 	was := ReadDirs
 	t.Cleanup(func() { ReadDirs = was })
 	ReadDirs = func() (paths.Dirs, error) { return own, nil }
+	posts := &postsTo{Store: inbox.NewMemory()}
+	inbox.Use(posts)
+	t.Cleanup(func() { inbox.Use(inbox.NewMemory()) })
 	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) })
 	if code != 0 {
 		t.Fatalf("send exits %d:\n%s", code, out)
 	}
-	mine, err := inbox.Path(own, "acme", "builder")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b, err := os.ReadFile(mine); err != nil || !strings.Contains(string(b), "B-1 is yours") {
-		t.Errorf("the note is not in the inbox under the folders send read, %s: %q %v", own.State, b, err)
+	if !slices.Contains(posts.states, own.State) {
+		t.Errorf("the note was not posted under the folders send read, %s: posted under %v", own.State, posts.states)
 	}
 	box, err := inbox.Path(envDirs(t), "acme", "builder")
 	if err != nil {
@@ -221,20 +220,23 @@ func TestStatusReadsTheBindingsUnderItsFolders(t *testing.T) { //nolint:parallel
 	was := ReadDirs
 	t.Cleanup(func() { ReadDirs = was })
 	ReadDirs = func() (paths.Dirs, error) { return own, nil }
-	path, err := paths.BindingIn(own.State, "acme", "hub")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(`{"schema":`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	bindings.Of(own.State).Break(errors.New("the binding's row could not be read"))
 	r, code := ReadStatus(t.Context(), own, p.file)
 	for _, a := range r.Agents {
 		if a.Name == "hub" && !strings.Contains(a.Why+a.Note, "binding") {
 			t.Errorf("hub's binding under %s does not read, and status reads hub as %s (%s; %s), exit %d", own.State, a.State, a.Why, a.Note, code)
 		}
 	}
+}
+
+// postsTo is a Store that records the state folder of each note posted to
+// it, as its start may take the note before the test reads it.
+type postsTo struct {
+	inbox.Store
+	states []string
+}
+
+func (p *postsTo) Post(d paths.Dirs, project, agent string, n inbox.Note) error {
+	p.states = append(p.states, d.State)
+	return p.Store.Post(d, project, agent, n)
 }

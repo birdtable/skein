@@ -1,0 +1,7 @@
+# name	type	nullable	key
+machine	text	no	1
+database	text	no	2
+day	time	no	3
+measured_at	time	no	0
+bytes	integer	yes	0
+unread	text	yes	0

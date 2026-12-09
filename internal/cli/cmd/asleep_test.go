@@ -14,7 +14,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
@@ -40,8 +42,22 @@ role         = "builder"
 repo         = "me/acme"
 worktree     = "builder"
 reports_to   = "hub"
-idle_timeout = "30m"
 `
+
+// newAsleepProject is asleepRoster's project, with builder's idle_timeout
+// of 30m in its own file, agents/builder.toml.
+func newAsleepProject(t *testing.T) *project {
+	t.Helper()
+	p := newProject(t, asleepRoster)
+	dir := filepath.Join(filepath.Dir(p.file), "agents")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "builder.toml"), []byte("idle_timeout = \"30m\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
 
 // idleFor is Claude's record of builder's listed session: idle since d ago.
 func (p *project) idleFor(t *testing.T, d time.Duration) {
@@ -75,16 +91,53 @@ func startedFresh(t *testing.T) {
 
 func asleepHold(t *testing.T) (plan.Stop, bool) {
 	t.Helper()
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := plan.ReadStopped(path)
+	path := holdsOf(envDirs(t), "acme")
+	h, err := path.ReadStopped()
 	if err != nil {
 		t.Fatal(err)
 	}
 	s, ok := h["builder"]
 	return s, ok && s.Reason == plan.Asleep
+}
+
+// An idle sleep is skein's, whoever ran the round: up --apply from a
+// person's shell, where every command of theirs says operator, holds builder
+// asleep by skein for idle_timeout at the round's time, and asks its stand-down
+// as skein; and a person's own stop still records the command they ran.
+//
+// What it costs when this fails: the fleet's holds say the operator held an
+// agent the Engine put to sleep at 3 a.m., and its lead asks a person who did
+// nothing whether it was a hold or a restart.
+func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
+	p := newAsleepProject(t)
+	p.worktree(t, "builder")
+	p.fake.Hold("acme", "builder")
+	p.fake.Hold("acme", "hub")
+	p.session(t, map[string]string{"builder": "idle", "hub": "idle"})
+	p.idleFor(t, 31*time.Minute)
+	startedFresh(t)
+	dryRun(t, false)
+	if caller() != formation.Operator {
+		t.Fatalf("the test's own commands say %q, want the operator's", caller())
+	}
+	before := time.Now().Add(-time.Second)
+	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "past its idle_timeout of 30m") {
+		t.Fatalf("up --apply: exit %d:\n%s", code, out)
+	}
+	h, ok := asleepHold(t)
+	if !ok || h.By != plan.BySkein || h.For != plan.IdleTimeout || h.At.Before(before) || h.At.After(time.Now()) {
+		t.Errorf("the idle sleep's hold: %+v (asleep %v), want by %s for %s at the round's time", h, ok, plan.BySkein, plan.IdleTimeout)
+	}
+	if r, err := standdown.Read(envDirs(t), "acme", "builder"); err != nil || r.By != plan.BySkein {
+		t.Errorf("the idle sleep's stand-down request: %+v %v, want asked by %s", r, err, plan.BySkein)
+	}
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldStopped([]string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := path.PersonsStop("hub"); !ok || s.By != names.Stop+" hub" {
+		t.Errorf("a person's stop: %+v %v, want by the command they ran", s, ok)
+	}
 }
 
 // Through up --apply: an agent idle past its idle_timeout is asked to
@@ -96,7 +149,7 @@ func asleepHold(t *testing.T) (plan.Stop, bool) {
 // agent holds its seat all night; or an agent put to sleep is woken by the
 // next up --apply, or never woken at all.
 func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
-	p := newProject(t, asleepRoster)
+	p := newAsleepProject(t)
 	p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.fake.Hold("acme", "hub")
@@ -172,7 +225,7 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 // What it costs when this fails: an agent with unsaved work is asked every
 // round, a turn each time, or put down.
 func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
-	p := newProject(t, asleepRoster)
+	p := newAsleepProject(t)
 	dir := p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.fake.Hold("acme", "hub")
@@ -224,7 +277,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 // stays open, "running, idle", holding a seat a queued one waits for,
 // until a second skein stop.
 func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
-	p := newProject(t, asleepRoster)
+	p := newAsleepProject(t)
 	dir := p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "idle"})
@@ -299,8 +352,8 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	if !strings.Contains(strings.Join(lines(t), "\n"), "closed builder: closed: stood down clean") {
 		t.Errorf("the close is not logged: %v", lines(t))
 	}
-	path, _ := stoppedFile(envDirs(t), "acme")
-	if h, err := plan.ReadStopped(path); err != nil || h["builder"].Reason != "" || h["builder"].By == "" {
+	path := holdsOf(envDirs(t), "acme")
+	if h, err := path.ReadStopped(); err != nil || h["builder"].Reason != "" || h["builder"].By == "" {
 		t.Errorf("the close let its stop's hold go: %+v %v", h, err)
 	}
 }
@@ -312,7 +365,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 // every time it ends.
 func TestUpClosesAnOnDemandAgentsDeadPane(t *testing.T) {
 	for _, exit := range []int{0, 137} {
-		p := newProject(t, strings.Replace(asleepRoster, `idle_timeout = "30m"`, `start        = "on-demand"`, 1))
+		p := newProject(t, strings.Replace(asleepRoster, `reports_to   = "hub"`, "reports_to   = \"hub\"\nstart        = \"on-demand\"", 1))
 		p.worktree(t, "builder")
 		p.fake.Hold("acme", "builder")
 		p.fake.Exit("acme", "builder", exit)
@@ -340,7 +393,9 @@ func TestUpRestartsAnOnDemandAgentTheHostRebootKilled(t *testing.T) {
 		restarts bool
 	}{{"rebooted", time.Hour, true}, {"no reboot since", 5 * time.Hour, false}, {"boot unread", 0, false}} {
 		t.Run(c.name, func(t *testing.T) {
-			p := newProject(t, strings.Replace(asleepRoster, `idle_timeout = "30m"`, `start        = "on-demand"`, 1))
+			// [sweep] restart would start it again for its uncommitted file
+			// whatever the boot: this is the reboot's restart alone.
+			p := newProject(t, strings.Replace(asleepRoster, `reports_to   = "hub"`, "reports_to   = \"hub\"\nstart        = \"on-demand\"", 1)+"\n[sweep]\nrestart = false\n")
 			dir := p.worktree(t, "builder")
 			_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 			p.fake.Hold("acme", "builder")
@@ -408,7 +463,7 @@ func idleSettled(s string) string { return idleDrift.ReplaceAllString(s, "idle 1
 
 // roomFor is the test's run for a start that waits on on.
 func roomFor(t *testing.T, on string) {
-	roster := strings.Replace(asleepRoster, `idle_timeout = "30m"`, "", 1) + `
+	roster := asleepRoster + `
 [[agent]]
 name       = "newbie"
 role       = "builder"
@@ -475,7 +530,7 @@ reports_to = "hub"
 // What it costs when this fails: a named start says it is queued and nobody
 // knows who frees the seat, or the apply line parks nothing.
 func TestAStartOnAFullCapSaysWhoMakesRoom(t *testing.T) {
-	roster := strings.Replace(asleepRoster, `idle_timeout = "30m"`, "", 1) + `
+	roster := asleepRoster + `
 [[agent]]
 name       = "newbie"
 role       = "builder"

@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -134,6 +133,16 @@ func New(rows spec.EngineRows, project string) *Sender {
 	return &Sender{Rows: rows, Project: project, Machine: Machine(), Protocol: spec.ContractVersion, Every: time.Minute}
 }
 
+// LocalMachine names this machine, as its ledger chain does: the binary's
+// wiring, event.LocalMachine in skein. A build that wires none, a test, has
+// "local", the name a machine whose own can't be read goes under.
+var LocalMachine func() string //nolint:gochecknoglobals // the binary's wiring
+
 // Machine is the name this machine's rows and given copies go under, the
 // one its ledger chain has.
-func Machine() string { return spool.LocalMachine() }
+func Machine() string {
+	if LocalMachine == nil {
+		return "local"
+	}
+	return LocalMachine()
+}

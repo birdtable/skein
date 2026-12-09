@@ -1,0 +1,121 @@
+package contract
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// JobHistory checks spec.JobHistory: a run kept at its take has no end, and
+// kept again at its release is one row with its end, exit and the load and
+// pressure there, while what it said at its take stays; the runs come back
+// the oldest first, each machine's alone, from Since and of Agent where
+// asked; a keep with a before drops that machine's older runs and no other
+// machine's; and a run the record would not keep is ErrRefusedRow.
+func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
+	t.Helper()
+	const box, check, away = "box", "check", "other"
+	h, ctx := factory(t), t.Context()
+	at := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	f := func(v float64) *float64 { return &v }
+	taken := spec.JobRun{Machine: box, Job: check, Slot: 1, QueuedAt: at.Add(-time.Minute), StartedAt: at, Project: fleet,
+		Agent: builder, Kind: "builder", Priority: 1, Command: "task check", LoadStart: f(3.5), PressureStart: "normal"}
+	other := spec.JobRun{Machine: box, Job: "heavy-test", QueuedAt: at.Add(time.Hour), StartedAt: at.Add(time.Hour), Command: "task verify"}
+	elsewhere := spec.JobRun{Machine: away, Job: check, QueuedAt: at, StartedAt: at, Agent: builder, Command: "task check"}
+	runs := func(ask spec.JobRunsAsk, want ...spec.JobRun) {
+		t.Helper()
+		got, err := h.JobRuns(ctx, ask)
+		if err != nil || !slices.EqualFunc(got, want, sameJobRun) {
+			t.Errorf("%+v: %+v (%v), want %+v", ask, got, err, want)
+		}
+	}
+	keep := func(r spec.JobRun, before time.Time) {
+		t.Helper()
+		if err := h.KeepJobRun(ctx, r, before); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runs(spec.JobRunsAsk{Machine: box})
+	keep(other, time.Time{})
+	keep(taken, time.Time{})
+	keep(elsewhere, time.Time{})
+	runs(spec.JobRunsAsk{Machine: box}, taken, other)
+	released := taken
+	end, exit := at.Add(10*time.Minute), 1
+	released.EndedAt, released.Exit, released.LoadEnd, released.PressureEnd = &end, &exit, f(7), "elevated"
+	said := released
+	said.Command, said.LoadStart = "something else", f(99) // what a take said stays
+	keep(said, time.Time{})
+	runs(spec.JobRunsAsk{Machine: box}, released, other)
+	runs(spec.JobRunsAsk{Machine: box, Agent: builder}, released)
+	runs(spec.JobRunsAsk{Machine: box, Since: at.Add(time.Minute)}, other)
+	runs(spec.JobRunsAsk{Machine: away}, elsewhere)
+	keep(other, at.Add(time.Minute))
+	runs(spec.JobRunsAsk{Machine: box}, other)
+	runs(spec.JobRunsAsk{Machine: away}, elsewhere)
+	for _, bad := range []spec.JobRun{
+		{Job: check, QueuedAt: at, StartedAt: at},
+		{Machine: box, QueuedAt: at, StartedAt: at},
+		{Machine: box, Job: check, StartedAt: at},
+		{Machine: box, Job: check, QueuedAt: at.Add(time.Second), StartedAt: at},
+		{Machine: box, Job: check, Slot: -1, QueuedAt: at, StartedAt: at},
+		{Machine: box, Job: check, QueuedAt: at, StartedAt: at, EndedAt: &end},
+		{Machine: box, Job: check, QueuedAt: at, StartedAt: at, EndedAt: &at, Exit: &exit, LoadEnd: f(-1)},
+		{Machine: box, Job: check, QueuedAt: at, StartedAt: end, EndedAt: &at, Exit: &exit},
+	} {
+		if err := h.KeepJobRun(ctx, bad, time.Time{}); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("run %+v: %v, want ErrRefusedRow", bad, err)
+		}
+	}
+	runs(spec.JobRunsAsk{Machine: box}, other)
+}
+
+func sameJobRun(a, b spec.JobRun) bool {
+	sameTime := func(x, y *time.Time) bool { return (x == nil) == (y == nil) && (x == nil || x.Equal(*y)) }
+	sameInt := func(x, y *int) bool { return (x == nil) == (y == nil) && (x == nil || *x == *y) }
+	sameFloat := func(x, y *float64) bool { return (x == nil) == (y == nil) && (x == nil || *x == *y) }
+	return a.Machine == b.Machine && a.Job == b.Job && a.Slot == b.Slot && a.StartedAt.Equal(b.StartedAt) &&
+		a.QueuedAt.Equal(b.QueuedAt) && sameTime(a.EndedAt, b.EndedAt) && sameInt(a.Exit, b.Exit) &&
+		a.Project == b.Project && a.Agent == b.Agent && a.Kind == b.Kind && a.Priority == b.Priority && a.Command == b.Command &&
+		sameFloat(a.LoadStart, b.LoadStart) && sameFloat(a.LoadEnd, b.LoadEnd) &&
+		a.PressureStart == b.PressureStart && a.PressureEnd == b.PressureEnd
+}
+
+// KeepJobRun is spec.JobHistory's.
+func (k *Kept) KeepJobRun(_ context.Context, r spec.JobRun, before time.Time) error {
+	if k.Down != nil {
+		return k.Down
+	}
+	if err := r.Check(); err != nil {
+		return err
+	}
+	i := slices.IndexFunc(k.jobRuns, func(o spec.JobRun) bool {
+		return o.Machine == r.Machine && o.Job == r.Job && o.Slot == r.Slot && o.StartedAt.Equal(r.StartedAt)
+	})
+	if i < 0 {
+		k.jobRuns = append(k.jobRuns, r)
+	} else {
+		o := &k.jobRuns[i]
+		o.EndedAt, o.Exit, o.LoadEnd, o.PressureEnd = r.EndedAt, r.Exit, r.LoadEnd, r.PressureEnd
+	}
+	if !before.IsZero() {
+		k.jobRuns = slices.DeleteFunc(k.jobRuns, func(o spec.JobRun) bool { return o.Machine == r.Machine && o.StartedAt.Before(before) })
+	}
+	return nil
+}
+
+// JobRuns is spec.JobHistory's.
+func (k *Kept) JobRuns(_ context.Context, ask spec.JobRunsAsk) ([]spec.JobRun, error) {
+	if k.Down != nil {
+		return nil, k.Down
+	}
+	out := slices.DeleteFunc(slices.Clone(k.jobRuns), func(r spec.JobRun) bool {
+		return r.Machine != ask.Machine || r.StartedAt.Before(ask.Since) || (ask.Agent != "" && r.Agent != ask.Agent)
+	})
+	slices.SortStableFunc(out, func(a, b spec.JobRun) int { return a.StartedAt.Compare(b.StartedAt) })
+	return out, nil
+}

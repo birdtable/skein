@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/standdown"
 )
 
@@ -74,7 +74,7 @@ func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 	}
 	var reason any
 	for _, e := range x.events {
-		if e.Kind == spool.GuardDecision && e.Data[keyGuard] == "job" {
+		if e.Kind == spec.SpoolGuardDecision && e.Data[keyGuard] == "job" {
 			reason = e.Data["reason"]
 		}
 	}
@@ -130,8 +130,11 @@ func TestTheInboxWakeCarriesAStandDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	box, _ := inbox.Path(x.d.Dirs, "acme", "builder-2")
-	if b, err := os.ReadFile(box); err != nil || !strings.Contains(string(b), "standdown-") { //nolint:gosec // the test's own state
+	if b, err := os.ReadFile(box); err != nil || len(b) == 0 {
 		t.Fatalf("the request touched no inbox: %v %q", err, b)
+	}
+	if n, err := inbox.Pending(x.d.Dirs, "acme", "builder-2"); err != nil || n != 0 {
+		t.Errorf("the request held a note of its own: %d, %v", n, err)
 	}
 	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": "`+box+`"}`); code != 0 {
 		t.Errorf("another session of the agent was woken: %q", x.err.String())
@@ -197,7 +200,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 	told := func() []map[string]any {
 		var d []map[string]any
 		for _, e := range x.events {
-			if e.Kind == spool.GuardDecision && e.Data[keyGuard] == "standdown" {
+			if e.Kind == spec.SpoolGuardDecision && e.Data[keyGuard] == "standdown" {
 				d = append(d, e.Data)
 			}
 		}

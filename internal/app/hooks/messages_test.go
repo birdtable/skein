@@ -1,6 +1,7 @@
 package hooks_test
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,9 +10,9 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -24,7 +25,7 @@ import (
 // running: every binding is absent, so every teammate is down.
 type msgWorld struct {
 	d      hooks.Deps
-	events []spool.Event
+	events []event.Event
 }
 
 func newMsgWorld(t *testing.T) *msgWorld {
@@ -42,8 +43,8 @@ func newMsgWorld(t *testing.T) *msgWorld {
 		Load:   func(string) (*hooks.Project, error) { return &hooks.Project{Tree: tr}, nil },
 		Sends:  &contract.Kept{},
 		Bound:  func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, bound.ErrNone },
-		Holds:  func(string) (map[string]plan.Stop, error) { return nil, nil },
-		Record: func(_ paths.Dirs, e spool.Event) error { w.events = append(w.events, e); return nil },
+		Holds:  func(context.Context, string) (map[string]plan.Stop, error) { return nil, nil },
+		Record: func(_ paths.Dirs, e event.Event) error { w.events = append(w.events, e); return nil },
 	}
 	return w
 }
@@ -85,7 +86,7 @@ func TestMessages(t *testing.T) {
 		if err != nil || len(lines) != 1 || lines[0].Action != ledger.Sent || lines[0].Agent != "builder-2" || lines[0].By != "hub" {
 			t.Fatalf("runs.jsonl: %+v %v", lines, err)
 		}
-		if k := w.kinds(); len(k) != 2 || k[0] != spool.MessageSent || k[1] != spool.GuardDecision || w.events[1].Data["guard"] != "held" || w.events[0].Data["held"] != true {
+		if k := w.kinds(); len(k) != 2 || k[0] != event.MessageSent || k[1] != event.GuardDecision || w.events[1].Data["guard"] != "held" || w.events[0].Data["held"] != true {
 			t.Errorf("recorded: %v", k)
 		}
 	})
@@ -95,7 +96,7 @@ func TestMessages(t *testing.T) {
 		if why := hooks.Messages(send("nobody", "hi"), w.d); why != "" {
 			t.Errorf("a message to no roster agent was held: %q", why)
 		}
-		if k := w.kinds(); len(k) != 1 || k[0] != spool.MessageSent || w.events[0].Data["sent"] != true {
+		if k := w.kinds(); len(k) != 1 || k[0] != event.MessageSent || w.events[0].Data["sent"] != true {
 			t.Errorf("recorded: %v", k)
 		}
 	})
@@ -112,7 +113,7 @@ func TestMessages(t *testing.T) {
 			t.Fatalf("over the limit: %q", why)
 		}
 		last := w.events[len(w.events)-1]
-		if last.Kind != spool.GuardDecision || last.Data["guard"] != "messages" {
+		if last.Kind != event.GuardDecision || last.Data["guard"] != "messages" {
 			t.Errorf("the deny is recorded as %s %v", last.Kind, last.Data)
 		}
 	})
@@ -143,5 +144,91 @@ func TestAMessageIsRedactedAndClipped(t *testing.T) {
 	long, _ := w.events[1].Data["text"].(string)
 	if len(long) > hooks.MessageText+len("…") || !strings.HasSuffix(long, "…") {
 		t.Errorf("the text kept %d bytes", len(long))
+	}
+}
+
+// Past message_max a message to a report that runs is not lost: it joins the
+// notes in the report's inbox, which skein delivers together, and the sender
+// is told so. At message_ceiling the next is refused and nothing is held, so
+// a sender in a loop still stops.
+//
+// What it costs when this fails: a lead's verdict, sent in a burst with a
+// re-cover and a queue change, is refused, and the report never hears it
+// unless the lead sees the refusal and sends it again later.
+func TestPastTheLimitAMessageJoinsTheInbox(t *testing.T) {
+	t.Parallel()
+	w := newMsgWorld(t)
+	pid := 4242
+	w.d.Bound = func(_ paths.Dirs, _, agent string) (bound.Binding, error) {
+		if agent != "builder-2" {
+			return bound.Binding{}, bound.ErrNone
+		}
+		return bound.Binding{Project: "acme", Agent: agent, PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026"}, nil
+	}
+	w.d.Alive = func(int, string) spec.Tri { return spec.Yes }
+	msg := func(i int) spec.Event {
+		e := send("builder-2", "note "+strconv.Itoa(i))
+		e.ToolUse = "tu" + strconv.Itoa(i)
+		return e
+	}
+	for i := range config.DefaultMessageMax {
+		if why := hooks.Messages(msg(i), w.d); why != "" {
+			t.Fatalf("message %d to a running builder-2 was held: %q", i, why)
+		}
+	}
+	held := 0
+	for i := config.DefaultMessageMax; i < config.DefaultMessageCeiling; i++ {
+		why := hooks.Messages(msg(i), w.d)
+		if !strings.HasPrefix(why, "held for builder-2: you are past message_max to it in the window") || !strings.Contains(why, "msg-tu"+strconv.Itoa(i)) {
+			t.Fatalf("message %d, past the limit: %q", i, why)
+		}
+		held++
+	}
+	notes, _, err := inbox.Held(w.d.Dirs, "acme", "builder-2")
+	if err != nil || len(notes) != held || notes[0].Text != "note 6" || notes[len(notes)-1].Text != "note 29" || notes[0].From != "hub" {
+		t.Fatalf("builder-2's inbox holds %d of %d: %+v %v", len(notes), held, notes, err)
+	}
+	if last := w.events[len(w.events)-1]; last.Kind != event.GuardDecision || last.Data["guard"] != "digest" {
+		t.Errorf("the hold is recorded as %s %v", last.Kind, last.Data)
+	}
+	why := hooks.Messages(msg(config.DefaultMessageCeiling), w.d)
+	if !strings.HasPrefix(why, "stopped: you sent builder-2 30 messages in the last 10m0s, and 30 is the ceiling") {
+		t.Fatalf("at the ceiling: %q", why)
+	}
+	if after, _, _ := inbox.Held(w.d.Dirs, "acme", "builder-2"); len(after) != held {
+		t.Errorf("a message at the ceiling was held: %d notes", len(after))
+	}
+}
+
+// The line a sender reads when its message is held past message_max says
+// where the message went and what to do, in these words, and names how to
+// take it back by the id the note has: it names no time, since the held
+// notes are delivered together at the receiver's next delivery, whenever
+// that is.
+//
+// What it costs when this fails: the sender reads a different promise than
+// the one skein keeps, sends the message again and the agent gets it twice.
+func TestThePastTheLimitLineSaysWhereTheMessageWentAndHowToTakeItBack(t *testing.T) {
+	t.Parallel()
+	w := newMsgWorld(t)
+	pid := 4242
+	w.d.Bound = func(_ paths.Dirs, _, agent string) (bound.Binding, error) {
+		if agent != "builder-2" {
+			return bound.Binding{}, bound.ErrNone
+		}
+		return bound.Binding{Project: "acme", Agent: agent, PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026"}, nil
+	}
+	w.d.Alive = func(int, string) spec.Tri { return spec.Yes }
+	var why string
+	for i := 0; i <= config.DefaultMessageMax; i++ {
+		e := send("builder-2", "note "+strconv.Itoa(i))
+		e.ToolUse = "tu" + strconv.Itoa(i)
+		why = hooks.Messages(e, w.d)
+	}
+	want := "held for builder-2: you are past message_max to it in the window, so this joins the notes waiting in its inbox, " +
+		"which skein delivers together as one at its next delivery. Nothing is lost; still, batch what comes next into one message at your next checkpoint. " +
+		"It is msg-tu" + strconv.Itoa(config.DefaultMessageMax) + ": "
+	if !strings.HasPrefix(why, want) || !strings.Contains(why, "--withdraw msg-tu"+strconv.Itoa(config.DefaultMessageMax)+" --apply takes it back while it is held") {
+		t.Errorf("the line is %q, want it to start %q and say how to take it back", why, want)
 	}
 }

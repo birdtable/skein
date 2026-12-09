@@ -8,7 +8,6 @@ package guard
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -23,28 +22,23 @@ import (
 // first, then the phase, then the machine's. Order says what a refusal
 // names first; every guard is asked whatever an earlier one says.
 const (
-	NameCap     = "cap"
-	NameShare   = "share"
-	NameKind    = "kind"
-	NamePhase   = "phase"
-	NameMachine = "machine"
-	NameMemory  = "memory"
-	NameDisk    = "disk"
-	NameAccount = "account"
-	NameHolder  = "holder"
+	NameCap     = spec.GuardCap
+	NameShare   = spec.GuardShare
+	NameKind    = spec.GuardKind
+	NamePhase   = spec.GuardPhase
+	NameMachine = spec.GuardMachine
+	NameMemory  = spec.GuardMemory
+	NameDisk    = spec.GuardDisk
+	NameAccount = spec.GuardAccount
+	NameHolder  = spec.GuardHolder
 )
 
 // Order is the order a start is checked in, as the planner's registry adds them.
 var Order = []string{NameCap, NameShare, NameKind, NamePhase, NameMachine, NameMemory, NameDisk, NameAccount, NameHolder}
 
 // Room is whether a refusal by the guard called name is the machine or the
-// project being full: the head of the queue held there holds everything
-// behind it, with no backfill. A refusal by the share, a kind's max, the
-// phase or an account is that agent's alone, and the rest go on. A full
-// disk is the machine's, so it holds the rest too.
-func Room(name string) bool {
-	return name == NameCap || name == NameMachine || name == NameMemory || name == NameDisk
-}
+// project being full (spec.GuardRoom).
+func Room(name string) bool { return spec.GuardRoom(name) }
 
 func refusedV(format string, a ...any) contract.Verdict {
 	return contract.Verdict{Refused: true, Reason: fmt.Sprintf(format, a...)}
@@ -90,11 +84,6 @@ type Share struct {
 // Name is "share".
 func (Share) Name() string { return NameShare }
 
-// Seats is a team's seats under cap.
-func Seats(share float64, limit int) int {
-	return max(1, int(math.Floor(share*float64(limit)+1e-9)))
-}
-
 // Check refuses a start that would take its team past its share.
 func (g Share) Check(_ context.Context, s contract.Start) contract.Verdict {
 	if s.Team == "" {
@@ -107,7 +96,7 @@ func (g Share) Check(_ context.Context, s contract.Start) contract.Verdict {
 	if !ok {
 		return unreadV("team %s is not in skein.toml's [teams]", s.Team)
 	}
-	seats, n := Seats(share, g.Cap), s.Fleet.ByTeam[s.Team]
+	seats, n := contract.Seats(share, g.Cap), s.Fleet.ByTeam[s.Team]
 	if n >= seats {
 		return refusedV("team %s's share %g of cap %d is %d, and %d run", s.Team, share, g.Cap, seats, n)
 	}
@@ -244,8 +233,8 @@ func byProject(m map[string]int) string {
 }
 
 // DefaultPerStart is the flat guess at one new session, for a kind with
-// no samples.
-const DefaultPerStart int64 = 250 << 20
+// no samples (spec.DefaultPerStart).
+const DefaultPerStart = spec.DefaultPerStart
 
 // A Footprint is a kind's measured cost per agent: its p95 and how
 // many samples it rests on. ok false is a kind with too few, thin.

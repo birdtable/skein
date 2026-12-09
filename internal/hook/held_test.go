@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -57,7 +57,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 		}
 		return b, nil
 	}
-	x.d.Holds = func(string) (map[string]plan.Stop, error) { return holds, nil }
+	x.d.Holds = func(context.Context, string) (map[string]plan.Stop, error) { return holds, nil }
 	send := func(to string) string {
 		t.Helper()
 		x.run("PreToolUse", "", `{"tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"`+to+`","message":"B-1 is yours"}}`)
@@ -87,7 +87,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 	if err != nil || len(lines) != 1 || lines[0].Action != ledger.Sent || lines[0].Agent != "builder-2" || lines[0].By != "hub" {
 		t.Fatalf("runs.jsonl: %+v %v", lines, err)
 	}
-	if k := x.kinds(); len(k) != 3 || k[1] != spool.MessageSent || k[2] != spool.GuardDecision || x.events[2].Data[keyGuard] != "held" || x.events[1].Data["held"] != true || x.events[1].Data["sent"] != false {
+	if k := x.kinds(); len(k) != 3 || k[1] != spec.SpoolMessageSent || k[2] != spec.SpoolGuardDecision || x.events[2].Data[keyGuard] != "held" || x.events[1].Data["held"] != true || x.events[1].Data["sent"] != false {
 		t.Errorf("recorded: %v %+v", k, x.events[1].Data)
 	}
 
@@ -114,7 +114,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 	if r := send("builder-2"); r != "" {
 		t.Errorf("an unread binding held it: %q", r)
 	}
-	if k := x.kinds(); len(k) < 2 || k[1] != spool.GuardUnread {
+	if k := x.kinds(); len(k) < 2 || k[1] != spec.SpoolGuardUnread {
 		t.Errorf("no guard.unread: %v", k)
 	}
 	boundErr = nil
@@ -136,7 +136,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 func TestALongHeldMessageIsKeptWholeBehindAPointer(t *testing.T) {
 	x := newFixture(t, "hub", "building")
 	x.d.Bound = func(_ paths.Dirs, _, _ string) (state.Binding, error) { return state.Binding{}, state.ErrNoBinding }
-	x.d.Holds = func(string) (map[string]plan.Stop, error) { return map[string]plan.Stop{}, nil }
+	x.d.Holds = func(context.Context, string) (map[string]plan.Stop, error) { return map[string]plan.Stop{}, nil }
 	body := "Seven musts.\n" + strings.Repeat("é must be done, in full. ", 120)
 	msg, _ := json.Marshal(body)
 	x.run("PreToolUse", "", `{"tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"builder-2","message":`+string(msg)+`}}`)
@@ -170,7 +170,7 @@ func TestALongHeldMessageIsKeptWholeBehindAPointer(t *testing.T) {
 func TestANewerHeldMessageOnTheSameTicketReplacesTheOlderOne(t *testing.T) {
 	x := newFixture(t, "hub", "building")
 	x.d.Bound = func(_ paths.Dirs, _, _ string) (state.Binding, error) { return state.Binding{}, state.ErrNoBinding }
-	x.d.Holds = func(string) (map[string]plan.Stop, error) { return map[string]plan.Stop{}, nil }
+	x.d.Holds = func(context.Context, string) (map[string]plan.Stop, error) { return map[string]plan.Stop{}, nil }
 	unread := true
 	x.d.Ticket = func(context.Context, string) (string, error) {
 		if unread {
@@ -209,11 +209,11 @@ func TestANewerHeldMessageOnTheSameTicketReplacesTheOlderOne(t *testing.T) {
 	}
 }
 
-// focusOn writes agent's typed /skein:focus 1h into the real spool now, as
+// focusOn sends agent's typed /skein:focus 1h now, as
 // its prompt hook records it, so talk reads the window open.
 func focusOn(t *testing.T, agent string) {
 	t.Helper()
-	if err := spool.Append(fixtureDirs(), spool.Event{TS: time.Now(), Project: "acme", Agent: agent, Kind: spool.TurnStart, Src: "claude", Data: map[string]any{"head": "/skein:focus 1h"}}); err != nil {
+	if err := book.Append(fixtureDirs(), spec.SpoolEvent{TS: time.Now(), Project: "acme", Agent: agent, Kind: spec.SpoolTurnStart, Src: "claude", Data: map[string]any{"head": "/skein:focus 1h"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -250,7 +250,7 @@ func TestAMessageBySocketToARunningAgentKeepsToTheFocus(t *testing.T) {
 		}
 		return state.Binding{}, state.ErrNoBinding
 	}
-	x.d.Holds = func(string) (map[string]plan.Stop, error) { return map[string]plan.Stop{}, nil }
+	x.d.Holds = func(context.Context, string) (map[string]plan.Stop, error) { return map[string]plan.Stop{}, nil }
 	send := func(to string) string {
 		t.Helper()
 		x.run("PreToolUse", "", `{"tool_name":"SendMessage","tool_use_id":"tu-`+to[len(to)-8:]+`","tool_input":{"to":"`+to+`","message":"B-1 is yours"}}`)
@@ -328,7 +328,7 @@ func TestAMessageThatReachesAFocusedAgentUnheldIsRecorded(t *testing.T) {
 func TestAHeldNoteThatCannotBePostedLeavesNoSentLine(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	x := newFixture(t, "hub", "building")
 	x.d.Bound = func(paths.Dirs, string, string) (state.Binding, error) { return state.Binding{}, state.ErrNoBinding }
-	x.d.Holds = func(string) (map[string]plan.Stop, error) { return nil, nil }
+	x.d.Holds = func(context.Context, string) (map[string]plan.Stop, error) { return nil, nil }
 	path, err := inbox.Path(x.d.Dirs, "acme", "builder-2")
 	if err != nil {
 		t.Fatal(err)

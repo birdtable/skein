@@ -1,0 +1,28 @@
+spec.EngineGiven
+contract int
+project string
+machine string omitempty
+config []spec.EngineGivenConfig
+config[].agent string
+config[].version string
+config[].effective json.RawMessage
+config[].at time.Time
+leases []spec.EngineGivenLease
+leases[].scope_kind string
+leases[].scope string
+leases[].agent string
+leases[].at time.Time
+limits []spec.EngineGivenLimit
+limits[].name string
+limits[].amount int64
+limits[].at time.Time
+approvals []spec.EngineGivenApproval
+approvals[].decision string
+approvals[].outcome string
+approvals[].bound_to string omitempty
+approvals[].at time.Time
+scopes []spec.EngineGivenScope
+scopes[].pattern string
+scopes[].external_id string
+scopes[].scope json.RawMessage
+scopes[].at time.Time

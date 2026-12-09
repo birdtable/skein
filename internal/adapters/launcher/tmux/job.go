@@ -22,7 +22,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -36,8 +35,9 @@ var jobLeft = time.Minute //nolint:gochecknoglobals // test seam: a test shorten
 // HoldJob runs argv with this process's stdio, folder and environment,
 // its own lines to w (skein job's, beside the command's stderr; #3609),
 // handing it no descriptor of its own beyond the stdio, forwarding an
-// interrupt or a terminate to its tree, and returns its exit status once
-// the tree is ended: 128 + the signal for one a signal ended. Each record
+// interrupt, a quit, a hangup or a terminate to its tree, and returns its exit status once
+// the tree is ended, as a shell reports it (go-proc's ShellStatus): 128 +
+// the signal for one a signal ended on Unix. Each record
 // is given the tree's id as soon as the command runs: skein job writes it
 // into the slot, so jobs.Stop ends the run by that tree and never by a
 // pattern (#3545).
@@ -55,8 +55,8 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 	res, err := proc.Foreground(ctx, proc.Fore{
 		Path:    path,
 		Args:    argv[1:],
-		Env:     os.Environ(),                               //nolint:forbidigo // a held command gets its caller's environment, whole
-		Forward: []os.Signal{os.Interrupt, syscall.SIGTERM}, //nolint:forbidigo // skein job forwards a terminate to the command it holds
+		Env:     os.Environ(), //nolint:forbidigo // a held command gets its caller's environment, whole
+		Forward: nil,          // go-proc's set: an interrupt, a quit, a hangup and a terminate on Unix, the console's own on Windows
 		Left:    jobLeft,
 		Started: func(id proc.TreeID) error {
 			for _, r := range record {
@@ -71,13 +71,8 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 		_, _ = fmt.Fprintf(w, "skein: %s exited, and processes it started still ran: skein sent them a terminate, held the slot until they exited, and killed what was left after %s\n", argv[0], jobLeft) //nolint:errcheck // a stderr that fails has no one to tell
 	}
 	switch {
-	case res.End == proc.EndSignal:
-		if sig, ok := res.Signal.(syscall.Signal); ok {
-			return 128 + int(sig), err
-		}
-		return 1, err
-	case res.End == proc.EndExited:
-		return res.Code, err
+	case res.End == proc.EndExited, res.End == proc.EndSignal, res.End == proc.EndAbnormal:
+		return res.ShellStatus(), err
 	case err != nil:
 		return 126, err
 	}

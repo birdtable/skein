@@ -90,7 +90,7 @@ func commandAccount(d paths.Dirs, project, agent string) string {
 	if project == "" || agent == "" {
 		return ""
 	}
-	if b, err := bound.Read(d, project, agent); err == nil && b.AccountBy == bound.AccountByCommand {
+	if b, err := bound.Read(rootCtx(), d, project, agent); err == nil && b.AccountBy == bound.AccountByCommand {
 		return b.Home
 	}
 	return ""
@@ -154,11 +154,6 @@ func Show(e config.Effective, runs [2]string, at *accounts.Place) string {
 	}
 	if len(u) > 0 {
 		fmt.Fprintf(&b, "\n  unset, so Claude's own: %s\n", strings.Join(u, ", "))
-	}
-	for _, f := range config.Fields(e) {
-		if id, ok := config.Unacted[f.Name]; ok && f.Value != "" {
-			fmt.Fprintf(&b, "  note: %s is read and nothing acts on it (%s)\n", f.Name, id)
-		}
 	}
 	for _, n := range e.Notes {
 		fmt.Fprintf(&b, "  note: %s\n", n)

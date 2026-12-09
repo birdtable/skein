@@ -21,13 +21,13 @@ var Disk location.Disk //nolint:gochecknoglobals // wired once by main, as GitRe
 // readWorktrees is readWorkspaces, then the jobs' catches and the walk of
 // each agent's worktree, for the roster at file; nothing more without one.
 func readWorktrees(ctx context.Context, d paths.Dirs, file string, r *DoctorReport) {
-	readHost(ctx, d, file, r)
+	readNotices(ctx, d, file, r)
 	r.Jobs = []string{}
 	t := loadedRoster(d, file)
 	if t == nil {
 		return
 	}
-	lines, warn := jobs.Catching(ctx, GitRead, t.Machine.Jobs, t.Formation.ClonesIn(d))
+	lines, warn := jobs.Catching(ctx, GitRead, machineOf(t.Machine).Jobs, t.Formation.ClonesIn(d))
 	r.Jobs, r.Warnings = append(r.Jobs, lines...), append(r.Warnings, warn...)
 	if Disk == nil {
 		return

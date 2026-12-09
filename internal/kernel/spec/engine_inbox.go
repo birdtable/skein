@@ -30,24 +30,28 @@ type EngineNote struct {
 	Hold     string    `json:"hold,omitempty"`
 	Handed   time.Time `json:"handed,omitzero"`
 	Seq      int64     `json:"seq,omitempty"`
+	Decides  string    `json:"decides,omitempty"`
+	Opinion  string    `json:"opinion,omitempty"`
 }
 
 // NoteOf is n on the socket, carrying the contract.
 func NoteOf(n HeldNote) EngineNote {
-	return EngineNote{Contract: ContractVersion, Project: n.Project, Machine: n.Machine, Agent: n.Agent, ID: n.ID, At: n.At,
-		From: n.From, Text: n.Text, Ticket: n.Ticket, Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold, Handed: n.Handed, Seq: n.Seq}
+	return EngineNote{Contract: DoorVersion, Project: n.Project, Machine: n.Machine, Agent: n.Agent, ID: n.ID, At: n.At,
+		From: n.From, Text: n.Text, Ticket: n.Ticket, Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold, Handed: n.Handed, Seq: n.Seq,
+		Decides: n.Decides, Opinion: n.Opinion}
 }
 
 // Note is the HeldNote m carries.
 func (m EngineNote) Note() HeldNote {
 	return HeldNote{Project: m.Project, Machine: m.Machine, Agent: m.Agent, ID: m.ID, At: m.At, From: m.From, Text: m.Text, Ticket: m.Ticket,
-		Quiet: m.Quiet, Seen: m.Seen, Hold: m.Hold, Handed: m.Handed, Seq: m.Seq}
+		Quiet: m.Quiet, Seen: m.Seen, Hold: m.Hold, Handed: m.Handed, Seq: m.Seq, Decides: m.Decides, Opinion: m.Opinion}
 }
 
 // EngineInboxAsk names one agent's inbox: of Agent of the fleet Project,
 // held by the Host of Machine. POST EngineInboxHeldPath takes it as it is;
-// EngineInboxHandPath and EngineInboxDropPath take IDs as well, and the
-// hand At.
+// EngineInboxHandPath and EngineInboxDropPath take IDs as well, and At,
+// when they were handed out or let go; EngineInboxDropPath takes Why, for
+// a note dropped unread.
 type EngineInboxAsk struct {
 	Contract int       `json:"contract"`
 	Project  string    `json:"project"`
@@ -55,6 +59,7 @@ type EngineInboxAsk struct {
 	Agent    string    `json:"agent"`
 	IDs      []string  `json:"ids,omitempty"`
 	At       time.Time `json:"at,omitzero"`
+	Why      string    `json:"why,omitempty"`
 }
 
 // EngineInbox answers POST EngineInboxHeldPath: the agent's held notes,

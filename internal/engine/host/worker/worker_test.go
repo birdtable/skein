@@ -238,49 +238,6 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 	}
 }
 
-// The list holds what up hands it and down takes back, by name, each
-// roster by its full path with its worker's environment; a list not there
-// is no fleet.
-//
-// What it costs when this fails: the Engine runs no worker for a fleet a
-// person handed it, or keeps one a person took back.
-func TestTheListHoldsWhatIsHandedAndTaken(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	path := ListFile(isolate.TempDir(t))
-	if got, err := Read(path); err != nil || len(got) != 0 {
-		t.Fatalf("a list not there: %v, %v", got, err)
-	}
-	if _, err := Hand(ctx, path, spec.Fleet{Name: "acme", File: "skein.toml"}); err == nil {
-		t.Error("a roster by a relative path was listed")
-	}
-	acme, tidy := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}, spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}
-	for _, f := range []spec.Fleet{tidy, acme} {
-		if changed, err := Hand(ctx, path, f); err != nil || !changed {
-			t.Fatalf("Hand(%v) = %v, %v", f, changed, err)
-		}
-	}
-	if changed, err := Hand(ctx, path, acme); err != nil || changed {
-		t.Errorf("handing acme again changed the list: %v, %v", changed, err)
-	}
-	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{acme, tidy}, spec.Fleet.Same) {
-		t.Errorf("Read = %v, %v", got, err)
-	}
-	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/srv/tidy/.claude-b"}}
-	if changed, err := Hand(ctx, path, moved); err != nil || !changed {
-		t.Errorf("handing tidy with another environment did not change the list: %v, %v", changed, err)
-	}
-	if took, err := Take(ctx, path, "acme"); err != nil || !took {
-		t.Errorf("Take(acme) = %v, %v", took, err)
-	}
-	if took, err := Take(ctx, path, "acme"); err != nil || took {
-		t.Errorf("Take(acme) again = %v, %v", took, err)
-	}
-	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{moved}, spec.Fleet.Same) {
-		t.Errorf("Read after Take = %v, %v", got, err)
-	}
-}
-
 // A worker on call is not ended for leaving the list, so a Command it
 // applies is never cut off: it ends of itself, and is not run again while
 // its fleet is off the list. Listed on call again, for a new Command, the
@@ -338,4 +295,37 @@ func TestAWorkerOnCallEndsOfItselfAndOnlyThen(t *testing.T) {
 	fleets = []spec.Fleet{tidy} // a new Command
 	mu.Unlock()
 	until(t, s, read, "tidy's second worker on call", func() bool { return ran(runs, "tidy") == 2 })
+}
+
+// A fleet's worker that ends at every start runs again after a pause that
+// doubles with each end in the window, and once it has ended Most times
+// in the window it is held, said once, and not run again before Run ends.
+//
+// What it costs when this fails: a worker that cannot run is started again
+// every ten seconds for as long as the Engine runs, each start a process
+// and a database open, and nobody is told it never stays up.
+func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	runs := filepath.Join(dir, "runs")
+	fleets := []spec.Fleet{fleetIn(t, dir, "d")}
+	s := newSaid()
+	stop := inBackground(t, spec.Workers{
+		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  func() ([]spec.Fleet, error) { return fleets, nil },
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Most: 4, Window: time.Hour,
+	})
+	until(t, s, nil, "fleet d's worker held", func() bool { return s.has("held: it ended 4 times in 1h0m0s") })
+	for _, pause := range []string{"runs again in 20ms", "runs again in 40ms", "runs again in 80ms"} {
+		if s.count(pause) != 1 {
+			t.Errorf("%q said %d times:\n%s", pause, s.count(pause), s)
+		}
+	}
+	stop() // a held worker waits only for its end: nothing more runs before it
+	if s.count("held:") != 1 || !s.has("d's worker ended: exit 1; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
+		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran(runs, "d"), s)
+	}
 }

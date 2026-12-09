@@ -65,7 +65,7 @@ func Remove(o RemoveOptions) int {
 		return ending.As(ending.Usage, ui.Die("%s", why))
 	}
 	ctx := context.Background()
-	tg := target(d, f, a)
+	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
 	if code := settledOrRefuse(a.Name, s); code != 0 {
 		return code
@@ -105,7 +105,7 @@ func Remove(o RemoveOptions) int {
 	if left := leftBehind(t, tg); len(left) > 0 {
 		con.Info("left as they are, for a person to delete when nothing needs them: %s", strings.Join(left, "; "))
 	}
-	deps := pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, t.Machine.ScratchAfter(), statusRead{dirs: d}.sessionAlive(f), declaredIn(t))
+	deps := pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), statusRead{dirs: d}.sessionAlive(f), declaredIn(t))
 	if con.DryRun() {
 		pruneSaid(a.Name, false)(prune.ForRemoved(ctx, a.Name, deps))
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {remove} "+a.Name+" --apply"))))
@@ -122,7 +122,7 @@ func Remove(o RemoveOptions) int {
 	if err := write.File(o.File, next, write.KeepMode()); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
-	clearAccountBy(d, f.Project, a.Name)
+	clearAccountBy(ctx, d, f.Project, a.Name)
 	// A stand-down's close has retired its workspace already; an agent that
 	// was not running still has one.
 	if l, err := projectLaunchers(d, t); err == nil {
@@ -170,7 +170,7 @@ func settledOrRefuse(name string, s Settle) int {
 func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 	var sh shrink
 	if !a.Entry() {
-		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest"))
+		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: write it as an [agents] line first", a.Name)
 	}
 	if a.Team != "" {
 		for _, b := range f.Agents {
@@ -206,7 +206,7 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 	}
 	for _, b := range sh.stay {
 		if !b.Entry() {
-			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: %s first", b.Name, a.Team, names.Expand(names.Tool+" {check} --suggest"))
+			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: write it as an [agents] line first", b.Name, a.Team)
 		}
 	}
 	return sh, ""

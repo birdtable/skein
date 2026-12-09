@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -121,11 +121,11 @@ func (c Command) Ack(def time.Duration, now time.Time) string {
 // default focus length: the latest focus or unfocus the operator typed in
 // its session decides, and a focus is open until its length is up. A zero def
 // means no window: never with a person.
-func Of(events []spool.Event, agent string, now time.Time, def time.Duration) State {
+func Of(events []event.Event, agent string, now time.Time, def time.Duration) State {
 	var at time.Time
 	var c Command
 	for _, e := range events {
-		if e.Agent != agent || e.Kind != spool.TurnStart || e.Str("from") != "" || e.TS.After(now) {
+		if e.Agent != agent || e.Kind != event.TurnStart || e.Str("from") != "" || e.TS.After(now) {
 			continue
 		}
 		cmd, ok := Parse(e.Str("head"))
@@ -148,20 +148,20 @@ func Of(events []spool.Event, agent string, now time.Time, def time.Duration) St
 }
 
 // turns is project's events over the last MaxFocus, from the build's event
-// source, the spool alone where none is wired. It is asked for the turns'
-// starts only, since the hook reads this.
-func turns(d paths.Dirs, project string, now time.Time) (spool.Read, error) {
+// source, skein-engine's rows; where none is wired, that is the error. It
+// is asked for the turns' starts only, since the hook reads this.
+func turns(d paths.Dirs, project string, now time.Time) (event.Read, error) {
 	from := now.Add(-MaxFocus)
 	src, err := spec.WiredEvents(d.State)
 	if err != nil {
-		return spool.Between(d, project, from, now)
+		return event.Read{}, err
 	}
-	return spec.ReadKind(src, project, spool.TurnStart, from, now)
+	return spec.ReadKind(src, project, event.TurnStart, from, now)
 }
 
-// Read is agent's state at now, from the spool under d's last MaxFocus: a focus
-// older than that has lapsed whatever its length. A spool that cannot be
-// read holds the agent, and says so.
+// Read is agent's state at now, from the hook events under d over the last
+// MaxFocus: a focus older than that has lapsed whatever its length. Events
+// that cannot be read hold the agent, and say so.
 func Read(d paths.Dirs, project, agent string, now time.Time, def time.Duration) State {
 	if def <= 0 {
 		return State{}
@@ -176,7 +176,8 @@ func Read(d paths.Dirs, project, agent string, now time.Time, def time.Duration)
 	return Of(r.Events, agent, now, def)
 }
 
-// ReadAll is the state of each of agents at now, from one read of the spool.
+// ReadAll is the state of each of agents at now, from one read of the hook
+// events.
 func ReadAll(d paths.Dirs, project string, agents []string, now time.Time, def time.Duration) map[string]State {
 	out := make(map[string]State, len(agents))
 	if def <= 0 {

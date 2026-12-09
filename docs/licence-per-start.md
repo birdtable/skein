@@ -50,7 +50,7 @@ Black packages decide, outlined ones change, and the rest are not touched.
 | L3 | `domain/reconcile` | applies the override, resolves the label, says resume, move or fresh, with the reason |
 | L3 | `domain/guard` | checks the chosen account (R4), from a `Reading` |
 | L3 | `domain/authority` | refuses `--account` from an agent |
-| L2 | `facts/binding` | the home and the account a session runs on, and whether a command set it (`home`, `account`, `account_by`) |
+| L1 | `engine/store` | the home and the account a session runs on, and whether a command set it (`home`, `account`, `account_by`), in the fleet's bindings |
 | L2 | `facts/ledger` | the override of a queued start, and a line for each move |
 | L2 | `facts/configrecord` | treats the override as wanted, so it is not drift |
 | L1 | `adapters/runtime/claude/accounts` | lists labelled accounts; `machine.toml`'s homes reach it as a value |
@@ -69,8 +69,17 @@ The decision in `domain/reconcile`, printed in the plan for every start:
 ![Resume or fresh](licence-per-start-figures/resume-or-fresh.svg)
 
 The check compares the **home**, the config folder behind `CLAUDE_CONFIG_DIR`, by its label,
-and never the account. A home cswap swaps logins in keeps its label, so two accounts in one
-home resume as they always did, and the binding's `account` is shown only (G-625). A binding
+and the account only inside one home. A home cswap swaps logins in keeps its label, so a
+move between homes is read from the home alone (G-625). Inside one home, where the account
+the start runs on is not the one the binding says wrote the session, Claude would ask whether
+to resume another account's session before the brief reaches it. `account_dialog` decides:
+`fresh`, the default, starts it fresh with its brief; `resume` resumes the conversation past the
+dialog with Claude's own switch, `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` on the resume (Claude
+2.1.339 and later; an older Claude has no such dialog); and `report` resumes into the dialog,
+and the agent's lead is told through its inbox as the session opens, naming the agent, its kind
+and both accounts. An agent with no lead has the line on the ledger instead. Both accounts are
+cswap's labels, the binding's from `SKEIN_ACCOUNT` at its start. An unread one is no change:
+the start resumes, and on a home cswap rewrites the plan says which account was unread. A binding
 whose home is unread (written before the home was recorded) takes today's rule, and a home
 that can't be looked in resumes by id, as an unread conversation does (R5). The key
 `account_resume` is false unless set. A move is a person's when the account came from `--account`
@@ -121,6 +130,7 @@ purpose.
 | R8, R10 | fit: only the runtime names the variable and the flag, and both are Claude's own |
 | R4 | changes: a person may lift the limit's hold for one command (G-630) |
 | `account_resume`, G-302 | a person's pinned move resumes, skein's own stays fresh unless it is set (G-629) |
+| `account_dialog` | an account changed inside one home starts fresh with its brief, with `resume` resumes past Claude's dialog by its own switch, or with `report` resumes into Claude's dialog and the lead is told |
 
 ## Decisions
 

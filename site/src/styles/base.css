@@ -168,3 +168,12 @@ code {
     font-family: var(--mono);
     font-size: 1em;
 }
+/* an item or a need that opens nothing is no button: no pointer and no hover (V-1, V-22); the
+   :where keeps the hover's weight, so an item's own tone still holds its border */
+.item:where(button),
+.nitem:where(button) {
+    cursor: pointer;
+}
+.item:where(button):hover {
+    border-color: var(--action);
+}

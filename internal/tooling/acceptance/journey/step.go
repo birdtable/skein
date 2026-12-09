@@ -1,7 +1,6 @@
 package journey
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,7 +13,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -29,11 +28,10 @@ type Step struct {
 	env     map[string]string
 	write   func(j *Journey) error
 
-	code      *int
-	says      []string
-	never     []string
-	ledger    []string
-	decisions []string
+	code   *int
+	says   []string
+	never  []string
+	ledger []string
 }
 
 // Cmd runs the binary with args in the project's folder.
@@ -64,28 +62,16 @@ func File(path, body string) Step {
 	}}
 }
 
-// Event writes e as the binary's hook records one, at the binary's now
-// (j.now, the machine's time, which the binary reads too): a line in the
-// spool and a row in the journey's Engine, which is where the binary reads
-// events. A runtime's hook event, as Claude sends it. Each Advance after it
-// makes it older by as much.
-func Event(e spool.Event) Step {
+// Event sends e as the binary's hook sends one, at the binary's now
+// (j.now, the machine's time, which the binary reads too): a row in the
+// journey's Engine, which is where the binary reads events. A runtime's
+// hook event, as Claude sends it. Each Advance after it makes it older by
+// as much.
+func Event(e event.Event) Step {
 	return Step{name: "event " + e.Kind + " for " + e.Agent, write: func(j *Journey) error {
-		e.V, e.TS = spool.Version, j.now().UTC().Truncate(time.Second) // a whole second, so an aged line keeps its length
-		e.ID = spool.NewID(e.TS)
-		line, err := spool.Encode(e)
-		if err != nil {
-			return err
-		}
-		dir := filepath.Join(j.State(), e.Project, "events")
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return err
-		}
-		path := spool.Day(dir, e.TS)
-		if err := appendTo(path, line); err != nil {
-			return err
-		}
-		j.events = append(j.events, written{path: path, event: e, line: line})
+		e.V, e.TS = event.Version, j.now().UTC().Truncate(time.Second) // a whole second, as the Engine keeps it
+		e.ID = event.NewID(e.TS)
+		j.events = append(j.events, e)
 		return j.put(e)
 	}}
 }
@@ -121,14 +107,10 @@ func (s Step) Never(text ...string) Step { s.never = append(s.never, text...); r
 // Ledgers is text the ledger lines the step wrote must hold, each in one line.
 func (s Step) Ledgers(text ...string) Step { s.ledger = append(s.ledger, text...); return s }
 
-// Decides is text the guard's decisions the step wrote must hold, each in
-// one guard.decision line of the spool.
-func (s Step) Decides(text ...string) Step { s.decisions = append(s.decisions, text...); return s }
-
 // step plays s and checks what it left.
 func (j *Journey) step(s Step) error {
 	j.t.Helper()
-	before, kept := j.sizes(), len(j.Ledger())
+	kept := len(j.Ledger())
 	if s.advance > 0 {
 		j.Clock = j.Clock.Add(s.advance)
 		if err := j.age(s.advance); err != nil {
@@ -161,9 +143,7 @@ func (j *Journey) step(s Step) error {
 			errs = append(errs, fmt.Errorf("the output says %q", w))
 		}
 	}
-	added := j.added(before)
 	errs = append(errs, holds("ledger", strings.Split(strings.TrimSpace(j.Ledger()[kept:]), "\n"), s.ledger)...)
-	errs = append(errs, holds("guard decision", lines(added, `"kind":"`+spool.GuardDecision+`"`), s.decisions)...)
 	if len(errs) == 0 {
 		return nil
 	}
@@ -188,90 +168,13 @@ func holds(what string, got []string, want []string) []error {
 	return errs
 }
 
-// sizes is the length of every spool file, before a step.
-func (j *Journey) sizes() map[string]int64 {
-	files, err := filepath.Glob(filepath.Join(j.State(), "*", "events", "*"))
-	if err != nil {
-		j.t.Fatalf("the spool's files: %v", err) // a pattern of the journey's own: a bad one is a bug here
-	}
-	at := make(map[string]int64, len(files))
-	for _, f := range files {
-		if fi, err := os.Stat(f); err == nil {
-			at[f] = fi.Size()
-		}
-	}
-	return at
-}
-
-// added is what each file gained since before, by file.
-func (j *Journey) added(before map[string]int64) map[string]string {
-	out := map[string]string{}
-	for f := range j.sizes() {
-		b, err := os.ReadFile(f) //nolint:gosec // the journey's own state folder
-		if err != nil || int64(len(b)) <= before[f] {
-			continue
-		}
-		out[f] = string(b[before[f]:])
-	}
-	return out
-}
-
-// lines is the added lines of every spool file that hold kind.
-func lines(added map[string]string, kind string) []string {
-	var got []string
-	for f, text := range added {
-		if filepath.Base(filepath.Dir(f)) != "events" {
-			continue
-		}
-		for l := range strings.SplitSeq(strings.TrimSpace(text), "\n") {
-			if l != "" && strings.Contains(l, kind) {
-				got = append(got, l)
-			}
-		}
-	}
-	return got
-}
-
-// written is an event a step wrote: the file, the event and its line.
-type written struct {
-	path  string
-	event spool.Event
-	line  []byte
-}
-
 // age makes every event and file the journey wrote d older: the binary
 // reads the machine's own time, so the day moves by moving what it wrote
-// back. An event that ages past midnight moves to its day's file. What the
-// binary wrote itself, its ledger and its records, keeps the time it was
-// written at.
+// back. What the binary wrote itself, its ledger and its records, keeps the
+// time it was written at.
 func (j *Journey) age(d time.Duration) error {
-	for i, w := range j.events {
-		e := w.event
-		e.TS = e.TS.Add(-d)
-		line, err := spool.Encode(e)
-		if err != nil {
-			return err
-		}
-		b, err := os.ReadFile(w.path)
-		if err != nil {
-			return err
-		}
-		if !bytes.Contains(b, w.line) {
-			return fmt.Errorf("the event %s is gone from %s", e.ID, w.path)
-		}
-		path := spool.Day(filepath.Dir(w.path), e.TS)
-		if path == w.path {
-			b = bytes.Replace(b, w.line, line, 1)
-		} else {
-			b = bytes.Replace(b, w.line, nil, 1)
-			if err := appendTo(path, line); err != nil {
-				return err
-			}
-		}
-		if err := os.WriteFile(w.path, b, 0o600); err != nil { //nolint:gosec // a spool file the journey wrote, under its own state folder
-			return err
-		}
-		j.events[i] = written{path: path, event: e, line: line}
+	for i := range j.events {
+		j.events[i].TS = j.events[i].TS.Add(-d)
 	}
 	for _, f := range j.files {
 		fi, err := os.Stat(f)
@@ -287,13 +190,13 @@ func (j *Journey) age(d time.Duration) error {
 }
 
 // put gives e to the journey's Engine as a row of its fleet.
-func (j *Journey) put(e spool.Event) error {
+func (j *Journey) put(e event.Event) error {
 	ctx, cancel := context.WithTimeout(j.t.Context(), 30*time.Second)
 	defer cancel()
 	return engineclient.AtSocket(j.State()).PutEvent(ctx, e, nil)
 }
 
-// again is the Engine's rows aged as age aged the lines: an Engine never
+// again is the Engine's rows aged as age aged the events: an Engine never
 // changes a row it holds, so it is stopped, the databases of the fleets the
 // day's events are of removed, and started again on the same state folder,
 // and each event put in again at its age. The fleet's database holds its
@@ -306,8 +209,8 @@ func (j *Journey) again() error {
 	ledger := j.Ledger()
 	j.stop()
 	d := paths.Dirs{State: j.State()}
-	for _, w := range j.events {
-		db, err := d.FleetDatabase(w.event.Project)
+	for _, e := range j.events {
+		db, err := d.FleetDatabase(e.Project)
 		if err != nil {
 			return err
 		}
@@ -321,22 +224,12 @@ func (j *Journey) again() error {
 	if err := j.record(ledger); err != nil {
 		return err
 	}
-	for _, w := range j.events {
-		if err := j.put(w.event); err != nil {
+	for _, e := range j.events {
+		if err := j.put(e); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// appendTo appends line to the spool file path.
-func appendTo(path string, line []byte) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // the journey's own state folder
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(line)
-	return errors.Join(err, f.Close())
 }
 
 // record writes ledger's lines, as the Engine read them, to the journey's

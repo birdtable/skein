@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/hourshare"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -173,15 +173,15 @@ func (d Deps) count(who Caller) (int, error) {
 // decide writes v, a refusal of who's call, as a guard.decision line in
 // who's project's spool.
 func (d Deps) decide(ctx context.Context, who Caller, v hourshare.Verdict) error {
-	e := spec.SpoolEvent{Project: who.Project, Agent: who.Agent, Kind: spool.GuardDecision, Src: spool.SrcForge,
+	e := spec.SpoolEvent{Project: who.Project, Agent: who.Agent, Kind: event.GuardDecision, Src: event.SrcForge,
 		Data: map[string]any{keyGuard: v.Code, keyDecision: deny, keyReason: v.Why}}
 	return d.append(ctx, e)
 }
 
 // record writes c, who's call, as a line in who's project's spool.
 func record(ctx context.Context, d Deps, who Caller, c spec.ForgeCall) error {
-	return d.append(ctx, spec.SpoolEvent{Project: who.Project, Agent: who.Agent, Kind: spool.ForgeCall, Src: spool.SrcForge,
-		Data: map[string]any{spool.KeyForgeAPI: c.API, spool.KeyForgeWrite: c.Write}})
+	return d.append(ctx, spec.SpoolEvent{Project: who.Project, Agent: who.Agent, Kind: event.ForgeCall, Src: event.SrcForge,
+		Data: map[string]any{event.KeyForgeAPI: c.API, event.KeyForgeWrite: c.Write}})
 }
 
 // append writes e, stamped with Now, through Append or the spool's own.
@@ -189,7 +189,7 @@ func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 	add := d.Append
 	if add == nil {
 		add = func(ctx context.Context, dirs paths.Dirs, e spec.SpoolEvent) error {
-			return spool.Send(ctx, d.Events, dirs, e)
+			return event.Send(ctx, d.Events, dirs, e)
 		}
 	}
 	if d.Now != nil {
@@ -214,23 +214,33 @@ func (s Spend) Calls() int { return s.REST + s.GraphQL }
 const Window = time.Hour
 
 // Wired is where the calls under d are counted from: the build's wired
-// events, skein-engine's rows of the kind, or the spool's forge.call lines
-// alone where none is wired.
+// events, skein-engine's rows, asked by kind where they can be. Where none
+// are wired, every read says so.
 func Wired(d paths.Dirs) Source {
-	if src, err := spec.WiredEvents(d.State); err == nil {
-		if k, ok := src.(Source); ok {
-			return k
-		}
+	src, err := spec.WiredEvents(d.State)
+	if err != nil {
+		return unwired{err}
 	}
-	return kindLines{spool.KindSource{Dirs: d, Kind: spool.ForgeCall}}
+	if k, ok := src.(Source); ok {
+		return k
+	}
+	return byKind{src}
 }
 
-// kindLines is an event source of one kind's lines read as a Source.
-type kindLines struct{ spec.EventSource }
+// byKind is an event source read as a Source, by kind where it can be.
+type byKind struct{ src spec.EventSource }
 
 // OfKind is the source's events of project from from to to.
-func (s kindLines) OfKind(project, _ string, from, to time.Time) (spec.SpoolRead, error) {
-	return s.Between(project, from, to)
+func (s byKind) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
+	return spec.ReadKind(s.src, project, kind, from, to)
+}
+
+// unwired is a Source where no events are wired: each read is its error.
+type unwired struct{ err error }
+
+// OfKind is no events, and the error that none are wired.
+func (s unwired) OfKind(string, string, time.Time, time.Time) (spec.SpoolRead, error) {
+	return spec.SpoolRead{}, s.err
 }
 
 // A Source reads a project's events over a span, those of kind with the
@@ -247,14 +257,14 @@ type Source interface {
 // beside what it did read, and so is an Engine that did not answer.
 func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error) {
 	since := now.Add(-Window)
-	rd, err := src.OfKind(project, spool.ForgeCall, since, now)
+	rd, err := src.OfKind(project, event.ForgeCall, since, now)
 	if err == nil && len(rd.Unread) > 0 {
 		err = errors.New(strings.Join(rd.Unread, "; "))
 	}
 	by := map[string]*Spend{}
 	for _, e := range rd.Events {
-		api := e.Str(spool.KeyForgeAPI)
-		if e.Kind != spool.ForgeCall || e.Src != spool.SrcForge || e.Agent == "" || e.TS.Before(since) || e.TS.After(now) ||
+		api := e.Str(event.KeyForgeAPI)
+		if e.Kind != event.ForgeCall || e.Src != event.SrcForge || e.Agent == "" || e.TS.Before(since) || e.TS.After(now) ||
 			(api != spec.ForgeREST && api != spec.ForgeGraphQL) {
 			continue
 		}
@@ -268,7 +278,7 @@ func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error)
 		} else {
 			s.GraphQL++
 		}
-		if w, ok := e.Data[spool.KeyForgeWrite].(bool); ok && w {
+		if w, ok := e.Data[event.KeyForgeWrite].(bool); ok && w {
 			s.Write++
 		}
 	}

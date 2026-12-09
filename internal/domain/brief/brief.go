@@ -10,14 +10,15 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Max is the brief's budget. Claude passes additionalContext of up to
-// 10,000 characters as it is, and past that writes it to a file and passes
-// a 2,000-character preview (hooks, "Add context for Claude"), so the brief
-// stays under it with room for the JSON around it.
-const Max = 9_500
+// Max is the brief's budget, spec.BriefMax: the most a roster's [brief]
+// max_chars may cap it at, and its cap where the roster sets none.
+const Max = spec.BriefMax
 
 // Pickup names the plugin's pickup skill: the brief already carries
 // what a fresh agent used to spend 23 to 84 seconds re-reading.
@@ -29,6 +30,10 @@ const Ladder = "disagree in a message, then follow it or escalate it one rung; n
 // Unattended is the reason the ask guard gives, word for word: a run
 // with nobody at its prompt sends its questions up the ladder instead.
 const Unattended = "unattended run: send your question up the ladder to your lead with SendMessage, state your recommended default, and carry on with it unless the work is irreversible."
+
+// Recorded is the reason the ask guard gives a question it records, word
+// for word: the agent is not left waiting at the dialog.
+const Recorded = "unattended run: skein recorded your question, and no one is waiting at the dialog: carry on with your recommended default unless the work is irreversible; an answer comes back to you as a note."
 
 // An Instruction is one level's Markdown, read.
 type Instruction struct {
@@ -56,6 +61,9 @@ type Input struct {
 
 	Phase, PhaseAllows string // phase.Reading's Line and Allows; "" for no [phase]
 	MayAsk             bool   // false in an unattended phase the agent may not ask in
+	// Records is an unattended phase that records the agent's question
+	// instead of letting it wait for a person.
+	Records bool
 
 	Worktree, Branch string
 	AddDirs          []string
@@ -74,8 +82,13 @@ type Input struct {
 	NowErr   string
 
 	Inbound    string // accept, hold, refuse or ""
+	NoPerson   bool   // skein.toml's [notify] operator = "none": no notice reaches a person
 	MessageMax int
-	Lead       string // whom a question goes to: the parent, or the operator
+	// MessageWindow is what MessageMax and MessageCeiling count over, and
+	// MessageCeiling the count past which a message is refused.
+	MessageWindow  time.Duration
+	MessageCeiling int
+	Lead           string // whom a question goes to: the parent, or the operator
 
 	Instructions []Instruction
 }
@@ -125,6 +138,8 @@ func render(in Input, limit int) (string, []Dropped) {
 	line("card", in.Card)
 	line("the ladder", Ladder)
 	switch {
+	case in.Records:
+		line("questions", "AskUserQuestion is recorded in this phase, not asked. "+Recorded)
 	case !in.MayAsk && strings.HasPrefix(in.Phase, "unread"):
 		line("questions", "AskUserQuestion is refused while the phase can't be read. "+Unattended)
 	case !in.MayAsk:
@@ -151,7 +166,7 @@ func render(in Input, limit int) (string, []Dropped) {
 	case in.LogErr != "":
 		line("log", "unread: "+in.LogErr)
 	case in.Log != "":
-		l := in.Log + " (" + in.LogWhere + "). Write your NOW (" + in.Agent + "): line there as you work, citing a ticket, a sha or a decision, never HEAD."
+		l := in.Log + " (" + in.LogWhere + "). Write your NOW line there as you work, with `skein log now \"<text>\" --apply` and no git: it is written as " + in.Agent + ". Cite a ticket, a sha or a decision, never HEAD."
 		if in.LogNote != "" {
 			l += " Careful: " + in.LogNote + "."
 		}
@@ -175,8 +190,12 @@ func render(in Input, limit int) (string, []Dropped) {
 	hookLines(in.Hooks, lead, line)
 	line("pickup", Pickup)
 	msg := "batch them: one message per checkpoint, and no reply that only acknowledges."
-	if in.MessageMax > 0 {
-		msg += fmt.Sprintf(" The %s to one agent in 10 minutes is refused.", ordinal(in.MessageMax+1))
+	if in.MessageMax > 0 && in.MessageWindow > 0 {
+		msg += fmt.Sprintf(" Past %d to one agent in %s, the rest wait in its inbox", in.MessageMax, span(in.MessageWindow))
+		if in.MessageCeiling > in.MessageMax {
+			msg += fmt.Sprintf("; the %s is refused", ordinal(in.MessageCeiling+1))
+		}
+		msg += "."
 	}
 	if in.Lead != "" {
 		msg += " Questions and findings go to " + in.Lead + "."
@@ -188,6 +207,9 @@ func render(in Input, limit int) (string, []Dropped) {
 		line("", "Your inbound messages are held: each shows as a notice and none starts a turn. Read them at your next checkpoint.")
 	case "refuse":
 		line("", "Messages from other sessions are refused: none reaches you.")
+	}
+	if in.NoPerson {
+		line("notices", "to a person: none, by skein.toml")
 	}
 	fixed := b.String()
 	if in.RoleCard.Path != "" {
@@ -291,4 +313,16 @@ func ordinal(n int) string {
 		return fmt.Sprintf("%drd", n)
 	}
 	return fmt.Sprintf("%dth", n)
+}
+
+// span is d in words, "10 minutes", for a window set in whole minutes, and
+// as Go writes it otherwise.
+func span(d time.Duration) string {
+	switch {
+	case d == time.Minute:
+		return "1 minute"
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%d minutes", d/time.Minute)
+	}
+	return d.String()
 }

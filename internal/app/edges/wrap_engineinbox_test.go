@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -34,7 +34,7 @@ func (f *inboxRows) HandNotes(context.Context, string, string, string, []string,
 	return f.Down
 }
 
-func (f *inboxRows) DropNotes(context.Context, string, string, string, []string) error {
+func (f *inboxRows) DropNotes(context.Context, string, string, string, spec.LetGo) error {
 	f.calls = append(f.calls, "drop")
 	return f.Down
 }
@@ -47,7 +47,7 @@ func (f *inboxRows) DropNotes(context.Context, string, string, string, []string)
 func TestTheInboxWrapperCarriesEachCallAndRecordsAReadOnlyWhereItFails(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
 	events := 0
-	rec := &Recorder{Project: "acme", Append: func(spool.Event) error { events++; return nil }}
+	rec := &Recorder{Project: "acme", Append: func(event.Event) error { events++; return nil }}
 	ctx := context.Background()
 	inner := &inboxRows{}
 	in, err := WrapInboxRows(inner, rec, EngineDoorLink())
@@ -62,7 +62,7 @@ func TestTheInboxWrapperCarriesEachCallAndRecordsAReadOnlyWhereItFails(t *testin
 		t.Errorf("held %+v, %v", got, err)
 	}
 	if err := errors.Join(in.HandNotes(ctx, "acme", "box", "builder-2", []string{"send-1"}, time.Time{}),
-		in.DropNotes(ctx, "acme", "box", "builder-2", []string{"send-1"})); err != nil {
+		in.DropNotes(ctx, "acme", "box", "builder-2", spec.LetGo{IDs: []string{"send-1"}})); err != nil {
 		t.Fatal(err)
 	}
 	if events != 3 || len(inner.calls) != 4 {

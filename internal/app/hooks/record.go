@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -66,11 +66,11 @@ func RecordKind(_ context.Context, ev spec.Event, kind string, data map[string]a
 }
 
 // line is the spool line of ev, filled from the env and the payload.
-func line(ev spec.Event, kind string, data map[string]any, s stamps, d Deps) spool.Event {
-	e := spool.Event{TS: now(d), Project: d.Env.Project, Agent: d.Env.Agent, StartID: d.Env.StartID, InstanceOf: d.Env.InstanceOf,
-		Runtime: &spool.Runtime{Name: d.Runtime}, Session: ev.Session, Cwd: ev.Cwd, Kind: kind, Src: "hook", Native: ev.Kind, Data: data, Step: s.step, RunID: s.run, ConfigVer: s.config}
+func line(ev spec.Event, kind string, data map[string]any, s stamps, d Deps) event.Event {
+	e := event.Event{TS: now(d), Project: d.Env.Project, Agent: d.Env.Agent, StartID: d.Env.StartID, InstanceOf: d.Env.InstanceOf,
+		Runtime: &event.Runtime{Name: d.Runtime}, Session: ev.Session, Cwd: ev.Cwd, Kind: kind, Src: "hook", Native: ev.Kind, Data: data, Step: s.step, RunID: s.run, ConfigVer: s.config}
 	if d.Env.PID > 0 {
-		e.Proc = &spool.Proc{PID: d.Env.PID}
+		e.Proc = &event.Proc{PID: d.Env.PID}
 	}
 	return e
 }
@@ -83,34 +83,34 @@ func now(d Deps) time.Time {
 }
 
 // kindOf is the spool's kind for a native event.
-func kindOf(event string) string {
-	switch event {
+func kindOf(native string) string {
+	switch native {
 	case EvSessionEnd:
-		return spool.SessionEnd
+		return event.SessionEnd
 	case EvUserPromptSubmit, EvUserPromptExpansion:
-		return spool.TurnStart
+		return event.TurnStart
 	case EvPostToolUse:
-		return spool.ToolAfter
+		return event.ToolAfter
 	case EvPostToolUseFailure:
-		return spool.ToolFailed
+		return event.ToolFailed
 	case EvPermissionRequest, EvNotification, EvElicitation:
-		return spool.Attention
+		return event.Attention
 	case EvStop:
-		return spool.TurnEnd
+		return event.TurnEnd
 	case EvStopFailure:
-		return spool.TurnError
+		return event.TurnError
 	case EvSubagentStart:
-		return spool.SubagentStart
+		return event.SubagentStart
 	case EvSubagentStop:
-		return spool.SubagentEnd
+		return event.SubagentEnd
 	case EvPreCompact:
-		return spool.CompactBefore
+		return event.CompactBefore
 	case EvPostCompact:
-		return spool.CompactAfter
+		return event.CompactAfter
 	case EvPreModelSwitch, EvPostModelSwitch:
-		return spool.ModelSwitch
+		return event.ModelSwitch
 	}
-	return spool.Native
+	return event.Native
 }
 
 // wrapper is a cross-session message's envelope (cross-session-messaging):
@@ -129,10 +129,14 @@ func From(prompt string) string {
 // HeadLen is how much of a prompt the spool keeps, redacted.
 const HeadLen = 120
 
+// whyLen is how much of a failed turn's error type its why keeps: a word
+// such as rate_limit or server_error.
+const whyLen = 40
+
 // dataOf is the spool's data for a native event.
-func dataOf(event string, in spec.Event) map[string]any {
+func dataOf(native string, in spec.Event) map[string]any {
 	d := map[string]any{}
-	switch event {
+	switch native {
 	case EvUserPromptSubmit, EvUserPromptExpansion:
 		sum := sha256.Sum256([]byte(in.Prompt))
 		d["prompt_sha"], d["len"] = hex.EncodeToString(sum[:8]), len(in.Prompt)
@@ -143,7 +147,7 @@ func dataOf(event string, in spec.Event) map[string]any {
 		}
 	case EvPostToolUse, EvPostToolUseFailure:
 		d[keyTool], d["use_id"] = in.Tool, in.ToolUse
-		toolAfter(d, event, in)
+		toolAfter(d, native, in)
 		if in.Error != "" {
 			d["error"] = Clip(in.Error, HeadLen)
 		}
@@ -159,7 +163,9 @@ func dataOf(event string, in spec.Event) map[string]any {
 		}
 		stopUsage(d, in.Transcript)
 	case EvStopFailure:
-		d["error"] = Clip(in.Error, HeadLen)
+		// the error's type is the turn's why: rate_limit is a limit, any
+		// other a failed turn (contract.HookSays)
+		d["error"], d["why"] = Clip(in.Error, HeadLen), Clip(in.Error, whyLen)
 	case EvSubagentStart, EvSubagentStop:
 		d["id"], d["type"] = in.Agent, in.AgentType
 	case EvPreCompact, EvPostCompact:

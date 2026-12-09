@@ -2,52 +2,11 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// bootoutRefused is launchd answering that the watch is installed, then
-// refusing to drop it; its other calls are the fake's.
-type bootoutRefused struct{ spec.Service }
-
-func (bootoutRefused) State(context.Context, string) (spec.ServiceJob, error) {
-	return spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}, nil
-}
-
-func (bootoutRefused) Remove(context.Context, string) error { return errors.New("error 141") }
-
-// Where launchd refuses the bootout of a fleet's own unit from before the
-// Engine, the job is still loaded, so down refuses, naming the refusal, and
-// keeps the plist, never saying the watch is down.
-//
-// What it costs when this fails: down says the watch is down while launchd
-// still holds it, KeepAlive starts it again, and no plist is left to unload.
-func TestDownRefusesWhenLaunchdRefusesTheBootout(t *testing.T) { //nolint:paralleltest // serial: swaps launchd and launchdHere
-	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
-	onlyTheFake(t)
-	fake := launchd()
-	swap(t, &launchd, func() spec.Service { return bootoutRefused{fake} })
-	dryRun(t, false)
-	plist, _ := launchd().UnitFile("dev.skein.acme")
-	if err := os.MkdirAll(filepath.Dir(plist), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(plist, []byte("<plist/>"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) })
-	if code == 0 || strings.Contains(out, "watch is down") || !strings.Contains(out, "could not boot out") || !exists(plist) {
-		t.Errorf("down, bootout refused and no watch: exit %d, plist kept %v\n%s", code, exists(plist), out)
-	}
-}
 
 // #3606: doctor, and the watch on its round, name the host's own faults:
 // a user lookup that fails and a launchd that does not answer, each once,

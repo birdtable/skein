@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,38 +19,47 @@ func unitFor() spec.ServiceUnit {
 		Env: map[string]string{"PATH": "/opt/my tools:/usr/bin", "XDG_STATE_HOME": "/s", "ODD": `50% "off" $HOME`}}
 }
 
-// Both systems' units take the machine owner's say on the start again: off
+// Each system's unit takes the machine owner's say on the start again: off
 // leaves a unit that died stopped, and a pause is the one pause written.
+// The cases of the manager here run; go-proc/service renders no other.
 //
 // What it costs when this fails: an Engine its owner turned off comes back,
 // or one that died waits some other time.
 func TestAUnitTakesTheMachinesRestart(t *testing.T) {
 	t.Parallel()
+	ran := 0
 	for _, c := range []struct {
-		goos         string
+		m            spec.ServiceManager
 		restart      spec.ServiceRestart
 		holds, lacks []string
 	}{
-		{goos: "linux", holds: []string{"Restart=on-failure\nRestartSec=60\n"}},
-		{goos: "linux", restart: spec.ServiceRestart{Pause: 5 * time.Minute}, holds: []string{"Restart=on-failure\nRestartSec=300\n"}},
-		{goos: "linux", restart: spec.ServiceRestart{Off: true}, holds: []string{"Restart=no\n", "WantedBy=default.target"}, lacks: []string{"on-failure", "RestartSec"}},
-		{goos: "darwin", holds: []string{"<key>KeepAlive</key>", "<integer>60</integer>"}},
-		{goos: "darwin", restart: spec.ServiceRestart{Pause: 5 * time.Minute}, holds: []string{"<key>KeepAlive</key>", "<integer>300</integer>"}},
-		{goos: "darwin", restart: spec.ServiceRestart{Off: true}, holds: []string{"<key>RunAtLoad</key>"}, lacks: []string{"KeepAlive", "SuccessfulExit"}},
+		{m: spec.ManagerSystemd, holds: []string{"Restart=on-failure\nRestartSec=60\n"}},
+		{m: spec.ManagerSystemd, restart: spec.ServiceRestart{Pause: 5 * time.Minute}, holds: []string{"Restart=on-failure\nRestartSec=300\n"}},
+		{m: spec.ManagerSystemd, restart: spec.ServiceRestart{Off: true}, holds: []string{"Restart=no\n", "WantedBy=default.target"}, lacks: []string{"on-failure", "RestartSec"}},
+		{m: spec.ManagerLaunchd, holds: []string{"<key>KeepAlive</key>", "<integer>60</integer>"}},
+		{m: spec.ManagerLaunchd, restart: spec.ServiceRestart{Pause: 5 * time.Minute}, holds: []string{"<key>KeepAlive</key>", "<integer>300</integer>"}},
+		{m: spec.ManagerLaunchd, restart: spec.ServiceRestart{Off: true}, holds: []string{"<key>RunAtLoad</key>"}, lacks: []string{"KeepAlive", "SuccessfulExit", "ThrottleInterval"}},
 	} {
+		if c.m != manager() {
+			continue
+		}
+		ran++
 		u := unitFor()
 		u.Restart = c.restart
-		body := string(Host{GOOS: c.goos}.Unit(u))
+		body := string(Host{Kind: c.m}.Unit(u))
 		for _, w := range c.holds {
 			if !strings.Contains(body, w) {
-				t.Errorf("%s %+v lacks %q:\n%s", c.goos, c.restart, w, body)
+				t.Errorf("%s %+v lacks %q:\n%s", c.m, c.restart, w, body)
 			}
 		}
 		for _, w := range c.lacks {
 			if strings.Contains(body, w) {
-				t.Errorf("%s %+v holds %q:\n%s", c.goos, c.restart, w, body)
+				t.Errorf("%s %+v holds %q:\n%s", c.m, c.restart, w, body)
 			}
 		}
+	}
+	if ran == 0 {
+		t.Skipf("go-proc/service drives %q here, which no case is of", manager()) //nolint:forbidigo // tests.admission.5: a unit of another system is not rendered here
 	}
 }
 
@@ -68,13 +76,14 @@ func TestAUnitTakesTheMachinesRestart(t *testing.T) {
 // cannot remove a project's unit from before the Engine.
 func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	t.Parallel()
-	h := Host{GOOS: "linux"}
+	h := Host{Kind: spec.ManagerSystemd}
 	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
 		t.Errorf("the labels: %s, %s", got, old)
 	}
 	if !written([]byte(watchMarker + "\n[Unit]\n")) {
 		t.Error("a project's watch unit from before the Engine is not skein's")
 	}
+	drives(t, spec.ManagerSystemd)
 	b := h.Unit(unitFor())
 	golden := filepath.Join("testdata", "skein-engine.service")
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
@@ -110,7 +119,7 @@ func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
-	h := Host{GOOS: "linux", Run: func(context.Context, []string) ([]byte, int, error) {
+	h := Host{Kind: spec.ManagerSystemd, Run: func(context.Context, []string) ([]byte, int, error) {
 		t.Error("the tool ran for a unit that is not skein's")
 		return nil, 0, nil
 	}}
@@ -133,15 +142,6 @@ func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(path); string(b) != string(mine) {
 		t.Errorf("the person's unit changed:\n%s", b)
-	}
-}
-
-// onLinux skips a test of systemd's verbs off Linux: go-proc/service
-// drives the system it runs on.
-func onLinux(t *testing.T) {
-	t.Helper()
-	if runtime.GOOS != "linux" { //nolint:forbidigo // go-proc/service drives the system it runs on, and systemctl is Linux's
-		t.Skip("go-proc/service drives systemctl on Linux only") //nolint:forbidigo // as above
 	}
 }
 
@@ -171,7 +171,7 @@ func fakeSystemctl(t *testing.T) string {
 // What it costs when this fails: a Linux watch that dies stays dead, or
 // down leaves it to come back at the next login.
 func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
-	onLinux(t)
+	drives(t, spec.ManagerSystemd)
 	dir := fakeSystemctl(t)
 	ctx := context.Background()
 	h := New()

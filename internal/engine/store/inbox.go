@@ -3,7 +3,8 @@
 package store
 
 // The Host's inbox: the notes it holds for the agents on its machine until
-// their sessions take them, written by the fleet's one writer.
+// their sessions take them, written by the fleet's one writer. A note taken
+// or dropped keeps its row, marked, so its text stays on the record.
 
 import (
 	"context"
@@ -36,21 +37,25 @@ func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
 			n.Project, n.Machine, n.Agent).Scan(&last); err != nil {
 			return fmt.Errorf("the mark of %s's inbox: %w", n.Agent, err)
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO inbox (project, machine, agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at)
+		res, err := tx.ExecContext(ctx, `INSERT INTO inbox (project, machine, agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 			n.Project, n.Machine, n.Agent, n.ID, n.From, n.Text, n.Quiet, null(n.Ticket), null(n.Seen), null(n.Hold),
 			max(last+1, time.Now().UnixMicro()), n.At.UTC(), nullTime(n.Handed))
 		if err != nil {
 			return fmt.Errorf("hold %s for %s: %w", n.ID, n.Agent, refusedRow(err))
 		}
-		return nil
+		if held, err := res.RowsAffected(); err != nil || held == 0 || n.Decides == "" {
+			return err
+		}
+		return putAnswer(ctx, tx, n)
 	})
 }
 
-// HeldNotes is spec.InboxRows', read from the database directly, by mark.
+// HeldNotes is spec.InboxRows', read from the database directly, by mark,
+// leaving out the notes taken or dropped.
 func (w *Writer) HeldNotes(ctx context.Context, project, machine, agent string) (out []spec.HeldNote, err error) {
 	rows, err := w.s.db.QueryContext(ctx, `SELECT id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at FROM inbox
-		WHERE project = ? AND machine = ? AND agent = ? ORDER BY seq`, project, machine, agent)
+		WHERE project = ? AND machine = ? AND agent = ? AND taken_at IS NULL ORDER BY seq`, project, machine, agent)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's inbox: %w", agent, err)
 	}
@@ -81,10 +86,16 @@ func (w *Writer) HandNotes(ctx context.Context, project, machine, agent string, 
 		at.UTC(), project, machine, agent)
 }
 
-// DropNotes is spec.InboxRows': each of ids held for agent goes.
-func (w *Writer) DropNotes(ctx context.Context, project, machine, agent string, ids []string) error {
-	return w.eachNote(ctx, ids, "drop", `DELETE FROM inbox WHERE project = ? AND machine = ? AND agent = ? AND id = ?`,
-		project, machine, agent)
+// DropNotes is spec.InboxRows': each of l's notes still held for agent is
+// marked taken at l.At, and dropped for l.Why where it is given. Its row
+// stays, text and all; a note marked before keeps its first mark.
+func (w *Writer) DropNotes(ctx context.Context, project, machine, agent string, l spec.LetGo) error {
+	if l.At.IsZero() {
+		return fmt.Errorf("%w: notes are taken or dropped at a time", spec.ErrRefusedRow)
+	}
+	return w.eachNote(ctx, l.IDs, "drop", `UPDATE inbox SET taken_at = ?, dropped_why = ?
+		WHERE project = ? AND machine = ? AND agent = ? AND id = ? AND taken_at IS NULL`,
+		l.At.UTC(), null(l.Why), project, machine, agent)
 }
 
 // eachNote runs query once for each of ids, in one transaction, the id its

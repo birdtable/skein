@@ -150,7 +150,7 @@ func teamRefusal(t *config.Tree, o TeamOptions) ([]formation.Agent, string) {
 			continue
 		}
 		if !a.Entry() {
-			return nil, fmt.Sprintf("%s is an [[agent]] block, and team edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest"))
+			return nil, fmt.Sprintf("%s is an [[agent]] block, and team edits [agents] lines: write it as an [agents] line first", a.Name)
 		}
 		members = append(members, a)
 	}
@@ -261,7 +261,7 @@ func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []
 	var refused []string
 	for _, m := range moves {
 		a, _ := f.Agent(m.agent.Name)
-		tg := target(r.dirs, f, a)
+		tg := target(ctx, r.dirs, f, a)
 		s := Life.Settled(ctx, tg)
 		switch {
 		case s.Unread != "":

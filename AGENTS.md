@@ -117,7 +117,7 @@ run).
   (`GOLDEN_PKGS`) compare with `SKEIN_GOLDEN` emptied and a `git diff --exit-code` over the golden
   folders fails naming a file that moved; it never writes.
 - `task schema-ddl` writes the record schema's DDL, each dialect, into `schema/ddl/testdata`
-  (`sqlite.sql`, `postgres.sql`, `duckdb.sql`, and `references.sql`, the query per relation that
+  (`postgres.sql`, `duckdb.sql`, and `references.sql`, the query per relation that
   checks it where DuckDB holds no key), and `task goldens` runs it too. `goldens-check` compares them
   (`TestGolden`) and runs the generator's `-check`, which renders in memory, writes nothing and
   fails naming a stale file and its first differing line (#1572).
@@ -243,7 +243,9 @@ After a push to a ready drain, set it back to draft and ready again, or give a l
 `ci:full` head give the label again after the push; a pull request opened ready runs nothing until
 labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
-run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+run on a ref cancels the one before it, never a drain's, main's or a tag's, and so do `weekly-hunt.yml`'s and
+`flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
+nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
 share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
@@ -321,7 +323,13 @@ rows read, and an agent none from before such an event of a session. With an Eng
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name
-(G-604).
+(G-604). The one thing skein writes in a runtime's own file is a folder's trust: before a start,
+in the config home it starts in, the folder it starts in (its worktree, an instance's folder, a
+dir the roster names) and the folders it adds (add_dirs, its scratch) are marked trusted, one key
+a folder (Claude's `projects["<folder>"].hasTrustDialogAccepted`), every other byte kept and the
+plan saying so first, so no trust dialog waits on a person (#3489's reversal). Never a credential,
+a login or an account. `trust_folders = false` in skein.toml turns it off, and the dialog is a
+person's again.
 
 **R7. The engine names no project.** Project names, people, machines and repos live in a
 project's own config. A repo test fails if the engine or its templates name one. It keeps a
@@ -337,7 +345,7 @@ says, program by program, which package starts each, and `hatch runs` (`TestHatc
 check's tests) holds the tree to it, with the sites where it cannot see the program named
 (A-49, #3562); a repo test holds `os/exec` to the packages it names. Today they are
 `internal/launcher`,
-`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table, through `ps`), `internal/adapters/gitread` (a worktree's
+`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
@@ -346,7 +354,10 @@ the copy of the ignored files `.worktreeinclude` names into it (G-604, G-605), a
 only when it is clean and behind, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
 logged with the commits it applied (B-665, #657),
-`internal/adapters/forge/github` (read-only `gh`, spec.Forge: a ticket's state and a repo's default branch),
+`internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
+a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
+it read and never forced, for `skein log now` as the Engine's worker runs it; a path outside that folder is
+refused before gh runs, since an API write passes no hook, #4694),
 `internal/adapters/forge/github/shim` (an agent's own `gh`, run as the agent asked once skein counted the call, spec.ForgeCLI, #3586),
 `internal/adapters/hatch` (`hatch hook arm` and `hatch hook armed`, spec.HookArmer: a main clone's hooks armed
 from origin's default branch, never a package install, #3482), and
@@ -404,10 +415,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            temp folder for skein), to this account alone, records the
                            socket's path in the state folder's engine/socket, where every
                            client reads it, answers "are you up" with the
-                           contract version, owns and lets go the fleets it is told to, each
+                           door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
-                           its own (the skein beside it, engine worker), kept in its
-                           fleets.json so a restart owns them again, and says which,
+                           its own (the skein beside it, engine worker), kept in the
+                           machine's database so a restart owns them again, and says which,
                            serves Skein Web, the page, through the same skein (engine
                            web, on view_addr), stops on a signal, every worker ended and
                            every database closed
@@ -446,15 +457,17 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
-                           its reason; spool/, an event's shape, redacted and capped, and
-                           its sending to skein-engine; it writes no day file, and reads
-                           the ones on disk for the readers still on them; unsent/,
-                           a file per event with no row yet, which skein-engine takes in
-                           and which keeps its session's rows from being read until then;
+                           its reason; event/, an event's shape, redacted and capped, and
+                           its sending to skein-engine, which keeps it; no file holds one;
+                           unsent/,
+                           a file per event whose send failed or was skipped, which
+                           skein-engine takes in, its large data as content, and which
+                           keeps its session's rows from being read until then;
                            inbox/, notes to an agent, kept by skein-engine in its fleet's
                            inbox table and delivered by its FileChanged hook, which watches
                            the agent's wake file; runlog/, the run logs on the default
-                           branch, NOW lines and E2E verdicts, read through a spec.Git;
+                           branch, NOW lines and E2E verdicts, read through a spec.Git,
+                           and a NOW line appended through the forge's one write;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where

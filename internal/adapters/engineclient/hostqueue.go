@@ -20,7 +20,7 @@ func (c Client) HoldStart(ctx context.Context, q spec.HostQueued) error {
 // first, as the engine has committed them.
 func (c Client) HeldStarts(ctx context.Context, project, machine string) ([]spec.HostQueued, error) {
 	var got spec.EngineHeld
-	err := c.ask(ctx, spec.EngineHeldStartsPath, spec.EngineHeldStarts{Contract: spec.ContractVersion, Project: project, Machine: machine}, &got)
+	err := c.ask(ctx, spec.EngineHeldStartsPath, spec.EngineHeldStarts{Contract: spec.DoorVersion, Project: project, Machine: machine}, &got)
 	if err == nil {
 		err = contract(got.Contract)
 	}
@@ -36,17 +36,17 @@ func (c Client) HeldStarts(ctx context.Context, project, machine string) ([]spec
 
 // DropStart is spec.HostQueue's.
 func (c Client) DropStart(ctx context.Context, project, machine, agent string) error {
-	return c.write(ctx, spec.EngineDropStartPath, spec.EngineDropStart{Contract: spec.ContractVersion, Project: project,
+	return c.write(ctx, spec.EngineDropStartPath, spec.EngineDropStart{Contract: spec.DoorVersion, Project: project,
 		Machine: machine, Agent: agent})
 }
 
 // HoldQueued is spec.HeldQueue's.
 func (c Client) HoldQueued(ctx context.Context, project, agent, machine string) error {
-	return c.write(ctx, spec.EngineHoldQueuedPath, spec.EngineHoldQueued{Contract: spec.ContractVersion, Project: project,
+	return c.write(ctx, spec.EngineHoldQueuedPath, spec.EngineHoldQueued{Contract: spec.DoorVersion, Project: project,
 		Agent: agent, Machine: machine})
 }
 
 // DoneQueued is spec.HeldQueue's.
 func (c Client) DoneQueued(ctx context.Context, project, agent string) error {
-	return c.write(ctx, spec.EngineDoneQueuedPath, spec.EngineDoneQueued{Contract: spec.ContractVersion, Project: project, Agent: agent})
+	return c.write(ctx, spec.EngineDoneQueuedPath, spec.EngineDoneQueued{Contract: spec.DoorVersion, Project: project, Agent: agent})
 }

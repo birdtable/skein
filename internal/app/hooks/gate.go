@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/phase"
@@ -27,7 +27,7 @@ import (
 // The words a guard's entry is called by, after PreToolUse on its line.
 const (
 	GuardGate   = "gate"
-	GuardAsk    = "ask"
+	GuardAsk    = spec.GuardAskName
 	decideAllow = "allow"
 )
 
@@ -38,6 +38,7 @@ type verdict struct {
 	reason string
 	held   bool   // a gated command or a question in a guarded phase: recorded either way
 	rule   string // the deny rule that refused, for status's count
+	phase  string // the phase a question was asked in, for the minutes it waits
 }
 
 // verdictOf is a guard's decision as the hook records and prints it.
@@ -99,7 +100,13 @@ func (v verdict) answer(guard string, in spec.Event, d Deps) spec.Reply {
 		if v.rule != "" {
 			data["rule"] = v.rule
 		}
-		_ = RecordKind(d.ctx(), in, spool.GuardDecision, data, d) //nolint:errcheck // R9: fails open
+		if v.phase != "" {
+			data["phase"] = v.phase
+		}
+		if in.ToolUse != "" {
+			data[spec.KeyUseID] = in.ToolUse
+		}
+		_ = RecordKind(d.ctx(), in, event.GuardDecision, data, d) //nolint:errcheck // R9: fails open
 	}
 	if v.deny {
 		return spec.Reply{Deny: v.reason}

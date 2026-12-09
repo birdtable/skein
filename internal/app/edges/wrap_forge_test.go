@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -76,10 +76,14 @@ func TestWrapForge(t *testing.T) {
 			{"pulls", func(f spec.Forge) (any, error) { return f.Pulls(ctx, "acme/shop") }},
 			{"runs", func(f spec.Forge) (any, error) { return f.Runs(ctx, "acme/shop", time.Time{}) }},
 			{"run", func(f spec.Forge) (any, error) { return f.Run(ctx, "acme/shop", "7") }},
+			{"run_log", func(f spec.Forge) (any, error) { return f.RunLog(ctx, "acme/shop", "docs/runs/2026-12-09.md", "") }},
+			{"put_run_log", func(f spec.Forge) (any, error) {
+				return f.PutRunLog(ctx, spec.RunLogPut{Repo: "acme/shop", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "x\n", Message: "runs: hub"})
+			}},
 		} {
 			t.Run(c.name+"/"+m.op, func(t *testing.T) {
-				var got []spool.Event
-				rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+				var got []event.Event
+				rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 				w, err := WrapForge(inner, rec, aForge)
 				if err != nil {
 					t.Fatal(err)
@@ -113,7 +117,7 @@ func TestWrapForge(t *testing.T) {
 // state go unread on every machine once the forge is wrapped.
 func TestAWrappedForgeKeepsItsRoles(t *testing.T) {
 	freshLinks(t)
-	w, err := WrapForge(fakeForge{}, &Recorder{Append: func(spool.Event) error { return nil }}, aForge)
+	w, err := WrapForge(fakeForge{}, &Recorder{Append: func(event.Event) error { return nil }}, aForge)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,3 +125,9 @@ func TestAWrappedForgeKeepsItsRoles(t *testing.T) {
 		t.Error("the wrapped forge is no tickets.Tickets")
 	}
 }
+
+func (f fakeForge) RunLog(context.Context, string, string, string) (spec.RunLogFile, error) {
+	return spec.RunLogFile{Text: "NOW (hub): x\n", Version: "2a", Commit: "1b"}, f.err
+}
+
+func (f fakeForge) PutRunLog(context.Context, spec.RunLogPut) (string, error) { return "3c", f.err }

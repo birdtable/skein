@@ -7,14 +7,12 @@ package cmd
 // a crash, and a reboot needs no hand step. Each worker is a process of its
 // own, so one fleet's crash stops only its own. down takes the fleet back,
 // and the Engine with the last one; doctor says when it is not loaded or
-// not running. A project's own unit from before the Engine is removed by
-// up, down and setup.
+// not running.
 
 import (
 	"context"
 	"fmt"
 	"os"
-	goruntime "runtime"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
@@ -27,28 +25,29 @@ import (
 )
 
 // launchdHere is whether this machine runs a watch under a login service:
-// launchd on macOS, systemd's user manager on Linux (watchhost.go).
-var launchdHere = goruntime.GOOS == "darwin" || systemdHere //nolint:gochecknoglobals,forbidigo // the machine's login service, which a test swaps
+// launchd on macOS, systemd's user manager on Linux (watchhost.go), as
+// UseService reads it from the Service.
+var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
-// Service is the watch's host, launchd here, as cmd/skein wires it (#781).
+// Service is the Engine's host, launchd here, as cmd/skein wires it (#781).
 var Service spec.Service
+
+// UseService wires s as the host of the Engine's unit, and whether it drives a login
+// service here, and which, from s's own word.
+func UseService(s spec.Service) {
+	Service = s
+	m := s.Manager()
+	launchdHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
+}
 
 // WatchLog takes the streams into a day log until restore: adapters/daylog (#3527).
 var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
 var launchd = func() spec.Service { return Service }
 
-// crashFile, beside watch.log, holds the unit's own stdout and stderr (#3527).
-const crashFile = "watch.crash.log"
-
-// oldLabel is project's own watch unit from before the Engine, as the host
-// names it: dev.skein.<project> under launchd. It is read only to find one
-// and remove it.
-func oldLabel(project string) string { return launchd().Label(project) }
-
 // loadWatch is up --apply --watch from a person or an agent (watchReady
-// refuses it first): the project's own unit from before the Engine
-// removed, the fleet handed to the Engine, and the Engine's one unit
-// installed. A unit that changed replaces the one the host holds; the
+// refuses it first): the Engine's one unit installed and running, and only
+// then the fleet handed to it, so a host that can't run the unit, as
+// systemd with no user session, is refused with nothing handed over. A unit that changed replaces the one the host holds; the
 // label taken from another file, as a plist made by hand, is removed
 // first; an unchanged one is left, and run again when the binary is newer
 // than the watch it runs or it does not run.
@@ -64,14 +63,10 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", project, err))
 	}
-	if code := dropOldUnit(ctx, project); code != 0 {
-		return code
-	}
-	env := launchdEnv(fl.Dirs)
-	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: env}); code != 0 {
-		return code
-	}
 	if code := ensureEngine(ctx, fl.Dirs, project); code != 0 {
+		return code
+	}
+	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { return engine.Answers(ctx, EngineDoor, fl.Dirs.State, con.DryRun()) }); code != 0 {
 		return code
 	}
 	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)
@@ -110,23 +105,11 @@ func watchRefusal(d paths.Dirs) string {
 		self, installed, from, hostName(), installed)
 }
 
-// stale is why the Engine's loaded unit should run again, "" when it need
-// not: it does not run. One whose program is replaced, as by an upgrade,
-// ends by itself and its unit starts the new one, and so does a worker
-// whose skein is (stalewatch.go), so neither is stale here.
-func stale(job spec.ServiceJob) string {
-	if job.PID == 0 {
-		return "loaded, and its watch does not run"
-	}
-	return ""
-}
-
 // DownOptions are down's flags.
 type DownOptions struct{ File string }
 
 // Down takes the project off the Engine's list, whose worker ends at the
-// Engine's next reading of it, and removes the project's own unit from
-// before the Engine. It never stops the Engine or touches its unit, with a
+// Engine's next reading of it. It never stops the Engine or touches its unit, with a
 // fleet left or none. It stops no agent: stop --all stands them down.
 func Down(d paths.Dirs, o DownOptions) int {
 	t, code := loadTree(d, o.File)
@@ -138,47 +121,30 @@ func Down(d paths.Dirs, o DownOptions) int {
 	}
 	project := t.Formation.Project
 	ctx := context.Background()
-	l := launchd()
 	list, err := fleets(d)
 	var found engine.Found
 	if err == nil {
-		found, err = engine.Find(ctx, l, list, project)
+		found, err = engine.Find(ctx, list, project)
 	}
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the Engine's list or the host's units: %v", err))
+	if code, refused := downRefused(ctx, project, err, systemdHere); refused {
+		return code
 	}
-	old, oldJob := oldLabel(project), found.Old
-	if found.OldErr != nil { // what launchd holds is unread (R5)
-		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v", old, found.OldErr))
+	if !found.Handed {
+		return ui.End(ui.Done(project + " is not handed to the Engine"))
 	}
-	if !found.Handed && !oldJob.Installed && !found.OldThere {
-		return ui.End(ui.Done(project + " is not handed to the Engine, and no unit of its own is loaded"))
-	}
-	if found.Handed {
-		con.Change("take %s off the Engine  its watch ends; the agents run on", project)
-	}
-	if oldJob.Installed || found.OldThere {
-		con.Change("remove %s  %s's own unit from before the Engine, so it does not load at login; the agents run on", old, project)
-	}
+	con.Change("take %s off the Engine  its watch ends; the agents run on", project)
 	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing booted out", applyLine(names.Expand(names.Tool+" {down} --apply"))))
+		return ui.End(ui.NeedsYou("dry run, nothing taken off", applyLine(names.Expand(names.Tool+" {down} --apply"))))
 	}
-	if found.Handed {
-		if _, err := list.Take(ctx, project); err != nil {
-			return ui.Die("could not take %s off the Engine: %v", project, err)
-		}
-	}
-	if oldJob.Installed || found.OldThere {
-		if err := l.Remove(ctx, old); err != nil {
-			return ui.Die("could not boot out %s: %v", old, err)
-		}
+	if _, err := list.Take(ctx, project); err != nil {
+		return ui.Die("could not take %s off the Engine: %v", project, err)
 	}
 	return ui.End(ui.Done(project + "'s watch is down; " + names.Expand(names.Tool+" {up} --apply --watch") + " brings it back"))
 }
 
 // watchWarnings is doctor's word on the roster at file's watch: its fleet
 // not handed to the Engine, or the Engine not loaded or not running, while
-// the roster has agents, and the project's own unit from before the Engine.
+// the roster has agents.
 func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	if !launchdHere || file == "" {
 		return nil
@@ -195,15 +161,11 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		return nil // placeRoster says it does not load
 	}
 	project, l := t.Formation.Project, launchd()
-	log, logErr := projectFile(d, project, "watch.log")
-	if logErr != nil {
-		log = "the watch's log"
-	}
-	doc := engine.Doctor{OldLabel: oldLabel(project), Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why", Setup: names.Expand(names.Tool + " {setup} --apply")}
+	doc := engine.Doctor{Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
-		doc.Found, err = engine.Find(ctx, l, list, project)
+		doc.Found, err = engine.Find(ctx, list, project)
 	}
 	if doc.ListErr = err; err == nil && doc.Handed { // the Engine is asked only about a fleet handed to it
 		doc.EngineJob, doc.EngineErr = l.State(ctx, doc.Engine)

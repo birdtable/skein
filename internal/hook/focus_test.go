@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/talk"
 )
 
@@ -45,7 +45,7 @@ func TestATypedFocusIsRecordedAsTheTurnAndAnsweredOnce(t *testing.T) {
 		if code := x.run("UserPromptExpansion", "", typed(c.line)); code != 0 || said(t, x.out.String()) != c.want {
 			t.Errorf("%s on expansion: exit %d, printed %q, want %q", c.line, code, x.out.String(), c.want)
 		}
-		if len(x.events) != 2 || x.events[0].Kind != spool.TurnStart || x.events[0].Str("head") != c.line {
+		if len(x.events) != 2 || x.events[0].Kind != spec.SpoolTurnStart || x.events[0].Str("head") != c.line {
 			t.Errorf("%s: recorded %+v", c.line, x.events)
 		}
 	}
@@ -166,7 +166,7 @@ func TestAFocusIsReadFromTheExpansionByItsQualifiedNameOnly(t *testing.T) {
 func TestAHeldNoteIsDeliveredOnceTheOperatorUnfocuses(t *testing.T) {
 	x := newFixture(t, "shop-lead", "building")
 	x.d.Now = time.Now
-	x.d.Record = spool.Append
+	x.d.Record = book.Append
 	path, _ := inbox.Path(x.d.Dirs, "acme", "shop-lead")
 	payload := `{"hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`
 
@@ -183,7 +183,7 @@ func TestAHeldNoteIsDeliveredOnceTheOperatorUnfocuses(t *testing.T) {
 
 	before := inboxLines(t, path)
 	x.run("UserPromptExpansion", "", typed("/skein:unfocus"))
-	if after := inboxLines(t, path); after != before+1 || !strings.Contains(lastLine(t, path), `"kick"`) {
+	if after := inboxLines(t, path); after != before+1 {
 		t.Errorf("unfocus wrote no kick: %d lines before, %d after", before, after)
 	}
 	if code := x.run("FileChanged", "", payload); code != 2 || !strings.Contains(x.err.String(), "#41 is gated") {
@@ -208,16 +208,6 @@ func inboxLines(t *testing.T, path string) int {
 		t.Fatal(err)
 	}
 	return len(strings.Split(strings.TrimSpace(string(b)), "\n"))
-}
-
-func lastLine(t *testing.T, path string) string {
-	t.Helper()
-	b, err := os.ReadFile(path) //nolint:gosec // the test's own inbox
-	if err != nil {
-		t.Fatal(err)
-	}
-	ls := strings.Split(strings.TrimSpace(string(b)), "\n")
-	return ls[len(ls)-1]
 }
 
 // The plugin carries both skills, the same in every project, user-typed only

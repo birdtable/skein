@@ -46,6 +46,15 @@ func (e EngineReading) Of(agent string) *EngineRow {
 	return nil
 }
 
+// AgentStatesOf is the read of project's rows ReadEngine asks, through the
+// reader reads gives for state, nil with no reader wired.
+func AgentStatesOf(reads func(state string) spec.EngineReads, state, project string) func(context.Context) ([]spec.AgentState, error) {
+	if reads == nil {
+		return nil
+	}
+	return func(ctx context.Context) ([]spec.AgentState, error) { return reads(state).AgentStates(ctx, project) }
+}
+
 // ReadEngine asks read for the fleet's rows where handed says the fleet is
 // on the Engine's list, and waits for its answer EngineDeadline at most.
 // An agent with rows on several machines takes the one seen last.
@@ -100,11 +109,11 @@ func within[T any](ctx context.Context, wait time.Duration, read func(context.Co
 
 // OnList is whether the fleet project is on the Engine's list, which list
 // gives for skein's state folder state. A nil list holds no fleet.
-func OnList(list func(state string) spec.FleetList, state, project string) (bool, error) {
+func OnList(ctx context.Context, list func(state string) spec.FleetList, state, project string) (bool, error) {
 	if list == nil {
 		return false, nil
 	}
-	listed, err := list(state).Read()
+	listed, err := list(state).Read(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -116,8 +125,8 @@ func OnList(list func(state string) spec.FleetList, state, project string) (bool
 // where the Engine keeps the events of a fleet it does not own. A list that
 // can't be read puts no fleet on it: the read of the Engine's agent rows says
 // so.
-func asked(list func(state string) spec.FleetList, state, project string) bool {
-	if handed, err := OnList(list, state, project); err == nil && handed {
+func asked(ctx context.Context, list func(state string) spec.FleetList, state, project string) bool {
+	if handed, err := OnList(ctx, list, state, project); err == nil && handed {
 		return true
 	}
 	return ledger.HasDatabase(paths.Dirs{State: state}, project)

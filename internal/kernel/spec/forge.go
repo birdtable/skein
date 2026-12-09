@@ -6,8 +6,11 @@ import (
 	"time"
 )
 
-// A Forge is where a project's code and tickets live, read only, and reached
-// only through this interface: gh's, in adapters/forge/github, today. State, DefaultBranch, Protection, Reviews, Checks, Pulls, Runs and Run are built.
+// A Forge is where a project's code and tickets live, reached only through
+// this interface: gh's, in adapters/forge/github, today. State,
+// DefaultBranch, Protection, Reviews, Checks, Pulls, Runs, Run and RunLog
+// read; PutRunLog is its one write, a run log's line (#4694). A forge with
+// no write answers PutRunLog with ErrNotBuilt.
 type Forge interface {
 	// State is a ticket's state, owner/repo#123, as one word to keep and
 	// compare later: "open|v0.2.1", "closed|".
@@ -28,6 +31,15 @@ type Forge interface {
 	Runs(ctx context.Context, repo string, since time.Time) ([]CIRun, error)
 	// Run is one CI run of a repo, by the forge's id for it.
 	Run(ctx context.Context, repo, id string) (CIRun, error)
+	// RunLog is file in repo, owner/name, at commit, a full commit sha, or
+	// at the default branch's head commit where commit is "": read at the
+	// commit, never at the branch's name, which can be served old.
+	RunLog(ctx context.Context, repo, file, commit string) (RunLogFile, error)
+	// PutRunLog writes p to its repo's default branch over the version it
+	// was read at, and is the commit it made. A file outside p's runs
+	// folder is refused before anything is sent; a file that moved is
+	// ErrRunLogMoved; any other refusal is named as the forge said it.
+	PutRunLog(ctx context.Context, p RunLogPut) (commit string, err error)
 }
 
 // ErrNotBuilt is a question skein does not answer: a Forge question its

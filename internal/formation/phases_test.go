@@ -12,16 +12,19 @@ const top = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n
 const roster = "\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
 
 // [states], [rules.irreversible], [gate] and [runs] are checked as the gate and the brief will
-// read them: a table without [phase], an ask in an attended state or for
-// no agent, a gate key that moved, a repo that is not
+// read them: a table without [phase], an ask or a tell in an attended
+// state, an ask for no agent, a tell of no notice kind, a gate key that moved, a repo that is not
 // owner/name, and a run log folder outside the repo each fail.
 func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 	ok := top + "[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\nmax_age = \"5m\"\n" +
-		"[states.night]\nroles = [\"*\"]\nrepos = [\"*\"]\nunattended = true\nask = [\"hub\", \"lead\"]\n" +
+		"[states.night]\nroles = [\"*\"]\nrepos = [\"*\"]\nunattended = true\nask = [\"hub\", \"lead\"]\ntell = [\"ask\"]\n" +
 		"[rules.irreversible]\ntags = [\"bash:git push *\"]\nallow_paths = [\"docs/**\"]\n[runs]\nrepo = \"acme/hq\"\n" + roster
 	f, err := Parse("skein.toml", []byte(ok))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := f.Phases["night"].Tell; len(got) != 1 || got[0] != NoticeAsk {
+		t.Errorf("[states.night] tell: %q", got)
 	}
 	if f.Phase.Age().Minutes() != 5 || f.Runs.Folder() != DefaultRunsDir || (Runs{Dir: "/logs/"}).Folder() != "logs" || (Phase{}).Age() != DefaultMaxAge {
 		t.Error("defaults")
@@ -44,21 +47,25 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 		t.Errorf("a repo [clones] does not name: %s %v", d, err)
 	}
 	for name, c := range map[string]struct{ toml, says string }{
-		"states with no phase":   {top + "[states.x]\nroles = []\n" + roster, "no [phase]"},
-		"gate with no phase":     {top + "[gate]\nland_requires = \"verdict\"\n" + roster, "[gate] holds pushes"},
-		"ask for nobody":         {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask = [\"nobody\"]\n" + roster, "is no agent"},
-		"ask while attended":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask = [\"hub\"]\n" + roster, "is not unattended"},
-		"repo not owner/name":    {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nrepos = [\"shop\"]\n" + roster, "not owner/name or *"},
-		"gate commands moved":    {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\ncommands = [\"Bash(git push *)\"]\n" + roster, "write it as [rules.irreversible] tags"},
-		"land_requires unknown":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nland_requires = \"review\"\n" + roster, "land_requires"},
-		"gate paths moved":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nallow_paths = [\"docs/**\"]\n" + roster, "write it as [rules.irreversible] allow_paths"},
-		"runs repo":              {top + "[runs]\nrepo = \"fleet\"\n" + roster, "[runs] repo"},
-		"runs dir":               {top + "[runs]\nrepo = \"a/b\"\ndir = \"../x\"\n" + roster, "[runs] dir"},
-		"irreversible no phase":  {top + "[rules.irreversible]\ntags = [\"bash:git push*\"]\n" + roster, "[rules.irreversible] holds pushes"},
-		"tag with no prefix":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"git push\"]\n" + roster, "none of the prefixes"},
-		"tag the gate can't see": {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"tool:Write\"]\n" + roster, "only bash: tags"},
-		"irreversible path":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\nallow_paths = [\"/etc/**\"]\n" + roster, "not a path pattern"},
-		"max_age":                {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\nmax_age = \"never\"\n" + roster, "max_age"},
+		"states with no phase":    {top + "[states.x]\nroles = []\n" + roster, "no [phase]"},
+		"gate with no phase":      {top + "[gate]\nland_requires = \"verdict\"\n" + roster, "[gate] holds pushes"},
+		"ask for nobody":          {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask = [\"nobody\"]\n" + roster, "is no agent"},
+		"ask while attended":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask = [\"hub\"]\n" + roster, "is not unattended"},
+		"tell while attended":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\ntell = [\"ask\"]\n" + roster, "tell lists what a person is still sent in an unattended state, and the state is not unattended"},
+		"tell unknown kind":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\ntell = [\"stall\"]\n" + roster, `tell holds "stall", which is no notice kind: one of info, ask, approval`},
+		"ask_mode unknown":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nunattended = true\nask_mode = \"wait\"\n" + roster, `ask_mode is "wait": one of record, block`},
+		"ask_mode while attended": {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nask_mode = \"block\"\n" + roster, "ask_mode says what a question to a person does in an unattended state, and the state is not unattended"},
+		"repo not owner/name":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.x]\nrepos = [\"shop\"]\n" + roster, "not owner/name or *"},
+		"gate commands moved":     {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\ncommands = [\"Bash(git push *)\"]\n" + roster, "write it as [rules.irreversible] tags"},
+		"land_requires unknown":   {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nland_requires = \"review\"\n" + roster, "land_requires"},
+		"gate paths moved":        {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[gate]\nallow_paths = [\"docs/**\"]\n" + roster, "write it as [rules.irreversible] allow_paths"},
+		"runs repo":               {top + "[runs]\nrepo = \"fleet\"\n" + roster, "[runs] repo"},
+		"runs dir":                {top + "[runs]\nrepo = \"a/b\"\ndir = \"../x\"\n" + roster, "[runs] dir"},
+		"irreversible no phase":   {top + "[rules.irreversible]\ntags = [\"bash:git push*\"]\n" + roster, "[rules.irreversible] holds pushes"},
+		"tag with no prefix":      {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"git push\"]\n" + roster, "none of the prefixes"},
+		"tag the gate can't see":  {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\ntags = [\"tool:Write\"]\n" + roster, "only bash: tags"},
+		"irreversible path":       {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[rules.irreversible]\nallow_paths = [\"/etc/**\"]\n" + roster, "not a path pattern"},
+		"max_age":                 {top + "[phase]\nrepo = \"a/b\"\nfile = \"p\"\nmax_age = \"never\"\n" + roster, "max_age"},
 	} {
 		_, err := Parse("skein.toml", []byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.says) {
@@ -172,11 +179,32 @@ func TestAMovedPhasesTableIsRefused(t *testing.T) {
 			t.Errorf("%s: a roster was read", name)
 		}
 	}
-	f, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
+	_, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
+	if err == nil || !strings.Contains(err.Error(), "skein.toml:12: phases.<name>.rollout was removed in v0.4.0") {
+		t.Errorf("[states.build] with a rollout in [phases.build]: %v, want it refused as removed", err)
+	}
+}
+
+// A state's ask_mode is folded into its phase's rules as its other keys
+// are, and an agent's own ask mode wins over it, record when neither says.
+//
+// What it costs when this fails: a roster that wrote block has its hub's
+// questions recorded anyway, or one agent's block makes the whole night
+// wait.
+func TestAnAgentsAskModeWinsOverItsStates(t *testing.T) {
+	t.Parallel()
+	f, err := Parse("skein.toml", []byte(top+"[phase]\nrepo = \"a/b\"\nfile = \"p\"\n[states.night]\nunattended = true\nask = [\"hub\"]\nask_mode = \"block\"\n"+roster))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := f.Phases["build"]; !Allows(r.Roles, "lead") || r.Rollout == nil || *r.Rollout {
-		t.Errorf("[states.build] with its rollout in [phases.build]: %+v", r)
+	if got := f.Phases["night"].AskMode; got != AskBlock {
+		t.Errorf("the night's ask mode is %q, want block", got)
+	}
+	for _, c := range []struct{ state, own, want string }{
+		{"", "", AskRecord}, {AskBlock, "", AskBlock}, {AskBlock, AskRecord, AskRecord}, {"", AskBlock, AskBlock},
+	} {
+		if got := AskModeOf(c.state, c.own); got != c.want {
+			t.Errorf("AskModeOf(%q, %q) = %q, want %q", c.state, c.own, got, c.want)
+		}
 	}
 }

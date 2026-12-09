@@ -1,0 +1,5 @@
+kind: Added
+body: |-
+  - `skein hook floor <agent>` shows what a start puts in the agent's context before any work, part by part, in estimated tokens: skein's brief and skills, the plugins and the config home's skills, and Claude's own tool definitions and system prompt, which it says are unread rather than 0. `[brief] chars_per_token` in skein.toml sets the estimate (4 unset). It names the keys that would cut what is on.
+  - `skills_enabled` in `[runtime.claude]` is an allow-list of the config home's skills a session lists: each other one is turned off for the session through Claude's `skillOverrides`. Unset leaves the home's own.
+time: 2026-12-09T01:00:00.000000+01:00

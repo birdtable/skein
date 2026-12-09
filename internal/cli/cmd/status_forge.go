@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -38,11 +39,10 @@ func readForge(deps forgecalls.Deps, project string) ([]ForgeSpender, string) {
 // shared quota most in the last hour, or what could not be read of them.
 func printMachine(d paths.Dirs, project string) {
 	printEach(con.Note, "disk ", diskLines(d, project))
+	printStalled(d, project, fleetNow())
 	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, project)
 	printEach(con.Note, "spends ", forgeLines(spent))
-	if unread != "" {
-		printEach(con.Note, "not read: ", []string{unread})
-	}
+	printEach(con.Note, "not read: ", slices.DeleteFunc([]string{unread}, func(s string) bool { return s == "" }))
 }
 
 // forgeLines are status's lines for the spenders: who called the forge's

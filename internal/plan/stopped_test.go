@@ -2,30 +2,29 @@ package plan
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 )
 
 // What a stop holds down the plan leaves, crashed or not running,
 // and a running one stays as it is; a release lets one go or all, and the
-// file goes with the last.
+// table has none left with the last.
 func TestTheStopsHoldAgentsDown(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "acme", "stopped.json")
-	if h, err := ReadStopped(path); err != nil || len(h) != 0 {
-		t.Fatalf("no file: %v %v", h, err)
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	if h, err := holds.ReadStopped(); err != nil || len(h) != 0 {
+		t.Fatalf("no holds: %v %v", h, err)
 	}
-	if err := HoldStopped(path, []string{"hub", "builder-2"}, "stop --all", t0); err != nil {
+	if err := holds.HoldStopped([]string{"hub", "builder-2"}, "stop --all", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldStopped(path, []string{"shop-lead"}, "stop", t0); err != nil {
+	if err := holds.HoldStopped([]string{"shop-lead"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
-	h, err := ReadStopped(path)
+	h, err := holds.ReadStopped()
 	if err != nil || len(h) != 3 || h["hub"].By != "stop --all" || h["shop-lead"].By != "stop" || !h["hub"].At.Equal(t0) {
 		t.Fatalf("%+v %v", h, err)
 	}
@@ -45,21 +44,20 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 		}
 	}
 
-	if out, err := ReleaseStopped(path, []string{"hub", "nobody"}); err != nil || !slices.Equal(out, []string{"hub"}) {
+	if out, err := holds.ReleaseStopped([]string{"hub", "nobody"}); err != nil || !slices.Equal(out, []string{"hub"}) {
 		t.Errorf("one: %v %v", out, err)
 	}
-	if out, err := ReleaseStopped(path, nil); err != nil || !slices.Equal(out, []string{"builder-2", "shop-lead"}) {
+	if out, err := holds.ReleaseStopped(nil); err != nil || !slices.Equal(out, []string{"builder-2", "shop-lead"}) {
 		t.Errorf("all: %v %v", out, err)
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Errorf("the file outlived its last hold: %v", err)
+	if h, err := holds.ReadStopped(); err != nil || len(h) != 0 {
+		t.Errorf("a hold outlived the release of every one: %v %v", h, err)
 	}
-	if out, err := ReleaseStopped(path, nil); err != nil || out != nil {
+	if out, err := holds.ReleaseStopped(nil); err != nil || out != nil {
 		t.Errorf("nothing held: %v %v", out, err)
 	}
-	_ = os.WriteFile(path, []byte("{not json"), 0o600)
-	if _, err := ReadStopped(path); err == nil {
-		t.Error("a file that does not read held nothing")
+	if _, err := HoldsAt(t.TempDir(), "acme").ReadStopped(); err == nil {
+		t.Error("holds no build wired held nothing, and said nothing")
 	}
 }
 
@@ -72,30 +70,30 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 // --all's hold into a park, and the watch starts the agent again on its next
 // held note, as it did.
 func TestAPersonsStopOutranksAParkAndAStandDown(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "acme", "stopped.json")
-	if err := HoldStopped(path, []string{"hub", "builder-2"}, "stop --all", t0); err != nil {
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	if err := holds.HoldStopped([]string{"hub", "builder-2"}, "stop --all", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldParked(path, "hub", "operator", "", t0); err != nil {
+	if err := holds.HoldParked("hub", "operator", "", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldAsleep(path, "builder-2", "idle_timeout", t0); err != nil {
+	if err := holds.HoldAsleep("builder-2", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldParked(path, "shop-lead", "operator", "", t0); err != nil {
+	if err := holds.HoldParked("shop-lead", "operator", "", t0); err != nil {
 		t.Fatal(err)
 	}
-	h, err := ReadStopped(path)
+	h, err := holds.ReadStopped()
 	if err != nil || h["hub"].Reason != "" || h["hub"].By != "stop --all" || h["builder-2"].Reason != "" || h["shop-lead"].Reason != Parked {
 		t.Fatalf("holds: %+v %v", h, err)
 	}
 
 	for _, a := range []string{"hub", "builder-2", "shop-lead", "nobody"} {
-		if err := LetGo(path, a); err != nil {
+		if err := holds.LetGo(a); err != nil {
 			t.Fatalf("let %s go: %v", a, err)
 		}
 	}
-	h, err = ReadStopped(path)
+	h, err = holds.ReadStopped()
 	if err != nil || len(h) != 2 || h["hub"].By != "stop --all" || h["builder-2"].By != "stop --all" {
 		t.Errorf("after LetGo: %+v %v", h, err)
 	}

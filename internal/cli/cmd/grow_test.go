@@ -93,7 +93,7 @@ func hashOf(t *testing.T, roster, agent string) string {
 
 func bindTo(t *testing.T, project, agent, session string) {
 	t.Helper()
-	if err := bound.Write(envDirs(t), state.Binding{Project: project, Agent: agent, SessionID: session, At: time.Unix(1, 0)}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: project, Agent: agent, SessionID: session, At: time.Unix(1, 0)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,7 +136,7 @@ func TestGoldenTeamPromotesTheSoloAgentAndKeepsItsConfig(t *testing.T) {
 	if len(fake.calls) != 0 {
 		t.Errorf("a promote that changes no config moved a session: %v", fake.calls)
 	}
-	if bd, err := bound.Read(envDirs(t), "tidy", "builder"); err != nil || bd.SessionID != session1 {
+	if bd, err := bound.Read(t.Context(), envDirs(t), "tidy", "builder"); err != nil || bd.SessionID != session1 {
 		t.Errorf("builder's binding: %+v %v", bd, err)
 	}
 }
@@ -187,7 +187,7 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 	old := filepath.Join(t.TempDir(), "skein.toml")
 	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
-	if out, code := capture(t, func() int { return Team(TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--suggest first") {
+	if out, code := capture(t, func() int { return Team(TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)
 	}
 }
@@ -345,7 +345,7 @@ func TestRemoveRefusesWhatWouldBreakTheTree(t *testing.T) {
 	old := filepath.Join(t.TempDir(), "skein.toml")
 	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
-	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: old, Name: "builder-2"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--suggest first") {
+	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: old, Name: "builder-2"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)
 	}
 }

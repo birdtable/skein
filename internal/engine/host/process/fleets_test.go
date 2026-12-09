@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -38,23 +39,23 @@ func TestFleetsOwnsAndLetsGoByName(t *testing.T) {
 	at := time.Date(2026, 12, 7, 2, 0, 0, 0, time.FixedZone("CET", 3600))
 	f := NewFleets(func() time.Time { return at })
 	acme, tidy, other := roster(t, "skein.toml"), roster(t, "tidy.toml"), roster(t, "other.toml")
-	if got, err := f.Own("tidy", tidy); err != nil || len(got) != 1 {
+	if got, err := f.Own(spec.Fleet{Name: "tidy", File: tidy}); err != nil || len(got) != 1 {
 		t.Fatalf("own tidy: %v %v", got, err)
 	}
 	at = at.Add(time.Hour)
-	got, err := f.Own("acme", acme)
+	got, err := f.Own(spec.Fleet{Name: "acme", File: acme})
 	want := []spec.EngineFleet{{Name: "acme", File: acme, Since: time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC)}, {Name: "tidy", File: tidy, Since: time.Date(2026, 12, 7, 1, 0, 0, 0, time.UTC)}}
-	if err != nil || len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+	if err != nil || len(got) != 2 || !reflect.DeepEqual(got[0], want[0]) || !reflect.DeepEqual(got[1], want[1]) {
 		t.Fatalf("own acme: %v %v, want %v", got, err, want)
 	}
 	at = at.Add(time.Hour)
-	if got, err := f.Own("acme", acme); err != nil || got[0] != want[0] {
+	if got, err := f.Own(spec.Fleet{Name: "acme", File: acme}); err != nil || !reflect.DeepEqual(got[0], want[0]) {
 		t.Errorf("acme owned again: %v %v", got, err)
 	}
-	if _, err := f.Own("acme", other); !errors.Is(err, door.ErrHeld) {
+	if _, err := f.Own(spec.Fleet{Name: "acme", File: other}); !errors.Is(err, door.ErrHeld) {
 		t.Errorf("acme with another file: %v", err)
 	}
-	if o := f.Owned(); len(o) != 2 || o[0] != want[0] {
+	if o := f.Owned(); len(o) != 2 || !reflect.DeepEqual(o[0], want[0]) {
 		t.Errorf("after the refusal: %v", o)
 	}
 	if got, err := f.LetGo("acme"); err != nil || len(got) != 1 || got[0].Name != "tidy" {
@@ -84,7 +85,7 @@ func TestFleetsRefusesAFleetItCannotOwn(t *testing.T) {
 		"not there": {"acme", filepath.Join(filepath.Dir(file), "gone.toml")},
 		"a folder":  {"acme", filepath.Dir(file)},
 	} {
-		if _, err := f.Own(tc[0], tc[1]); !errors.Is(err, door.ErrInvalid) {
+		if _, err := f.Own(spec.Fleet{Name: tc[0], File: tc[1]}); !errors.Is(err, door.ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -167,7 +168,7 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 	f := NewFleets(func() time.Time { return at })
 	acme, tidy, other := roster(t, "skein.toml"), roster(t, "tidy.toml"), roster(t, "other.toml")
 	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"} // the caller's, as its Command carries it
-	if _, err := f.Own("acme", acme); err != nil {
+	if _, err := f.Own(spec.Fleet{Name: "acme", File: acme}); err != nil {
 		t.Fatal(err)
 	}
 	workers := func() []spec.Fleet {
@@ -217,7 +218,7 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 	if err := f.OnCall("tidy", tidy, env); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Own("tidy", tidy); err != nil {
+	if _, err := f.Own(spec.Fleet{Name: "tidy", File: tidy}); err != nil {
 		t.Fatal(err)
 	}
 	if w := workers(); len(w) != 2 || w[1].Name != "tidy" || w[1].OnCall {

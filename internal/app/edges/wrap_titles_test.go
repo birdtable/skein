@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -39,7 +39,7 @@ func TestWrapTitles(t *testing.T) { //nolint:paralleltest // serial: freshLinks 
 		{"timed out", context.DeadlineExceeded, spec.OutcomeFailed, ReasonTimeout},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
+			var got []event.Event
 			var asked, wrappedAsked [][]string
 			stub := func(seen *[][]string) spec.Runner {
 				return func(_ context.Context, argv []string) ([]byte, error) {
@@ -47,7 +47,7 @@ func TestWrapTitles(t *testing.T) { //nolint:paralleltest // serial: freshLinks 
 					return snapshot, tc.err
 				}
 			}
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			run, err := WrapTitles(stub(&wrappedAsked), r, boxTitlesLink())
 			if err != nil {
 				t.Fatal(err)

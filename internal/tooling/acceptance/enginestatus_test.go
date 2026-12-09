@@ -13,7 +13,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -60,10 +60,10 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil { // as up --apply --watch's hand-over has it
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil { // as up --apply --watch's hand-over has it
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
 		if err == nil {

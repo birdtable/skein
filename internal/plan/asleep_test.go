@@ -3,15 +3,14 @@ package plan
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 )
 
 // A held agent idle at least its idle_timeout, as Claude's own record
@@ -19,7 +18,8 @@ import (
 // later one once it has settled, or its pane closed once its process
 // ended. Nothing else is: not one idle less long, never one with
 // idle_timeout never or unset, never one adopted, never one a start names,
-// never one whose idle start is unread or whose list is unread, and never
+// never one whose idle start is unread or whose list is unread, never one
+// at the account's limit, whose turn would end on it again, and never
 // one whose last stand-down was refused over unsaved work since it went idle.
 //
 // What it costs when this fails: idle_timeout is a knob that turns nothing,
@@ -59,6 +59,7 @@ func TestAnIdleAgentIsStoodDownAtItsIdleTimeout(t *testing.T) {
 		"refused since idle":     func(_ *Agent, o *Observed) { o.StoodDownRefused = true },
 		"asked, not yet settled": func(a *Agent, _ *Observed) { a.Asleep = true },
 		"named by a start":       func(a *Agent, _ *Observed) { a.Named = true },
+		"at the account's limit": func(_ *Agent, o *Observed) { o.Limited = true },
 	} {
 		a, o := with(f)
 		if act := plan(a, o, ""); act.Do != Leave {
@@ -93,20 +94,20 @@ func TestAnIdleAgentIsStoodDownAtItsIdleTimeout(t *testing.T) {
 // What it costs when this fails: the next up --apply wakes every agent the
 // night's watch put to sleep.
 func TestUpLeavesAnAgentAsleep(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "acme", "stopped.json")
-	if err := HoldStopped(path, []string{"hub"}, "stop", t0); err != nil {
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	if err := holds.HoldStopped([]string{"hub"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldAsleep(path, "builder-1", "idle_timeout", t0); err != nil {
+	if err := holds.HoldAsleep("builder-1", t0); err != nil {
 		t.Fatal(err)
 	}
-	if h, err := ReadStopped(path); err != nil || h["builder-1"].Reason != Asleep || h["hub"].Reason != "" {
+	if h, err := holds.ReadStopped(); err != nil || h["builder-1"].Reason != Asleep || h["hub"].Reason != "" {
 		t.Fatalf("%+v %v", h, err)
 	}
-	if out, err := ReleaseStopped(path, nil); err != nil || !slices.Equal(out, []string{"hub"}) {
+	if out, err := holds.ReleaseStopped(nil); err != nil || !slices.Equal(out, []string{"hub"}) {
 		t.Errorf("up --apply: %v %v", out, err)
 	}
-	if out, err := ReleaseStopped(path, []string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
+	if out, err := holds.ReleaseStopped([]string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
 		t.Errorf("start builder-1: %v %v", out, err)
 	}
 }
@@ -127,7 +128,7 @@ func TestApplyHandsASleepToItsDep(t *testing.T) {
 			return "", errors.New("no session id")
 		},
 		Woke: func(a Agent) error { woke = append(woke, a.Name); return nil },
-		Log:  func(l ledger.Line) error { logged = append(logged, l.Action+" "+l.Reason); return nil },
+		Log:  func(l spec.LedgerLine) error { logged = append(logged, l.Action+" "+l.Reason); return nil },
 	}
 	p := Plan{Project: "acme", Actions: []Action{{Agent: "builder-1", Do: Sleep}}}
 	res := Apply(context.Background(), p, []Agent{b1, b2}, nil, d)

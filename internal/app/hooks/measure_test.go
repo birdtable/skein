@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 )
 
 // ticking is a clock that moves on by step each time it is read.
@@ -41,7 +41,7 @@ func TestEdgeMeasuresItself(t *testing.T) {
 		t.Errorf("the agent got %d bytes, want the hook's 412", out.Len())
 	}
 	data := map[string]any{"source": "startup"}
-	e := m.On(spool.Event{Kind: "session.start", Data: data})
+	e := m.On(event.Event{Kind: "session.start", Data: data})
 	if e.Data[KeyBytesOut] != int64(412) || e.Data[KeyDuration] != (7*time.Millisecond).Nanoseconds() || e.Data["source"] != "startup" {
 		t.Errorf("a hook that printed 412 bytes: %v", e.Data)
 	}
@@ -50,7 +50,7 @@ func TestEdgeMeasuresItself(t *testing.T) {
 	}
 
 	quiet := Measured(ticking(time.Microsecond), payload, io.Discard, func([]byte, io.Writer) {})
-	e = quiet.On(spool.Event{Kind: "tool.pre"})
+	e = quiet.On(event.Event{Kind: "tool.pre"})
 	if e.Data[KeyBytesOut] != int64(0) {
 		t.Errorf("a hook that printed nothing: %v", e.Data)
 	}
@@ -63,7 +63,7 @@ func TestEdgeMeasuresItself(t *testing.T) {
 		"no clock":  Measured(nil, payload, io.Discard, func([]byte, io.Writer) {}),
 		"backwards": Measured(ticking(-time.Second), payload, io.Discard, func([]byte, io.Writer) {}),
 	} {
-		e := m.On(spool.Event{Kind: "tool.pre"})
+		e := m.On(event.Event{Kind: "tool.pre"})
 		if _, ok := e.Data[KeyDuration]; ok {
 			t.Errorf("%s: a wall time it could not take: %v", name, e.Data)
 		}

@@ -6,7 +6,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -29,16 +30,6 @@ func projectFolders(d paths.Dirs, f *formation.Formation) []string {
 	return dirs
 }
 
-// dirOf is agent's folder among cands, "" when it has none.
-func dirOf(cands []state.Candidate, agent string) string {
-	for _, c := range cands {
-		if c.Agent == agent {
-			return c.Dir
-		}
-	}
-	return ""
-}
-
 // GitRead reads a repository's root, where trust is keyed; cmd/skein wires it (#771).
 var GitRead spec.Git
 
@@ -52,28 +43,18 @@ var untrusted = func(d paths.Dirs, dir string) string { //nolint:gochecknoglobal
 	return spec.Wired.Runtime("").Trust.Untrusted(context.Background(), GitRead, homes, dir)
 }
 
-// boundTo is agent's binding among cands, nil for none.
-func boundTo(cands []state.Candidate, agent string) *bound.Binding {
-	for _, c := range cands {
-		if c.Agent == agent {
-			return c.Binding
-		}
-	}
-	return nil
-}
-
 // candidates are f's agents as state.Match takes them, each with its folder
 // and binding, and the agents whose binding could not be read, with why.
-func candidates(d paths.Dirs, f *formation.Formation) ([]state.Candidate, map[string]string) {
-	members := make([]observe.Member, 0, len(f.Agents))
+func candidates(ctx context.Context, d paths.Dirs, f *formation.Formation) ([]contract.Candidate, map[string]string) {
+	members := make([]observed.Member, 0, len(f.Agents))
 	for _, a := range f.Agents {
-		m := observe.Member{Name: a.Name}
+		m := observed.Member{Name: a.Name}
 		if dir, err := f.AgentDir(d, a); err == nil {
 			m.Dir = dir
 		}
 		members = append(members, m)
 	}
-	cands, errs := observe.Candidates(bound.Read, d, f.Project, members)
+	cands, errs := observe.Candidates(ctx, bound.Read, d, f.Project, members)
 	unbound := make(map[string]string, len(errs))
 	for a, err := range errs {
 		unbound[a] = err.Error()

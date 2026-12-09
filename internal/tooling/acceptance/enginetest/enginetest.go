@@ -25,7 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -99,12 +99,27 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 // viewAddrLine is machine.toml's view_addr, where a test already set it.
 var viewAddrLine = regexp.MustCompile(`(?m)^view_addr = "([^"]+)"$`)
 
+// DiskOff is the line an acceptance case's machine.toml starts with: the
+// disk guard's floor off, so a start never reads the free space of the
+// machine the suite runs on, which its housekeeping moves. A dotted key, so
+// what a case appends after it stays at the top level. A case that tests
+// the floor sets [disk] itself.
+const DiskOff = `disk.available = "0"`
+
+// floorSet is a machine.toml that already sets the disk floor.
+var floorSet = regexp.MustCompile(`(?m)^\s*(disk\.available\s*=|\[disk\])`)
+
+// Machine is body as an acceptance case's machine.toml: DiskOff first.
+func Machine(body string) []byte {
+	return []byte(DiskOff + "\n" + body)
+}
+
 // PageOfItsOwn gives the Engine a test starts under env a loopback port
 // of its own for Skein Web, machine.toml's view_addr, put first in the
-// file so no table holds it, and gives that address: the one already
-// there where a test set it. Without it every Engine a test starts would
-// serve the page on this machine's 127.0.0.1:7420, or wait on the view
-// a person runs there.
+// file so no table holds it, with DiskOff after it where the file sets no
+// floor, and gives that address: the one already there where a test set
+// it. Without it every Engine a test starts would serve the page on this
+// machine's 127.0.0.1:7420, or wait on the view a person runs there.
 func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) string {
 	t.Helper()
 	conf := env["XDG_CONFIG_HOME"]
@@ -132,7 +147,11 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, []byte(strings.Join([]string{`view_addr = "` + addr + `"`, string(was)}, "\n")), 0o600); err != nil { //nolint:gosec // the same file
+	lines := []string{`view_addr = "` + addr + `"`}
+	if !floorSet.Match(was) {
+		lines = append(lines, DiskOff)
+	}
+	if err := os.WriteFile(file, []byte(strings.Join(append(lines, string(was)), "\n")), 0o600); err != nil { //nolint:gosec // the same file
 		t.Fatal(err)
 	}
 	return addr
@@ -158,7 +177,7 @@ func Inbox(t *testing.T, env map[string]string, project, agent string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	notes, err := client(env).HeldNotes(ctx, project, spool.LocalMachine(), agent)
+	notes, err := client(env).HeldNotes(ctx, project, event.LocalMachine(), agent)
 	if err != nil {
 		t.Fatalf("%s's inbox in %s: %v", agent, project, err)
 	}
@@ -181,11 +200,38 @@ func Hold(t *testing.T, env map[string]string, project, agent string, notes ...s
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	for _, n := range notes {
-		n.Project, n.Machine, n.Agent = project, spool.LocalMachine(), agent
+		n.Project, n.Machine, n.Agent = project, event.LocalMachine(), agent
 		if err := client(env).HoldNote(ctx, n); err != nil {
 			t.Fatalf("hold %s for %s in %s: %v", n.ID, agent, project, err)
 		}
 	}
+}
+
+// Bind keeps b as its agent's binding in the Engine of env's state folder:
+// the case's own, put there before the command it runs.
+func Bind(t *testing.T, env map[string]string, b spec.Binding) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := client(env).PutBinding(ctx, b); err != nil {
+		t.Fatalf("bind %s in %s: %v", b.Agent, b.Project, err)
+	}
+}
+
+// Bound is project's agent's binding as the Engine of env's state folder
+// keeps it, and whether it has one.
+func Bound(t *testing.T, env map[string]string, project, agent string) (spec.Binding, bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	b, err := client(env).Binding(ctx, project, agent)
+	if errors.Is(err, spec.ErrNoBinding) {
+		return spec.Binding{}, false
+	}
+	if err != nil {
+		t.Fatalf("%s's binding in %s: %v", agent, project, err)
+	}
+	return b, true
 }
 
 // client is the Engine's client for env's state folder.

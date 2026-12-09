@@ -21,11 +21,13 @@ import (
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 // TestMain keeps the run's environment out of the tests: only make's
 // switches pass, and the tests have a HOME of their own.
 func TestMain(m *testing.M) {
+	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER"), testkit.SelfOnPath("skein"))
 	if err != nil {
 		panic(err) // the isolation could not be made or taken down
@@ -81,6 +83,7 @@ func samples(t *testing.T) map[string]any {
 	snap.Outside = []Outside{{Label: "tidy · reviewer", Project: "tidy", Agent: "reviewer", State: "idle"}}
 	snap.NeedsYou = []NeedsYou{
 		{Project: "acme", Agent: "shop-lead", Kind: "waiting", Since: ptr(at.Add(-6 * time.Minute)), What: "a permission for Bash(gh pr merge)", Headline: "shop-lead is waiting on you"},
+		{Project: "acme", Kind: "notices", Since: new(at.Add(-24 * time.Minute)), What: "3 since 12:36. The last try, at 12:55: the ntfy channel answered 502 Bad Gateway.", Headline: "Notices to you are not getting through", Title: "Your notices"},
 		{Project: "acme", Agent: "builder-2", Kind: "stopped", Since: ptr(at.Add(-40 * time.Minute)), What: "stopped unexpectedly", Dirty: ptr(3), Unpushed: ptr(1)},
 	}
 	snap.Events = []Event{{At: at.Add(-4 * time.Minute), Agent: "scout-3f2a", Kind: "start", What: "started by builder-2", Source: FromHook}}
@@ -92,12 +95,13 @@ func samples(t *testing.T) map[string]any {
 
 	home := Home{Schema: Schema, At: at,
 		Machine: Machine{Running: 4, Cap: ptr(12), Config: "read", ConfigFile: "~/.config/skein/machine.toml", Pressure: "normal", RAMBytes: 64 << 30, Cores: 10, UsedBytes: ptr(int64(21 << 30)),
-			SwapBytes: ptr(int64(0)), CPUPct: ptr(12.5), Rest: &Usage{MemP95: ptr(int64(12 << 30)), Samples: 360, Source: FromMachine}, Source: FromMachine},
+			SwapBytes: new(int64(0)), CPUPct: new(12.5), Rest: &Usage{MemP95: new(int64(12 << 30)), Samples: 360, Source: FromMachine},
+			UnreadSlots: []UnreadSlot{{Queue: "heavy-test", Slot: 1, Why: "its holder's note could not be read"}}, Source: FromMachine},
 		SwitchPct: ptr(90.0),
 		Accounts: []Account{{Name: "claude:work", SessionPct: new(71.0), WeekPct: new(48.0), SessionReset: new(at.Add(2 * time.Hour)), ReadAt: new(at.Add(-time.Minute)), Active: true, Source: FromAccounts,
 			Scoped: []ScopedWindow{{Name: "plan-a", Pct: new(97.0), Reset: new(at.Add(48 * time.Hour))}, {Name: "plan-b"}}},
 			{Name: "claude:personal", Source: FromAccounts, Scoped: []ScopedWindow{}, ScopedUnread: new("the scoped windows are not a list of windows")}},
-		Projects: []ProjectSummary{{Name: "acme", Path: "/p/acme/", Status: "ok", Phase: snap.Phase, Running: 3, Total: 3, NeedsYou: 2, Failed: 1,
+		Projects: []ProjectSummary{{Name: "acme", Path: "/p/acme/", Status: "ok", Phase: snap.Phase, Running: 3, Total: 3, NeedsYou: 3, Failed: 1,
 			Heartbeat: ptr(2.1), TokensToday: ptr(int64(1_840_000)), LastActivity: ptr(at.Add(-20 * time.Second)), Accounts: []string{"claude:work"}, Resources: snap.Usage},
 			{Name: "tidy", Path: "/p/tidy/", Status: "missing", Accounts: []string{}}},
 		NeedsYou: snap.NeedsYou,
@@ -225,6 +229,7 @@ func TestAnUnreadNumberIsNullNeverZero(t *testing.T) {
 		"Usable": true, "Cap": true, "Count": true, "Agents": true, "RAM": true, "Reserve": true, "Headroom": true,
 		"Input": true, "Output": true, "CacheRead": true, "CacheWrite": true,
 		"Shells": true, "Monitors": true, "Workflows": true, "Subagents": true,
+		"Slot": true, // a held slot's number, its file's name: never unread
 	}
 	seen := 0
 	for _, v := range samples(t) {
@@ -369,4 +374,27 @@ func TestEveryShapeCarriesTheSchema(t *testing.T) {
 	if err := WriteChange(&b, "", Change{Project: "acme", What: "snapshot"}); err != nil || !strings.Contains(b.String(), `"schema":1`) {
 		t.Errorf("an event without its schema: %q %v", b.String(), err)
 	}
+}
+
+// The roster's agents carry the model, effort and context their own
+// agents/<name>.toml sets.
+//
+// What it costs when this fails: the view's roster shows no model, effort
+// or context for an agent that sets them.
+func TestTheRosterCarriesEachAgentsOwnFile(t *testing.T) {
+	t.Parallel()
+	f, err := formation.Load(paths.Dirs{}, filepath.Join("..", "..", "..", "formation", "testdata", "acme.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range Roster(f).Agents {
+		if a.Name != "hub" {
+			continue
+		}
+		if a.Model != "opus" || a.Effort != "high" || a.Context == nil || a.Context.Limit != 400_000 {
+			t.Errorf("hub is %q, %q, %+v, not agents/hub.toml's", a.Model, a.Effort, a.Context)
+		}
+		return
+	}
+	t.Fatal("the roster has no hub")
 }

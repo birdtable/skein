@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -19,6 +18,9 @@ import (
 type Deps struct {
 	Launcher spec.Launcher
 	Runtime  spec.Runtime
+	// NoTrust is skein.toml's trust_folders = false: a start writes no
+	// folder's trust in its home and leaves the trust dialog to a person.
+	NoTrust bool
 	// Provide makes a worktree action's folder: the launcher's own
 	// workspace, or a git worktree.
 	Provide func(ctx context.Context, w workspace.Workspace) error
@@ -38,7 +40,7 @@ type Deps struct {
 	// Launched keeps the session id minted for a, so a later resume finds
 	// the conversation before the binding is written.
 	Launched func(a Agent, session string) error
-	Log      func(l ledger.Line) error
+	Log      func(l spec.LedgerLine) error
 	NewID    func() (string, error)
 	Now      func() time.Time
 	// By is who asked: SKEIN_AGENT of the caller, or operator.
@@ -76,6 +78,10 @@ type Deps struct {
 	// it, and carry does it: the machine that hosts the agent says whether
 	// it is already so. nil calls carry.
 	Host func(ctx context.Context, a spec.HostAction, carry func(context.Context) (string, error)) (string, error)
+	// Hooks, when set, tells a launched start's lead of each hook of its
+	// repo that cannot run for want of a program, once (#1792). nil tells
+	// nobody.
+	Hooks func(ctx context.Context, s spec.HookStart) error
 }
 
 // carried is carry for act, through d.Host where one is set, as do (one of
@@ -136,12 +142,12 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 				// held, as the holder guard holds it: logged once while it
 				// holds, and the next round reads again
 				r.Err = err.Error()
-				d.held(p.Project, Action{Do: Queued, Agent: a.Name, Guard: guard.NameHolder, Reason: err.Error()})
+				d.held(p.Project, Action{Do: Queued, Agent: a.Name, Guard: spec.GuardHolder, Reason: err.Error()})
 				out = append(out, r)
 				continue
 			case err != nil:
 				r.Err = err.Error()
-				d.log(p.Project, a.Name, ledger.FailedAction, fmt.Sprintf("%s: %v", act.Do, err))
+				d.log(p.Project, a.Name, spec.LedgerFailed, fmt.Sprintf("%s: %v", act.Do, err))
 			}
 			if err == nil {
 				d.afterStart(p.Project, a, act)
@@ -171,10 +177,10 @@ func (d Deps) provide(ctx context.Context, project string, act Action) error {
 		err = d.Provide(ctx, *w)
 	}
 	if err != nil {
-		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return err
 	}
-	d.log(project, act.Agent, ledger.Worktree, act.Reason)
+	d.log(project, act.Agent, spec.LedgerWorktree, act.Reason)
 	return nil
 }
 
@@ -226,10 +232,10 @@ func (d Deps) clone(ctx context.Context, project string, act Action) error {
 		err = d.Clone(ctx, *act.Clone)
 	}
 	if err != nil {
-		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return err
 	}
-	d.log(project, act.Agent, ledger.Cloned, act.Reason)
+	d.log(project, act.Agent, spec.LedgerCloned, act.Reason)
 	return nil
 }
 
@@ -241,10 +247,10 @@ func (d Deps) arm(ctx context.Context, project string, act Action) {
 		err = d.Arm(ctx, *act.Arm)
 	}
 	if err != nil {
-		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return
 	}
-	d.log(project, act.Agent, ledger.Armed, act.Reason)
+	d.log(project, act.Agent, spec.LedgerArmed, act.Reason)
 }
 
 // include is an include action: the files copied and logged by name, or
@@ -261,11 +267,11 @@ func (d Deps) include(ctx context.Context, project string, act Action) error {
 		copied, err = d.Include(ctx, *act.Include)
 	}
 	if err != nil {
-		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return err
 	}
 	if len(copied) > 0 {
-		d.log(project, act.Agent, ledger.Included, strings.Join(copied, ", ")+" into "+act.Include.Dir)
+		d.log(project, act.Agent, spec.LedgerIncluded, strings.Join(copied, ", ")+" into "+act.Include.Dir)
 	}
 	return nil
 }
@@ -280,7 +286,7 @@ func (d Deps) down(ctx context.Context, project string, do func(context.Context,
 	r := Result{Agent: a.Name, Did: did}
 	if err != nil {
 		r.Err = err.Error()
-		d.log(project, a.Name, ledger.FailedAction, act.Do+": "+err.Error())
+		d.log(project, a.Name, spec.LedgerFailed, act.Do+": "+err.Error())
 	}
 	return r
 }
@@ -298,13 +304,15 @@ func (d Deps) admitted(project string, a Agent, did, waited, why string) {
 	}
 	text := fmt.Sprintf("%s has %s: it waited in the queue (%s). Work you sent it is in its hands now.", a.Name, did, waited)
 	if err := d.Tell(a.Parent, a.Name, text); err != nil {
-		d.log(project, a.Name, ledger.FailedAction, fmt.Sprintf("telling %s it %s: %v", a.Parent, did, err))
+		d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s it %s: %v", a.Parent, did, err))
 	}
 }
 
 // InboxTell is Deps.Tell through the build's inbox (spec.Inbox): the note
 // goes to the parent's inbox from the agent, at now, so the surface posts
-// none itself, in d's state folder.
+// none itself, in d's state folder. Its id carries the text's hash, so two
+// notes of one start in the same millisecond (its queue and its dialog) are
+// two notes, as an inbox keeps the first of an id alone.
 func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, agent, text string) error {
 	return func(parent, agent, text string) error {
 		in, err := spec.WiredInbox()
@@ -315,7 +323,10 @@ func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, 
 			return errNoState
 		}
 		at := now().UTC()
-		return in.Post(d.State, project, parent, spec.InboxNote{ID: "started-" + agent + "-" + at.Format("20060102T150405.000"), At: at, From: agent, Text: text})
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(text)) // a hash's Write never fails
+		id := fmt.Sprintf("started-%s-%s-%08x", agent, at.Format("20060102T150405.000"), h.Sum32())
+		return in.Post(d.State, project, parent, spec.InboxNote{ID: id, At: at, From: agent, Text: text})
 	}
 }
 
@@ -328,39 +339,45 @@ const refusedMark = "refused: "
 
 // held logs a queued, waiting or refused agent when its reason is new.
 func (d Deps) held(project string, act Action) {
-	action, last := ledger.Queued, act.Reason
+	action, last := spec.LedgerQueued, act.Reason
 	// A refusal is kept with the queue's reasons, marked, so a watch logs
 	// it once and a later start is no admission from a queue.
 	switch act.Do {
 	case Refused:
-		action, last = ledger.Refused, refusedMark+act.Reason
+		action, last = spec.LedgerRefused, refusedMark+act.Reason
 	case Blocked:
-		action, last = ledger.Blocked, refusedMark+act.Reason
+		action, last = spec.LedgerBlocked, refusedMark+act.Reason
 	}
 	if d.LastQueued[act.Agent] == last {
 		return
 	}
-	if _, waiting := d.LastQueued[act.Agent]; !waiting && action == ledger.Queued && d.Queue != nil {
+	if _, waiting := d.LastQueued[act.Agent]; !waiting && action == spec.LedgerQueued && d.Queue != nil {
 		d.Queue(act.Agent, act.Reason, false)
 	}
-	d.write(ledger.Line{Project: project, Agent: act.Agent, Action: action, Reason: act.Reason, Fresh: act.Fresh && action == ledger.Queued, Account: queuedAccount(act, action)})
+	d.write(spec.LedgerLine{Project: project, Agent: act.Agent, Action: action, Reason: act.Reason, Fresh: act.Fresh && action == spec.LedgerQueued, Account: queuedAccount(act, action)})
 	if d.LastQueued != nil {
 		d.LastQueued[act.Agent] = last
 	}
 }
 
-// LedgerLog is a Deps.Log that appends each line to the ledger under
-// skein's folders d, read once where the command started.
-func LedgerLog(d paths.Dirs) func(ledger.Line) error {
-	return func(l ledger.Line) error { return ledger.Append(d, l) }
+// LedgerLog is a Deps.Log that appends each line to the ledger the build
+// wired under skein's folders d, read once where the command started.
+func LedgerLog(d paths.Dirs) func(spec.LedgerLine) error {
+	return func(l spec.LedgerLine) error {
+		b, err := spec.WiredLedgerBook(d.State)
+		if err != nil {
+			return err
+		}
+		return b.WriteLine(l)
+	}
 }
 
 func (d Deps) log(project, agent, action, reason string) {
-	d.write(ledger.Line{Project: project, Agent: agent, Action: action, Reason: reason})
+	d.write(spec.LedgerLine{Project: project, Agent: agent, Action: action, Reason: reason})
 }
 
 // write logs l, at now and by d.By.
-func (d Deps) write(l ledger.Line) {
+func (d Deps) write(l spec.LedgerLine) {
 	if d.Log == nil {
 		return
 	}
@@ -404,12 +421,12 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 		}
 	}
 	var c spec.Command
-	did := ledger.Started
+	did := spec.LedgerStarted
 	if resume {
 		if o.Session == "" {
 			return "", errors.New("no conversation to resume: no binding and no minted id")
 		}
-		did = ledger.Resumed
+		did = spec.LedgerResumed
 		c, err = d.Runtime.Resume(spec.SessionRef{ID: o.Session, Transcript: transcriptFor(a, o, act.Acct.Home)}, sp)
 	} else {
 		if sp.SessionID, err = d.NewID(); err != nil {
@@ -447,21 +464,23 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	}
 	if d.Launched != nil {
 		if err := d.Launched(a, session); err != nil {
-			d.log(project, a.Name, ledger.FailedAction, "keeping its session id: "+err.Error())
+			// The session runs and is not minted again: the line names it,
+			// so a person can resume it by hand.
+			d.log(project, a.Name, spec.LedgerFailed, "keeping its session id "+session+": "+err.Error())
 		}
 	}
 	if err := d.tellHooks(ctx, project, a, sp.Dir); err != nil {
-		d.log(project, a.Name, ledger.FailedAction, "telling its lead of its repo's hooks: "+err.Error())
+		d.log(project, a.Name, spec.LedgerFailed, "telling its lead of its repo's hooks: "+err.Error())
 	}
 	// The line names the session and, for a run, the ticket its task
 	// names: the index's work row for it (#276).
 	ticket := ""
 	if a.Instance {
-		ticket = ledger.TicketOf(a.Why)
+		ticket = spec.TicketOf(a.Why)
 	}
 	reason := act.Reason
 	reason += before
-	d.write(ledger.Line{Project: project, Agent: a.Name, Action: did, Reason: reason, Config: e.Hash, Session: session, Ticket: ticket, PastLimit: act.PastLimit})
+	d.write(spec.LedgerLine{Project: project, Agent: a.Name, Action: did, Reason: reason, Config: e.Hash, Session: session, Ticket: ticket, PastLimit: act.PastLimit})
 	return did, nil
 }
 
@@ -498,11 +517,11 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 }
 
 // trust gives dir's repository its trust in act's home before a start there,
-// where the runtime can (#337). It says which root it trusted, "" when it did
+// where the runtime can (#337) and trust_folders is not off. It says which root it trusted, "" when it did
 // nothing, and a start it could not make safe is refused.
 func (d Deps) trust(ctx context.Context, act Action, dir string) (string, error) {
 	t, ok := d.Runtime.(spec.Truster)
-	if !ok || act.Home == "" {
+	if !ok || act.Home == "" || d.NoTrust {
 		return "", nil
 	}
 	root, err := t.Trust(ctx, act.Home, dir)
@@ -514,11 +533,11 @@ func (d Deps) trust(ctx context.Context, act Action, dir string) (string, error)
 
 // trustAdded gives each directory skein hands the runtime as an added one
 // (the roster's add_dirs and the agent's scratch, never one an agent names)
-// its trust in act's home before a start there, where the runtime can, so a
-// fresh start asks nothing about them (#3476). It says which keys it trusted.
+// its trust in act's home before a start there, where the runtime can and
+// trust_folders is not off, so a fresh start asks nothing about them (#3476). It says which keys it trusted.
 func (d Deps) trustAdded(ctx context.Context, act Action, dirs []string) ([]string, error) {
 	t, ok := d.Runtime.(spec.AddedTruster)
-	if !ok || act.Home == "" {
+	if !ok || act.Home == "" || d.NoTrust {
 		return nil, nil
 	}
 	var out []string
@@ -556,14 +575,40 @@ func (d Deps) accept(ctx context.Context, act Action, mode string) (recorded, no
 	return recorded, "", nil
 }
 
-// afterStart lets a hold go once a start has gone through. A dispatch's lead
-// is told nothing: the start's own line in the run log says the agent was
-// woken for its held note, and a note that asks for nothing is not sent
-// (#3602; it was #128's quiet note).
-func (d Deps) afterStart(project string, a Agent, _ Action) {
+// afterStart lets a hold go once a start has gone through, and tells the
+// agent's lead of a runtime dialog the start launched into (act.Dialog). A
+// dispatch's lead is told nothing: the start's own line in the run log says
+// the agent was woken for its held note, and a note that asks for nothing is
+// not sent (#3602; it was #128's quiet note).
+func (d Deps) afterStart(project string, a Agent, act Action) {
 	if (a.Asleep || a.Parked) && d.Woke != nil {
 		if err := d.Woke(a); err != nil {
-			d.log(project, a.Name, ledger.FailedAction, "letting its hold go: "+err.Error())
+			d.log(project, a.Name, spec.LedgerFailed, "letting its hold go: "+err.Error())
+		}
+	}
+	d.dialogTold(project, a, act)
+}
+
+// dialogTold tells a's lead, through its inbox and never a person, that
+// act's start launched into a runtime dialog: the agent, its kind and the
+// dialog, as the session opens, and what account_dialog does instead. An
+// agent with no lead, or a note that can't be posted, is said on the ledger
+// and changes nothing else (R9).
+func (d Deps) dialogTold(project string, a Agent, act Action) {
+	if act.Dialog == "" {
+		return
+	}
+	kind := a.Kind
+	if kind == "" {
+		kind = "unread"
+	}
+	text := fmt.Sprintf("%s (kind %s) was resumed into %s, and sits at it before its brief until it is answered (account_dialog = report). account_dialog = resume passes it with the runtime's own switch, and fresh starts it fresh with its brief.", a.Name, kind, act.Dialog)
+	switch {
+	case d.Tell == nil || a.Parent == "":
+		d.log(project, a.Name, spec.LedgerFailed, "its dialog is told to no one, as it has no lead: "+text)
+	default:
+		if err := d.Tell(a.Parent, a.Name, text); err != nil {
+			d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s of its dialog: %v", a.Parent, err))
 		}
 	}
 }
@@ -571,7 +616,7 @@ func (d Deps) afterStart(project string, a Agent, _ Action) {
 // queuedAccount is the account a command asked of a queue or wait line's
 // start, which the line keeps for the start that runs it.
 func queuedAccount(act Action, action string) string {
-	if action == ledger.Queued {
+	if action == spec.LedgerQueued {
 		return act.AccountPin
 	}
 	return ""

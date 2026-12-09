@@ -4,22 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"os"
-	"os/signal"
-	"path/filepath"
 	"slices"
-	"syscall"
 	"time"
 
-	"github.com/birdtable/go-files/write"
-
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
@@ -43,21 +35,22 @@ func hex4() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Run starts a throwaway instance of a kind, queued up to --wait.
-func Run(o RunOptions) int {
+// Run starts a throwaway instance of a kind, queued up to --wait, until
+// ctx ends: the command tree's, which a signal ends, or the worker's.
+func Run(ctx context.Context, o RunOptions) int {
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	return run(o)
+	return run(ctx, o)
 }
 
-func run(o RunOptions) int {
+func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the context is the caller's now; the body is as complex as it was, and a split would grow the surface past its budget
 	if o.Branch != "" {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
 	}
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil {
-		fl, code = woken(fl) // the plan reads the ledger, which the Engine keeps
+		fl, code = woken(ctx, fl) // the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code
@@ -71,7 +64,7 @@ func run(o RunOptions) int {
 	}
 	name := runName(o.Kind)
 	parent := caller()
-	in := instance{Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
+	in := spec.Instance{Project: fl.Roster.Project, Name: name, Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
 	if a, ok := fl.Roster.Agent(parent); ok {
 		in.Team = a.Team
 	} else {
@@ -82,8 +75,6 @@ func run(o RunOptions) int {
 		why = "no task given; its start prompt"
 	}
 	inst := plan.Agent{Name: name, Kind: o.Kind, Team: in.Team, Parent: in.Parent, Index: len(fl.Roster.Agents), Effective: e, Instance: true, Run: true, Why: why, PastLimit: o.PastLimit}.OnAccount(o.Account)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	try := func(ctx context.Context) (bool, string, error) {
 		fl.read(ctx)
 		only(fl, name)
@@ -113,7 +104,7 @@ func run(o RunOptions) int {
 		if err := registerFor(fl.Dirs, fl.Roster); err != nil {
 			return false, "", err
 		}
-		if err := writeInstance(fl.Dirs, fl.Roster.Project, name, in); err != nil {
+		if err := writeInstance(fl.Dirs, in); err != nil { //nolint:contextcheck // the Engine's call is bounded by launchWait, as every launches call here
 			return false, "", err
 		}
 		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(map[string]string{name: o.Task})) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
@@ -134,6 +125,9 @@ func run(o RunOptions) int {
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
 	start := time.Now()
+	if o.Wait > 0 {
+		fl.by = fleetNow().Add(o.Wait) // each try's hand-off ends with the wait, not ready where the Engine said nothing
+	}
 	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
 		[]plan.Trigger{plan.RunsChanged(statusPoll, plan.LedgerOf(fl.Dirs, fl.Roster.Project))}, try)
 	switch {
@@ -157,21 +151,9 @@ func parentOr(p string) string {
 	return p
 }
 
-func writeInstance(d paths.Dirs, project, name string, in instance) error {
-	p, err := instancePath(d, project, name)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	b, _ := json.Marshal(in)
-	return write.File(p, append(b, '\n'), write.Mode(0o600))
-}
-
-// outsideHolds are the agents p refuses a start for over a process skein did
-// not start, as findings: their notes cannot be delivered, and the lead and
-// the operator are told so once.
+// outsideHolds are the agents p holds and tells of once, as findings: a start
+// refused over a process skein did not start (lead and operator), and one the
+// restart bound holds (its lead).
 func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
 	parent := map[string]string{}
 	for _, a := range agents {
@@ -179,8 +161,8 @@ func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
 	}
 	var out []watch.Finding
 	for _, a := range p.Actions {
-		if a.Do == plan.Queued && a.Guard == guard.NameHolder {
-			out = append(out, watch.OutsideFinding(a.Agent, parent[a.Agent], a.Reason))
+		if a.Told() {
+			out = append(out, watch.HoldFinding(a.Agent, parent[a.Agent], a.Reason, a.Since))
 		}
 	}
 	return out

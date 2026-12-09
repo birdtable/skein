@@ -56,14 +56,14 @@ func TestTheClientAsksTheEnginesDoor(t *testing.T) {
 	if err := os.WriteFile(roster, []byte("project = \"acme\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.Own(ctx, "acme", roster)
+	got, err := c.Own(ctx, spec.Fleet{Name: "acme", File: roster})
 	if err != nil {
 		t.Fatalf("Own: %v", err)
 	}
-	if got.Contract != spec.ContractVersion || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" || got.Fleets[0].File != roster {
+	if got.Contract != spec.DoorVersion || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" || got.Fleets[0].File != roster {
 		t.Fatalf("Own answered %+v, want acme at %s", got, roster)
 	}
-	if _, err := c.Own(ctx, "acme", "skein.toml"); err == nil || !strings.Contains(err.Error(), "refused") || !strings.Contains(err.Error(), "absolute") {
+	if _, err := c.Own(ctx, spec.Fleet{Name: "acme", File: "skein.toml"}); err == nil || !strings.Contains(err.Error(), "refused") || !strings.Contains(err.Error(), "absolute") {
 		t.Errorf("Own of a relative roster: %v, want the engine's refusal in its words", err)
 	}
 	if got, err = c.LetGo(ctx, "acme"); err != nil || len(got.Fleets) != 0 {
@@ -92,8 +92,11 @@ func TestNoEngineIsDown(t *testing.T) {
 			}
 		}
 		for name, call := range map[string]func(context.Context) error{
-			"Up":    c.Up,
-			"Own":   func(ctx context.Context) error { _, err := c.Own(ctx, "acme", "/acme/skein.toml"); return err },
+			"Up": c.Up,
+			"Own": func(ctx context.Context) error {
+				_, err := c.Own(ctx, spec.Fleet{Name: "acme", File: "/acme/skein.toml"})
+				return err
+			},
 			"LetGo": func(ctx context.Context) error { _, err := c.LetGo(ctx, "acme"); return err },
 		} {
 			if err := call(t.Context()); !errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), tc.names) {
@@ -127,12 +130,12 @@ func TestARecordAnotherAccountMayWriteIsNotFollowed(t *testing.T) {
 // saw it first.
 func TestAnotherContractIsRefused(t *testing.T) {
 	t.Parallel()
-	if err := contract(spec.ContractVersion); err != nil {
+	if err := contract(spec.DoorVersion); err != nil {
 		t.Errorf("this contract: %v", err)
 	}
-	err := contract(spec.ContractVersion + 1)
-	want := reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(spec.ContractVersion+1))
-	if err == nil || err.Error() != want {
+	err := contract(spec.DoorVersion + 1)
+	want := reasons.DoorMismatch(strconv.Itoa(spec.DoorVersion+1), strconv.Itoa(spec.DoorVersion))
+	if !errors.Is(err, spec.ErrDoorMismatch) || err.Error() != want {
 		t.Errorf("another contract: %v, want %q", err, want)
 	}
 }

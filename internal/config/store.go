@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/write"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -33,11 +34,11 @@ var hashOK = regexp.MustCompile(`^[0-9a-f]{12}$`)
 // Dir is where project's agent's configs are kept:
 // <state>/<project>/agents/<agent>/config, in d's state folder.
 func Dir(d paths.Dirs, project, agent string) (string, error) {
-	p, err := d.Binding(project, agent)
+	p, err := d.Agent(project, agent)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(p), "config"), nil
+	return filepath.Join(p, "config"), nil
 }
 
 // Record keeps e as config/<hash>.json and marks it the one the agent was
@@ -176,22 +177,11 @@ func Diff(old, now Effective) []Change {
 	return out
 }
 
-// Unacted are the keys that are resolved, hashed and shown, and that nothing
-// acts on, each with its register id: a change to one takes nothing.
-// None now: resume_max is read by the start's resume-or-fresh rule.
-var Unacted = map[string]string{keyWakeWindow: "G-534"}
-
-// NothingYet is what a change to an Unacted key takes.
-func NothingYet(field string) string { return "nothing: not acted on (" + Unacted[field] + ")" }
-
 func applies(field string) string {
-	if _, ok := Unacted[field]; ok {
-		return NothingYet(field)
-	}
 	switch field {
-	case keyIdle, keyParkAfter, keyIdleNotice:
+	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow, keyAskMode:
 		return NextRound
-	case keyResumeMax, keyAccountResume:
+	case keyResumeMax, keyAccountResume, keyAccountDialog:
 		return NextStart
 	case keySummary, "instructions":
 		return NextCompaction
@@ -228,9 +218,12 @@ func Fields(e Effective) []Field {
 			mcp = "(none)"
 		}
 	}
-	enabled := list(e.PluginsEnabled)
+	enabled, skills := list(e.PluginsEnabled), list(e.SkillsEnabled)
 	if e.PluginsEnabled != nil && len(e.PluginsEnabled) == 0 {
 		enabled = "(none)"
+	}
+	if e.SkillsEnabled != nil && len(e.SkillsEnabled) == 0 {
+		skills = "(none)"
 	}
 	ins := make([]string, len(e.Instructions))
 	for i, in := range e.Instructions {
@@ -258,23 +251,28 @@ func Fields(e Effective) []Field {
 		{"add_dirs", list(e.AddDirs)},
 		{"plugins", list(e.Plugins)},
 		{keyPluginsEnabled, enabled},
+		{keySkillsEnabled, skills},
 		{keyClaudeAISkills, triText(e.ClaudeAISkills)},
 		{"account", e.Account},
 		{keyAccountResume, boolText(e.AccountResume)},
+		{keyAccountDialog, e.AccountDialog},
 		{"priority", num(e.Priority)},
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},
 		{keyIdleNotice, e.IdleNoticeAfter},
-		{keyWakeWindow, e.WakeWindow},
+		{keyContextWarn, num(e.WarnShare())},
+		{keyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},
 		{keyChrome, triText(e.Chrome)},
 		{keyLauncher, e.Launcher},
 		{keyStart, e.Start},
 		{keyInbound, e.Inbound},
+		{keyAskMode, e.AskMode},
 		{keyMessageMax, num(e.MessageMax)},
+		{keyMessageWindow, e.MessageWindow},
+		{keyMessageCeiling, num(e.MessageCeiling)},
 		{keyMax, num(e.Limits.KindMax)},
-		{keyTTL, e.Limits.TTL},
 		{keyWorktree, boolText(e.Limits.Worktree)},
 		{"cap", num(e.Limits.Cap)},
 		{"instructions", list(ins)},
@@ -316,8 +314,8 @@ func Unset(e Effective) []string {
 		if ok && e.Agent != "" && slices.Equal(def.levels, kOnly) && f.Name != keySummary {
 			continue // a throwaway's own: no roster agent has one
 		}
-		if f.Name == keyLauncher || f.Name == keyStart || f.Name == keyMCPStrict {
-			continue // unset is the project's launcher, auto, or strict: never Claude's
+		if f.Name == keyLauncher || f.Name == keyStart || f.Name == keyMCPStrict || f.Name == keyAskMode {
+			continue // unset is the project's launcher, auto, strict, or the state's ask mode: never Claude's
 		}
 		if f.Value == "" && ok {
 			out = append(out, f.Name)

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // eventRows are a payload for each event the hook registers (Events), each
@@ -61,12 +61,12 @@ var eventRows = map[string]func(t *testing.T) string{
 // eventAnswer is what the hook did with one event: what it recorded, what
 // it printed on each stream, and its exit code.
 type eventAnswer struct {
-	Event   string        `json:"event"`
-	Payload string        `json:"payload"`
-	Exit    int           `json:"exit"`
-	Stdout  string        `json:"stdout"`
-	Stderr  string        `json:"stderr"`
-	Records []spool.Event `json:"records"`
+	Event   string            `json:"event"`
+	Payload string            `json:"payload"`
+	Exit    int               `json:"exit"`
+	Stdout  string            `json:"stdout"`
+	Stderr  string            `json:"stderr"`
+	Records []spec.SpoolEvent `json:"records"`
 }
 
 // Each of the events the hook registers, fed a

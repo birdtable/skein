@@ -94,4 +94,8 @@ func TestInboxTellPostsToTheParent(t *testing.T) {
 	if len(in.notes) != 1 || in.to[0] != "hub" || in.notes[0].From != "b1" || in.notes[0].Text != "b1 has started" || !in.notes[0].At.Equal(at) || in.notes[0].ID == "" {
 		t.Errorf("posted %v %+v", in.to, in.notes)
 	}
+	// a second note of the same start in the same millisecond is a note of its own
+	if err := tell("hub", "b1", "b1 was resumed into a dialog"); err != nil || len(in.notes) != 2 || in.notes[1].ID == in.notes[0].ID {
+		t.Errorf("two notes of one start share an id, so an inbox keeps one: %+v %v", in.notes, err)
+	}
 }

@@ -1,0 +1,10 @@
+spec.EngineLastHookRows
+contract int
+hooks []spec.LastHook
+hooks[].session string
+hooks[].agent string
+hooks[].kind string
+hooks[].why string omitempty
+hooks[].at time.Time
+hooks[].after bool omitempty
+hooks[].tool time.Time omitzero

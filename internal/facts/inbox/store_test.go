@@ -3,9 +3,11 @@ package inbox
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +23,8 @@ type fakeRows struct {
 	mu    sync.Mutex
 	seq   int64
 	notes []spec.HeldNote
+	// let is each note let go: when, and why where it was dropped.
+	let map[string]string
 }
 
 func (f *fakeRows) HoldNote(_ context.Context, n spec.HeldNote) error {
@@ -61,10 +65,16 @@ func (f *fakeRows) HandNotes(_ context.Context, _, _, agent string, ids []string
 	return nil
 }
 
-func (f *fakeRows) DropNotes(_ context.Context, _, _, agent string, ids []string) error {
+func (f *fakeRows) DropNotes(_ context.Context, _, _, agent string, l spec.LetGo) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.notes = slices.DeleteFunc(f.notes, func(n spec.HeldNote) bool { return n.Agent == agent && slices.Contains(ids, n.ID) })
+	if f.let == nil {
+		f.let = map[string]string{}
+	}
+	for _, id := range l.IDs {
+		f.let[id] = l.At.Format(time.Kitchen) + " " + l.Why
+	}
+	f.notes = slices.DeleteFunc(f.notes, func(n spec.HeldNote) bool { return n.Agent == agent && slices.Contains(l.IDs, n.ID) })
 	return nil
 }
 
@@ -78,15 +88,15 @@ func rowsOver(in spec.InboxRows) Rows {
 // earlier mark, a read past a mark leaving out what it covers, a drop
 // withdrawing one note, and each note held, nudge and kick moving the file
 // the agent's hook watches, and a move to another name taking every note
-// held, in order. File is the inbox file, Rows the fleet's table through
-// the Engine, Memory the fake.
+// held, in order. Rows is the fleet's table through the Engine, Memory
+// the fake.
 //
 // What it costs when this fails: moving the inbox onto the Engine's table
 // changes what a session is told: a note twice, a note lost, or one
 // delivered behind a later one.
 func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
 	t.Parallel()
-	for name, s := range map[string]Store{"file": File{}, "rows": rowsOver(&fakeRows{}), "memory": NewMemory()} {
+	for name, s := range map[string]Store{"rows": rowsOver(&fakeRows{}), "memory": NewMemory()} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
@@ -196,10 +206,11 @@ func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
 		t.Errorf("a note the Engine did not keep wrote the wake: %s", Stamp(w))
 	}
 
-	old, err := filePath(d, "acme", "builder-2")
+	wake, err := down.Watched(d, "acme", "builder-2")
 	if err != nil {
 		t.Fatal(err)
 	}
+	old := filepath.Join(filepath.Dir(wake), "inbox.jsonl")
 	if err := os.MkdirAll(filepath.Dir(old), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -217,5 +228,68 @@ func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
 	}
 	if b, err := os.ReadFile(old); err != nil || string(b) != string(line) {
 		t.Errorf("the old inbox file was written: %q, %v", b, err)
+	}
+}
+
+// A program that wired no Store has every note refused, naming the seam,
+// and nothing written; only the watched file is still known, as it is the
+// same for every Store.
+//
+// What it costs when this fails: a note is answered as held, in a store
+// no session reads, and is lost.
+func TestNoStoreWiredRefusesANote(t *testing.T) {
+	t.Parallel()
+	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	var s Store = unwired{}
+	if err := postTo(s, d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, errUnwired) || !strings.Contains(err.Error(), "inbox.Use") {
+		t.Errorf("a note with no Store wired: %v, want it refused naming inbox.Use", err)
+	}
+	if _, _, err := s.Held(d, "acme", "builder-2", 0); !errors.Is(err, errUnwired) {
+		t.Errorf("a read with no Store wired: %v", err)
+	}
+	if err := s.Nudge(d, "acme", "builder-2"); !errors.Is(err, errUnwired) {
+		t.Errorf("a nudge with no Store wired: %v", err)
+	}
+	w, err := s.Watched(d, "acme", "builder-2")
+	if err != nil || filepath.Base(w) != "wake" {
+		t.Fatalf("the watched file with no Store wired: %q, %v", w, err)
+	}
+	if entries, _ := os.ReadDir(d.State); len(entries) != 0 {
+		t.Errorf("an unwired inbox wrote under the state folder: %v", entries)
+	}
+}
+
+// The tables' store tells the table when each note left the inbox and,
+// for a drop, why: a take at the store's clock, a drop at its own time or,
+// with none, the clock's, with the reason its caller gave.
+//
+// What it costs when this fails: the inbox keeps a taken or dropped note's
+// row with no mark of when it went, or a drop's reason only in the ledger.
+func TestTheTablesStoreMarksWhatLeftTheInbox(t *testing.T) {
+	t.Parallel()
+	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	f := &fakeRows{}
+	s := rowsOver(f)
+	for _, id := range []string{"send-1", "send-2", "send-3"} {
+		if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Drop(d, "acme", "builder-2", "send-1", "withdrawn by hub", at.Add(30*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Drop(d, "acme", "builder-2", "send-3", "its ticket moved on", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	_, mark, err := s.Held(d, "acme", "builder-2", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.TakeTo(d, "acme", "builder-2", mark); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"send-1": "9:30AM withdrawn by hub", "send-2": "10:00AM ", "send-3": "10:00AM its ticket moved on"}
+	if !maps.Equal(f.let, want) {
+		t.Errorf("the notes let go: %v, want %v", f.let, want)
 	}
 }

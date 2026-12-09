@@ -1,8 +1,8 @@
 package spec
 
-// The spool's line kinds, so the Orchestrator's watch and report read and
-// record the spool through spec and import no facts/spool (D1): its write
-// is events_wired.go's SpoolAppend, which gives an event its id. facts/spool
+// The events' kinds, so the Orchestrator's watch and report read and record
+// events through spec and import no facts/event (D1): its write is
+// events_wired.go's SpoolAppend, which gives an event its id. facts/event
 // keeps its own names for each, which stay its callers' words.
 
 // The kinds the spool's lines carry, among them a message received (the
@@ -38,4 +38,17 @@ const (
 	// skein's shim, src SrcForge, its data the API it reached and whether
 	// it wrote (#3586).
 	SpoolForgeCall = "forge.call"
+)
+
+// A recorded question's guard.decision line: the ask guard's,
+// decision GuardRecord, the question's text under KeyQuestion and its tool
+// call under KeyUseID. The notice round tells its lead and the record from it, and
+// the morning report pairs a question let through with its tool.after by
+// the call.
+const (
+	GuardAskName = "ask"
+	GuardRecord  = "record"
+	GuardAllow   = "allow"
+	KeyQuestion  = "question"
+	KeyUseID     = "use_id"
 )

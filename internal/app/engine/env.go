@@ -3,6 +3,7 @@ package engine
 // What a fleet's worker runs with: its line and its environment.
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -82,14 +83,7 @@ func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 
 // Listed is whether f is on the list as it is: its file and its
 // environment.
-func Listed(list spec.FleetList, f spec.Fleet) (bool, error) {
-	have, err := list.Read()
+func Listed(ctx context.Context, list spec.FleetList, f spec.Fleet) (bool, error) {
+	have, err := list.Read(ctx)
 	return slices.ContainsFunc(have, f.Same), err
-}
-
-// OnList is whether the fleet named project is on list, so the Engine's
-// worker runs its rounds; false where list can't be read.
-func OnList(list spec.FleetList, project string) bool {
-	have, err := list.Read()
-	return err == nil && slices.ContainsFunc(have, func(f spec.Fleet) bool { return f.Name == project })
 }

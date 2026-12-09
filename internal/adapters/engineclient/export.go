@@ -20,7 +20,7 @@ var _ spec.EngineExports = Client{}
 // fleet into a new folder name beside it, and waits for it, up to
 // ExportTimeout: the folder and the tables its checked manifest counts.
 func (c Client) Export(ctx context.Context, fleet, name string) (spec.EngineExported, error) {
-	body, err := json.Marshal(spec.EngineExport{Contract: spec.ContractVersion, Project: fleet, Name: name})
+	body, err := json.Marshal(spec.EngineExport{Contract: spec.DoorVersion, Project: fleet, Name: name})
 	if err != nil {
 		return spec.EngineExported{}, err
 	}

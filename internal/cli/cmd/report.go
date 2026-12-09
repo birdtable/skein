@@ -12,19 +12,20 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/plan"
 	morning "github.com/birdtable/skein/internal/report"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -55,8 +56,9 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
-		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project)}
-	r := morning.Build(in)
+		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: append(diskLines(d, f.Project), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
+	in.Spans, in.SpansErr = reportSpans(context.Background(), d, spec.ReportAsk{Project: f.Project, From: since, To: now, WakeWithin: f.WakeWithin()}) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
+	r := morning.Build(in.WithNight(context.Background(), EngineSizes, d.State, statusread.RuntimeVersion))                                            //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r.Unread = append(g.unread, r.Unread...)
 	if o.JSON {
 		return printJSON(r)
@@ -83,13 +85,13 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
 }
 
 // fleet is what the report and the watch read.
 type fleet struct {
 	agents    []morning.Agent
-	events    spool.Read
+	events    event.Read
 	eventsErr string
 	logs      map[string]string
 	logsErr   []string
@@ -116,11 +118,10 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
-	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration()}
+	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()}
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
-	held, onDisk, jobsUnread := plan.SlotsHeld(st.dirs, f.Project, mc.JobSlots())
-	stopped, _ := stoppedFile(st.dirs, f.Project) //nolint:errcheck // unread holds date nothing: the lead's own idle stands
-	put := plan.PutDown(stopped)
+	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
+	put := holdsOf(st.dirs, f.Project).PutDown() //nolint:contextcheck // the holds' calls bound their own wait; unread holds date nothing, the lead's own idle stands
 	for _, a := range f.Agents {
 		s := byName[a.Name]
 		ra := morning.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: contract.State(s.State), Note: s.Note}
@@ -133,21 +134,12 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 				ra.ConfigFields = []string{"fields unread"}
 			}
 		}
-		b, berr := bound.Read(st.dirs, f.Project, a.Name)
 		session := s.Session
-		switch {
-		case berr != nil:
-			ra.TranscriptErr = "no binding: " + berr.Error()
-		case b.Transcript == "":
-			ra.TranscriptErr = "the binding names no transcript"
-		default:
-			if session == "" {
-				session = b.SessionID
-			}
-			ra.Transcript, ra.TranscriptErr = readTranscript(b.Transcript)
+		if b, berr := bound.Read(ctx, st.dirs, f.Project, a.Name); berr == nil && session == "" {
+			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started}
+		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
 			wa.Inbox = &n
 		}
@@ -170,7 +162,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.findings = append(g.findings, watch.Assess(wa, ev.Events, now, th)...)
 	}
-	g.unread = append(g.unread, jobsUnread...)
+	stalled := append(g.findings, watch.SlotStallFindings(jobs.StalledRuns(st.dirs, f.Project, mc.Jobs, now), f.Agent)...)
+	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Forge: watch.WiredForge(), After: mc.Notify.QuietDuration(), Now: now}, stalled, append(g.unread, jobsUnread...))
 	g.assessLeads(st.dirs, f, byName, watchAgents, members, now)
 	return g
 }
@@ -232,17 +225,6 @@ func fieldsOf(d paths.Dirs, project string) func(agent, from, to string) []strin
 		d := config.Drift{Started: from, Now: to, Changes: config.Diff(old, now)}
 		return d.Fields()
 	}
-}
-
-// readTranscript is the transcript the binding names, through the
-// process's one cache: a watch reads each round only what was appended
-// since the last, not the whole file again.
-func readTranscript(path string) (*spec.TranscriptFile, string) {
-	f, err := read.Transcripts.Read(path)
-	if err != nil {
-		return nil, err.Error()
-	}
-	return f, ""
 }
 
 // readLogs are the run logs from the day before since on (runlog.ReadAll).

@@ -1,0 +1,2 @@
+budget: the lead told once, through its inbox, at 80% of an item's budget
+context: a lead warned before an agent's context reaches its limit

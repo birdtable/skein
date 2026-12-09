@@ -1,22 +1,14 @@
 package contract
 
 // A budget's verdict (D12, ruling 6): what other packages take from
-// domain/budget's Verdict, the guard at a start and the lead's notice.
+// domain/budget's Verdict, the warnings status and the report print and the
+// lead's notice. A budget warns and never stops: stopping is a person's call.
 
-// A Mode is what a budget key does once the budget is spent: warn tells the
-// lead, refuse stops the start.
-type Mode string
-
-// The modes.
-const (
-	Warn   Mode = "warn"
-	Refuse Mode = "refuse"
-)
-
-// A Budget is one budget key: Limit in its unit, 0 for unset, and its Mode.
+// A Budget is one budget key: Limit in its unit, 0 for unset, and WarnAt,
+// the percent of it from which it warns, 0 for domain/budget's WarnAt.
 type Budget struct {
-	Limit int64
-	Mode  Mode
+	Limit  int64
+	WarnAt int
 }
 
 // A Spend is what was used against a Budget, in its unit. Unread is what
@@ -30,20 +22,16 @@ type Spend struct {
 // A Verdict is a budget's answer for one spend.
 type Verdict string
 
-// The verdicts. OK is under 80% or unset; Warning is from 80% (the lead is
-// told once, #346); Refused is a refuse key's budget spent; Unread is an
-// unread spend under warn, which goes ahead with a note; UnreadRefused is an
-// unread spend under refuse, which refuses the start (R4).
+// The verdicts. OK is under the warning or unset; Warning is from WarnAt
+// percent (the lead is told once, #346); Past is the budget spent, which
+// warns and stops nothing; Unread is a spend that could not be read, never
+// taken as 0.
 const (
-	OK            Verdict = "ok"
-	Warning       Verdict = "warn"
-	Refused       Verdict = "refuse"
-	Unread        Verdict = "unread"
-	UnreadRefused Verdict = "unread-refuse"
+	OK      Verdict = "ok"
+	Warning Verdict = "warn"
+	Past    Verdict = "past"
+	Unread  Verdict = "unread"
 )
-
-// Refuses is whether v stops the start.
-func (v Verdict) Refuses() bool { return v == Refused || v == UnreadRefused }
 
 // A Decision is a Verdict with the reason a person reads.
 type Decision struct {

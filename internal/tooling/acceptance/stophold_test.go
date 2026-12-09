@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,7 +11,7 @@ import (
 )
 
 // A running up --apply --watch leaves down what stop --all stood
-// down. The stop holds each agent in stopped.json, every round of the watch
+// down. The stop holds each agent in the fleet's holds, every round of the watch
 // after the closes plans each as held and starts nothing, and only a
 // person's up --apply releases them, which starts all three again. start
 // NAME --apply releases its one.
@@ -57,8 +56,8 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r := run("stop", "--all"); r.Code != 0 || !strings.Contains(r.Out(), "would hold builder, e2e, lead down until skein up --apply") {
 		t.Fatalf("dry: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "stopped.json")); err == nil {
-		t.Fatal("a dry run held agents down")
+	if r := run("plan"); strings.Contains(r.Out(), "held down by skein stop") {
+		t.Fatalf("a dry run held agents down:\n%s", r.Out())
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "--all", "--apply", "--wait", "20s")
@@ -91,15 +90,15 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	until("the rest started again", func() bool { return starts() >= 5 })
-	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "stopped.json")); err == nil {
-		t.Error("the holds outlived up --apply")
+	if r := run("plan"); strings.Contains(r.Out(), "held down by skein stop") {
+		t.Errorf("the holds outlived up --apply:\n%s", r.Out())
 	}
 	w.Stop()
 }
 
 // oneBuilder is a one-agent project whose builder is pushed and whose setup
-// is applied. Each case calls it for a home of its own, since stopped.json
-// lives in the home.
+// is applied. Each case calls it for a home of its own, since the holds
+// live in the home.
 func oneBuilder(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)

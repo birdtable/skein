@@ -64,7 +64,7 @@ func TestARestartWithNoConversationRunsANewSessionID(t *testing.T) {
 // apply is a fake launcher and the real Claude runtime, recording.
 type applied struct {
 	l      *fakelauncher.Launcher
-	lines  []ledger.Line
+	lines  []spec.LedgerLine
 	record []string
 	flags  map[string][]string
 	ids    int
@@ -86,7 +86,7 @@ func (x *applied) deps() Deps {
 			x.flags[e.Agent] = flags
 			return nil
 		},
-		Log: func(l ledger.Line) error { x.lines = append(x.lines, l); return nil },
+		Log: func(l spec.LedgerLine) error { x.lines = append(x.lines, l); return nil },
 		NewID: func() (string, error) {
 			x.ids++
 			return "0f1e2d3c-4b5a-4968-8776-65544332211" + string(rune('0'+x.ids%10)), nil
@@ -408,6 +408,55 @@ func TestApplyTrustsTheDirectoriesItAddsBeforeTheStart(t *testing.T) {
 	}
 }
 
+// bothTruster is the Claude runtime that can trust a start's folder and the
+// directories it adds.
+type bothTruster struct {
+	truster
+	added addTruster
+}
+
+func (r bothTruster) AddedTrustWrite(ctx context.Context, home, dir string) (key, write string) {
+	return r.added.AddedTrustWrite(ctx, home, dir)
+}
+
+func (r bothTruster) TrustAdded(ctx context.Context, home, dir string) (string, error) {
+	return r.added.TrustAdded(ctx, home, dir)
+}
+
+// With skein.toml's trust_folders = false (Deps.NoTrust), a start writes no
+// trust, of its folder or of a directory it adds, and goes ahead as it did
+// before skein wrote any: the dialog is a person's again.
+//
+// What it costs when this fails: a roster that turned the writes off has
+// skein write into Claude's file anyway.
+func TestApplyWritesNoTrustWhenTrustFoldersIsFalse(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	x := &applied{l: fakelauncher.New()}
+	var asked []string
+	d := x.deps()
+	d.Runtime = bothTruster{truster{Runtime: d.Runtime, asked: &asked, l: x.l}, addTruster{asked: &asked, l: x.l}}
+	d.Spec = func(a Agent) (spec.StartSpec, error) {
+		return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name, AddDirs: []string{"/box/fleet"}}, nil
+	}
+	d.NoTrust = true
+	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
+	p := Plan{Project: "acme", Actions: []Action{{Do: Start, Agent: "hub", Home: "work", Reason: "declared, not running"}}}
+	res := Apply(ctx, p, agents, nil, d)
+	if len(res) != 1 || res[0].Err != "" || len(asked) != 0 || len(x.l.Calls) == 0 {
+		t.Fatalf("results %+v, asked %v, calls %v", res, asked, x.l.Calls)
+	}
+	if x.lines[0].Reason != "declared, not running" {
+		t.Errorf("reason: %q", x.lines[0].Reason)
+	}
+	d.NoTrust = false
+	x.l, x.lines = fakelauncher.New(), nil
+	d.Launcher = x.l
+	if res := Apply(ctx, p, agents, nil, d); res[0].Err != "" || len(asked) != 2 {
+		t.Errorf("trust_folders left out trusts both: %+v, asked %v", res, asked)
+	}
+}
+
 // A dry run whose --apply starts the Engine, which keeps the ledger, plans
 // each start as waiting for it: never refused for a ledger it has not read
 // yet, never counted as a start. Without the Engine to come, the unread
@@ -427,5 +476,26 @@ func TestADryRunsStartWaitsForTheEngineThatKeepsTheLedger(t *testing.T) {
 	p := Make(ctx, w, guards(5), t0)
 	if actions(p) != "wait b1" || p.Count(Start) != 0 || p.Actions[0].Code != ending.Code(ending.Refused) || !strings.Contains(p.Actions[0].Reason, "checked once the Engine answers") {
 		t.Errorf("the Engine to come: %s %+v", actions(p), p.Actions)
+	}
+}
+
+// An agent whose last session id can't be read, with no binding to name
+// one, is refused, never started fresh, and --fresh starts it fresh as
+// asked.
+//
+// What it costs when this fails: a start with the Engine's launch row
+// unread mints a new session and drops the conversation the agent would
+// have resumed.
+func TestAStartWhoseLastSessionIsUnreadIsNotFresh(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := World{Project: "acme", Agents: []Agent{agent("b1", "builder", "", "", 1, 0)},
+		Observed: map[string]Observed{"b1": {SessionUnread: "skein-engine does not answer on its socket"}}}
+	if p := Make(ctx, w, guards(5), t0); actions(p) != "refused b1" || p.Actions[0].Reason != "its last session is unread, so it is not started fresh: skein-engine does not answer on its socket" {
+		t.Errorf("an unread session: %s %+v", actions(p), p.Actions)
+	}
+	w.Agents[0].Fresh = true
+	if p := Make(ctx, w, guards(5), t0); actions(p) != "start b1" {
+		t.Errorf("--fresh: %s %+v", actions(p), p.Actions)
 	}
 }

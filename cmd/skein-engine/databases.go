@@ -10,12 +10,15 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -31,13 +34,36 @@ func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error)
 	return store.OpenMachineWriter(ctx, b.dirs)
 }
 
+// Fleet opens name's database through its one writer, which keeps each
+// session's start as its agent's binding as it takes the start's event in,
+// by the hook's rules and the process table's reading of liveness.
 func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {
-	return store.OpenFleetWriter(ctx, b.dirs, name)
+	w, err := store.OpenFleetWriter(ctx, b.dirs, name)
+	if err != nil {
+		return nil, err
+	}
+	w.BindStarts(func(e spec.SpoolEvent, old spec.Binding, err error) (spec.Binding, bool, string) {
+		return hooks.BindAtStart(e, old, err, proc.Alive)
+	})
+	return w, nil
 }
 
 // Has is whether name's database was made.
 func (b databases) Has(name string) (bool, error) {
 	return store.HasFleet(b.dirs, name)
+}
+
+// Size is process.Sizer's: the bytes the database name, "machine" or
+// "fleet-<name>", takes on disk.
+func (b databases) Size(name string) (int64, error) {
+	p, err := b.dirs.MachineDatabase()
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); ok {
+		p, err = b.dirs.FleetDatabase(fleet)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return store.FileSize(p)
 }
 
 // restoreMachine is Restore of the machine's database.
@@ -115,7 +141,7 @@ func writeGap(ctx context.Context, path, project string, taken time.Time) (err e
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	head, err := db.Head(ctx, machine)
 	if err != nil {
 		return err

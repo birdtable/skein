@@ -3,6 +3,7 @@ package spec
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -44,8 +45,8 @@ func OnCallQueue(fleet string) string { return fleet + "@on-call" }
 const EngineStartWait = 30 * time.Second
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
-// Contract, ContractVersion, the one number they carry: the engine refuses
-// a request of another contract.
+// Contract, DoorVersion, the one number they carry: the engine refuses
+// a request of another door number.
 
 // EngineUp answers "are you up": the contract the engine speaks.
 type EngineUp struct {
@@ -53,11 +54,14 @@ type EngineUp struct {
 }
 
 // EngineOwn asks the engine to own a fleet: its name, as skein.toml allows
-// a project's, and its roster file, an absolute path.
+// a project's, its roster file, an absolute path, and the environment its
+// worker runs in over the engine's own. Owned again with the same file and
+// another environment, the fleet's worker takes the new one.
 type EngineOwn struct {
-	Contract int    `json:"contract"`
-	Name     string `json:"name"`
-	File     string `json:"file"`
+	Contract int               `json:"contract"`
+	Name     string            `json:"name"`
+	File     string            `json:"file"`
+	Env      map[string]string `json:"env,omitempty"`
 }
 
 // EngineLetGo asks the engine to let the fleet it owns by Name go.
@@ -66,12 +70,13 @@ type EngineLetGo struct {
 	Name     string `json:"name"`
 }
 
-// EngineFleet is a fleet the engine owns: its name, its roster file and
-// since when.
+// EngineFleet is a fleet the engine owns: its name, its roster file, the
+// environment its worker runs in and since when.
 type EngineFleet struct {
-	Name  string    `json:"name"`
-	File  string    `json:"file"`
-	Since time.Time `json:"since"`
+	Name  string            `json:"name"`
+	File  string            `json:"file"`
+	Env   map[string]string `json:"env,omitempty"`
+	Since time.Time         `json:"since"`
 }
 
 // EngineFleets answers an own, a let-go and the read of what the engine
@@ -91,6 +96,15 @@ type EngineRefusal struct {
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 
+// ErrEngineNeverRan is the ErrEngineDown of a state folder in which no
+// engine has recorded a socket: nothing was ever written to its databases.
+var ErrEngineNeverRan = fmt.Errorf("%w: no engine has run here", ErrEngineDown)
+
+// ErrDoorMismatch is a message across the Engine's door that one side
+// refused for another door number than its own. Its error's text is
+// reasons.DoorMismatch, which a refused tool call says as it is.
+var ErrDoorMismatch = errors.New("door mismatch")
+
 // ErrEngineNotAsked is a hook's question skein-engine is up for and says is
 // not its own, a runtime or an event it does not answer. The hook refuses a
 // tool call it asked about, as with no answer.
@@ -101,7 +115,7 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 
 // An EngineDoor is a client of skein-engine's socket, as cmd/skein wires
 // it. Each call is one request: Up asks "are you up" and holds the answer
-// to ContractVersion, Own asks the engine to own a fleet and LetGo to let
+// to DoorVersion, Own asks the engine to own a fleet and LetGo to let
 // one go, each answering every fleet it owns after the call, as Fleets
 // does with no change. Await waits,
 // until by, for the socket to take a call, then asks Up. Apply hands a
@@ -113,7 +127,7 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 type EngineDoor interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	Up(ctx context.Context) error
 	Fleets(ctx context.Context) (EngineFleets, error)
-	Own(ctx context.Context, name, file string) (EngineFleets, error)
+	Own(ctx context.Context, f Fleet) (EngineFleets, error)
 	LetGo(ctx context.Context, name string) (EngineFleets, error)
 	Await(ctx context.Context, by time.Time) error
 	Apply(ctx context.Context, c EngineCommand) (EngineQueued, error)
@@ -190,9 +204,9 @@ type EngineAgents struct {
 
 // AgentStates is a's rows as the read answers them.
 func AgentStates(a []AgentState) EngineAgents {
-	out := EngineAgents{Contract: ContractVersion, Rows: make([]EngineAgentState, 0, len(a))}
+	out := EngineAgents{Contract: DoorVersion, Rows: make([]EngineAgentState, 0, len(a))}
 	for _, r := range a {
-		out.Rows = append(out.Rows, EngineAgentState{Contract: ContractVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
+		out.Rows = append(out.Rows, EngineAgentState{Contract: DoorVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
 			State: r.State, Session: r.Session, Launcher: r.Launcher, Since: r.Since, Seen: r.Seen, Wake: r.Wake})
 	}
 	return out
@@ -208,4 +222,7 @@ type EngineReads interface { //nolint:iface // port: the engine's client impleme
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
 	EngineLastHooks // each session's last hook event (enginelasthooks.go)
+	EngineContexts  // each agent's context, from its transcripts (enginecontexts.go)
+	// OpenNotices is the fleet's notice rows that are not closed.
+	OpenNotices(ctx context.Context, project string) ([]Notice, error)
 }

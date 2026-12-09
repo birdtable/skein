@@ -29,14 +29,15 @@ require (
 	charm.land/lipgloss/v2 v2.1.0
 	code.cloudfoundry.org/bytefmt v0.100.0
 	github.com/DeRuina/timberjack v1.4.10
-	github.com/birdtable/go-console v0.20.0
-	github.com/birdtable/go-files v0.24.0
-	github.com/birdtable/go-gitrun v0.3.6
-	github.com/birdtable/go-proc v0.26.2
-	github.com/birdtable/go-run v0.11.0
-	github.com/birdtable/go-shell v0.2.0
-	github.com/birdtable/go-socket v0.8.0
-	github.com/birdtable/go-testkit v0.13.1
+	github.com/birdtable/go-console v0.22.0
+	github.com/birdtable/go-files v0.26.0
+	github.com/birdtable/go-gitrun v0.3.7
+	github.com/birdtable/go-proc v0.31.0
+	github.com/birdtable/go-run v0.12.0
+	github.com/birdtable/go-shell v0.2.1
+	github.com/birdtable/go-socket v0.9.1
+	github.com/birdtable/go-sql v0.1.0
+	github.com/birdtable/go-testkit v0.14.0
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/charmbracelet/x/term v0.2.2
@@ -50,7 +51,6 @@ require (
 	github.com/npikall/toml-edit v0.1.0
 	github.com/oklog/ulid/v2 v2.1.2
 	github.com/pelletier/go-toml/v2 v2.4.3
-	github.com/shirou/gopsutil/v4 v4.26.10
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
 	github.com/tmaxmax/go-sse v0.12.0
@@ -109,7 +109,6 @@ require (
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
-	github.com/lufia/plan9stats v0.0.0-20211012122336-39d0f177ccd0 // indirect
 	github.com/mattn/go-runewidth v0.0.30 // indirect
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
 	github.com/mitchellh/hashstructure/v2 v2.0.2 // indirect
@@ -122,8 +121,7 @@ require (
 	github.com/power-devops/perfstat v0.0.0-20260805114148-88456608a4f6 // indirect
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
-	github.com/tklauser/go-sysconf v0.4.0 // indirect
-	github.com/tklauser/numcpus v0.12.0 // indirect
+	github.com/shirou/gopsutil/v4 v4.26.10 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	github.com/yuin/goldmark v1.7.17 // indirect
 	github.com/yuin/goldmark-emoji v1.0.5 // indirect

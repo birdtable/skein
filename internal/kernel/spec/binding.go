@@ -10,7 +10,7 @@ import (
 // facts that keep the file, the domain's rules and the surfaces (#1103). It
 // is the one way to find an agent that works for every launcher.
 
-// A Binding is agents/<agent>/session.json.
+// A Binding is which session an agent is: a row of its fleet's bindings.
 type Binding struct {
 	Schema     int    `json:"schema"`
 	Project    string `json:"project"`
@@ -37,8 +37,10 @@ type Binding struct {
 	// nothing), never the default home.
 	Home string `json:"home,omitempty"`
 	// Account is the label of the account the home ran on at the start,
-	// SKEIN_ACCOUNT. It is only shown: on a home the switcher rewrites it is
-	// whichever account was active, so it is not compared.
+	// SKEIN_ACCOUNT: on a home the switcher rewrites, whichever account was
+	// active. A start in the same home on another account takes
+	// account_dialog's rule, since the runtime asks before it resumes a session
+	// another account wrote.
 	Account string `json:"account,omitempty"`
 	// AccountBy is who chose the home: AccountByCommand for a command's
 	// override, AccountByRoster for the roster's own value, "" unread.
@@ -57,6 +59,13 @@ type Binding struct {
 	Step   int  `json:"step,omitempty"`
 	InTurn bool `json:"inTurn,omitempty"`
 }
+
+// Who chose a session's home (Binding.AccountBy, SKEIN_ACCOUNT_BY): a
+// command's override, or the roster's own value.
+const (
+	AccountByCommand = "command"
+	AccountByRoster  = "roster"
+)
 
 // ErrNoBinding is an agent whose binding is not there: read, and empty. The
 // file's reader and the domain both name it, so one test of it holds for

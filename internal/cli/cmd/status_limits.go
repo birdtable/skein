@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -32,7 +33,7 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 		return nil
 	}
 	var warn []string
-	for _, a := range sr.report(t.Formation, sessions(ctx, homes).Reads).Agents {
+	for _, a := range sr.report(ctx, t.Formation, sessions(ctx, homes).Reads).Agents {
 		if a.Adopted {
 			warn = append(warn, a.Name+": "+plan.GuardsOff+": no ask guard and no push gate, since skein's hooks come in on a session's command line and can't be added to one that runs; "+plan.GuardsOn+" (G-115)")
 		}
@@ -40,39 +41,33 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	return warn
 }
 
-// stopHolds is which agents a person's stop holds down (stopped.json),
+// stopHolds is which agents a person's stop holds down (the holds table),
 // each held by you; none when the file can't be read, which then
 // says nothing of an agent's state.
-func stopHolds(d paths.Dirs, project string) map[string]bool {
+func stopHolds(ctx context.Context, d paths.Dirs, project string) map[string]bool {
 	out := map[string]bool{}
-	path, err := stoppedFile(d, project)
-	if err != nil {
-		return out
-	}
-	holds, _ := plan.ReadStopped(path)
+	holds, _ := holdsOf(d, project).ReadStoppedIn(ctx) //nolint:errcheck // holds that can't be read say nothing of a state
 	for a, h := range holds {
 		out[a] = !plan.Wakes(h.Reason) // asleep or parked is not a person's hold
 	}
 	return out
 }
 
-// contextLimits is each agent's context with every level applied, machine to agent:
+// contextLimits is each agent's context, model and effort with every level applied, machine to agent:
 // an agent's own line sets it rarely, its kind file usually, so reading
 // the line alone left status without the limit the start passes as
-// --autocompact. A config that can't be read leaves the line's.
-func contextLimits(d paths.Dirs, f *formation.Formation) map[string]int {
-	out := map[string]int{}
-	for _, a := range f.Agents {
-		out[a.Name] = a.Context
-	}
+// --autocompact, and context_warn and context_window. A config that can't be read leaves the line's.
+func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.ContextLimit {
+	out := map[string]statusread.ContextLimit{}
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
 	t, err := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
-	if err != nil {
-		return out
-	}
 	for _, a := range f.Agents {
-		if e, err := t.Resolve(a.Name); err == nil && e.Context > 0 {
-			out[a.Name] = e.Context
+		out[a.Name] = statusread.ContextLimit{Tokens: a.Context}
+		if err != nil {
+			continue
+		}
+		if e, err := t.Resolve(a.Name); err == nil {
+			out[a.Name] = statusread.ContextLimit{Tokens: e.Context, WarnShare: e.WarnShare(), Window: e.RiseWindow(), Model: e.Model, Effort: e.Effort}
 		}
 	}
 	return out

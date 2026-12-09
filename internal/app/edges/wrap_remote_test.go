@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -42,8 +42,8 @@ func TestWrapRemote(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			inner := stubDoor{err: c.err}
-			var got []spool.Event
-			rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 			w, err := WrapRemote(inner, rec, "https://box.example.com:8443/door")
 			if err != nil {
 				t.Fatal(err)

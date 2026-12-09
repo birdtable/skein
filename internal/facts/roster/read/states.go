@@ -20,13 +20,21 @@ const (
 	KeyRepos      = "repos"
 	KeyUnattended = "unattended"
 	KeyAsk        = "ask"
+	KeyTell       = "tell"
+	KeyAskMode    = "ask_mode"
 )
+
+// AskModes are the values ask_mode takes, formation's AskModes word for
+// word (a test holds the two equal).
+func AskModes() []string { return []string{"record", "block"} }
 
 // wantBool is what a key holding a bool wants.
 const wantBool = "true or false"
 
 // StateKeys are the keys a state may hold; any other is a finding.
-func StateKeys() []string { return []string{KeyRoles, KeyRepos, KeyUnattended, KeyAsk} }
+func StateKeys() []string {
+	return []string{KeyRoles, KeyRepos, KeyUnattended, KeyAsk, KeyTell, KeyAskMode}
+}
 
 // A State is one [states.<name>] table. Sources holds a key's source for
 // each key the table sets; a key it leaves out has none and its zero value.
@@ -41,13 +49,18 @@ type State struct {
 	Unattended bool
 	// Ask are the agents, kinds or roles that may still ask a person while
 	// the state is unattended.
-	Ask     []string
+	Ask []string
+	// Tell are the notice kinds a person is still sent while it is
+	// unattended, and AskMode what a question to a person does then:
+	// record or block.
+	Tell    []string
+	AskMode string
 	Sources map[string]Source
 }
 
 // States reads every [states.<name>] of src, the roster shown as show, in
 // the order the file writes them. A file TOML cannot parse is an error
-// naming its line; a key that is not one of the four, or a value of the
+// naming its line; a key that is not one of StateKeys, or a value of the
 // wrong shape, is a finding and the state is read without it. An ask in a
 // state that is not unattended is a finding too: nobody is away to be asked
 // for, and the list would be read as a rule that holds nothing.
@@ -129,6 +142,14 @@ func (s *State) set(k string, v any) string {
 		s.Unattended = b
 	case KeyAsk:
 		return strs(v, &s.Ask, "the agents, kinds or roles that may ask a person")
+	case KeyTell:
+		return strs(v, &s.Tell, "the notice kinds a person is still sent")
+	case KeyAskMode:
+		m, ok := v.(string)
+		if !ok || !slices.Contains(AskModes(), m) {
+			return `"record" or "block"`
+		}
+		s.AskMode = m
 	default:
 		why := fmt.Sprintf("a state holds no key %s; its keys are %s", k, strings.Join(StateKeys(), ", "))
 		if near := nearest.Name(k, StateKeys()); near != "" {

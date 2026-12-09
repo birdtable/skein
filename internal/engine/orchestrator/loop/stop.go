@@ -41,7 +41,7 @@ type Stand interface {
 type Requests interface {
 	// Ask writes a stand-down of agent's session, and Asked reads the one
 	// written. Refuse marks it refused, and Clear takes it away.
-	Ask(agent, session string) (Request, error)
+	Ask(agent, session, by string) (Request, error)
 	Asked(agent string) (Request, error)
 	Delivered(agent string, r Request) bool
 	Refuse(agent string, r Request)
@@ -72,8 +72,8 @@ type Closing interface {
 	// Prune its old scratch.
 	Retire(ctx context.Context, h spec.Handle, s spec.Settled) error
 	Prune(ctx context.Context, agent string, stood bool)
-	// Holds is the file of the agents held down.
-	Holds() (string, error)
+	// Holds is the fleet's holds, of the agents held down.
+	Holds() plan.Holds
 	Log(agent string, e Event, reason string, exit *int)
 }
 
@@ -214,11 +214,7 @@ func (c *Crew) AskedState(name, session string, read contract.State) contract.St
 
 // HoldStopped marks each agent a stop holds down, with why, for the plan.
 func (c *Crew) HoldStopped() error {
-	path, err := c.Stand.Holds()
-	if err != nil {
-		return err
-	}
-	holds, err := plan.ReadStopped(path)
+	holds, err := c.Stand.Holds().ReadStopped()
 	if err != nil {
 		return err
 	}
@@ -256,10 +252,7 @@ func (c *Crew) HoldStopped() error {
 // pane closed where the process has ended, else asked, and closed once it
 // has settled.
 func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
-	path, err := c.Stand.Holds()
-	if err != nil {
-		return "", err
-	}
+	holds := c.Stand.Holds()
 	switch {
 	case o.Dead:
 		if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
@@ -287,11 +280,11 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		if session == "" {
 			return "", fmt.Errorf("no session id is known for %s, so nothing can be asked of it", a.Name)
 		}
-		r, err := c.Stand.Ask(a.Name, session)
+		r, err := c.Stand.Ask(a.Name, session, plan.BySkein)
 		if err != nil {
 			return "", fmt.Errorf("writing the stand-down request: %w", err)
 		}
-		if err := plan.HoldAsleep(path, a.Name, c.By, c.Now()); err != nil { //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
+		if err := holds.HoldAsleep(a.Name, c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 			return "", fmt.Errorf("holding it asleep: %w", err)
 		}
 		c.Stand.Log(a.Name, Requested, "asked by "+r.By+": "+act.Reason, nil)
@@ -304,7 +297,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 	case out.Closed:
 		return out.Said() + ", closed, asleep", nil
 	case out.Code == ending.Code(ending.Refused):
-		if err := plan.LetGo(path, a.Name); err != nil { //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
+		if err := holds.LetGo(a.Name); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 			return "", fmt.Errorf("%s; and letting its asleep hold go: %w", out.Why, err)
 		}
 		return "left running: " + out.Why + " (R3)", nil

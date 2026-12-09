@@ -13,6 +13,9 @@ import (
 // unit half is its own file format: the plist launchd reads, or a systemd
 // unit.
 type Service interface {
+	// Manager is the login service manager the host drives here, none
+	// where it drives none.
+	Manager() ServiceManager
 	// EngineLabel is the Engine's unit as the host addresses it: one per
 	// user on the machine, whichever fleets it runs.
 	EngineLabel() string
@@ -35,7 +38,8 @@ type Service interface {
 	// host holds none.
 	State(ctx context.Context, label string) (ServiceJob, error)
 
-	// Unit is u's unit file, as the host reads it.
+	// Unit is u's unit file, as the host reads it; nil for a unit the host
+	// refuses, which Install then names.
 	Unit(u ServiceUnit) []byte
 	// UnitFile is where label's unit is written, read at login.
 	UnitFile(label string) (string, error)
@@ -50,6 +54,17 @@ type Service interface {
 	// where path finds each of programs, path's own, then the host's default.
 	UnitPath(skein, path string, programs ...string) string
 }
+
+// ServiceManager is a system's login service manager, as a person names it.
+type ServiceManager string
+
+// The managers a Service drives. ManagerNone is a system with none it
+// drives, where the Engine runs in a terminal.
+const (
+	ManagerNone    ServiceManager = ""
+	ManagerLaunchd ServiceManager = "launchd"
+	ManagerSystemd ServiceManager = "systemd"
+)
 
 // Phase is whether a unit's program runs, in the words doctor gives on
 // every system.
@@ -74,8 +89,7 @@ type ServiceJob struct {
 }
 
 // A ServiceUnit is what a unit says: the Engine, at login and again if it
-// dies, a project's watch from before it, or, with Socket, the view the host
-// starts when its socket is first asked (A-46, #3559).
+// dies.
 type ServiceUnit struct {
 	Label string
 	Skein string // the binary, by its full path
@@ -84,10 +98,6 @@ type ServiceUnit struct {
 	Env   map[string]string
 	// Args are what Skein runs with: none, as skein-engine runs.
 	Args []string
-	// Socket is a loopback host:port the host listens on and hands the
-	// process when it is first asked; set, the unit runs only then, never
-	// at login, and is not run again when it exits.
-	Socket string
 	// Restart is the machine owner's say on the start again after the
 	// process dies; the zero value starts it again, after the host's pause.
 	Restart ServiceRestart

@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
 )
@@ -36,11 +37,8 @@ worktree = "builder"
 
 func heldParked(t *testing.T) (plan.Stop, bool) {
 	t.Helper()
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := plan.ReadStopped(path)
+	path := holdsOf(envDirs(t), "acme")
+	h, err := path.ReadStopped()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,6 +343,7 @@ func TestAWokenAgentIsStartingUntilItsRecordLands(t *testing.T) {
 // park printed.
 func parkedAfterExit(t *testing.T, exit time.Duration, text string) string {
 	t.Helper()
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	p := newProject(t, parkRoster)
 	wt := p.worktree(t, "builder")
 	dryRun(t, false)
@@ -445,11 +444,11 @@ func TestAnAgentThatExitedZeroReadsTheSameInStatusAndThePlan(t *testing.T) {
 // another home would be a move, which is fresh.
 func defaultHomeBinding(t *testing.T, id string) func() {
 	t.Helper()
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, Home: "default", AccountBy: bound.AccountByCommand}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, Home: "default", AccountBy: bound.AccountByCommand}); err != nil {
 		t.Fatal(err)
 	}
 	return func() {
-		if b, _ := bound.Read(envDirs(t), "acme", "builder"); b.AccountBy != bound.AccountByCommand || b.Home != "default" {
+		if b, _ := bound.Read(t.Context(), envDirs(t), "acme", "builder"); b.AccountBy != bound.AccountByCommand || b.Home != "default" {
 			t.Errorf("a park changed the binding: %+v", b)
 		}
 	}

@@ -99,7 +99,7 @@ func startAgain(ctx context.Context, fl *crew, t Target, resume bool) error {
 	case heldBack(a):
 		return fmt.Errorf("%s was not started: %s", t.Agent.Name, a.Reason)
 	case !a.Starts():
-		return fmt.Errorf("%s is queued %s: %s", t.Agent.Name, ordinal(a.Position), a.Reason)
+		return fmt.Errorf("%s is %s: %s", t.Agent.Name, a.QueuedAt(), a.Reason)
 	}
 	keep := plan.Plan{Schema: p.Schema, Project: p.Project, Actions: []plan.Action{a}}
 	for _, w := range fl.homeWrites(ctx, keep) {
@@ -150,7 +150,7 @@ func lifeRun(ctx context.Context, command, file string, args map[string]string) 
 		told(enginecmd.Refused(args[argAgent], "it is not in the roster"))
 		return ending.Code(ending.Usage)
 	}
-	t := target(d, fl.Roster, a)
+	t := target(ctx, d, fl.Roster, a)
 	t.Hold, _ = strconv.ParseBool(args["hold"]) //nolint:errcheck // absent is false
 	var err error
 	if command == lifeStandDown {

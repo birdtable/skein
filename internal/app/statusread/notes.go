@@ -1,12 +1,14 @@
 package statusread
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -17,7 +19,7 @@ func (r Reader) withHolders(note string, reads []spec.SessionRead, session strin
 	if session == "" && bound != nil {
 		session = bound.SessionID
 	}
-	n := state.Outside(state.Holders(reads, session, r.Holder), own)
+	n := contract.Outside(state.Holders(reads, session, r.Holder), own)
 	if n == "" {
 		return note
 	}
@@ -37,7 +39,7 @@ func (r Reader) withOutside(note, agent string, reads []spec.SessionRead, sessio
 		pid = *bound.PID
 		gone = r.Alive(pid, bound.PIDStart) == spec.No
 	}
-	others := state.Others(state.Holders(reads, session, r.Alive), pid, gone)
+	others := contract.Others(state.Holders(reads, session, r.Alive), pid, gone)
 	if !gone || len(others) == 0 {
 		return note
 	}
@@ -52,12 +54,12 @@ func (r Reader) withOutside(note, agent string, reads []spec.SessionRead, sessio
 // resumedNote is the note naming the session name runs when it is not the
 // one its binding records, resumed outside skein, and that session:
 // what a stop asks and waits on then is the live one. "" when they agree.
-func (r Reader) resumedNote(reads []spec.SessionRead, name, dir string) (string, Live) {
-	b, err := bound.Read(r.Dirs, r.Project, name)
+func (r Reader) resumedNote(ctx context.Context, reads []spec.SessionRead, name, dir string) (string, Live) {
+	b, err := bound.Read(ctx, r.Dirs, r.Project, name)
 	if err != nil || b.SessionID == "" {
 		return "", Live{}
 	}
-	l, n, _ := r.LiveOf(reads, name, dir, b.SessionID)
+	l, n, _ := r.LiveOf(ctx, reads, name, dir, b.SessionID)
 	if n != 1 || l.Session == b.SessionID {
 		return "", Live{}
 	}

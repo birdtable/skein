@@ -23,8 +23,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/layout"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // FileName is the formation file, at the top of the project's fleet repo.
@@ -83,7 +83,7 @@ const (
 // apply, on-demand only by spawn.
 var Starts = []string{"auto", "on-demand"}
 
-// Never is the idle_timeout and ttl that never fires.
+// Never is the idle_timeout that never fires.
 const Never = "never"
 
 // A Formation is one parsed skein.toml.
@@ -105,8 +105,7 @@ type Formation struct {
 	Cap          int `toml:"cap"`
 	// Home is where the project's clones and worktrees live, "" for
 	// ${XDG_DATA_HOME:-~/.local/share}/skein/<project>.
-	Home      string `toml:"home"`
-	Standdown string `toml:"standdown"`
+	Home string `toml:"home"`
 	// HeldNoteTTL is how long a note waits in an agent's inbox before it is
 	// dropped, unread, with its sender told: "" for DefaultHeldNoteTTL, or
 	// "never".
@@ -115,14 +114,33 @@ type Formation struct {
 	// not read blocks a park: "" for DefaultStandDownUnread, "never" for
 	// no limit.
 	StandDownUnreadAfter string `toml:"standdown_unread_after"`
-	// RunsWarnPerHour is how many lines runs.jsonl may gain in an hour before
+	// RunsWarnPerHour is how many lines the ledger may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
-	RunsWarnPerHour int    `toml:"runs_warn_per_hour"`
-	Phase           *Phase `toml:"phase"`
+	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
+	// Budgets is [budgets], read and checked through facts/roster/read by
+	// app/usage: per_run, per_item, warn_at and the windows.
+	Budgets map[string]any `toml:"budgets"`
+	// TrustFolders is whether a start marks the folders skein hands the
+	// runtime trusted in the start's config home first, so no trust dialog
+	// waits on a person: nil for DefaultTrustFolders, false for none.
+	TrustFolders *bool  `toml:"trust_folders"`
+	Phase        *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
+	// Send is how send and release meet the fleet's turn.
+	Send *Send `toml:"send"`
+	// RunLog is how a run-log line is written through the forge.
+	RunLog *RunLogTable `toml:"runlog"`
+	// Sweep is [sweep]: the worker's round when nothing changes, and the
+	// restart of an on-demand agent that went down with live work.
+	Sweep *Sweep `toml:"sweep"`
+	// Report is [report]: how the morning report reads its window, and the
+	// counts that flag an agent in its night in numbers.
+	Report *Report `toml:"report"`
 	// Notify is [notify]: who is told what, by which channel and when.
 	Notify *Notify `toml:"notify"`
+	// Brief is [brief]: how a start's context is estimated (brief.go).
+	Brief *Brief `toml:"brief"`
 	// Lanes are [lanes]: the groups of agents that may message each other
 	// across teams (G-522). facts/roster/read checks each lane against the
 	// roster; send reads them there.
@@ -142,12 +160,6 @@ type Formation struct {
 	// Runs is where the run logs are: the brief's log and NOW line, and the
 	// morning report's E2E verdicts.
 	Runs *Runs `toml:"runs"`
-	// Verdicts are [[verdicts]]: the run-log lines that say a ticket's work
-	// was proven or failed its gate (#276). Unset, the run logs' reader
-	// reads the E2E role's form; verdicts = [] reads none. The project decides
-	// what a verdict looks like: skein only reads it.
-	Verdicts    []VerdictRule `toml:"verdicts"`
-	verdictsSet bool
 	// Superset is where the Superset launcher makes the workspaces, and how
 	// it lays them out.
 	Superset *Superset       `toml:"superset"`
@@ -177,48 +189,14 @@ type Formation struct {
 	// unknown are the keys the file holds that skein does not know and
 	// warns of, each outside the security class (#1780).
 	unknown []keyclass.Unknown
+	// filed are the kinds kinds/ beside the file declares, which the
+	// checks read before Parse adds them to Kinds.
+	filed []Kind
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
 // the security class: read past, and told as warnings by check (#1780).
 func (f *Formation) Unknown() []keyclass.Unknown { return f.unknown }
-
-// A VerdictRule is one [[verdicts]] entry: Match, a regular expression
-// with a ticket group and, where the form has them, a sha group and an
-// agent group (whose repo a bare #N is in), and the Outcome a line it
-// matches is.
-type VerdictRule struct {
-	Match   string `toml:"match"`
-	Outcome string `toml:"outcome"`
-}
-
-// VerdictOutcomes are the outcomes a verdict rule may name, as the
-// index's outcomes.kind has them.
-var VerdictOutcomes = []string{"proven", "failed_gate"}
-
-// VerdictRules are the project's [[verdicts]], and whether it sets them.
-func (f *Formation) VerdictRules() ([]VerdictRule, bool) {
-	return f.Verdicts, f.verdictsSet
-}
-
-// checkVerdicts is what is wrong with each [[verdicts]] entry.
-func (f *Formation) checkVerdicts() []error {
-	var errs []error
-	for i, v := range f.Verdicts {
-		line := f.line("verdicts[" + strconv.Itoa(i) + "].match")
-		re, err := regexp.Compile(v.Match)
-		switch {
-		case err != nil:
-			errs = append(errs, f.errAt(line, "verdicts %d: match is not a regular expression: %v", i+1, err))
-		case !slices.Contains(re.SubexpNames(), "ticket"):
-			errs = append(errs, f.errAt(line, "verdicts %d: match has no (?P<ticket>...) group, so a line it matches names no ticket", i+1))
-		}
-		if !slices.Contains(VerdictOutcomes, v.Outcome) {
-			errs = append(errs, f.errAt(line, "verdicts %d: outcome %q is not one of %s", i+1, v.Outcome, strings.Join(VerdictOutcomes, ", ")))
-		}
-	}
-	return errs
-}
 
 // Superset is [superset]: Project, the launcher's project the workspaces
 // go in, by its id or its name (without it, the one named as skein's
@@ -285,8 +263,11 @@ type PhaseRules struct {
 	Unattended bool `toml:"unattended"`
 	// Ask are the agents, by name or kind, that may still ask a person.
 	Ask []string `toml:"ask"`
-	// Rollout false forbids rollout restarts in this phase; nil allows them.
-	Rollout *bool `toml:"rollout"`
+	// Tell is the notice kinds a person is still sent while unattended:
+	// [states.<name>] tell, which only [states] sets.
+	Tell []string `toml:"-"`
+	// AskMode is [states.<name>] ask_mode, which only [states] sets.
+	AskMode string `toml:"-"`
 }
 
 // Allows is whether list, a roles or repos list, holds v or "*".
@@ -518,19 +499,25 @@ type Kind struct {
 	Account  string `toml:"account"` // as an agent's
 	Context  int    `toml:"context"`
 	Max      int    `toml:"max"`
-	TTL      string `toml:"ttl"`
 	Worktree bool   `toml:"worktree"`
+	// filed is a kind kinds/ declares: its file's keys are config's to
+	// check, where an unset max or ttl is no limit, not a fault.
+	filed bool
 }
 
 // Load reads and checks the formation file at path, with machine.toml's
 // [clones] from d's config folder. A file it cannot read is an error naming
 // the file and the line, never the defaults.
 func Load(d paths.Dirs, path string) (*Formation, error) {
-	b, err := machine.ReadTrusted(path, machine.MaxConfig)
+	files, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil, err
+	}
+	b, err := files.Read(path, maxFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, &NoRosterError{Path: path}
 	}
-	if big := (*machine.TooBig)(nil); errors.As(err, &big) {
+	if big := (*spec.TooBig)(nil); errors.As(err, &big) {
 		big.Path = filepath.Base(path) // named as the config tree names it
 	}
 	if err != nil {
@@ -538,23 +525,26 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 	}
 	f, err := Parse(path, b)
 	if err == nil {
-		f.Clones = machineClones(d)
+		f.Clones = machineClones(files, d)
 	}
 	return f, err
 }
 
-// machineClones is machine.toml's [clones], nil where it can't be read:
-// config.Load is what says a machine.toml does not read.
-func machineClones(d paths.Dirs) map[string]string {
-	p, err := machine.ConfigPath(d)
+// maxFile is the most of a roster file read, as machine.toml's reader holds
+// its own.
+const maxFile = 1 << 20
+
+// machineClones is machine.toml's [clones] in d's config folder, nil where
+// it can't be read: config.Load is what says a machine.toml does not read.
+func machineClones(files spec.ConfigFiles, d paths.Dirs) map[string]string {
+	if d.Config == "" {
+		return nil
+	}
+	c, err := files.Machine(filepath.Join(d.Config, "machine.toml"))
 	if err != nil {
 		return nil
 	}
-	c, err := machine.ReadConfig(p)
-	if err != nil {
-		return nil
-	}
-	return c.Clones
+	return c.MachineClones()
 }
 
 // A NoRosterError is a roster file that is not there.
@@ -589,14 +579,22 @@ func Parse(path string, b []byte) (*Formation, error) {
 	var de *toml.DecodeError
 	if missing, ok := errors.AsType[*toml.StrictMissingError](err); ok {
 		var errs []error
+		gone := map[string]bool{}
 		for _, e := range missing.Errors {
 			k := f.lines.keyAt(&e)
+			row, _ := e.Position()
+			if path, msg, ok := removedKey(k); ok {
+				if !gone[path] {
+					gone[path] = true
+					errs = append(errs, f.errAt(row, "%s", msg))
+				}
+				continue
+			}
 			msg := strings.Join(k, ".") + " is not a key skein knows"
 			near := nearest.Key(Formation{}, k)
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
-			row, _ := e.Position()
 			if keyclass.Refused(k, near) {
 				errs = append(errs, f.errAt(row, "%s", msg))
 				continue
@@ -627,11 +625,52 @@ func Parse(path string, b []byte) (*Formation, error) {
 	}
 	f.addEntries()
 	f.foldStates()
-	_, f.verdictsSet = f.lines.keys["verdicts"]
+	f.filed = f.fileKinds()
+	if row, ok := f.removed("verdicts"); ok {
+		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")
+	}
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
+	// A kind's file and an agent's own are where their settings live
+	// (v0.4.0): every reader of the roster sees them as it saw the blocks.
+	f.Kinds = append(f.Kinds, f.filed...)
+	f.agentFiles()
 	return f, nil
+}
+
+// removedKey is the refusal for k, or for the key k is part of, when a
+// version took that key away: the key's path as keyclass names it, and
+// keyclass's words. A phase's key is named under phases.<name>, and a
+// [[kind]] block's by its own name, as a kind's file sets it.
+func removedKey(k []string) (string, string, bool) {
+	var paths []string
+	for i := 1; i <= len(k); i++ {
+		paths = append(paths, strings.Join(k[:i], "."))
+	}
+	switch {
+	case len(k) >= 3 && k[0] == "phases":
+		paths = append(paths, "phases.<name>."+strings.Join(k[2:], "."))
+	case len(k) == 2 && k[0] == "kind":
+		paths = append(paths, k[1])
+	}
+	for _, path := range paths {
+		if msg, ok := keyclass.Removed(path); ok {
+			return path, msg, true
+		}
+	}
+	return "", "", false
+}
+
+// removed is the line of key where the file still sets it, in any form:
+// a key, a table or an array of tables.
+func (f *Formation) removed(key string) (int, bool) {
+	for _, m := range []map[string]int{f.lines.keys, f.lines.headers, f.lines.tables} {
+		if row, ok := m[key]; ok {
+			return row, true
+		}
+	}
+	return 0, false
 }
 
 // readRuntime sets Runtime from the file's runtime: a name, or the [runtime]
@@ -775,6 +814,16 @@ func (f *Formation) checkTop() []error {
 			bad(f.line("talk.window"), "[talk] window %q is over the longest focus, %s", f.Talk.Window, strings.TrimSuffix(MaxTalkWindow.String(), "0m0s"))
 		}
 	}
+	if f.Brief != nil && (f.Brief.CharsPerToken < 0 || f.Brief.CharsPerToken > MaxCharsPerToken) {
+		bad(f.line("brief.chars_per_token"), "[brief] chars_per_token %d is not between 1 and %d: leave it out for the default, %d", f.Brief.CharsPerToken, MaxCharsPerToken, DefaultCharsPerToken)
+	}
+	if f.Brief != nil && f.Brief.MaxChars != 0 && (f.Brief.MaxChars < MinBriefChars || f.Brief.MaxChars > spec.BriefMax) {
+		bad(f.line("brief.max_chars"), "[brief] max_chars %d is not between %d and %d: leave it out for the default, %d", f.Brief.MaxChars, MinBriefChars, spec.BriefMax, spec.BriefMax)
+	}
+	f.checkSend(bad)
+	f.checkRunLog(bad)
+	f.checkSweep(bad)
+	f.checkReport(bad)
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)
 	}
@@ -791,7 +840,6 @@ func (f *Formation) checkTop() []error {
 		bad(f.line(strings.Replace(layout.AgentKey, "_", ".", 1)), "%s", why)
 	}
 	errs = append(errs, f.checkPhases()...)
-	errs = append(errs, f.checkVerdicts()...)
 	errs = append(errs, f.checkRepos()...)
 	errs = append(errs, f.checkRecord()...)
 	return errs
@@ -888,6 +936,9 @@ func (f *Formation) checkKinds(byName map[string]*Agent) []error {
 			bad(at, "kind %s has the name of another kind or agent", k.Name)
 		}
 		kinds[k.Name] = true
+		if k.filed {
+			continue
+		}
 		if err := f.checkRuntime(k.Runtime, k.Context); err != "" {
 			bad(at, "kind %s: %s", k.Name, err)
 		}
@@ -899,12 +950,6 @@ func (f *Formation) checkKinds(byName map[string]*Agent) []error {
 		}
 		if k.Max < 1 {
 			bad(at, "kind %s: max is %d, and at least 1 has to run", k.Name, k.Max)
-		}
-		if k.TTL == "" || k.TTL == Never {
-			// ttl is the hard stop of a throwaway, so it has one.
-			bad(at, "kind %s needs a ttl, a time like 45m", k.Name)
-		} else if err := checkDuration(k.TTL); err != nil {
-			bad(at, "kind %s: ttl %v", k.Name, err)
 		}
 	}
 	return errs
@@ -1074,12 +1119,26 @@ const DefaultHeldNoteTTL = 12 * time.Hour
 // hook reads nothing at all.
 const DefaultStandDownUnread = 10 * time.Minute
 
-// DefaultRunsWarnPerHour is the lines an hour of runs.jsonl at which doctor
+// DefaultRunsWarnPerHour is the lines an hour of the ledger at which doctor
 // calls it a loop and not a fleet: ten a minute, ten times what a quiet watch
 // writes at its floor (#417).
 const DefaultRunsWarnPerHour = 600
 
-// RunsWarnLimit is the lines an hour of runs.jsonl that doctor warns above.
+// DefaultTrustFolders is whether a start trusts its folders when skein.toml
+// leaves trust_folders out: it does, since an unattended start that sits at a
+// trust dialog waits for a person who is not there.
+const DefaultTrustFolders = true
+
+// Trusts is whether a start marks its folders trusted in its config home
+// first: trust_folders, or DefaultTrustFolders.
+func (f *Formation) Trusts() bool {
+	if f.TrustFolders == nil {
+		return DefaultTrustFolders
+	}
+	return *f.TrustFolders
+}
+
+// RunsWarnLimit is the lines an hour of the ledger that doctor warns above.
 func (f *Formation) RunsWarnLimit() int {
 	if f.RunsWarnPerHour > 0 {
 		return f.RunsWarnPerHour
@@ -1184,6 +1243,18 @@ type RepoSettings struct {
 	// and which skein only reads; or workspace.HooksNone. Unset, skein arms hooks or .githooks
 	// where origin's default branch holds one.
 	Hooks string `toml:"hooks"`
+	// Rearm is whether each round, a start's or not, reads whether the
+	// repo's main clone is still armed from origin's default branch and
+	// arms it again where it is not: a bump of the pinned hatch on that
+	// branch reads unarmed to every push until then. Unset is true; false
+	// arms the clone only ahead of a start, as before.
+	Rearm *bool `toml:"rearm"`
+}
+
+// RepoRearms is repo's rearm setting: true unless set false.
+func (f *Formation) RepoRearms(repo string) bool {
+	r := f.Repos[repo].Rearm
+	return r == nil || *r
 }
 
 // RepoHooks is repo's hooks setting: a folder, a tool, workspace.HooksNone,
@@ -1221,6 +1292,9 @@ func (f *Formation) checkRepos() []error {
 			errs = append(errs, f.errAt(line, "[repos.%q]: %q is not owner/name", repo, repo))
 		}
 		h := f.Repos[repo].Hooks
+		if r := f.Repos[repo].Rearm; r != nil && *r && (h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h)) {
+			errs = append(errs, f.errAt(line, "[repos.%q] rearm = true arms nothing: hooks %q is not a folder skein arms", repo, h))
+		}
 		if h == "" || h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h) {
 			continue
 		}
@@ -1470,4 +1544,21 @@ func (f *Formation) under(a Agent, lead string) bool {
 		a = p
 	}
 	return false
+}
+
+// ownKeys is the keys of the TOML file at path, none where it can't be read.
+func ownKeys(path string) map[string]any {
+	files, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil // no reader wired reads nothing, as an unreadable file; config.Load refuses it
+	}
+	b, err := files.Read(path, maxFile)
+	if err != nil {
+		return nil
+	}
+	m := map[string]any{}
+	if toml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return m
 }

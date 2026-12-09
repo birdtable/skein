@@ -77,7 +77,7 @@ func TestTheBriefSaysTheLadderTheChainAndThePhase(t *testing.T) {
 		"folder           You work in /data/skein/acme/agents/builder-2 (branch skein/builder-2).",
 		"Work only here.",
 		"left off         NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)",
-		"The 5th to one agent in 10 minutes is refused.",
+		"Past 4 to one agent in 10 minutes, the rest wait in its inbox; the 31st is refused.",
 		"Your inbound messages are held",
 		"--- machine instructions: ",
 		"--- agent instructions: agents/builder-2.md",
@@ -151,7 +151,7 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	}
 	var o sessionStartOut
 	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || !strings.Contains(o.HookSpecificOutput.AdditionalContext, "you are          builder-2") ||
-		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/inbox.jsonl") {
+		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
 		t.Errorf("%v %s", err, x.out.String())
 	}
 	x.loadErr = errAny
@@ -162,7 +162,7 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	// briefed on nothing, but the inbox is still watched (#290, B-561)
 	o = sessionStartOut{}
 	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || o.HookSpecificOutput.AdditionalContext != "" ||
-		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/inbox.jsonl") {
+		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
 		t.Errorf("an unreadable project: %v %q", err, x.out.String())
 	}
 	x.d.Env.InstanceOf = "reviewer"

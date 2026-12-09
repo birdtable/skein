@@ -62,7 +62,7 @@ func (r *fleetRows) DoneQueued(_ context.Context, _, agent string) error {
 // door, read on another machine, or never ends in the Orchestrator's queue.
 func TestTheHeldStartsReachTheFleetsWriter(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	k := &keeper{}
 	h := Handler(k)
 	done := fmt.Sprintf(`{"contract":%d}`, c)

@@ -49,7 +49,7 @@ func Rename(o RenameOptions) int {
 	}
 	switch {
 	case !a.Entry():
-		return ending.As(ending.Usage, ui.Die("%s is an [[agent]] block, and rename edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest")))
+		return ending.As(ending.Usage, ui.Die("%s is an [[agent]] block, and rename edits [agents] lines: write it as an [agents] line first", a.Name))
 	case !agentName.MatchString(o.New):
 		return ending.As(ending.Usage, ui.Die("%s is not a name: lowercase letters, digits and hyphens, starting with a letter, 40 at most", o.New))
 	case o.New == a.Name:
@@ -60,7 +60,7 @@ func Rename(o RenameOptions) int {
 	}
 
 	ctx := context.Background()
-	tg := target(d, f, a)
+	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
 	if s.Running {
 		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" is running: stand it down first ("+names.Expand(names.Tool+" {stop} "+a.Name+" --apply")+"), then rename it")))
@@ -120,7 +120,7 @@ func Rename(o RenameOptions) int {
 		}
 	}
 	if haveState {
-		if err := bound.RenameAgent(d, f.Project, a.Name, o.New); err != nil {
+		if err := bound.RenameAgent(rootCtx(), d, f.Project, a.Name, o.New); err != nil {
 			return ui.Die("could not move %s: %v", ui.Name(oldState), err)
 		}
 	}
@@ -155,12 +155,12 @@ func renamePlanFor(t *config.Tree, a formation.Agent, newName string, tg Target)
 		}
 		rp.files = append(rp.files, [2]string{from, to})
 	}
-	oldState, _ := t.Dirs().Binding(f.Project, a.Name) //nolint:errcheck // no binding path is no binding to move, as on main (#3455: the line only takes the run's Dirs)
-	newState, err := t.Dirs().Binding(f.Project, newName)
+	oldState, _ := t.Dirs().Agent(f.Project, a.Name) //nolint:errcheck // no folder's path is no folder to move, as on main (#3455: the line only takes the run's Dirs)
+	newState, err := t.Dirs().Agent(f.Project, newName)
 	if err != nil {
 		return rp, ending.As(ending.Usage, ui.Die("%v", err))
 	}
-	rp.oldState, rp.newState = filepath.Dir(oldState), filepath.Dir(newState)
+	rp.oldState, rp.newState = oldState, newState
 	rp.haveState = pathExists(rp.oldState)
 	if rp.haveState && pathExists(rp.newState) {
 		return rp, ending.As(ending.Usage, ui.Die("%s is there already", ui.Name(rp.newState)))

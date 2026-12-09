@@ -11,9 +11,9 @@
 // which it owns, serves Skein Web, the page, through the same skein as
 // `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
-// are kept in the engine folder's fleets.json, so a new process owns them
-// again. A hook puts its events to it, all but those only the hook's own
-// process answers, and it answers them for a fleet that has a database or is
+// are kept in the machine's database, so a new process owns them again. A
+// hook puts its events to it, all but those only the hook's own process
+// answers, and it answers them for a fleet that has a database or is
 // set up on this machine, owned or not, a guard's recorded as a decision. When its own program or the skein beside it is
 // replaced, as an upgrade does, it ends so, not 0, and its login unit starts
 // the new one, whose workers run the new skein. Its databases are DuckDB's,
@@ -43,8 +43,9 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -69,7 +70,9 @@ func replaced() int { return ending.Code(ending.NotReady) }
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
-		return run(ctx, args, os.Getenv, os.Stderr)
+		stop := dayLog(os.Getenv)
+		defer stop()
+		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
 
@@ -133,24 +136,33 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		}
 	}
 	go whenReplaced(ctx, runs, end)
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	useInbox(machine)
+	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
 	c := process.Config{
-		Lock:      filepath.Join(d.State, process.LockName),
-		Folder:    door.Dir(sockets),
-		Beat:      door.Dir(d.State),
-		Record:    func(addr string) error { return door.Record(d.State, addr) },
-		Listening: func(addr string) { say("listening at %s", addr) },
-		Databases: databases{dirs: d},
-		List:      worker.At(d.State),
-		Traces:    engineclient.TracesAt(d.State),
-		Workers:   workers(d, skein, withoutUnit(os.Environ()), say),
-		Web:       web(d, skein, withoutUnit(os.Environ()), say),
-		StartedBy: startedBy(getenv),
-		Say:       say,
-		Schedule:  backupSchedule(d),
-		Decide:    decide(getenv, skein),
-		Down:      ledger.DownLine,
+		Lock:   filepath.Join(d.State, process.LockName),
+		Folder: door.Dir(sockets),
+		Beat:   door.Dir(d.State),
+		Record: func(addr string) error { return door.Record(d.State, addr) },
+		Listening: func(addr string) {
+			say("listening at %s", addr)
+			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again (#4695)
+			limit, every := doorBounds(d)
+			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
+		},
+		Databases:      databases{dirs: d},
+		Traces:         engineclient.TracesAt(d.State),
+		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
+		Web:            bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
+		StartedBy:      startedBy(getenv),
+		Say:            say,
+		Schedule:       backupSchedule(d),
+		JobHistoryKeep: jobHistoryKeep(d),
+		Decide:         decide(getenv, skein),
+		Down:           ledger.DownLine,
+		Sweep:          sweepRule(d),
+		Swept:          ledger.SweptLine,
+		Notes:          inbox.Bodies{Dirs: d},
 		Registered: func(fleet string) (bool, error) {
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err
@@ -158,7 +170,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Machine: machine,
 		State:   d.State,
 		Inbox:   hostInbox(machine),
-		TakeIn:  func(put func(spec.SpoolEvent) error) error { return unsent.TakeIn(d.State, put) },
+		TakeIn:  func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
+		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
+			return unsent.TakeInProject(d.State, fleet, put)
+		},
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {
@@ -208,7 +223,10 @@ func startedBy(getenv func(string) string) string {
 }
 
 // withoutUnit is environ without the unit's variable, so an engine run by
-// hand from something a worker started is not taken for the unit's.
+// hand from something a worker started is not taken for the unit's, and
+// without the day log's, which is the Engine's alone.
 func withoutUnit(environ []string) []string {
-	return slices.DeleteFunc(environ, func(kv string) bool { return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") })
+	return slices.DeleteFunc(environ, func(kv string) bool {
+		return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") || strings.HasPrefix(kv, spec.EngineDayLogEnv+"=")
+	})
 }

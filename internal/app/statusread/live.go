@@ -1,6 +1,7 @@
 package statusread
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/bound"
@@ -30,8 +31,8 @@ type Live struct {
 // by nothing else, a person's or another's, which a stop names and never
 // asks or closes through (the folder fallback once took a
 // person's session).
-func (r Reader) LiveOf(reads []spec.SessionRead, name, dir, recorded string) (l Live, n int, folder []Live) {
-	b, berr := bound.Read(r.Dirs, r.Project, name)
+func (r Reader) LiveOf(ctx context.Context, reads []spec.SessionRead, name, dir, recorded string) (l Live, n int, folder []Live) {
+	b, berr := bound.Read(ctx, r.Dirs, r.Project, name)
 	for _, rd := range reads {
 		s := rd.Record
 		alive := observe.Alive(rd, r.Alive)

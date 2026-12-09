@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -56,7 +56,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"up", "--watch", "--file", acme(t)}, ending.Code(ending.Usage), "--watch applies each round"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"hook", "list"}, 1, "skein hook list is not built"},
-		{[]string{"usage"}, 1, "skein usage is not built"},
+		{[]string{"usage"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"usage", "--resources"}, 1, "skein usage --resources is not built"},
 		{[]string{"plan", "--capacity", "mini", "--file", acme(t)}, ending.Code(ending.NotReady), "no machine.toml, so no profile to plan for"},
 		{[]string{"ps", "--json", "--file", acme(t)}, 0, `"schema": 1`},
@@ -139,8 +139,9 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 }
 
 // SessionStart's stdout is the brief, through the real binary: who the agent
-// is and the summary its roster gives it, for a session skein started. The
-// binding lands in the state folder, and nothing else is printed. Its
+// is and the summary its roster gives it, for a session skein started. Its
+// binding rides the start's event to the Engine, no file in the state
+// folder, and nothing else is printed. Its
 // watchPaths are the inbox and the stand-down request (D7).
 //
 // What it costs when this fails: Claude adds a banner or a log line to the
@@ -174,8 +175,8 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	if strings.Count(r.Stdout, "\n") != 1 {
 		t.Errorf("SessionStart printed more than its one JSON line: %q", r.Stdout)
 	}
-	if _, err := os.Stat(filepath.Join(state, "skein", "acme", "agents", "hub", "session.json")); err != nil {
-		t.Errorf("no binding: %v", err)
+	if _, err := os.Stat(filepath.Join(state, "skein", "acme", "agents", "hub", "session.json")); err == nil {
+		t.Error("the start wrote a binding file, which nothing reads")
 	}
 }
 
@@ -208,8 +209,8 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	// that to wait for; the report reads the refusals from the Engine
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	opened := spool.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: spool.Version}
-	opened.ID = spool.NewID(opened.TS)
+	opened := event.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: event.Version}
+	opened.ID = event.NewID(opened.TS)
 	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
 		t.Fatalf("a first row: %v", err)
 	}

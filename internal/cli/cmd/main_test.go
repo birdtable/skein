@@ -23,24 +23,34 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/hook"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/eventbook"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 // roomyDisk is a disk of the tests' own, far above the disk guard's floor.
 var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.DiskReading{Path: "/state", Free: &n} }()
 
+// bindings are the agents' bindings the tests' program keeps, a fleet's
+// table each state folder.
+//
+//nolint:gochecknoglobals // the program's store, as the binary's is the Engine's
+var bindings bindingfake.ByState
+
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
 func TestMain(m *testing.M) {
+	machine.Wire()                    // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
 	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/skein/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
@@ -52,13 +62,16 @@ func TestMain(m *testing.M) {
 		return &accounts.Port{Src: accounts.Cswap{Dir: dir}, Homes: homes}
 	}
 	spec.RegisterVerdicts(runlog.Reader) // and the E2E verdicts' parser (wire_runlog.go)
-	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
+	event.Register()                     // and the record of an event an Orchestrator step sends (wire_event.go)
 	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
+	inbox.Use(inbox.NewMemory())         // and the notes, held in this process where the binary holds them in the Engine's table (wire_inbox.go)
 	accounts.Wire()                      // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
 	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
+	read.Wired = read.Host{Machine: machine.Read, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
+		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
 	// so a box low on space plans as any other (#3475)
 	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
@@ -71,16 +84,21 @@ func TestMain(m *testing.M) {
 	ReadDirs = testDirs
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in (#781)
-	Service = service.New()
+	UseService(service.New())
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in
-	Engine = spec.Engine{List: worker.At}
+	Engine = spec.Engine{List: memoryList}
+	// what a start launched and a run made, as wire_engineclient.go hands in the door's
+	EngineLaunches = memoryLaunches
+	spec.RegisterHolds(memoryHolds)
+	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
 	// a short git read past three seconds at a load of 19 is the machine (#211)
 	gitread.SetTimeout(2 * time.Minute)
 	// the agent or lander this runs under is not the one under test
+	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
 	code, err := testkit.Main(tests(func() int {
 		// the tests run in child processes side by side, each with its own env and globals (#3450)
 		flag.Parse() // Shard reads the run's flags, and m.Run parses them once
@@ -141,12 +159,16 @@ type tests func() int
 // Run runs them.
 func (f tests) Run() int { return f() }
 
+// book is the events the tests send, kept in memory under each state
+// folder.
+var book eventbook.Book //nolint:gochecknoglobals // the tests' one event source, read by wiredEvents
+
 // wiredEvents is the build's event source, as cmd/skein wires it, reading
 // the rows of the test's EngineReads. A test that sets none has an Engine
-// that holds a row for every line of the state folder's spool.
+// that holds a row for every event the book keeps under the state folder.
 func wiredEvents(state string) spec.EventSource {
 	if EngineReads == nil {
-		return spool.Source{Dirs: paths.Dirs{State: state}}
+		return book.Source(state)
 	}
 	return statusread.Events{State: state, List: Engine.List, Reads: EngineReads}
 }

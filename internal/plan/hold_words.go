@@ -49,12 +49,12 @@ func ParkedSaid(name, next string, stop Stop, stopped bool) string {
 	return fmt.Sprintf("%s is parked: %s resumes it, or a note sent to it", name, start)
 }
 
-// PersonsStop is the person's stop that holds agent at path: false for none,
-// for an asleep or parked hold, and for a file that can't be read.
-func PersonsStop(path, agent string) (Stop, bool) {
-	holds, err := ReadStopped(path)
-	h, ok := holds[agent]
-	return h, err == nil && ok && !Wakes(h.Reason)
+// PersonsStop is the person's stop that holds agent: false for none, for an
+// asleep or parked hold, and for holds that can't be read.
+func (h Holds) PersonsStop(agent string) (Stop, bool) {
+	holds, err := h.ReadStopped()
+	s, ok := holds[agent]
+	return s, err == nil && ok && !Wakes(s.Reason)
 }
 
 // NotesLeft is what a stop adds to its held line for agents: how many notes

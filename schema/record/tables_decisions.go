@@ -39,6 +39,8 @@ func init() {
 			{Name: "ledger_machine", Type: Text, Nullable: true, Note: "the ledger line that recorded it; NULL for a decision read from a guard event"},
 			{Name: "ledger_seq", Type: Integer, Nullable: true, Note: "the ledger line that recorded it; NULL for a decision read from a guard event"},
 			{Name: "disputed", Type: Bool, Default: &decisionsFlagOff},
+			{Name: "digest", Type: Text, Nullable: true, Note: "an answer's text, by its sha256; NULL for any other kind"},
+			{Name: "opinion", Type: Text, Nullable: true, Note: "the agent whose opinion an answer took; NULL where it took none"},
 		},
 	})
 	Register(Table{

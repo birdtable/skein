@@ -21,6 +21,10 @@ type HeldNote struct {
 	Seen   string
 	Hold   string
 	Handed time.Time
+	// Decides is the ask key (a notice's Ask) the note answers, kept as that
+	// question's decision as the note is held, and Opinion the agent whose
+	// opinion the answer took. Neither is read back.
+	Decides, Opinion string
 }
 
 // InboxRows are a fleet's inbox, the notes its Host holds for the agents
@@ -28,11 +32,19 @@ type HeldNote struct {
 // is not read), and a note held again by its id changes nothing; HeldNotes
 // are an agent's, by mark; HandNotes marks
 // those of ids handed out at at, keeping the first time; DropNotes lets
-// those of ids go, taken or withdrawn. A note the record would not keep is
-// ErrRefusedRow, and leaves nothing written.
+// the notes of l go, and HeldNotes no longer reads them. A note the
+// record would not keep is ErrRefusedRow, and leaves nothing written.
 type InboxRows interface { //nolint:iface // port: the store implements it and the Host calls it, outside this package
 	HoldNote(ctx context.Context, n HeldNote) error
 	HeldNotes(ctx context.Context, project, machine, agent string) ([]HeldNote, error)
 	HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error
-	DropNotes(ctx context.Context, project, machine, agent string, ids []string) error
+	DropNotes(ctx context.Context, project, machine, agent string, l LetGo) error
+}
+
+// LetGo is the notes IDs of an agent's inbox let go At: taken by its
+// session where Why is empty, dropped unread for Why where it is not.
+type LetGo struct {
+	IDs []string
+	At  time.Time
+	Why string
 }

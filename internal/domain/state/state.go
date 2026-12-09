@@ -7,7 +7,6 @@ package state
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -32,7 +31,7 @@ type Facts struct {
 	EndedClean spec.Tri
 	// Queued is the plan holding the agent back for a guardrail.
 	Queued bool
-	// Held is a person's stop holding the agent down (stopped.json).
+	// Held is a person's stop holding the agent down (the holds table).
 	Held bool
 	// DoneLogged is a throwaway's stand-down in the reconcile's log.
 	Instance, DoneLogged bool
@@ -41,37 +40,14 @@ type Facts struct {
 	// speaks for it: it sits at Claude's trust dialog, which only a person
 	// answers. "" when trusted, unread or not asked.
 	Untrusted string
-	// EverRan is whether the agent's ledger (its binding, runs.jsonl, the
+	// EverRan is whether the agent's ledger (its binding, the ledger, the
 	// spool) and its transcripts hold anything for it: No only when both
 	// were read and hold nothing.
 	EverRan spec.Tri
 	// Hook is the runtime's hook events' last word on the agent's session,
 	// nil when they were not read: status's first source, read here and
 	// nowhere else, and only of a live record's session.
-	Hook *HookReading
-}
-
-// A HookReading is the last hook event a session's runtime sent: which
-// session, its kind and detail, when, and whether a tool's end followed it
-// (the index's names).
-type HookReading struct {
-	Session, Kind, Detail string
-	At                    time.Time
-	ToolAfter             bool
-}
-
-// A Derived is a state and, for Unknown, what could not be read.
-type Derived struct {
-	State contract.State
-	Why   string
-	// Note is what the runtime adds to a known state: why a session waits
-	// (the list's waitingFor), or parked, a background session whose
-	// process the supervisor stopped and whose conversation it keeps.
-	Note string
-	// Source is the runtime's reader that said a session's state:
-	// SourceHook, spec.SourceList or spec.SourceRecord. "" where no session
-	// spoke: the ledger's word, a hold, or Unknown.
-	Source string
+	Hook *contract.HookReading
 }
 
 // The list's background states, and Parked, the note on
@@ -94,18 +70,32 @@ const (
 // Derive is the agent's state from what was read, by the state table.
 // Whatever cannot be decided from what was read is Unknown with the reason,
 // never a guess and never idle.
-func Derive(f Facts) Derived {
+func Derive(f Facts) contract.Derived {
 	if d, ok := hooked(f); ok {
 		return d
 	}
 	d := derive(f)
 	if r := f.Record; r != nil && r.Err == nil && d.State != contract.Unknown && (f.Alive == spec.Yes || r.Record.BgState != "") {
 		d.Source = r.Source
+		if d.State == contract.WaitingOnYou && workedSince(r.Record, f.Hook) {
+			// A tool ran after the list or the record set its wait, so
+			// whatever it waited on was answered, or was a subagent's, and
+			// the session works: that wait says nothing now.
+			d = contract.Derived{State: contract.Working, Source: contract.SourceHook}
+		}
 	}
 	return d
 }
 
-func derive(f Facts) Derived {
+// workedSince is whether the session's last tool event, by its hook reading
+// h, came after r set its wait. A wait that does not say when, or a reading
+// of another session, says no.
+func workedSince(r spec.Session, h *contract.HookReading) bool {
+	since := r.Since()
+	return h != nil && h.Session == r.SessionID && !since.IsZero() && h.Tool.After(since)
+}
+
+func derive(f Facts) contract.Derived {
 	if r := f.Record; r != nil && r.Err == nil && r.Record.BgState != "" {
 		if d, ok := background(r.Record, f); ok {
 			return d
@@ -113,11 +103,11 @@ func derive(f Facts) Derived {
 	}
 	if r := f.Record; r != nil {
 		if r.Err != nil {
-			return Derived{State: contract.Unknown, Why: fmt.Sprintf("the session record could not be read: %v", r.Err)}
+			return contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("the session record could not be read: %v", r.Err)}
 		}
 		switch f.Alive {
 		case spec.Unread:
-			return Derived{State: contract.Unknown, Why: "could not tell whether the session's process is still the one that wrote its record"}
+			return contract.Derived{State: contract.Unknown, Why: "could not tell whether the session's process is still the one that wrote its record"}
 		case spec.Yes:
 			return live(r.Record, f)
 		}
@@ -125,78 +115,78 @@ func derive(f Facts) Derived {
 	}
 	switch {
 	case f.Instance && f.DoneLogged:
-		return Derived{State: contract.Done}
+		return contract.Derived{State: contract.Done}
 	case f.LauncherLive == spec.Yes:
-		return Derived{State: contract.Starting}
+		return contract.Derived{State: contract.Starting}
 	case f.Held:
-		return Derived{State: contract.Held}
+		return contract.Derived{State: contract.Held}
 	case f.Queued:
-		return Derived{State: contract.Queued}
+		return contract.Derived{State: contract.Queued}
 	}
 	if f.Untrusted != "" && f.EverRan != spec.No && f.EndedClean != spec.Yes {
-		return Derived{State: contract.WaitingOnYou, Note: NeedTrust + ": " + f.Untrusted}
+		return contract.Derived{State: contract.WaitingOnYou, Note: NeedTrust + ": " + f.Untrusted}
 	}
 	switch f.EndedClean {
 	case spec.Yes:
-		return Derived{State: contract.Exited}
+		return contract.Derived{State: contract.Exited}
 	case spec.No:
-		return Derived{State: contract.StoppedUnexpectedly}
+		return contract.Derived{State: contract.StoppedUnexpectedly}
 	}
 	if f.EverRan == spec.No {
-		return Derived{State: contract.NotStarted}
+		return contract.Derived{State: contract.NotStarted}
 	}
-	return Derived{State: contract.Unknown, Why: "no live session record, and its transcript was not read"}
+	return contract.Derived{State: contract.Unknown, Why: "no live session record, and its transcript was not read"}
 }
 
 // background is the table for a background session's state, where it
 // decides before the process table does. false is "read the rest".
-func background(r spec.Session, f Facts) (Derived, bool) {
+func background(r spec.Session, f Facts) (contract.Derived, bool) {
 	switch r.BgState {
 	case BgFailed:
-		return Derived{State: contract.StoppedUnexpectedly}, true
+		return contract.Derived{State: contract.StoppedUnexpectedly}, true
 	case BgStopped:
 		if f.EndedClean == spec.Yes {
-			return Derived{State: contract.Exited}, true
+			return contract.Derived{State: contract.Exited}, true
 		}
-		return Derived{State: contract.StoppedUnexpectedly, Note: "stopped outside skein"}, true
+		return contract.Derived{State: contract.StoppedUnexpectedly, Note: "stopped outside skein"}, true
 	case BgBlocked:
 		// A session started with no prompt is blocked on its first one
 		// ("idle — send a prompt to start"): that is an idle agent with
 		// nothing to do yet, never one waiting on a person.
 		if f.HasTurn == spec.No || strings.Contains(r.WaitingFor, NoPromptYet) {
-			return Derived{State: contract.Idle, Note: NoPrompt}, true
+			return contract.Derived{State: contract.Idle, Note: NoPrompt}, true
 		}
-		return Derived{State: contract.WaitingOnYou, Note: r.WaitingFor}, true
+		return contract.Derived{State: contract.WaitingOnYou, Note: r.WaitingFor}, true
 	case BgDone:
 		if r.PID <= 0 {
-			return Derived{State: contract.Idle, Note: Parked}, true
+			return contract.Derived{State: contract.Idle, Note: Parked}, true
 		}
-		return Derived{}, false
+		return contract.Derived{}, false
 	case BgWorking:
-		return Derived{}, false
+		return contract.Derived{}, false
 	}
-	return Derived{State: contract.Unknown, Why: fmt.Sprintf("the session list says state %q, which skein does not know", r.BgState)}, true
+	return contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("the session list says state %q, which skein does not know", r.BgState)}, true
 }
 
-func live(r spec.Session, f Facts) Derived {
+func live(r spec.Session, f Facts) contract.Derived {
 	if f.StanddownSent == spec.Yes {
-		return Derived{State: contract.StandingDown}
+		return contract.Derived{State: contract.StandingDown}
 	}
 	switch r.Status {
 	case spec.StatusBusy:
-		return Derived{State: contract.Working}
+		return contract.Derived{State: contract.Working}
 	case spec.StatusWaiting:
-		return Derived{State: contract.WaitingOnYou, Note: r.WaitingFor}
+		return contract.Derived{State: contract.WaitingOnYou, Note: r.WaitingFor}
 	case spec.StatusIdle:
 		if f.HasTurn == spec.No {
-			return Derived{State: contract.Starting}
+			return contract.Derived{State: contract.Starting}
 		}
-		return Derived{State: contract.Idle}
+		return contract.Derived{State: contract.Idle}
 	case "":
 		if r.BgState == BgWorking {
-			return Derived{State: contract.Working}
+			return contract.Derived{State: contract.Working}
 		}
-		return Derived{State: contract.Unknown, Why: "the session record holds no status"}
+		return contract.Derived{State: contract.Unknown, Why: "the session record holds no status"}
 	}
-	return Derived{State: contract.Unknown, Why: fmt.Sprintf("the session record says %q, which skein does not know", r.Status)}
+	return contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("the session record says %q, which skein does not know", r.Status)}
 }

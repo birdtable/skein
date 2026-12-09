@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -36,7 +36,7 @@ func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	machine, now := spool.LocalMachine(), time.Now().UTC()
+	machine, now := event.LocalMachine(), time.Now().UTC()
 	db, err := store.OpenFleetWriter(t.Context(), d, "tidy")
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := engineclient.AtSocket(d.State).Own(t.Context(), "tidy", file); err != nil {
+	if _, err := engineclient.AtSocket(d.State).Own(t.Context(), spec.Fleet{Name: "tidy", File: file}); err != nil {
 		t.Fatalf("own tidy: %v", err)
 	}
 	until("the timer fired", func(s string) bool { return strings.Contains(s, "builder-2's deliver_retry timer fired") })

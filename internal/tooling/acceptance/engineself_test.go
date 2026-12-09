@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -127,6 +129,14 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, false)
 	env["SKEIN_SEND_WAIT"] = "0"
+	var roots []string
+	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"} {
+		if env[k] != "" {
+			roots = append(roots, env[k])
+		}
+	}
+	none := func(string) bool { return false }
+	before := snapshot(t, none, roots...)
 	for _, line := range [][]string{
 		{"start", "builder", "--apply"},
 		{"up", "--apply"},
@@ -146,5 +156,45 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 	}
 	if c := calls(t, env); strings.Contains(c, "new-session") {
 		t.Errorf("a command with no Engine started a session:\n%s", c)
+	}
+	// Nothing is written either: no session id is minted, no folder trusted
+	// and no instance kept, where the Engine that would keep them is not up.
+	after := snapshot(t, none, roots...)
+	for p, was := range before {
+		if after[p] != was {
+			t.Errorf("a refused command changed %s", p)
+		}
+	}
+	for p := range after {
+		if _, ok := before[p]; !ok {
+			t.Errorf("a refused command wrote %s", p)
+		}
+	}
+}
+
+// A first up on a machine where the Engine runs nowhere starts the Engine,
+// skein-engine beside skein, and the Engine's worker starts the agents, the
+// session id each launched kept in the fleet's database, where a resume
+// reads it.
+//
+// What it costs when this fails: up refuses on a machine nobody has started
+// the Engine on, or starts an agent whose session id is kept nowhere, so its
+// next start drops the conversation.
+func TestAFirstUpStartsTheEngineThenTheAgents(t *testing.T) {
+	t.Parallel()
+	env, run := engineless(t, true)
+	r := run("up", "--apply")
+	stopsTheEngines(t, r.Out())
+	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" {
+		t.Fatalf("a first up: exit %d, want the Engine started, then the agents:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
+		t.Errorf("no session was started:\n%s", c)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	l, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Launch(ctx, "tidy", "builder")
+	if err != nil || !ok || l.Session == "" {
+		t.Errorf("builder's launch row: %+v, kept %v, %v", l, ok, err)
 	}
 }

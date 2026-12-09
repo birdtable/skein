@@ -82,18 +82,18 @@ func TestAnAnswerTooLateForItsHookIsNeverRecordedAsAllow(t *testing.T) {
 		}
 		fl := NewFleets(time.Now)
 		fl.open = func(string) (FleetDatabase, error) { return db, nil }
-		fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent) (spec.HookAnswer, error) {
+		fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, _ spec.BindingRows) (spec.HookAnswer, error) {
 			until = ctx
 			if c.decides {
 				<-ctx.Done()
 			}
-			return spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow}, nil
+			return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
 		}
 		file := filepath.Join(isolate.TempDir(t), "skein.toml")
 		if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.Own("acme", file); err != nil {
+		if _, err := fl.Own(spec.Fleet{Name: "acme", File: file}); err != nil {
 			t.Fatal(err)
 		}
 		_, err := fl.Decide(ctx, spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}, By: by})
@@ -126,14 +126,14 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	fl.has = func(string) (bool, error) { return false, nil }
 	var answers spec.HookDecision
 	fl.host = "box"
-	fl.decide = func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error) {
+	fl.decide = func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent, _ spec.BindingRows) (spec.HookAnswer, error) {
 		if fleet.Name != "acme" || fleet.Env["HOME"] != "/home/acme" {
 			t.Errorf("decided for %+v, want acme with the environment it was listed with", fleet)
 		}
 		if err := put(ctx, spec.SpoolEvent{ID: ask.ID + ".stop.1"}, nil); err != nil {
 			return spec.HookAnswer{}, err
 		}
-		return spec.HookAnswer{Contract: spec.ContractVersion, Decision: answers, Exit: 2}, nil
+		return spec.HookAnswer{Contract: spec.DoorVersion, Decision: answers, Exit: 2}, nil
 	}
 	file := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
@@ -145,7 +145,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	h := door.Handler(fl)
 	ask := func(change func(*spec.HookAsk)) (int, spec.HookAnswer) {
 		t.Helper()
-		q := spec.HookAsk{Contract: spec.ContractVersion, ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "gate",
+		q := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "gate",
 			Caller: spec.HookCaller{Project: "acme", Agent: "hub", Run: "r1"}, Payload: []byte(strings.Repeat("x", 100<<10)), Started: asked}
 		change(&q)
 		b, err := json.Marshal(q)
@@ -229,8 +229,8 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 		fl.open = func(string) (FleetDatabase, error) { made++; return &decided{o: &opened{}, name: "acme"}, nil }
 		fl.has = func(string) (bool, error) { return c.has, nil }
 		fl.registered = func(string) (bool, error) { return c.registered, nil }
-		fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent) (spec.HookAnswer, error) {
-			return spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow}, nil
+		fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent, spec.BindingRows) (spec.HookAnswer, error) {
+			return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
 		}
 		_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}})
 		switch {
@@ -239,5 +239,39 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 		case !c.answered && (err == nil || !strings.Contains(err.Error(), "skein setup --apply") || made != 0):
 			t.Errorf("%s: %v with %d databases opened, want a refusal naming setup and none", name, err, made)
 		}
+	}
+}
+
+// A hook's question first takes in what its fleet's hooks kept unsent, a
+// session's start among them, into the fleet's database, so the answer
+// reads the binding that start made; the answer is given though the take-in
+// fails, which its own loop says.
+//
+// What it costs when this fails: a session's first prompt, which comes
+// before the take-in's loop next runs, finds its agent bound to no session
+// of its own and is counted as no step.
+func TestAHooksQuestionTakesInItsFleetsUnsentEventsFirst(t *testing.T) {
+	t.Parallel()
+	db := &decided{o: &opened{}, name: "acme"}
+	fl := NewFleets(time.Now)
+	fl.open = func(string) (FleetDatabase, error) { return db, nil }
+	fl.has = func(string) (bool, error) { return true, nil }
+	var took []string
+	fl.takeFleet = func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
+		took = append(took, fleet)
+		if err := put(spec.SpoolEvent{ID: "start-1", Project: fleet}, nil); err != nil {
+			return err
+		}
+		return errors.New("a second file could not be read")
+	}
+	fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent, spec.BindingRows) (spec.HookAnswer, error) {
+		if !slices.Equal(db.events, []string{"start-1"}) {
+			t.Errorf("the question was answered with %v taken in, want the start first", db.events)
+		}
+		return spec.HookAnswer{Contract: spec.DoorVersion}, nil
+	}
+	ask := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Runtime: "claude", Event: "UserPromptSubmit", Caller: spec.HookCaller{Project: "acme", Agent: "hub"}}
+	if _, err := fl.Decide(t.Context(), ask); err != nil || !slices.Equal(took, []string{"acme"}) {
+		t.Errorf("Decide: %v, took in %v, want an answer after acme's events", err, took)
 	}
 }

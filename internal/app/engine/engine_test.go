@@ -41,11 +41,11 @@ type list struct {
 	fleets []spec.Fleet
 }
 
-func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
+func (l list) Read(context.Context) ([]spec.Fleet, error) { return l.fleets, nil }
 
 // The Engine's unit runs skein-engine, with no argument, in the Engine's
-// folder, logging there; the program is beside skein, with its extension; the projects with a unit of their own from before the Engine are
-// read from the host's folder, but the Engine's and those named as another's.
+// folder, logging there; the program is beside skein, with its extension; with nothing of a
+// fleet's own.
 //
 // What it costs when this fails: the login unit runs the wrong line, or
 // setup takes the view's unit for a fleet's and removes it.
@@ -55,7 +55,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	off := spec.ServiceRestart{Off: true}
 	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/opt/b/skein", Engine: "/usr/local/bin/skein-engine", GitFolder: "/opt/g/bin"}, map[string]string{"HOME": "/h"}, off)
 	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
-		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
+		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine-panic.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
 		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
@@ -70,9 +70,6 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	}
 	if _, _, err := Unit(h, "", Programs{Skein: "/usr/local/bin/skein", Engine: "/usr/local/bin/skein-engine"}, nil, spec.ServiceRestart{}); err == nil {
 		t.Error("a unit with no state folder to log in")
-	}
-	if got, err := OldProjects(h, "dev.skein.view"); err != nil || !slices.Equal(got, []string{"acme", "tidy"}) {
-		t.Errorf("OldProjects = %v, %v", got, err)
 	}
 }
 
@@ -109,26 +106,24 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	}
 }
 
-// What down and doctor find for a project: whether it is handed over and
-// the last fleet, its own unit from before the Engine, and doctor's line for
-// each case, the running Engine's with the login service's limit.
+// What down and doctor find for a project: whether it is handed over, and
+// doctor's line for each case, the running Engine's with the login
+// service's limit.
 //
 // What it costs when this fails: down leaves the Engine loaded with no fleet,
 // or doctor says a fleet's watch runs when nothing runs it.
 func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	h := svc{units: []string{"dev.skein.acme"}, jobs: map[string]spec.ServiceJob{"dev.skein.acme": {Installed: true}}}
 	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/srv/acme/skein.toml"}}}
-	found, err := Find(ctx, h, l, "acme")
-	if err != nil || !found.Handed || !found.OldThere || !found.Old.Installed {
+	found, err := Find(t.Context(), l, "acme")
+	if err != nil || !found.Handed {
 		t.Errorf("Find = %+v, %v", found, err)
 	}
-	if found, _ := Find(ctx, svc{stateErr: errors.New("launchd does not answer")}, nil, "acme"); found.Handed || found.OldThere || found.OldErr == nil {
-		t.Errorf("Find with launchd silent = %+v", found)
+	if found, err := Find(t.Context(), nil, "acme"); found.Handed || err != nil {
+		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 
-	d := Doctor{Found: found, OldLabel: "dev.skein.acme", Engine: "dev.skein.engine", Project: "acme", Up: "skein up --apply --watch",
+	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Up: "skein up --apply --watch",
 		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein-engine", From: "PATH"}
 	for _, c := range []struct {
 		job  spec.ServiceJob
@@ -140,8 +135,8 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	} {
 		d.EngineJob = c.job
 		w := d.Warnings()
-		if len(w) < 2 || !strings.HasPrefix(w[0], "dev.skein.acme is acme's own unit from before the Engine") || !strings.HasPrefix(w[1], c.want) {
-			t.Errorf("Warnings with %+v = %q, want %q second", c.job, w, c.want)
+		if len(w) < 1 || !strings.HasPrefix(w[0], c.want) {
+			t.Errorf("Warnings with %+v = %q, want %q", c.job, w, c.want)
 		}
 	}
 	d.Program = "/tmp/candidate/skein-engine"
@@ -195,5 +190,20 @@ func TestTheFirstFolderWithAGitThatRunsIsGits(t *testing.T) {
 	}
 	if got := GitFolder(one, runs) + GitFolder(path, nil); got != "" {
 		t.Errorf("no git that runs, and nothing to ask: %q", got)
+	}
+}
+
+// TestDoctorNamesEachLogWhereItIs: the Engine's log sits in its own folder
+// and the crash log beside the fleet's watch.log, so a failed unit's line
+// that named one beside the other would send a person to the wrong folder.
+func TestDoctorNamesEachLogWhereItIs(t *testing.T) {
+	t.Parallel()
+	state := "state"
+	want := filepath.Join(state, "engine", "engine.log") + " and " + filepath.Join(state, "acme", "watch.crash.log") + " say why"
+	if got := LogsSay(state, "acme"); got != want {
+		t.Errorf("LogsSay = %q, want %q", got, want)
+	}
+	if got := LogsSay("", "acme"); !strings.Contains(got, "the Engine's log") || !strings.Contains(got, "watch.crash.log") {
+		t.Errorf("with no state folder, LogsSay = %q: it names neither log", got)
 	}
 }

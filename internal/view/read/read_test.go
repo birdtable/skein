@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -117,7 +117,7 @@ func TestEveryValueNamesItsSourceAndUnreadIsNull(t *testing.T) {
 	for _, u := range s.Unread {
 		saw = append(saw, u.What)
 	}
-	for _, w := range []string{"the spool", "shop-lead's worktree", "shop-lead's footprint (pid 4250)"} {
+	for _, w := range []string{"the hook events", "shop-lead's worktree", "shop-lead's footprint (pid 4250)"} {
 		if !strings.Contains(strings.Join(saw, "|"), w) {
 			t.Errorf("unread lacks %q: %v", w, saw)
 		}
@@ -265,15 +265,14 @@ func TestAnUnreadProcessTableIsUnknownNeverIdle(t *testing.T) {
 func TestABindingNamesItsAgent(t *testing.T) {
 	cfg := readtest.Config(t)
 	pid := 4101
-	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-3", SessionID: "55555555-5555-4555-8555-555555555555", PID: &pid}); err != nil {
+	if err := bound.Write(t.Context(), cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-3", SessionID: "55555555-5555-4555-8555-555555555555", PID: &pid}); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := read.New(cfg).Snapshot(bg, "acme", time.Time{})
 	if b3 := agents(t, s)["builder-3"]; b3.State != "unknown" || b3.Open.RemoteControl == nil || *b3.Open.RemoteControl != "acme · builder-3" {
 		t.Errorf("a bound agent with no record: %+v", b3)
 	}
-	path, _ := cfg.Dirs.Binding("acme", "builder-3")
-	_ = os.WriteFile(path, []byte("{"), 0o600)
+	bindings.Of(cfg.Dirs.State).Break(errors.New("the binding's row could not be read"))
 	s, _ = read.New(cfg).Snapshot(bg, "acme", time.Time{})
 	if b3 := agents(t, s)["builder-3"]; b3.State != "unknown" || !strings.Contains(b3.Why, "binding") {
 		t.Errorf("a broken binding: %+v", b3)
@@ -282,12 +281,12 @@ func TestABindingNamesItsAgent(t *testing.T) {
 
 // History reaches as far back as the oldest transcript, and before it a
 // bucket has no source: a gap, said, never quiet. Its range names the
-// oldest transcript, and the spool only where one exists, from the oldest
-// day it holds, a gzipped day among them; history does not read the
-// spool's events by bucket.
+// oldest transcript and no spool, whatever day files an old spool left;
+// history does not read the hook events by bucket, and says so.
 //
 // What it costs when this fails: a day before any transcript reads as a
-// quiet day, or the page offers a spool range there is no spool for.
+// quiet day, or the page offers a spool range from files skein no longer
+// writes.
 func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 	r := read.New(readtest.Config(t))
 	h, err := r.History(bg, "acme", read.Window{From: time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)}, "day")
@@ -312,14 +311,25 @@ func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 	cfg.Dirs.State = t.TempDir()
 	events := filepath.Join(cfg.Dirs.State, "acme", "events")
 	_ = os.MkdirAll(events, 0o700)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-20.jsonl.gz"), nil, 0o600)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-21.jsonl"), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(events, "2026-10-20.jsonl"), nil, 0o600)
+	cfg.LastHooks = func(string) observed.HookRows {
+		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) { return nil, nil }
+	}
 	h, err = read.New(cfg).History(bg, "acme", read.Window{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Range.Spool == nil || !h.Range.Spool.Equal(time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)) || h.Bucket != "hour" {
-		t.Errorf("with a spool: %+v, bucket %q", h.Range, h.Bucket)
+	if h.Range.Spool != nil || h.Bucket != "hour" {
+		t.Errorf("a day file of the old spool was read: %+v, bucket %q", h.Range, h.Bucket)
+	}
+	var why []string
+	for _, u := range h.Unread {
+		if u.What == "history from the hook events" {
+			why = append(why, u.Why)
+		}
+	}
+	if len(why) != 1 || !strings.Contains(why[0], "by bucket") {
+		t.Errorf("the hook events wired: history says %q of them; want that it does not read them by bucket", why)
 	}
 }
 
@@ -334,7 +344,7 @@ func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
-	cfg.LastHooks = func(string) observe.HookRows {
+	cfg.LastHooks = func(string) observed.HookRows {
 		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) {
 			return nil, errors.New("skein-engine did not answer: down")
 		}
@@ -615,17 +625,14 @@ func BenchmarkSnapshotCold(b *testing.B) {
 }
 
 // The view says what it does not read, and never that a reader is not
-// built when one is: the phase file's (internal/phase) and the spool's
-// (internal/facts/spool) are, and only the view does not read them.
+// built when one is: the phase file's (internal/phase) and the hook
+// events' (skein-engine's rows) are, and only the view does not read them.
 //
 // What it costs when this fails: a person reading the page's unread list
 // looks for a reader to build that is already there.
 func TestNoUnreadSaysABuiltReaderIsNotBuilt(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
-	events := filepath.Join(cfg.Dirs.State, "acme", "events")
-	_ = os.MkdirAll(events, 0o700)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-21.jsonl"), nil, 0o600)
 	r := read.New(cfg)
 	s, err := r.Snapshot(bg, "acme", time.Time{})
 	if err != nil {
@@ -675,7 +682,7 @@ func TestABoundAgentIsItsOwnSessionBesideAnotherInItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := 4101
-	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "hub", SessionID: "11111111-1111-4111-8111-111111111111", PID: &pid}); err != nil {
+	if err := bound.Write(t.Context(), cfg.Dirs, state.Binding{Project: "acme", Agent: "hub", SessionID: "11111111-1111-4111-8111-111111111111", PID: &pid}); err != nil {
 		t.Fatal(err)
 	}
 	r := read.New(cfg)

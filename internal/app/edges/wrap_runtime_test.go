@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -74,9 +74,9 @@ func TestWrapRuntime(t *testing.T) {
 				reads: []spec.SessionRead{{Path: "/home/you/.cli/sessions/1.json", Source: spec.SourceRecord}}}
 		}
 		inner, bare := fake(), fake()
-		var events []spool.Event
+		var events []event.Event
 		r := &Recorder{Now: func() time.Time { return time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC) },
-			Append: func(e spool.Event) error { events = append(events, e); return nil }}
+			Append: func(e event.Event) error { events = append(events, e); return nil }}
 		rt, err := WrapRuntime(r, inner)
 		if err != nil {
 			t.Fatal(err)
@@ -127,7 +127,7 @@ func TestWrapRuntime(t *testing.T) {
 
 // checkRuntimeEdge holds one event to the runtime call it records: its
 // kind, its outcome, and its reason code when the call failed.
-func checkRuntimeEdge(t *testing.T, ev spool.Event, op string, failing error) {
+func checkRuntimeEdge(t *testing.T, ev event.Event, op string, failing error) {
 	t.Helper()
 	if want := "skein.edge.runtime.cli." + op; ev.Kind != want {
 		t.Errorf("%s: the event's kind is %s, want %s", op, ev.Kind, want)

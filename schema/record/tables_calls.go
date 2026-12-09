@@ -16,7 +16,7 @@ var callsFlagOff = "0"
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {
 	Register(Table{
-		Name: "api_calls", Kind: Fact, PrimaryKey: []string{"id"},
+		Name: "api_calls", Kind: Fact, Class: ClassDetail, PrimaryKey: []string{"id"},
 		Note: "one model call; today's calls",
 		Columns: []Column{
 			{Name: "id", Type: Text, Note: "the runtime's message id"},
@@ -45,7 +45,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "tool_calls", Kind: Fact, PrimaryKey: []string{"id"},
+		Name: "tool_calls", Kind: Fact, Class: ClassDetail, PrimaryKey: []string{"id"},
 		Note: "one tool use; today's actions",
 		Columns: []Column{
 			{Name: "id", Type: Text, Note: "the runtime's tool use id"},

@@ -33,7 +33,12 @@ type keeper struct {
 	// opened is each fleet opened by name to write, made where it had no
 	// database.
 	opened []string
+	// taken is each fleet whose unsent events were taken in, in order.
+	taken []string
 }
+
+// TakeIn notes fleet as taken in.
+func (k *keeper) TakeIn(_ context.Context, fleet string) { k.taken = append(k.taken, fleet) }
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
 // and where the fleet is owned with another file.
@@ -51,7 +56,8 @@ func (k *keeper) OnCall(name, file string, env map[string]string) error {
 	return nil
 }
 
-func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
+func (k *keeper) Own(f spec.Fleet) ([]spec.EngineFleet, error) {
+	name, file := f.Name, f.File
 	k.calls++
 	if k.fail != nil {
 		return nil, k.fail
@@ -213,17 +219,17 @@ func call(t *testing.T, h http.Handler, method, path, body string) (int, string)
 }
 
 // The socket's four calls: "are you up" and the read of what it owns
-// answer the contract version; own and let-go reach the keeper and answer
+// answer the door number; own and let-go reach the keeper and answer
 // every fleet owned after them, an empty list where none is; each carries
-// the contract version.
+// the door number.
 //
 // What it costs when this fails: a caller can't tell which fleets the
 // engine owns, or reads a version it does not speak.
-func TestTheCallsAnswerWithTheContractVersion(t *testing.T) {
+func TestTheCallsAnswerWithTheDoorNumber(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	for _, tc := range []struct{ method, path, body, want string }{
 		{http.MethodGet, UpPath, "", fmt.Sprintf(`{"contract":%d}`, c)},
 		{http.MethodGet, FleetsPath, "", fmt.Sprintf(`{"contract":%d,"fleets":[]}`, c)},
@@ -253,15 +259,15 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	for name, tc := range map[string]struct {
 		method, path, body string
 		status             int
 		says               string
 	}{
 		"another contract": {http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c+1), http.StatusConflict,
-			reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c))},
-		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, reasons.ContractMismatch("0", strconv.Itoa(c))},
+			reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1))},
+		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), "0")},
 		"not JSON":     {http.MethodPost, OwnPath, `own acme`, http.StatusBadRequest, "not the message /own takes"},
 		"a field more": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c), http.StatusBadRequest, `unknown field "file"`},
 		"two messages": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"a"}{"contract":%d,"name":"b"}`, c, c), http.StatusBadRequest, "more than one message"},
@@ -296,7 +302,7 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 // from a fleet already owned, and retries what will never pass.
 func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c)
 	letGo := fmt.Sprintf(`{"contract":%d,"name":"acme"}`, c)
 	for _, tc := range []struct {
@@ -319,6 +325,14 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 }
 
 func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, nil
+}
+
+func (r *fleetRows) Usage(context.Context, spec.UsageAsk) (spec.FleetUsage, error) {
+	return spec.FleetUsage{}, nil
+}
+
+func (r *fleetRows) Report(context.Context, spec.ReportAsk) ([]spec.ReportAgent, error) {
 	return nil, nil
 }
 

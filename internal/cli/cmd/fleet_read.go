@@ -25,8 +25,8 @@ func (fl *crew) read(ctx context.Context) { fl.Read(ctx, reading{fl}) }
 type reading struct{ fl *crew }
 
 func (r reading) Bound(agent string) (loop.Bound, error) {
-	b, err := bound.Read(r.fl.Dirs, r.fl.Roster.Project, agent)
-	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, PID: b.PID,
+	b, err := bound.Read(rootCtx(), r.fl.Dirs, r.fl.Roster.Project, agent)
+	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, Account: b.Account, PID: b.PID,
 		Adopted: b.Source == SourceAdopt, Closed: b.Source == bound.SourceAdoptClosed}
 	if b.AccountBy == bound.AccountByCommand {
 		out.CommandHome, out.By = b.Home, b.AccountBy
@@ -40,7 +40,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 		return plan.Agent{}, false
 	}
 	project := r.fl.Roster.Project
-	in, _ := readInstance(r.fl.Dirs, project, name)
+	in, _ := readInstance(context.Background(), r.fl.Dirs, project, name) //nolint:forbidigo // Instance is handed no context; the call is bounded by launchWait
 	return plan.Agent{Name: name, Kind: m[1], Team: in.Team, Parent: in.Parent, Instance: true,
 		Effective: config.Effective{Project: project, Agent: name, Kind: m[1]}}, true
 }
@@ -50,7 +50,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {
 	fl := r.fl
 	l := sessions(ctx, fl.Homes)
-	rep := statusRead{dirs: fl.Dirs}.report(fl.Roster, l.Reads)
+	rep := statusRead{dirs: fl.Dirs}.report(ctx, fl.Roster, l.Reads)
 	if len(fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, fl.Homes)) {
 		for i := range rep.Agents {
 			rep.Agents[i].State, rep.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")
@@ -64,7 +64,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList}
 	for _, a := range rep.Agents {
-		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, State: a.State, Why: a.Why, Adopted: a.Adopted,
+		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
 	}
 	return out

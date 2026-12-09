@@ -8,11 +8,15 @@ package main
 // recorded.
 
 import (
+	"context"
+	"time"
+
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -20,9 +24,10 @@ import (
 )
 
 // machineSums is the read of the sums of the machine's events, recorded as
-// every request is: the read is one more call in a later read's sums.
+// every request is: the read is one more call in a later read's sums. A
+// machine with no database is asked nothing.
 func machineSums(state string) spec.MachineEventSums {
-	return linked(edges.WrapMachineEventSums(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	return linked(edges.WrapMachineEventSums(engineclient.MachineSumsAt(state), recorder, edges.EngineDoorLink()))
 }
 
 // machineEvents is where the recorder's own events go. Not recorded: the
@@ -55,6 +60,12 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineReads = func(state string) spec.EngineReads {
 		return linked(edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineUsage = func(state string) spec.EngineUsage {
+		return linked(edges.WrapEngineUsage(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineReport = func(state string) spec.EngineReport {
+		return linked(edges.WrapEngineReport(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	cmd.EngineLedger = func(state string) spec.EngineLedger {
 		return linked(edges.WrapEngineLedger(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
@@ -82,15 +93,31 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
 		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineLaunches = func(state string) spec.LaunchRows {
+		return linked(edges.WrapLaunchRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	spec.RegisterHolds(func(state string) spec.HoldRows {
+		return linked(edges.WrapHoldRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	})
 	cmd.EngineNotices = func(state string) spec.Notices {
 		return linked(edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineRoom = func(state string) spec.MachineRoom {
 		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineSizes = func(state string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
+		r := linked(edges.WrapDatabaseSizeReader(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+		return func(ctx context.Context, since time.Time) ([]spec.DatabaseSize, error) {
+			return r.DatabaseSizes(ctx, event.LocalMachine(), since)
+		}
+	}
+	cmd.EngineJobHistory = func(state string) spec.JobHistory {
+		return linked(edges.WrapJobHistory(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	read.FactRows = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	read.Machine = event.LocalMachine
 }
 
 // ledgerRecords sends the ledger's lines, each one recorded.
@@ -112,6 +139,12 @@ func linked[P any](w P, err error) P {
 		panic(err)
 	}
 	return w
+}
+
+// bindingRows is the fleets' bindings, through skein-engine's socket for
+// the state folder state, each call recorded.
+func bindingRows(state string) (spec.BindingRows, error) {
+	return edges.WrapBindingRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 }
 
 // inboxRows is the fleets' inbox tables, through skein-engine's socket for

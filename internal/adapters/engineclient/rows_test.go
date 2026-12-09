@@ -19,6 +19,7 @@ import (
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
+	"github.com/birdtable/skein/internal/kernel/spec/launchfake"
 )
 
 // rowsKeeper owns the one fleet acme, its rows kept in memory as the
@@ -27,12 +28,13 @@ type rowsKeeper struct {
 	kepttest.Kept
 	heldRows
 	*noticefake.Notices
-	fake.Queue        // the fleet's queue; the tests call it one at a time
-	factfake.FactRows // the fleet's facts
-	mu                sync.Mutex
-	rows              map[string]spec.AgentState
-	orch              []spec.Orchestrator
-	fake.Given        // what acme was last given; the test calls it one at a time
+	fake.Queue           // the fleet's queue; the tests call it one at a time
+	factfake.FactRows    // the fleet's facts
+	mu                   sync.Mutex
+	rows                 map[string]spec.AgentState
+	orch                 []spec.Orchestrator
+	fake.Given           // what acme was last given; the test calls it one at a time
+	*launchfake.Launches // what acme's starts launched
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
@@ -46,6 +48,9 @@ type rowsKeeper struct {
 
 // Ledger is the fleet's rows: the fake keeps no ledger of a fleet apart.
 func (k *rowsKeeper) Ledger(fleet string, _ bool) (door.Rows, error) { return k.Rows(fleet) }
+
+// TakeIn takes in nothing: these fleets' hooks keep no events unsent.
+func (*rowsKeeper) TakeIn(context.Context, string) {}
 
 // RecordLine keeps the line it was sent.
 func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) error {
@@ -103,9 +108,9 @@ func (k *rowsKeeper) LedgerAfter(_ context.Context, machine string, _ uint64, w 
 
 func (k *rowsKeeper) Sends() (spec.SendLog, error) { return k, nil }
 
-func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
-func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
-func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
+func (k *rowsKeeper) Own(spec.Fleet) ([]spec.EngineFleet, error) { return nil, nil }
+func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)   { return nil, nil }
+func (k *rowsKeeper) Owned() []spec.EngineFleet                  { return nil }
 
 // OnCall puts no fleet on call: this engine answers only for what it owns.
 func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
@@ -180,9 +185,22 @@ func (k *rowsKeeper) EventPage(_ context.Context, project, kind string, from, to
 		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, false, nil
 }
 
+// Usage echoes what was asked in the row it answers with: the day's start
+// as the day's tokens and the week's as the week's, in seconds.
+func (k *rowsKeeper) Usage(_ context.Context, q spec.UsageAsk) (spec.FleetUsage, error) {
+	return spec.FleetUsage{Agents: []spec.AgentTokens{{Agent: q.Project, Day: q.Day.Unix(), Week: q.Week.Unix(), WeekUnread: q.To.Unix()}}}, nil
+}
+
 // LastHooks echoes what was asked in the row it answers with.
 func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
 	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
+}
+
+// Report answers one agent whose session names a transcript, which the
+// door reads for its sent messages and never sends.
+func (k *rowsKeeper) Report(_ context.Context, q spec.ReportAsk) ([]spec.ReportAgent, error) {
+	return []spec.ReportAgent{{Agent: "hub", Sessions: []spec.ReportSession{{ID: "s1", Started: q.From, Transcript: "/nowhere/s1.jsonl", Woke: true}},
+		Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Unread: 5, Notes: 6}}, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
@@ -257,7 +275,7 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 // and that a place the record refuses is ErrRefusedRow in the engine's words.
 func theOrchestratorsRowGoes(t *testing.T, c Client, k *rowsKeeper, at time.Time) {
 	t.Helper()
-	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
+	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.DoorVersion}
 	if err := c.PutOrchestrator(t.Context(), o); err != nil {
 		t.Fatalf("PutOrchestrator: %v", err)
 	}

@@ -55,7 +55,7 @@ func TestAResumeIntoASessionAnotherProcessHoldsIsRefused(t *testing.T) {
 	tx := transcript.Path(p.claude, wt, id)
 	_ = os.MkdirAll(filepath.Dir(tx), 0o700)
 	_ = os.WriteFile(tx, []byte("{}\n"), 0o600)
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, At: time.Now()}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	p.fake.Exit("acme", "builder", 137)
@@ -106,7 +106,7 @@ func TestAResumeIntoASessionOneUnboundProcessHoldsIsQueued(t *testing.T) {
 	tx := transcript.Path(p.claude, wt, id)
 	_ = os.MkdirAll(filepath.Dir(tx), 0o700)
 	_ = os.WriteFile(tx, []byte("{}\n"), 0o600)
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, At: time.Now()}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	p.fake.Exit("acme", "builder", 137)
