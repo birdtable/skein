@@ -1,7 +1,7 @@
 package gitread
 
 // A save ref is where a stand-down's work goes when the repo's pre-push
-// gate guards its branches (G-520, #1912's save_ref): the agent pushes
+// gate guards its branches (save_ref): the agent pushes
 // HEAD to it with its own git, its hooks on, so the gate sees the push and
 // lets the ref through, and skein reads here whether it landed. skein
 // pushes nothing to it: gitread reads (R8), and a push from skein's own

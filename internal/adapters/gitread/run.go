@@ -1,6 +1,6 @@
 package gitread
 
-// The one git skein runs (#3541): every read here, the fetch, the
+// The one git skein runs: every read here, the fetch, the
 // ls-remote and the worktree move go through a gitrun.Git, which starts
 // git at the path gitAt found with none of this process's GIT_ variables
 // (a hook's GIT_DIR, a GIT_CONFIG_COUNT that names a credential.helper or a
@@ -146,7 +146,7 @@ func writeVerb(parent context.Context, limit time.Duration, dir string, v gitrun
 // loginWrite runs v, a Login verb, through writeVerb. On git 2.54 and later
 // gitrun refuses a verb whose configuration names a config hook, which no
 // pin turns off; where the account's global config names one, loginWrite
-// runs v once more with NoAccount (#3541): the account's credential helpers
+// runs v once more with NoAccount: the account's credential helpers
 // alone of its config, in its own home, so the login is made and the
 // account's hook neither refuses it nor runs. Every other account logs in
 // as before, its url rewrites and ssh command read. A hook the repository's
@@ -198,7 +198,7 @@ const maxRead = 4 << 20
 
 // transports are the ways a fetch or an ls-remote of skein's may
 // reach a remote: https, http and ssh for a forge (http for one on the
-// machine's own network, as git reached before #3541), and file for a
+// machine's own network, as git reached before gitrun), and file for a
 // clone on the machine (a test's, and a roster that names a folder).
 func transports() []string { return []string{"file", "http", "https", "ssh"} }
 

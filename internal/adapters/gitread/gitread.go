@@ -39,9 +39,9 @@ const (
 // DefaultStatusTimeout is how long one git status may take before it is
 // tried again, once, and then unread: 3 seconds was too short for a
 // worktree on a machine at load 18, and R3 refused stops and idle sleeps
-// over trees it only could not read in time (B-474). machine.toml's
+// over trees it only could not read in time. machine.toml's
 // [git] status_timeout sets it. It was 15 s; gitrun ends any run past 10
-// (#3517), so it is MaxStatusTimeout, the longest a read can take.
+// seconds, so it is MaxStatusTimeout, the longest a read can take.
 const DefaultStatusTimeout = MaxStatusTimeout
 
 // statusTimeout is what SetStatusTimeout set, 0 for the default.
@@ -116,7 +116,7 @@ func (DefaultBranch) NoRemote(ctx context.Context, dir string) ([]string, error)
 
 // noUpstream and detached are what readStatus says of a branch with no upstream
 // and of a detached HEAD, which an e2e agent checking out what it tests
-// leaves; both are counted against the remote branches (B-113).
+// leaves; both are counted against the remote branches.
 const (
 	noUpstream = "the branch has no upstream, so what is unpushed is not known"
 	detached   = "a detached HEAD has no upstream to be ahead of"
@@ -127,7 +127,7 @@ const (
 // carry. A worktree setup made with `git worktree add -b skein/<agent>`
 // has no upstream until its first `git push -u`, so a hub or a lead that
 // never pushed, and a builder that pushed without -u, read as "not known"
-// and R3 refused every stand-down of them (B-113). Remote refs that are
+// and R3 refused every stand-down of them. Remote refs that are
 // stale only count more commits as unpushed, never fewer. A count that
 // can't be read leaves the state as it was: not known.
 func notOnRemote(ctx context.Context, dir string, st *State) {
