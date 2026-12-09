@@ -20,18 +20,18 @@ import (
 func TestArgsKeepOnlyTheProgram(t *testing.T) {
 	t.Parallel()
 	lines := []gp.Cmdline{
-		{Pid: 41, Argv: []string{"/Users/you/.local/bin/claude", "--resume", "/home/you/a b/918a89bc.jsonl", "--name=hub"}},
+		{Pid: 41, Argv: []string{"/opt/acme/bin/claude", "--resume", "/srv/acme/a b/918a89bc.jsonl", "--name=hub"}},
 		{Pid: 52, Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110"}},
 		{Pid: 63, Argv: []string{"/bin/zsh", "-c", "claude --resume 918a89bc-1111-4111-8111-111111111111"}},
 		{Pid: 74, Argv: []string{"/usr/bin/claudette", "--name=hub"}},
-		{Pid: 85, Argv: []string{`C:\Users\a\.local\bin\Claude.EXE`, "-r", "x"}},
+		{Pid: 85, Argv: []string{`C:\acme\bin\Claude.EXE`, "-r", "x"}},
 		{Pid: 96},
 	}
 	got, err := argsOf(lines, nil, "claude")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pids := pidsOf(got); !slices.Equal(pids, []int{41, 52, 85}) || got[0].Argv[2] != "/home/you/a b/918a89bc.jsonl" {
+	if pids := pidsOf(got); !slices.Equal(pids, []int{41, 52, 85}) || got[0].Argv[2] != "/srv/acme/a b/918a89bc.jsonl" {
 		t.Fatalf("%+v", got)
 	}
 	if _, err := argsOf(nil, nil, "claude"); err == nil {
@@ -67,7 +67,7 @@ func TestALeftOutProcessReadsUnknownNeverNotRunning(t *testing.T) {
 // session, and two processes open one transcript (R4).
 func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
 	t.Parallel()
-	cli := `C:\Users\a\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\cli.js`
+	cli := `C:\acme\npm\node_modules\@anthropic-ai\claude-code\cli.js`
 	got, ok := programLine([]string{`C:\Program Files\nodejs\node.exe`, "--no-warnings", cli, "--resume", "x"}, "claude")
 	if !ok || len(got) != 3 || got[0] != cli || got[1] != "--resume" {
 		t.Errorf("a node line with claude's cli.js: %q %v", got, ok)
