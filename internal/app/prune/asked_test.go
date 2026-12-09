@@ -54,9 +54,12 @@ func TestAWaitOnTheDiskFloorPrunesInItsRoundAndThenGoes(t *testing.T) {
 		Effective: config.Effective{Project: "tidy", Agent: "lead", Kind: "lead", Priority: 1, Hash: "0123456789ab"}}}}
 	round := func(now time.Time) plan.Plan { return plan.Make(t.Context(), world, guards, now) }
 	below := func() bool { return disk.Check(t.Context(), contract.Start{}).Refused }
-	pruneAt := func(now, asked time.Time) []Item {
+	// the fleet's memory of its starts' waits, kept across rounds as its crew keeps it, nil at the first
+	var waits map[string]time.Time
+	pruneAt := func(now time.Time, queued []string) []Item {
 		t.Helper()
-		gone, failed := Scheduled{Dirs: d, Roster: fixtures.Roster("tidy"), Every: 24 * time.Hour, OnFloor: time.Hour, Below: below(), Asked: asked, Now: now,
+		gone, failed := Scheduled{Dirs: d, Roster: fixtures.Roster("tidy"), Every: 24 * time.Hour, OnFloor: time.Hour, Below: below(), Now: now,
+			Queued: queued, Waits: &waits, JobWait: jobs.DiskWaitBegan,
 			Plan: func(ctx context.Context, roster string) ([]Item, error) {
 				return ForRoster(ctx, Deps{Project: "tidy", Roster: roster, Registry: stopped{}, Dirs: d, After: 7 * 24 * time.Hour, Git: fakeGit{},
 					Named: func(a string) bool { return a == "builder" }, Now: now,
@@ -74,34 +77,26 @@ func TestAWaitOnTheDiskFloorPrunesInItsRoundAndThenGoes(t *testing.T) {
 	if err := agentdir.MarkPruned(d.State, now.Add(-10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	waits := Waits{}
 	p := round(now)
-	if len(p.Actions) != 1 || p.Actions[0].Do != plan.Queued || p.Actions[0].Guard != guard.NameDisk {
+	if queued := p.OnDiskFloor(); len(queued) != 1 || queued[0] != "lead" {
 		t.Fatalf("the start on a full disk: %+v, want it queued on the disk floor", p.Actions)
 	}
-	if gone := pruneAt(now, time.Time{}); len(gone) != 0 {
+	if gone := pruneAt(now, nil); len(gone) != 0 {
 		t.Fatalf("with no wait asking, the prune ten minutes after the last took %+v", gone)
 	}
-	asked := waits.Round(p, now)
-	if !asked.Equal(now) {
-		t.Fatalf("the wait that began this round asks at %v, want %v", asked, now)
+	if gone := pruneAt(now, p.OnDiskFloor()); len(gone) != 1 || !waits["lead"].Equal(now) {
+		t.Fatalf("the prune the wait asked for took %+v, want the old scratch; the waits kept %v", gone, waits)
 	}
-	if gone := pruneAt(now, asked); len(gone) != 1 {
-		t.Fatalf("the prune the wait asked for took %+v, want the old scratch", gone)
-	}
-	// had the start still waited, its wait would not ask again
-	if again := waits.Round(p, now.Add(time.Minute)); !again.Equal(asked) {
-		t.Errorf("the same wait a round later asks at %v, want %v", again, asked)
-	}
-	if gone := pruneAt(now.Add(time.Minute), asked); len(gone) != 0 {
-		t.Errorf("the wait the prune ran for had it prune again: %+v", gone)
+	// had the start still waited a round later, its wait would not ask again
+	if gone := pruneAt(now.Add(time.Minute), p.OnDiskFloor()); len(gone) != 0 || !waits["lead"].Equal(now) {
+		t.Errorf("the wait the prune ran for had it prune again: %+v, the waits kept %v", gone, waits)
 	}
 	p = round(now.Add(time.Minute))
 	if len(p.Actions) != 1 || p.Actions[0].Do != plan.Start {
 		t.Fatalf("the round after the prune: %+v, want the start through", p.Actions)
 	}
-	if left := waits.Round(p, now.Add(time.Minute)); !left.IsZero() || len(waits) != 0 {
-		t.Errorf("the start through still waits at %v: %v", left, waits)
+	if gone := pruneAt(now.Add(time.Minute), p.OnDiskFloor()); len(gone) != 0 || len(waits) != 0 {
+		t.Errorf("the start through: the prune took %+v and the waits kept %v", gone, waits)
 	}
 
 	// a job's wait: old scratch fills the disk again, and a run holds a place in the disk-wait queue
@@ -123,8 +118,7 @@ func TestAWaitOnTheDiskFloorPrunesInItsRoundAndThenGoes(t *testing.T) {
 	if err != nil || !began.After(now) {
 		t.Fatalf("the run waiting on the disk began at %v (%v), want after the last prune at %v", began, err, now)
 	}
-	later := time.Now()
-	if gone := pruneAt(later, began); len(gone) != 1 {
+	if gone := pruneAt(time.Now(), nil); len(gone) != 1 {
 		t.Fatalf("the prune the job's wait asked for took %+v", gone)
 	}
 	if below() {

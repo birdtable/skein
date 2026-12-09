@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -44,9 +43,8 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
-	// its CI runs' reads (#4209), the held notes each agent was nudged for, what its rounds could not tell,
-	// and when each start queued on the disk floor began to wait
-	ci, nudged, untold, waits := newCIWatch(), map[string]int{}, &loop.Untold{}, prune.Waits{}
+	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
+	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
@@ -86,7 +84,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(ctx, release, fl, nudged, p, waits)
+			endRound(ctx, release, fl, nudged, p.OnDiskFloor())
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
 			// It reads the status the plan was read from, not the fleet again.
@@ -129,6 +127,6 @@ func reread(fl *crew) *crew {
 		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
-	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows
+	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits
 	return nfl
 }
