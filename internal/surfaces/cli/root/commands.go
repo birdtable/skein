@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -698,6 +698,38 @@ agent whose ticket is done.
 	return c
 }
 
+func logCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:   names.Log,
+		Short: "Write to your team's run log",
+		Long: names.Expand(`Writes to your team's run log, through the fleet's worker under the Engine.
+
+  skein {log} now "<what you are doing>" --apply`),
+		Args: cobra.NoArgs,
+	}
+	c.AddCommand(withApply(&cobra.Command{
+		Use:   "now <text>",
+		Short: "Write your NOW line in your team's run log",
+		Long: names.Expand(`Writes one line, NOW (<you>): <HH:MM>Z <text>, as the last line of today's
+log in your team's run log, on its repo's default branch. You run no git and
+need no push right: the fleet's worker under the Engine writes it as you,
+through the forge, in the order the lines were asked for. A line that meets
+the log moved by another is read and written again, [runlog] push_retries
+times (2 unless skein.toml says); past that it says so and exits 1, and so
+does a forge or a branch rule that refuses the write, naming it.
+
+Without --apply it says the line and the file and writes nothing.
+
+  skein {log} now "picked up the stand-down fix; PR next"
+  skein {log} now "proved tree 3f2a9c1" --apply`),
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " ")}))
+		},
+	}, "Write it (default: say what would be written)"))
+	return c
+}
+
 func jobCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
@@ -707,7 +739,8 @@ func jobCmd() *cobra.Command {
 every project, and the commands that need a slot. skein {job} <name> -- <command>
 waits for a slot, in turn, runs the command holding it, and exits with its
 status. While the disk is below [disk] available it waits first, saying
-"disk below floor", and a watch tells the agent's lead once. The turn is the machine's, the same from every project: the job's
+"disk below floor", the Engine's next round prunes the agents' folders for it,
+and a watch tells the agent's lead once. The turn is the machine's, the same from every project: the job's
 first (first = ["e2e"] unless it names its own) from any project, then
 whoever asked first across every project; skein {job} prints each job's
 rule and why each waiter is where it is. A crash frees the slot. With no
@@ -1404,10 +1437,12 @@ func hookFloorCmd() *cobra.Command {
 		Long: names.Expand(`The agent's start context, part by part: skein's brief and skills, the
 plugins and the config home's skills the runtime lists, and the runtime's own
 tool definitions and system prompt, each in tokens, estimated as the bytes over
-skein.toml's [brief] chars_per_token (4 unset). A part that can't be read says
-unread, never 0, and the total says the start context is more than it counts.
-It names the keys that cut what is on: plugins_enabled and skills_enabled in
-the runtime block of the agent's or its kind's file.
+skein.toml's [brief] chars_per_token (4 unset). Each part is read before the
+roster's cuts and after them, as the agent starts. A part that can't be read
+says unread, never 0, and the total says the start context is more than it
+counts. It names the keys that cut what is on: plugins_enabled and
+skills_enabled in the runtime block of the agent's or its kind's file, and
+[brief] max_chars in skein.toml, which caps skein's brief.
 
   skein {hook} floor builder-2
   skein {hook} floor builder-2 --json`),

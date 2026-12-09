@@ -3,7 +3,7 @@ package hooks
 // The ask guard's reads (7.2, R9): the roster and the phase, handed to
 // guard.Ask, which decides. An unreadable phase or roster refuses. A
 // question the guard records is written here, as a guard.decision line the
-// watch tells its lead and the record from, and one that cannot be
+// notice round tells its lead and the record from, and one that cannot be
 // written is let through to wait for a person.
 
 import (

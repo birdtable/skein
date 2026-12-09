@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -128,6 +129,22 @@ type StalledSlot struct {
 	Queue   string
 	Quiet   time.Duration
 	Waiting int
+	// Waiters are those waiting behind it, in turn, each as Who says it.
+	Waiters []string
+}
+
+// QuietFor is how long the run has used no CPU time, to the minute, as
+// skein job says it: "42m", "1h5m".
+func (s StalledSlot) QuietFor() string {
+	return strings.TrimSuffix(s.Quiet.Round(time.Minute).String(), "0s")
+}
+
+// An UnreadSlot is a held slot whose holder could not be read: whose it is
+// and whether its run stalls are both unread, never quiet (#396).
+type UnreadSlot struct {
+	Queue string
+	Slot  int
+	Why   string
 }
 
 // Who is the holder as one word: project/agent, or the pid of a person's

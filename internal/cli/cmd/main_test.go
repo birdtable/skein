@@ -34,6 +34,7 @@ import (
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/eventbook"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 // roomyDisk is a disk of the tests' own, far above the disk guard's floor.
@@ -61,6 +62,8 @@ func TestMain(m *testing.M) {
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
 	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
+	read.Wired = read.Host{Machine: machine.Read, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
+		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
 	// so a box low on space plans as any other (#3475)
 	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
@@ -77,7 +80,7 @@ func TestMain(m *testing.M) {
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in
-	Engine = spec.Engine{List: worker.At}
+	Engine = spec.Engine{List: memoryList}
 	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)

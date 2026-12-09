@@ -3,4 +3,5 @@ contract int
 fleets []spec.EngineFleet
 fleets[].name string
 fleets[].file string
+fleets[].env map[string]string omitempty
 fleets[].since time.Time

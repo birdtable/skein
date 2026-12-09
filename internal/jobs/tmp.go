@@ -57,7 +57,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	}
 	unwatch := func() {}
 	if run.Held != nil {
-		unwatch = run.Held.Watch(os.Getpid())
+		unwatch = run.Held.Watch()
 	}
 	code, err := host(ctx, run.Out, run.Argv, record...)
 	unwatch()

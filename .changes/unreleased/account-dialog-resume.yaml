@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  - `account_dialog = "resume"` resumes an agent whose session another account wrote, in the same config home, past Claude's "This session belongs to another account" dialog, using Claude's own switch, so it keeps its conversation and no dialog stands before its brief. `fresh` is still the default. With `report`, the agent's lead is now told through its inbox as the session opens, naming the agent, its kind and both accounts.
+time: 2026-12-09T02:40:00.000000+00:00

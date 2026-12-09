@@ -157,6 +157,13 @@ func TestAPinToNoHomeIsSaidInThePlan(t *testing.T) {
 // 99% of the 5-hour window, read a minute ago, resetting in two hours.
 func fullAccounts(t *testing.T, env map[string]string) {
 	t.Helper()
+	accountsAt(t, env, 99)
+}
+
+// accountsAt is fullAccounts with each account's five-hour window at pct, which resets in two
+// hours.
+func accountsAt(t *testing.T, env map[string]string, pct float64) {
+	t.Helper()
 	src, err := filepath.Abs(filepath.Join("..", "..", "adapters", "account", "cswap", "testdata", "cswap"))
 	if err != nil {
 		t.Fatal(err)
@@ -177,8 +184,8 @@ func fullAccounts(t *testing.T, env map[string]string) {
 	now := time.Now().UTC()
 	five, week := now.Add(2*time.Hour).Format(time.RFC3339), now.Add(72*time.Hour).Format(time.RFC3339)
 	acct := func(n int) string {
-		return fmt.Sprintf(`"%d": {"email": "%s", "organizationUuid": "00000000-0000-4000-8000-0000000000a%d", "consecutiveFailures": 0, "lastError": null, "lastGood": {"five_hour": {"pct": 99.0, "resets_at": %q}, "seven_day": {"pct": 40.0, "resets_at": %q}}, "fetchedAt": %d}`,
-			n, []string{"", "alex", "sam", "kim"}[n]+"@example.com", n, five, week, now.Add(-time.Minute).Unix())
+		return fmt.Sprintf(`"%d": {"email": "%s", "organizationUuid": "00000000-0000-4000-8000-0000000000a%d", "consecutiveFailures": 0, "lastError": null, "lastGood": {"five_hour": {"pct": %.1f, "resets_at": %q}, "seven_day": {"pct": 40.0, "resets_at": %q}}, "fetchedAt": %d}`,
+			n, []string{"", "alex", "sam", "kim"}[n]+"@example.com", n, pct, five, week, now.Add(-time.Minute).Unix())
 	}
 	body := `{"schemaVersion": 2, "accounts": {` + acct(1) + "," + acct(2) + "," + acct(3) + `}}`
 	if err := os.WriteFile(filepath.Join(dir, "cache", "usage.json"), []byte(body), 0o600); err != nil {

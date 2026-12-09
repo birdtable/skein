@@ -1,0 +1,3 @@
+body: |-
+  - An agent whose turn the account's usage limit ended is continued once the reset has passed: skein posts it one note telling it to carry on, `limit_resume_after` (5m, a machine.toml `[notify]` setting `skein check` reads) after the reset, never to a person and never twice. A limited agent whose account shows no full window now reads `limit, reset unread`, not plain idle, and gets no continue.
+time: 2026-12-09T02:46:01.000000+00:00

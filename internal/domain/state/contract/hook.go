@@ -90,11 +90,13 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 
 // A HookReading is the last hook event a session's runtime sent: which
 // session, its kind and detail, when, and whether a tool's end followed it
-// (the index's names).
+// (the index's names). Tool is when the session's last tool event came, zero
+// for none; a reading with only that has no Kind.
 type HookReading struct {
 	Session, Kind, Detail string
 	At                    time.Time
 	ToolAfter             bool
+	Tool                  time.Time
 }
 
 // A Derived is a state and, for Unknown, what could not be read.

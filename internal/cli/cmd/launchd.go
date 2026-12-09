@@ -29,7 +29,7 @@ import (
 // UseService reads it from the Service.
 var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
-// Service is the watch's host, launchd here, as cmd/skein wires it (#781).
+// Service is the Engine's host, launchd here, as cmd/skein wires it (#781).
 var Service spec.Service
 
 // UseService wires s as the host of the Engine's unit, and whether it drives a login
@@ -43,9 +43,6 @@ func UseService(s spec.Service) {
 // WatchLog takes the streams into a day log until restore: adapters/daylog (#3527).
 var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
 var launchd = func() spec.Service { return Service }
-
-// crashFile, beside watch.log, holds the unit's own stdout and stderr (#3527).
-const crashFile = "watch.crash.log"
 
 // loadWatch is up --apply --watch from a person or an agent (watchReady
 // refuses it first): the Engine's one unit installed and running, and only
@@ -69,7 +66,7 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if code := ensureEngine(ctx, fl.Dirs, project); code != 0 {
 		return code
 	}
-	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}); code != 0 {
+	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { return engine.Answers(ctx, EngineDoor, fl.Dirs.State, con.DryRun()) }); code != 0 {
 		return code
 	}
 	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)
@@ -127,10 +124,10 @@ func Down(d paths.Dirs, o DownOptions) int {
 	list, err := fleets(d)
 	var found engine.Found
 	if err == nil {
-		found, err = engine.Find(list, project)
+		found, err = engine.Find(ctx, list, project)
 	}
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the Engine's list: %v", err))
+		return ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err)))
 	}
 	if !found.Handed {
 		return ui.End(ui.Done(project + " is not handed to the Engine"))
@@ -164,15 +161,11 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		return nil // placeRoster says it does not load
 	}
 	project, l := t.Formation.Project, launchd()
-	log, logErr := projectFile(d, project, "watch.log")
-	if logErr != nil {
-		log = "the watch's log"
-	}
 	doc := engine.Doctor{Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why", Setup: names.Expand(names.Tool + " {setup} --apply")}
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
-		doc.Found, err = engine.Find(list, project)
+		doc.Found, err = engine.Find(ctx, list, project)
 	}
 	if doc.ListErr = err; err == nil && doc.Handed { // the Engine is asked only about a fleet handed to it
 		doc.EngineJob, doc.EngineErr = l.State(ctx, doc.Engine)

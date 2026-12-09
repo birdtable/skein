@@ -66,6 +66,7 @@ func sections(b *strings.Builder, r Report, z zone) {
 	itemSection(b, "Failures", r.Failures, z)
 	itemSection(b, "Stalls", r.Stalls, z)
 	stallNoticeSection(b, r.StallNotices)
+	toldSection(b, r.Told)
 	refusalSection(b, r.Refusals, z)
 	blockedSection(b, r.Blocked)
 	restartSection(b, r.Restarts, z)

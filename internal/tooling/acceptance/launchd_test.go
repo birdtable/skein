@@ -13,7 +13,9 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -41,15 +43,22 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t)  // the Engine's socket is in it, held to a socket path's length
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	stopLoose := launchdsEngine(t, dir, env) // a command's, before the unit is loaded
 	if r := run("doctor"); !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
 		t.Errorf("doctor before: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
+	stopLoose()
+	r, stopEngine := upAsLaunchdRunsIt(t, dir, env, run, "up", "--apply", "--watch")
+	if r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
 		t.Fatalf("up --apply --watch: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := os.Stat(plist); err != nil {
@@ -64,6 +73,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Fatalf("the Engine's unit is not loaded: %v", err)
 	}
 	unit, _, _ := strings.Cut(string(loaded), "\n")
+	stopEngine()
 	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // loaded, and its Engine stopped
 		t.Fatal(err)
 	}
@@ -108,6 +118,13 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Errorf("the hook's events, the Engine stopped, called launchd, which only a person's command may:\n%s", calls)
 	}
 	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
+	if r := run("down", "--apply"); r.Code == 0 || !strings.Contains(r.Out(), "the Engine is down: nothing taken off; start it and run down again") {
+		t.Errorf("down --apply, the Engine down: exit %d, want it refused:\n%s", r.Code, r.Out())
+	}
+	launchdsEngine(t, dir, env) // launchd's, started again
+	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
+		t.Errorf("a refused down took tidy off the Engine's list: %+v", owned)
+	}
 	upped, _ := os.ReadFile(launchctl)
 	if r := run("down", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "watch is down") {
 		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
@@ -119,12 +136,61 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if since := strings.TrimPrefix(string(b), string(upped)); !strings.Contains(string(upped), "bootstrap gui/") || strings.Contains(since, "bootout") {
 		t.Errorf("launchctl calls, the Engine loaded by up and not booted out by down:\n%s", b)
 	}
-	if listed, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "fleets.json")); err != nil || strings.Contains(string(listed), `"tidy": {`) {
-		t.Errorf("down left tidy on the Engine's list: %v\n%s", err, listed)
+	if owned := engineFleets(t, env); len(owned) != 0 {
+		t.Errorf("down left tidy on the Engine's list: %+v", owned)
 	}
 	if r := run("doctor"); !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
 		t.Errorf("doctor after down: exit %d:\n%s", r.Code, r.Out())
 	}
+}
+
+// launchdsEngine starts skein-engine on env's state folder, as the unit the
+// fake launchctl holds loaded would have it run, which the fake does not:
+// up --apply --watch hands its fleet over once the Engine answers, and down
+// takes it off only through it. It is stopped when t ends, or sooner by the
+// stop returned.
+func launchdsEngine(t *testing.T, dir string, env map[string]string) (stop func()) {
+	t.Helper()
+	enginetest.PageOfItsOwn(t.Context(), t, env)
+	return enginetest.Again(t, dir, env)
+}
+
+// upAsLaunchdRunsIt runs args, an up that loads the Engine's unit, and
+// starts skein-engine once the fake launchctl holds the unit loaded, as
+// launchd runs a job it loads, which the fake does not: the up waits for
+// the Engine to answer before it hands its fleet over. An up that loads no
+// unit starts none. stop stops the Engine it started.
+func upAsLaunchdRunsIt(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result, args ...string) (r clitest.Result, stop func()) {
+	t.Helper()
+	enginetest.PageOfItsOwn(t.Context(), t, env)
+	job := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "jobs", "dev.skein.engine")
+	_, err := os.Stat(job)
+	loadedBefore := err == nil
+	done := make(chan clitest.Result, 1)
+	go func() { done <- run(args...) }()
+	stop = func() {}
+	for {
+		select {
+		case r = <-done:
+			return r, stop
+		case <-time.After(50 * time.Millisecond):
+		}
+		if _, err := os.Stat(job); err == nil && !loadedBefore {
+			stop = enginetest.Again(t, dir, env)
+			return <-done, stop
+		}
+	}
+}
+
+// engineFleets is what the Engine of env's state folder owns, read through
+// its door.
+func engineFleets(t *testing.T, env map[string]string) []spec.EngineFleet {
+	t.Helper()
+	owned, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Fleets(t.Context())
+	if err != nil {
+		t.Fatalf("the Engine's list: %v", err)
+	}
+	return owned.Fleets
 }
 
 // plistString is the string under key in a plist launchd reads, "" for none.
@@ -175,17 +241,19 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
+	r, stopEngine := upAsLaunchdRunsIt(t, dir, env, run, "up", "--apply", "--watch")
+	if r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
 		t.Fatalf("up --apply --watch: exit %d:\n%s", r.Code, r.Out())
 	}
+	listed := engineFleets(t, env)
+	stopEngine() // the plist's own Engine, below, owns the fleet again from the machine's database
 	b, err := os.ReadFile(filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	plist := string(b)
-	listed, err := worker.Read(worker.ListFile(filepath.Join(env["XDG_STATE_HOME"], "skein")))
-	if err != nil || len(listed) != 1 {
-		t.Fatalf("the Engine's list: %v %v", listed, err)
+	if len(listed) != 1 {
+		t.Fatalf("the Engine's list: %+v", listed)
 	}
 	folder, _ := filepath.EvalSymlinks(dir)
 	if f := listed[0]; f.Name != "tidy" || filepath.Dir(f.File) != folder {
@@ -280,18 +348,23 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	_, env, run := unkeptFleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t)  // the Engine records its socket there
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
 	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
-	home := "the watch runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
+	home := "the fleet's worker runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), home) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR set: exit %d, no %q:\n%s", r.Code, home, r.Out())
 	}
-	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), home) {
+	if r, _ := upAsLaunchdRunsIt(t, dir, env, run, "up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), home) {
 		t.Fatalf("up --apply --watch with CLAUDE_CONFIG_DIR set: exit %d, want %q:\n%s", r.Code, home, r.Out())
 	}
 	if r := run("down", "--apply"); r.Code != 0 {
@@ -299,7 +372,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	}
 
 	env["CLAUDE_CONFIG_DIR"] = ""
-	const def = "the watch runs with the default config home"
+	const def = "the fleet's worker runs with the default config home"
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), def) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR unset: exit %d, no %q:\n%s", r.Code, def, r.Out())
 	}
@@ -315,9 +388,9 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 			t.Errorf("with CLAUDE_CONFIG_DIR unset the plist carries %s:\n%s", kv, b)
 		}
 	}
-	listed, err := worker.Read(worker.ListFile(filepath.Join(env["XDG_STATE_HOME"], "skein")))
-	if err != nil || len(listed) != 1 {
-		t.Fatalf("the Engine's list: %v %v", listed, err)
+	listed := engineFleets(t, env)
+	if len(listed) != 1 {
+		t.Fatalf("the Engine's list: %+v", listed)
 	}
 	if v, ok := listed[0].Env["CLAUDE_CONFIG_DIR"]; ok {
 		t.Errorf("with CLAUDE_CONFIG_DIR unset the fleet is handed with it: %q", v)

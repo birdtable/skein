@@ -376,15 +376,15 @@ linters:
         # moved into its layer, is named by its own files ("$" at the end). The
         # imports against the grain are the exclusions'
         # layer baseline, below; the layer test holds both to the table.
-        # gopsutil fills the process and machine ports on Windows alone
-        # Linux and macOS read them themselves. The repo test
-        # TestGopsutilIsLinkedOnWindowsAlone is the proof, over the builds.
+        # go-proc reads the process and machine ports on every system,
+        # Windows too, so no file imports gopsutil. The repo test
+        # TestNoPackageImportsGopsutil is the proof, over the builds.
         gopsutil:
           list-mode: lax
-          files: ["$all", "!**/*_windows.go"]
+          files: ["$all"]
           deny:
             - pkg: github.com/shirou/gopsutil
-              desc: "gopsutil is the Windows adapters' alone"
+              desc: "go-proc reads every system; gopsutil is linked through it alone"
         # Every TOML read and edit moved onto go-toml/v2; the library it
         # replaced stays out.
         toml:
@@ -1356,7 +1356,7 @@ linters:
       # shared-calls spared end
       # skein: the files gate/exemptions.yaml holds for arch.ports.24, one row each; the list
       # only falls, and TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds the two together.
-      - path: ^(internal/adapters/account/cswap/nowait_test\.go|internal/adapters/forge/github/run_test\.go|internal/adapters/git/git\.go|internal/adapters/git/nowait_test\.go|internal/adapters/gitread/hooks_unix_test\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job\.go|internal/adapters/launcher/tmux/job_test\.go|internal/adapters/machine/trusted_test\.go|internal/adapters/proc/args_windows\.go|internal/adapters/runtime/claude/nowait_test\.go|internal/adapters/runtime/claude/read/nowait_test\.go|internal/cli/cmd/fleetup\.go|internal/cli/cmd/job\.go|internal/facts/binding/nowait_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop\.go|internal/jobs/stop_test\.go|internal/jobs/stop_unix\.go|internal/jobs/stop_windows\.go|internal/jobs/stopcmd_test\.go|internal/plan/terminate_unix\.go|internal/plan/terminate_windows\.go|internal/tooling/clitest/run_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
+      - path: ^(internal/adapters/account/cswap/nowait_test\.go|internal/adapters/forge/github/run_test\.go|internal/adapters/git/git\.go|internal/adapters/git/nowait_test\.go|internal/adapters/gitread/hooks_unix_test\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/adapters/machine/trusted_test\.go|internal/adapters/runtime/claude/nowait_test\.go|internal/adapters/runtime/claude/read/nowait_test\.go|internal/cli/cmd/fleetup\.go|internal/cli/cmd/job\.go|internal/facts/binding/nowait_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop\.go|internal/jobs/stop_test\.go|internal/jobs/stop_unix\.go|internal/jobs/stop_windows\.go|internal/jobs/stopcmd_test\.go|internal/plan/terminate_unix\.go|internal/plan/terminate_windows\.go|internal/tooling/clitest/run_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
         linters: [depguard]
         text: "arch\\.ports\\.24:"
       # skein: clitest is the tests' own harness, run from TestMain and the tests alone. It
@@ -1464,10 +1464,6 @@ linters:
       - path: (^|/)internal/phase/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
-      # plan -> machine
-      - path: (^|/)internal/plan/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
       # registry -> formation
       - path: (^|/)internal/registry/[^/]+\.go$
         linters: [depguard]
@@ -1480,28 +1476,10 @@ linters:
       - path: (^|/)internal/view/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # view/read -> adapters/gitread
-      - path: (^|/)internal/view/read/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
-      # view/read -> adapters/proc
-      - path: (^|/)internal/view/read/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/adapters/proc' is not allowed
-      # view/read -> machine
-      - path: (^|/)internal/view/read/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
       # layer baseline end
       # core's lint baseline: each row names the ticket whose change retires it; delete a
       # row with its finding, and warn-unused names one that matches nothing.
       # #3458: the system checks move into the platform libraries, with no new OS-named file meanwhile.
-      - path: ^internal/adapters/machine/memory\.go$
-        linters: [forbidigo]
-        text: "use of `runtime\\.GOOS`"
-      - path: ^internal/adapters/proc/args\.go$
-        linters: [forbidigo]
-        text: "use of `runtime\\.GOOS`"
       - path: ^internal/adapters/machine/hostfault_test\.go$
         linters: [forbidigo]
         text: "use of `os\\.Getuid`"

@@ -135,7 +135,8 @@ same session.
     inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
               fleet's inbox table; on disk only the agent's wake file, which its hook watches
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
-              a spec.Git, so it parses and never runs git
+              a spec.Git, so it parses and never runs git; Append writes a NOW line through
+              spec.Forge's RunLog and PutRunLog, read again and retried on a moved file
 
 ## The rest
 
@@ -193,7 +194,8 @@ same session.
                  stream held open for as long as its context (stream.go). HoldNote,
                  HeldNotes, HandNotes and DropNotes are spec.InboxRows': a fleet's inbox,
                  the notes its Host holds for an agent until its session takes them (inbox.go)
-    adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
+    adapters/forge/github/ spec.Forge over gh, read only but for the run log's day file (runlog.go,
+                 fenced to the runs folder before gh runs): a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
     adapters/runtime/claude/read/   Claude's session records, ~/.claude/sessions/<pid>.json,
@@ -217,8 +219,8 @@ same session.
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
                  database open (Databases, which the program hands in from engine/store) and
-                 a worker of its own (worker/'s Run), kept in worker/'s fleets.json, which a
-                 new process owns again before it listens
+                 a worker of its own (worker/'s Run), kept in the machine's database's
+                 engine_fleets, which a new process owns again before it listens
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

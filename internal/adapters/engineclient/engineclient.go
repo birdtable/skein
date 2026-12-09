@@ -153,10 +153,10 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 	return out, contract(out.Contract)
 }
 
-// Own asks the engine to own the fleet name, its roster file, an absolute
-// path.
-func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
-	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.DoorVersion, Name: name, File: file})
+// Own asks the engine to own the fleet f: its name, its roster file, an
+// absolute path, and its worker's environment.
+func (c Client) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
+	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.DoorVersion, Name: f.Name, File: f.File, Env: f.Env})
 }
 
 // LetGo asks the engine to let the fleet name go.

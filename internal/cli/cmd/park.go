@@ -74,7 +74,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code, ended := parkHanded(ctx, fl, a.Name, o.Quiet); ended {
 		return code
 	}
-	if refused, err := fl.ParkAtPrompt(ctx, a, fl.read, parkWithin); err != nil {
+	if refused, err := fl.ParkAtPrompt(ctx, a, caller(), fl.read, parkWithin); err != nil {
 		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
 			return ending.As(ending.Failed, ui.Die("%v", unheld))
 		}

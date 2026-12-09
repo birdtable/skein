@@ -1,9 +1,12 @@
 package statusread
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -31,6 +34,33 @@ func Contexts(ctx context.Context, reads func(state string) spec.EngineReads, st
 		out[g.Agent] = g
 	}
 	return out, nil
+}
+
+// Readings is Contexts with a reading for every agent q asks of: one the
+// Engine gave none of is unread, its mode and last text with it, saying why.
+func Readings(ctx context.Context, reads func(state string) spec.EngineReads, state string, q spec.ContextsAsk) map[string]spec.ContextReading {
+	got, unread := Contexts(ctx, reads, state, q)
+	why := cmp.Or(strings.Join(unread, "; "), "skein-engine gave no reading of it")
+	out := make(map[string]spec.ContextReading, len(q.Agents))
+	for _, a := range q.Agents {
+		g, ok := got[a.Agent]
+		if !ok {
+			g = spec.ContextReading{Agent: a.Agent, Unread: why, ModeUnread: why, LastUnread: why}
+		}
+		out[a.Agent] = g
+	}
+	return out
+}
+
+// LastTextOf is the last text of agent's transcript at a path, as
+// skein-engine reads it: "" where it is not read, which a close takes as
+// no links.
+func LastTextOf(reads func(state string) spec.EngineReads, state, project, agent string) func(path string) string {
+	return func(path string) string {
+		q := spec.ContextsAsk{Project: project, At: time.Now(), Agents: []spec.ContextAsk{{Agent: agent, Binding: &spec.Binding{Transcript: path}, LastText: true}}}
+		got, _ := Contexts(context.Background(), reads, state, q) //nolint:forbidigo // a close's ledger line takes no context; EngineDeadline bounds the read
+		return got[agent].LastText
+	}
 }
 
 // ContextAskOf asks for the context of c's agent, in session, never reading

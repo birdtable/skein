@@ -13,6 +13,8 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
+
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -48,7 +50,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	// The fleet's chain has its first lines once the worker's round is in.

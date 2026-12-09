@@ -41,7 +41,7 @@ type list struct {
 	fleets []spec.Fleet
 }
 
-func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
+func (l list) Read(context.Context) ([]spec.Fleet, error) { return l.fleets, nil }
 
 // The Engine's unit runs skein-engine, with no argument, in the Engine's
 // folder, logging there; the program is beside skein, with its extension; with nothing of a
@@ -115,11 +115,11 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	t.Parallel()
 	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/srv/acme/skein.toml"}}}
-	found, err := Find(l, "acme")
+	found, err := Find(t.Context(), l, "acme")
 	if err != nil || !found.Handed {
 		t.Errorf("Find = %+v, %v", found, err)
 	}
-	if found, err := Find(nil, "acme"); found.Handed || err != nil {
+	if found, err := Find(t.Context(), nil, "acme"); found.Handed || err != nil {
 		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 
@@ -190,5 +190,20 @@ func TestTheFirstFolderWithAGitThatRunsIsGits(t *testing.T) {
 	}
 	if got := GitFolder(one, runs) + GitFolder(path, nil); got != "" {
 		t.Errorf("no git that runs, and nothing to ask: %q", got)
+	}
+}
+
+// TestDoctorNamesEachLogWhereItIs: the Engine's log sits in its own folder
+// and the crash log beside the fleet's watch.log, so a failed unit's line
+// that named one beside the other would send a person to the wrong folder.
+func TestDoctorNamesEachLogWhereItIs(t *testing.T) {
+	t.Parallel()
+	state := "state"
+	want := filepath.Join(state, "engine", "engine.log") + " and " + filepath.Join(state, "acme", "watch.crash.log") + " say why"
+	if got := LogsSay(state, "acme"); got != want {
+		t.Errorf("LogsSay = %q, want %q", got, want)
+	}
+	if got := LogsSay("", "acme"); !strings.Contains(got, "the Engine's log") || !strings.Contains(got, "watch.crash.log") {
+		t.Errorf("with no state folder, LogsSay = %q: it names neither log", got)
 	}
 }

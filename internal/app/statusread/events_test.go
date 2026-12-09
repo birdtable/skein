@@ -17,7 +17,7 @@ import (
 
 type listed []spec.Fleet
 
-func (l listed) Read() ([]spec.Fleet, error)                    { return l, nil }
+func (l listed) Read(context.Context) ([]spec.Fleet, error)     { return l, nil }
 func (l listed) Hand(context.Context, spec.Fleet) (bool, error) { return false, nil }
 func (l listed) Take(context.Context, string) (bool, error)     { return false, nil }
 

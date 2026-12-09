@@ -61,6 +61,9 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 | builder-3 | unread | unread | unread | unread |
 | e2e | unread | unread | unread | unread |
 | fleet | unread | unread | unread | unread |
+- tokens by kind: none in the span
+- databases at the night's start and end: unread
+- runtime version: unread
 
 ## Tokens and RAM per role
 

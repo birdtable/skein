@@ -84,6 +84,9 @@ type Decision struct {
 	Deny   bool
 	Held   bool
 	Record bool
+	// Digest is the rate guard's: the message is not sent as it is, and
+	// is held in the receiver's inbox instead, with the others past the limit.
+	Digest bool
 	Reason string
 }
 

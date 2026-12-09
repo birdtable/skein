@@ -5,10 +5,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -78,5 +80,32 @@ func TestGatherReadsThroughDeps(t *testing.T) {
 	}
 	if b := Brief(context.Background(), nil, "builder-2", d); b != "" {
 		t.Errorf("a project that did not load briefed %q", b)
+	}
+}
+
+// A start's brief is capped at the roster's [brief] max_chars, and at
+// spec.BriefMax where it sets none: long instructions are cut to the cap,
+// the cut naming the file a session reads for the rest (#136).
+//
+// What it costs when this fails: a roster that cuts its brief still starts
+// each agent with the whole of it, or one that sets nothing loses part of
+// today's brief.
+func TestTheBriefIsCappedAtMaxChars(t *testing.T) {
+	t.Parallel()
+	tr, err := config.Load(config.Paths{Roster: fixtures.Roster("acme"), Machine: fixtures.Machine()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("Build the shop with care. ", 600)
+	d := Deps{Dirs: paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)}, ReadFile: func(string) ([]byte, error) { return []byte(long), nil }}
+	p := &Project{Tree: tr}
+	whole := Brief(context.Background(), p, "builder-2", d)
+	if n := utf8.RuneCountInString(whole); n > spec.BriefMax || n < spec.BriefMax-500 {
+		t.Errorf("unset: the brief is %d characters, want just under %d", n, spec.BriefMax)
+	}
+	tr.Formation.Brief = &formation.Brief{MaxChars: 3_000}
+	cut := Brief(context.Background(), p, "builder-2", d)
+	if n := utf8.RuneCountInString(cut); n > 3_000 || !strings.Contains(cut, "cut:") {
+		t.Errorf("max_chars 3000: the brief is %d characters, and names its cut %v:\n%s", n, strings.Contains(cut, "cut:"), cut)
 	}
 }

@@ -53,7 +53,7 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
 	path, err := c.Stand.Holds()
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, c.By, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
+		err = plan.HoldParked(path, a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 	}
 	if err != nil {
 		return "", fmt.Errorf("holding it parked: %w", err)
@@ -73,10 +73,10 @@ func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.O
 // bounded by within. It returns why it was refused, said, or why it failed;
 // neither once it is closed. A hold that could not be written is NotHeld,
 // and nothing was closed.
-func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, reread func(context.Context), within time.Duration) (string, error) {
+func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, by string, reread func(context.Context), within time.Duration) (string, error) {
 	path, err := c.Stand.Holds()
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, c.By, "", c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
+		err = plan.HoldParked(path, a.Name, by, "", c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 	}
 	if err != nil {
 		return "", NotHeld{fmt.Errorf("could not hold %s parked, so nothing was closed: %w", a.Name, err)}
@@ -105,10 +105,10 @@ func (c *Crew) ParkForNotes(ctx context.Context, name string, reread func(contex
 	if a.WithYou != "" || c.Unparkable(a) != "" {
 		return "", false
 	}
-	if refused, err := c.ParkAtPrompt(ctx, a, reread, within); err != nil || refused != "" {
+	if refused, err := c.ParkAtPrompt(ctx, a, plan.BySkein, reread, within); err != nil || refused != "" {
 		return "", false
 	}
-	why := "parked at its prompt by " + c.By + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"
+	why := "parked at its prompt by " + plan.BySkein + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"
 	c.Stand.Log(name, Parked, why, nil)
 	return why, true
 }
