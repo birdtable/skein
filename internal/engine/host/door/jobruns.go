@@ -14,7 +14,7 @@ import (
 func jobRunsRoutes(mux *http.ServeMux, k Keeper) {
 	inMachine(mux, k.JobHistory, spec.EngineKeepJobRunPath, func(m *spec.EngineKeepJobRun) *int { return &m.Contract },
 		func(ctx context.Context, h spec.JobHistory, m *spec.EngineKeepJobRun) (any, error) {
-			return spec.EngineDone{Contract: spec.ContractVersion}, h.KeepJobRun(ctx, m.Run, m.Before)
+			return spec.EngineDone{Contract: spec.DoorVersion}, h.KeepJobRun(ctx, m.Run, m.Before)
 		})
 	inMachine(mux, k.JobHistory, spec.EngineJobRunsPath, func(m *spec.EngineJobRunsAsk) *int { return &m.Contract },
 		func(ctx context.Context, h spec.JobHistory, m *spec.EngineJobRunsAsk) (any, error) {
@@ -22,6 +22,6 @@ func jobRunsRoutes(mux *http.ServeMux, k Keeper) {
 			if runs == nil {
 				runs = []spec.JobRun{}
 			}
-			return spec.EngineJobRuns{Contract: spec.ContractVersion, Runs: runs}, err
+			return spec.EngineJobRuns{Contract: spec.DoorVersion, Runs: runs}, err
 		})
 }
