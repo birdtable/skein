@@ -1,3 +1,3 @@
 body: |-
-  - Where skein's words still named the watch for what the Engine now does, they name the Engine. Doctor says the Engine's user unit cannot be installed with systemd off, and points at the Engine's log when the Engine's unit is failed. `up --watch` says which config home the fleet's worker runs with, and a day log that can't be opened is the fleet worker's log. The worker's log files keep their names, `watch.log` and `watch.crash.log`.
+  - Where skein's words still named the watch for what the Engine now does, they name the Engine. Doctor says the Engine's user unit cannot be installed with systemd off, and when the Engine's unit is failed it points at the Engine's log and the fleet's crash log, each at its own path. `up --watch` says which config home the fleet's worker runs with. The worker's log files keep their names, `watch.log` and `watch.crash.log`.
 time: 2026-12-09T02:50:16.000000+01:00
