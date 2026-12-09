@@ -89,7 +89,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 		con.Info("%s", why)
 	}
 	logStop(fl, a.Name, parkedAction, why)                                   //nolint:contextcheck // the record is written whatever the context says
-	stop, stopped := holdsOf(fl.Dirs, fl.Roster.Project).PersonsStop(a.Name) // the park closed it, and a stop's hold stands
+	stop, stopped := holdsOf(fl.Dirs, fl.Roster.Project).PersonsStop(a.Name) //nolint:contextcheck // the holds' calls bound their own wait; the park closed it, and a stop's hold stands
 	return o.ends(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
 }
 

@@ -35,7 +35,7 @@ const (
 // the rows scope picks (agents is empty for ReleasePersons) and returns
 // the agents it released, sorted. A row the record would not keep is
 // ErrRefusedRow, and leaves nothing written.
-type HoldRows interface { //nolint:iface // port: the store implements it and the Host calls it, outside this package
+type HoldRows interface {
 	Holds(ctx context.Context, project string) ([]StopHold, error)
 	PutHolds(ctx context.Context, holds []StopHold, overStops bool) error
 	ReleaseHolds(ctx context.Context, project string, agents []string, scope string) ([]string, error)
@@ -121,8 +121,8 @@ func holdsFrom(project string, held []EngineHold) []StopHold {
 }
 
 var (
-	holdsMu sync.Mutex
-	holdsAt func(state string) HoldRows
+	holdsMu sync.Mutex                  //nolint:gochecknoglobals // the registry, as seam does for the rest
+	holdsAt func(state string) HoldRows //nolint:gochecknoglobals // the registry, as seam does for the rest
 )
 
 // RegisterHolds wires at as the build's way to a fleet's stop holds, by the

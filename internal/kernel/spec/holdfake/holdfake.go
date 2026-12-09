@@ -22,13 +22,14 @@ type Holds struct {
 
 var _ spec.HoldRows = (*Holds)(nil)
 
-var states sync.Map // state folder to its *Holds
+var states sync.Map //nolint:gochecknoglobals // state folder to its *Holds: the registry's functions take no value to hold it
 
 // At is the holds of the Engine of state, made on its first use: one fake
 // for a state folder, so tests with folders of their own never meet.
 func At(state string) spec.HoldRows {
 	v, _ := states.LoadOrStore(state, &Holds{})
-	return v.(*Holds)
+	h, _ := v.(*Holds)
+	return h
 }
 
 // Wire registers At as the build's holds, which it stays for the test
@@ -36,7 +37,8 @@ func At(state string) spec.HoldRows {
 func Wire(t testing.TB, state string) *Holds {
 	t.Helper()
 	spec.RegisterHolds(At)
-	return At(state).(*Holds)
+	h, _ := At(state).(*Holds)
+	return h
 }
 
 // Holds is every hold of project, sorted by agent.

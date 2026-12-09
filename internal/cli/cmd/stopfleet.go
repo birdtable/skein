@@ -300,7 +300,7 @@ func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
 	// between two of its rounds: a round under way reads the agent running,
 	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(agents, by, fleetNow()); err != nil {
+	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(agents, by, fleetNow()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0

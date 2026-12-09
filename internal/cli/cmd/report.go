@@ -121,7 +121,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()}
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
 	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
-	put := holdsOf(st.dirs, f.Project).PutDown() // unread holds date nothing: the lead's own idle stands
+	put := holdsOf(st.dirs, f.Project).PutDown() //nolint:contextcheck // the holds' calls bound their own wait; unread holds date nothing, the lead's own idle stands
 	for _, a := range f.Agents {
 		s := byName[a.Name]
 		ra := morning.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: contract.State(s.State), Note: s.Note}

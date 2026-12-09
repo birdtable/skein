@@ -27,7 +27,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if act.Load() != nil {
 		return 0
 	}
-	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents)
+	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents) //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
 	}
