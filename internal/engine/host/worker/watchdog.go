@@ -11,11 +11,14 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime/pprof"
+	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/write"
@@ -109,4 +112,21 @@ func Finished(state, fleet string, at time.Time) error {
 		return err
 	}
 	return write.File(path, []byte(at.UTC().Format(time.RFC3339)+"\n"), write.Mode(0o600))
+}
+
+// LastRound is when fleet's last round finished, as Finished kept it, the
+// zero time when none has.
+func LastRound(state, fleet string) (time.Time, error) {
+	path, err := paths.Dirs{State: state}.LastRound(fleet)
+	if err != nil {
+		return time.Time{}, err
+	}
+	b, err := os.ReadFile(path) //nolint:gosec // skein's own state file, its name checked by paths
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 }

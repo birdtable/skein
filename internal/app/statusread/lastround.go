@@ -4,21 +4,29 @@ package statusread
 // a worker hung in one shows a time that stops moving.
 
 import (
-	"errors"
-	"io/fs"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
+// Rounds reads when fleet's last round finished, the zero time when none
+// has. The binary wires the Engine worker's own reader (wire_worker.go),
+// beside the file's writer.
+var Rounds func(state, fleet string) (time.Time, error) //nolint:gochecknoglobals // the binary's wiring, as plan.RoundWatchdog
+
 // LastRound is when fleet's last round finished, as a stamp, "" when no
 // worker has finished one here; a file that can't be read adds its line to
 // unread.
 func LastRound(d paths.Dirs, fleet string, unread []string) (string, []string) {
-	at, err := lastRound(d, fleet)
+	return lastRound(Rounds, d, fleet, unread)
+}
+
+func lastRound(read func(state, fleet string) (time.Time, error), d paths.Dirs, fleet string, unread []string) (string, []string) {
+	if read == nil {
+		return "", append(unread, "the last round: no reader is wired")
+	}
+	at, err := read(d.State, fleet)
 	if err != nil {
 		return "", append(unread, "the last round: "+err.Error())
 	}
@@ -26,19 +34,4 @@ func LastRound(d paths.Dirs, fleet string, unread []string) (string, []string) {
 		return "", unread
 	}
 	return clock.Stamp(at), unread
-}
-
-func lastRound(d paths.Dirs, fleet string) (time.Time, error) {
-	path, err := d.LastRound(fleet)
-	if err != nil {
-		return time.Time{}, err
-	}
-	b, err := os.ReadFile(path) //nolint:gosec // skein's own state file, its name checked by paths
-	if errors.Is(err, fs.ErrNotExist) {
-		return time.Time{}, nil
-	}
-	if err != nil {
-		return time.Time{}, err
-	}
-	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 }
