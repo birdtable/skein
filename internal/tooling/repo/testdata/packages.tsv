@@ -58,7 +58,7 @@ internal/adapters/template/templatetest	HOST-11
 internal/app	contract
 internal/app/agentrows	HOST-3
 internal/app/bound	HOST-2
-internal/app/capture	ORCH-7
+internal/app/capture	HOST-9
 internal/app/changecontrol	ORCH-1
 internal/app/doctor	HOST-1
 internal/app/doctor/holds	HOST-1
