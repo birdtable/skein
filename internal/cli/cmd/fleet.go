@@ -49,6 +49,9 @@ type crew struct {
 	found account.Found
 	// report is the status the world was read from, with its runtime readings.
 	report StatusReport
+	// budgets is the budgets a round last read, and when: a worker asks the
+	// Engine for the usage behind them once a minute, not each round.
+	budgets budgetsKept
 	// by is when the command's own --wait ends, zero where it has none:
 	// no hand-off to the Engine is waited on past it and enginecmd.Margin.
 	by time.Time

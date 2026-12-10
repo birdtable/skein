@@ -1,0 +1,2 @@
+body: A fleet that sets no budget no longer has skein status or its worker ask the Engine for the month's usage, and a worker asks for it at most once a minute instead of every round, which took most of the Engine's time between commands. A budget only warns, so a minute's delay changes nothing you would see.
+time: 2026-12-10T16:30:00.000000+01:00
