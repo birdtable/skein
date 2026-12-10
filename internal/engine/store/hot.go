@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"sync"
 	"sync/atomic"
 )
 
@@ -38,37 +39,114 @@ func hot(q string) string {
 }
 
 // preparing is a connector whose connections prepare the hot statements once
-// each.
+// each. It also lets a compaction put a fresh file in the database's place
+// under the same *sql.DB (swap.go), and record the writer's statements
+// while the copy is made (record.go).
 type preparing struct {
-	driver.Connector
+	// mu holds inner, gen, open and swapping.
+	mu sync.Mutex
+	// inner is the driver's connector of the file now in place, and gen its
+	// generation: a swap raises it, and a connection of an older one is
+	// never handed out again.
+	inner driver.Connector
+	gen   uint64
+	// open counts the connections of each generation not yet closed.
+	open map[uint64]int
+	// swapping, while a swap runs, is closed as it ends: a connection asked
+	// for meanwhile waits for it.
+	swapping chan struct{}
+	// remake is a connector of the file at the database's path again.
+	remake func() (driver.Connector, error)
+	// rec, while a compaction copies, is where the writer's statements go.
+	rec atomic.Pointer[recorder]
 	// prepared and reused count, over every connection, the hot statements
 	// prepared and the runs that reused one, and ran every statement run
 	// without rows: the tests read them.
 	prepared, reused, ran atomic.Int64
 }
 
+// Driver is the driver of the connector it wraps.
+func (c *preparing) Driver() driver.Driver {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.inner.Driver()
+}
+
 // Connect opens a connection of the connector it wraps, its hot statements
-// prepared as they first run. A connection that can't run a prepared
-// statement by its own methods is handed back as it is.
+// prepared as they first run; while a swap runs, it waits for its end. A
+// connection that can't run a prepared statement by its own methods is
+// handed back as it is.
 func (c *preparing) Connect(ctx context.Context) (driver.Conn, error) {
-	conn, err := c.Connector.Connect(ctx)
+	c.mu.Lock()
+	for c.swapping != nil {
+		ch := c.swapping
+		c.mu.Unlock()
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		c.mu.Lock()
+	}
+	inner, gen := c.inner, c.gen
+	if inner == nil {
+		c.mu.Unlock()
+		return nil, errReopen
+	}
+	c.open[gen]++
+	c.mu.Unlock()
+	conn, err := inner.Connect(ctx)
 	if err != nil {
+		c.closed(gen)
 		return nil, err
 	}
 	in, ok := conn.(innerConn)
 	if !ok {
-		return conn, nil
+		return &plainConn{Conn: conn, by: c, gen: gen}, nil
 	}
-	return &hotConn{innerConn: in, by: c, stmts: map[string]driver.Stmt{}, open: map[string]bool{}}, nil
+	return &hotConn{innerConn: in, by: c, gen: gen, stmts: map[string]driver.Stmt{}, open: map[string]bool{}}, nil
+}
+
+// closed counts a connection of gen closed.
+func (c *preparing) closed(gen uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.open[gen]--; c.open[gen] <= 0 {
+		delete(c.open, gen)
+	}
+}
+
+// current is whether gen is the generation now in place.
+func (c *preparing) current(gen uint64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return gen == c.gen
 }
 
 // Close closes the connector it wraps, which database/sql does as the
 // database closes.
 func (c *preparing) Close() error {
-	if cl, ok := c.Connector.(io.Closer); ok {
+	c.mu.Lock()
+	inner := c.inner
+	c.mu.Unlock()
+	if cl, ok := inner.(io.Closer); ok {
 		return cl.Close()
 	}
 	return nil
+}
+
+// plainConn is a connection that runs no prepared statement, counted as
+// open until it closes.
+type plainConn struct {
+	driver.Conn
+	by  *preparing
+	gen uint64
+}
+
+// Close closes the connection and counts it closed.
+func (c *plainConn) Close() error {
+	defer c.by.closed(c.gen)
+	return c.Conn.Close()
 }
 
 // innerConn is what the driver's connection does, every method database/sql
@@ -86,6 +164,7 @@ type innerConn interface {
 type hotConn struct {
 	innerConn
 	by    *preparing
+	gen   uint64
 	stmts map[string]driver.Stmt
 	// open is the hot reads whose prepared statement has rows not yet
 	// closed: the driver refuses to run a statement again, or close it,
@@ -110,8 +189,28 @@ func (c *hotConn) stmt(ctx context.Context, q string) (driver.Stmt, error) {
 	return st, nil
 }
 
-// ExecContext runs q, from its prepared statement where q is hot.
+var (
+	_ driver.SessionResetter = (*hotConn)(nil)
+	_ driver.Validator       = (*hotConn)(nil)
+)
+
+// ResetSession refuses a connection of a file a swap has put away, so the
+// pool closes it and opens one of the file in place.
+func (c *hotConn) ResetSession(context.Context) error {
+	if !c.by.current(c.gen) {
+		return driver.ErrBadConn
+	}
+	return nil
+}
+
+// IsValid is whether the connection is of the file in place: one that isn't
+// goes back to no pool.
+func (c *hotConn) IsValid() bool { return c.by.current(c.gen) }
+
+// ExecContext runs q, from its prepared statement where q is hot, recorded
+// where a compaction records the writer's.
 func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	recordStmt(ctx, q, args, false)
 	c.by.ran.Add(1)
 	if !hotTexts[q] {
 		return c.innerConn.ExecContext(ctx, q, args)
@@ -128,8 +227,10 @@ func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.Named
 }
 
 // QueryContext runs the read q, from its prepared statement where q is hot
-// and that statement's last rows are closed.
+// and that statement's last rows are closed, recorded where a compaction
+// records the writer's.
 func (c *hotConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	recordStmt(ctx, q, args, true)
 	if !hotTexts[q] || c.open[q] {
 		return c.innerConn.QueryContext(ctx, q, args)
 	}
@@ -178,8 +279,10 @@ func (r *hotRows) ColumnTypeDatabaseTypeName(i int) string {
 	return ""
 }
 
-// Close closes the connection's prepared statements, then the connection.
+// Close closes the connection's prepared statements, then the connection,
+// and counts it closed.
 func (c *hotConn) Close() error {
+	defer c.by.closed(c.gen)
 	var errs []error
 	for q, st := range c.stmts {
 		errs = append(errs, st.Close())

@@ -1,0 +1,3 @@
+body: |-
+  - A database file now shrinks after its sweep deletes rows. Once a quarter of the file is free space, skein-engine puts a fresh copy in its place, so the disk gets the space back. Writes and reads wait at most 150 ms for it. A compaction that can't finish leaves the file as it was, and the fleet's ledger says what it did or why it didn't.
+time: 2026-12-10T18:30:00.000000+01:00
