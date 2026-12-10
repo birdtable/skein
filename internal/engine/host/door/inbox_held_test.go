@@ -3,6 +3,7 @@ package door
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync"
@@ -88,5 +89,32 @@ func TestAHeldReadOfTheInboxAnswersWhenTheNoteIsLetGo(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the held read did not answer after the note was let go")
+	}
+}
+
+// A hook's read of an agent's held notes carries no ?wait and a 2 s budget
+// (R9): with the note still held it answers at once, and a read that does
+// ask a long wait under a shorter budget gives up with its budget, never
+// holding the caller past it.
+//
+// What it costs when this fails: a hook's own call is held for as long as
+// a note waits, and the session it runs for stalls on it.
+func TestAHooksReadOfTheInboxIsNeverHeldPastItsBudget(t *testing.T) {
+	t.Parallel()
+	rows := &notesRows{notes: []spec.HeldNote{{Agent: "builder-2"}}}
+	h := Handler(inboxKeeper{keeper: &keeper{}, rows: rows})
+	ask := `{"contract":` + strconv.Itoa(spec.DoorVersion) + `,"project":"acme","machine":"box","agent":"builder-2"}`
+	read := func(path string, budget time.Duration) time.Duration {
+		ctx, cancel := context.WithTimeout(t.Context(), budget)
+		defer cancel()
+		start := time.Now()
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodPost, "http://engine"+path, strings.NewReader(ask)))
+		return time.Since(start)
+	}
+	if took := read(InboxHeldPath, 2*time.Second); took > 500*time.Millisecond {
+		t.Errorf("a read with no wait took %v with the note held, want at once", took)
+	}
+	if took := read(InboxHeldPath+"?wait=30s", 300*time.Millisecond); took > 1500*time.Millisecond {
+		t.Errorf("a read asking 30 s under a 300 ms budget took %v, want its budget", took)
 	}
 }
