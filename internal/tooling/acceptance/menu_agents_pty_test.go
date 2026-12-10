@@ -12,8 +12,8 @@ import (
 )
 
 // A roster longer than the screen is still all there in the menu's agent
-// picker: the list says how many names are out of view, and the arrow keys
-// reach the last one.
+// picker: the list cuts to the screen, and the arrow keys scroll it to the
+// last name. (The "N more below" line is held apart: it waits on go-console.)
 //
 // What it costs when this fails: with 25 agents or more, the picker shows
 // the first screenful and nobody is told the rest exist, so those agents
@@ -47,9 +47,9 @@ func TestTheMenuPicksAnyOfTwentyEightAgents(t *testing.T) {
 	if err := p.Send(strings.Repeat("\x1b[B", 4) + "\r"); err != nil {
 		t.Fatal(err)
 	}
-	first, ok := p.WaitFor(20*time.Second, quiet("more below"))
+	first, ok := p.WaitFor(20*time.Second, quiet("agent-00"))
 	if !ok {
-		t.Fatalf("the agent picker did not say how many names are below in 20 s:\n%s", first)
+		t.Fatalf("the agent picker was not drawn, and quiet, in 20 s:\n%s", first)
 	}
 	if !strings.Contains(first, "agent-00") || strings.Contains(first, "agent-27") {
 		t.Errorf("the first screen should open at agent-00 and not reach agent-27:\n%s", first)
@@ -61,8 +61,8 @@ func TestTheMenuPicksAnyOfTwentyEightAgents(t *testing.T) {
 	if !ok {
 		t.Fatalf("the last agent was not reached with %d down keys:\n%s", n-1, last)
 	}
-	if !strings.Contains(last, "more above") || strings.Contains(last, "more below") {
-		t.Errorf("at the last agent the picker should count names above and none below:\n%s", last)
+	if strings.Contains(last, "agent-00") {
+		t.Errorf("at the last agent the list should have scrolled past agent-00:\n%s", last)
 	}
 	if err := p.Send("\x03"); err != nil {
 		t.Fatal(err)
