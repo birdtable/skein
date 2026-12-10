@@ -192,42 +192,45 @@ func connectHot(ctx context.Context, path string) (*sql.DB, *preparing, error) {
 	// Each connection the pool opens later runs this too, after the caller
 	// may be gone: its context is the caller's, never cancelled.
 	ctx = context.WithoutCancel(ctx)
-	remake := func() (driver.Connector, error) {
-		// The configuration is the database's: the first connection of each
-		// open sets it, and one opening beside it waits, so none sets it
-		// half way past another's lock.
-		var mu sync.Mutex
-		configured := false
-		c, err := duckdb.NewConnector(path, func(c driver.ExecerContext) error {
-			mu.Lock()
-			defer mu.Unlock()
-			if configured {
-				return nil
-			}
-			configured = true
-			for i, q := range set {
-				if _, err := c.ExecContext(ctx, q, nil); err != nil {
-					// Only the first connection's configuration ends in the lock,
-					// so a lock found at the first SET is that one's, whole.
-					if i == 0 && strings.Contains(err.Error(), "the configuration has been locked") {
-						return nil
-					}
-					return fmt.Errorf("configure the database (%s): %w", q, err)
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err // a nil connector, never a nil *Connector in one
-		}
-		return c, nil
-	}
+	remake := func() (driver.Connector, error) { return newConnector(ctx, path, set) }
 	c, err := remake()
 	if err != nil {
 		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
 	hot := &preparing{inner: c, remake: remake, open: map[uint64]int{}}
 	return sql.OpenDB(hot), hot, nil
+}
+
+// newConnector is path's connector, each connection set up by set. The
+// configuration is the database's: the first connection of each connector
+// sets it, and one opening beside it waits, so none sets it half way past
+// another's lock.
+func newConnector(ctx context.Context, path string, set []string) (driver.Connector, error) {
+	var mu sync.Mutex
+	configured := false
+	c, err := duckdb.NewConnector(path, func(c driver.ExecerContext) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if configured {
+			return nil
+		}
+		configured = true
+		for i, q := range set {
+			if _, err := c.ExecContext(ctx, q, nil); err != nil {
+				// Only the first connection's configuration ends in the lock,
+				// so a lock found at the first SET is that one's, whole.
+				if i == 0 && strings.Contains(err.Error(), "the configuration has been locked") {
+					return nil
+				}
+				return fmt.Errorf("configure the database (%s): %w", q, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err // a nil connector, never a nil *Connector in one
+	}
+	return c, nil
 }
 
 // Put writes facts and source's cursor in one transaction: a fact with no

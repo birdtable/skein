@@ -12,11 +12,11 @@ import (
 // compactWarnings is doctor's warning for each of the Engine's compactions
 // whose last run failed, and into r what could not be read. An Engine not
 // reached from here is said by doctor's other lines already.
-func compactWarnings(d paths.Dirs, r *DoctorReport) []string {
+func compactWarnings(ctx context.Context, d paths.Dirs, r *DoctorReport) []string {
 	if EngineLooks == nil || d.State == "" {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), sizesWait) //nolint:forbidigo // bounded by sizesWait; doctor takes no context
+	ctx, cancel := context.WithTimeout(ctx, sizesWait)
 	defer cancel()
 	jobs, err := EngineLooks(d.State).Jobs(ctx)
 	if err != nil {
