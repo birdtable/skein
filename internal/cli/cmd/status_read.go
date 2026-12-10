@@ -96,12 +96,6 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 	return nil
 }
 
-// readFleetContexts is readContexts for a fleet's round: each agent's context and its rise,
-// which the warning before a limit reads.
-func readFleetContexts(ctx context.Context, fl *crew, r *StatusReport) {
-	readContexts(ctx, fl.Roster, r, fl.Homes, fleetNow(), contextLimits(fl.Dirs, fl.Roster))
-}
-
 // readContexts fills each agent's context and its rise as skein-engine reads
 // them from its transcripts; with no answer every one is unread, never 0.
 func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
