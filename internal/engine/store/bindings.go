@@ -62,6 +62,29 @@ type StartBinder func(e spec.SpoolEvent, old spec.Binding, err error) (b spec.Bi
 // binding as b says, in the transaction that writes its event.
 func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
 
+// eventKept is whether an event of id is in the events. Only a start asks:
+// it writes the binding, which a start already kept must not write again; a
+// stamp is not written where its row is kept, as the insert keeps the first
+// row of an id.
+func eventKept(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
+	var n int
+	err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, id).Scan(&n)
+	return n > 0, err
+}
+
+// stamped is e with the run, config and step of binding b, where b is
+// e's session.
+func stamped(e spec.SpoolEvent, b spec.Binding) spec.SpoolEvent {
+	if b.SessionID != e.Session {
+		return e
+	}
+	e.RunID, e.ConfigVer = b.RunID, b.Config
+	if b.InTurn {
+		e.Step = spec.StepID(e.Session, b.Step)
+	}
+	return e
+}
+
 // takeIn is a hook's event e as it is taken in, with its data's row fields:
 // a session's start keeps its agent's binding as the StartBinder says, its
 // run the binding's (a resume keeps its run) and its data saying what was
@@ -79,21 +102,14 @@ func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fiel
 		return e, fields, nil
 	}
 	if start {
-		// Only a start writes the binding, which a start already kept must
-		// not write again; a stamp is not written where its row is kept, as
-		// the insert keeps the first row of an id.
-		var kept int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, e.ID).Scan(&kept); err != nil || kept > 0 {
+		if kept, err := eventKept(ctx, tx, e.ID); err != nil || kept {
 			return e, fields, err
 		}
 	}
 	old, err := bindingOf(ctx, tx, e.Project, e.Agent)
 	if !start {
-		if err == nil && old.SessionID == e.Session {
-			e.RunID, e.ConfigVer = old.RunID, old.Config
-			if old.InTurn {
-				e.Step = spec.StepID(e.Session, old.Step)
-			}
+		if err == nil {
+			e = stamped(e, old)
 		}
 		return e, fields, nil
 	}
