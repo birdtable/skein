@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // init refuses a --repo that is not owner/name, and a --project that is not a name,
@@ -44,5 +45,37 @@ func TestInitRefusesARepoThatIsNotOwnerName(t *testing.T) {
 				t.Errorf("skein.toml written: %v, want %v", wrote, c.code == 0)
 			}
 		})
+	}
+}
+
+// A plan of init is worked out without writing: the folder holds nothing after
+// PlanInit, only Apply writes the roster and the run log, and a folder with a
+// roster is refused by the plan, before any write.
+//
+// What it costs when this fails: the app's "What it writes" step, which shows
+// this plan, would write the fleet before "Set it up" was chosen.
+func TestPlanInitWritesNothingUntilApply(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	p, err := PlanInit(InitOptions{Dir: dir, Project: "acme", Repo: "me/acme", Pin: "v0.4.1", Team: 2})
+	if err != nil {
+		t.Fatalf("PlanInit: %v", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("the plan wrote %d entries into the folder", len(left))
+	}
+	if !strings.Contains(p.What, "2 agents") || len(p.Body) == 0 {
+		t.Errorf("plan = %q, body %d bytes", p.What, len(p.Body))
+	}
+	if err := p.Apply(); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	for _, f := range []string{p.Toml, filepath.Join(dir, p.Runlog)} {
+		if _, err := os.Stat(f); err != nil {
+			t.Errorf("Apply left %s unwritten: %v", f, err)
+		}
+	}
+	if _, err := PlanInit(InitOptions{Dir: dir, Project: "acme", Pin: "v0.4.1"}); err == nil {
+		t.Error("a folder with a roster was planned over")
 	}
 }
