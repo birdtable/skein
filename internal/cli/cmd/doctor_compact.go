@@ -10,9 +10,9 @@ import (
 )
 
 // compactWarnings is doctor's warning for each of the Engine's compactions
-// whose last run failed, and into r what could not be read. An Engine not
-// reached from here is said by doctor's other lines already.
-func compactWarnings(ctx context.Context, d paths.Dirs, r *DoctorReport) []string {
+// whose last run failed. Unread jobs are no line (R9: unread is not failed):
+// an Engine not reached from here is said by doctor's other lines already.
+func compactWarnings(ctx context.Context, d paths.Dirs) []string {
 	if EngineLooks == nil || d.State == "" {
 		return nil
 	}
@@ -20,7 +20,6 @@ func compactWarnings(ctx context.Context, d paths.Dirs, r *DoctorReport) []strin
 	defer cancel()
 	jobs, err := EngineLooks(d.State).Jobs(ctx)
 	if err != nil {
-		r.Unread = append(r.Unread, "the Engine's compactions: "+err.Error())
 		return nil
 	}
 	var out []string
