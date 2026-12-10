@@ -19,7 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// Test (#4787): the Engine's memory follows the fleets in use. Twenty fleets'
+// Test: the Engine's memory follows the fleets in use. Twenty fleets'
 // databases open, through the Engine's own opener, and eighteen go unused
 // past the idle time: the idle close leaves two open, each held to its 256
 // MiB bound, and what DuckDB says each holds is under it. With no idle close
