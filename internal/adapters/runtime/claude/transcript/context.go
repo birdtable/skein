@@ -14,9 +14,11 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ContextOf is the package's ContextOf.
-func (Reader) ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextReading {
-	return ContextOf(homes, q, at)
+// ContextOf is the package's ContextOf, its rise read through r's memo
+// where it has one (Rises), so a round reads only what each file gained
+// since the last.
+func (r Reader) ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextReading {
+	return contextOf(homes, q, at, r.Rises)
 }
 
 // ContextOf is q's agent's context at at: the context at its last reply,
@@ -24,6 +26,12 @@ func (Reader) ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.Co
 // transcript holds a reply, or q names a session whose own transcript is not
 // in its folders: another one there is not its session's.
 func ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextReading {
+	return contextOf(homes, q, at, nil)
+}
+
+// contextOf is ContextOf with its rise read through memo where it is not
+// nil.
+func contextOf(homes []string, q spec.ContextAsk, at time.Time, memo *Rises) spec.ContextReading {
 	out := spec.ContextReading{Agent: q.Agent}
 	if q.Mode {
 		out.Mode, out.ModeUnread = Mode(Folders(homes, q.Dir, boundTranscript(q.Binding)), q.Session)
@@ -56,7 +64,7 @@ func ContextOf(homes []string, q spec.ContextAsk, at time.Time) spec.ContextRead
 	if out.Context == nil {
 		out.Unread = "no reply in its transcripts"
 	}
-	out.Rise = riseIn(paths, q, at)
+	out.Rise = riseIn(paths, q, at, memo)
 	return out
 }
 
