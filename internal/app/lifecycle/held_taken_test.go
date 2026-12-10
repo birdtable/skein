@@ -11,7 +11,7 @@ import (
 
 // send's closing line says a note its receiver's hook took was delivered,
 // one still in the inbox is waiting there, not read yet, and an inbox it
-// could not read is neither (#4809).
+// could not read is neither.
 //
 // What it costs when this fails: a sender reads "handed to its hook" either
 // way and cannot tell a note the receiver has from one it never took.
@@ -32,7 +32,7 @@ func TestTakenSaysDeliveredOrWaiting(t *testing.T) { //nolint:paralleltest // se
 }
 
 // status counts each seat's notes waiting in its inbox, not read yet, and
-// says nothing for an empty inbox (#4809).
+// says nothing for an empty inbox.
 //
 // What it costs when this fails: a lead cannot see which seat sits on notes
 // it never read.

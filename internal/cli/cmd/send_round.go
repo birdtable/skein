@@ -7,9 +7,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // deliveredWithin is how long send waits, after nudging a running agent, for
@@ -27,19 +26,5 @@ func stillHeld(d paths.Dirs, project, name string) int {
 	if wait <= 0 {
 		return 0
 	}
-	// One call, held at the Engine until the inbox empties or the wait
-	// ends, renewed at the door's limit. A store that answers at once (an
-	// Engine that does not hold the read) is asked again every 100 ms, as
-	// before.
-	for end := time.Now().Add(wait); ; {
-		asked := time.Now()
-		n, err := inbox.PendingWithin(d, project, name, min(time.Until(end), spec.EngineWaitMost))
-		if err != nil || n == 0 {
-			return 0
-		}
-		if !time.Now().Before(end) {
-			return n
-		}
-		time.Sleep(max(0, 100*time.Millisecond-time.Since(asked)))
-	}
+	return lifecycle.HeldWithin(d, project, name, wait)
 }
