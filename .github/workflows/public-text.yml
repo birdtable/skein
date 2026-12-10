@@ -1,11 +1,21 @@
-# .github/workflows/public-text.yml: birdtable/ci's public-text check, on every edit of the pull request.
-# What it reads and why: birdtable/ci docs/public-text.md
+# birdtable/ci's public-text check on each pull request: the text it would publish. What it reads and why:
+# birdtable/ci docs/public-text.md. A newer event cancels the run it supersedes. It runs on a draft too: a
+# draft's text is public once pushed. An edit is read only when it changed the title or the body; any other
+# edit skips the job in a group of its own, so it never cancels a real check. Never under pull_request_target.
 name: public-text
+
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
   public-text:
+    if: ${{ !github.event.repository.private && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}
     uses: birdtable/ci/.github/workflows/public-text.yml@main

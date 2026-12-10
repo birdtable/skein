@@ -93,7 +93,8 @@ script it names must exist, and every asset it lists must be one the release bui
    the proven drain landed as, on main; `git push origin vX.Y.Z` pushes it. Pushing a tag
    starts no build.
 5. **The release workflow builds and publishes it, on hosted runners.** A person starts
-   `release.yml` by hand (`workflow_dispatch`, naming the tag). It has one job, `release`, a call
+   `release.yml` by hand (`gh workflow run release.yml --ref <tag> -f tag=<tag>`, so the run is the tag's own).
+   It has one job, `release`, a call
    of birdtable/ci's `go-release.yml` at a full commit sha, with no steps of its own; it grants the
    call `contents: write`, which only the call's `publish` job takes. The call's jobs
    (birdtable/ci `docs/go-release.md` says what each does and every setting) are, in order:
