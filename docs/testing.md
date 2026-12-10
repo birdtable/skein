@@ -38,7 +38,26 @@ Where machine.toml declares them, `task check`, a full push E2E did not prove, `
 `task release-mac` take the machine's `check` slot through `skein job`, and verify, release-mac,
 `task parity`, `task smoke` and `task journeys-chromium` take `heavy-test`. Each takes a slot
 once and tells what it runs that it holds it (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`), so nothing
-inside waits on its own caller. A branch push and the commit tier take none.
+inside waits on its own caller. A branch push and the commit tier take none of those.
+
+The linter and the binary's build have jobs of their own, so they are not in the tests' queue: where
+machine.toml declares a job named `lint`, each golangci-lint run of the `lint` member (linux and
+darwin, side by side) takes one of its slots, and where it declares `build`, `task build`'s
+`go build` takes one. A job's `cores` is what a run of it gets (GOMAXPROCS and go's `-p`), so
+several slots at a low core count lint and build in parallel without taking the machine. A script
+that starts such a run takes the slot itself, since a PreToolUse hook sees only the line a person
+typed. Without those jobs the runs go as before. The rows are the machine's owner's to add; for a
+15-core machine:
+
+    [jobs.lint]
+    slots = 2
+    cores = 2
+
+    [jobs.build]
+    slots = 2
+    cores = 2
+
+`skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
 ## What a tier does
 

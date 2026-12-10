@@ -137,6 +137,12 @@ x-select: &select
   # push. A branch that changes lint's own config lints its changed folders too: the whole tree
   # under the new config is the hosted static job's, which lints every line on that change.
   GOLANGCI: '{{.TOOLS}}/golangci-lint{{exeExt}}'
+  # Where machine.toml declares a job named lint, each golangci-lint run takes a slot of it (the
+  # linux and darwin runs, two slots), at that job's cores, outside the tests' queue; a caller
+  # that holds it already says so in SKEIN_LINT_HELD.
+  SKEIN: '{{default "skein" .SKEIN_BIN}}'
+  JOBS: {sh: 's=$(command -v {{shellQuote (default "skein" .SKEIN_BIN)}}) && "$s" job --json </dev/null 2>/dev/null || true'}
+  LINTJOB: '{{if and (not .SKEIN_LINT_HELD) (contains "\"lint\": {" .JOBS)}}{{shellQuote .SKEIN}} job lint -- {{end}}'
   LINTALL: '{{if .FULL}}yes{{end}}'
   DIRS: >-
     {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
@@ -231,6 +237,8 @@ x-page: &page
   SKEIN: '{{default "skein" .SKEIN_BIN}}'
   JOBS: {sh: 's=$(command -v {{shellQuote (default "skein" .SKEIN_BIN)}}) && "$s" job --json </dev/null 2>/dev/null || true'}
   HEAVYJOB: '{{if and (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}'
+  # The same for go build of the binary, in a job named build, which the page's vars carry.
+  BUILDJOB: '{{if and (not .SKEIN_BUILD_HELD) (contains "\"build\": {" .JOBS)}}{{shellQuote .SKEIN}} job build -- {{end}}'
   # build's stamp: the tag git describe finds, v0.0.0-<commit> where none reaches, -dirty for
   # changed tracked files, read with no optional lock.
   COMMIT: {sh: 'git rev-parse --short=7 HEAD 2>/dev/null || echo none'}
@@ -487,7 +495,7 @@ tasks:
     # share: it keys a file by its path in the module, so a tree no run has seen is not a cold one.
     # Its lock is this clone's own: by default it locks a file in the temp folder, and a second
     # checkout's run beside it exits "parallel golangci-lint is running". The linux and darwin
-    # runs go side by side, 2 cores each, so it holds itself to 4, and go vet to 2 packages at once: the push hook runs outside any slot, and
+    # runs go side by side, 2 cores each, so it holds itself to 4 (each in a slot of the lint job where machine.toml declares one), and go vet to 2 packages at once: the push hook runs outside any slot, and
     # unbounded each took every core of a machine its builders share. A branch push runs no go vet
     # of its own: golangci-lint's govet reads the same packages, and the drain's proof runs go vet.
     vars: *select
@@ -497,8 +505,8 @@ tasks:
           ID: lint
           CMD: >-
             {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $l || a=$?; exit $a; } & p=$!;
-            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $d || b=$?;
+            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $l || a=$?; exit $a; } & p=$!;
+            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $d || b=$?;
             a=0; wait $p || a=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
@@ -664,7 +672,7 @@ tasks:
           REACH: '{{.REACH}}'
           CMD: >-
             {{.NPM}} --prefix site run build && {{.GATE}} overlay {{shellQuote .PAGE}} &&
-            CGO_ENABLED=0 go build -overlay {{shellQuote .PAGE}} -ldflags="-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}" -o skein{{exeExt}} ./cmd/skein &&
+            CGO_ENABLED=0 {{.BUILDJOB}}go build -overlay {{shellQuote .PAGE}} -ldflags="-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}" -o skein{{exeExt}} ./cmd/skein &&
             {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran,any-skipped --green-word ok --red-word FAIL -count=1
             -timeout {{.TEST_TIMEOUT}} -overlay {{shellQuote .PAGE}} -run '^TestTheCarriedPageHoldsNoAbsoluteURLAndNothingInline$' ./internal/surfaces/view/web
   page-tests:
