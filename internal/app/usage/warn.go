@@ -85,3 +85,32 @@ func Warnings(r Report) []string {
 	}
 	return out
 }
+
+// Unsaid is what a read of the budgets could not say, as the lines status
+// prints under "not read": none where u read whole.
+func Unsaid(u Report, err error) []string {
+	switch {
+	case err != nil:
+		return []string{"budgets: the roster's config: " + err.Error()}
+	case u.Unread != "":
+		return []string{"budgets: " + u.Unread}
+	}
+	return nil
+}
+
+// Every is when something was last read, for a worker that reads it at most
+// once in a while: the zero value is not read yet.
+type Every struct {
+	at    time.Time
+	known bool
+}
+
+// Due is whether it is time to read again at now, every apart, and notes
+// that it is read: a clock gone back is due too.
+func (e *Every) Due(now time.Time, every time.Duration) bool {
+	due := !e.known || now.Sub(e.at) >= every || now.Before(e.at)
+	if due {
+		e.at, e.known = now, true
+	}
+	return due
+}

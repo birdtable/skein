@@ -30,12 +30,7 @@ func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport
 	if err == nil && !asked {
 		return // no budget is set, so none is shown and the Engine's month is not asked for
 	}
-	switch {
-	case err != nil:
-		r.Unread = append(r.Unread, "budgets: the roster's config: "+err.Error())
-	case u.Unread != "":
-		r.Unread = append(r.Unread, "budgets: "+u.Unread)
-	}
+	r.Unread = append(r.Unread, usage.Unsaid(u, err)...)
 	r.usage, r.Budgets = u, usage.Warnings(u)
 }
 
