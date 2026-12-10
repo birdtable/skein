@@ -194,7 +194,7 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 	}
 	// off the list, a fleet's refusal names that cause and the line that hands it over
 	offList := func(roster string) string {
-		return "The Engine isn't keeping rules: it was never handed this fleet. In " + filepath.Dir(roster) + ", run: skein up --apply --watch"
+		return "The Engine isn't keeping tidy, so nothing restarts its agents or brings them back after a reboot. In " + filepath.Dir(roster) + ", run: skein up --apply --watch"
 	}
 	if err := f.OnCall("tidy", other, env); err == nil || err.Error() != offList(other) {
 		t.Errorf("tidy on call from another roster: %v, want %q", err, offList(other))

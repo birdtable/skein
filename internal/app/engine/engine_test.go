@@ -123,7 +123,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 
-	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Up: "skein up --apply --watch",
+	d := Doctor{Found: found, Engine: "dev.skein.engine", Project: "acme", Folder: "/srv/acme", Up: "skein up --apply --watch",
 		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein-engine", From: "PATH"}
 	for _, c := range []struct {
 		job  spec.ServiceJob
@@ -150,7 +150,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	}
 	d.Program = "/tmp/candidate/skein-engine"
 	d.Handed = false
-	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "acme is not handed to the Engine") {
+	if w := d.Warnings(); w[len(w)-1] != "the Engine isn't keeping acme: nothing restarts its agents or brings them back after a reboot. In /srv/acme, run: skein up --apply --watch" {
 		t.Errorf("not handed: %q", w)
 	}
 }

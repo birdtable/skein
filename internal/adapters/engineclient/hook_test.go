@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/lock"
@@ -66,5 +69,21 @@ func TestAHookAskPastItsDeadlineIsSlowOrDownByTheLock(t *testing.T) {
 	}
 	if err := (Client{dial: Dial{}}).slowOrDown(late); errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("an unproven dial: %v, want neither", err)
+	}
+}
+
+// A hook's question for a fleet this machine never set up, which the engine
+// refuses in its own words, is spec.ErrFleetNotSetUp, told apart from a
+// question the engine does not answer and from one that failed.
+//
+// What it costs when this fails: an agent in a fleet with no database here
+// is told to try again, or to restart an engine that is fine.
+func TestAHookAskForAFleetNeverSetUpSaysSo(t *testing.T) {
+	t.Parallel()
+	resp := &http.Response{StatusCode: http.StatusInternalServerError, Status: "500 Internal Server Error",
+		Body: io.NopCloser(strings.NewReader(`{"error":"tidy was never set up on this machine. A person sets it up with: skein setup --apply"}`))}
+	err := refusal(resp, http.MethodPost, spec.HookAskPath)
+	if !errors.Is(err, spec.ErrFleetNotSetUp) || errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("%v, want the fleet named not set up", err)
 	}
 }

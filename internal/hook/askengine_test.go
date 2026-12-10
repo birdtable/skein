@@ -52,7 +52,7 @@ func TestTheEnginesAnswerIsTheHooks(t *testing.T) { //nolint:paralleltest // ser
 }
 
 // With no engine, a tool call is refused with the line a person types and
-// keeps one line of the refusal, its code engine.down; any other event
+// keeps one line of the refusal, its code engine_down; any other event
 // passes, and the hook records nothing else and binds nothing. An engine up
 // but slow is TestAnEngineUpButSlowRefusesNoToolCall's.
 //
@@ -80,7 +80,7 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 		}
 		want := ""
 		if c.says != "" {
-			want = "engine.down"
+			want = "engine_down"
 		}
 		if got := refusedCodes(x); got != want || len(x.bindings) != 0 {
 			t.Errorf("%s: recorded %v (codes %q) and bound %d, want only %q", name, x.kinds(), got, len(x.bindings), want)
@@ -139,7 +139,7 @@ func TestADoorMismatchRefusesAToolCallWithItsSentence(t *testing.T) { //nolint:p
 		}
 		want := ""
 		if c.refused {
-			want = "engine.door"
+			want = "door_mismatch"
 		}
 		if got := refusedCodes(x); len(e.asks) != 1 || got != want || len(x.bindings) != 0 {
 			t.Errorf("%s: asked %d times, recorded %v (codes %q, want %q) and bound %d", name, len(e.asks), x.kinds(), got, want, len(x.bindings))
@@ -156,10 +156,10 @@ func TestAQuestionTheEngineDoesNotAnswerIsRefused(t *testing.T) { //nolint:paral
 	x := newFixture(t, "builder-2", "building")
 	x.d.Engine = &asked{err: spec.ErrEngineNotAsked}
 	x.run(EvPreToolUse, GuardGate, bash("ls"))
-	if said := x.out.String() + x.err.String(); !strings.Contains(said, "gave no answer") {
+	if said := x.out.String() + x.err.String(); !strings.Contains(said, "doesn't answer this hook's questions") || !strings.Contains(said, "skein engine restart --apply") || !strings.Contains(said, "reason: door_mismatch · retry: no") {
 		t.Errorf("%q, want the call refused", said)
 	}
-	if got := refusedCodes(x); got != "engine.not_asked" {
+	if got := refusedCodes(x); got != "door_mismatch" {
 		t.Errorf("the hook recorded %v (codes %q), want only the refusal's line", x.kinds(), got)
 	}
 }

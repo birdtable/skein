@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // Timeouts, in seconds, each the hook's own (hooks, timeout). Recording is
@@ -82,7 +84,7 @@ func Run(runtime, event, guard string, d Deps) int {
 		if alone(event, guard) {
 			return 0 // R9: the plain entry's guards fail open, and nothing could decide in time
 		}
-		return unanswered(event, guard, codeUnread, fmt.Sprintf(noAnswer, budget), nil, d) // the payload is the ask's, still reading it
+		return unanswered(event, guard, reasons.CauseEngineSlow, noAnswer, nil, d) // the payload is the ask's, still reading it
 	}
 	if event == EvPreToolUse && guard != "" {
 		return refuse(d, fmt.Sprintf("skein: the %s guard could not finish in %d s, so it refuses", guard, budget))

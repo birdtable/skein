@@ -123,7 +123,7 @@ func (f *Fleets) hookRows(name string) (door.Rows, error) {
 		}
 	}
 	if !known {
-		return nil, fmt.Errorf("%s was never set up on this machine. A person sets it up with: skein setup --apply", name)
+		return nil, fmt.Errorf("%s %w. A person sets it up with: skein setup --apply", name, spec.ErrFleetNotSetUp)
 	}
 	return f.Ledger(name, true)
 }
