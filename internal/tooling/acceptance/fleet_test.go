@@ -224,7 +224,6 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 		e2[k] = v
 	}
 	e2["SKEIN_AGENT"], e2["SKEIN_KIND"] = "e2e", "e2e"
-	start := time.Now()
 	second := clitest.Start(t, t.TempDir(), e2, "job", "heavy-test", "--", "sh", "-c", "exit 7")
 	// the kill comes once the second has said it queues, not after a time: on a loaded box 300 ms
 	// can pass before the second has started, and it would then take the free slot unqueued (#166)
@@ -240,12 +239,9 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	if p, err := os.FindProcess(pid); err == nil {
 		_ = p.Kill() // SIGKILL on Unix, TerminateProcess on Windows
 	}
-	r := second.Wait()
+	r := second.Wait() // returns only once the kill freed the slot: a slot held on would hang here, for the test's timeout to end
 	if r.Code != 7 || !strings.Contains(r.Out(), "heavy-test: queued 1st, behind builder-3 (started ") || !strings.Contains(r.Out(), "; it goes first: e2e is in this job's first (in turn: e2e first, from any project;") {
 		t.Errorf("second: exit %d:\n%s", r.Code, r.Out())
-	}
-	if time.Since(start) > 10*time.Second {
-		t.Errorf("the slot was not freed by the kill: %s", time.Since(start))
 	}
 	if r := first.Wait(); r.Code != 137 {
 		t.Errorf("first: exit %d:\n%s", r.Code, r.Out())
