@@ -109,22 +109,26 @@ type doorMismatched string
 func (m doorMismatched) Error() string      { return string(m) }
 func (doorMismatched) Is(target error) bool { return target == spec.ErrDoorMismatch }
 
-// An Engine of another door number refuses a tool call with the door's own
-// sentence, which names the Engine and the line to type, and any other event
-// passes; the hook starts, restarts and records nothing.
+// An Engine of another door number, as while a new skein is installed,
+// refuses a guarded tool call with the door's own sentence, which names the
+// Engine and the line to type; a recorded tool call goes through, answered
+// alone and marked door_mismatch, and any other event passes. The hook
+// starts, restarts and binds nothing.
 //
 // What it costs when this fails: the agent reads that the Engine gave no
 // answer, or to update the plugin, while the Engine of the release before
-// is the one to restart.
-func TestADoorMismatchRefusesAToolCallWithItsSentence(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+// is the one to restart; or every tool call is refused for the minute an
+// install takes.
+func TestADoorMismatchRefusesAGuardedToolCallWithItsSentence(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	line := reasons.DoorMismatch(strconv.Itoa(spec.ContractVersion+1), strconv.Itoa(spec.ContractVersion))
 	for name, c := range map[string]struct {
 		event, guard, payload string
 		refused               bool
+		codes                 string
 	}{
-		"a guarded tool call":  {EvPreToolUse, GuardGate, bash("ls"), true},
-		"a recorded tool call": {EvPreToolUse, "", bash("ls"), true},
-		"a prompt":             {EvUserPromptSubmit, "", `{"session_id":"s1","prompt":"hello"}`, false},
+		"a guarded tool call":  {EvPreToolUse, GuardGate, bash("ls"), true, "door_mismatch"},
+		"a recorded tool call": {EvPreToolUse, "", bash("ls"), false, "other"},
+		"a prompt":             {EvUserPromptSubmit, "", `{"session_id":"s1","prompt":"hello"}`, false, ""},
 	} {
 		x := newFixture(t, "builder-2", "building")
 		e := &asked{err: doorMismatched(line)}
@@ -137,12 +141,13 @@ func TestADoorMismatchRefusesAToolCallWithItsSentence(t *testing.T) { //nolint:p
 		case !c.refused && (code != 0 || said != ""):
 			t.Errorf("%s: %d, %q, want it to pass in silence", name, code, said)
 		}
-		want := ""
-		if c.refused {
-			want = "door_mismatch"
+		if got := refusedCodes(x); len(e.asks) != 1 || got != c.codes || len(x.bindings) != 0 {
+			t.Errorf("%s: asked %d times, recorded %v (codes %q, want %q) and bound %d", name, len(e.asks), x.kinds(), got, c.codes, len(x.bindings))
 		}
-		if got := refusedCodes(x); len(e.asks) != 1 || got != want || len(x.bindings) != 0 {
-			t.Errorf("%s: asked %d times, recorded %v (codes %q, want %q) and bound %d", name, len(e.asks), x.kinds(), got, want, len(x.bindings))
+		for _, ev := range x.events {
+			if ev.Kind == spec.SpoolToolBefore && ev.Str(spec.KeyReasonCode) != "door_mismatch" {
+				t.Errorf("%s: its step is %v, want it marked door_mismatch", name, ev.Data)
+			}
 		}
 	}
 }
