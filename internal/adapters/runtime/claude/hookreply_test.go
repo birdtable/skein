@@ -27,6 +27,9 @@ func TestEncodeWritesEachEventsAnswerInClaudesJSON(t *testing.T) {
 			`{"decision":"block","reason":"` + StandDownWords + `"}`},
 		{"stop context", "Stop", spec.Reply{StopContext: "skein note: take #12"},
 			`{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"skein note: take #12"}}`},
+		{"permission denied", "PermissionRequest", spec.Reply{Deny: "skein: Bash: git add -A: ask your lead"},
+			`{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"skein: Bash: git add -A: ask your lead"}}}`},
+		{"permission left to its person", "PermissionRequest", spec.Reply{}, ""},
 		{"nothing to say", "SessionStart", spec.Reply{}, ""},
 		{"an event without JSON", "PostToolUse", spec.Reply{Deny: "no"}, ""},
 	} {

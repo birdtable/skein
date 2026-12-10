@@ -354,8 +354,13 @@ the key is refused.
 
 An agent runs in the permission mode its files set (`permission_mode`), and the allow rules
 they set (`allow = [...]`) are what runs without asking. A command no rule allows is a
-permission prompt, and an unattended agent has nobody to answer it. `skein config show
-<agent>` prints the rules an agent gets, and the file and line each came from.
+permission prompt. In an unattended state that prompt is refused before it shows, through
+Claude's own `PermissionRequest` hook: the agent is told which call nobody is here to approve
+and to take another route or tell its lead with `skein send`, and the refusal is recorded with
+the call. A state that can't be read refuses it too, since it may be unattended. In an
+attended state, or with no phases, the prompt waits for its person as Claude shows it.
+`skein config show <agent>` prints the rules an agent gets, and the file and line each came
+from.
 
 In `bypassPermissions` nothing prompts and the allow rules have no effect. Deny rules and
 skein's own `PreToolUse` guards still hold, and `skein plan` and `skein doctor` name each

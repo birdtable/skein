@@ -1,0 +1,74 @@
+package hook
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/domain/guard"
+)
+
+const permissionAsk = `{"session_id":"s1","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"git add -A"}}`
+
+// permissionDenied is the message x's PermissionRequest answer denied the
+// dialog with, "" when it printed none and so left the dialog to its person.
+func permissionDenied(t *testing.T, x *fixture) string {
+	t.Helper()
+	if x.out.Len() == 0 {
+		return ""
+	}
+	var o struct {
+		HookSpecificOutput struct {
+			HookEventName string `json:"hookEventName"`
+			Decision      struct {
+				Behavior, Message string
+			} `json:"decision"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || o.HookSpecificOutput.HookEventName != "PermissionRequest" || o.HookSpecificOutput.Decision.Behavior != "deny" {
+		t.Fatalf("not a deny of the dialog: %v %s", err, x.out.String())
+	}
+	return o.HookSpecificOutput.Decision.Message
+}
+
+// A permission dialog in a phase nobody watches is denied by the hook with
+// the call it asked for and what to do instead, and the refusal is recorded
+// beside the attention line; an attended phase leaves the dialog to its
+// person; an unread phase or roster denies, since it may be unattended; and
+// a session skein did not start keeps its dialog (R2).
+//
+// Kept for an agent of an unattended fleet that sat at a prompt nobody
+// could see or answer until it expired.
+//
+// What it costs when this fails: an agent of the night's fleet waits at a
+// dialog until a person opens its session, and its lead sees only "waiting
+// on you".
+func TestAnUnattendedPhaseDeniesAPermissionDialog(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "night")
+	if code := x.run(EvPermissionRequest, "", permissionAsk); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if m := permissionDenied(t, x); !strings.Contains(m, "Bash: git add -A") || !strings.Contains(m, guard.PermitWords) || !strings.Contains(m, "phase night") {
+		t.Errorf("the refusal: %q", m)
+	}
+	if k := x.kinds(); len(k) != 2 || k[0] != "attention" || k[1] != "guard.decision" || x.events[1].Str("guard") != "permit" || x.events[1].Str("decision") != "deny" {
+		t.Errorf("the lines: %v %+v", k, x.events)
+	}
+	y := newFixture(t, "builder-2", "building")
+	if y.run(EvPermissionRequest, "", permissionAsk); permissionDenied(t, y) != "" {
+		t.Error("an attended phase denied the dialog its person answers")
+	}
+	for name, z := range map[string]*fixture{"unread phase": newFixture(t, "builder-2", "unread"), "unread roster": newFixture(t, "builder-2", "night")} {
+		if name == "unread roster" {
+			z.loadErr = errAny
+		}
+		if z.run(EvPermissionRequest, "", permissionAsk); !strings.Contains(permissionDenied(t, z), "may be unattended") {
+			t.Errorf("%s left the dialog to wait", name)
+		}
+	}
+	none := newFixture(t, "builder-2", "night")
+	none.d.Env = Env{}
+	if none.run(EvPermissionRequest, "", permissionAsk); none.out.Len() != 0 {
+		t.Error("a session skein did not start had its dialog answered (R2)")
+	}
+}

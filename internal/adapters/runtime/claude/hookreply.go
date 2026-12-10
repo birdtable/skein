@@ -21,6 +21,7 @@ const (
 	eventPreToolUse          = "PreToolUse"
 	eventPostToolUse         = "PostToolUse"
 	eventStop                = "Stop"
+	eventPermissionRequest   = "PermissionRequest"
 )
 
 // DenyExit is the exit status Claude reads from PreToolUse as a deny when
@@ -47,6 +48,19 @@ type preToolUseOut struct {
 		HookEventName            string `json:"hookEventName"`
 		PermissionDecision       string `json:"permissionDecision"`
 		PermissionDecisionReason string `json:"permissionDecisionReason"`
+	} `json:"hookSpecificOutput"`
+}
+
+// permissionOut is a PermissionRequest hook's answer (hooks,
+// PermissionRequest decision control): the dialog is answered for the
+// person, deny with the message Claude shows the model.
+type permissionOut struct {
+	HookSpecificOutput struct {
+		HookEventName string `json:"hookEventName"`
+		Decision      struct {
+			Behavior string `json:"behavior"`
+			Message  string `json:"message"`
+		} `json:"decision"`
 	} `json:"hookSpecificOutput"`
 }
 
@@ -83,6 +97,15 @@ func Encode(event string, r spec.Reply, w io.Writer) error {
 		o.HookSpecificOutput.HookEventName = event
 		o.HookSpecificOutput.PermissionDecision = "deny"
 		o.HookSpecificOutput.PermissionDecisionReason = r.Deny
+		return line(w, o)
+	case eventPermissionRequest:
+		if r.Deny == "" {
+			return nil // the dialog shows, for its person
+		}
+		var o permissionOut
+		o.HookSpecificOutput.HookEventName = event
+		o.HookSpecificOutput.Decision.Behavior = "deny"
+		o.HookSpecificOutput.Decision.Message = r.Deny
 		return line(w, o)
 	case eventPostToolUse:
 		return encodeToolOutput(r.ToolOutput, w)
