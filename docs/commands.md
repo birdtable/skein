@@ -36,7 +36,7 @@ does nothing until you add `--apply`.
 | `skein send NAME TEXT` | a note to an agent, waking it if it sleeps |
 | `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
 | `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs the project on the Engine (`skein up --apply --watch`), whose rounds read it |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's GOMAXPROCS and go's `-p`, and `skein check` warns where slots x cores pass the machine's cores less 1 |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's GOMAXPROCS and go's `-p`, and `skein check` warns where slots x cores pass the machine's cores less 2 |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein open NAME` | print the line that attaches you to an agent's session |
 | `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused |

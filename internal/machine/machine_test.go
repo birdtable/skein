@@ -753,13 +753,13 @@ func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
 	if errs := c.CoreErrors(16); len(errs) != 0 {
 		t.Errorf("14 cores fit 16 less the reserve: %v", errs)
 	}
-	errs := c.CoreErrors(14)
-	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "come to 14, past this machine's 14 cores less a reserve of 1 (13)") {
-		t.Errorf("14 cores on 14: %v", errs)
+	errs := c.CoreErrors(15)
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "come to 14, past this machine's 15 cores less a reserve of 2 (13)") {
+		t.Errorf("14 cores on 15: %v", errs)
 	}
-	hub, err := ParseConfig("machine.toml", []byte("[jobs.tests]\nslots = 2\ncores = 3\n[jobs.lint]\nslots = 2\ncores = 2\n[jobs.build]\nslots = 2\ncores = 2\n"))
-	if err != nil || hub.JobCores() != 14 || len(hub.CoreErrors(15)) != 0 {
-		t.Errorf("tests 2x3, lint 2x2, build 2x2 on 15 cores: %d, %v, %v", hub.JobCores(), hub.CoreErrors(15), err)
+	hub, err := ParseConfig("machine.toml", []byte("[jobs.tests]\nslots = 2\ncores = 2\n[jobs.lint]\nslots = 2\ncores = 2\n[jobs.build]\nslots = 2\ncores = 2\n"))
+	if err != nil || hub.JobCores() != 12 || len(hub.CoreErrors(15)) != 0 {
+		t.Errorf("tests 2x2, lint 2x2, build 2x2 on 15 cores: %d, %v, %v", hub.JobCores(), hub.CoreErrors(15), err)
 	}
 	p, err := ParseConfig("machine.toml", []byte("[pools.p]\nslots = 2\njobs = [\"a\", \"b\"]\n[jobs.a]\ncores = 3\n[jobs.b]\ncores = 5\n"))
 	if err != nil || p.JobCores() != 10 {
