@@ -6,7 +6,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/standdown"
@@ -40,19 +39,5 @@ func markAsked(f *formation.Formation, r *StatusReport) {
 		}
 		a.Note = strings.TrimPrefix(a.Note+"; asked to stand down at "+rq.Asked.Local().Format("15:04")+
 			", not delivered yet: no hook of its session has read it (it loads no skein hook, its wake did not fire, or another session runs)", "; ")
-	}
-}
-
-// markWaiting counts each agent's notes waiting in its inbox, not read yet,
-// and says why where the inbox could not be read.
-func markWaiting(f *formation.Formation, r *StatusReport) {
-	for i := range r.Agents {
-		a := &r.Agents[i]
-		n, err := inbox.Pending(r.dirs, f.Project, a.Name)
-		if err != nil {
-			a.WaitingUnread = err.Error()
-			continue
-		}
-		a.Waiting = n
 	}
 }
