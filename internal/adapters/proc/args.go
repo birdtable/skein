@@ -56,6 +56,12 @@ func argsOf(lines []gp.Cmdline, err error, program string) ([]spec.ProcArgs, err
 	switch {
 	case errors.Is(err, gp.ErrCmdlinesBudget):
 		return nil, fmt.Errorf("the command lines past the first %d are unread: %w", len(lines), err)
+	case errors.Is(err, gp.ErrCmdlinesUnread):
+		// A pid left unread may be a claude holding the session: unknown, not absent.
+		if un, ok := errors.AsType[*gp.CmdlinesUnreadError](err); ok {
+			return nil, fmt.Errorf("%d processes' command lines could not be read in time (pids %v), so whether one of them runs %s is unknown: %w", len(un.Pids), un.Pids, program, err)
+		}
+		return nil, fmt.Errorf("some processes' command lines could not be read in time, so whether one of them runs %s is unknown: %w", program, err)
 	case err != nil:
 		return nil, err
 	case len(lines) == 0:

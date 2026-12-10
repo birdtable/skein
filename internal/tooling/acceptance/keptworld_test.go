@@ -50,54 +50,7 @@ func fastest(run func(args ...string) clitest.Result, args ...string) (time.Dura
 // 28), or a send plans from a world the worker read too long ago.
 func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
-	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
-		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
-	}
-	roster := filepath.Join(dir, "skein.toml")
-	b, _ := os.ReadFile(roster)
-	var more strings.Builder
-	for i := 1; i <= 30; i++ {
-		fmt.Fprintf(&more, "agent%02d = { kind = \"builder\", repo = \"me/tidy\", start = \"on-demand\" }\n", i)
-	}
-	line := `repo = "me/tidy" }` + "\n"
-	grown := strings.Replace(string(b), line, `repo = "me/tidy", start = "on-demand" }`+"\n"+more.String(), 1)
-	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
-		t.Fatalf("the roster init wrote:\n%s", b)
-	}
-	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
-	for i := range 31 {
-		name := "builder"
-		if i > 0 {
-			name = fmt.Sprintf("agent%02d", i)
-		}
-		f := filepath.Join(agents, name, "scratch", "notes.md")
-		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(f, []byte(strings.Repeat("x", 4096)), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
-		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-	}
-	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own
-	kept, weighed := filepath.Join(cache, "observed.json"), filepath.Join(cache, "agents-disk.json")
-	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", roster)
-	tick := time.NewTicker(100 * time.Millisecond)
-	defer tick.Stop()
-	for _, f := range []string{kept, weighed} {
-		for end := time.Now().Add(30 * time.Second); ; <-tick.C {
-			if _, err := os.Stat(f); err == nil {
-				break
-			}
-			if time.Now().After(end) {
-				t.Fatalf("the Engine wrote no %s within 30s:\n%s", filepath.Base(f), w.Out())
-			}
-		}
-	}
+	run, kept, w := keptFleet(t)
 	took, r := fastest(run, "send", "agent07", "the tests are green")
 	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
@@ -169,4 +122,61 @@ func stale(t *testing.T, path string, ago time.Duration) {
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// keptFleet is a machine with the roster of builder and 30 on-demand
+// agents, each with a folder in skein's state, and the Engine's worker on
+// its fleet, once that worker has kept a world and weighed the folders:
+// how to run skein there, the kept world's file and the worker.
+func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string, *clitest.Process) {
+	t.Helper()
+	dir, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	roster := filepath.Join(dir, "skein.toml")
+	b, _ := os.ReadFile(roster)
+	var more strings.Builder
+	for i := 1; i <= 30; i++ {
+		fmt.Fprintf(&more, "agent%02d = { kind = \"builder\", repo = \"me/tidy\", start = \"on-demand\" }\n", i)
+	}
+	line := `repo = "me/tidy" }` + "\n"
+	grown := strings.Replace(string(b), line, `repo = "me/tidy", start = "on-demand" }`+"\n"+more.String(), 1)
+	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
+		t.Fatalf("the roster init wrote:\n%s", b)
+	}
+	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
+	for i := range 31 {
+		name := "builder"
+		if i > 0 {
+			name = fmt.Sprintf("agent%02d", i)
+		}
+		f := filepath.Join(agents, name, "scratch", "notes.md")
+		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(strings.Repeat("x", 4096)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own
+	kept, weighed := filepath.Join(cache, "observed.json"), filepath.Join(cache, "agents-disk.json")
+	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", roster)
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for _, f := range []string{kept, weighed} {
+		for end := time.Now().Add(30 * time.Second); ; <-tick.C {
+			if _, err := os.Stat(f); err == nil {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatalf("the Engine wrote no %s within 30s:\n%s", filepath.Base(f), w.Out())
+			}
+		}
+	}
+	return run, kept, w
 }

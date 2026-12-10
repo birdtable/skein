@@ -151,7 +151,7 @@ func where(a plan.Action) string {
 // planFor reads fl and plans, with the home and account of every start and
 // queued one; an unread plan has been printed, failed.
 func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
-	fl.read(ctx)
+	fl.readAndPut(ctx)
 	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 	if p.Unread != "" {
 		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
