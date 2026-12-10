@@ -1,7 +1,7 @@
 package read
 
 // File reads one config file into a spec.Doc: the size cap, go-toml's parse
-// into a generic tree, and the lines of lines.go joined to each key (#1012).
+// into a generic tree, and the lines of lines.go joined to each key.
 // Three readers each had their own copy of this (formation, config's tree,
 // machine.toml's); File is the one the roster move ends in, and read is the
 // TOML home, so go-toml is imported here.
