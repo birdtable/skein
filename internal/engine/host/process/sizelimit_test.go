@@ -183,6 +183,7 @@ func (sizedMachine) Close() error { return nil }
 // compacts the file, and it stays past its limit until its rows age out
 // days later.
 func TestTheMachinesFilePastItsSizeLimitWithItsUsedBlocksUnderItIsCompacted(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 12, 10, 22, 47, 0, 0, time.UTC)
 	var rows []time.Time
 	for m := range 8 * 60 { // a row a minute since 14:47Z, 0.9 MiB each: 441 MiB used
