@@ -26,13 +26,11 @@ func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport
 	if handed, err := statusread.OnList(ctx, Engine.List, d.State, r.Project); err != nil || !handed {
 		return // a fleet not on the Engine's list reads nothing; the list's error is markEngine's to say
 	}
-	u, err := usage.Of(ctx, file, d, EngineUsage, fleetNow())
-	switch {
-	case err != nil:
-		r.Unread = append(r.Unread, "budgets: the roster's config: "+err.Error())
-	case u.Unread != "":
-		r.Unread = append(r.Unread, "budgets: "+u.Unread)
+	u, asked, err := usage.WhereBudgeted(ctx, file, d, EngineUsage, fleetNow())
+	if err == nil && !asked {
+		return // no budget is set, so none is shown and the Engine's month is not asked for
 	}
+	r.Unread = append(r.Unread, usage.Unsaid(u, err)...)
 	r.usage, r.Budgets = u, usage.Warnings(u)
 }
 
