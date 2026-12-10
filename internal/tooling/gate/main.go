@@ -19,6 +19,7 @@
 //	golden-ticket <changes> <path>...    a command_parity golden that names no ticket
 //	tempdirs <baseline> <path>...        a test file with more bare temp folder calls than its row, or fewer
 //	tempdirs -write <baseline> <path>... the baseline counted again from the tree's test files
+//	repotests <table> <path>...   the repo checks a push of those paths reads, a package and its -run pattern a line
 //	r7list <roster>               write R7's list outside the tree and print its path
 //	linktmp                       a folder reached through a link, outside the tree; print the link
 //	linkdone <link>               remove the folder linktmp made for link, and nothing else
@@ -102,7 +103,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -177,6 +178,7 @@ func commands() map[string]command {
 			}
 			return tempdirs(".", r[0], r[1:], o, e)
 		}},
+		"repotests":     {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return repotests(r[0], r[1:], o, e) }},
 		"r7list":        {n(1), func(_ cfg, r []string, o, e *lines) int { return r7list(r[0], o, e) }},
 		"linktmp":       {n(0), func(_ cfg, _ []string, o, e *lines) int { return linktmp(o, e) }},
 		"linkdone":      {n(1), func(_ cfg, r []string, _, e *lines) int { return linkdone(r[0], e) }},
