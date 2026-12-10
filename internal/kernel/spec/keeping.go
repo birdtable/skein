@@ -54,8 +54,12 @@ type KeepingBook struct {
 	// Round, when not nil, is when a fleet's last round finished, the zero
 	// time where none has; All reads it as it answers.
 	Round func(fleet string) (time.Time, error)
-	mu    sync.Mutex
-	by    map[string]Keeping
+	// Measured, when not nil, is when the world a fleet's watch last kept in
+	// the cache was read, an error where none is kept or it can't be read;
+	// Measures reads it.
+	Measured func(fleet string) (time.Time, error)
+	mu       sync.Mutex
+	by       map[string]Keeping
 }
 
 // Put records k as its fleet's state.
@@ -88,6 +92,37 @@ func (b *KeepingBook) All() []Keeping {
 	}
 	slices.SortFunc(out, func(a, c Keeping) int { return cmp.Compare(a.Fleet, c.Fleet) })
 	return out
+}
+
+// Measures is each listed fleet's measures job as a row: "measures skein",
+// LastAt the time of the world its watch last kept, with no queue to count
+// and no run it notes the start of, so those are not said. Where none is
+// kept, or the time can't be read, the row says so (R5).
+func (b *KeepingBook) Measures() []JobState {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]JobState, 0, len(b.by))
+	for _, k := range b.by {
+		s := JobState{Name: "measures " + k.Fleet}
+		switch at, err := b.measured(k.Fleet); {
+		case b.Measured == nil:
+			s.Unread = "no read of the kept world is wired"
+		case err != nil:
+			s.Unread = "no world kept: " + err.Error()
+		default:
+			s.LastAt = &at
+		}
+		out = append(out, s)
+	}
+	slices.SortFunc(out, func(a, c JobState) int { return cmp.Compare(a.Name, c.Name) })
+	return out
+}
+
+func (b *KeepingBook) measured(fleet string) (time.Time, error) {
+	if b.Measured == nil {
+		return time.Time{}, nil
+	}
+	return b.Measured(fleet)
 }
 
 func (b *KeepingBook) round(fleet string) (time.Time, error) {

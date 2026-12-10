@@ -45,5 +45,8 @@ func (f *Fleets) Jobs() spec.EngineJobs {
 			out.Jobs = append(out.Jobs, s)
 		}
 	}
+	if f.keeping != nil {
+		out.Jobs = append(out.Jobs, f.keeping.Measures()...)
+	}
 	return out
 }

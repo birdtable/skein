@@ -120,7 +120,9 @@ database's writer (the machine's, then each owned fleet's, named `writer skein`)
 intake lane below it, which the history's intake and the sweep share: busy with what and since when
 (left out while idle), the writes waiting and how long the oldest has waited, and how long its last
 transaction took (left out before it has run one). A database that does not say what its writer does
-is a row with `unread` and the reason, never idle. `hook_p99_ms` is left out: the Engine holds no
+is a row with `unread` and the reason, never idle. Each listed fleet also has a `measures` row
+with `last_at`, when the world its watch last kept was read, or `unread` where none is kept: it has
+no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
 hook timings yet, so the answer does not say 0.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to

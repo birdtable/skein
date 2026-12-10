@@ -7,6 +7,7 @@ jobs[].busy_with string omitempty
 jobs[].waiting *int omitempty
 jobs[].longest_wait *time.Duration omitempty
 jobs[].last_unit *time.Duration omitempty
+jobs[].last_at *time.Time omitempty
 jobs[].unread string omitempty
 waiting []spec.WaitingRow
 waiting[].what string

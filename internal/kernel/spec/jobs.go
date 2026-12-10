@@ -16,7 +16,8 @@ const EngineJobsPath = "/engine/jobs"
 // now and BusyWith what that is, both empty while it is idle. Waiting is the
 // count of units queued for it and LongestWait how long the oldest has
 // waited; LastUnit is how long its last unit took. Each is nil where it is
-// not read, and Unread, when set, says why the whole row is not (R5: unread,
+// not read (Waiting also where the job has no queue to count), LastAt is when
+// the job last did its work where it is a periodic one, and Unread, when set, says why the whole row is not (R5: unread,
 // never 0).
 type JobState struct {
 	Name        string         `json:"name"`
@@ -25,6 +26,7 @@ type JobState struct {
 	Waiting     *int           `json:"waiting,omitempty"`
 	LongestWait *time.Duration `json:"longest_wait,omitempty"`
 	LastUnit    *time.Duration `json:"last_unit,omitempty"`
+	LastAt      *time.Time     `json:"last_at,omitempty"`
 	Unread      string         `json:"unread,omitempty"`
 }
 
@@ -46,6 +48,6 @@ type EngineJobs struct {
 
 // JobsRead is the Engine's read of its background jobs. A socket that does
 // not answer is ErrEngineDown.
-type JobsRead interface { //nolint:iface // port: the Host implements it and the engine's client does, outside this package
+type JobsRead interface {
 	Jobs(ctx context.Context) (EngineJobs, error)
 }
