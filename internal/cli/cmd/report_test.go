@@ -124,6 +124,15 @@ func TestTheMorningReportCommand(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &r); code != 0 || err != nil || r["reviewMinutes"].(float64) < 1 {
 		t.Errorf("exit %d %v\n%s", code, err, out)
 	}
+	// --check judges the night: acme's has an agent waiting and counts it
+	// could not read, so it is never 0, and --json says why.
+	out, code = capture(t, func() int {
+		return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: "12h", Check: true, JSON: true})
+	})
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil || code == 0 || v["clean"] != false || float64(code) != v["code"].(float64) {
+		t.Errorf("--check: exit %d %v\n%s", code, err, out)
+	}
 	if _, code := capture(t, func() int { return MorningReport(envDirs(t), ReportOptions{File: "x.toml", Since: "soon"}) }); code != ending.Code(ending.Usage) {
 		t.Errorf("--since soon: exit %d", code)
 	}

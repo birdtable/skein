@@ -71,3 +71,36 @@ func TestReportWakeWithinDefaultsToAMinute(t *testing.T) {
 		}
 	}
 }
+
+// [report] note_held_after and night_min default to 15 minutes and 8 hours,
+// read when set, never meaning any span for the night; a value that is not
+// a time is refused, naming the key.
+//
+// What it costs when this fails: the night's verdict judges by a limit the
+// roster did not set, or a typo'd one passes until the night it should have
+// failed.
+func TestReportNightSettingsDefaultAndTheirCheck(t *testing.T) {
+	t.Parallel()
+	f, err := Parse("skein.toml", []byte(base+builder))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.NoteHeldAfter() != 15*time.Minute || f.NightMin() != 8*time.Hour {
+		t.Errorf("unset: %v, %v", f.NoteHeldAfter(), f.NightMin())
+	}
+	f, err = Parse("skein.toml", []byte(base+"[report]\nnote_held_after = \"5m\"\nnight_min = \"never\"\n"+builder))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.NoteHeldAfter() != 5*time.Minute || f.NightMin() != 0 {
+		t.Errorf("set: %v, %v", f.NoteHeldAfter(), f.NightMin())
+	}
+	for _, c := range []struct{ table, want string }{
+		{`note_held_after = "soon"`, `[report] note_held_after "soon" is not a time above 0`},
+		{`night_min = "long"`, `[report] night_min "long" is not a time like 8h, or never`},
+	} {
+		if _, err := Parse("skein.toml", []byte(base+"[report]\n"+c.table+"\n"+builder)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.table, err)
+		}
+	}
+}

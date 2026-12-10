@@ -445,6 +445,8 @@ count the note as the wake that started it.
 wake_within = "1m"     # a note delivered this near a session's start woke it
 restarts_flag = 3      # flag an agent restarted this often in the span
 failed_turns_flag = 3  # flag an agent with this many failed turns
+note_held_after = "15m" # a note or event held this long is overdue
+night_min = "8h"        # a span shorter than this is not judged as a night
 ```
 
 | Key | Default | What it does |
@@ -452,3 +454,12 @@ failed_turns_flag = 3  # flag an agent with this many failed turns
 | `wake_within` | `1m` | A note delivered to an agent within this time of a session's start counts as the wake that started the session. `skein check` refuses a value that is not a time, `never`, or one past 10m: past it, a note to a session already at work would read as its wake. |
 | `restarts_flag` | `3` | An agent with at least this many restarts in the span is flagged. A compact or a clear is not a restart. `0` flags nothing. `skein check` refuses a value below 0. |
 | `failed_turns_flag` | `3` | An agent with at least this many failed turns in the span is flagged. A turn that failed at the usage limit is counted under limits hit, not here. `0` flags nothing. `skein check` refuses a value below 0. |
+| `note_held_after` | `15m` | A note waiting in an agent's inbox, or an event not yet taken in, for longer than this is overdue, and the night is open. `skein check` refuses a value that is not a time above 0. |
+| `night_min` | `8h` | `skein report --check` judges a span shorter than this as open, not as a night. `never` judges any span. `skein check` refuses a value that is neither a time nor `never`. |
+
+`skein report --check` judges the night from these records alone and exits 0
+when nothing stands open and nothing is unread, 1 when something stands open
+(a dialog unanswered, a note or event held past `note_held_after`, a failed
+notice, a stall, a start still queued) and 4 when something could not be read,
+even beside an open item. An unread count is never 0. The report lists each
+reason; `--json` prints the verdict.

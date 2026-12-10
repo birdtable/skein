@@ -305,6 +305,28 @@
     "wakes": 0,
     "saved": 0
   },
+  "dialogs": {
+    "agents": [],
+    "unread": "the events were not read whole"
+  },
+  "notes": {
+    "held": [
+      {
+        "agent": "builder-2",
+        "count": 2,
+        "since": "2026-10-21T06:40:00Z",
+        "overdue": true
+      }
+    ],
+    "unsent": [
+      {
+        "agent": "builder-3",
+        "latest": "2026-10-21T07:25:00Z",
+        "overdue": false
+      }
+    ]
+  },
+  "pastLimitStarts": 1,
   "unread": [
     "1 event torn, skipped"
   ]
