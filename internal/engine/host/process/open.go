@@ -1,0 +1,90 @@
+package process
+
+import "time"
+
+// A fleet's database opens in one place, openOne, and a let-go closes it
+// outside the lock, in shut, so the other fleets' calls do not wait the
+// close out: a close waits for the reads still running. A reopen of the
+// fleet waits for that close to end, since DuckDB keeps a database by its
+// path until its close completes. Each hand-out of a fleet's database to a
+// caller (Rows, Ledger) is the fleet's last use; the engine's own loops (the
+// clock, the sweep, the weighing) read databases() and are none.
+
+// openOne is the fleet name's open database, or one opened now and wired as
+// take wires one, once a close of it still running has ended; f.mu is held,
+// and let go while it waits. f.open is set.
+func (f *Fleets) openOne(name string) (FleetDatabase, error) {
+	for {
+		if db, ok := f.dbs[name]; ok {
+			return db, nil
+		}
+		ch, closing := f.closing[name]
+		if !closing {
+			break
+		}
+		f.mu.Unlock()
+		<-ch
+		f.mu.Lock()
+	}
+	db, err := f.open(name)
+	if err != nil {
+		return nil, err
+	}
+	f.dbs[name] = db
+	f.wire(name, db)
+	f.opened()
+	return db, nil
+}
+
+// wire has db's writer tell the stream the tables each commit moves, and say
+// the transactions that held it long, as the fleet name's.
+func (f *Fleets) wire(name string, db FleetDatabase) {
+	if a, ok := db.(announcer); ok {
+		a.Announce(func(tables []string) { f.stream.moved(name, tables) })
+	}
+	if t, ok := db.(slowTeller); ok && f.say != nil {
+		say := f.say
+		t.TellSlow(func(what string, took time.Duration) {
+			say("%s's writer was held %s by %s", name, took.Round(time.Millisecond), what)
+		})
+	}
+}
+
+// unwire stops what wire started, before db closes.
+func unwire(db FleetDatabase) {
+	if a, ok := db.(announcer); ok {
+		a.Announce(nil)
+	}
+	if t, ok := db.(slowTeller); ok {
+		t.TellSlow(nil)
+	}
+}
+
+// handOut is db, given to a caller as the fleet name's: its last use now;
+// f.mu is held.
+func (f *Fleets) handOut(name string, db FleetDatabase) FleetDatabase {
+	f.used[name] = f.now()
+	return db
+}
+
+// shut closes the fleet name's database, if one is open, and is what its
+// Close said: taken off the map and unwired under f.mu, closed with f.mu let
+// go, and a reopen of it waiting until the close ends; f.mu is held, and
+// held again when shut returns.
+func (f *Fleets) shut(name string) error {
+	db, ok := f.dbs[name]
+	if !ok {
+		return nil
+	}
+	delete(f.dbs, name)
+	delete(f.used, name)
+	unwire(db)
+	ch := make(chan struct{})
+	f.closing[name] = ch
+	f.mu.Unlock()
+	err := db.Close()
+	f.mu.Lock()
+	delete(f.closing, name)
+	close(ch)
+	return err
+}
