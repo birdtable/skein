@@ -12,13 +12,13 @@ import (
 )
 
 // referenceFix is a fix line in site/frozen.txt: a reference file, the
-// sha256 it has after the fix, the issue and the reason.
-var referenceFix = regexp.MustCompile(`^(site/test/reference/\S+\.html) ([0-9a-f]{64}) #[0-9]+ \S.*$`)
+// sha256 it has after the fix and the reason.
+var referenceFix = regexp.MustCompile(`^(site/test/reference/\S+\.html) ([0-9a-f]{64}) \S.*$`)
 
 // Ruling 82, the parity rule: the page is held to site/test/reference, so
 // the reference is never changed to make a fix pass. Each reference file is
 // as it was frozen, or as a fix line in site/frozen.txt says it is after
-// that fix: its path, its new sha256, the issue and the reason.
+// that fix: its path, its new sha256 and the reason.
 //
 // What it costs when this fails: parity passes against a reference moved
 // to match the page, and the page drifts from the design with every gate
@@ -57,7 +57,7 @@ func TestTheReferenceIsOnlyChangedByAFix(t *testing.T) {
 		sum := sha256.Sum256(bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n")))
 		digest := hex.EncodeToString(sum[:])
 		if digest != frozen && !fixed[path][digest] {
-			t.Errorf("%s changed (sha256 %s) and no fix in site/frozen.txt names it: add `%s %s #<issue> <the fix>`, and run make parity for a fresh stamp", path, digest, path, digest)
+			t.Errorf("%s changed (sha256 %s) and no fix in site/frozen.txt names it: add `%s %s <the fix>`, and run make parity for a fresh stamp", path, digest, path, digest)
 		}
 	}
 }

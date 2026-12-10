@@ -44,8 +44,7 @@ func helpTexts(c *cobra.Command) map[string]string {
 //
 // What it costs when this fails: a script branches on a number the help
 // promised and the command never returns.
-func TestHelpNamesOnlyTheCodesSkeinEndsOn(t *testing.T) {
-	t.Parallel()
+func TestHelpNamesOnlyTheCodesSkeinEndsOn(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	held := map[int]bool{}
 	for _, k := range ending.Kinds() {
 		if k.Name != ending.Declined {
@@ -84,8 +83,7 @@ func TestHelpNamesOnlyTheCodesSkeinEndsOn(t *testing.T) {
 //
 // What it costs when this fails: a person running skein reads an id from a
 // register they cannot open, and takes it for something they should look up.
-func TestNoHelpNamesAPrivateID(t *testing.T) {
-	t.Parallel()
+func TestNoHelpNamesAPrivateID(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for what, text := range map[string]string{"Use": c.Use, "Short": c.Short, "Long": c.Long, "Example": c.Example} {
