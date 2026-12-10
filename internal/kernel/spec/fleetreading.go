@@ -28,11 +28,14 @@ const ReadingStaleAfter = 15 * time.Second
 // bytes skein status --json prints for the fleet and World the worker's last
 // kept world, both as they are, which the Engine never reads into. Failed is
 // the build's error where it failed, with Report and World then empty: the
-// Engine keeps the reading before and says why it is not newer.
+// Engine keeps the reading before and says why it is not newer. Building is
+// a put sent as a build starts, with nothing else set: the reading before is
+// kept and handed out as rebuilding until a put that is not one replaces it.
 type EngineReadingPut struct {
 	Contract int             `json:"contract"`
 	Project  string          `json:"project"`
-	At       time.Time       `json:"at"`
+	At       time.Time       `json:"at,omitzero"`
+	Building bool            `json:"building,omitempty"`
 	Failed   string          `json:"failed,omitempty"`
 	Report   json.RawMessage `json:"report,omitempty"`
 	World    json.RawMessage `json:"world,omitempty"`
