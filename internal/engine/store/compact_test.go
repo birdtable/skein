@@ -198,7 +198,7 @@ func TestTheSweepShrinksTheFile(t *testing.T) {
 	if got.Skipped != "" {
 		t.Fatalf("skipped: %s", got.Skipped)
 	}
-	if j := jobNamed(w, "compaction"); j.BusySince != nil || j.LastAt == nil || j.LastUnit == nil {
+	if j := jobNamed(w, "compaction"); j.BusySince != nil || j.LastAt == nil || j.LastUnit == nil || j.Failed != "" {
 		t.Errorf("once it ended, the writer's jobs say %+v", j)
 	}
 	usedBefore := (got.Blocks - got.Free) * got.Before / got.Blocks
@@ -269,6 +269,9 @@ func TestACompactionThatFailsLeavesTheFileAsItWas(t *testing.T) {
 			}
 			if got.After != 0 {
 				t.Errorf("a failed compaction says the file is %d bytes after it", got.After)
+			}
+			if j := jobNamed(w, "compaction"); !strings.Contains(j.Failed, tc.why) {
+				t.Errorf("the writer's jobs say %+v, want its failure", j)
 			}
 			if _, err := os.Stat(path + compactSuffix); !errors.Is(err, fs.ErrNotExist) {
 				t.Errorf("the copy's file is still there: %v", err)

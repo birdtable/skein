@@ -28,6 +28,7 @@ func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
 		r.Dirs = append(r.Dirs, doctor.Folder(f))
 	}
 	r.Dirs, r.Warnings, r.Unread = doctor.Listed(r.Dirs), append(r.Warnings, doctor.DirWarnings(r.Dirs)...), append(r.Unread, prefixed("the folders: ", missed)...)
+	r.Warnings = append(r.Warnings, compactWarnings(d, r)...)
 }
 
 // printDirs is a line for each project's folder and its owner, then each

@@ -75,7 +75,7 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 		return out, nil
 	}
 	step("begin the copy")
-	defer func() { w.compactions.end(time.Now(), out.Took) }()
+	defer func() { w.compactions.end(time.Now(), time.Since(began), err) }()
 	c := &compaction{w: w, name: name, path: path, part: path + compactSuffix, rule: rule,
 		rec: &recorder{max: rule.MaxReplay}}
 	defer func() { err = errors.Join(err, c.cleanUp()) }()
@@ -426,6 +426,7 @@ type compactions struct {
 	what   string
 	lastAt time.Time // the last one that ran ended, zero before any
 	took   time.Duration
+	failed string // why the last one failed, "" where it did not
 }
 
 // step says the compaction that began at since is doing what.
@@ -435,11 +436,15 @@ func (c *compactions) step(since time.Time, what string) {
 	c.since, c.what = since, what
 }
 
-// end says the compaction under way ended at at, having taken took.
-func (c *compactions) end(at time.Time, took time.Duration) {
+// end says the compaction under way ended at at, having taken took, and
+// failed with err where it is not nil.
+func (c *compactions) end(at time.Time, took time.Duration, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.since, c.what, c.lastAt, c.took = time.Time{}, "", at, took
+	c.since, c.what, c.lastAt, c.took, c.failed = time.Time{}, "", at, took, ""
+	if err != nil {
+		c.failed = at.UTC().Format(time.RFC3339) + ": " + err.Error()
+	}
 }
 
 // state is the compactions' row of the writer's jobs, and false while none
@@ -459,5 +464,6 @@ func (c *compactions) state() (spec.JobState, bool) {
 		at, took := c.lastAt, c.took
 		s.LastAt, s.LastUnit = &at, &took
 	}
+	s.Failed = c.failed
 	return s, true
 }
