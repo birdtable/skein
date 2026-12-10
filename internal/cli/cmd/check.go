@@ -58,7 +58,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 	}
 	said, warn := jobs.Catching(ctx, GitRead, machineOf(t.Machine).Jobs, f.ClonesIn(d)) // what each [jobs] rule catches: said, never a refusal
 	printEach(con.Note, "jobs  ", said)
-	printEach(con.Attn, "warning: ", warn)
+	printEach(con.Attn, "warning: ", append(warn, jobs.CoreWarnings(machineOf(t.Machine))...))
 	return checkArmed(ctx, f.ClonesIn(d))
 }
 
