@@ -137,13 +137,14 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.agents = append(g.agents, ra)
 		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
-		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
+		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name) // one read of the inbox: Pending is its count
+		if werr == nil {
+			n := w.N
 			wa.Inbox = &n
 		}
 		wa.Jobs, wa.JobsUnread, wa.DiskWait = held[a.Name], len(jobsUnread) > 0, onDisk[a.Name]
 		member := watch.Member{Name: a.Name}
 		member.Standing, member.Since = watch.Standing(s.Note, contract.State(s.State), s.idleSince, put[a.Name])
-		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name)
 		member.Held, member.HeldUnread, member.HeldSince = w.N, werr != nil, w.Since
 		if werr != nil {
 			member.Held, wa.Inbox = 0, nil // unread: neither none nor a count

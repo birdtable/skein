@@ -328,6 +328,8 @@ func (c Client) write(ctx context.Context, path string, m any) error {
 		return err
 	}
 	var done spec.EngineDone
+	forget()
+	defer forget()
 	if err := c.call(ctx, http.MethodPost, path, body, &done); err != nil {
 		return err
 	}
@@ -341,6 +343,8 @@ func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFlee
 		return spec.EngineFleets{}, err
 	}
 	var out spec.EngineFleets
+	forget()
+	defer forget()
 	if err := c.call(ctx, http.MethodPost, path, body, &out); err != nil {
 		return spec.EngineFleets{}, err
 	}
@@ -369,6 +373,12 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	if err != nil {
 		return 0, err
 	}
+	key := memoKey(who(), addr, method, path, body)
+	if raw, ok := recall(key, time.Now()); key != "" && ok && outs[http.StatusOK] != nil {
+		if err := json.Unmarshal(raw, outs[http.StatusOK]); err == nil {
+			return http.StatusOK, nil
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, err
@@ -392,6 +402,17 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	case !ok:
 		return resp.StatusCode, refusal(resp, method, path)
 	case out == nil:
+		return resp.StatusCode, nil
+	}
+	if key != "" && resp.StatusCode == http.StatusOK {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+		if err != nil {
+			return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
+		}
+		if err := json.Unmarshal(raw, out); err != nil {
+			return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
+		}
+		remember(key, raw, time.Now())
 		return resp.StatusCode, nil
 	}
 	if err := dec.Decode(out); err != nil {
