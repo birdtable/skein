@@ -239,8 +239,21 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	// WSL's, as Linux (docs/wsl.md), so it is a build target and nothing else.
 	for _, want := range []string{`os-pr: '["ubuntu-latest"]'`, `os-label: '["macos-latest"]'`, "macos: label"} {
 		if !strings.Contains(call, want) {
-			t.Errorf("test.yml's ci job lacks %q: macOS is asked for by a label, and ci:full is the Linux whole tree", want)
+			t.Errorf("test.yml's ci job lacks %q: macOS is asked for by a label", want)
 		}
+	}
+	// ci:full carries ci:os and ci:race-all, and the header says so: a drain's proof under ci:full alone
+	// once skipped macOS, and the release then failed there. The header, the call and the docs agree.
+	const implies = `label-implies: '{"ci:full": ["ci:os", "ci:race-all"]}'`
+	if !strings.Contains(call, implies) {
+		t.Errorf("test.yml's ci job lacks %s: ci:full would give no macOS and no race-all", implies)
+	}
+	header := wf[:strings.Index(wf, "\nname: test\n")]
+	if !strings.Contains(header, "ci:full gives the whole tree with os and race-all") || strings.Contains(header, "never macOS") {
+		t.Error("test.yml's header does not say that ci:full gives os and race-all, which its call does")
+	}
+	if !strings.Contains(readRepoFile(t, "docs/repo-settings.md"), "carries `ci:os` and `ci:race-all` with it") {
+		t.Error("docs/repo-settings.md does not say that ci:full carries ci:os and ci:race-all")
 	}
 	if strings.Contains(call, "windows-latest") {
 		t.Error("test.yml's ci job runs a test on Windows: it is WSL's, as Linux")
