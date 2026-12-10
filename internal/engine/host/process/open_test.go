@@ -2,12 +2,12 @@ package process
 
 import (
 	"context"
-	"github.com/birdtable/skein/internal/engine/host/door"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 

@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/birdtable/go-files/write"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -38,16 +40,13 @@ func spool(d paths.Dirs, r spec.JobRun) {
 	if dir == "" || err != nil || os.MkdirAll(dir, 0o700) != nil {
 		return
 	}
-	name := filepath.Join(dir, spoolName(r))
-	if os.WriteFile(name+".tmp", body, 0o600) != nil || os.Rename(name+".tmp", name) != nil {
-		_ = os.Remove(name + ".tmp")
-	}
+	_ = write.File(filepath.Join(dir, spoolName(r)), body, write.Mode(0o600)) //nolint:errcheck // a run that cannot be kept is lost as it was
 }
 
 // unspool removes r's file, its run kept.
 func unspool(d paths.Dirs, r spec.JobRun) {
 	if dir := spoolFolder(d); dir != "" {
-		_ = os.Remove(filepath.Join(dir, spoolName(r)))
+		_ = os.Remove(filepath.Join(dir, spoolName(r))) //nolint:errcheck,gosec // its file gone or never made
 	}
 }
 
@@ -58,20 +57,20 @@ func (t *Timer) resend(ctx context.Context) {
 	if dir == "" {
 		return
 	}
-	names, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	names, _ := filepath.Glob(filepath.Join(dir, "*.json")) //nolint:errcheck // a bad pattern only; none is read
 	for _, name := range names[:min(len(names), resendMax)] {
-		body, err := os.ReadFile(name)
+		body, err := os.ReadFile(name) //nolint:gosec // a name Glob listed in skein's own spool folder
 		var r spec.JobRun
 		if err != nil || json.Unmarshal(body, &r) != nil || r.Check() != nil {
 			if !strings.HasSuffix(name, ".json") || err == nil {
-				_ = os.Remove(name) // a file that is no run is not worth keeping
+				_ = os.Remove(name) //nolint:errcheck,gosec // a file that is no run is not worth keeping
 			}
 			continue
 		}
 		if t.keepOne(ctx, r) != nil {
 			return
 		}
-		_ = os.Remove(name)
+		_ = os.Remove(name) //nolint:errcheck,gosec // its run is kept, its file gone or not
 	}
 }
 
