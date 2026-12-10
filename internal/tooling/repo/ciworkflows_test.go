@@ -255,6 +255,11 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("Taskfile.yml has no task %s, which test.yml's ci job runs", task)
 		}
 	}
+	// the page leg runs the page's checks as well as its DOM tests: a drain would otherwise land a
+	// red format or layer unseen, and the tag's push hook then refuse it
+	if !strings.Contains(tasks, "PAGE_IDS: page-unit layers format-web page-tests\n") {
+		t.Error("Taskfile.yml's ci-page-tests does not run page-unit, layers, format-web and page-tests")
+	}
 	prepare := readRepoFile(t, ".github/ci/prepare.sh")
 	for _, want := range []string{"export GOPROXY=https://proxy.golang.org\n", "echo GOPROXY=https://proxy.golang.org\n", "GOFLAGS=-mod=mod", "SKEIN_TEST=all", "SKEIN_TEST_TIMEOUT=", "SKEIN_ACCEPT_TIMEOUT="} {
 		if !strings.Contains(prepare, want) {
