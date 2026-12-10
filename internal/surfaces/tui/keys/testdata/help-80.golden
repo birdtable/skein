@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  q  quit   ?  help                                            $ skein projects
+  esc  close help   q  quit   ?  help                          $ skein projects
