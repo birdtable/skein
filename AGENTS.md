@@ -218,7 +218,7 @@ reads.
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
 the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
 nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
-label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
+label `ci:full`, given once to a change of `.github/`, packaging or OS-only code; each later push runs it again.
 A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
@@ -238,17 +238,17 @@ secrets and the release dry run, which reports and never holds. The release work
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
 go-flake-hunt and go-nightly. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A pull request's `test.yml` run starts only when it is labelled or marked ready: opening, pushing
-and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
-After a push to a ready drain, set it back to draft and ready again, or give a label again; on a
-`ci:full` head give the label again after the push; a pull request opened ready runs nothing until
-labelled. A newer run cancels the `public-text.yml` run before it; an edit
+is public once pushed. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
+and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`, a draft or not; a push to any
+other, a drain's included, leaves a run that skips every job. A drain still a draft runs nothing, and marking it ready
+starts it. After a push to a ready drain without `ci:full`, set it back to draft and ready again, or give a label
+again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
 run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
-the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
-share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
+the one before it, so any label added to a running drain, or a push to one labelled `ci:full`, starts it again; every other
+pull request labelled `ci:full` has a group of its own too, so a push or a label cancels its older run, and two of them run side by side. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
 sha (its page, `docs/go-release.md` there, says what each of its jobs does), with no steps of its own;
 the call's `publish` is its one job whose token writes; it tests again only macOS (`os`). The call's guard refuses,
 naming the reason, a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag, and a version with no
