@@ -59,6 +59,16 @@ func (d Dirs) inFleet(fleet, name string) (string, error) {
 	return filepath.Join(d.State, fleet, name), nil
 }
 
+// SeenWarnings is the file that keeps which settings warnings a person has
+// been shown on a fleet's overview, <state>/app/seen-warnings.txt. Only the
+// terminal app writes it.
+func (d Dirs) SeenWarnings() (string, error) {
+	if d.State == "" {
+		return "", ErrNoState
+	}
+	return filepath.Join(d.State, "app", "seen-warnings.txt"), nil
+}
+
 // MachineDatabase is the machine's own database,
 // <state>/_machine/machine.duckdb, which holds no fleet's rows.
 func (d Dirs) MachineDatabase() (string, error) {
