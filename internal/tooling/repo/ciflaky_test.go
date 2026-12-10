@@ -44,7 +44,7 @@ func TestTheFlakeHuntsRunAsTheySay(t *testing.T) {
 		t.Error("weekly-hunt.yml does not group its runs by ref")
 	}
 	// two hunts by hand on one ref are of different things, and neither may cancel the other
-	for _, in := range []string{"test", "package", "count", "os", "race", "sha"} {
+	for _, in := range []string{"test", "package", "count", "shards", "os", "race", "sha"} {
 		if !regexp.MustCompile(`(?m)^  group: flake-hunt-.*\$\{\{ inputs\.` + in + ` \}\}`).MatchString(hand) {
 			t.Errorf("flake-hunt.yml's group leaves out inputs.%s", in)
 		}
@@ -58,13 +58,19 @@ func TestTheFlakeHuntsRunAsTheySay(t *testing.T) {
 	if !strings.Contains(on, "options: [ubuntu-latest, macos-latest, windows-latest]\n") {
 		t.Error("flake-hunt.yml's os is not a choice of the standard runners")
 	}
-	if check, out := strings.Index(hand, "- name: the inputs"), strings.Index(hand, "actions/checkout@"); check < 0 || out < check {
-		t.Error("flake-hunt.yml checks out before it checks the inputs")
+	// the hunt's checks of its inputs are birdtable/ci's (go-flake-hunt.yml's plan job): this file
+	// only passes them on
+	jobs := hand[strings.Index(hand, "\njobs:\n"):]
+	if !regexp.MustCompile(`(?m)^    uses: birdtable/ci/\.github/workflows/go-flake-hunt\.yml@[0-9a-f]{40} # main`).MatchString(jobs) {
+		t.Error("flake-hunt.yml does not call go-flake-hunt.yml at a full sha")
 	}
-	steps := hand[strings.Index(hand, "\njobs:\n"):]
-	for _, in := range []string{"test", "package", "count", "race"} {
-		if strings.Contains(steps, "inputs."+in+" ") {
-			t.Errorf("flake-hunt.yml splices inputs.%s into a job: it reaches a step as an environment variable alone", in)
+	for _, want := range []string{
+		"packages: ${{ inputs.package }}", "count: ${{ inputs.count }}", "shards: ${{ inputs.shards }}",
+		"race: ${{ inputs.race }}", "sha: ${{ inputs.sha }}",
+		`systems: ${{ format('["{0}"]', inputs.os) }}`, `test: ${{ format('^{0}$', inputs.test) }}`,
+	} {
+		if !strings.Contains(jobs, want) {
+			t.Errorf("flake-hunt.yml does not pass on %q", want)
 		}
 	}
 }
