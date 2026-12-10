@@ -1,0 +1,3 @@
+body: |-
+  - `skein engine` also says the Engine's own Go memory, its heap in use and all the Go runtime took from the system, apart from what its databases hold. `--json` gives it as `go_memory`.
+time: 2026-12-10T16:25:00.000000+01:00

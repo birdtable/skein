@@ -54,7 +54,16 @@ type Looked struct {
 	Jobs     []JobLook   `json:"jobs"`
 	HookP99  *int        `json:"hook_p99_ms"`
 	Waiting  []WaitLook  `json:"waiting"`
-	Unread   []string    `json:"unread,omitempty"`
+	// Databases is each database the Engine holds open, as it read them:
+	// memory by DuckDB's tag, temporary files, file and write-ahead log.
+	Databases []spec.EngineDatabase `json:"databases"`
+	// GoMemory is the Engine's own Go memory, outside every database's.
+	GoMemory spec.EngineGoMemory `json:"go_memory"`
+	// Processes is the Engine and each process it started, by footprint and
+	// RSS; Routes is the door's calls by route and asker.
+	Processes []spec.EngineProcess `json:"processes"`
+	Routes    []spec.EngineRoute   `json:"routes"`
+	Unread    []string             `json:"unread,omitempty"`
 
 	run  spec.EngineOwnRun
 	keep []spec.Keeping
@@ -74,7 +83,16 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 	if err != nil {
 		return Looked{}, err
 	}
-	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, run: run}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Processes: run.Processes, Routes: run.Routes, run: run}
+	if out.Databases == nil {
+		out.Databases = []spec.EngineDatabase{}
+	}
+	if out.Processes == nil {
+		out.Processes = []spec.EngineProcess{}
+	}
+	if out.Routes == nil {
+		out.Routes = []spec.EngineRoute{}
+	}
 	out.keep, out.kerr = l.Keeping(ctx)
 	if out.kerr != nil {
 		out.Unread = append(out.Unread, "fleets: "+out.kerr.Error())
@@ -117,7 +135,10 @@ func (o Looked) Lines() []string {
 	for _, k := range o.keep {
 		ls = append(ls, fmt.Sprintf("  %-8s %s", k.Fleet, o.fleetWords(k)))
 	}
-	return append(ls, o.jobLines()...)
+	ls = append(ls, o.jobLines()...)
+	ls = append(ls, processLines(o.Processes)...)
+	ls = append(ls, databaseLines(o.Databases, o.GoMemory)...)
+	return append(ls, routeLines(o.Routes)...)
 }
 
 // jobLook is j in the JSON's shape.
