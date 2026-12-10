@@ -23,12 +23,9 @@ func (f *Fleets) Jobs() spec.EngineJobs {
 		names = append(names, n)
 	}
 	dbs := make(map[string]jobber, len(f.dbs))
-	unread := []string{}
 	for n, db := range f.dbs {
 		if j, ok := db.(jobber); ok {
 			dbs[n] = j
-		} else {
-			unread = append(unread, n)
 		}
 	}
 	f.mu.Unlock()
