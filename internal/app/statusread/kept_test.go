@@ -86,7 +86,7 @@ func TestAKeptReadAnswersWhatAFullReadAnswers(t *testing.T) {
 	failAfter, uncounted := false, false
 	h := heldRows{rows: &rows, full: &full, after: &after, failAfter: &failAfter, uncounted: &uncounted}
 	ev := Events{List: onList, Reads: func(string) spec.EngineReads { return h }}
-	k := &Kept{Events: ev}
+	k := &KeptEvents{Events: ev}
 	now := t0
 	round := func(name string, wantFull bool) {
 		t.Helper()
@@ -126,7 +126,7 @@ func TestAKeptReadAnswersWhatAFullReadAnswers(t *testing.T) {
 		t.Errorf("a read that failed: %+v, want it unread and no rows", got)
 	}
 	round("the round after a failed read", false)
-	k = &Kept{Events: ev}
+	k = &KeptEvents{Events: ev}
 	round("a new reader, as after a restart", true)
 	if after == 0 {
 		t.Error("no read past a cursor was asked")
@@ -138,14 +138,14 @@ func TestAKeptReadOfReadsWithNoCursorIsAFullRead(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	r := eventRows{rows: []spec.SpoolEvent{{ID: "a", TS: at}}}
-	k := &Kept{List: onList, Reads: func(string) spec.EngineReads { return r }}
+	k := &KeptEvents{List: onList, Reads: func(string) spec.EngineReads { return r }}
 	for range 2 {
 		got, err := k.Between("acme", at.Add(-time.Hour), at.Add(time.Hour))
 		if err != nil || keptIDs(got) != "a" {
 			t.Fatalf("got %q, %v", keptIDs(got), err)
 		}
 	}
-	if _, err := (&Kept{}).Between("acme", at, at); err == nil {
-		t.Error("a Kept with no reads read something")
+	if _, err := (&KeptEvents{}).Between("acme", at, at); err == nil {
+		t.Error("a KeptEvents with no reads read something")
 	}
 }

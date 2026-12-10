@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Kept is a fleet's events for a reader that reads the same window again
+// KeptEvents is a fleet's events for a reader that reads the same window again
 // and again as it slides, a round of the Engine's worker: it keeps the rows
 // it read and asks the Engine only for those past its last one, with the
 // count of the rows the Engine holds up to it. A count that differs from the
@@ -19,7 +19,7 @@ import (
 // answered, a first read and a window that does not slide forward each read
 // every row again. A read that fails is unread, as Events says it, and
 // leaves what was kept as it was (R5).
-type Kept struct {
+type KeptEvents struct {
 	Events
 	mu   sync.Mutex
 	held map[keptKey]kept
@@ -35,13 +35,13 @@ type kept struct {
 }
 
 // Between is project's events from from to to, of every kind.
-func (k *Kept) Between(project string, from, to time.Time) (spec.SpoolRead, error) {
+func (k *KeptEvents) Between(project string, from, to time.Time) (spec.SpoolRead, error) {
 	return k.OfKind(project, "", from, to)
 }
 
 // OfKind is project's rows of kind from from to to, read past the rows kept
 // where it can be, and every row again where it can't.
-func (k *Kept) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
+func (k *KeptEvents) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
 	from, to = from.Truncate(time.Microsecond), to.Truncate(time.Microsecond) // the store's precision
 	key := keptKey{project, kind}
 	k.mu.Lock()
@@ -62,7 +62,7 @@ func (k *Kept) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead,
 // after is the window from from to to as prev and the rows past its last
 // one make it, and whether it is: false where there is no last row, the
 // read failed, or the Engine's count differs from the rows prev keeps.
-func (k *Kept) after(key keptKey, prev kept, from, to time.Time) (spec.SpoolRead, bool) {
+func (k *KeptEvents) after(key keptKey, prev kept, from, to time.Time) (spec.SpoolRead, bool) {
 	start := slices.IndexFunc(prev.rows, func(e spec.SpoolEvent) bool { return !e.TS.Before(from) })
 	if start < 0 || k.Reads == nil {
 		return spec.SpoolRead{}, false
@@ -103,7 +103,7 @@ func (k *Kept) after(key keptKey, prev kept, from, to time.Time) (spec.SpoolRead
 }
 
 // keep holds w as key's rows.
-func (k *Kept) keep(key keptKey, w kept) {
+func (k *KeptEvents) keep(key keptKey, w kept) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.held == nil {
@@ -112,18 +112,18 @@ func (k *Kept) keep(key keptKey, w kept) {
 	k.held[key] = w
 }
 
-// Kept is an event source.
-var _ spec.EventSource = (*Kept)(nil)
+// KeptEvents is an event source.
+var _ spec.EventSource = (*KeptEvents)(nil)
 
-// kepts is the Kept of each state folder this process has read through
+// kepts is the KeptEvents of each state folder this process has read through
 // WiredKept.
 var kepts = struct { //nolint:gochecknoglobals // a long-lived reader's rows, kept between its rounds
 	sync.Mutex
-	by map[string]*Kept
-}{by: map[string]*Kept{}}
+	by map[string]*KeptEvents
+}{by: map[string]*KeptEvents{}}
 
 // WiredKept is Wired for a reader that reads project's window again each
-// round: through a Kept of d's state folder where the build wired Events,
+// round: through a KeptEvents of d's state folder where the build wired Events,
 // and as Wired reads it otherwise.
 func WiredKept(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRead, error) {
 	src, err := spec.WiredEvents(d.State)
@@ -137,7 +137,7 @@ func WiredKept(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRead
 	kepts.Lock()
 	k := kepts.by[d.State]
 	if k == nil {
-		k = &Kept{Events: ev}
+		k = &KeptEvents{Events: ev}
 		kepts.by[d.State] = k
 	}
 	kepts.Unlock()
