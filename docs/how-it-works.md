@@ -133,7 +133,9 @@ with what since when, what waits for it and how long the oldest has waited, how 
 took), what waits for room, and the hook's p99, `unread` where the Engine holds no timings. A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
 `hook_p99_ms` and `waiting`, null where unread. With the Engine down it prints one line,
-`skein engine start --apply`, and ends not ready (4).
+`skein engine start --apply`, and ends not ready (4). An agent reads it too, the hub
+first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
+refused them.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
