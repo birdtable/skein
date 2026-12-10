@@ -166,10 +166,11 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
 // the race list alone, and proof, and proved records a drain's tree; main's push runs only the
 // cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
-// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled or marked
-// ready, never on an open or a push.
+// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled, marked
+// ready or pushed to, never on an open.
 //
-// What it costs when this fails: every draft fills the Actions list with a run that skips itself,
+// What it costs when this fails: a ci:full head is proved only after its label is given again,
+// every opened draft fills the Actions list with a run that skips itself,
 // every pull request waits on Windows and macOS runners and every
 // package under race, a push to main tests the tree its drain already proved, or main gets a tree
 // nothing proved and nothing says so.
@@ -177,7 +178,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
-	for _, want := range []string{"types: [labeled, ready_for_review]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+	for _, want := range []string{"types: [labeled, ready_for_review, synchronize]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
 		}
@@ -187,7 +188,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	jobs := ciJobs(wf)
 	for job, want := range map[string]string{
-		"changes":        "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)",
+		"changes":        "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')",
 		"test":           "needs.changes.outputs.test == 'true'",
 		"go-test":        "needs.changes.outputs.test == 'true'",
 		"race":           "needs.changes.outputs.test == 'true'",
@@ -348,16 +349,29 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 
 // test.yml runs nothing for a builder's pull request, a draft or not, unless it is labelled ci:full:
 // every job either waits on changes, which runs only for a drain, the merge queue and ci:full, or
-// holds that itself in its own if; main's push runs the cache job alone.
+// holds that itself in its own if; main's push runs the cache job alone. A push runs a drain again
+// only when it carries ci:full: every job that names the drain in that gate also asks that the
+// run is not a push's.
 //
 // What it costs when this fails: every push to a builder's pull request takes the org's runners
-// for a run the drain repeats on the same code, and the drains wait behind them.
+// for a run the drain repeats on the same code, and the drains wait behind them; a push to a ready
+// drain runs a job of its proof, or its skipped run takes the drain's group and cancels the proof.
 func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	t.Parallel()
-	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
-	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true))))"
+	wf := readRepoFile(t, ".github/workflows/test.yml")
+	jobs := ciJobs(wf)
+	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))))"
 	if !strings.Contains(ciKey(jobs["changes"], "if"), gate) {
 		t.Errorf("test.yml's changes job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["changes"], "if"))
+	}
+	for job, lines := range jobs {
+		if cond := ciKey(lines, "if"); strings.Contains(cond, "'ci:full') || (startsWith(github.head_ref, 'drain-')") && !strings.Contains(cond, gate) {
+			t.Errorf("test.yml's job %s runs on a push to a drain without ci:full: %s", job, cond)
+		}
+	}
+	const group = "\n    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)\n"
+	if !strings.Contains(wf, group) {
+		t.Error("test.yml gives a push to a drain without ci:full the drain's group, where its skipped run cancels the proof")
 	}
 	// waits reports whether job waits on changes, itself or through a job it needs
 	var waits func(job string, seen map[string]bool) bool
