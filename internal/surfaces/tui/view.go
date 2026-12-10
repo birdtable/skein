@@ -122,6 +122,9 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if row, ok := m.warnRow(f); ok {
 		rows = append(rows, widgets.PanelRow{}, row)
 	}
+	if acts := actionRows(f, true); len(acts) > 0 {
+		rows = append(append(rows, widgets.PanelRow{}), acts...)
+	}
 	return rows
 }
 
