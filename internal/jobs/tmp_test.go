@@ -79,7 +79,7 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
 //
 // What it costs when this fails: every slot's run takes all the machine's
 // cores, four go test runs together make a load of 60 on 15 cores, and the
-// Engine's hooks miss their answer (#4737).
+// Engine's hooks miss their answer (a load of 60 on 15 cores).
 func TestAJobsCoresReachItsRunAndAreSetBack(t *testing.T) {
 	t.Setenv("GOFLAGS", "-mod=mod")
 	t.Setenv("TMPDIR", isolate.TempDir(t))

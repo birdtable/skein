@@ -740,7 +740,7 @@ func TestFloorWriteIsOffUnlessMachineTomlSaysSo(t *testing.T) {
 //
 // What it costs when this fails: the slots can all run at once on more
 // cores than the machine has, the load passes 60 on 15 cores, and the
-// Engine's hooks miss their answer (#4737).
+// Engine's hooks miss their answer (a load of 60 on 15 cores).
 func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
 	t.Parallel()
 	c, err := ParseConfig("machine.toml", []byte("[jobs.tests]\nslots = 3\ncores = 4\n[jobs.lint]\nslots = 2\ncores = 1\n"))
