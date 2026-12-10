@@ -29,12 +29,8 @@ import (
 
 var _ spec.Compactor = (*Writer)(nil)
 
-// The copy's file name after the database's, and the name it is attached
-// under while it is made.
-const (
-	compactSuffix = ".compact-part"
-	compactName   = "skein_compact"
-)
+// compactSuffix is the copy's file name after the database's.
+const compactSuffix = ".compact-part"
 
 // Compact puts a fresh copy of the database in its file's place once at
 // least rule.MinFree of its blocks are free, so the file is no bigger than
@@ -78,7 +74,7 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 	defer func() { w.compactions.end(time.Now(), time.Since(began), err) }()
 	c := &compaction{w: w, name: name, path: path, part: path + compactSuffix, rule: rule,
 		rec: &recorder{max: rule.MaxReplay}}
-	defer func() { err = errors.Join(err, c.cleanUp(context.WithoutCancel(ctx))) }()
+	defer func() { err = errors.Join(err, c.cleanUp()) }()
 	if err := c.begin(ctx); err != nil {
 		return out, fmt.Errorf("begin the copy: %w", err)
 	}
@@ -99,8 +95,8 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 	return out, nil
 }
 
-// A compaction is one Compact under way: the copy it attached and reads,
-// the sequences' values at its snapshot, and the copy opened on its own.
+// A compaction is one Compact under way: the snapshot it copies, the
+// sequences' values there, and the copy opened on its own.
 type compaction struct {
 	w                *Writer
 	name, path, part string
@@ -108,15 +104,14 @@ type compaction struct {
 	rec              *recorder
 	conn             *sql.Conn
 	tx               *sql.Tx
-	attached         bool
 	seqs             map[string]int64
 	fresh            *sql.DB
 }
 
-// begin, in one job of the writer, attaches the copy's file, opens the
-// snapshot it is read from and reads the sequences' values there, then
-// starts recording what the writer commits: no write commits between the
-// snapshot and the recording's first line.
+// begin, in one job of the writer, opens the snapshot the copy is read
+// from and reads the sequences' values there, then starts recording what
+// the writer commits: no write commits between the snapshot and the
+// recording's first line.
 func (c *compaction) begin(ctx context.Context) error {
 	if err := removePart(c.part); err != nil {
 		return err
@@ -125,11 +120,6 @@ func (c *compaction) begin(ctx context.Context) error {
 		if c.conn, err = c.w.s.db.Conn(ctx); err != nil {
 			return err
 		}
-		// ATTACH takes no bound value: the path is quoted as a string literal.
-		if _, err = c.conn.ExecContext(ctx, "ATTACH '"+strings.ReplaceAll(c.part, "'", "''")+"' AS "+compactName); err != nil {
-			return err
-		}
-		c.attached = true
 		if c.tx, err = c.conn.BeginTx(ctx, nil); err != nil {
 			return err
 		}
@@ -142,20 +132,17 @@ func (c *compaction) begin(ctx context.Context) error {
 }
 
 // copyOut copies the database from the snapshot into the copy's file while
-// the writer goes on, detaches it, and opens it on its own, its sequences
-// set back to the snapshot's: DuckDB copies a sequence's value as it is
+// the writer goes on (copy.go), the copy opened on its own, its sequences
+// set back to the snapshot's: DuckDB writes a sequence's value as it is
 // now, not as the snapshot saw it.
 func (c *compaction) copyOut(ctx context.Context) error {
-	if _, err := c.tx.ExecContext(ctx, `COPY FROM DATABASE "`+strings.ReplaceAll(c.name, `"`, `""`)+`" TO `+compactName); err != nil { //nolint:gosec // an identifier the database itself gave, quoted
+	if err := exportDatabase(ctx, c.tx, c.part+exportSuffix); err != nil {
 		return err
 	}
 	if err := c.tx.Commit(); err != nil {
 		return err
 	}
 	c.tx = nil
-	if err := c.detach(ctx); err != nil {
-		return err
-	}
 	// the connection is the file's: the swap waits for every one to close
 	conn := c.conn
 	c.conn = nil
@@ -163,7 +150,10 @@ func (c *compaction) copyOut(ctx context.Context) error {
 		return err
 	}
 	var err error
-	if c.fresh, err = connect(ctx, c.part); err != nil {
+	if c.fresh, err = importDatabase(ctx, c.part, c.part+exportSuffix); err != nil {
+		return err
+	}
+	if err := removeExport(c.part); err != nil {
 		return err
 	}
 	for seq, v := range c.seqs {
@@ -217,19 +207,9 @@ func (c *compaction) finish(ctx context.Context) (replayed int, err error) {
 	return replayed, err
 }
 
-// detach detaches the copy from the connection that made it.
-func (c *compaction) detach(ctx context.Context) error {
-	if !c.attached {
-		return nil
-	}
-	c.attached = false
-	_, err := c.conn.ExecContext(context.WithoutCancel(ctx), "DETACH "+compactName)
-	return err
-}
-
 // cleanUp lets go of whatever the compaction still holds and removes the
 // copy where it was not put in the file's place.
-func (c *compaction) cleanUp(ctx context.Context) error {
+func (c *compaction) cleanUp() error {
 	c.w.s.hot.rec.CompareAndSwap(c.rec, nil)
 	var errs []error
 	if c.tx != nil {
@@ -238,7 +218,7 @@ func (c *compaction) cleanUp(ctx context.Context) error {
 		}
 	}
 	if c.conn != nil {
-		errs = append(errs, c.detach(ctx), c.conn.Close())
+		errs = append(errs, c.conn.Close())
 	}
 	if c.fresh != nil {
 		errs = append(errs, closeOnce(c.fresh))
