@@ -207,6 +207,12 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 				say("%s's writer was held %s by %s", name, took.Round(time.Millisecond), what)
 			})
 		}
+		if t, ok := db.(slowStatementTeller); ok && f.say != nil {
+			name, say := fl.Name, f.say
+			t.TellSlowStatements(func(stmt string, took time.Duration) {
+				say("%s's database ran one statement for %s: %s", name, took.Round(time.Millisecond), stmt)
+			})
+		}
 	}
 	if listing && f.keep != nil {
 		if err := f.keep(fl); err != nil {
@@ -341,6 +347,9 @@ func (f *Fleets) closeOne(name string) error {
 	}
 	if t, ok := db.(slowTeller); ok {
 		t.TellSlow(nil)
+	}
+	if t, ok := db.(slowStatementTeller); ok {
+		t.TellSlowStatements(nil)
 	}
 	return db.Close()
 }

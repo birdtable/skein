@@ -1,0 +1,3 @@
+body: |-
+  - skein-engine's log names any one database statement, a read or a write, that took longer than a quarter of a second, with its text and how long it took. A slow write's line named only the function that queued it, and a slow read, such as the usage behind `skein status`, left no line at all.
+time: 2026-12-10T15:58:00.000000+01:00

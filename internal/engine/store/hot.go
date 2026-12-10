@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"sync/atomic"
+	"time"
 )
 
 // The hot statements are the few the writer runs again and again, with
@@ -43,6 +44,10 @@ type preparing struct {
 	// prepared and the runs that reused one, and ran every statement run
 	// without rows: the tests read them.
 	prepared, reused, ran atomic.Int64
+	// slow, where set, is told each statement that ran longer than after
+	// (TellSlowStatements); after is SlowWrite, a test's own where it sets one.
+	slow  atomic.Pointer[func(stmt string, took time.Duration)]
+	after atomic.Int64
 }
 
 // Connect opens a connection of the connector it wraps, its hot statements
@@ -90,6 +95,7 @@ type hotConn struct {
 // ExecContext runs q, from its prepared statement where q is hot.
 func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	c.by.ran.Add(1)
+	defer c.by.timed(q, time.Now())
 	if !hotTexts[q] {
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
@@ -109,6 +115,13 @@ func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.Named
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
 	return run.ExecContext(ctx, args)
+}
+
+// QueryContext runs q as the driver does, timed: DuckDB has run the whole
+// query when it answers, so the time is the query's.
+func (c *hotConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	defer c.by.timed(q, time.Now())
+	return c.innerConn.QueryContext(ctx, q, args)
 }
 
 // Close closes the connection's prepared statements, then the connection.
