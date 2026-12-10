@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -141,7 +141,7 @@ func printPlanSince(p plan.Plan, before map[string]bool) map[string]bool {
 // where is the home and account a start or a queued one runs on, for its
 // plan line: "  · home work (account-1)".
 func where(a plan.Action) string {
-	p := accounts.Place{Home: a.Home, Account: a.Account}
+	p := account.Place{Home: a.Home, Account: a.Account}
 	if a.HomeUnread != "" {
 		p.Err = errors.New(a.HomeUnread)
 	}
@@ -175,7 +175,7 @@ func place(ctx context.Context, fl *crew, p *plan.Plan) {
 		}
 		p.Actions[i].Home, p.Actions[i].Account = a.Acct.Home, a.Acct.Label
 		if a.AcctErr != nil {
-			p.Actions[i].HomeUnread = accounts.Pathless(a.AcctErr)
+			p.Actions[i].HomeUnread = account.Pathless(a.AcctErr)
 		}
 	}
 	fl.SignedIn(p)

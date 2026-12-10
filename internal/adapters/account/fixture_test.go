@@ -1,4 +1,4 @@
-package accounts
+package account
 
 import (
 	"io/fs"
@@ -9,7 +9,7 @@ import (
 
 // fixture is the switcher's files the reader's own tests read, where the reader moved (#796):
 // the selection's tests read a home's account from the same files.
-const fixture = "../adapters/account/cswap/testdata/cswap"
+const fixture = "cswap/testdata/cswap"
 
 // copyTree copies the fixture into a folder of the test's own, so a test can
 // break a file without touching the one in the tree.

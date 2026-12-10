@@ -4,8 +4,8 @@
 // It only reads. It never runs cswap,
 // never writes its files, never switches, and never opens a credential: the
 // files it reads hold usage and names, and the credential files beside them
-// are not opened. It is internal/accounts' reader half, moved here; the
-// selection of a home and an account stays in internal/accounts.
+// are not opened. It is the account adapter's reader half; the
+// selection of a home and an account is the adapter's own (adapters/account).
 package cswap
 
 import (

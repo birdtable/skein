@@ -1,4 +1,4 @@
-package accounts
+package account
 
 // The reader half of this package is internal/adapters/account/cswap (#796). These aliases
 // keep its callers compiling.

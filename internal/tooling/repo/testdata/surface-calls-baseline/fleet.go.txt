@@ -1,5 +1,5 @@
-fleet.go accounts.Dir
-fleet.go accounts.Found
+fleet.go account.Dir
+fleet.go account.Found
 fleet.go config.Tree
 fleet.go formation.Formation
 fleet.go formation.Operator

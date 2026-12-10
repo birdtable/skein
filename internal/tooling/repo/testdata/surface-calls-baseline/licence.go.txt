@@ -1,6 +1,6 @@
-licence.go accounts.Differs
-licence.go accounts.FromDefault
-licence.go accounts.Home
-licence.go accounts.Home
-licence.go accounts.Home
-licence.go accounts.ReadFeatures
+licence.go account.Differs
+licence.go account.FromDefault
+licence.go account.Home
+licence.go account.Home
+licence.go account.Home
+licence.go account.ReadFeatures

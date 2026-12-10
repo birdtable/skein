@@ -435,8 +435,6 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/config/       machine, project, kind and agent files into one effective config
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/registry/     the projects on the machine, read only
-    internal/accounts/     cswap's usage and accounts, read only, never a credential (R6), and
-                           every Claude config home on the machine, by label
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
                            kind's max, the phase, the machine cap, memory, the disk, the account
     internal/domain/words/ a missing access as one finding text, for doctor and the plan
@@ -500,7 +498,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            machine/, the
                            OS reader: memory, swap, pressure, cores and boot; proc/,
                            the process table, spec.Processes: is a pid the process that
-                           wrote a record, its tree
+                           wrote a record, its tree; account/, cswap's usage and
+                           accounts, read only, never a credential (R6), and every Claude
+                           config home on the machine, by label
     internal/app/          L4: observe/, the one
                            gathering of what runs and its one Derive, for status, the plan
                            and the view; its sources are handed in, never imported;

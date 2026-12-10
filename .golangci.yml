@@ -403,12 +403,11 @@ linters:
             - github.com/birdtable/skein/internal/kernel
         adapter-account:
           list-mode: lax
-          files: ["**/internal/accounts/*.go", "**/internal/adapters/account/**", "!$test"]
+          files: ["**/internal/adapters/account/**", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
           allow:
-            - github.com/birdtable/skein/internal/accounts$
             - github.com/birdtable/skein/internal/adapters/account
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
@@ -1310,7 +1309,7 @@ linters:
         text: "cli\\.process\\.1: a program starts through the runner"
       # slot owner-exec begin
       # skein's runner files: R8's list in AGENTS.md
-      - path: (^|/)internal/(launcher|runtime|adapters/gitread|adapters/git|adapters/forge/github|adapters/service|tooling/clitest)/[^/]+\.go$
+      - path: (^|/)internal/(runtime|adapters/gitread|adapters/git|adapters/forge/github|adapters/service|tooling/clitest)/[^/]+\.go$
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
       # the ssh runner: R8's one place ssh runs, with the SKEIN_SSH switch the tests take
@@ -1370,10 +1369,10 @@ linters:
       # exclusion each, rendered from its "# importer -> imported" line; delete
       # one as its import goes, and warn-unused names one no import makes.
       # layer baseline begin
-      # cli/cmd -> accounts
+      # cli/cmd -> adapters/account
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
-        text: github\.com/birdtable/skein/internal/accounts' is not allowed
+        text: github\.com/birdtable/skein/internal/adapters/account' is not allowed
       # cli/cmd -> adapters/gitread
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
