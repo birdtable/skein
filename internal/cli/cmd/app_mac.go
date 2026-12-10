@@ -6,6 +6,9 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"strings"
+
+	"github.com/birdtable/skein/internal/jobs"
 
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -28,7 +31,7 @@ func (s *appSource) mac(ctx context.Context) tui.Mac {
 			s.engineRow(ctx),
 			{Name: "Accounts", Unread: notReadYet},
 			s.diskRow(),
-			{Name: "Job slots", Unread: notReadYet},
+			s.slotsRow(),
 			{Name: "Data", Unread: notReadYet},
 		},
 	}
@@ -63,4 +66,29 @@ func (s *appSource) diskRow() tui.MacRow {
 		return tui.MacRow{Name: rowDisk, Unread: why}
 	}
 	return tui.MacRow{Name: rowDisk, Text: fmt.Sprintf("%.0f GiB free", float64(*r.Free)/(1<<30))}
+}
+
+// slotsRow is the machine's job slots, read from their files, so it reads
+// with the Engine down: each job's free slots of its total and who waits.
+func (s *appSource) slotsRow() tui.MacRow {
+	const name = "Job slots"
+	all, err := jobs.Machine(s.d)
+	if err != nil {
+		return tui.MacRow{Name: name, Unread: err.Error()}
+	}
+	qs, err := jobs.Queues(s.d, all)
+	if err != nil {
+		return tui.MacRow{Name: name, Unread: err.Error()}
+	}
+	if len(qs) == 0 {
+		return tui.MacRow{Name: name, Text: "machine.toml has no [jobs]"}
+	}
+	parts := make([]string, 0, len(qs))
+	for _, q := range qs {
+		parts = append(parts, fmt.Sprintf("%s %d of %d free", q.Title(), q.Status.Free, q.Rule.Slots))
+		if w := len(q.Status.Waiting); w > 0 {
+			parts[len(parts)-1] += fmt.Sprintf(", %d waiting", w)
+		}
+	}
+	return tui.MacRow{Name: name, Text: strings.Join(parts, " · ")}
 }
