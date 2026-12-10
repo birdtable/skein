@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -231,5 +232,23 @@ func TestAFleetNotOwnedIsPutOnCallForItsCommand(t *testing.T) {
 	k.fail = errors.New("the roster file can't be read")
 	if _, err := c.take(tidy, k); !errors.Is(err, spec.ErrEngineNoWorker) || !strings.Contains(err.Error(), "can't put it on call: the roster file can't be read") {
 		t.Errorf("a fleet that can't be put on call: %v, want no worker, saying why", err)
+	}
+}
+
+// A fleet that was never handed to the Engine is refused with the one
+// sentence that says why and what to type, and no other sentence in front of
+// it; it is still a Command the Engine did not take.
+//
+// What it costs when this fails: the refusal reads "has no worker for that
+// fleet: it does not own it, and can't put it on call: ..." before the fix,
+// which is two causes where there is one.
+func TestAnOffTheListRefusalIsOneSentence(t *testing.T) {
+	t.Parallel()
+	k := &keeper{fail: errors.New(reasons.OffTheList("/box/tidy"))}
+	c := newCommands(time.Now)
+	m := spec.EngineCommand{Contract: spec.DoorVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Plan: "d"}
+	_, err := c.take(m, k)
+	if !errors.Is(err, spec.ErrEngineNoWorker) || err.Error() != reasons.OffTheList("/box/tidy") {
+		t.Errorf("refused as %q, want no worker, saying %q alone", err, reasons.OffTheList("/box/tidy"))
 	}
 }

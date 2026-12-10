@@ -1,0 +1,3 @@
+body: |-
+  - A fleet the Engine was never handed is refused with one sentence: "The Engine isn't keeping rules: it was never handed this fleet. In <folder>, run: skein up --apply --watch". It no longer has "skein-engine has no worker for that fleet: it does not own <fleet>, and can't put it on call:" in front of it, which named a second cause where there is one.
+time: 2026-12-10T14:35:00.000000+01:00

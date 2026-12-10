@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -164,6 +165,9 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	owned, called := owns(k, m.Fleet, m.File), false
 	if !owned && m.File != "" {
 		if err := k.OnCall(m.Fleet, m.File, m.Env); err != nil {
+			if reasons.IsOffTheList(err.Error()) {
+				return "", noWorkerSaying(err.Error()) // its sentence is the whole refusal
+			}
 			return "", fmt.Errorf("%w: it does not own %s, and can't put it on call: %w", spec.ErrEngineNoWorker, m.Fleet, err)
 		}
 		owned, called = true, true
@@ -316,3 +320,10 @@ func waited(r *http.Request, ch <-chan struct{}) bool {
 		return false
 	}
 }
+
+// noWorkerSaying is spec.ErrEngineNoWorker whose text is the refusal's own
+// sentence, with nothing of the sentinel's in front of it.
+type noWorkerSaying string
+
+func (n noWorkerSaying) Error() string      { return string(n) }
+func (noWorkerSaying) Is(target error) bool { return target == spec.ErrEngineNoWorker }

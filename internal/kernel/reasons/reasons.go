@@ -6,6 +6,7 @@ package reasons
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 )
@@ -140,11 +141,18 @@ func NotUp() string {
 	return "skein is not up, so this tool call is refused. A person starts it with: " + StartEngine()
 }
 
+// offTheList opens OffTheList's sentence, and tells it from any other.
+const offTheList = "The Engine isn't keeping rules: it was never handed this fleet."
+
+// IsOffTheList is whether text is OffTheList's sentence, which stands whole
+// where a refusal carries it, with no other sentence in front of it.
+func IsOffTheList(text string) bool { return strings.HasPrefix(text, offTheList) }
+
 // OffTheList is what a fleet missing from the Engine's list is told: the
 // Engine was never handed it, so it keeps no rules for it, and the line that
 // hands it over, typed in folder, the folder of its roster.
 func OffTheList(folder string) string {
-	return "The Engine isn't keeping rules: it was never handed this fleet. In " + folder + ", run: " + names.Tool + " " + names.Up + " --apply --watch"
+	return offTheList + " In " + folder + ", run: " + names.Tool + " " + names.Up + " --apply --watch"
 }
 
 // StartIt is the line status ends with while the Engine is down.
