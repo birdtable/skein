@@ -12,12 +12,14 @@ import (
 )
 
 // Every database the store opens, a fleet's, the machine's and one in
-// memory, runs on its share of the machine: two threads and a gigabyte, on
-// each connection of its pool, and no SET gives it more.
+// memory, runs on its share of the machine: two threads, and its memory
+// bound, 128 MiB for the machine's and 256 MiB for any other, on each
+// connection of its pool, and no SET gives it more.
 //
 // What it costs when this fails: each database takes DuckDB's defaults, a
-// thread per core and most of the machine's memory, so the Engine's
-// databases together take the cores and the memory the agents need.
+// thread per core and most of the machine's memory, or a bound far above
+// what it holds, so the Engine's databases together may take the cores and
+// the memory the agents need.
 func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -38,8 +40,16 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = scratch.Close() })
 
-	want := oneGigabyte(t)
-	for name, db := range map[string]*sql.DB{"acme's": fleet.db, "the machine's": machine.db, "the one in memory": scratch.db} {
+	type bounded struct {
+		db   *sql.DB
+		want string
+	}
+	for name, b := range map[string]bounded{
+		"acme's":            {fleet.db, readBack(t, fleetMemory)},
+		"the machine's":     {machine.db, readBack(t, machineMemory)},
+		"the one in memory": {scratch.db, readBack(t, fleetMemory)},
+	} {
+		db, want := b.db, b.want
 		for i := range 2 { // the pool's first connection and one beside it
 			c, err := db.Conn(ctx)
 			if err != nil {
@@ -63,10 +73,10 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 	}
 }
 
-// oneGigabyte is dbMemory as DuckDB reads it back, which it writes in its
-// own units: asked of a database of DuckDB's defaults, so the test holds the
+// readBack is memory as DuckDB reads it back, which it writes in its own
+// units: asked of a database of DuckDB's defaults, so the test holds the
 // setting, not DuckDB's way of printing it.
-func oneGigabyte(t *testing.T) string {
+func readBack(t *testing.T, memory string) string {
 	t.Helper()
 	db, err := sql.Open("duckdb", "")
 	if err != nil {
@@ -74,7 +84,7 @@ func oneGigabyte(t *testing.T) string {
 	}
 	defer func() { _ = db.Close() }()
 	var got string
-	if _, err := db.ExecContext(t.Context(), "SET memory_limit = '"+dbMemory+"'"); err != nil {
+	if _, err := db.ExecContext(t.Context(), "SET memory_limit = '"+memory+"'"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRowContext(t.Context(), "SELECT current_setting('memory_limit')").Scan(&got); err != nil {
