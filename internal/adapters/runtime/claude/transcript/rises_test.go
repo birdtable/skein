@@ -1,6 +1,7 @@
 package transcript
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -126,6 +127,28 @@ func TestTheMemoAnswersAsAFreshReadDoes(t *testing.T) {
 	}
 	climb(150_000, 180_000, time.Second)
 	round("a new file in its place", q)
+
+	// written again in place with only its first reply changed, under the floor where it stood
+	// over it: the bytes before the memo's stop are the ones it read, and its start is not
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	climb(170_000, 190_000, time.Minute)
+	round("a climb over the floor from its first reply", q)
+	b, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := bytes.IndexByte(b, '\n')
+	head := regexp.MustCompile(`"cache_read_input_tokens":\d+`).ReplaceAllFunc(b[:first], func(m []byte) []byte {
+		digits := len(m) - len(`"cache_read_input_tokens":`)
+		return []byte(`"cache_read_input_tokens":1` + strings.Repeat("0", digits-1))
+	})
+	if err := os.WriteFile(path, append(head, b[first:]...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	round("the file's first reply written again in place", q)
+
 	if m.held() == 0 {
 		t.Error("the memo held no file")
 	}
