@@ -99,3 +99,74 @@ func TestTheAgeLimitAloneHoldsUnderTheSizeLimitAndWithNone(t *testing.T) {
 		t.Errorf("both unlimited: cut-offs %v and %d MiB kept, want none and all 720 MiB", cutoffs, used>>20)
 	}
 }
+
+// sizedMachine is the machine's database: a row of an outside call an hour,
+// per bytes each. Its SweepEdges, as the store's, rolls up whole days and
+// so deletes nothing of the day its cut-off falls in; its TrimEdges deletes
+// to the hour. It counts its compactions.
+type sizedMachine struct {
+	rows      *[]time.Time
+	per       int64
+	compacted *int
+}
+
+func (d sizedMachine) del(cutoff time.Time) int64 {
+	before := len(*d.rows)
+	*d.rows = slices.DeleteFunc(*d.rows, func(at time.Time) bool { return at.Before(cutoff) })
+	return int64(before - len(*d.rows))
+}
+
+func (d sizedMachine) SweepEdges(_ context.Context, okBefore, _ time.Time) ([]spec.Swept, error) {
+	return []spec.Swept{{Table: "events (ok calls)", Deleted: d.del(okBefore.Truncate(24 * time.Hour))}}, nil
+}
+
+func (d sizedMachine) TrimEdges(_ context.Context, before time.Time) (spec.Swept, error) {
+	return spec.Swept{Table: "events (calls, past the size limit)", Deleted: d.del(before)}, nil
+}
+
+func (d sizedMachine) UsedBytes(context.Context) (int64, error) {
+	return int64(len(*d.rows)) * d.per, nil
+}
+
+func (d sizedMachine) Compact(context.Context, spec.CompactRule) (spec.Compacted, error) {
+	*d.compacted++
+	return spec.Compacted{}, nil
+}
+
+// The machine's database past its size limit, every row of it from today,
+// as on the Mac on 10 Dec (622 MB, the file begun at 11:33Z), has its
+// oldest calls deleted to the hour until it holds less than the limit, and
+// is compacted, so its file gives the space back.
+//
+// What it costs when this fails: a day's sweep rolls up and deletes only
+// whole days, so the size limit deletes nothing of today's rows, the file
+// stays past its limit, and nothing compacts it.
+func TestTheMachinesDatabasePastItsSizeLimitIsTrimmedToTheHourAndCompacted(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 10, 19, 30, 0, 0, time.UTC)
+	var rows []time.Time
+	for m := range 8 * 60 { // a row a minute since 11:30Z, 1.3 MiB each: 622 MiB
+		rows = append(rows, at.Add(-time.Duration(m)*time.Minute))
+	}
+	compacted := 0
+	db := sizedMachine{rows: &rows, per: 1360 << 10, compacted: &compacted}
+	f := NewFleets(func() time.Time { return at })
+	f.machine = db
+	c := Config{Machine: "box", Databases: sizedDatabases{sizer: sizer{"machine": int64(len(rows)) * db.per}},
+		Sweep: func(string) (spec.SweepRule, error) {
+			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
+		}}
+	f.sweepMachine(t.Context(), c, map[string]time.Time{}, func() time.Time { return at })
+	used, _ := db.UsedBytes(t.Context())
+	if used > 512<<20 || used == 0 {
+		t.Fatalf("after one sweep the machine's database holds %d MiB, want under 512 MiB and its newest rows kept", used>>20)
+	}
+	if newest := rows[0]; !newest.Equal(at) {
+		t.Errorf("the newest row left is %v, want %v: the oldest go first", newest, at)
+	}
+	if compacted != 1 {
+		t.Errorf("the machine's database was compacted %d times, want once, after its rows went", compacted)
+	}
+}
+
+func (sizedMachine) Close() error { return nil }

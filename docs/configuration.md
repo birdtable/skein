@@ -247,8 +247,9 @@ note_keep_days = 7   # a long note's file, after its delivery
 deletes the detail older than `keep_days` of each session whose total Claude has written, and of
 none, keeps a row a kept decision or message points at, and writes one ledger line, `swept`, per
 table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
-and its file's version that set the rule. Then it checkpoints, so the file gives the space back. A
-long note's file goes `note_keep_days` after the last note naming it was taken.
+and its file's version that set the rule. Then it checkpoints, which frees the deleted rows' blocks
+inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
+the last note naming it was taken.
 
 skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
 when they succeeded and `edge_failed_days` when they failed, in the machine's database and in each
@@ -271,6 +272,16 @@ naming "the size limit"; in the machine's, its oldest days of skein's outside ca
 first. The compaction after the sweep gives the file's space back. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
 or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key.
+
+A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
+the machine's database and in each fleet's. A
+fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
+the disk holds the copy twice over. The copy is made while the database goes on taking writes. Then,
+for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the
+two are checked table by table, and the copy is put in the file's place. A compaction that would take
+longer, or that fails anywhere before the swap, removes its copy and leaves the file as it was. The
+fleet's ledger gets one line, `compacted`, with the file's bytes before and after, or why it did not
+run. `skein engine` shows a compaction under way as a job, with what it is doing and since when.
 
 `anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
 skein cannot rewrite it:

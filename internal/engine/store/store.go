@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/duckdb/duckdb-go/v2"
@@ -196,7 +197,29 @@ func connectHot(ctx context.Context, path, memory string) (*sql.DB, *preparing, 
 	// Each connection the pool opens later runs this too, after the caller
 	// may be gone: its context is the caller's, never cancelled.
 	ctx = context.WithoutCancel(ctx)
+	remake := func() (driver.Connector, error) { return newConnector(ctx, path, set) }
+	c, err := remake()
+	if err != nil {
+		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
+	}
+	hot := &preparing{inner: c, remake: remake, open: map[uint64]int{}}
+	return sql.OpenDB(hot), hot, nil
+}
+
+// newConnector is path's connector, each connection set up by set. The
+// configuration is the database's: the first connection of each connector
+// sets it, and one opening beside it waits, so none sets it half way past
+// another's lock.
+func newConnector(ctx context.Context, path string, set []string) (driver.Connector, error) {
+	var mu sync.Mutex
+	configured := false
 	c, err := duckdb.NewConnector(path, func(c driver.ExecerContext) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if configured {
+			return nil
+		}
+		configured = true
 		for i, q := range set {
 			if _, err := c.ExecContext(ctx, q, nil); err != nil {
 				// Only the first connection's configuration ends in the lock,
@@ -210,10 +233,9 @@ func connectHot(ctx context.Context, path, memory string) (*sql.DB, *preparing, 
 		return nil
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
+		return nil, err // a nil connector, never a nil *Connector in one
 	}
-	hot := &preparing{Connector: c}
-	return sql.OpenDB(hot), hot, nil
+	return c, nil
 }
 
 // Put writes facts and source's cursor in one transaction: a fact with no
