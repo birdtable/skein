@@ -40,3 +40,16 @@ func compact(ctx context.Context, c Config, name string, db FleetDatabase) {
 		say("%s's ledger does not say what its compaction did: %v", name, herr)
 	}
 }
+
+// compactMachine compacts the machine's database under c.Compact. It keeps
+// no ledger, so one that failed is said in the Engine's log alone, and its
+// writer's jobs row says so for doctor; the Engine goes on (R9).
+func compactMachine(ctx context.Context, c Config, db any) {
+	cp, ok := db.(spec.Compactor)
+	if !ok {
+		return
+	}
+	if _, err := cp.Compact(ctx, c.Compact); err != nil {
+		said(c.Say)("the machine's database was not compacted, its file left as it was: %v", err)
+	}
+}

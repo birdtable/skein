@@ -147,8 +147,9 @@ func sweepNotes(ctx context.Context, c Config, name string, nk spec.NoteKeeper, 
 const machineKey = ""
 
 // sweepMachine rolls up and deletes the machine's database's rows of skein's
-// outside calls under machine.toml's [store], once every Every; its rule is
-// c.Sweep's of no fleet. What fails is said, and the engine goes on (R9).
+// outside calls under machine.toml's [store], once every Every, and compacts
+// its file where rows went; its rule is c.Sweep's of no fleet. What fails is
+// said, and the engine goes on (R9).
 func (f *Fleets) sweepMachine(ctx context.Context, c Config, last map[string]time.Time, now func() time.Time) {
 	f.mu.Lock()
 	es, ok := f.machine.(spec.EdgeSweeper)
@@ -173,7 +174,14 @@ func (f *Fleets) sweepMachine(ctx context.Context, c Config, last map[string]tim
 		return
 	}
 	at := now()
-	if _, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays)); err != nil {
+	swept, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays))
+	if err != nil {
 		say("the machine's calls were not swept whole: %v", err)
+	}
+	for _, s := range swept {
+		if s.Deleted > 0 {
+			compactMachine(ctx, c, es)
+			return
+		}
 	}
 }

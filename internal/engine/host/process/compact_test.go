@@ -91,3 +91,63 @@ func TestASweepThatDeletedRowsCompactsTheFile(t *testing.T) {
 		})
 	}
 }
+
+// machineEdges is the machine's database: a sweep of its calls deletes
+// deleted rows, and its compaction answers err, counting the times it is
+// asked.
+type machineEdges struct {
+	deleted int64
+	err     error
+	asked   *int
+}
+
+func (machineEdges) Close() error { return nil }
+
+func (d machineEdges) SweepEdges(context.Context, time.Time, time.Time) ([]spec.Swept, error) {
+	return []spec.Swept{{Table: "edges", Deleted: d.deleted}}, nil
+}
+
+func (d machineEdges) Compact(context.Context, spec.CompactRule) (spec.Compacted, error) {
+	*d.asked++
+	return spec.Compacted{}, d.err
+}
+
+// The machine's database is compacted after a sweep of its calls deleted
+// rows, a failure said in the Engine's log; a sweep that deleted nothing
+// compacts nothing.
+//
+// What it costs when this fails: the machine's file, which every fleet's
+// calls and the runs share, keeps every row its sweep deleted on the disk.
+func TestASweepOfTheMachinesCallsCompactsItsFile(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		deleted int64
+		err     error
+		asked   int
+		said    int
+	}{
+		{"rows went", 5, nil, 1, 0},
+		{"its compaction failed", 5, errors.New("no room"), 1, 1},
+		{"no row went", 0, nil, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			asked := 0
+			f := NewFleets(time.Now)
+			f.machine = machineEdges{deleted: tc.deleted, err: tc.err, asked: &asked}
+			var said []string
+			c := Config{Machine: "box", Say: func(format string, a ...any) { said = append(said, format) },
+				Sweep: func(string) (spec.SweepRule, error) {
+					return spec.SweepRule{Every: 24 * time.Hour, EdgeOKDays: 30, EdgeFailedDays: 90}, nil
+				}}
+			f.sweepMachine(t.Context(), c, map[string]time.Time{}, time.Now)
+			if asked != tc.asked {
+				t.Fatalf("compacted %d times, want %d", asked, tc.asked)
+			}
+			if len(said) != tc.said || (tc.said == 1 && !strings.Contains(said[0], "not compacted")) {
+				t.Errorf("the Engine's log says %q", said)
+			}
+		})
+	}
+}
