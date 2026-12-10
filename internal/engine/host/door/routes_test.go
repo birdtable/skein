@@ -90,7 +90,7 @@ func (k *keeper) Rows(_ context.Context, fleet string) (Rows, error) {
 	return &k.rows, nil
 }
 
-func (k *keeper) Ledger(_ context.Context, fleet string, write bool) (Rows, error) {
+func (k *keeper) Ledger(ctx context.Context, fleet string, write bool) (Rows, error) {
 	if fleet == "tidy" && k.fail == nil {
 		k.calls++
 		if !write {
@@ -99,7 +99,7 @@ func (k *keeper) Ledger(_ context.Context, fleet string, write bool) (Rows, erro
 		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
-	return k.Rows(context.Background(), fleet)
+	return k.Rows(ctx, fleet)
 }
 
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,

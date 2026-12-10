@@ -184,8 +184,10 @@ type askerKey struct{}
 // AskerFrom is the asker's name the call carrying ctx gave itself, "" for a
 // ctx no call made.
 func AskerFrom(ctx context.Context) string {
-	name, _ := ctx.Value(askerKey{}).(string)
-	return name
+	if name, ok := ctx.Value(askerKey{}).(string); ok {
+		return name
+	}
+	return ""
 }
 
 // WithAsker is ctx as a call by the asker name makes it.
