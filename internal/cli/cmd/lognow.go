@@ -11,8 +11,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -74,7 +72,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 			w.moved = true
 			return ending.As(ending.NotReady, closed(ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again")))
 		}
-		return writeNow(ctx, nowline.Runs{Repo: r.Repo, Folder: r.Folder(), Retries: fl.Roster.PushRetries(), Budget: fl.Roster.RunLogBudget()}, a.Team, who, text)
+		return writeNow(ctx, nowline.Keeping(nowline.Runs{Repo: r.Repo, Folder: r.Folder(), Retries: fl.Roster.PushRetries(), Budget: fl.Roster.RunLogBudget()}, fl.Dirs.State, fl.Roster.Project), a.Team, who, text)
 	}
 	door := commandDoor(fl)
 	if door == nil {
@@ -119,11 +117,5 @@ func writeNow(ctx context.Context, r nowline.Runs, team, who, text string) int {
 		return ending.As(ending.Failed, closed(ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
 	}
 	l, commit, err := nowline.Write(ctx, forge, r, nowline.Ask{Team: team, Who: who, Text: text, At: logNowClock()})
-	switch {
-	case errors.Is(err, spec.ErrNotBuilt):
-		return ending.As(ending.Failed, closed(ui.Refused("the forge "+r.Repo+" is on does not write a run log: not supported, and nothing was written")))
-	case err != nil:
-		return ending.As(ending.Failed, closed(ui.Refused("the line was not written: "+err.Error())))
-	}
-	return closed(ui.Done(fmt.Sprintf("%s in %s at %s: %s", l.File, l.Repo, commit[:min(len(commit), 12)], l.Text)))
+	return nowWritten(r, l, commit, err)
 }

@@ -67,6 +67,11 @@ const name = spec.EngineProgram
 // for this user: skein's busy, another run holds what this one needs.
 const busy = 3
 
+// idleClose is how long a fleet's database goes unused, no hook, command or
+// worker round asking for it, before the Engine closes it to give its memory
+// back; the fleet's next call opens it again.
+const idleClose = 10 * time.Minute
+
 // replaced is the code of an engine that ended because its program, or the
 // skein its workers run, was replaced: not 0, since its login unit starts
 // it again only after a failure, and not 1, since nothing failed.
@@ -184,6 +189,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
+		IdleClose:      idleClose,
 		Weigh:          func(fleet string) error { return prune.Weigh(d, fleet, time.Now()) },
 		Notes:          inbox.Bodies{Dirs: d},
 		Registered: func(fleet string) (bool, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine

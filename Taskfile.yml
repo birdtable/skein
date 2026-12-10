@@ -329,7 +329,7 @@ tasks:
     desc: The verify tier's members, then their summary
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
-           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate]
+           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, kept-p50, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
   tier-release:
     desc: The release tier, every member of every tier; it needs FULL=1
@@ -338,7 +338,7 @@ tasks:
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
-           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate, fuzz, secrets-history,
+           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, kept-p50, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
     cmds: [{task: summary, vars: {TIER: release}}]
 
@@ -826,6 +826,17 @@ tasks:
             go build -o {{.OUT}}/hook-p99{{exeExt}} ./cmd/skein &&
             go run ./internal/tooling/hookbench -bin {{.OUT}}/hook-p99{{exeExt}} -runs 101 -p99-max 300ms
             -load "$({{.HATCH}} budget --load --window 1 || echo unread)" -cpus {{.LOAD}}
+
+  kept-p50:
+    desc: skein send and status over 31 agents, the world kept by the Engine's worker, each p50 over 21 runs under 200 ms, not measured above the CPU count (acceptance's TestKeptAnswersWithinTheirP50)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: kept-p50
+          CMD: >-
+            SKEIN_BENCH=1 SKEIN_BENCH_LOAD="$({{.HATCH}} budget --load --window 1 || echo unread):{{.LOAD}}"
+            go test -count=1 -v -run 'TestKeptAnswersWithinTheirP50$' ./internal/tooling/acceptance
 
   hook-gate:
     desc: The client holds no C code (cmd/skein and cmd/skein-plain, each built with CGO_ENABLED=0 and read back), and the hook binary, built as the release builds it with the page when task release-page made it, its size and its best start within their limits (hookbench)

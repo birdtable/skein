@@ -1,0 +1,9 @@
+spec.EngineReading
+contract int
+none bool omitempty
+at time.Time omitzero
+stale bool omitempty
+rebuilding bool omitempty
+failed string omitempty
+report json.RawMessage omitempty
+world json.RawMessage omitempty

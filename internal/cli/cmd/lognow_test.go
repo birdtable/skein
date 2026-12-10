@@ -169,3 +169,38 @@ func TestANowLineHandedOnNamesTheFoldersItsCallerRead(t *testing.T) { //nolint:p
 		t.Errorf("the Command's config folder is empty: %v", args)
 	}
 }
+
+// A forge that fails past the tries leaves the line kept on the machine:
+// the command says "kept, not lost" in one line, and the next line the
+// seat writes carries it onto the log first.
+//
+// What it costs when this fails: a seat that stands down on one bad answer
+// from GitHub loses its hand-over, or reads a kept line as written.
+func TestANowLineTheForgeFailsOnIsKeptAndWrittenByTheNextLine(t *testing.T) { //nolint:paralleltest // serial: it swaps the clock and the agent
+	p := newProject(t, logNowRoster)
+	dryRun(t, false)
+	swap(t, &logNowClock, func() time.Time { return time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC) })
+	day := "docs/runs/2026-12-09.md"
+
+	f := &runlog.FakeForge{Flaky: 99}
+	got := logNowWorker(t, p.file, f, "builder", "stopped at the retry")
+	if got.Code != 0 || !strings.Contains(strings.Join(actionWords(got), "\n"), "kept, not lost") || f.Files[day] != "" {
+		t.Fatalf("a forge that always fails: %+v, log %q, want it kept, nothing written", got, f.Files[day])
+	}
+	f.Flaky = 0
+	if got := logNowWorker(t, p.file, f, "builder", "back"); got.Code != 0 {
+		t.Fatalf("the next line: %+v", got)
+	}
+	if want := "NOW (builder): 03:07Z stopped at the retry\nNOW (builder): 03:07Z back\n"; f.Files[day] != want {
+		t.Errorf("the log reads\n%s\nwant\n%s", f.Files[day], want)
+	}
+}
+
+// actionWords is what a worker's answer said, action and reason.
+func actionWords(a spec.EngineApplied) []string {
+	var out []string
+	for _, x := range a.Actions {
+		out = append(out, x.Action, x.Reason)
+	}
+	return out
+}

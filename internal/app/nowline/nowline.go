@@ -7,10 +7,13 @@ package nowline
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -25,7 +28,27 @@ type Runs struct {
 	Repo, Folder string
 	Retries      int
 	Budget       time.Duration
+	// Kept is where a line the forge would not take waits, and where
+	// the next write looks for them first: "" keeps nothing.
+	Kept runlog.Kept
+	// Pause is the wait between tries of a write that failed in a way
+	// that passes: nil is a timer.
+	Pause func(context.Context, time.Duration) error
 }
+
+// Keeping is r with the folder under state where project's lines the forge
+// would not take are kept; a state folder not read keeps none.
+func Keeping(r Runs, state, project string) Runs {
+	r.Kept = runlog.Kept{}
+	if state != "" && paths.IsName(project) {
+		r.Kept.Dir = filepath.Join(state, project, "runlog-kept")
+	}
+	return r
+}
+
+// ErrKept is a line the forge did not take, which is kept on the machine
+// and written by the next one: the error says why it was not written.
+var ErrKept = errors.New("kept, not lost")
 
 // Plan is a's line on the day's log in r's own folder: what a dry run says
 // before the worker looks for the team's.
@@ -45,10 +68,32 @@ type Ask struct {
 func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.Budget)
 	defer cancel()
+	r.catchUp(ctx, forge)
 	l := Line{Repo: r.Repo, File: teamLog(ctx, forge, r, a.Team, a.At), Text: lineText(a.Who, a.Text, a.At)}
-	commit, err := runlog.Append(ctx, forge, runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text,
-		Message: "Run log: " + a.Who + "'s NOW line"}, r.Retries)
+	e := runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text,
+		Message: "Run log: " + a.Who + "'s NOW line", Pause: r.Pause}
+	commit, err := runlog.Append(ctx, forge, e, r.Retries)
+	if err != nil && (errors.Is(err, spec.ErrRunLogTransient) || errors.Is(err, context.DeadlineExceeded)) {
+		if kerr := r.Kept.Keep(e); kerr != nil {
+			return l, "", fmt.Errorf("%w; and it could not be kept, so it is lost: %w", err, kerr)
+		}
+		return l, "", fmt.Errorf("%w: %w", ErrKept, err)
+	}
 	return l, commit, err
+}
+
+// catchUp writes the lines kept by earlier calls, each once and with no
+// pause, before the line asked for: one the forge still fails on stays
+// kept, and ends the round, since the next would meet the same.
+func (r Runs) catchUp(ctx context.Context, forge spec.Forge) {
+	lines, _ := r.Kept.Waiting() //nolint:errcheck // a file that does not read stays where it is; what is read is written
+	for _, k := range lines {
+		k.Once, k.Pause = true, r.Pause
+		if _, err := runlog.Append(ctx, forge, k, r.Retries); err != nil {
+			return
+		}
+		_ = r.Kept.Done(k) //nolint:errcheck // a line written and not let go is found already written next time
+	}
 }
 
 // lineText is the line as the run log keeps it.

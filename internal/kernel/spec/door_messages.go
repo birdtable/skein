@@ -88,6 +88,8 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineConfigPutPath, Ask: EngineConfig{}, Answer: done},
 		{Method: post, Path: EngineConfigReadPath, Ask: EngineConfigAsk{}, Answer: EngineConfig{}},
 		{Method: post, Path: EngineConfigMovePath, Ask: EngineBindingMove{}, Answer: done},
+		{Method: post, Path: EngineReadingPutPath, Ask: EngineReadingPut{}, Answer: done},
+		{Method: post, Path: EngineReadingReadPath, Ask: EngineLaunchAsk{}, Answer: EngineReading{}},
 		{Method: post, Path: EngineHoldsReadPath, Ask: EngineHoldsAsk{}, Answer: EngineHolds{}},
 		{Method: post, Path: EngineHoldsPutPath, Ask: EngineHoldsPut{}, Answer: done},
 		{Method: post, Path: EngineHoldsReleasePath, Ask: EngineHoldsRelease{}, Answer: EngineReleased{}},

@@ -18,18 +18,22 @@ const (
 	headSHA = "1111111111111111111111111111111111111111"
 	blobSHA = "2222222222222222222222222222222222222222"
 	madeSHA = "3333333333333333333333333333333333333333"
+
+	treeSHA    = "4444444444444444444444444444444444444444"
+	newTreeSHA = "5555555555555555555555555555555555555555"
 )
 
 // forgeAt is a gh that answers as GitHub does for acme/hq, whose default
 // branch is trunk, and keeps each call's arguments, one a line, in calls,
-// and the last body it was sent in body. put is its answer to a PUT of file.
+// and the bodies it was sent in body (the blob), body+".tree", body+".commit"
+// and body+".ref". put is its answer to the move of trunk's ref, the last step.
 func forgeAt(t *testing.T, file string, put ghAnswer) (calls, body string) {
 	t.Helper()
 	dir := isolate.TempDir(t)
 	calls, body = filepath.Join(dir, "calls"), filepath.Join(dir, "body")
 	content := base64.StdEncoding.EncodeToString([]byte("NOW (hub): first\n"))
 	at := "?ref=" + headSHA
-	put.Body = body
+	put.Body = body + ".ref"
 	routes := map[string]ghAnswer{
 		"api repos/acme/hq":                                            {Out: `{"default_branch":"trunk"}`},
 		"api repos/acme/hq/git/ref/heads/trunk":                        {Out: `{"object":{"sha":"` + headSHA + `"}}`},
@@ -37,7 +41,11 @@ func forgeAt(t *testing.T, file string, put ghAnswer) (calls, body string) {
 		"api repos/acme/hq/contents/docs/runs/big/2026-12-09.md" + at:  {Out: `{"type":"file","encoding":"none","content":"","sha":"` + blobSHA + `","size":2000000}`},
 		"api repos/acme/hq/contents/docs/runs/new/2026-12-09.md" + at:  {Err: "gh: Not Found (HTTP 404)", Code: 1},
 		"api repos/acme/hq/contents/" + file + at:                      {Out: `{"type":"file","encoding":"base64","content":"` + content + `","sha":"` + blobSHA + `","size":17}`},
-		"api -X PUT repos/acme/hq/contents/" + file + " --input -":     put,
+		"api repos/acme/hq/git/commits/" + headSHA:                     {Out: `{"sha":"` + headSHA + `","tree":{"sha":"` + treeSHA + `"}}`},
+		"api -X POST repos/acme/hq/git/blobs --input -":                {Out: `{"sha":"` + blobSHA + `"}`, Body: body},
+		"api -X POST repos/acme/hq/git/trees --input -":                {Out: `{"sha":"` + newTreeSHA + `"}`, Body: body + ".tree"},
+		"api -X POST repos/acme/hq/git/commits --input -":              {Out: `{"sha":"` + madeSHA + `"}`, Body: body + ".commit"},
+		"api -X PATCH repos/acme/hq/git/refs/heads/trunk --input -":    put,
 	}
 	b, err := json.Marshal(routes)
 	if err != nil {
@@ -62,14 +70,16 @@ type ghAnswer struct {
 }
 
 // A day's log is read at the default branch's head commit, never at the
-// branch's name, and written whole to that branch over the version read.
+// branch's name, and written whole as a commit on that commit through the
+// git data API: a blob, a tree over the head's tree, a commit, and the
+// branch's ref moved to it without force.
 //
 // What it costs when this fails: a read served from before the last write
 // sends its old text back and a line another seat wrote is lost, or the
-// write lands on a branch nobody reads.
-func TestARunLogIsReadAtTheHeadCommitAndWrittenOverItsVersion(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
+// write lands on a branch nobody reads, or is forced over another's.
+func TestARunLogIsReadAtTheHeadCommitAndWrittenOnTopOfIt(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
 	file := "docs/runs/2026-12-09.md"
-	_, body := forgeAt(t, file, ghAnswer{Out: `{"commit":{"sha":"` + madeSHA + `"}}`})
+	calls, body := forgeAt(t, file, ghAnswer{Out: `{"object":{"sha":"` + madeSHA + `"}}`})
 	got, err := Reader{}.RunLog(t.Context(), "acme/hq", file, "")
 	if err != nil {
 		t.Fatal(err)
@@ -78,43 +88,74 @@ func TestARunLogIsReadAtTheHeadCommitAndWrittenOverItsVersion(t *testing.T) { //
 		t.Errorf("read %+v", got)
 	}
 	commit, err := Reader{}.PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: file,
-		Text: got.Text + "NOW (builder-2): second\n", Over: got.Version, Message: "runs: builder-2"})
+		Text: got.Text + "NOW (builder-2): second\n", Parent: got.Commit, Message: "runs: builder-2"})
 	if err != nil || commit != madeSHA {
 		t.Fatalf("wrote %q, %v; want %s", commit, err, madeSHA)
 	}
-	var sent struct{ Message, Content, Branch, SHA string }
-	b, err := os.ReadFile(body)
-	if err != nil {
-		t.Fatal(err)
+	read := func(suffix string, into any) {
+		t.Helper()
+		b, err := os.ReadFile(body + suffix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, into); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := json.Unmarshal(b, &sent); err != nil {
-		t.Fatal(err)
+	var blob struct{ Content, Encoding string }
+	read("", &blob)
+	text, _ := base64.StdEncoding.DecodeString(blob.Content) // a bad body reads as the wrong text below
+	if blob.Encoding != "base64" || string(text) != "NOW (hub): first\nNOW (builder-2): second\n" {
+		t.Errorf("blob %q as %s", text, blob.Encoding)
 	}
-	text, _ := base64.StdEncoding.DecodeString(sent.Content) // a bad body reads as the wrong text below
-	if sent.Branch != "trunk" || sent.SHA != blobSHA || sent.Message != "runs: builder-2" || string(text) != "NOW (hub): first\nNOW (builder-2): second\n" {
-		t.Errorf("sent branch %q over %q, message %q, text %q", sent.Branch, sent.SHA, sent.Message, text)
+	var tree struct {
+		BaseTree string `json:"base_tree"`
+		Tree     []struct{ Path, Mode, Type, SHA string }
+	}
+	read(".tree", &tree)
+	if tree.BaseTree != treeSHA || len(tree.Tree) != 1 || tree.Tree[0] != (struct{ Path, Mode, Type, SHA string }{file, "100644", "blob", blobSHA}) {
+		t.Errorf("tree %+v", tree)
+	}
+	var made struct {
+		Message, Tree string
+		Parents       []string
+	}
+	read(".commit", &made)
+	if made.Message != "runs: builder-2" || made.Tree != newTreeSHA || len(made.Parents) != 1 || made.Parents[0] != headSHA {
+		t.Errorf("commit %+v", made)
+	}
+	var ref struct {
+		SHA   string
+		Force bool
+	}
+	read(".ref", &ref)
+	if ref.SHA != madeSHA || ref.Force {
+		t.Errorf("ref moved to %+v, want %s unforced", ref, madeSHA)
+	}
+	if b, _ := os.ReadFile(calls); !strings.Contains(string(b), "-X PATCH repos/acme/hq/git/refs/heads/trunk") || strings.Contains(string(b), "contents/"+file+" -X") {
+		t.Errorf("calls:\n%s", b)
 	}
 }
 
-// A 409 or 422 on a moved file is ErrRunLogMoved, for the writer to read
+// A 409 or 422 that says the ref is not a fast-forward is ErrRunLogMoved, for the writer to read
 // again; any other refusal, a branch's rule among them, is named with
 // GitHub's words and is not ErrRunLogMoved.
 //
 // What it costs when this fails: a line meets a busy log and is dropped,
 // or a branch rule's refusal is retried as a race and its words are lost.
-func TestARunLogWriteOverAMovedFileIsToldFromARefusal(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
+func TestARunLogWriteOverAMovedBranchIsToldFromARefusal(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
 	file := "docs/runs/2026-12-09.md"
 	for _, c := range []struct {
 		say   string
 		moved bool
 	}{
-		{"gh: docs/runs/2026-12-09.md does not match " + blobSHA + " (HTTP 409)", true},
-		{`gh: Invalid request. "sha" wasn't supplied. (HTTP 422)`, true},
+		{"gh: Update is not a fast forward (HTTP 422)", true},
+		{"gh: Reference update failed: not a fast-forward (HTTP 409)", true},
 		{"gh: Repository rule violations found: Changes must be made through a pull request. (HTTP 409)", false},
 		{"gh: Resource not accessible by integration (HTTP 403)", false},
 	} {
 		forgeAt(t, file, ghAnswer{Err: c.say, Code: 1})
-		_, err := Reader{}.PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: file, Text: "x\n", Over: blobSHA, Message: "runs: hub"})
+		_, err := Reader{}.PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: file, Text: "x\n", Parent: headSHA, Message: "runs: hub"})
 		switch {
 		case err == nil:
 			t.Errorf("%s: the write passed", c.say)
@@ -134,7 +175,7 @@ func TestARunLogWriteOverAMovedFileIsToldFromARefusal(t *testing.T) { //nolint:p
 // run repo's, so this fence is the only one; a path past it rewrites the
 // roster, a script or a workflow with no gate seeing it.
 func TestARunLogPathOutsideTheRunsFolderNeverLeavesTheMachine(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
-	calls, _ := forgeAt(t, "docs/runs/2026-12-09.md", ghAnswer{Out: `{"commit":{"sha":"` + madeSHA + `"}}`})
+	calls, _ := forgeAt(t, "docs/runs/2026-12-09.md", ghAnswer{Out: `{"object":{"sha":"` + madeSHA + `"}}`})
 	for _, c := range []struct{ runs, file string }{
 		{"docs/runs", "skein.toml"},
 		{"docs/runs", "../2026-12-09.md"},
@@ -186,5 +227,26 @@ func TestARunLogPathOutsideTheRunsFolderNeverLeavesTheMachine(t *testing.T) { //
 	}
 	if _, err := (Reader{}).PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: strings.Repeat("x", spec.RunLogMost+1), Message: "runs: hub"}); err == nil || !strings.Contains(err.Error(), "past the") {
 		t.Errorf("a log past the limit: %v, want it refused by name", err)
+	}
+}
+
+// The words GitHub and gh use for a failure that passes (a cut-short
+// answer, a 5xx, no answer in time) are marked as one, which the run log's
+// writer tries again; a refusal, a 404 and a moved file are not.
+//
+// What it costs when this fails: a NOW line is lost to a single bad answer,
+// or a rule that refuses it is hammered as if it passed.
+func TestAFailureThatPassesIsMarkedAndARefusalIsNot(t *testing.T) {
+	t.Parallel()
+	for msg, want := range map[string]bool{
+		"gh could not write x: unexpected end of JSON input":          true,
+		"gh could not write x: gh: Bad Gateway (HTTP 502)":            true,
+		"gh could not read x: no answer in 20s, so it was ended":      true,
+		"gh could not write x: Repository rule violations (HTTP 422)": false,
+		"gh could not read x: gh: Not Found (HTTP 404)":               false,
+	} {
+		if got := errors.Is(transient(errors.New(msg)), spec.ErrRunLogTransient); got != want {
+			t.Errorf("%q marked %v, want %v", msg, got, want)
+		}
 	}
 }
