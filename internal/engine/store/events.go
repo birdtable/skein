@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -36,18 +37,18 @@ const maxPayload = 64 << 20
 // e.DataBlob, or whose size is not e.DataBytes, is refused before the
 // transaction, and so is a digest with no payload or a payload with none.
 func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
-	return w.putEvent(ctx, w.in, e, payload)
+	return w.putEvent(ctx, w.in, w.requests, e, payload)
 }
 
 // PutEventLater is PutEvent below every request: the event is a job of the
 // intake (queueIntake), so a request never waits behind it, and it waits for
 // as long as requests do. It is for an event no answer depends on.
 func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
-	return w.putEvent(ctx, w.low, e, payload)
+	return w.putEvent(ctx, w.low, w.below, e, payload)
 }
 
 // putEvent is PutEvent, queued on q.
-func (w *Writer) putEvent(ctx context.Context, q chan job, e spec.SpoolEvent, payload []byte) error {
+func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, payload []byte) error {
 	if e.Project == "" {
 		return errNoProject
 	}
@@ -61,7 +62,7 @@ func (w *Writer) putEvent(ctx context.Context, q chan job, e spec.SpoolEvent, pa
 	case err != nil:
 		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
-	return w.queueOn(ctx, q, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueOn(ctx, q, l, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
 		if len(payload) > 0 {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
 				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
@@ -79,12 +80,13 @@ func (w *Writer) putEvent(ctx context.Context, q chan job, e spec.SpoolEvent, pa
 var _ spec.MachineEvents = (*Writer)(nil)
 
 // PutMachineEvents writes events, which no fleet holds, as rows of the
-// events with no project, all in one transaction, each found by its id as
+// events with no project, all in one transaction and as few statements as
+// the batch takes (factbatch.go), in their order, each found by its id as
 // PutEvent's are. One that names a fleet or content, or that PutEvent would
 // refuse for another reason, refuses them all as spec.ErrRefusedRow.
 func (w *Writer) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) error {
-	fields := make([]sql.NullString, len(events))
-	for i, e := range events {
+	rows := newBatch(eventHead, eventTail, eventWidth)
+	for _, e := range events {
 		if e.Project != "" || e.DataBlob != "" {
 			return fmt.Errorf("%w: the event %s names a fleet or content, so it is not the machine's", spec.ErrRefusedRow, e.ID)
 		}
@@ -92,21 +94,47 @@ func (w *Writer) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent)
 		if err != nil {
 			return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 		}
-		fields[i] = f
+		rows.add([]any{e.ID}, eventArgs(e, f)...)
 	}
+	ss := rows.stmts()
 	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
-		for i, e := range events {
-			if err := insertEvent(ctx, tx, e, fields[i]); err != nil {
-				return err
+		for _, s := range ss {
+			if _, err := tx.ExecContext(ctx, s.q, s.args...); err != nil {
+				return fmt.Errorf("put the machine's events: %w", refusedRow(err))
 			}
 		}
 		return nil
 	})
 }
 
+// An event's row is eventHead, a tuple of eventWidth values (eventArgs) and
+// eventTail: a row whose id is held is left as it is. The machine's events
+// go in as one statement of many rows (PutMachineEvents).
+const (
+	eventHead = `INSERT INTO events
+		(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
+		config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
+		pid, pid_start, data_digest, data_bytes)
+		VALUES `
+	eventTail  = ` ON CONFLICT (id) DO NOTHING`
+	eventWidth = 22
+)
+
+// eventRow is one event's row: hot, as every hook puts some.
+var eventRow = hot(eventHead + "(" + strings.TrimSuffix(strings.Repeat("?, ", eventWidth), ", ") + ")" + eventTail) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+
 // insertEvent puts e's row in tx, its data fields. A row with e's id is
 // left as it is.
 func insertEvent(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) error {
+	_, err := tx.ExecContext(ctx, eventRow, eventArgs(e, fields)...)
+	if err != nil {
+		return fmt.Errorf("put the event %s: %w", e.ID, refusedRow(err))
+	}
+	return nil
+}
+
+// eventArgs are e's row's values, in eventHead's order, fields its data.
+func eventArgs(e spec.SpoolEvent, fields sql.NullString) []any {
 	var runtime, version, pidStart string
 	var pid sql.NullInt64
 	if e.Runtime != nil {
@@ -116,20 +144,10 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.
 		pid, pidStart = sql.NullInt64{Int64: int64(e.Proc.PID), Valid: e.Proc.PID > 0}, e.Proc.Start
 	}
 	size := sql.NullInt64{Int64: int64(e.DataBytes), Valid: e.DataBlob != ""}
-	_, err := tx.ExecContext(ctx, `INSERT INTO events
-		(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
-		config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
-		pid, pid_start, data_digest, data_bytes)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO NOTHING`,
-		e.ID, e.TS.UTC(), null(e.Session), null(e.Step), null(e.RunID), null(e.Project), null(e.Agent),
+	return []any{e.ID, e.TS.UTC(), null(e.Session), null(e.Step), null(e.RunID), null(e.Project), null(e.Agent),
 		e.Kind, null(e.Native), e.Src, fields, null(e.ConfigVer), null(e.Machine), null(e.Cwd),
 		null(e.StartID), null(e.InstanceOf), null(runtime), null(version), pid, null(pidStart),
-		null(e.DataBlob), size)
-	if err != nil {
-		return fmt.Errorf("put the event %s: %w", e.ID, refusedRow(err))
-	}
-	return nil
+		null(e.DataBlob), size}
 }
 
 // eventFields is e's data as its row holds it, NULL where it has none, or

@@ -63,6 +63,9 @@ type Writer struct {
 	// starts, where set, is what a session's start makes of its agent's
 	// binding as its event is taken in (BindStarts).
 	starts atomic.Pointer[StartBinder]
+	// requests and below are what each queue holds and does, for the Engine's
+	// account of its jobs (Jobs).
+	requests, below *lane
 }
 
 var _ spec.Store = (*Writer)(nil)
@@ -74,6 +77,7 @@ type job struct {
 	table string
 	what  string // who queued it (caller), for a slow write line
 	err   chan error
+	id    uint64 // its place in its lane's account (jobstate.go)
 }
 
 // OpenWriter opens the database at path as Open does and starts its one
@@ -105,7 +109,7 @@ func OpenMachineWriter(ctx context.Context, d paths.Dirs) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return start(ctx, &Store{db: m.db}), nil
+	return start(ctx, &Store{db: m.db, hot: m.hot}), nil
 }
 
 // start is the one writer of s, its goroutine running.
@@ -118,7 +122,8 @@ func start(ctx context.Context, s *Store) *Writer {
 // newWriter is a Writer on s whose goroutine is not started yet.
 func newWriter(ctx context.Context, s *Store) *Writer {
 	return &Writer{s: s, ctx: ctx, in: make(chan job, maxBatch), low: make(chan job), intake: make(chan struct{}, 1),
-		done: make(chan struct{})}
+		done:     make(chan struct{}),
+		requests: &lane{name: "writer"}, below: &lane{name: "intake"}}
 }
 
 // run commits what the queues hold until both are closed and empty: every
@@ -134,7 +139,7 @@ func (w *Writer) run() {
 				in = nil
 				continue
 			}
-			w.commitBatch(w.more(j, &in))
+			w.commitBatch(w.requests, w.more(j, &in))
 			continue
 		default:
 		}
@@ -148,7 +153,7 @@ func (w *Writer) run() {
 				in = nil
 				continue
 			}
-			w.commitBatch(w.more(j, &in))
+			w.commitBatch(w.requests, w.more(j, &in))
 		case <-rested:
 			rested = nil
 		case j, ok := <-ready:
@@ -157,7 +162,7 @@ func (w *Writer) run() {
 				continue
 			}
 			began := time.Now()
-			w.commitBatch([]job{j})
+			w.commitBatch(w.below, []job{j})
 			rested = time.After(time.Since(began))
 		}
 	}
@@ -183,7 +188,9 @@ func (w *Writer) more(j job, in *chan job) []job {
 }
 
 // commitBatch commits batch in one transaction and tells each job its error.
-func (w *Writer) commitBatch(batch []job) {
+func (w *Writer) commitBatch(l *lane, batch []job) {
+	l.begin(batch, time.Now())
+	defer func() { l.end(time.Now()) }()
 	ws := make([]write, len(batch))
 	for i, j := range batch {
 		ws[i] = j.w
@@ -205,30 +212,32 @@ func (w *Writer) queue(ctx context.Context, wr write) error { return w.queueTo(c
 // queueTo is queue for a write that moves table, which Announce's func is
 // told once it has committed; "" names none.
 func (w *Writer) queueTo(ctx context.Context, table string, wr write) error {
-	return w.queueOn(ctx, w.in, table, wr)
+	return w.queueOn(ctx, w.in, w.requests, table, wr)
 }
 
 // queueIntake is queue for a job of the intake: it waits while any request
 // does, and runs alone in its transaction.
 func (w *Writer) queueIntake(ctx context.Context, wr write) error {
-	return w.queueOn(ctx, w.low, "", wr)
+	return w.queueOn(ctx, w.low, w.below, "", wr)
 }
 
 // queueOn hands wr to the writer's queue q and waits for its transaction.
-func (w *Writer) queueOn(ctx context.Context, q chan job, table string, wr write) error {
+func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string, wr write) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	j := job{w: wr, table: table, what: caller(), err: make(chan error, 1)}
+	j := job{w: wr, table: table, what: caller(), err: make(chan error, 1), id: l.enter(time.Now())}
 	w.mu.RLock()
 	if w.closed {
 		w.mu.RUnlock()
+		l.leave(j.id)
 		return ErrClosed
 	}
 	select {
 	case q <- j:
 	case <-ctx.Done():
 		w.mu.RUnlock()
+		l.leave(j.id)
 		return ctx.Err()
 	}
 	w.mu.RUnlock()

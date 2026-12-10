@@ -65,7 +65,11 @@ script it names must exist, and every asset it lists must be one the release bui
      `proof` as well: vet and build for every system, the linked-TMPDIR run and the page's
      tests in Chromium. `proved` then records the tree as the `proved-tree-<tree>` artifact,
      which the release's `verdict` job asks for. The drain lands on main with its tree, so the
-     drain's run is the tag's proof.
+     drain's run is the tag's proof. The pre-push hook reads it on a push that carries a `v*`
+     tag (`skein proven --hosted`: the artifact, then GitHub's record of the run, a green
+     `test.yml` run of a drain's pull request or the merge queue on a commit of that tree), after
+     the run logs, and skips the full tier on a yes; a tree with no artifact, an expired one, or a
+     forge it cannot read runs the full tier. A push to main or a branch never asks.
    - **Local proof:** `task proof-go` is a Linux box's proof of a tree, its line read by
      `skein proven <tree>`, and `task release` on main reads it (or `SKEIN_GO_PROVEN=<tree>`)
      to skip the Go tiers it names; `RELEASE=1` adds the long fuzz, and a release refuses a
@@ -154,6 +158,21 @@ A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published on
 draft. A person deletes the draft. This is the control for a change to the workflow.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.
+
+## A candidate build, by hand
+
+To try a build before it is a release, build both programs from a clone, stamped with the
+version you give them:
+
+    task candidate VERSION=v0.4.1-rc.1
+
+It builds `skein`, with the page, and `skein-engine`, with cgo, into `.tools/candidate`, and
+runs each to say its version: `skein version` and `skein-engine --version` both name
+`v0.4.1-rc.1` and the commit. Without `VERSION` the stamp is what git describes, as a plain
+`task build` gives. `INTO=<folder>` builds into another folder. It runs on any branch of a
+fresh clone, with no tier and no slot but `skein job build` where the machine declares one,
+and it installs nothing: copying the two programs where your shell finds them is your own
+step.
 
 ## Long-run checks, by hand
 

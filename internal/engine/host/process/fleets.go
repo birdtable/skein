@@ -22,6 +22,9 @@ import (
 // each fleet owned has its database open, in dbs. Where keep and drop are
 // set, the fleets owned are kept in a list a new process owns again (Run).
 type Fleets struct {
+	// keeping is where the workers say each fleet's keeping state, nil with none.
+	keeping *spec.KeepingBook
+
 	traces spec.EngineTraces // nil reads no log (log.go)
 
 	mu    sync.Mutex
@@ -119,7 +122,7 @@ func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 	if c, ok := f.onCall[name]; ok && f.now().Before(c.until) {
 		if c.file != file || !maps.Equal(c.env, env) {
 			// a command from another roster file or environment holds it on call for a minute
-			return errors.New(reasons.OffTheList(filepath.Dir(file)))
+			return errors.New(reasons.OffTheList(name, filepath.Dir(file)))
 		}
 	}
 	f.onCall[name] = called{file: file, env: maps.Clone(env), until: f.now().Add(spec.EngineCommandBound)}

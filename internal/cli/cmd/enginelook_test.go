@@ -1,0 +1,77 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+type engineLooks struct {
+	run  spec.EngineOwnRun
+	ks   []spec.Keeping
+	err  error
+	kerr error
+}
+
+func (l engineLooks) OwnRun(context.Context) (spec.EngineOwnRun, error) { return l.run, l.err }
+func (l engineLooks) Keeping(context.Context) ([]spec.Keeping, error)   { return l.ks, l.kerr }
+func (l engineLooks) Jobs(context.Context) (spec.EngineJobs, error) {
+	return spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer"}}}, nil
+}
+
+// skein engine prints since when the Engine runs, each fleet's keeping
+// state, and unread for what it could not read, never 0; with the Engine
+// down it prints one line and ends not ready (4).
+//
+// What it costs when this fails: a person is told the Engine keeps a fleet
+// it has stopped keeping, or reads a missing number as none.
+func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLooks and the clock
+	now := time.Date(2026, 12, 10, 13, 5, 0, 0, time.Local)
+	swap(t, &engineLookClock, func() time.Time { return now })
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	last := now.Add(-4 * time.Second)
+	held := now.Add(-time.Hour)
+	run := spec.EngineOwnRun{StartedAt: time.Date(2026, 12, 10, 13, 2, 0, 0, time.Local)}
+	ks := []spec.Keeping{
+		{Fleet: "acme", State: spec.KeepingKept, Since: held, LastRound: &last},
+		{Fleet: "ops", State: spec.KeepingKept, Since: held},
+		{Fleet: "rules", State: spec.KeepingHeld, Since: time.Date(2026, 12, 10, 13, 2, 0, 0, time.Local), Ends: 5},
+	}
+	for _, c := range []struct {
+		name string
+		l    engineLooks
+		json bool
+		code int
+		want []string
+		not  []string
+	}{
+		{"block", engineLooks{run: run, ks: ks}, false, 0, []string{
+			"The Engine is running, since 13:02 · answered in 0 ms", "acme     last round 4 s ago", "ops      last round unread",
+			"rules    stopped keeping at 13:02, after it ended 5 times (see engine.log)", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, nil},
+		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"none handed"}},
+		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"last_round_s": 4`, `"kept": false`, `"hook_p99_ms": null`}, nil},
+		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start --apply"}, []string{"since"}},
+	} {
+		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.l })
+		said, code := capture(t, func() int { return EngineLookRun(t.Context(), d, c.json) })
+		if code != c.code {
+			t.Errorf("%s: exit %d, want %d:\n%s", c.name, code, c.code, said)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(said, w) {
+				t.Errorf("%s: missing %q:\n%s", c.name, w, said)
+			}
+		}
+		for _, w := range c.not {
+			if strings.Contains(said, w) {
+				t.Errorf("%s: has %q:\n%s", c.name, w, said)
+			}
+		}
+	}
+}

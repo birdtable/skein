@@ -1177,11 +1177,17 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 // engineCmd is the Engine, one per user on the machine; a person needs it
 // where the Engine is down, to start or restart it, and to read its log.
 func engineCmd(version, commit string) *cobra.Command {
+	var asJSON bool
 	c := &cobra.Command{
-		Use:   names.Engine,
-		Short: "The Engine: one per user, a worker for each fleet handed to it",
-		Args:  cobra.NoArgs,
+		Use:     names.Engine,
+		Short:   "The Engine: one per user, a worker for each fleet handed to it",
+		Args:    cobra.NoArgs,
+		PreRunE: personsOnly("the Engine's state was not read"),
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineLookRun(run.Context(), d, asJSON) })
+		},
 	}
+	c.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	var parkFirst bool
 	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, parkFirst) })
@@ -1231,9 +1237,11 @@ func engineCmd(version, commit string) *cobra.Command {
 	page.Flags().BoolVar(&web.All, "all", false, "Open on every project, wherever this runs, as the Engine runs it")
 	c.AddCommand(page)
 	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each, and serves Skein Web. It
-runs at login, and again if it dies; these commands start, stop and restart it
+runs at login, and again if it dies; with no command this prints its state, since
+when it runs and what it keeps of each fleet, and these start, stop and restart it
 by hand and read its log.
 
+  skein {engine}
   skein {engine} start
   skein {engine} log`)
 	for _, sub := range c.Commands() {
@@ -1257,7 +1265,14 @@ a proven tree counts. The pre-push hook asks it before the full check and skips 
 check on a yes.
 Exits 0 for a proof, and 1 for none or when the run logs could not be read. It only reads.
 
-  skein {proven} $(git rev-parse HEAD^{tree})`),
+  skein {proven} $(git rev-parse HEAD^{tree})
+
+With --hosted it asks the forge instead: whether the repo origin names holds a green run of its
+test workflow, from a drain's pull request or the merge queue, that uploaded the tree's
+proved-tree artifact. The tree is then the full forty characters. A tag's push asks it, since
+the hosted proof is the tag's proof. No roster is read, and a forge that cannot be read is no proof.
+
+  skein {proven} --hosted $(git rev-parse HEAD^{tree})`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			o.File = file(c)
@@ -1265,6 +1280,7 @@ Exits 0 for a proof, and 1 for none or when the run logs could not be read. It o
 			return withDirs(func(d paths.Dirs) int { return cmd.Proven(d, o) })
 		},
 	}
+	c.Flags().BoolVar(&o.Hosted, "hosted", false, "read the forge's hosted proof of the tree, in the repo this clone's origin names")
 	return c
 }
 

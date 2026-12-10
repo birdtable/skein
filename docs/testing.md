@@ -84,8 +84,8 @@ gta cannot see:
 
 - a build input (`go.mod`, `go.sum`, `Taskfile.yml`, `gate/`, `tools/`, `hooks/`, the fixtures)
   selects every package;
-- `.golangci.yml` is lint's alone: no test is selected for it. A branch push lints the changed
-  folders, new lines only, as for any change; every package and every line is a full push's and
+- `.golangci.yml` is lint's alone: no test is selected for it. A branch push lints the packages
+  its Go files are in, whole, against the preset's pinned revision, so a config change alone lints none; every package and every line is a full push's and
   the hosted static job's;
 - a document or a change file (`docs/`, `.changes/`, any `.md`) adds the tests that read the
   tree: `tooling/register`, and every package whose tests run `git ls-files`;

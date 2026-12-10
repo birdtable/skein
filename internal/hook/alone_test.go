@@ -3,6 +3,7 @@ package hook
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -113,7 +114,7 @@ func TestAnEngineUpButSlowRefusesNoToolCall(t *testing.T) { //nolint:paralleltes
 // A guarded tool call is never answered alone: with the engine up and slow
 // it is refused saying so and that nothing needs starting, with whether it
 // is up unread it says neither, and with the engine down it says how to start
-// it. Nothing is recorded by the hook.
+// it. Each keeps one line of its refusal, with its code, and nothing else.
 //
 // What it costs when this fails: a push past the phase goes through
 // unchecked, or an agent is told to start an engine that is running.
@@ -121,13 +122,19 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 	kept := margin
 	t.Cleanup(func() { margin = kept })
 	for name, c := range map[string]struct {
-		engine    spec.EngineHook
-		says, not string
+		engine          spec.EngineHook
+		says, not, code string
 	}{
-		"up but slow":    {engine: &slowEngine{}, says: "skein's Engine is running but didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again.", not: "isn't running"},
-		"up not read":    {engine: &asked{held: true}, says: "didn't answer in 40 s, and whether it is running couldn't be read", not: "isn't running"},
-		"down":           {engine: &asked{err: spec.ErrEngineDown}, says: "skein's Engine isn't running, so this tool call is refused and nothing ran. A person starts it with: skein engine start --apply", not: "is running"},
-		"plain and down": {engine: &asked{err: spec.ErrEngineDown}, says: "skein's Engine isn't running, so this tool call is refused and nothing ran. A person starts it with: skein engine start --apply", not: "is running"},
+		"up but slow": {engine: &slowEngine{}, code: "engine_slow", not: "isn't running",
+			says: "skein's Engine is running but didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again.\nreason: engine_slow · retry: safe"},
+		"up not read": {engine: &asked{held: true}, code: "engine_unread", not: "isn't running",
+			says: "skein couldn't tell whether the Engine is running: its lock couldn't be read. Try again; if it keeps failing, tell your lead.\nreason: engine_unread · retry: safe"},
+		"down":           {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start --apply\nreason: engine_down · retry: no"},
+		"plain and down": {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start --apply\nreason: engine_down · retry: no"},
+		"plain and not set up": {engine: &asked{err: fmt.Errorf("%w: acme was never set up", spec.ErrFleetNotSetUp)}, code: "not_set_up", not: "is running",
+			says: "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead.\nreason: not_set_up · retry: no"},
+		"plain and no answer": {engine: &asked{err: errors.New("connection reset by peer")}, code: "engine_slow", not: "is running",
+			says: "The Engine didn't answer in time. Try again.\nreason: engine_slow · retry: safe"},
 	} {
 		x := newFixture(t, "builder-2", "building")
 		x.d.Engine = c.engine
@@ -139,11 +146,11 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 		}
 		code := x.run(EvPreToolUse, guard, bash("git push origin HEAD"))
 		said := x.out.String() + x.err.String()
-		if !strings.Contains(said, c.says) || strings.Contains(said, c.not) || !strings.Contains(said, `"deny"`) && code != 2 {
+		if !strings.Contains(said, strings.ReplaceAll(c.says, "\n", `\n`)) || strings.Contains(said, c.not) || !strings.Contains(said, `"deny"`) && code != 2 {
 			t.Errorf("%s: %d, %q, want a refusal saying %q and not %q", name, code, said, c.says, c.not)
 		}
-		if len(x.events) != 0 {
-			t.Errorf("%s: recorded %v", name, x.kinds())
+		if got := refusedCodes(x); got != c.code {
+			t.Errorf("%s: recorded %v (codes %q), want only the refusal's line, %s", name, x.kinds(), got, c.code)
 		}
 	}
 }

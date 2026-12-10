@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
@@ -84,17 +85,43 @@ func New(addr string, d LocalDialer) Client {
 	return Client{where: func() (string, error) { return addr, nil }, dial: d}
 }
 
-// client is an HTTP client of the socket where names now, each request
-// one connection, and its address; limit bounds a request where it is not
-// 0, as the context does where it is.
+// client is an HTTP client of the socket where names now, and its address;
+// limit bounds a request where it is not 0, as the context does where it
+// is. A client of the machine's own dial shares one connection a socket
+// with every other call of the process, so a round's calls open one socket,
+// not one each; any other dialer's calls each open their own.
 func (c Client) client(limit time.Duration) (*http.Client, string, error) {
 	addr, err := c.where()
 	if err != nil {
 		return nil, "", err
 	}
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return c.dial.Local(ctx, addr) }
-	return &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: limit}, addr, nil
+	return &http.Client{Transport: transportTo(addr, c.dial), Timeout: limit}, addr, nil
 }
+
+// kept holds the transport of each socket the machine's own dial reached,
+// by its address, for the life of the process.
+var kept sync.Map //nolint:gochecknoglobals // one connection a socket for the whole process is the point
+
+// transportTo is the transport that reaches addr through d: the process's
+// one for addr where d is the machine's own Dial, which keeps its
+// connection idle for keptIdle, and a transport of its own call, closing
+// its connection, where it is any other.
+func transportTo(addr string, d LocalDialer) *http.Transport {
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return d.Local(ctx, addr) }
+	if _, own := d.(Dial); !own {
+		return &http.Transport{DialContext: dial, DisableKeepAlives: true}
+	}
+	fresh := &http.Transport{DialContext: dial, MaxIdleConnsPerHost: 4, IdleConnTimeout: keptIdle}
+	if t, _ := kept.LoadOrStore(addr, fresh); t == any(fresh) {
+		return fresh
+	} else if tr, ok := t.(*http.Transport); ok {
+		return tr
+	}
+	return fresh
+}
+
+// keptIdle is how long a kept connection waits for the process's next call.
+const keptIdle = 30 * time.Second
 
 // recorded is the socket's path in the engine's record: a file this
 // account owns, which no other account may write or read, holding one
@@ -174,6 +201,18 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 	}
 	return out, contract(out.Contract)
 }
+
+// OwnRun is the Engine's own run: since when it runs, who started it and
+// its last downtime.
+func (c Client) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) { //nolint:dupl // one Read per route, each its own answer's type
+	var out spec.EngineOwnRun
+	if err := c.call(ctx, http.MethodGet, spec.EngineOwnRunPath, nil, &out); err != nil {
+		return spec.EngineOwnRun{}, err
+	}
+	return out, contract(out.Contract)
+}
+
+var _ spec.OwnRunRead = Client{}
 
 // Own asks the engine to own the fleet f: its name, its roster file, an
 // absolute path, and its worker's environment.
@@ -375,6 +414,8 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+	case path == spec.HookAskPath && strings.Contains(r.Error, spec.ErrFleetNotSetUp.Error()):
+		return fmt.Errorf("%w: %s", spec.ErrFleetNotSetUp, r.Error)
 	case (path == spec.EngineFactsHeldPath || path == spec.EngineFactsPutPath) && strings.Contains(r.Error, spec.ErrNoFacts.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoFacts, r.Error)
 	case path == spec.EngineNoticeAddPath && resp.StatusCode == http.StatusConflict && strings.Contains(r.Error, spec.ErrNoticeExists.Error()):

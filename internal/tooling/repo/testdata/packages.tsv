@@ -86,6 +86,7 @@ internal/app/observe	HOST-3
 internal/app/observe/contract	contract
 internal/app/outchain	ORCH-5
 internal/app/owners	ORCH-1
+internal/app/proofline	HOST-11
 internal/app/prune	HOST-2
 internal/app/query/shape	contract
 internal/app/runrecord	HOST-9

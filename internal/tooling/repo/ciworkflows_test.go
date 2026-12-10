@@ -166,10 +166,11 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
 // the race list alone, and proof, and proved records a drain's tree; main's push runs only the
 // cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
-// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled or marked
-// ready, never on an open or a push.
+// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled, marked
+// ready or pushed to, never on an open.
 //
-// What it costs when this fails: every draft fills the Actions list with a run that skips itself,
+// What it costs when this fails: a ci:full head is proved only after its label is given again,
+// every opened draft fills the Actions list with a run that skips itself,
 // every pull request waits on Windows and macOS runners and every
 // package under race, a push to main tests the tree its drain already proved, or main gets a tree
 // nothing proved and nothing says so.
@@ -177,7 +178,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
-	for _, want := range []string{"types: [labeled, ready_for_review]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+	for _, want := range []string{"types: [labeled, ready_for_review, synchronize]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
 		}
@@ -187,7 +188,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	jobs := ciJobs(wf)
 	for job, want := range map[string]string{
-		"changes":        "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)",
+		"changes":        "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')",
 		"test":           "needs.changes.outputs.test == 'true'",
 		"go-test":        "needs.changes.outputs.test == 'true'",
 		"race":           "needs.changes.outputs.test == 'true'",
@@ -286,7 +287,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	// every check the proof ran as one job runs in a part of it
 	for job, want := range map[string]string{
 		"proof-build":  "target: [darwin/amd64, darwin/arm64, linux/amd64, linux/arm64, freebsd/amd64, freebsd/arm64, windows/amd64, windows/arm64]",
-		"proof-page":   "task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all",
+		"proof-page":   `task run IDS="page-unit layers format-web page-tests" TESTALL=1 FULL=1 SKEIN_VERIFY=all`,
 		"proof-linked": "task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all",
 	} {
 		if !strings.Contains(strings.Join(jobs[job], "\n"), want) {
@@ -348,17 +349,50 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 
 // test.yml runs nothing for a builder's pull request, a draft or not, unless it is labelled ci:full:
 // every job either waits on changes, which runs only for a drain, the merge queue and ci:full, or
-// holds that itself in its own if; main's push runs the cache job alone.
+// holds that itself in its own if; main's push runs the cache job alone. A push runs a drain again
+// only when it carries ci:full: every job that names the drain in that gate also asks that the
+// run is not a push's.
 //
 // What it costs when this fails: every push to a builder's pull request takes the org's runners
-// for a run the drain repeats on the same code, and the drains wait behind them.
+// for a run the drain repeats on the same code, and the drains wait behind them; a push to a ready
+// drain runs a job of its proof, or its skipped run takes the drain's group and cancels the proof.
 func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	t.Parallel()
-	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
-	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true))))"
+	wf := readRepoFile(t, ".github/workflows/test.yml")
+	jobs := ciJobs(wf)
+	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))))"
 	if !strings.Contains(ciKey(jobs["changes"], "if"), gate) {
 		t.Errorf("test.yml's changes job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["changes"], "if"))
 	}
+	for job, lines := range jobs {
+		// the gate without its last parenthesis: proof adds a way to run, unproved, inside it
+		if cond := ciKey(lines, "if"); strings.Contains(cond, "'ci:full') || (startsWith(github.head_ref, 'drain-')") && !strings.Contains(cond, strings.TrimSuffix(gate, ")")) {
+			t.Errorf("test.yml's job %s runs on a push to a drain without ci:full: %s", job, cond)
+		}
+	}
+	// A push to a ready drain without ci:full skips changes and proves nothing, and the ruleset
+	// takes a skipped required check as passed: each of the three runs there and is red.
+	for _, job := range []string{"test", "static", "proof"} {
+		if !strings.Contains(ciKey(jobs[job], "if"), "|| "+ciUnproved+")") || !strings.Contains(strings.Join(jobs[job], "\n"), ciUnprovedStep) {
+			t.Errorf("test.yml's required job %s is skipped, so passes, on a push to a ready drain without ci:full", job)
+		}
+	}
+	const group = "\n    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)\n"
+	if !strings.Contains(wf, group) {
+		t.Error("test.yml gives a push to a drain without ci:full the drain's group, where its skipped run cancels the proof")
+	}
+}
+
+// Every job of test.yml but cache waits on changes, itself or through a job it needs, or holds the
+// drain, ci:full or the merge queue in its own if; one that runs past a skipped changes by a status
+// function also asks that changes ran, or runs past it only on a push to a ready drain, to fail in
+// its first step.
+//
+// What it costs when this fails: a job runs for a builder's pull request without ci:full, on the
+// org's runners, or a required job runs over a changes that never ran and passes with nothing proved.
+func TestEveryTestJobWaitsOnChangesOrHoldsTheGate(t *testing.T) {
+	t.Parallel()
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
 	// waits reports whether job waits on changes, itself or through a job it needs
 	var waits func(job string, seen map[string]bool) bool
 	waits = func(job string, seen map[string]bool) bool {
@@ -379,8 +413,10 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 		case job != "changes" && waits(job, map[string]bool{}) && (strings.Contains(cond, "!cancelled()") || strings.Contains(cond, "always()")):
 			// a status function runs a job past a skipped changes, unless its if also asks, as one of
 			// its terms and not as one way among others, that changes ran
+			// or that runs past it only on a push to a ready drain, to fail in its first step
 			if !slices.ContainsFunc(ciTerms(cond), func(term string) bool {
-				return term == "needs.changes.result == 'success'" || term == "needs.changes.result != 'skipped'" || strings.HasPrefix(term, "needs.changes.outputs.")
+				return term == "needs.changes.result == 'success'" || term == "needs.changes.result != 'skipped'" || strings.HasPrefix(term, "needs.changes.outputs.") ||
+					strings.HasPrefix(term, "(needs.changes.result != 'skipped' && ") && strings.HasSuffix(term, " || "+ciUnproved+")") && strings.Contains(strings.Join(jobs[job], "\n"), ciUnprovedStep)
 			}) {
 				t.Errorf("test.yml's job %s runs when changes is skipped: %s", job, cond)
 			}
@@ -660,13 +696,17 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 // A drain still a draft takes no runner from test.yml, and marking it ready starts its run; a
 // pull request labelled ci:full runs, a draft or not: in each job's if, every clause that names a
 // drain also asks that it is not a draft, and no clause that names ci:full does. public-text runs
-// on a draft all the same, reads an edit of the title or body, and a newer run cancels the one it
-// supersedes; the long runs never cancel a drain's.
+// on a draft all the same, reads an edit of the title or body, reads a push only where test.yml
+// runs on one, starts on a label and on ready as test.yml does, and a newer run cancels the one it
+// supersedes; the long runs never cancel a drain's. A pull request labelled ci:full has a group of
+// its own, so a push cancels its older run and two such pull requests run side by side.
 //
 // What it costs when this fails: a drain being put together holds the organisation's runners
 // while the heads to be proved wait, a ready drain is never tested, a ci:full head is never tested
-// while it is a draft, a draft publishes text nothing read, or an edit that checks nothing cancels
-// the run that was checking.
+// while it is a draft, a draft publishes text nothing read, an edit or a push that checks nothing
+// cancels the run that was checking, every push to a draft takes a runner for public-text, a drain
+// marked ready after a push has no public-text at its head and cannot merge, a pushed ci:full head
+// waits behind a proof of the head it replaced, or one pull request's proof cancels another's.
 func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
@@ -695,18 +735,25 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
 		t.Error("public-text.yml skips a draft, whose text is public once pushed")
 	}
+	// A skipped call of a reusable workflow reports a check named public-text, not the required
+	// public-text / public-text, so a push it skips leaves the required check missing and holds the
+	// merge. An inlined job would report the required name, skipped, which passes.
+	if !strings.HasPrefix(ciKey(ciJobs(text)["public-text"], "uses"), "birdtable/ci/.github/workflows/public-text.yml@") {
+		t.Error("public-text.yml's job is not a call of birdtable/ci's workflow, so a push it skips passes the required check")
+	}
 	for file, wants := range map[string][]string{
 		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}\n"},
 		"public-text.yml": {
+			"\n    types: [opened, edited, synchronize, reopened, labeled, ready_for_review]\n",
 			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id)",
+			"|| github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || '' }}\n",
 			"\n  cancel-in-progress: true\n",
-			"(github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
+			"&& (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
 		},
 		"test.yml": {
 			"&& format('test-{0}', github.ref)\n",
-			"contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'\n",
-			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}\n",
-			"\n  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}\n",
+			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)\n",
+			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}\n",
 		},
 	} {
 		text := readRepoFile(t, ".github/workflows/"+file)
@@ -716,7 +763,18 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 			}
 		}
 	}
+	// GitHub refuses a queue beside cancel-in-progress
+	if slices.ContainsFunc(ciTopBlock(wf, "concurrency"), func(l string) bool { return strings.HasPrefix(l, "queue:") }) {
+		t.Error("test.yml's concurrency queues a run, which GitHub refuses beside cancel-in-progress")
+	}
 }
+
+// ciUnproved is test.yml's push to a ready drain without ci:full: changes is skipped, as ci:full
+// would have run it. ciUnprovedStep is the first step a required job runs there, which is red.
+const (
+	ciUnproved     = "github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped'"
+	ciUnprovedStep = "      - name: a push to a ready drain without ci:full proves nothing\n        if: ${{ needs.changes.result == 'skipped' }}\n        run: |\n          echo \"a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label\" >&2\n          exit 1\n"
+)
 
 // ciTerms is an if's terms joined by && outside any parentheses, each trimmed: every one must
 // hold for the job to run.
@@ -899,13 +957,31 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
 	t.Parallel()
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	// Each step runs in turn, as GitHub runs them; the red first step only where changes was skipped.
 	run := func(job string, env ...string) bool {
-		_, script, found := strings.Cut(strings.Join(jobs[job], "\n"), "        run: |\n")
-		if !found {
-			t.Fatalf("test.yml's job %s has no script", job)
+		changes := ""
+		for _, e := range env {
+			if v, ok := strings.CutPrefix(e, "CHANGES="); ok {
+				changes = v
+			}
 		}
-		_, code := isolate.Exec(t, root(t), append([]string{"PATH=" + os.Getenv("PATH")}, env...), "", "bash", "-c", "set -eo pipefail\n"+script)
-		return code == 0
+		steps := strings.Split(strings.Join(jobs[job], "\n"), "\n      - name: ")[1:]
+		if len(steps) == 0 {
+			t.Fatalf("test.yml's job %s has no step", job)
+		}
+		for _, step := range steps {
+			_, script, found := strings.Cut(step, "        run: |\n")
+			if !found {
+				t.Fatalf("test.yml's job %s has a step with no script: %q", job, step)
+			}
+			if strings.Contains(step, "        if: ${{ needs.changes.result == 'skipped' }}\n") && changes != "skipped" {
+				continue
+			}
+			if _, code := isolate.Exec(t, root(t), append([]string{"PATH=" + os.Getenv("PATH")}, env...), "", "bash", "-c", "set -eo pipefail\n"+script); code != 0 {
+				return false
+			}
+		}
+		return true
 	}
 	// the environment of a whole tree where everything passed, then each case's changes to it
 	whole := map[string][]string{
@@ -921,6 +997,7 @@ func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
 	}{
 		{"test", nil, true},
 		{"test", []string{"CHANGES=failure"}, false},
+		{"test", []string{"CHANGES=skipped"}, false},
 		{"test", []string{"GOTEST=skipped"}, false},
 		{"test", []string{"GOTEST=cancelled"}, false},
 		{"test", []string{"RACE=skipped"}, false},
@@ -929,12 +1006,14 @@ func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
 		{"test", []string{"FULL=false", "RACE=failure", "RACE_PARTS=[]"}, false},
 		{"static", nil, true},
 		{"static", []string{"CHANGES=failure"}, false},
+		{"static", []string{"CHANGES=skipped"}, false},
 		{"static", []string{"DOMAIN=skipped"}, false},
 		{"static", []string{"MODULES=skipped"}, false},
 		{"static", []string{"DOMAIN=failure"}, false},
 		{"static", []string{"FULL=false", "DOMAINS=[]", "DOMAIN=skipped", "MODULES=skipped"}, true},
 		{"proof", nil, true},
 		{"proof", []string{"CHANGES=failure"}, false},
+		{"proof", []string{"CHANGES=skipped"}, false},
 		{"proof", []string{"BUILD_RESULT=skipped"}, false},
 		{"proof", []string{"PAGE_RESULT=failure"}, false},
 		{"proof", []string{"LINKED_RESULT=cancelled"}, false},

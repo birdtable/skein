@@ -28,8 +28,12 @@ run).
     gitleaks over what is staged, in about a second, with no slot.
   - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
     the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
-    in the same push it is full. Any other branch push runs static checks that take seconds and
-    never a test: whether the clone is armed (`hatch hook armed`), R7's
+    in the same push it is full. Any other branch push runs static checks that take seconds, and
+    of the tests only the repo's own checks (`repo-checks`, `gate/repotests.txt`): every test of
+    `internal/tooling/repo`, those of `internal/tooling/gate` when the push changes the Taskfile,
+    `gate/`, `hooks/`, `tools/` or the gate's code, and those of `internal/tooling/register` when it
+    changes the register, but a slow test the table names with every path it reads, which runs only
+    when one of them changed; then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
     `git merge --no-ff -m "merge main"`), no `docs/register` row still
@@ -38,7 +42,7 @@ run).
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
     docs/testing.md), no Go file built on some systems and not on others without its row in
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
-    compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
+    compile and no test), secrets, gofmt and golangci-lint over the changed packages whole, against the preset's pinned revision as the full push lints (dupl compares a new file with its old siblings)
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
     counts every line), with no `skein job` slot unless machine.toml declares a `lint` job, whose slots the two
     runs take (docs/testing.md, Slots), and
@@ -62,7 +66,7 @@ run).
     none of main's, and the tests that name a changed file that is not Go. A Go build input
     (`go.mod`, `tools/`) reaches every package, and so do the gate's own files (`Taskfile.yml`,
     `gate/`, `hooks/`) and the release's and the secrets scan's config. That push takes the
-    machine's `check` slot, unless a proof has covered its tree (`skein proven <tree>`), when every
+    machine's `check` slot, unless a proof has covered its tree (`skein proven <tree>`, and on a push carrying a `v*` tag also `skein proven --hosted`, the drain's hosted proof of the tree), when every
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run and the parity stamp, and, where the change reaches the page, the smoke set
@@ -147,7 +151,7 @@ run).
   in a throwaway worktree where it is not the clean HEAD, and a push that only deletes runs
   nothing. What it runs depends on the ref: the
   full members on a push to `main` or of a `v*` tag, the branch members on any other ref (the
-  tiers, above). A branch push runs no test. arch.ports.24's OS-code scan over every Go
+  tiers, above). A branch push runs no test but the repo's own checks. arch.ports.24's OS-code scan over every Go
   file (`os-code`: a system's file name, a `//go:build` naming one, `runtime.GOOS`, a `/proc/`
   path or sysctl needs its row in `gate/exemptions.yaml`, and those rows only fall) run on
   the full push and in `task verify`.
@@ -218,7 +222,7 @@ reads.
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
 the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
 nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
-label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
+label `ci:full`, given once to a change of `.github/`, packaging or OS-only code; each later push runs it again.
 A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
@@ -238,17 +242,19 @@ secrets and the release dry run, which reports and never holds. The release work
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
 go-flake-hunt and go-nightly. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A pull request's `test.yml` run starts only when it is labelled or marked ready: opening, pushing
-and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
-After a push to a ready drain, set it back to draft and ready again, or give a label again; on a
-`ci:full` head give the label again after the push; a pull request opened ready runs nothing until
-labelled. A newer run cancels the `public-text.yml` run before it; an edit
+is public once pushed: when it is opened, reopened, labelled or marked ready, on an edit of its title or body, and on a
+push only where `test.yml` runs on one (a pull request labelled `ci:full`); any other push is the push hook's to check,
+and its skipped run cancels nothing. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
+and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`, a draft or not; a push to any
+other, a drain's included, leaves a run that skips every job. A drain still a draft runs nothing, and marking it ready
+starts it. A push to a ready drain without `ci:full` proves nothing, so `test`, `static` and `proof` are red at its head
+(a skipped required check would count as passed): set it back to draft and ready again, or give a label again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
 run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
-the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
-share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
+the one before it, so any label added to a running drain, or a push to one labelled `ci:full`, starts it again; every other
+pull request labelled `ci:full` has a group of its own too, so a push or a label cancels its older run, and two of them run side by side. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
 sha (its page, `docs/go-release.md` there, says what each of its jobs does), with no steps of its own;
 the call's `publish` is its one job whose token writes; it tests again only macOS (`os`). The call's guard refuses,
 naming the reason, a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag, and a version with no

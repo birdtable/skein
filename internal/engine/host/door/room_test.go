@@ -1,6 +1,7 @@
 package door
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +14,13 @@ import (
 
 func (k *keeper) Room() (spec.MachineRoom, error) { return &k.rows, nil }
 
+func (k *keeper) Keeping() []spec.Keeping                { return nil }
+func (k *keeper) Jobs() spec.EngineJobs                  { return spec.EngineJobs{Contract: spec.DoorVersion} }
 func (k *keeper) ProjectRows() (spec.ProjectRows, error) { return &k.rows, nil }
+
+func (k *keeper) OwnRun(context.Context) (spec.EngineOwnRun, error) {
+	return spec.EngineOwnRun{Contract: spec.DoorVersion}, nil
+}
 
 func (k *keeper) JobHistory() (spec.JobHistory, error) { return &k.rows, nil }
 

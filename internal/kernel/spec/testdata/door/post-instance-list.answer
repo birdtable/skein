@@ -1,0 +1,11 @@
+spec.EngineInstances
+contract int
+instances []spec.EngineInstance
+instances[].contract int
+instances[].project string
+instances[].name string
+instances[].kind string
+instances[].parent string omitempty
+instances[].team string omitempty
+instances[].task string omitempty
+instances[].at time.Time omitzero

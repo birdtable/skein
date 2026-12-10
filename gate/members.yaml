@@ -26,6 +26,7 @@ members:
   - {id: register-placeholder, tier: pre-push, kind: other, run: register-placeholder, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: golden-ticket, tier: pre-push, kind: other, run: golden-ticket, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: budget-rise, tier: pre-push, kind: other, run: budget-rise, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: repo-checks, tier: pre-push, kind: scan, run: repo-checks, cost: 5, os: [darwin, linux, windows], net: false}
   - {id: tempdirs, tier: pre-push, kind: scan, run: tempdirs, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: os-files, tier: pre-push, kind: scan, run: os-files, cost: 3, os: [darwin, linux, windows], net: false}
   - {id: secrets, tier: pre-push, kind: scan, run: secrets, cost: 10, os: [darwin, linux, windows], net: false}

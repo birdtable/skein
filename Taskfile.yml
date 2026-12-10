@@ -97,11 +97,16 @@ vars:
       for r in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/drain-*'); do
       c=$(git rev-list --count "$r..HEAD"); if [ "$c" -lt "$n" ]; then b=$r; n=$c; fi; done; fi; echo "$b"{{else}}echo origin/main{{end}}
   # A full push of a tree E2E proved with task verify skips the check:
-  # skein proven's line, and empty where skein is not installed or the tree is not proven.
+  # skein proven's line, and empty where skein is not installed or the tree is not proven. A push
+  # that carries a v* tag asks once more, after the run log: whether the forge holds the hosted
+  # proof of the tree (skein proven --hosted, the repo origin names), which is the tag's own proof, so the
+  # tier does not run what a drain's run already did. Any other full push never asks the forge; a
+  # forge that cannot be read, or holds no proof, is no line, and the tier runs (R9).
   PROVEN:
     sh: >-
       {{if and .FULL .HATCH_HOOK_REFS}}t=$(git rev-parse "HEAD^{tree}") && s=$(command -v "${SKEIN_BIN:-skein}") &&
-      p=$("$s" proven "$t" </dev/null 2>/dev/null) && echo "$p" || true{{end}}
+      { p=$("$s" proven "$t" </dev/null 2>/dev/null) && echo "$p"
+      {{if contains .TAG (default "" .HATCH_HOOK_REFS)}}|| { p=$("$s" proven --hosted "$t" </dev/null 2>/dev/null) && echo "$p"; }{{end}}; } || true{{end}}
   # The head check's tooling/repo tier; a test's copy names its own package.
   HEAD_REPO: ./internal/tooling/repo
   # A proof's runs: go test over every package and the race on the three packages that
@@ -133,9 +138,11 @@ x-select: &select
   # the changed files the tree still holds: lint vets folders, and a package the change deletes
   # whole has none left to vet (go vet stops "directory not found")
   KEPT: {sh: 'git diff --name-only --no-renames --diff-filter=d {{.BASE}}...HEAD'}
-  # lint's packages: the changed ones on a branch push, with their new lines, and all on a full
-  # push. A branch that changes lint's own config lints its changed folders too: the whole tree
-  # under the new config is the hosted static job's, which lints every line on that change.
+  # lint's packages: the ones a branch push's Go files are in, and all on a full push, each read
+  # against the preset's pinned new-from-rev alone: a finding the change makes on an old line
+  # (dupl's other half, B-721) is the change's, and main is clean, which the full push holds.
+  # A branch that changes lint's own config alone lints no package: the whole tree under the new
+  # config is the hosted static job's, which lints every line on that change.
   GOLANGCI: '{{.TOOLS}}/golangci-lint{{exeExt}}'
   # Where machine.toml declares a job named lint, each golangci-lint run takes a slot of it (the
   # linux and darwin runs, two slots), at that job's cores, outside the tests' queue; a caller
@@ -146,7 +153,6 @@ x-select: &select
   LINTALL: '{{if .FULL}}yes{{end}}'
   DIRS: >-
     {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
-  SINCE: '{{if not .LINTALL}}--new-from-rev={{.FORK}}{{end}}'
   # ALL and REACHED are the tests' package lists, and take seconds. go-task works out a task's
   # vars whether or not its member runs, so a branch push, which runs no test, asks for neither.
   ALL: {sh: '{{if .BRANCHPUSH}}true{{else}}go list ./...{{end}}'}
@@ -239,13 +245,15 @@ x-page: &page
   HEAVYJOB: '{{if and (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}'
   # The same for go build of the binary, in a job named build, which the page's vars carry.
   BUILDJOB: '{{if and (not .SKEIN_BUILD_HELD) (contains "\"build\": {" .JOBS)}}{{shellQuote .SKEIN}} job build -- {{end}}'
-  # build's stamp: the tag git describe finds, v0.0.0-<commit> where none reaches, -dirty for
-  # changed tracked files, read with no optional lock.
+  # build's stamp: VERSION on the command line, else the tag git describe finds (DESCRIBED),
+  # v0.0.0-<commit> where none reaches, -dirty for changed tracked files, read with no optional
+  # lock. A task's own sh: var would win over the command line, so VERSION is a template.
   COMMIT: {sh: 'git rev-parse --short=7 HEAD 2>/dev/null || echo none'}
-  VERSION:
+  DESCRIBED:
     sh: >-
       d=$(git --no-optional-locks status --porcelain --untracked-files=no 2>/dev/null) && [ -n "$d" ] && d=-dirty || d=;
       v=$(git describe --tags --match 'v*' --abbrev=7 2>/dev/null) || v=v0.0.0-$(git describe --always --abbrev=7 2>/dev/null || echo dev); echo "$v$d"
+  VERSION: '{{if .VERSION}}{{.VERSION}}{{else}}{{.DESCRIBED}}{{end}}'
 
 tasks:
   default:
@@ -311,7 +319,7 @@ tasks:
     cmds: ['{{.G}} judge fmt secrets names merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests]
     cmds:
@@ -319,7 +327,7 @@ tasks:
       - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
@@ -328,7 +336,7 @@ tasks:
     preconditions:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
@@ -469,6 +477,18 @@ tasks:
     desc: A test file makes no more bare temp folders than its row in gate/tempdirs.txt, and the rows only fall (Refs #896)
     vars: *select
     cmds: [{task: member, vars: {ID: tempdirs, CMD: '{{.GATE}} tempdirs gate/tempdirs.txt {{splitLines .CHANGED | join " "}}'}}]
+  repo-checks:
+    desc: The repo's own checks run on a branch push, by gate/repotests.txt; only a slow test none of whose paths changed is skipped (R9)
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: repo-checks
+          CMD: >-
+            r=$({{.GATE}} repotests gate/repotests.txt {{splitLines .KEPT | join " "}}) || exit 1;
+            [ -n "$r" ] || { echo "repo-checks: no changed file"; exit 0; };
+            printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
+            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
@@ -505,8 +525,8 @@ tasks:
           ID: lint
           CMD: >-
             {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $l || a=$?; exit $a; } & p=$!;
-            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $d || b=$?;
+            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $l || a=$?; exit $a; } & p=$!;
+            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $d || b=$?;
             a=0; wait $p || a=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
@@ -1024,6 +1044,26 @@ tasks:
         CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
         go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
         -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
+
+  # A candidate: the two programs a release carries, built from this clone and stamped, into one
+  # folder (INTO), with no tier and no member, so a fresh clone on any branch builds them. VERSION
+  # on the command line is the stamp, else git describe's. Not a release: it publishes nothing,
+  # installs nothing and writes no folder outside the clone's .tools and INTO.
+  candidate:
+    desc: 'Build skein (with the page) and skein-engine (cgo), both stamped VERSION, into INTO: task candidate VERSION=vX.Y.Z-rc.N'
+    deps: [release-page]
+    dir: '{{.ROOT}}'
+    vars: *page
+    cmds:
+      - >-
+        CGO_ENABLED=0 {{.BUILDJOB}}go build -trimpath -overlay {{shellQuote .PAGE}} -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} ./cmd/skein
+      - >-
+        CGO_ENABLED=1 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} ./cmd/skein-engine
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} version'
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} --version'
+
 
   # GoReleaser's before hook: nfpm puts each file's own time from disk into the .rpm, whatever
   # .goreleaser.yaml's mtime says, so LICENSE as checked out and each skein-engine as downloaded are

@@ -11,6 +11,8 @@ import (
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
+func (k *rowsKeeper) Keeping() []spec.Keeping                { return nil }
+func (k *rowsKeeper) Jobs() spec.EngineJobs                  { return spec.EngineJobs{Contract: spec.DoorVersion} }
 func (k *rowsKeeper) ProjectRows() (spec.ProjectRows, error) { return k, nil }
 
 func (k *rowsKeeper) JobHistory() (spec.JobHistory, error) { return k, nil }

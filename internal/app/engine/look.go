@@ -1,0 +1,210 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// DownLine is what skein engine prints, alone, where the Engine does not run.
+const DownLine = "The Engine isn't running. Start it: skein engine start --apply"
+
+// FleetLook is one fleet in `skein engine --json`: LastRoundS is how many
+// seconds ago its last round finished, nil where none is read.
+type FleetLook struct {
+	Name       string `json:"name"`
+	Kept       bool   `json:"kept"`
+	LastRoundS *int   `json:"last_round_s"`
+	BusyS      *int   `json:"busy_s"`
+	BusyWith   string `json:"busy_with,omitempty"`
+	Since      string `json:"since,omitempty"`
+	Ends       int    `json:"ends,omitempty"`
+}
+
+// JobLook is one background job in `skein engine --json`: seconds and
+// milliseconds are nil where the Engine read none, and Unread says why a
+// whole row is not read.
+type JobLook struct {
+	Name         string `json:"name"`
+	BusyWith     string `json:"busy_with,omitempty"`
+	BusySince    string `json:"busy_since,omitempty"`
+	Waiting      *int   `json:"waiting"`
+	LongestWaitS *int   `json:"longest_wait_s"`
+	LastUnitMS   *int   `json:"last_unit_ms"`
+	LastAt       string `json:"last_at,omitempty"`
+	Unread       string `json:"unread,omitempty"`
+}
+
+// WaitLook is Count of What waiting since Since, in `skein engine --json`.
+type WaitLook struct {
+	What  string `json:"what"`
+	Count int    `json:"count"`
+	Since string `json:"since"`
+}
+
+// Looked is `skein engine --json`: AnswerMS is how long the Engine took to
+// answer, and a field it holds no reading of is null (R5), with why in Unread.
+type Looked struct {
+	Since    string      `json:"since"`
+	AnswerMS int         `json:"answer_ms"`
+	Fleets   []FleetLook `json:"fleets"`
+	Jobs     []JobLook   `json:"jobs"`
+	HookP99  *int        `json:"hook_p99_ms"`
+	Waiting  []WaitLook  `json:"waiting"`
+	Unread   []string    `json:"unread,omitempty"`
+
+	run  spec.EngineOwnRun
+	keep []spec.Keeping
+	kerr error
+	jobs spec.EngineJobs
+	jerr error
+	now  time.Time
+}
+
+// Look reads the Engine's own run and its fleets' keeping state. A socket
+// that does not answer is spec.ErrEngineDown; a fleets' read that fails is
+// said in Unread and leaves the rest.
+func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looked, error) {
+	t0 := clock()
+	run, err := l.OwnRun(ctx)
+	answered := clock().Sub(t0)
+	if err != nil {
+		return Looked{}, err
+	}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, run: run}
+	out.keep, out.kerr = l.Keeping(ctx)
+	if out.kerr != nil {
+		out.Unread = append(out.Unread, "fleets: "+out.kerr.Error())
+	}
+	out.jobs, out.jerr = l.Jobs(ctx)
+	if out.jerr != nil {
+		out.Unread = append(out.Unread, "jobs: "+out.jerr.Error())
+	}
+	out.now = clock()
+	out.Jobs, out.Waiting, out.HookP99 = []JobLook{}, []WaitLook{}, out.jobs.HookP99MS
+	for _, j := range out.jobs.Jobs {
+		out.Jobs = append(out.Jobs, out.jobLook(j))
+	}
+	for _, w := range out.jobs.Waiting {
+		out.Waiting = append(out.Waiting, WaitLook{What: w.What, Count: w.Count, Since: w.Since.UTC().Format(time.RFC3339)})
+	}
+	for _, k := range out.keep {
+		f := FleetLook{Name: k.Fleet, Kept: k.State == spec.KeepingKept, Since: k.Since.UTC().Format(time.RFC3339), Ends: k.Ends}
+		if k.LastRound != nil {
+			s := int(out.now.Sub(*k.LastRound).Seconds())
+			f.LastRoundS = &s
+		}
+		out.Fleets = append(out.Fleets, f)
+	}
+	return out, nil
+}
+
+// IsDown is whether err says the Engine does not run.
+func IsDown(err error) bool { return errors.Is(err, spec.ErrEngineDown) }
+
+// Lines is the plain-words block.
+func (o Looked) Lines() []string {
+	ls := []string{fmt.Sprintf("The Engine is running, since %s · answered in %d ms", o.run.StartedAt.Local().Format("15:04"), o.AnswerMS), "Fleets it keeps"}
+	switch {
+	case o.kerr != nil:
+		ls = append(ls, fmt.Sprintf("  unread: %v", o.kerr))
+	case len(o.keep) == 0:
+		ls = append(ls, "  none handed to it")
+	}
+	for _, k := range o.keep {
+		ls = append(ls, fmt.Sprintf("  %-8s %s", k.Fleet, o.fleetWords(k)))
+	}
+	return append(ls, o.jobLines()...)
+}
+
+// jobLook is j in the JSON's shape.
+func (o Looked) jobLook(j spec.JobState) JobLook {
+	l := JobLook{Name: j.Name, BusyWith: j.BusyWith, Waiting: j.Waiting, Unread: j.Unread}
+	if j.BusySince != nil {
+		l.BusySince = j.BusySince.UTC().Format(time.RFC3339)
+	}
+	if j.LongestWait != nil {
+		s := int(j.LongestWait.Seconds())
+		l.LongestWaitS = &s
+	}
+	if j.LastAt != nil {
+		l.LastAt = j.LastAt.UTC().Format(time.RFC3339)
+	}
+	if j.LastUnit != nil {
+		ms := int(j.LastUnit.Milliseconds())
+		l.LastUnitMS = &ms
+	}
+	return l
+}
+
+// jobLines is the Background, Waiting and hook lines of the block.
+func (o Looked) jobLines() []string {
+	ls := []string{"Background"}
+	switch {
+	case o.jerr != nil:
+		return append(ls, fmt.Sprintf("  unread: %v", o.jerr), "Waiting", "  unread", "Hook answers", "  p99 unread")
+	case len(o.jobs.Jobs) == 0:
+		ls = append(ls, "  none read")
+	}
+	for _, j := range o.jobs.Jobs {
+		ls = append(ls, fmt.Sprintf("  %-14s %s", j.Name, o.jobWords(j)))
+	}
+	ls = append(ls, "Waiting")
+	if len(o.jobs.Waiting) == 0 {
+		ls = append(ls, "  nothing")
+	}
+	for _, w := range o.jobs.Waiting {
+		ls = append(ls, fmt.Sprintf("  %d %s since %s", w.Count, w.What, w.Since.Local().Format("15:04")))
+	}
+	p99 := "p99 unread: the Engine holds no hook timings"
+	if o.HookP99 != nil {
+		p99 = fmt.Sprintf("p99 %d ms", *o.HookP99)
+	}
+	return append(ls, "Hook answers", "  "+p99)
+}
+
+// jobWords says j in the block's words: what it does, what waits for it.
+func (o Looked) jobWords(j spec.JobState) string {
+	if j.Unread != "" {
+		return "unread: " + j.Unread
+	}
+	w := "idle"
+	if j.BusySince != nil {
+		w = "busy with " + j.BusyWith + " since " + j.BusySince.Local().Format("15:04")
+	}
+	if j.Waiting != nil {
+		w += fmt.Sprintf(" · %d waiting", *j.Waiting)
+		if j.LongestWait != nil && *j.Waiting > 0 {
+			w += ", the oldest " + age(*j.LongestWait)
+		}
+	}
+	if j.LastAt != nil {
+		w += " · last at " + j.LastAt.Local().Format("15:04")
+	}
+	if j.LastUnit != nil {
+		w += fmt.Sprintf(" · last took %d ms", j.LastUnit.Milliseconds())
+	}
+	return w
+}
+
+// fleetWords says k in the block's words.
+func (o Looked) fleetWords(k spec.Keeping) string {
+	switch {
+	case k.State == spec.KeepingHeld:
+		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log)", k.Since.Local().Format("15:04"), k.Ends)
+	case k.LastRound == nil:
+		return "last round unread"
+	}
+	return "last round " + age(o.now.Sub(*k.LastRound)) + " ago"
+}
+
+// age is d in whole seconds under two minutes, else in whole minutes.
+func age(d time.Duration) string {
+	if d < 2*time.Minute {
+		return fmt.Sprintf("%d s", int(d.Seconds()))
+	}
+	return fmt.Sprintf("%d min", int(d.Minutes()))
+}

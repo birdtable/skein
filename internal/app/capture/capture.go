@@ -45,7 +45,15 @@ type Options struct {
 	Now   func() time.Time
 	// After is how long the Feeder holds a note no pass flushed: FlushAfter when zero.
 	After time.Duration
+	// Cache is skein's cache folder, where each pass keeps its Progress for
+	// status, as ProgressName, through the build's spec.Measures; none is
+	// kept where it is empty.
+	Cache string
 }
+
+// ProgressName is the name a pass keeps its Progress under, in the
+// fleet's folder of skein's cache.
+const ProgressName = "intake.json"
 
 // A Feed reads a fleet's transcripts a pass at a time.
 type Feed struct {
@@ -55,6 +63,31 @@ type Feed struct {
 	mu     sync.Mutex
 	owner  map[string]string // session -> agent
 	read   map[string]stamp  // path -> the file as a pass last gave it to the cache
+	// progress is how far the last pass found the fleet's history taken in
+	progress Progress
+}
+
+// Progress is how much of a fleet's history its record holds, as the last
+// pass found it: Of the transcripts the pass listed, Taken were read to
+// their size and put in the record, none of them still waiting in the
+// feeder, and TakenBytes of OfBytes their sizes. Waiting is how many
+// files' notes wait for a put, and Longest how long the oldest of them
+// has. A pass that read everything there is has Taken equal to Of.
+type Progress struct {
+	Taken      int           `json:"taken"`
+	Of         int           `json:"of"`
+	TakenBytes int64         `json:"takenBytes"`
+	OfBytes    int64         `json:"ofBytes"`
+	Waiting    int           `json:"waiting"`
+	Longest    time.Duration `json:"longestWait"`
+	At         time.Time     `json:"at"` // when the pass ended; zero before the first
+}
+
+// Progress is how far the last pass found the history taken in.
+func (f *Feed) Progress() Progress {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.progress
 }
 
 // New is a Feed of o. Its feeder lives as long as the Feed and ctx's values.
@@ -105,6 +138,8 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 	if err := f.feeder.Flush(putCtx); err != nil {
 		out = append(out, "the transcripts' calls were not put in the record: "+err.Error())
 	}
+	f.count(files)
+	f.keep()
 	if n := len(failed); n > 0 {
 		named := failed[:min(n, MostNamed)]
 		out = append(out, fmt.Sprintf("%d transcript(s) could not be read: %s", n, strings.Join(named, "; ")))
@@ -113,6 +148,37 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 		out = append(out, fmt.Sprintf("%d transcript(s) wait for the next round: the pass reads for %s at most", later, bound))
 	}
 	return out
+}
+
+// count keeps how many of files the record holds as they are now: read
+// to their size and no note of them waiting for a put.
+func (f *Feed) count(files []entry) {
+	now := f.o.Now()
+	waiting := f.feeder.Waiting()
+	p := Progress{Of: len(files), At: now}
+	p.Waiting, p.Longest = f.feeder.Queue(now)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, e := range files {
+		p.OfBytes += e.Size
+		if f.read[e.Path] == (stamp{e.Mod, e.Size}) && !waiting[e.Path] {
+			p.Taken++
+			p.TakenBytes += e.Size
+		}
+	}
+	f.progress = p
+}
+
+// keep puts the last pass's Progress in the fleet's folder of o.Cache;
+// none is kept where no cache or no measures is wired, which status reads
+// as none kept.
+func (f *Feed) keep() {
+	if f.o.Cache == "" {
+		return
+	}
+	if m, err := spec.WiredMeasures(f.o.Cache); err == nil {
+		_ = m.KeepMeasure(f.o.Project, ProgressName, f.Progress()) //nolint:errcheck // a pass's progress not kept is the last one kept, or none; the pass ran
+	}
 }
 
 // list is every agent's transcripts, changed first and newest first, who owns each session,

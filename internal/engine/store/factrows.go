@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,23 +62,49 @@ func (w *factWrite) totalsOf(f transcriptfact.Facts) error {
 	return nil
 }
 
-// workOf ends the work of the same kind it follows and starts its own,
-// running to the next of that kind where one is held: each piece reads the
-// rows the one before it wrote, so a piece is two statements of its own.
+// workChain closes the work a piece follows at the piece's own start: the
+// rows of the sessions and kinds the pieces name, each one's end the start
+// of the next of its kind, lowered and never raised or filled where none
+// follows. It is what a piece's two statements, one that ended the work of
+// its kind before it and one that ran its own to the next, made of the
+// rows, as one statement for all the pieces: the rows are put first, with
+// no end, and this reads them all.
+const workChain = `UPDATE work SET to_at = n.next FROM (
+		SELECT session_id, how, from_at, lead(from_at) OVER (PARTITION BY session_id, how ORDER BY from_at) AS next
+		FROM work WHERE (session_id, how) IN (SELECT session_id, how FROM (VALUES %s) AS t(session_id, how))) AS n
+	WHERE work.session_id = n.session_id AND work.how = n.how AND work.from_at = n.from_at
+		AND n.next IS NOT NULL AND (work.to_at IS NULL OR work.to_at > n.next)`
+
+// workOf puts the work the pieces name in one statement of many rows, and
+// closes each kind's chain in one more: the rows a piece read were its
+// predecessors', and the chain is read once they are all in.
 func (w *factWrite) workOf(f transcriptfact.Facts) error {
 	st := stubs()
 	for _, x := range f.Work {
 		w.stub(st, x.Session, x.At)
 	}
 	w.emit("the work's sessions", st)
+	rows := newBatch(`INSERT INTO work (session_id, how, from_at, to_at, ticket, source_id, at_offset) VALUES `, `
+			ON CONFLICT DO NOTHING`, 7)
+	var pairs [][2]string
+	seen := map[[2]string]bool{}
 	for _, x := range f.Work {
 		at := x.At.UTC()
-		what := fmt.Sprintf("work at %d", x.Offset)
-		w.exec(what, `UPDATE work SET to_at = ? WHERE session_id = ? AND how = ? AND from_at < ? AND (to_at IS NULL OR to_at > ?)`,
-			at, x.Session, x.How, at, at)
-		w.exec(what, `INSERT INTO work (session_id, how, from_at, to_at, ticket, source_id, at_offset)
-			VALUES (?, ?, ?, (SELECT min(from_at) FROM work WHERE session_id = ? AND how = ? AND from_at > ?), ?, ?, ?)
-			ON CONFLICT DO NOTHING`, x.Session, x.How, at, x.Session, x.How, at, x.Ticket, w.source, x.Offset)
+		rows.add([]any{x.Session, x.How, at.UnixNano()}, x.Session, x.How, at, nil, x.Ticket, w.source, x.Offset)
+		if p := [2]string{x.Session, x.How}; !seen[p] {
+			seen[p] = true
+			pairs = append(pairs, p)
+		}
+	}
+	w.emit("the work", rows)
+	for start := 0; start < len(pairs); start += batchRows {
+		chunk := pairs[start:min(start+batchRows, len(pairs))]
+		tuples := strings.TrimSuffix(strings.Repeat("(?, ?), ", len(chunk)), ", ")
+		args := make([]any, 0, 2*len(chunk))
+		for _, p := range chunk {
+			args = append(args, p[0], p[1])
+		}
+		w.exec("the work's ends", fmt.Sprintf(workChain, tuples), args...)
 	}
 	return nil
 }

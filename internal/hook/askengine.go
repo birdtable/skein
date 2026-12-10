@@ -14,6 +14,7 @@ package hook
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -49,13 +51,25 @@ func hooksOwn(event, guard string) bool {
 	return event == EvSessionStart || event == EvFileChanged || (event == EvStop && guard == WaitAtStop)
 }
 
-// upButSlow is what a guarded tool call refused while the engine is up says,
-// with the entry's own limit in seconds: nothing needs starting.
-const upButSlow = "skein's Engine is running but didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again."
-
-// noAnswer is a guarded tool call refused where whether the engine is up
-// could not be read: it says neither.
-const noAnswer = "skein's Engine didn't answer in %d s, and whether it is running couldn't be read, so this tool call is refused and nothing ran. Try the call again."
+// The sentences of a tool call refused for want of the engine's answer, each
+// followed on the hook's last line by its token and retry (domain/words).
+const (
+	// upButSlow, with the entry's limit in seconds: the engine's lock said
+	// it was up. Only the closed guards say it; the plain entry answers alone.
+	upButSlow = "skein's Engine is running but didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again."
+	// lockUnread: no answer in time, and whether it runs was not read.
+	lockUnread = "skein couldn't tell whether the Engine is running: its lock couldn't be read. Try again; if it keeps failing, tell your lead."
+	// noAnswer: the call to it failed some other way, or the hook's own
+	// limit came first.
+	noAnswer = "The Engine didn't answer in time. Try again."
+	// eventUnread: the runtime's event could not be read, so nothing was asked.
+	eventUnread = "skein couldn't read this tool call, so it can't let it through. Retrying won't help: tell your lead."
+	// notSetUp: the engine keeps no database for the fleet on this machine.
+	notSetUp = "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead."
+	// hooksNotAnswered: the engine answers no hook's question, so it is of
+	// a release older than the hook's.
+	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s --apply"
+)
 
 // beforeTheDeadline is how long before the entry's own deadline the ask is
 // given up, so that the hook says why once, itself.
@@ -84,7 +98,7 @@ func asks(event, guard string, d Deps) bool {
 func askEngine(runtime, event, guard string, d Deps) int {
 	payload, err := io.ReadAll(d.In)
 	if err != nil {
-		return unanswered(event, "skein could not read the runtime's event, so this tool call is refused", d)
+		return unanswered(event, guard, reasons.CauseEventUnread, eventUnread, nil, d)
 	}
 	ctx := d.ctx()
 	began := time.Now()
@@ -109,30 +123,27 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	})
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return unanswered(event, reasons.NotUp(), d) // the command is a person's to type: the hook starts nothing
+		return unanswered(event, guard, reasons.CauseEngineDown, reasons.NotUp(), payload, d) // the command is a person's to type: the hook starts nothing
 	case errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, context.DeadlineExceeded):
 		if alone(event, guard) {
 			return answerAlone(runtime, event, payload, id, time.Since(began), d)
 		}
-		return unanswered(event, slowLine(err, budgetOf(event, guard)), d)
+		if errors.Is(err, spec.ErrEngineSlow) {
+			return unanswered(event, guard, reasons.CauseEngineSlow, fmt.Sprintf(upButSlow, budgetOf(event, guard)), payload, d)
+		}
+		return unanswered(event, guard, reasons.CauseEngineUnread, lockUnread, payload, d)
 	case errors.Is(err, spec.ErrDoorMismatch):
-		return unanswered(event, err.Error()+", so this tool call is refused", d)
+		return unanswered(event, guard, reasons.CauseDoorMismatch, err.Error()+", so this tool call is refused", payload, d)
+	case errors.Is(err, spec.ErrEngineNotAsked):
+		return unanswered(event, guard, reasons.CauseDoorMismatch, fmt.Sprintf(hooksNotAnswered, reasons.RestartEngine()), payload, d)
+	case errors.Is(err, spec.ErrFleetNotSetUp):
+		return unanswered(event, guard, reasons.CauseNotSetUp, notSetUp, payload, d)
 	case err != nil:
-		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), d)
+		return unanswered(event, guard, reasons.CauseEngineSlow, noAnswer, payload, d)
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
 	return a.Exit
-}
-
-// slowLine is what a guarded tool call refused for an answer that did not
-// come says, with the entry's limit of budget seconds: up but slow where the
-// engine's lock said it was up, and neither where that could not be read.
-func slowLine(err error, budget int) string {
-	if errors.Is(err, spec.ErrEngineSlow) {
-		return fmt.Sprintf(upButSlow, budget)
-	}
-	return fmt.Sprintf(noAnswer, budget)
 }
 
 // answerAlone is the plain PreToolUse entry's answer, given by the hook's own
@@ -189,12 +200,42 @@ func (d *Deps) answers(question string) {
 	}
 }
 
-// unanswered is the hook with no answer: a tool call is refused with why,
+// The record of a tool call refused for want of the engine's answer: the
+// guard name "engine", since no guard decided it, and the refusal's token
+// (kernel/reasons) under keyCode, so refusals while it was down or slow can
+// be counted. The tokens stand outside the guards' closed list.
+const (
+	guardEngine = "engine"
+	keyCode     = "reason_code"
+	keyEntry    = "entry"
+)
+
+// unanswered is the hook with no answer: a tool call is refused with why
+// and a last line of code and its retry,
 // and any other event passes, a stop among them, so no one is kept from
-// typing to their agent or the agent from ending its turn.
-func unanswered(event, why string, d Deps) int {
+// typing to their agent or the agent from ending its turn. A refused tool
+// call keeps one unsent guard.decision line, the guard "engine", the deny,
+// code, the entry it came through and why, which the engine takes in once
+// it answers. payload is the runtime's event, nil where it was not read.
+func unanswered(event, guard string, code reasons.Token, why string, payload []byte, d Deps) int {
 	if event != EvPreToolUse {
 		return 0
 	}
-	return refuse(d, why)
+	refused(guard, code, why, payload, d)
+	return refuse(d, why+"\n"+words.ReasonLineOf(code))
+}
+
+// refused keeps the line a tool call refused with code leaves: through the
+// hook's own record, kept unsent, never sent to the engine that did not
+// answer. An event that does not read is recorded with what the
+// environment says alone.
+func refused(guard string, code reasons.Token, why string, payload []byte, d Deps) {
+	var in spec.Event
+	if payload != nil && d.Read != nil {
+		if ev, err := d.Read(bytes.NewReader(payload)); err == nil {
+			in = ev
+		}
+	}
+	d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: guardEngine, keyDecision: deny, keyCode: string(code), keyReason: why,
+		keyTool: in.Tool, keyEntry: cmp.Or(guard, "plain")})
 }

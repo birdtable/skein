@@ -113,6 +113,8 @@ type note struct {
 	from, to int64
 	state    []byte
 	facts    transcriptfact.Facts
+	// since is when the file was first noted with nothing of it waiting
+	since time.Time
 }
 
 // New is a Feeder of o, whose flushes no owner makes run under ctx's values
@@ -164,6 +166,29 @@ func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcri
 	return transcriptfact.Held{}, false, nil
 }
 
+// Queue is how many files' notes wait for a put, and how long the one
+// that has waited longest has, at now.
+func (f *Feeder) Queue(now time.Time) (int, time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var longest time.Duration
+	for _, n := range f.notes {
+		longest = max(longest, now.Sub(n.since))
+	}
+	return len(f.notes), longest
+}
+
+// Waiting is the paths of the files whose notes wait for a put.
+func (f *Feeder) Waiting() map[string]bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make(map[string]bool, len(f.notes))
+	for _, n := range f.notes {
+		out[n.path] = true
+	}
+	return out
+}
+
 // Refused is whether a note of the file was refused since Refused last said
 // so: its feeder reads it again from Resume.
 func (f *Feeder) Refused(id transcriptfact.FileID) bool {
@@ -185,7 +210,7 @@ func (f *Feeder) Note(id transcriptfact.FileID, path string, from, to int64, sta
 	defer f.mu.Unlock()
 	n, ok := f.notes[k]
 	if !ok {
-		n = &note{from: from}
+		n = &note{from: from, since: f.o.Now()}
 		f.notes[k] = n
 	}
 	n.id, n.path, n.to, n.state, n.facts = id, path, to, state, n.facts.And(facts)
