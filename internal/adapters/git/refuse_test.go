@@ -11,13 +11,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
-// A-02 (#3518): a worktree add checks files out of the main clone, whose
+// A-02: a worktree add checks files out of the main clone, whose
 // .git/config every agent with a worktree of it can write. With the check
 // the binary wires (gitread.RefuseCheckoutConfig over gitrun.Programs), a
 // filter.x.smudge set in the clone's own config, in its config.worktree or
 // behind its include.path, and a hook of git's config, refuse the add,
 // naming the key: no folder, and the planted program never runs. Without
-// the check, gitrun's own refusal still runs nothing (#3541). The controls
+// the check, gitrun's own refusal still runs nothing. The controls
 // are the same add by plain git, which runs the program.
 //
 // What it costs when this fails: an agent that writes a filter or a config
@@ -137,7 +137,7 @@ func TestAWorktreeAddWithTheCheckAddsACleanClone(t *testing.T) {
 	}
 }
 
-// #3666's review: a clone's own config that names where a fetch goes or as
+// A clone's own config that names where a fetch goes or as
 // whom, and no program (credential.useHttpPath, url.<base>.insteadOf), is
 // added as before with the check wired, as main's check added it; a
 // credential helper beside them is still refused.

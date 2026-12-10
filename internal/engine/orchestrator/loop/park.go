@@ -92,7 +92,7 @@ func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, by string, reread
 }
 
 // ParkForNotes parks name, idle at its prompt with notes its hook did not
-// take, so the fleet's next round resumes it with them (#4694): what was
+// take, so the fleet's next round resumes it with them: what was
 // done, and whether it was. Never one a person is with, nor one mid turn.
 func (c *Crew) ParkForNotes(ctx context.Context, name string, reread func(context.Context), within time.Duration) (string, bool) {
 	a := plan.Named(c.Agents, name)

@@ -4,7 +4,7 @@ package watch
 // tag's, a release's, a branch pushed with no pull request. The agent
 // registers a wait (spec.WaitRecord) and the watch reads each repo that has one
 // once, for every wait in it, and tells the waiter once when its run ends
-// (#3591). The pull request runs of ci.go stay as they are.
+//. The pull request runs of ci.go stay as they are.
 
 import (
 	"context"

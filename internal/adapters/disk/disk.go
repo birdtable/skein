@@ -1,5 +1,5 @@
 // Package disk reads a folder's entries and a link's text as written, for
-// doctor's walk of each agent's worktree (11.5, #1831): the one place above
+// doctor's walk of each agent's worktree (11.5): the one place above
 // it reads them from, wired by cmd/skein, so the walk opens no file itself.
 // It only reads.
 package disk

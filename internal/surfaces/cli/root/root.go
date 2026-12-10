@@ -1,4 +1,4 @@
-// Package root is the command tree. go-console's Execute runs it (#3460):
+// Package root is the command tree. go-console's Execute runs it:
 // the streams plain where they take no colour, the help's colours from
 // skein's theme, and --apply on every command marked ui.Writes. What stays
 // skein's is the exit codes through cobra, the banner, the help's page (fang's
@@ -42,7 +42,7 @@ func exitErr(code int) error {
 }
 
 // withDirs runs a command with skein's folders, the one read of them its run
-// makes (readOnce), and ends as that read did where it failed (#3455).
+// makes (readOnce), and ends as that read did where it failed.
 func withDirs(run func(d paths.Dirs) int) error {
 	d, code := cmd.ReadFolders()
 	if code != 0 {
@@ -124,7 +124,7 @@ func Execute(stamped, commit string) int {
 	// help opens with a gap of its own, and the banner ends on one.
 	tree.SetOut(&oneGap{w: os.Stdout})
 	// skein's folders, read once for the run: the journal and the command
-	// take the same read (#3455)
+	// take the same read
 	defer readOnce()()
 	j := openJournal(os.Args) // the run log, of a run that changes something
 	answered := false
@@ -242,7 +242,7 @@ func errorPage(w io.Writer, err error) int {
 }
 
 // exitLine is help's last line: skein's table of endings, code by code, as
-// docs/exit-codes.md has it in full (#3453).
+// docs/exit-codes.md has it in full.
 func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Summary() }
 
 // The groups help lists: what a person comes for, then the rest.

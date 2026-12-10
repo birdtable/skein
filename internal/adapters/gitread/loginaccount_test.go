@@ -123,7 +123,7 @@ func configHooks(t *testing.T) bool {
 	return major > 2 || major == 2 && minor >= 54
 }
 
-// #3541, on go-gitrun v0.3.2: for an account whose global config names a
+// On go-gitrun v0.3.2: for an account whose global config names a
 // config hook, an ls-remote logs in as the account and reads nothing else of
 // its configuration. The account's credential helper is
 // asked, in the account's home, and its login reaches the remote; the
@@ -144,7 +144,7 @@ func TestAnLsRemoteLogsInAsTheAccountAndReadsNothingElseOfIt(t *testing.T) { //n
 	l.check(t, configHooks(t))
 }
 
-// #3541, on go-gitrun v0.3.2: for an account whose global config names a
+// On go-gitrun v0.3.2: for an account whose global config names a
 // config hook, the fetch of a clone's default branch logs in as the account and reads nothing else of its configuration, as the
 // ls-remote does (TestAnLsRemoteLogsInAsTheAccountAndReadsNothingElseOfIt).
 //
@@ -161,7 +161,7 @@ func TestAFetchLogsInAsTheAccountAndReadsNothingElseOfIt(t *testing.T) { //nolin
 	l.check(t, configHooks(t))
 }
 
-// #3541: an account whose global config names no config hook logs in as
+// An account whose global config names no config hook logs in as
 // before, its whole config read: the retry with NoAccount is for a hook
 // holder alone. Its helper answers the login, and its http.extraHeader, as
 // its url rewrites and ssh command would, reaches the remote.

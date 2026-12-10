@@ -131,7 +131,7 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 	}
 }
 
-// #3457: GoReleaser builds and publishes nothing itself (--skip=publish): the call holds the
+// GoReleaser builds and publishes nothing itself (--skip=publish): the call holds the
 // archives to checksums.txt and runs one before anything is staged. Every archive carries
 // LICENSE, NOTICE and THIRD_PARTY_NOTICES, which the licences member writes before the build.
 //
@@ -180,7 +180,7 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	}
 }
 
-// A licence off the list stops the release, naming the module (#3457): the licences member, with a list
+// A licence off the list stops the release, naming the module: the licences member, with a list
 // that leaves BSD-3-Clause out, is red and names a module the binary links under it.
 //
 // What it costs when this fails: a release ships a module whose licence nobody allowed.
@@ -194,7 +194,7 @@ func TestALicenceOffTheListStopsTheRelease(t *testing.T) {
 	}
 }
 
-// The licences are read on every target GoReleaser builds (#3684's review): a module can be
+// The licences are read on every target GoReleaser builds (a review's finding): a module can be
 // linked on one platform alone, as purego was, through gopsutil, on darwin, and a report read on
 // the Linux runner alone left its licence out of the darwin archives. The licences member's TARGETS is
 // .goreleaser.yaml's goos by goarch, and THIRD_PARTY_NOTICES holds a notice for every module
@@ -287,7 +287,7 @@ func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 
 // filesOwed is every NOTICE and licence file at a module's root, each of which
 // THIRD_PARTY_NOTICES carries: go-licenses picks one, and the licences member appends the rest
-// (#3532: bytefmt's NOTICE, go-udiff's LICENSE-MIT beside its LICENSE-BSD).
+// (bytefmt's NOTICE, go-udiff's LICENSE-MIT beside its LICENSE-BSD).
 func filesOwed(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
@@ -305,7 +305,7 @@ func filesOwed(t *testing.T, dir string) []string {
 	return out
 }
 
-// A change to the program skein ships carries a change file (#3457): what this branch changes
+// A change to the program skein ships carries a change file: what this branch changes
 // since it left main, read from git. A branch that left main before .changie.yaml existed is
 // skipped, as it could not have written one; on main itself there is nothing to read. The rule
 // itself is changeFileOwed, in changefile_test.go, read with no git.

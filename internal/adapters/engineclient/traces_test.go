@@ -43,7 +43,7 @@ func TestTraces(t *testing.T) {
 	}
 }
 
-// #4699: the Engine's log is day files, today's engine.log and the days
+// The Engine's log is day files, today's engine.log and the days
 // before it named for the time each was set aside. The tail reads back
 // across them, newest last, until it has its n lines; the panic file is
 // none of them, and is named by Panics only where it holds anything. A

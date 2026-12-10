@@ -35,7 +35,7 @@ if [ -d "$W/src-after/internal/tooling/standin/claude" ]; then
 	fake=$W/claude
 	(cd "$W/src-after" && go build -o "$fake" ./internal/tooling/standin/claude)
 else
-	# an AFTER from before #3561 holds a script, one from before the adapters' move where the runtime was
+	# an AFTER from an older build holds a script, one from before the adapters' move where the runtime was
 	fake=$W/src-after/internal/adapters/runtime/claude/testdata/fake/claude
 	[ -x "$fake" ] || fake=$W/src-after/internal/runtime/claude/testdata/fake/claude
 fi

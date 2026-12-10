@@ -272,7 +272,7 @@ func SlotFree() []string {
 var makeArg = []string{"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--include-dir", "--old-file", "--new-file", "--what-if"}
 
 // TaskSelfTaking is SelfTaking for skein's Taskfile, which replaces the
-// Makefile (#3450): pre-push (the hook's), check, verify and release-mac take
+// Makefile: pre-push (the hook's), check, verify and release-mac take
 // the check slot, and heavy-test where they need it, themselves. With
 // TaskSlotFree and TaskHeavyTaking, a test of the gate's holds each to a
 // Taskfile task.
@@ -410,7 +410,7 @@ const jobWord = "job"
 // cd, a VAR=value, a redirect and a quoted word stay as written and the job
 // gets the environment they make (HoldJob passes it whole). No shell's -c
 // carries it: the runtime asks a person about sh -c even in bypass mode
-// (#3483). A line that can't be read, that does not hold a part's start
+// . A line that can't be read, that does not hold a part's start
 // once, or whose answer jobs would hold again, is said in words.
 func Wrapper(jobs map[string]machine.Job, skein, command string, needs []Need) string {
 	cmd := strings.TrimSpace(command)

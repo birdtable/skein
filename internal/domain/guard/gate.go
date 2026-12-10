@@ -106,7 +106,7 @@ func Gate(in GateInput) Decision {
 // The runtime's shell tools, each a command line in tool_input.command
 // (the runtime's 2.1.336). The gate reads Bash's and Monitor's as a POSIX
 // line; a PowerShell line it cannot read, so it refuses every one by name and
-// never passes it (R9, #3458).
+// never passes it (R9).
 const (
 	BashTool       = "Bash"
 	MonitorTool    = "Monitor"

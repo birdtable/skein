@@ -1,7 +1,7 @@
 // Package otlpfake is a fake OTLP/HTTP collector for tests: a receiver on a
 // loopback port that decodes the JSON skein exports, traces at /v1/traces and
-// metrics at /v1/metrics, with the official OTLP proto types (#2600).
-// skein encodes that JSON itself and links no OpenTelemetry SDK (#2597), so the
+// metrics at /v1/metrics, with the official OTLP proto types.
+// skein encodes that JSON itself and links no OpenTelemetry SDK, so the
 // collector is what holds the encoding to the schema: it decodes strictly and
 // refuses a field the schema does not have, so a misspelt one fails the test
 // that sent it.

@@ -186,7 +186,7 @@ func replaceHeld(d paths.Dirs, project, agent string, n *inbox.Note) int {
 }
 
 // withdraw lists the notes the caller has held for o.Name, or takes one back.
-// Only the sender, skein's notes in its name too (#3588), and the operator any.
+// Only the sender, skein's notes in its name too, and the operator any.
 func withdraw(d paths.Dirs, o SendOptions) int {
 	fl, code := openFleet(d, o.File)
 	if fl == nil {
@@ -238,7 +238,7 @@ func declared(fl *crew, name string) int {
 	if _, ok := fl.Roster.Agent(name); ok {
 		return 0
 	}
-	if why := owners.New(fl.Dirs).Refusal(fl.Roster, name, caller()); why != "" { // another project's agent (#3607)
+	if why := owners.New(fl.Dirs).Refusal(fl.Roster, name, caller()); why != "" { // another project's agent
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	return ending.As(ending.Usage, ui.Die("%s declares no agent called %s", fl.Roster.Project, name))
@@ -253,7 +253,7 @@ func wake(fl *crew, name string, more int) int {
 		// The fleet's turn, waited for no longer than [send] wait: a note
 		// left in the inbox is the fleet's next round's to deliver, which
 		// nudges a running agent and starts a stopped one, so nobody
-		// releases it by hand (#4694).
+		// releases it by hand.
 		wait := fl.Roster.SendWait()
 		release, ok := turnWithin(ctx, fl.Roster.Project, wait)
 		if !ok {
@@ -339,7 +339,7 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 // that runs it, last read as state. What came of it is told to a caller
 // that asked through the Engine. A hook that does not take them leaves the
 // session at its prompt parked, where nobody is with it, so its next start,
-// the fleet's next round's, carries them (#4694).
+// the fleet's next round's, carries them.
 func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
 		told(enginecmd.NudgeFailed(name, err.Error()))

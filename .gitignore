@@ -12,7 +12,7 @@
 /internal/view/web/
 /.cache/
 
-# The licences of what the binary links, written by make licences at a release (#3457)
+# The licences of what the binary links, written by make licences at a release
 /THIRD_PARTY_NOTICES
 /.task/
 

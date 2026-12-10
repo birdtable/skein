@@ -1,4 +1,4 @@
-// Package testsel holds which tests the frozen page keeps (#2171, ruling 82):
+// Package testsel holds which tests the frozen page keeps (ruling 82):
 // the hold set, named once on the browser members' rows of gate/members.yaml.
 package testsel
 
@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// The hold set (#2171, ruling 82) is what the frozen page keeps until the
+// The hold set (ruling 82) is what the frozen page keeps until the
 // Astro tree is deleted, and nothing is added to it: the parity stamp of a
 // pass in both engines over the frozen reference, the twelve smoke screens,
 // the four journeys and the page tests. Each is a row of gate/members.yaml

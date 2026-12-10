@@ -46,13 +46,13 @@ type Config struct {
 	// Memory is the memory guard's thresholds: every key
 	// set is a reading that must be taken. nil is no guard.
 	Memory *Memory `toml:"memory"`
-	// Disk is the disk guard's floor (#3475): unlike [memory], the guard
+	// Disk is the disk guard's floor: unlike [memory], the guard
 	// is on with no [disk], at DefaultDiskFloor.
 	Disk *Disk `toml:"disk"`
 	// Jobs are the machine's job slots, as [jobs.<name>].
 	Jobs map[string]Job `toml:"jobs"`
 	// Pools are slots several jobs share, as [pools.<name>]: one queue
-	// for every job a pool names (#3419). ParseConfig hands each such job
+	// for every job a pool names. ParseConfig hands each such job
 	// its pool's name and slots.
 	Pools map[string]Pool `toml:"pools"`
 	// Fleets is [fleets.<project>]: what one project's fleet keeps of this
@@ -83,14 +83,14 @@ type Config struct {
 	HoldAwake string `toml:"hold_awake"`
 	// Unknown are the keys the file holds that skein does not know, outside
 	// the security class: read past, and told as warnings by check, so one
-	// written for a newer skein does not stop every project here (#1780).
+	// written for a newer skein does not stop every project here.
 	Unknown []keyclass.Unknown `toml:"-"`
 	// Forge is [forge]: what skein's shim does with each agent's calls of
 	// the forge's program, which every fleet's agents share a quota of
-	// (#3586).
+	//.
 	Forge Forge `toml:"forge"`
 	// Launcher is [launcher]: the ssh launcher and the host it reaches,
-	// which only the machine's owner chooses, never a roster (#4422).
+	// which only the machine's owner chooses, never a roster.
 	Launcher Launcher `toml:"launcher"`
 	// Engine is [engine]: the Engine's start again after it dies.
 	Engine Engine `toml:"engine"`
@@ -103,7 +103,7 @@ type Config struct {
 	Inbox Inbox `toml:"inbox"`
 }
 
-// Forge is [forge] (#3586). Share is how many calls of the forge's program
+// Forge is [forge]. Share is how many calls of the forge's program
 // an agent makes in an hour before the shim refuses the next, 0 for no
 // bound; Cache is how long the forge's program keeps a read's answer, "0"
 // for no cache. Unset, each is its default.
@@ -198,7 +198,7 @@ func (g Git) FetchTimeoutDur() time.Duration {
 
 // MaxStatusTimeout is the longest [git] status_timeout a status read takes:
 // gitread runs git status through gitrun, which ends any run past 10
-// seconds (#3517), so a longer value is read as this, and check says so.
+// seconds, so a longer value is read as this, and check says so.
 const MaxStatusTimeout = 10 * time.Second
 
 // Timeout is [git] status_timeout, 0 when unset: gitread's own default.
@@ -280,7 +280,7 @@ type Memory struct {
 	PerStart  string `toml:"per_start"` // what one new session is taken to need
 
 	// The rule a cap and a floor are derived by where machine.toml names
-	// neither (#2385); each unset is skein's default.
+	// neither; each unset is skein's default.
 	PerAgent      string  `toml:"per_agent"`       // memory an agent is given above the floor; default 700M
 	FloorFraction float64 `toml:"floor_fraction"`  // share of memory kept free; default 0.1
 	FloorMin      string  `toml:"floor_min"`       // the least memory kept free; default 2G
@@ -331,7 +331,7 @@ func size(s string) spec.Size {
 }
 
 // Disk is [disk]: the free space the volume of skein's agents' folders must
-// keep after a start (#3475). Available "0" turns the guard off.
+// keep after a start. Available "0" turns the guard off.
 type Disk struct {
 	Available string `toml:"available"`
 	// ScratchDays is how many days an agent's scratch is kept untouched
@@ -350,7 +350,7 @@ type Disk struct {
 	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
-// DefaultScratchDays is [disk] scratch_days unset (#3475).
+// DefaultScratchDays is [disk] scratch_days unset.
 const DefaultScratchDays = 7
 
 // DefaultPruneEvery and DefaultPruneFloorEvery are [disk] prune_every and
@@ -409,7 +409,7 @@ func (d *Disk) check() []error {
 	return errs
 }
 
-// DefaultDiskFloor is [disk] available unset: the operator's number (#3475).
+// DefaultDiskFloor is [disk] available unset: the operator's number.
 const DefaultDiskFloor = "20G"
 
 // DiskLimits is [disk] as the disk guard is handed it: DefaultDiskFloor
@@ -445,7 +445,7 @@ type Job struct {
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
-	// with slots of its own (#3419). ParseConfig sets it, and Slots to the
+	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
 }
@@ -463,7 +463,7 @@ func (j Job) Stall() time.Duration {
 }
 
 // Queue is the name of the slots and the queue the job named name waits
-// in: its pool's, or its own (#3419).
+// in: its pool's, or its own.
 func (j Job) Queue(name string) string {
 	if j.Pool != "" {
 		return j.Pool
@@ -473,7 +473,7 @@ func (j Job) Queue(name string) string {
 
 // Pool is one [pools.<name>]: how many runs of its jobs may run at once,
 // together, machine-wide, and the jobs that share them, in one queue
-// (#3419).
+// .
 type Pool struct {
 	Slots int      `toml:"slots"`
 	Jobs  []string `toml:"jobs"`
@@ -586,7 +586,7 @@ type Guards struct {
 	// here so the strict decode takes them.
 	ScratchWarnBytes *int64 `toml:"scratch_warn_bytes"`
 	ScratchWarnFiles *int64 `toml:"scratch_warn_files"`
-	// GUI is the GUI guard's rule (gui.go, #3592); unset holds nothing.
+	// GUI is the GUI guard's rule (gui.go); unset holds nothing.
 	GUI *GUI `toml:"gui"`
 }
 
@@ -597,7 +597,7 @@ func (g Guards) AccountGuard() bool { return g.Account == nil || *g.Account }
 type View struct {
 	// Hosts are the names the view answers to beyond loopback's and any
 	// *.ts.net: a *.ts.net name tailscale serve forwards needs no entry
-	// and no header (#3520).
+	// and no header.
 	Hosts []string `toml:"hosts"`
 }
 
@@ -616,7 +616,7 @@ type Profile struct {
 
 // ConfigPath is machine.toml in skein's config folder d.Config,
 // ${XDG_CONFIG_HOME:-~/.config}/skein as internal/adapters/dirs reads it
-// (#3455), and an error where no config folder is known.
+// , and an error where no config folder is known.
 func ConfigPath(d paths.Dirs) (string, error) {
 	if d.Config == "" {
 		return "", errNoConfigDir
@@ -717,7 +717,7 @@ func ParseConfig(path string, b []byte) (Config, error) {
 	var c Config
 	// A key skein does not know is refused with its line in the security
 	// class (locked, [guards], [accounts]), as skein.toml's are, and any
-	// other is a warning, read past (#1780); [defaults] is a map, whose keys
+	// other is a warning, read past; [defaults] is a map, whose keys
 	// config checks.
 	err := toml.NewDecoder(bytes.NewReader(b)).DisallowUnknownFields().Decode(&c)
 	var de *toml.DecodeError
@@ -845,7 +845,7 @@ func (c Config) check() error {
 }
 
 // JobSlots is each queue's slot count, by the name its slots are under: a
-// job's own, or its pool's once for all of the pool's jobs (#3419), so a
+// job's own, or its pool's once for all of the pool's jobs, so a
 // holder of a pool's slot is counted once.
 func (c Config) JobSlots() map[string]int {
 	out := make(map[string]int, len(c.Jobs))
@@ -860,7 +860,7 @@ func (c Config) JobSlots() map[string]int {
 // commands or except entry that is no Bash(...) rule, and a
 // pool that names no job, a job machine.toml does not have, a job another
 // pool holds, a job that sets slots of its own, or is named as another job
-// is (#3419).
+// is.
 func (c Config) checkJobs() []error {
 	var errs []error
 	in := map[string]string{}
@@ -931,7 +931,7 @@ func bashRule(r string) error {
 	return fmt.Errorf("%q is not a Bash(...) rule, so it matches nothing. Did you mean %q?", r, meant)
 }
 
-// pool hands each job a pool names the pool's name and slots (#3419).
+// pool hands each job a pool names the pool's name and slots.
 func (c *Config) pool() {
 	for name, p := range c.Pools {
 		for _, j := range p.Jobs {
@@ -1044,7 +1044,7 @@ const LauncherSSH = "ssh"
 
 // Launcher is [launcher]: kind = "ssh" and the host ssh reaches, as the
 // person's own ssh config names it. Unset is no ssh launcher. A roster
-// never sets it: the roster's launcher key takes the others (#4422).
+// never sets it: the roster's launcher key takes the others.
 type Launcher struct {
 	Kind string `toml:"kind"`
 	Host string `toml:"host"`
@@ -1071,8 +1071,8 @@ func (l Launcher) check() error {
 	return nil
 }
 
-// Floor is [floor], the policy floor's managed file (D7,
-// #1859). Write lets setup --apply write it at the runtime's admin location,
+// Floor is [floor], the policy floor's managed file.
+// Write lets setup --apply write it at the runtime's admin location,
 // where the person running skein may already write (operator, 6 Dec: "build
 // the managed-settings writer OFF by default, turned on per machine by a
 // machine.toml key. Without the key, skein reports what it would write and

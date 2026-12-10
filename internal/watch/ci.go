@@ -1,7 +1,7 @@
 package watch
 
 // A CI run that ends on a fleet pull request's head is told to the agent
-// that pushed it and to that agent's lead, once a run (#4209): no agent may
+// that pushed it and to that agent's lead, once a run: no agent may
 // sleep or poll, so without it the run's end waits for the idle alarm.
 
 import (
@@ -189,7 +189,7 @@ func (c *CIReads) Round(ctx context.Context, forge spec.Forge, f *formation.Form
 	c.last = now
 	found, unread := CI(ctx, forge, f, out, now)
 	// The runs the agents wait on are read in the same call's turn, one read
-	// a repo that has a wait and none where none does (#3591).
+	// a repo that has a wait and none where none does.
 	ws, err := record.Waits(ctx, f.Project)
 	if err != nil {
 		unread = append(unread, "the record of waits: "+err.Error())

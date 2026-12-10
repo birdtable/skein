@@ -1,4 +1,4 @@
 #!/bin/sh
-# The commit tier (#3450), in a results folder of its own (#3566): the Taskfile's pre-commit members over what is staged, about a second.
+# The commit tier, in a results folder of its own: the Taskfile's pre-commit members over what is staged, about a second.
 # hatch hook gives the task an allowlisted environment and the index git names; its flags are the hook's whole setup.
 GOWORK=off exec go tool -modfile=tools/hatch.mod hatch hook pre-commit -- env SKEIN_GATE_DIR=gate-commit go tool -modfile=tools/task.mod task pre-commit

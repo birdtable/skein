@@ -165,7 +165,7 @@ func TestAWaitWhoseNoteFailedStays(t *testing.T) {
 	if left, _ := d.Waits.Waits(context.Background(), "acme"); len(left) != 1 {
 		t.Fatalf("a wait whose note failed left the record: %+v", left)
 	}
-	// A failed note waits out its back-off (#4260) before the next try.
+	// A failed note waits out its back-off before the next try.
 	fail, now = false, at.Add(time.Minute)
 	sent, err := Round(context.Background(), "acme", []Finding{f}, d)
 	if err != nil || len(sent) != 1 || sent[0].Err != "" {

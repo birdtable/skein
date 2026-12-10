@@ -70,7 +70,7 @@ func Start(o StartOptions) int {
 		// Parking frees no account, so a limit's hold has no room line.
 		var landed bool
 		if room, landed = makeRoom(ctx, fl, p, a.Agent); landed {
-			// the parks made for it landed: plan once more, and start it now (#3880)
+			// the parks made for it landed: plan once more, and start it now
 			con.Info("%s", strings.TrimPrefix(room, "; "))
 			if p, a, code = startPlan(ctx, fl, o, parked); code != 0 {
 				return code
@@ -115,7 +115,7 @@ func queuedStart(fl *crew, a plan.Action, room string) int {
 	con.Info("%s", a.Reason)
 	lost := ""
 	if !con.DryRun() {
-		// why it waits, as up's round logs it (#2778), with any --fresh and --account it keeps
+		// why it waits, as up's round logs it, with any --fresh and --account it keeps
 		if err := ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: caller(), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
 			lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
 		} else if err != nil {
@@ -136,7 +136,7 @@ func queuedStart(fl *crew, a plan.Action, room string) int {
 // makeRoom is what a queued start adds to its line: the agents the
 // plan parks for it, which --apply parks (what the dry run listed), and
 // a park that is refused, an agent gone busy since the plan, said so;
-// landed is whether a park landed, after which start plans again (#3880).
+// landed is whether a park landed, after which start plans again.
 func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words string, landed bool) {
 	var parks []plan.Action
 	for _, a := range p.Actions {

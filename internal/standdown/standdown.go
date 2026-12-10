@@ -69,7 +69,7 @@ var ErrNone = errors.New("no stand-down asked")
 var errNoState = errors.New("skein's state folder is not known")
 
 // agentDir is project's agent's folder under d's state folder, refused for
-// the zero Dirs (#3455).
+// the zero Dirs.
 func agentDir(d paths.Dirs, project, agent string) (string, error) {
 	if d.State == "" {
 		return "", errNoState

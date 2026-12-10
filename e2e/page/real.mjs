@@ -278,7 +278,7 @@ async function home(browser, url, home, kind, size, theme) {
 // A need with no time, as null or as Go's zero time (which the page drew as "1 Jan 00:17"),
 // is the dash in the home's Since column.
 // what an account's row on the Accounts tile should say: the scoped window the answer says binds,
-// read, as "97% · Opus week" (#3384), else the higher of the 5 hours and the week, ties to the 5 h
+// read, as "97% · Opus week", else the higher of the 5 hours and the week, ties to the 5 h
 function limitSays(a) {
     const sc = a.binds ? (a.scoped ?? []).find((x) => x.name === a.binds) : null
     if (sc && sc.pct != null) return `${Math.round(sc.pct)}% · ${sc.name} week`
@@ -298,9 +298,9 @@ const tileSays = (page, name) =>
         name,
     )
 
-// an account's scoped window, named (#3384): where the answer says which scoped window binds, its
+// an account's scoped window, named: where the answer says which scoped window binds, its
 // row reads "<pct>% · <name> week", and every other row keeps its 5 h or week. No server says
-// (binds is #3386's), so the answer is given binds here, over the scoped windows the switcher's
+// (binds is the server's), so the answer is given binds here, over the scoped windows the switcher's
 // file holds; without it, the same page names no scoped window at all.
 async function scopedNamed(browser, m, size, theme) {
     for (const given of [true, false]) {
@@ -1283,7 +1283,7 @@ async function served(browser, url, size, theme) {
 // it takes longer than its budget: the registry's names are drawn first, the error stands in its
 // place, and the retry's answer is the home, drawn in full, with no switcher said in words. The
 // held answer and the failure are the check's own, not a run's luck, so it fails every time the
-// page stops at its error (#4706).
+// page stops at its error.
 async function recovered(browser, m, size, theme) {
     const where = `home recovered ${size[0]} ${theme}`
     const { ctx, page, errors } = await open(browser, 'about:blank', size, theme)

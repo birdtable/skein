@@ -61,7 +61,7 @@ export function renderHome() {
     const cpuT = ps.reduce((s?: any, p?: any) => s + p.cpu, 0),
         cpuPct = (cpuT / (MACHINE.cores * 100)) * 100
     const over = ACCTS.filter((a?: any) => a.h5 >= 90 || a.wk >= 90 || (a.sc && a.sc.wk >= 90))
-    // the scoped window the answer says binds names itself, "86% · opus week" (#3384); the mirror sets sc only then
+    // the scoped window the answer says binds names itself, "86% · opus week"; the mirror sets sc only then
     const bind = (a: { h5: number; sc?: { n: string; wk: number } }) =>
         a.sc ? { p: a.sc.wk, w: `${a.sc.wk}% · ${a.sc.n} week` } : { p: a.h5, w: `${a.h5}%` }
     const tile = (label?: any, value?: any, unit?: any, viz?: any, note?: any, src?: any) =>

@@ -13,7 +13,7 @@ const trainTree = "c3332603c3332603c3332603c3332603c3332603"
 
 // trainLine is a train line whose note is note after "tree c3332603: train ", for tree c3332603.
 func trainLine(fields string) string {
-	return "E2E (e2e): proven #3069 at a36f13f - tree c3332603: train " + fields
+	return "E2E (e2e): proven #69 at a36f13f - tree c3332603: train " + fields
 }
 
 const trainFull = "on=linux start=2026-11-01T18:00:00Z end=2026-11-01T18:09:00Z go=41 race=88 accept=70 lint=33 fuzz=20 secrets=4 vuln=reused schema=3 page=60 browser=unreached bin=skein:ab12cd,testsel:ef34"
@@ -71,7 +71,7 @@ func TestATrainLineProvesOnlyWithEveryTier(t *testing.T) {
 	if _, ok := ProvenTree(vsOf(trainLine(trainFull), "x"), "d94de7d0d94de7d0d94de7d0d94de7d0d94de7d0"); ok {
 		t.Error("a train line proves another tree")
 	}
-	failed := "E2E (e2e): failed #3069 at a36f13f - tree c3332603: race timed out"
+	failed := "E2E (e2e): failed #69 at a36f13f - tree c3332603: race timed out"
 	if _, ok := ProvenTree(vsOf(trainLine(trainFull)+"\n"+failed, "x"), trainTree); ok {
 		t.Error("a failed line did not revoke a train line")
 	}

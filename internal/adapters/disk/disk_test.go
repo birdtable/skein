@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// #1831. The walk's disk reads a folder's entries and a link's text as
+// The walk's disk reads a folder's entries and a link's text as
 // written, relative or not, and never follows it.
 //
 // What it costs when this fails: doctor reads a relative link into the hooks

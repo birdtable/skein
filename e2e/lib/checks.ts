@@ -69,7 +69,7 @@ async function settled(page: Page): Promise<void> {
 }
 /** Runs the page's CSS transitions and animations FAST times faster, where the engine can be
  *  told: every one that settled in a wait at the normal rate settles in its share of the wait,
- *  so the matrix's real waits shrink by as much (#3844). WebKit can't be told, and keeps the rate. */
+ *  so the matrix's real waits shrink by as much. WebKit can't be told, and keeps the rate. */
 async function hasten(page: Page): Promise<void> {
     if (page.context().browser()?.browserType().name() !== 'chromium') return
     const cdp = await page.context().newCDPSession(page)

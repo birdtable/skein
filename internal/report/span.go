@@ -2,7 +2,7 @@ package report
 
 // Every session of the span, from the Engine's rows (#407, B-606): an
 // agent restarted N times is N+1 sessions, each summed and counted, and the
-// messages each sent read for E2E's verdicts; and the wakes (#2989, G-534),
+// messages each sent read for E2E's verdicts; and the wakes (G-534),
 // so what holding notes for one wake saves is measured.
 
 import (

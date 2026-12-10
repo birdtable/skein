@@ -153,7 +153,7 @@ type Finding struct {
 	// told once for its team's wait, not once for each of its own idles.
 	Spell time.Time `json:"-"`
 	// Wait is the wait a CI wait's finding answers: Round removes it once the
-	// finding is told, and keeps it while a post has failed (#3591).
+	// finding is told, and keeps it while a post has failed.
 	Wait *spec.Wait `json:"-"`
 }
 

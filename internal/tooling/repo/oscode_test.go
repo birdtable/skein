@@ -318,7 +318,7 @@ func TestAPlantedOSFileWithNoRowIsRed(t *testing.T) {
 
 // osRowsMarker is the line the list carries: a base without it was counted by the
 // older scan, so the list is held to it only once main has it.
-const osRowsMarker = "# os-code (#3861)"
+const osRowsMarker = "# os-code:"
 
 // The rows only fall. A row's path that the list at the merge base of HEAD with origin/main
 // does not hold is red, so an addition, a swap and a rename are refused, and a removal always

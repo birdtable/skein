@@ -1044,7 +1044,7 @@ read is listed as not read. It only reads.
 	return c
 }
 
-// forgeCmd is the forge program's shim (#3586): hidden, since a person
+// forgeCmd is the forge program's shim: hidden, since a person
 // never types it. A link named for the forge's program on an agent's PATH
 // starts skein as it, and the binary turns that into skein forge -- <args>.
 func forgeCmd() *cobra.Command {
@@ -1471,5 +1471,5 @@ skills_enabled in the runtime block of the agent's or its kind's file, and
 }
 
 // initAsker is what init's wizard asks through: the session. A test swaps it
-// for one that backs out at a question, which lines can't (#3460).
+// for one that backs out at a question, which lines can't.
 var initAsker = func() cmd.InitAsker { return cmd.Console() } //nolint:gochecknoglobals // a test's seam

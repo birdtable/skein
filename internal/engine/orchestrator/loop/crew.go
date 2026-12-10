@@ -56,7 +56,7 @@ type Crew struct {
 	Taken map[string]int
 	// DiskWaits is, by agent, when each start a worker's rounds queued on
 	// the disk floor began to wait there, kept across its rounds, so one wait
-	// asks the Engine's prune for one run (#4697).
+	// asks the Engine's prune for one run.
 	DiskWaits map[string]time.Time
 	// PastLimit and Account are the command's --past-limit and --account:
 	// the read marks each roster agent with them, so every plan the
