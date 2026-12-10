@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -96,8 +97,14 @@ func (r Runs) catchUp(ctx context.Context, forge spec.Forge) {
 	}
 }
 
+// ownTime is a text that opens with its own HH:MMZ time and a space.
+var ownTime = regexp.MustCompile(`^\d\d:\d\dZ(\s|$)`)
+
 // lineText is the line as the run log keeps it.
 func lineText(who, text string, at time.Time) string {
+	if ownTime.MatchString(text) {
+		return fmt.Sprintf("NOW (%s): %s", who, text)
+	}
 	return fmt.Sprintf("NOW (%s): %s %s", who, at.UTC().Format("15:04Z"), text)
 }
 
