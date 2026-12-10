@@ -63,11 +63,23 @@ func Quick(j machine.Job, argv []string) bool {
 	return pkgs >= 1 && pkgs <= j.QuickPackages
 }
 
+// QuickRun is what RunQuick runs: the job's name and rule, the command, where
+// its lines go, skein's folders and the host that runs the command.
+type QuickRun struct {
+	Name string
+	Job  machine.Job
+	Argv []string
+	Out  io.Writer
+	Dirs paths.Dirs
+	Host kspec.JobHost
+}
+
 // RunQuick runs argv, a quick run of the job named name (Quick), at once and
 // holding no slot: a few packages' tests start beside whatever holds the
 // queue. Its TMPDIR and cores are the job's, as a held run's are. stop hands
 // the command the signals.
-func RunQuick(ctx context.Context, stop func(), host kspec.JobHost, d paths.Dirs, name string, j machine.Job, argv []string, out io.Writer) int {
+func RunQuick(ctx context.Context, stop func(), q QuickRun) int {
+	name, j, argv, out, d, host := q.Name, q.Job, q.Argv, q.Out, q.Dirs, q.Host
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(out, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
 	say("skein: %s runs at once, no slot: a quick run of at most %d packages\n", name, j.QuickPackages)
 	stop()

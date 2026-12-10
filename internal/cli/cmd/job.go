@@ -89,7 +89,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return jobs.RunQuick(ctx, stop, spec.Wired.HoldJob, d, o.Name, j, o.Argv, errOut)
+		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Dirs: d, Host: spec.Wired.HoldJob})
 	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
