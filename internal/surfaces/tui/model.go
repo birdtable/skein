@@ -43,6 +43,7 @@ type Model struct {
 	seen          bool   // a world was read: until then the Engine is not named
 	fleet         string // the fleet on show on ScreenFleet
 	openHere      bool   // the first world opens on this folder's fleet
+	told          bool   // Fleets said what a fleet is, and the person has moved on
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -72,17 +73,14 @@ func (m *Model) Showing(w World) *Model {
 // see takes w as the world: the selection stays on the fleet it was on, and
 // opens on this folder's fleet.
 func (m *Model) see(w World) {
-	was := ""
-	if f, ok := m.selected(); ok {
-		was = f.Name
-	}
+	was := m.selKey()
 	m.world, m.seen = w, true
-	for i, f := range w.Fleets {
-		if (was != "" && f.Name == was) || (was == "" && !m.placed && f.Here) {
+	for i, p := range m.picks() {
+		if (was != "" && m.keyOf(p) == was) || (was == "" && !m.placed && p.need < 0 && w.Fleets[p.fleet].Here) {
 			m.sel, m.placed = i, true
 		}
 	}
-	m.sel = min(max(m.sel, 0), max(len(w.Fleets)-1, 0))
+	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
 	if m.openHere {
 		m.openHere = false
 		for _, f := range w.Fleets {
@@ -129,20 +127,58 @@ func (m *Model) tab(by int) {
 
 // back is Fleets, the selection on the fleet that was on show.
 func (m *Model) back() {
-	for i, f := range m.world.Fleets {
-		if m.screen == ScreenFleet && f.Name == m.fleet {
+	for i, p := range m.picks() {
+		if m.screen == ScreenFleet && p.need < 0 && m.world.Fleets[p.fleet].Name == m.fleet {
 			m.sel = i
 		}
 	}
-	m.screen = ScreenFleets
+	m.screen, m.told = ScreenFleets, true
+}
+
+// A pick is one row of Fleets that a person can select: a need, by its index
+// in the world's needs, or a fleet, by its index in its fleets; the other is -1.
+type pick struct{ need, fleet int }
+
+// picks is Fleets' rows that select, in order: what needs you, then the fleets.
+func (m *Model) picks() []pick {
+	out := make([]pick, 0, len(m.world.Needs)+len(m.world.Fleets))
+	for i := range m.world.Needs {
+		out = append(out, pick{need: i, fleet: -1})
+	}
+	for i := range m.world.Fleets {
+		out = append(out, pick{need: -1, fleet: i})
+	}
+	return out
+}
+
+// keyOf is p by name, so a selection outlives a reading that moves it.
+func (m *Model) keyOf(p pick) string {
+	if p.need >= 0 {
+		n := m.world.Needs[p.need]
+		return "need " + n.Fleet + "/" + n.Agent
+	}
+	return "fleet " + m.world.Fleets[p.fleet].Name
+}
+
+// selKey is the selected row by name, "" for none.
+func (m *Model) selKey() string {
+	if ps := m.picks(); m.sel < len(ps) {
+		return m.keyOf(ps[m.sel])
+	}
+	return ""
 }
 
 // selected is the fleet the selection is on, if any.
+// A need's fleet is the fleet it names.
 func (m *Model) selected() (Fleet, bool) {
-	if m.screen != ScreenFleets || m.sel >= len(m.world.Fleets) {
+	ps := m.picks()
+	if m.screen != ScreenFleets || m.sel >= len(ps) {
 		return Fleet{}, false
 	}
-	return m.world.Fleets[m.sel], true
+	if p := ps[m.sel]; p.need < 0 {
+		return m.world.Fleets[p.fleet], true
+	}
+	return m.world.find(m.world.Needs[ps[m.sel].need].Fleet)
 }
 
 // scopes is the keys the screen on show takes: every screen's, the help
@@ -154,7 +190,7 @@ func (m *Model) scopes() []keys.Scope {
 	if m.screen == ScreenFleet {
 		return []keys.Scope{keys.Fleet, keys.Tabs, keys.All}
 	}
-	if len(m.world.Fleets) > 0 {
+	if len(m.picks()) > 0 {
 		return []keys.Scope{keys.Move, keys.Tabs, keys.All}
 	}
 	return []keys.Scope{keys.Tabs, keys.All}
