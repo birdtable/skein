@@ -62,7 +62,7 @@ run).
     none of main's, and the tests that name a changed file that is not Go. A Go build input
     (`go.mod`, `tools/`) reaches every package, and so do the gate's own files (`Taskfile.yml`,
     `gate/`, `hooks/`) and the release's and the secrets scan's config. That push takes the
-    machine's `check` slot, unless a proof has covered its tree (`skein proven <tree>`), when every
+    machine's `check` slot, unless a proof has covered its tree (`skein proven <tree>`, and on a push carrying a `v*` tag also `skein proven --hosted`, the drain's hosted proof of the tree), when every
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run and the parity stamp, and, where the change reaches the page, the smoke set

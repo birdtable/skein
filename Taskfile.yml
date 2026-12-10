@@ -97,11 +97,17 @@ vars:
       for r in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/drain-*'); do
       c=$(git rev-list --count "$r..HEAD"); if [ "$c" -lt "$n" ]; then b=$r; n=$c; fi; done; fi; echo "$b"{{else}}echo origin/main{{end}}
   # A full push of a tree E2E proved with task verify skips the check:
-  # skein proven's line, and empty where skein is not installed or the tree is not proven.
+  # skein proven's line, and empty where skein is not installed or the tree is not proven. A push
+  # that carries a v* tag asks once more, after the run log: whether the forge holds the hosted
+  # proof of the tree (skein proven --hosted, origin's repo), which is the tag's own proof, so the
+  # tier does not run what a drain's run already did. Any other full push never asks the forge; a
+  # forge that cannot be read, or holds no proof, is no line, and the tier runs (R9).
   PROVEN:
     sh: >-
       {{if and .FULL .HATCH_HOOK_REFS}}t=$(git rev-parse "HEAD^{tree}") && s=$(command -v "${SKEIN_BIN:-skein}") &&
-      p=$("$s" proven "$t" </dev/null 2>/dev/null) && echo "$p" || true{{end}}
+      { p=$("$s" proven "$t" </dev/null 2>/dev/null) && echo "$p"
+      {{if contains .TAG (default "" .HATCH_HOOK_REFS)}}|| { r=$(git remote get-url origin | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##') &&
+      p=$("$s" proven --hosted "$r" "$t" </dev/null 2>/dev/null) && echo "$p"; }{{end}}; } || true{{end}}
   # The head check's tooling/repo tier; a test's copy names its own package.
   HEAD_REPO: ./internal/tooling/repo
   # A proof's runs: go test over every package and the race on the three packages that
