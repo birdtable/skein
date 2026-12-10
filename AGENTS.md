@@ -40,7 +40,8 @@ run).
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
     compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line), with no `skein job` slot, and
+    counts every line), with no `skein job` slot unless machine.toml declares a `lint` job, whose slots the two
+    runs take (docs/testing.md, Slots), and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
     nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
     own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh
