@@ -145,3 +145,35 @@ func TestAStartIsBoundAsItIsTakenIn(t *testing.T) {
 		t.Errorf("another session's event is stamped run %q step %q config %q, want none", run, step, config)
 	}
 }
+
+// A fleet lists its bindings and its instances in one read each, by agent
+// and by name, and no other fleet's.
+//
+// What it costs when this fails: a fleet's read asks the Engine once an
+// agent again, or lists another fleet's agent as its own.
+func TestAFleetListsItsBindingsAndInstancesInOneRead(t *testing.T) {
+	t.Parallel()
+	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
+	for _, b := range []spec.Binding{
+		{Project: "acme", Agent: "hub", SessionID: "s-1", At: at},
+		{Project: "acme", Agent: "builder", SessionID: "s-2", At: at},
+		{Project: "other", Agent: "hub", SessionID: "s-3", At: at},
+	} {
+		if err := w.PutBinding(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, in := range []spec.Instance{{Project: "acme", Name: "builder-x1", Kind: "builder", At: at}, {Project: "other", Name: "builder-y1", Kind: "builder", At: at}} {
+		if err := w.PutInstance(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := w.Bindings(ctx, "acme")
+	if err != nil || len(got) != 2 || got[0].Agent != "builder" || got[1].SessionID != "s-1" {
+		t.Errorf("bindings: %+v, %v, want builder and hub of acme", got, err)
+	}
+	ins, err := w.Instances(ctx, "acme")
+	if err != nil || len(ins) != 1 || ins[0].Name != "builder-x1" {
+		t.Errorf("instances: %+v, %v, want builder-x1 of acme", ins, err)
+	}
+}

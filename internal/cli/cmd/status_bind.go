@@ -54,7 +54,7 @@ func candidates(ctx context.Context, d paths.Dirs, f *formation.Formation) ([]co
 		}
 		members = append(members, m)
 	}
-	cands, errs := observe.Candidates(ctx, bound.Read, d, f.Project, members)
+	cands, errs := observe.Candidates(bound.Cached(ctx, d, f.Project), bound.Read, d, f.Project, members)
 	unbound := make(map[string]string, len(errs))
 	for a, err := range errs {
 		unbound[a] = err.Error()

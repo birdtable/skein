@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"errors"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -41,3 +42,19 @@ func (w bindingRowsEdge) MoveBinding(ctx context.Context, project, from, to stri
 	_, err := recorded(ctx, w.r, w.adapter, "binding-move", project, func() (struct{}, error) { return struct{}{}, w.rows.MoveBinding(ctx, project, from, to) })
 	return err
 }
+
+var _ spec.BindingLister = bindingRowsEdge{}
+
+// Bindings is spec.BindingLister's, recorded, where the rows wrapped list.
+//
+//nolint:dupl // one recorded call a method, as every edge here
+func (w bindingRowsEdge) Bindings(ctx context.Context, project string) ([]spec.Binding, error) {
+	l, ok := w.rows.(spec.BindingLister)
+	if !ok {
+		return nil, errNoList
+	}
+	return recorded(ctx, w.r, w.adapter, "binding-list", project, func() ([]spec.Binding, error) { return l.Bindings(ctx, project) })
+}
+
+// errNoList is rows that keep no list of their rows.
+var errNoList = errors.New("these rows list nothing")
