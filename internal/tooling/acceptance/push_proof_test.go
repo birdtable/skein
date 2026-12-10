@@ -230,7 +230,7 @@ func TestAMissingOrFailedProofIsNeverReadAsProven(t *testing.T) {
 func (b *proofBench) hostedGH(tree, arts string) (calls string) {
 	b.t.Helper()
 	const commit = "1111111111111111111111111111111111111111"
-	dir := b.t.TempDir()
+	dir := isolate.TempDir(b.t)
 	calls = filepath.Join(dir, "calls")
 	run := `{"id":9,"name":"test","head_branch":"drain-1","head_sha":"` + commit + `","status":"completed","conclusion":"success","event":"pull_request","path":".github/workflows/test.yml","created_at":"2026-12-09T10:00:00Z","updated_at":"2026-12-09T10:30:00Z","repository":{"full_name":"acme/tidy"},"head_repository":{"full_name":"acme/tidy"}}`
 	routes := map[string]map[string]string{
