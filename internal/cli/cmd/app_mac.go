@@ -5,9 +5,11 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/jobs"
 
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -29,7 +31,7 @@ func (s *appSource) mac(ctx context.Context) tui.Mac {
 		Ready: "This Mac, as skein reads it.",
 		Rows: []tui.MacRow{
 			s.engineRow(ctx),
-			{Name: "Accounts", Unread: notReadYet},
+			s.accountsRow(),
 			s.diskRow(),
 			s.slotsRow(),
 			{Name: "Data", Unread: notReadYet},
@@ -91,4 +93,39 @@ func (s *appSource) slotsRow() tui.MacRow {
 		}
 	}
 	return tui.MacRow{Name: name, Text: strings.Join(parts, " · ")}
+}
+
+// accountsRow is the accounts the switcher holds, read from its files and
+// never from a login: how many, which is active and its usage, with a share
+// the switcher did not read said as unread, never 0 (R5).
+func (s *appSource) accountsRow() tui.MacRow {
+	const name = "Accounts"
+	dir, err := account.Dir()
+	if err != nil {
+		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
+	}
+	r, err := account.Read(dir)
+	switch {
+	case errors.Is(err, account.ErrNoSwitcher):
+		return tui.MacRow{Name: name, Text: "no account switcher on this machine"}
+	case err != nil:
+		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
+	case len(r.Accounts) == 0 && len(r.Unread) > 0:
+		return tui.MacRow{Name: name, Unread: r.Unread[0]}
+	}
+	text := fmt.Sprintf("%d accounts", len(r.Accounts))
+	for _, a := range r.Accounts {
+		if a.Active {
+			text += fmt.Sprintf(" · %s: session %s, week %s", a.Name, share(a.SessionPct), share(a.WeekPct))
+		}
+	}
+	return tui.MacRow{Name: name, Text: text}
+}
+
+// share is a usage share as a whole percent, and unread where it was not read.
+func share(p *float64) string {
+	if p == nil {
+		return "unread"
+	}
+	return fmt.Sprintf("%.0f%%", *p)
 }
