@@ -240,9 +240,6 @@ func confined(t testing.TB) map[string]string {
 		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
 		"XDG_CONFIG_HOME": t.TempDir(),
 		"XDG_STATE_HOME":  t.TempDir(),
-		// what skein measures again (facts/derived) is the case's own, the
-		// same for each of its runs: the test binary's is the whole package's
-		"XDG_CACHE_HOME": filepath.Join(home, ".cache"),
 		// skein's plugin and agents land under XDG_DATA_HOME: the harness's
 		// own would be shared by every parallel case
 		"XDG_DATA_HOME": t.TempDir(),
@@ -404,6 +401,13 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 			out = append(out, k+"="+v)
 			homes[k] = v
 		}
+	}
+	// what skein measures again (facts/derived) is under the run's own
+	// HOME, as with no XDG_CACHE_HOME: the test binary's is the whole
+	// package's, and a run's environment stays the same from part to part
+	// of a case that sets its HOME, which an Engine's worker on call holds
+	if _, set := env["XDG_CACHE_HOME"]; !set {
+		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
 	}
 	hold(t, homes)
 	noRemote(t, homes["HOME"])
