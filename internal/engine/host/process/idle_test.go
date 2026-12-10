@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Test (#4787's second part): a fleet whose database went unused for the idle
+// Test: a fleet whose database went unused for the idle
 // time has it closed, and stays owned; its next call opens it again. A fleet
 // used within the idle time keeps its database.
 //
@@ -54,7 +54,7 @@ func TestAnIdleFleetsDatabaseClosesAndOpensAgainAtItsNextCall(t *testing.T) {
 	}
 }
 
-// Test (#4787's second part): no idle close runs while a backup or an export
+// Test: no idle close runs while a backup or an export
 // reads a database whole.
 //
 // What it costs when this fails: a backup copies a database that closes
