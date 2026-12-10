@@ -55,6 +55,38 @@ func TestTheRepoChecksSkipOnlyASlowRowNoChangedPathNames(t *testing.T) {
 //
 // What it costs when this fails: a slow row skips nothing it names, or a push of the Taskfile or
 // a change file runs none of the checks the drain then fails on.
+// The licence pair is the repo-checks member's longest (24 s): a change of the module graph, the
+// Taskfile or the gate's code runs it, and one of the repo's own tests or the workflows skips it.
+//
+// What it costs when this fails: a push that changes go.mod skips the licence check, or every
+// push of a repo test pays 24 s for a check it did not touch.
+func TestTheLicencePairRunsOnTheModuleGraphAndSkipsARepoTestPush(t *testing.T) {
+	t.Parallel()
+	rows, err := repoRows(read(t, "gate/repotests.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair := "TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds|TestALicenceOffTheListStopsTheRelease"
+	skipped := func(paths ...string) bool {
+		for _, r := range repoRuns(rows, paths) {
+			if r[0] == "./internal/tooling/repo" && strings.Contains(r[1], pair) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, p := range []string{"go.mod", "go.sum", "tools/go-licenses.mod", "Taskfile.yml", "gate/budgets.yaml", ".goreleaser.yaml", "internal/tooling/gate/notices.go"} {
+		if skipped(p) {
+			t.Errorf("a push of %s skips the licence pair", p)
+		}
+	}
+	for _, p := range []string{"internal/tooling/repo/release_test.go", ".github/workflows/test.yml", "gate/tempdirs.txt"} {
+		if !skipped(p) {
+			t.Errorf("a push of %s runs the licence pair", p)
+		}
+	}
+}
+
 func TestTheRepoChecksTableNamesRealTestsAndRunsTheDrainsReds(t *testing.T) {
 	t.Parallel()
 	rows, err := repoRows(read(t, "gate/repotests.txt"))
