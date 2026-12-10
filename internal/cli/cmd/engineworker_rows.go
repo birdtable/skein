@@ -38,7 +38,7 @@ func workerRows(ctx context.Context, fl *crew) loop.RowSender {
 // the starts it holds.
 func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 	var rows, chain ui.Told
-	give, hold := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), holdsAfter(ctx)
+	give, hold, sample := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), holdsAfter(ctx), sampleAfter(ctx)
 	return func(_ string, p plan.Plan, err error) {
 		c := *fl
 		if c.Rows == nil {
@@ -53,6 +53,7 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's rows, which the next round sends again: %s", "the Engine is sent the round's rows again")
 			give(c)
 			hold(c, p)
+			sample(c)
 		}
 	}
 }
