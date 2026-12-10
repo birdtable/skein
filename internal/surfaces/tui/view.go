@@ -11,6 +11,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
+// escKey is the key bar's cap for esc.
+const escKey = "esc"
+
 // frameRows is the lines the frame takes outside the panel's rows: the brand
 // line, the tabs, the panel's two edges and the key bar.
 const frameRows = 5
@@ -35,7 +38,13 @@ func (m *Model) View() string {
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
 	title, edge, rows := fleetsTab, "", m.fleetRows()
-	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
+	f, ok := m.world.find(m.fleet)
+	switch {
+	case m.screen == ScreenStopping && m.stopping != nil:
+		title, edge, rows = m.fleet, "standing down", m.stoppingRows()
+	case m.screen == ScreenKept && m.stopping != nil:
+		title, edge, rows = m.fleet, m.world.running(f), m.keptRows()
+	case ok && m.screen == ScreenFleet:
 		title, edge, rows = f.Name, m.world.running(f), m.fleetOverview(f)
 	}
 	if m.help {
@@ -143,7 +152,9 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 func (m *Model) typed() string {
 	switch f, ok := m.selected(); {
 	case m.help:
-	case m.screen == ScreenFleet:
+	case m.screen == ScreenStopping:
+		return "skein stop --project " + m.fleet
+	case m.screen != ScreenFleets:
 		return "skein status --project " + m.fleet
 	case ok:
 		return "skein status --project " + f.Name
@@ -157,9 +168,11 @@ func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
 	switch {
 	case m.help:
-		out = append(out, widgets.Key{Cap: "esc", Words: "close help"})
-	case m.screen == ScreenFleet:
-		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet"})
+		out = append(out, widgets.Key{Cap: escKey, Words: "close help"})
+	case m.screen == ScreenKept:
+		out = append(out, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: "↵", Words: "choose"}, widgets.Key{Cap: escKey, Words: "fleets"})
+	case m.screen != ScreenFleets:
+		out = append(out, widgets.Key{Cap: escKey, Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet"})
 	case len(m.world.Fleets) > 0:
 		out = append(out, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: "↵", Words: "open"})
 	}

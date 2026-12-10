@@ -117,8 +117,11 @@ type Fleet struct {
 	Agents            int
 	Running, NeedsYou int
 	Down              int // stopped unexpectedly, never folded into off
-	Read              bool
-	Why               string
+	// Standing is what a stop of it would do, by its R3 readings, nil
+	// until they are read.
+	Standing *Standing
+	Read     bool
+	Why      string
 }
 
 // A Source reads the world: with counts false, the fleets and the Engine,

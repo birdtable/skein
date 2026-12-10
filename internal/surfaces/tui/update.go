@@ -60,6 +60,11 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
 		return m.read(true)
+	case stopLineMsg:
+		m.stopping.set(msg.line)
+		return msg.next
+	case stopEndMsg:
+		m.stopped(msg.err)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
@@ -75,12 +80,18 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keys.CloseHelp:
 			m.help = false
 		case keys.Down, keys.Up:
-			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row
+			m.sel = keys.Selection{Row: m.sel}.Move(a, m.rowsThatAct(), 1).Row
 		case keys.Left:
 			m.tab(-1)
 		case keys.Right:
 			m.tab(1)
 		case keys.Open:
+			switch f, ok := m.world.find(m.fleet); {
+			case m.screen == ScreenKept:
+				return m.choose()
+			case m.screen == ScreenFleet && ok:
+				return m.chosen(f)
+			}
 			if f, ok := m.selected(); ok {
 				m.screen, m.fleet = ScreenFleet, f.Name
 			}
@@ -91,4 +102,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// rowsThatAct is how many rows of the screen on show a person can select.
+func (m *Model) rowsThatAct() int {
+	switch m.screen {
+	case ScreenKept:
+		return int(ChoicePark) + 1
+	case ScreenFleet:
+		return 1 // the selected action is the first shown
+	case ScreenFleets, ScreenStopping:
+	}
+	return len(m.picks())
 }

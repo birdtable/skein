@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
@@ -20,10 +21,13 @@ import (
 // A Screen is one of the app's screens.
 type Screen int
 
-// The screens: Fleets, every fleet skein knows, and one fleet's overview.
+// The screens: Fleets, every fleet skein knows, one fleet's overview, a
+// fleet standing down, and the ways out where an agent of it keeps running.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
+	ScreenStopping
+	ScreenKept
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -44,6 +48,10 @@ type Model struct {
 	fleet         string // the fleet on show on ScreenFleet
 	openHere      bool   // the first world opens on this folder's fleet
 	told          bool   // Fleets said what a fleet is, and the person has moved on
+	stopper       Stopper
+	chooser       Chooser
+	stopping      *stopping        // the last stop, nil before one
+	clock         func() time.Time // nil is time.Now
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -55,6 +63,21 @@ func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenFle
 func (m *Model) OpenHere() *Model {
 	m.openHere = true
 	return m
+}
+
+// Stopping is m stopping a fleet through st, and doing a kept agent's
+// choice through ch.
+func (m *Model) Stopping(st Stopper, ch Chooser) *Model {
+	m.stopper, m.chooser = st, ch
+	return m
+}
+
+// now is the time as m reads it.
+func (m *Model) now() time.Time {
+	if m.clock == nil {
+		return time.Now()
+	}
+	return m.clock()
 }
 
 // Reading is m reading its world through src, each reading under ctx.
@@ -93,7 +116,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on Fleets.
 func (m *Model) Fleet() string {
-	if m.screen != ScreenFleet {
+	if m.screen == ScreenFleets {
 		return ""
 	}
 	return m.fleet
@@ -101,7 +124,7 @@ func (m *Model) Fleet() string {
 
 // on is the tab lit: Fleets, or the fleet on show.
 func (m *Model) on() string {
-	if m.screen == ScreenFleet {
+	if m.screen != ScreenFleets {
 		return m.fleet
 	}
 	return fleetsTab
@@ -187,8 +210,17 @@ func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
-	if m.screen == ScreenFleet {
+	switch m.screen {
+	case ScreenKept:
+		return []keys.Scope{keys.Move, keys.Fleet, keys.Tabs, keys.All}
+	case ScreenStopping:
 		return []keys.Scope{keys.Fleet, keys.Tabs, keys.All}
+	case ScreenFleet:
+		if f, ok := m.world.find(m.fleet); ok && len(actionRows(f, false)) > 0 {
+			return []keys.Scope{keys.Move, keys.Fleet, keys.Tabs, keys.All}
+		}
+		return []keys.Scope{keys.Fleet, keys.Tabs, keys.All}
+	case ScreenFleets:
 	}
 	if len(m.picks()) > 0 {
 		return []keys.Scope{keys.Move, keys.Tabs, keys.All}

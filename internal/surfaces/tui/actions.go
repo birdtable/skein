@@ -1,14 +1,20 @@
 package tui
 
-import "github.com/birdtable/skein/internal/surfaces/tui/widgets"
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+)
 
 // An action is one row of a fleet's overview that a person can choose: its
-// words, what it does in a few words after them, and whether the overview
-// shows it for the fleet. A row is added by one entry in overviewActions.
+// words, what it does in a few words after them, whether the overview
+// shows it for the fleet, and what choosing it does, nil for nothing yet. A
+// row is added by one entry in overviewActions.
 type action struct {
 	label func(f Fleet) string
 	says  func(f Fleet) string
 	show  func(f Fleet) bool
+	do    func(m *Model, f Fleet) tea.Cmd
 }
 
 // overviewActions is the overview's actions, in the order they are drawn.
@@ -20,7 +26,12 @@ func overviewActions() []action {
 			label: func(f Fleet) string { return "Start " + f.Name },
 			show:  func(f Fleet) bool { return f.Read && f.Running == 0 && f.NeedsYou == 0 },
 		},
-		{label: func(f Fleet) string { return "Stop " + f.Name }}, // stub: the stand-down's
+		{
+			label: func(f Fleet) string { return "Stop " + f.Name },
+			says:  stopSays,
+			show:  func(f Fleet) bool { return f.Read && f.Running > 0 },
+			do:    func(m *Model, f Fleet) tea.Cmd { return m.stop(f.Name) },
+		},
 	}
 }
 
@@ -33,9 +44,33 @@ func actionRows(f Fleet, sel bool) []widgets.PanelRow {
 		}
 		text := a.label(f)
 		if a.says != nil {
-			text += "   " + a.says(f)
+			if says := a.says(f); says != "" {
+				text += "   " + says
+			}
 		}
 		rows = append(rows, widgets.PanelRow{Text: text, Sel: sel && len(rows) == 0})
 	}
 	return rows
+}
+
+// stopSays is what a stop of f would do, once its R3 readings are read.
+func stopSays(f Fleet) string {
+	if f.Standing == nil {
+		return ""
+	}
+	return f.Standing.Words()
+}
+
+// chosen is what choosing f's selected action does: the first shown is the
+// selected one.
+func (m *Model) chosen(f Fleet) tea.Cmd {
+	for _, a := range overviewActions() {
+		if a.show != nil && a.show(f) {
+			if a.do == nil {
+				return nil
+			}
+			return a.do(m, f)
+		}
+	}
+	return nil
 }
