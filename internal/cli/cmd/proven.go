@@ -23,9 +23,9 @@ import (
 type ProvenOptions struct {
 	File string
 	Tree string
-	// Hosted, owner/name, reads the forge's hosted proof of Tree in that repo instead of the run
+	// Hosted reads the forge's hosted proof of Tree, in the repo this clone's origin names, instead of the run
 	// logs, and needs no roster.
-	Hosted string
+	Hosted bool
 }
 
 // provenWindow is how far back the run logs are read: a tree is pushed within days of its verify.
@@ -38,14 +38,14 @@ func Proven(d paths.Dirs, o ProvenOptions) int {
 	if len(tree) < 7 {
 		return ending.As(ending.Usage, ui.Die("%q is not a tree hash: give seven to forty hex characters", o.Tree))
 	}
-	if o.Hosted != "" {
-		return proofline.Hosted(context.Background(), os.Stdout, watch.WiredForge(), o.Hosted, tree) //nolint:forbidigo // proven's one line, which the hook and the release read
+	g := gitread.DefaultBranch{}
+	if o.Hosted {
+		return proofline.HostedHere(context.Background(), os.Stdout, watch.WiredForge(), func(ctx context.Context) (string, error) { return g.Origin(ctx, ".") }, tree) //nolint:forbidigo // proven's one line, which the hook and the release read
 	}
 	f, code := load(d, o.File)
 	if f == nil {
 		return code
 	}
-	g := gitread.DefaultBranch{}
 	return proven(f, tree, runlog.SourceWith(d, g), func(ctx context.Context, sha string) (string, error) { return g.CommitTree(ctx, ".", sha) })
 }
 

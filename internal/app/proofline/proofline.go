@@ -52,6 +52,16 @@ func Hosted(ctx context.Context, w io.Writer, forge spec.Forge, repo, tree strin
 	return write(w)(hosted(ctx, forge, repo, tree))
 }
 
+// HostedHere is Hosted for the repo origin names, which remote reads from the clone's own config.
+// An origin that cannot be read is no proof, saying so (R9).
+func HostedHere(ctx context.Context, w io.Writer, forge spec.Forge, remote func(context.Context) (string, error), tree string) int {
+	repo, err := remote(ctx)
+	if err != nil {
+		return write(w)(fmt.Sprintf("tree %s not shown proven: the origin unread: %v", tree, err), false)
+	}
+	return Hosted(ctx, w, forge, repo, tree)
+}
+
 // Logs writes the line for tree from the run logs' answer (runlog.ProofOf) to w and ends as Hosted does.
 func Logs(w io.Writer, tree string, v runlog.Verdict, ok bool, refused string, errs []string) int {
 	return write(w)(logs(tree, v, ok, refused, errs))

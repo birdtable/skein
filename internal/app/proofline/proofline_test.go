@@ -84,3 +84,23 @@ func TestTheWritersEndAsTheLineSays(t *testing.T) {
 		t.Errorf("no verdict ended %d, wrote %q", code, out.String())
 	}
 }
+
+// An origin that cannot be read is no proof, and says so, whatever the forge holds; one that can is
+// the repo the forge is asked about.
+//
+// What it costs when this fails: a tag's push outside a clone reads some other repo's proof.
+func TestHostedHereNeedsAnOriginToRead(t *testing.T) {
+	t.Parallel()
+	const tree = "d94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9"
+	var out strings.Builder
+	none := func(context.Context) (string, error) { return "", errors.New("no origin") }
+	code := HostedHere(context.Background(), &out, hostedForge{ok: true}, none, tree)
+	if code != ending.Code(ending.Failed) || !strings.Contains(out.String(), "origin unread") {
+		t.Errorf("no origin ended %d, wrote %q", code, out.String())
+	}
+	out.Reset()
+	acme := func(context.Context) (string, error) { return "acme/hq", nil }
+	if code := HostedHere(context.Background(), &out, hostedForge{ok: true}, acme, tree); code != ending.Code(ending.Done) {
+		t.Errorf("an origin read ended %d, wrote %q", code, out.String())
+	}
+}
