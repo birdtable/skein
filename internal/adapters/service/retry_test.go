@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -23,9 +24,9 @@ import (
 func TestABootstrapThatExits5IsTriedAgainAndTakes(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
-	fake := standin.Place(t, t.TempDir(), "launchctl")
-	t.Setenv("HOME", t.TempDir())
-	dir := t.TempDir()
+	fake := standin.Place(t, isolate.TempDir(t), "launchctl")
+	t.Setenv("HOME", isolate.TempDir(t))
+	dir := isolate.TempDir(t)
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_BUSY", "1")
@@ -33,7 +34,7 @@ func TestABootstrapThatExits5IsTriedAgainAndTakes(t *testing.T) {
 	h := New()
 	h.Pause = func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
 	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
-		Log: filepath.Join(t.TempDir(), "skein", "acme", "watch.log")}
+		Log: filepath.Join(isolate.TempDir(t), "skein", "acme", "watch.log")}
 	if err := h.Install(ctx, u); err != nil {
 		t.Fatalf("the install after one exit 5: %v", err)
 	}
@@ -58,9 +59,9 @@ func TestABootstrapThatExits5IsTriedAgainAndTakes(t *testing.T) {
 func TestABootstrapThatKeepsExiting5SaysWhatIsStillLoaded(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
-	fake := standin.Place(t, t.TempDir(), "launchctl")
-	t.Setenv("HOME", t.TempDir())
-	dir := t.TempDir()
+	fake := standin.Place(t, isolate.TempDir(t), "launchctl")
+	t.Setenv("HOME", isolate.TempDir(t))
+	dir := isolate.TempDir(t)
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_BUSY", "1000")
@@ -68,7 +69,7 @@ func TestABootstrapThatKeepsExiting5SaysWhatIsStillLoaded(t *testing.T) {
 	h := New()
 	h.Pause = func(context.Context, time.Duration) error { waits++; return nil }
 	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
-		Log: filepath.Join(t.TempDir(), "skein", "acme", "watch.log")}
+		Log: filepath.Join(isolate.TempDir(t), "skein", "acme", "watch.log")}
 	err := h.Install(ctx, u)
 	if err == nil {
 		t.Fatal("an install whose bootstrap never took succeeded")
