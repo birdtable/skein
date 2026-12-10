@@ -71,16 +71,25 @@ not ready (exit 4), saying what failed and `skein engine start --apply`. Command
 | an agent's own command, `skein engine log` | never starts it |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
-**When the Engine is up but slow.** "Up" is read from the Engine's lock, which it holds for as
-long as it runs, never from how fast it answers. A tool call's hook waits for the Engine's
-answer until half a second before its own limit. If no answer comes while the lock is held,
-the plain tool-call hook answers alone from local files: the kill guard, the GUI guard and the
-heavy-job slot still deny, and the messages' rate and held guards let the call through, since
-they need the Engine's counts. Its record is kept as an unsent file, marked
-`answered_alone_ms` with how long the Engine was waited for, and the Engine takes it in once.
-The gate and ask hooks never answer alone: they refuse, saying "skein's Engine is running but
-didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try
-the call again." Where the lock can't be read, the refusal says so and to try again.
+**When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
+Engine's lock, which it holds for as long as it runs, never from how fast it answers. A tool
+call's hook waits for the Engine's answer until half a second before its own limit. If no
+answer comes and the Engine is not down, the plain tool-call hook answers alone from local
+files: the kill guard, the GUI guard and the heavy-job slot still deny, and the messages' rate
+and held guards let the call through, since they need the Engine's counts. The same holds when
+the Engine answers that it speaks another release's door, as it does for a moment while a new
+skein is installed, or that it doesn't answer hook questions at all, and when the call to it
+fails some other way. Its record is kept as an unsent file, marked `answered_alone_ms` with how
+long the Engine was waited for and `reason_code` with why, and the Engine takes it in once.
+
+Only the hooks that need the Engine refuse instead, and they are one list in the code
+(`needsTheEngine` in `internal/hook`): the closed guards, gate and ask, since a push or an
+answer past them can't be taken back. They say "skein's Engine is running but didn't answer
+in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
+again." Where the lock can't be read, the refusal says so and to try again. A down Engine, a
+fleet never set up on this machine and a tool call that can't be read refuse every tool call.
+`skein doctor` says how many tool calls in the last hour went ahead without the Engine's
+answer and how many were refused for want of it, by token.
 
 Each such refusal ends with one line in the form every failure takes, `reason: <token> ·
 retry: safe|no|after N s`, so a script can read it; who to tell is in the sentence, never in
