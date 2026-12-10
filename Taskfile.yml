@@ -1372,40 +1372,15 @@ tasks:
       - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge hook-gate'
   ci-licences:
-    desc: test.yml's licences (a go-lib extra-check) - every module skein and skein-engine link, on each target
+    desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:
-      - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      # go-nightly sets no CI_BASE: the night reads at HEAD, as ci-secrets-history does.
+      - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote (default "HEAD" .CI_BASE)}} FULL=1'
       - '{{.G}} judge licences'
 
   # long-runs.yml's own checks, which birdtable/ci's go-nightly runs (extra-checks) on every night,
-  # the whole tree, each job at most 10 minutes (go-nightly's limit for a check).
-  #
-  # The suite three times in a shuffled order, which finds a test that passes only after another:
-  # five tasks, each the domains of gate/domains.txt it names (ciworkflows_test.go holds every domain
-  # in one of them), grouped by a night's race times so that each fits inside its job.
-  ci-shuffle-1:
-    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the gate and engine domains, three times shuffled
-    cmds: [{task: ci-shuffle, vars: {DOMAINS: gate engine}}]
-  ci-shuffle-2:
-    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the acceptance and facts domains, three times shuffled
-    cmds: [{task: ci-shuffle, vars: {DOMAINS: acceptance facts}}]
-  ci-shuffle-3:
-    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the repo, adapters and view domains, three times shuffled
-    cmds: [{task: ci-shuffle, vars: {DOMAINS: repo adapters view}}]
-  ci-shuffle-4:
-    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the cli domain, three times shuffled
-    cmds: [{task: ci-shuffle, vars: {DOMAINS: cli}}]
-  ci-shuffle-5:
-    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the app, surfaces, domain, kernel and tooling domains, three times shuffled
-    cmds: [{task: ci-shuffle, vars: {DOMAINS: app surfaces domain kernel tooling}}]
-  ci-shuffle:
-    internal: true
-    requires: {vars: [DOMAINS]}
-    cmds:
-      - >-
-        pkgs=$(for d in {{.DOMAINS}}; do DOMAIN=$d bash .github/scripts/domains.sh || exit 1; done) && [ -n "$pkgs" ] ||
-        { echo "ci-shuffle: no package in the domains {{.DOMAINS}}"; exit 1; };
-        go test -shuffle=on -count=3 -timeout {{default "9m" .CI_TEST_TIMEOUT}} $pkgs
+  # the whole tree, each job at most 10 minutes (go-nightly's limit for a check). The suite three
+  # times shuffled is go-nightly's own (count 3), in its test jobs.
   ci-store-long-run:
     desc: long-runs.yml's store writer (a go-nightly extra-check) - session after session on one database file for five minutes
     cmds:

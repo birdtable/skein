@@ -421,9 +421,9 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha.
 // birdtable/ci's go-nightly runs go test on Linux and macOS (Intel report-only), race on every
-// package, fuzz and the vulnerabilities for each system, every night in full; skein's own checks are
-// tasks it runs: the suite three times shuffled, the store's writer for five minutes, the licences
-// and every commit's secrets. Beside the call, the journeys in WebKit and Chromium, whose red run
+// package, fuzz and the vulnerabilities for each system, every night in full, each test three times
+// shuffled (count 3); skein's own checks are tasks it runs: the store's writer for five minutes, the
+// licences read at HEAD (go-nightly sets no CI_BASE) and every commit's secrets. Beside the call, the journeys in WebKit and Chromium, whose red run
 // keeps its traces, and the release dry run, skein-engine built on each system's runner and joined,
 // twice, and the two passes compared; all of it reported on the standing issue.
 //
@@ -452,7 +452,9 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"uses: birdtable/ci/.github/workflows/go-nightly.yml@",
 		"domains-file: gate/domains.txt", "race-file: gate/race.txt",
 		`os-pr: '["ubuntu-latest"]'`, `os-extra: '["macos-latest", "macos-26-intel"]'`,
-		"race: linux", "fuzztime: 1m", "only-if-moved: false", "count: 1",
+		"race: linux", "fuzztime: 1m", "only-if-moved: false",
+		// the suite three times shuffled: go-nightly's test jobs run go test -shuffle=on -count=3
+		"count: 3",
 		`vuln-goos: '["linux", "darwin", "windows"]'`,
 		// secrets-history reads every commit
 		"fetch-depth: 0",
@@ -471,7 +473,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		}
 	}
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-shuffle-1", "ci-shuffle-2", "ci-shuffle-3", "ci-shuffle-4", "ci-shuffle-5", "ci-store-long-run", "ci-licences", "ci-secrets-history"} {
+	for _, task := range []string{"ci-store-long-run", "ci-licences", "ci-secrets-history"} {
 		if !strings.Contains(call, `{"task": "`+task+`"}`) {
 			t.Errorf("long-runs.yml's nightly job does not name the task %s", task)
 		}
@@ -480,7 +482,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"go test -shuffle=on -count=3",
+		"{{.CHILD}} licences {{.PASS}} BASE={{shellQuote (default \"HEAD\" .CI_BASE)}} FULL=1",
 		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
 		"{{.CHILD}} secrets-history {{.PASS}}",
 	} {
@@ -975,50 +977,6 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 	}
 	if listed == 0 {
 		t.Error("gate/race.txt names no package")
-	}
-}
-
-// The suite three times shuffled, in long-runs.yml each night, is five tasks of the Taskfile, each
-// inside go-nightly's 10 minutes for a check; between them they hold every domain of gate/domains.txt
-// once, and each runs its domains' packages through .github/scripts/domains.sh. Race over every
-// package is go-nightly's (race: linux), a job a domain of the same file.
-//
-// What it costs when this fails: a domain's packages are never shuffled and the night is green, or
-// one is shuffled twice and its group outgrows its job.
-func TestTheShuffleTasksHoldEveryDomainOnce(t *testing.T) {
-	t.Parallel()
-	var domains []string
-	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
-		if f := strings.Fields(line); len(f) == 2 && !strings.HasPrefix(line, "#") && !slices.Contains(domains, f[0]) {
-			domains = append(domains, f[0])
-		}
-	}
-	if len(domains) == 0 {
-		t.Fatal("gate/domains.txt names no domain")
-	}
-	tasks := readRepoFile(t, "Taskfile.yml")
-	held := map[string]int{}
-	groups := regexp.MustCompile(`\n  ci-shuffle-[0-9]+:\n[^\n]*\n    cmds: \[\{task: ci-shuffle, vars: \{DOMAINS: ([a-z ]+)\}\}\]`).FindAllStringSubmatch(tasks, -1)
-	if len(groups) != 5 {
-		t.Errorf("Taskfile.yml holds %d ci-shuffle-<n> tasks over ci-shuffle, want the 5 long-runs.yml names", len(groups))
-	}
-	for _, g := range groups {
-		for d := range strings.FieldsSeq(g[1]) {
-			held[d]++
-		}
-	}
-	for _, d := range domains {
-		if held[d] != 1 {
-			t.Errorf("the shuffle's tasks hold the domain %s %d times, want once", d, held[d])
-		}
-	}
-	for d := range held {
-		if !slices.Contains(domains, d) {
-			t.Errorf("a shuffle task names %s, which gate/domains.txt does not", d)
-		}
-	}
-	if !strings.Contains(tasks, `for d in {{.DOMAINS}}; do DOMAIN=$d bash .github/scripts/domains.sh`) {
-		t.Error("Taskfile.yml's ci-shuffle does not take its packages from .github/scripts/domains.sh")
 	}
 }
 

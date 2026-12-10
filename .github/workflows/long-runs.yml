@@ -1,9 +1,9 @@
 # The long runs: what a pull request and a drain leave out, every night on main and by hand at any
 # branch. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): go test on Linux and
 # macOS (Intel macOS report-only, never a gate), every package under the race detector, every fuzz
-# target for a minute and the known vulnerabilities for each system; and skein's own checks as tasks
-# of the Taskfile: the suite three times shuffled (five tasks by domain, each inside go-nightly's
-# 10-minute limit for a check), the store's writer for five minutes, the licences and the secrets in
+# target for a minute and the known vulnerabilities for each system, each test three times in a
+# shuffled order (count 3), which finds a test that passes only after another; and skein's own checks
+# as tasks of the Taskfile: the store's writer for five minutes, the licences and the secrets in
 # every commit. Beside the call, the browser journeys in WebKit and Chromium, their own job so a red
 # one keeps its traces, and a dry run of the release build, built twice and compared, skein-engine
 # on each system's own runner. Nothing waits
@@ -40,7 +40,9 @@ permissions:
 
 jobs:
   # The night's Go part and skein's own checks, through birdtable/ci's go-nightly. Every night is
-  # the whole tree (only-if-moved false), each test run once (count 1); the shuffle is its own tasks.
+  # the whole tree (only-if-moved false), each test three times, shuffled (count 3), in go-nightly's
+  # test jobs: they have test-timeout, and an extra check has 10 minutes, which one package at
+  # -count=3 outlasts.
   nightly:
     if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
     permissions:
@@ -55,7 +57,7 @@ jobs:
       race: linux
       fuzztime: 1m
       only-if-moved: false
-      count: 1
+      count: 3
       vuln-goos: '["linux", "darwin", "windows"]'
       # secrets-history reads every commit.
       fetch-depth: 0
@@ -180,12 +182,9 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestUpWatchSaysWhichConfigHomeItsWatchRunsWith","system":"linux","why":"launchd is macOS's"},
         {"package":"github.com/birdtable/skein/internal/tooling/repo","test":"TestGitHelpersChild","system":"darwin","why":"the child of TestTheGitHelpersLeaveTheHooksRepositoryAlone"},
         {"package":"github.com/birdtable/skein/internal/tooling/repo","test":"TestGitHelpersChild","system":"linux","why":"the child of TestTheGitHelpersLeaveTheHooksRepositoryAlone"}]
-      # skein's own checks, each a task of the Taskfile. The shuffle's five tasks hold every domain of
-      # gate/domains.txt once (ciworkflows_test.go).
+      # skein's own checks, each a task of the Taskfile.
       extra-checks: >-
-        [{"task": "ci-shuffle-1"}, {"task": "ci-shuffle-2"}, {"task": "ci-shuffle-3"}, {"task": "ci-shuffle-4"},
-        {"task": "ci-shuffle-5"}, {"task": "ci-store-long-run"}, {"task": "ci-licences"},
-        {"task": "ci-secrets-history"}]
+        [{"task": "ci-store-long-run"}, {"task": "ci-licences"}, {"task": "ci-secrets-history"}]
 
   # The release's build as a snapshot, with no tag, publishing nothing, as release.yml makes it:
   # Every browser journey in WebKit and Chromium (task e2e).
