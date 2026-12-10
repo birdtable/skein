@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A held job runs the command as argv and returns its own exit status, 128
@@ -58,7 +60,7 @@ func TestAHeldJobKeepsItsStatusAndNoDescriptor(t *testing.T) { //nolint:parallel
 func TestAHeldJobEndsWhenItsWholeGroupHas(t *testing.T) { //nolint:paralleltest // serial: it sends this process a terminate for HoldJob to forward
 	ctx := context.Background()
 	ready := filepath.Join(t.TempDir(), "ready")
-	done := filepath.Join(t.TempDir(), "done")
+	done := filepath.Join(isolate.TempDir(t), "done")
 	stubborn := `sh -c 'trap "" TERM; : > ` + ready + `; sleep 1; : > ` + done + `' & `
 	if code, err := HoldJob(ctx, io.Discard, []string{"sh", "-c", stubborn + "sleep 0.3; exit 4"}); err != nil || code != 4 {
 		t.Errorf("left behind: %d %v", code, err)
