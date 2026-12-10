@@ -47,6 +47,11 @@ func (m EngineNote) Note() HeldNote {
 		Quiet: m.Quiet, Seen: m.Seen, Hold: m.Hold, Handed: m.Handed, Seq: m.Seq, Decides: m.Decides, Opinion: m.Opinion}
 }
 
+// POST EngineInboxHeldPath also takes ?wait=<duration>: the call is held until
+// the agent has no undelivered note or the wait passes, at most
+// EngineWaitMost, and an Engine that does not read it answers at once. The
+// ask is the same, so the door's number does not move.
+//
 // EngineInboxAsk names one agent's inbox: of Agent of the fleet Project,
 // held by the Host of Machine. POST EngineInboxHeldPath takes it as it is;
 // EngineInboxHandPath and EngineInboxDropPath take IDs as well, and At,
