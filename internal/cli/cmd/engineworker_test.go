@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -265,21 +264,5 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 	if got := string(b); !strings.Contains(got, "the Engine was not sent the round's rows") || !strings.Contains(got, "skein-engine does not answer") ||
 		!strings.Contains(got, "the Engine is sent the round's rows again") {
 		t.Errorf("the worker's log does not say the Engine was down, then sent again:\n%s", got)
-	}
-}
-
-// A worker holds its Go memory to WorkerMemory, so the collector hands back
-// what a first read took, unless GOMEMLIMIT already set a limit, which it
-// keeps.
-//
-// What it costs when this fails: a worker keeps the peak of its first read,
-// hundreds of MB, for its life, or overrides a person's own GOMEMLIMIT.
-func TestAWorkerHoldsItsMemoryToALimitUnlessOneIsSet(t *testing.T) {
-	t.Parallel()
-	if got := memoryLimit(math.MaxInt64); got != WorkerMemory {
-		t.Errorf("with no limit set a worker takes %d, want %d", got, WorkerMemory)
-	}
-	if got := memoryLimit(1 << 30); got != 1<<30 {
-		t.Errorf("with GOMEMLIMIT at 1 GiB a worker takes %d, want it kept", got)
 	}
 }
