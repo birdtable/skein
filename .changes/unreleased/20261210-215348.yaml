@@ -1,0 +1,3 @@
+body: |-
+  - `skein usage` reads only what the answer needs as a fleet's history grows: its tokens by kind read the week's tool calls alone, not every tool call the fleet's database holds, and its tokens by open item read only the sessions that worked an open item. Its memory follows the week and the open items, not the length of the history.
+time: 2026-12-10T21:53:48.000000+01:00
