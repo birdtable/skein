@@ -1,0 +1,3 @@
+body: |-
+  - `skein engine` says what each database the Engine holds open takes: its memory, by DuckDB's own tag, any temporary files it spilled to, and its file and write-ahead log on disk. `--json` gives them as `databases`. A value the Engine could not read says unread, never 0.
+time: 2026-12-10T16:20:00.000000+01:00

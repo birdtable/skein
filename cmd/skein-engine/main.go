@@ -172,6 +172,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      databases{dirs: d},
+		Processes:      processes,
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
 		Web:            bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
