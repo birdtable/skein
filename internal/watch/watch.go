@@ -193,8 +193,9 @@ func (f Finding) told() []string {
 // Line is the finding as a person reads it.
 func (f Finding) Line(now time.Time) string {
 	s := f.Agent + " " + f.Kind
-	if !f.Since.IsZero() && !isCI(f.Kind) && f.Kind != Question {
-		s += " for " + Minutes(now.Sub(f.Since))
+	// Under a minute is no duration to give: a finding that new says its kind alone.
+	if d := now.Sub(f.Since); !f.Since.IsZero() && !isCI(f.Kind) && f.Kind != Question && d.Round(time.Minute) >= time.Minute {
+		s += " for " + Minutes(d)
 	}
 	if f.Detail != "" {
 		s += ": " + f.Detail

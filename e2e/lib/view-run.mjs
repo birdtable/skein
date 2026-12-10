@@ -13,6 +13,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cleanEnv } from './clean-env.mjs'
 import { fakeClaude } from './fake-claude.mjs'
 import { onFreePort, serve } from './free-port.mjs'
 
@@ -29,7 +30,7 @@ const answers = (url) => async () => (await fetch(url)).ok
 const state = mkdtempSync(join(tmpdir(), 'skein-view-run-'))
 process.on('exit', () => rmSync(state, { recursive: true, force: true }))
 const env = {
-    ...process.env,
+    ...cleanEnv(),
     SKEIN_CLAUDE: fakeClaude(),
     CLAUDE_CONFIG_DIR: join(ROOT, 'internal/view/read/testdata/claude'),
     XDG_STATE_HOME: state,
