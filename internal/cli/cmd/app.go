@@ -5,6 +5,7 @@ package cmd
 // line lands on the full screen.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -135,6 +136,11 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		}
 		return
 	}
+	w.At = h.At
+	for _, n := range h.NeedsYou {
+		w.Needs = append(w.Needs, needOf(n.Project, cmp.Or(n.Agent, n.Title), cmp.Or(n.What, n.Headline), n.Since))
+	}
+	tui.SortNeeds(w.Needs)
 	for _, p := range h.Projects {
 		for i := range w.Fleets {
 			if w.Fleets[i].Name == p.Name {
@@ -147,6 +153,11 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 
 // projects is every fleet skein knows, as the registry opens them.
 func (s *appSource) projects() ([]registry.Project, error) { return registry.Projects(s.d) }
+
+// needOf is one need as the app lists it: a need of no fleet is the machine's.
+func needOf(fleet, agent, reason string, since *time.Time) tui.Need {
+	return tui.Need{Fleet: cmp.Or(fleet, "this Mac"), Agent: agent, Reason: reason, Since: since}
+}
 
 func (s *appSource) close() {
 	if s.rd != nil {

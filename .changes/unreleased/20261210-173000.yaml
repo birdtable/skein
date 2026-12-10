@@ -1,0 +1,3 @@
+body: |-
+  - The terminal app's Fleets screen starts with what needs you across every fleet, oldest first: the fleet and agent, why, and how long it has waited. ↵ on one opens its fleet. With nothing waiting it says "Nothing needs you." The first time it shows, it says what a fleet is. While the Engine is down, it says how many agents are still open, and each fleet with agents open says their tool calls are refused.
+time: 2026-12-10T17:30:00.000000+01:00

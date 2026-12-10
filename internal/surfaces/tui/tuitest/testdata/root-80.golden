@@ -1,10 +1,10 @@
  :● skein
  [Fleets]
 ╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
+│   A fleet is the team of Claude Code agents one skein.toml names.            │
+│                                                                              │
 │ Fleets                                                                       │
 │   skein knows no fleet yet. skein init makes one.                            │
-│                                                                              │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

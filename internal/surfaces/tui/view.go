@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/go-console/ui"
@@ -51,7 +52,16 @@ func (m *Model) View() string {
 // fleetRows is the Fleets screen: a row each fleet skein knows, the selected
 // one marked, or why there are none.
 func (m *Model) fleetRows() []widgets.PanelRow {
-	rows := []widgets.PanelRow{{Text: "Fleets", Head: true}}
+	var rows []widgets.PanelRow
+	if !m.told {
+		rows = append(rows, widgets.PanelRow{Text: "A fleet is the team of Claude Code agents one skein.toml names.", Dim: true}, widgets.PanelRow{})
+	}
+	if n := m.world.open(); m.world.Engine == EngineDown && n > 0 {
+		rows = append(rows, widgets.PanelRow{Text: "The Engine is down. " + agentsOpen(n) + " still open, but every tool"},
+			widgets.PanelRow{Text: "call they make is refused until it's back."}, widgets.PanelRow{})
+	}
+	rows = append(rows, m.needRows()...)
+	rows = append(rows, widgets.PanelRow{Text: "Fleets", Head: true})
 	switch {
 	case m.world.Unread != "":
 		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
@@ -65,9 +75,38 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		width = max(width, ansi.StringWidth(f.Name))
 	}
 	for i, f := range m.world.Fleets {
-		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: i == m.sel})
+		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: len(m.world.Needs)+i == m.sel})
 	}
 	return rows
+}
+
+// needRows is what needs you across every fleet, oldest first, each row a
+// pick, or the one line that says nothing does. Until the counts are read
+// it is nothing, never a "nothing needs you" that was not read.
+func (m *Model) needRows() []widgets.PanelRow {
+	if !m.world.Counted {
+		return nil
+	}
+	rows := []widgets.PanelRow{{Text: "Needs you, every fleet", Head: true}}
+	if len(m.world.Needs) == 0 {
+		return append(rows, widgets.PanelRow{Text: "Nothing needs you.", Dim: true}, widgets.PanelRow{})
+	}
+	width, why := 0, 0
+	for _, n := range m.world.Needs {
+		width, why = max(width, ansi.StringWidth(n.Fleet+"/"+n.Agent)), max(why, ansi.StringWidth(n.Reason))
+	}
+	for i, n := range m.world.Needs {
+		rows = append(rows, widgets.PanelRow{Text: m.world.needLine(n, width, why), Sel: i == m.sel})
+	}
+	return append(rows, widgets.PanelRow{})
+}
+
+// agentsOpen is n agents, "are" or "is" with it.
+func agentsOpen(n int) string {
+	if n == 1 {
+		return "1 agent is"
+	}
+	return strconv.Itoa(n) + " agents are"
 }
 
 // fleetOverview is a fleet's own screen: what of it runs, and its folder.

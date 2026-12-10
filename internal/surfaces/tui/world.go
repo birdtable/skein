@@ -2,8 +2,12 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -35,6 +39,72 @@ type World struct {
 	// an empty list that reads as none.
 	Unread  string
 	Counted bool
+	// Needs is what needs a person across every fleet, oldest first, and At
+	// when it was read, which each need's age is counted to.
+	Needs []Need
+	At    time.Time
+}
+
+// A Need is one thing waiting on a person: the fleet and agent it is in,
+// why, and since when, nil where nothing said.
+type Need struct {
+	Fleet, Agent string
+	Reason       string
+	Since        *time.Time
+}
+
+// SortNeeds puts needs oldest first, those with no time last, in the order
+// they came.
+func SortNeeds(needs []Need) {
+	slices.SortStableFunc(needs, func(a, b Need) int {
+		switch {
+		case a.Since == nil && b.Since == nil:
+			return 0
+		case a.Since == nil:
+			return 1
+		case b.Since == nil:
+			return -1
+		}
+		return a.Since.Compare(*b.Since)
+	})
+}
+
+// needLine is n as its row: who, in a column of width cells, why, in one of
+// why cells, and how long it has waited.
+func (w World) needLine(n Need, width, why int) string {
+	who := n.Fleet + "/" + n.Agent
+	if n.Agent == "" {
+		who = n.Fleet
+	}
+	line := who + strings.Repeat(" ", max(width-len(who), 0)) + "   " + n.Reason
+	if n.Since != nil && !w.At.IsZero() {
+		line += strings.Repeat(" ", max(why-ansi.StringWidth(n.Reason), 0)) + "   " + age(w.At.Sub(*n.Since))
+	}
+	return line
+}
+
+// age is d as a person says how long something waited.
+func age(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return strconv.Itoa(int(d/time.Minute)) + " min"
+	case d < 48*time.Hour:
+		return strconv.Itoa(int(d/time.Hour)) + " h"
+	}
+	return strconv.Itoa(int(d/(24*time.Hour))) + " d"
+}
+
+// open is how many agents run across every fleet whose counts were read.
+func (w World) open() int {
+	n := 0
+	for _, f := range w.Fleets {
+		if f.Read {
+			n += f.Running
+		}
+	}
+	return n
 }
 
 // A Fleet is one fleet skein knows: its name, whether it is this folder's,
@@ -160,6 +230,8 @@ func (w World) running(f Fleet) string {
 		return "unread"
 	case f.Running == 0 && f.NeedsYou == 0:
 		return "nothing running"
+	case w.Engine == EngineDown && f.Running > 0:
+		return strconv.Itoa(f.Running) + " open, tool calls refused"
 	}
 	s := strconv.Itoa(f.Running) + " running"
 	switch {
