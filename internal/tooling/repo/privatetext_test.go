@@ -109,10 +109,20 @@ func TestNoTrackerIDInAnyTextFile(t *testing.T) {
 			held[l] = true
 		}
 	}
-	tree := repoTree(t)
+	hits := trackerIDHits(repoTree(t), held, changedScope(t))
+	if len(hits) > 0 {
+		t.Errorf("%d files and the held list disagree (the file and lines, not the text):\n  %s", len(hits), strings.Join(hits, "\n  "))
+	}
+}
+
+// trackerIDHits are the files and the held list disagreeing, sorted. With a
+// scope (a branch push's changed paths) it reads only the files in it, and a
+// held file outside it is neither read nor called clean: the drain's whole-tree
+// run holds those.
+func trackerIDHits(tree map[string]treeFile, held, scope map[string]bool) []string {
 	found := map[string][]int{}
 	for p, f := range tree {
-		if !anyText(p, f.Data) {
+		if !inScope(scope, p) || !anyText(p, f.Data) {
 			continue
 		}
 		for i, line := range strings.Split(string(f.Data), "\n") {
@@ -128,12 +138,37 @@ func TestNoTrackerIDInAnyTextFile(t *testing.T) {
 		}
 	}
 	for p := range held {
-		if _, ok := found[p]; !ok {
+		if _, ok := found[p]; !ok && inScope(scope, p) {
 			hits = append(hits, p+": on "+privateIDHeld+" and clean, so take it off")
 		}
 	}
 	slices.Sort(hits)
-	if len(hits) > 0 {
-		t.Errorf("%d files and the held list disagree (the file and lines, not the text):\n  %s", len(hits), strings.Join(hits, "\n  "))
+	return hits
+}
+
+func TestTheScopedIDScanIsNotBlindAndReadsOnlyWhatChanged(t *testing.T) {
+	t.Parallel()
+	id := "#" + "1234" // built, so this file holds no id itself
+	tree := map[string]treeFile{
+		"docs/new.md":  {Data: []byte("see " + id + " for why\n")},
+		"docs/old.md":  {Data: []byte("an old line, " + id + "\n")},
+		"docs/held.md": {Data: []byte("no ids here\n")},
+		"docs/ok.md":   {Data: []byte("nothing\n")},
+	}
+	held := map[string]bool{"docs/held.md": true}
+	if got := trackerIDHits(tree, held, scopeOf("docs/new.md\n")); len(got) != 1 || !strings.HasPrefix(got[0], "docs/new.md") {
+		t.Errorf("a changed file with an id: got %v, want only docs/new.md", got)
+	}
+	if got := trackerIDHits(tree, held, scopeOf("docs/ok.md\n")); len(got) != 0 {
+		t.Errorf("an unchanged file with an id and an unchanged clean held file were read: %v", got)
+	}
+	if got := trackerIDHits(tree, held, scopeOf("docs/held.md\n")); len(got) != 1 || !strings.Contains(got[0], "clean") {
+		t.Errorf("a changed held file that is clean: got %v", got)
+	}
+	if got := trackerIDHits(tree, held, nil); len(got) != 3 {
+		t.Errorf("no scope reads the whole tree: got %v, want the two ids and the clean held file", got)
+	}
+	if got := trackerIDHits(tree, held, scopeOf("")); len(got) != 0 {
+		t.Errorf("an empty change reads nothing: got %v", got)
 	}
 }

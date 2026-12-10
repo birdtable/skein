@@ -478,7 +478,7 @@ tasks:
     vars: *select
     cmds: [{task: member, vars: {ID: tempdirs, CMD: '{{.GATE}} tempdirs gate/tempdirs.txt {{splitLines .CHANGED | join " "}}'}}]
   repo-checks:
-    desc: The repo's own checks run on a branch push only where the push changes a path gate/repotests.txt names, and on every full push (R9)
+    desc: The repo's own checks run on a branch push only where the push changes a path gate/repotests.txt names, there reading the changed files for the rules that can, and on every full push, whole (R9)
     vars: *select
     cmds:
       - task: member
@@ -487,6 +487,7 @@ tasks:
           CMD: >-
             r=$({{.GATE}} repotests gate/repotests.txt {{if .FULL}}go.mod {{end}}{{splitLines .KEPT | join " "}}) || exit 1;
             [ -n "$r" ] || { echo "repo-checks: no changed file"; exit 0; };
+            {{if not .FULL}}c="$(cd "$(git rev-parse --git-path .)" && pwd)/skein-repo.changed" && printf '%s\n' {{splitLines .KEPT | join " "}} > "$c" && export SKEIN_REPO_CHANGED="$c";{{end}}
             printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
             {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
   os-files:

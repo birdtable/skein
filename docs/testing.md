@@ -100,6 +100,16 @@ docs or change files alone runs none, and a push to main, of a `v*` tag, `SKEIN_
 `task verify` run them all. The whole-tree rules (the layers, R7's words over every file, the
 register's rows) are then the drain's hosted run's, where a red is one re-cut.
 
+A push that does change one of those paths still reads only what it changed, for the rules that can
+be read that way: `repo-checks` writes the push's changed files to a list and names it in
+`SKEIN_REPO_CHANGED`, and a rule that takes `changedScope(t)` reads those files and no others. Today
+that is the tracker-id scan (`TestNoTrackerIDInAnyTextFile`): an unchanged file with an id, or a held
+file that is clean, is the drain's to find. The other whole-tree rules (the layers, the surface's
+calls and lines, R7's words) read the tree on every push that runs them. A full push, `task verify`
+and the drain's hosted run leave the variable unset, so every rule reads the whole tree there. A new
+whole-tree rule that can take the changed files takes `changedScope`, with one test that a changed
+file with the offence still fails and one that an unchanged one is not read.
+
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.
