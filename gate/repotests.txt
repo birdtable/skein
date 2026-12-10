@@ -1,0 +1,23 @@
+# The repo's own checks a branch push runs (gate repotests, the repo-checks member, B-721).
+# Tab-separated. A path is * for every path, a folder ending in /, a file's extension as *.go, or
+# one file; several are separated by spaces.
+#
+# runs <package> <paths>: the package's tests run when the push changes one of the paths.
+# slow <package> <tests> <paths>: tests of that package taking a second or more, as a -run
+# pattern, and every path they read; they are skipped while none of those paths changed. A test
+# no slow row names always runs, so a new test needs no row (R9: any doubt runs the check). A
+# slow row lists every path its tests read, or says in its comment which it leaves to the drain.
+#
+# tooling/repo reads the whole tree: every push runs it.
+runs	./internal/tooling/repo	*
+# The gate's tests read the Taskfile, the gate's tables, the hooks and the tool pins.
+runs	./internal/tooling/gate	Taskfile.yml gate/ hooks/ tools/ internal/tooling/gate/
+# The register checker reads the register rows.
+runs	./internal/tooling/register	docs/register/ internal/tooling/register/
+#
+# The licences: the release's licence member, run through go-task over the module graph (16 s).
+slow	./internal/tooling/repo	TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds|TestALicenceOffTheListStopsTheRelease	go.mod go.sum tools/ Taskfile.yml gate/ .goreleaser.yaml .github/ internal/tooling/gate/ internal/tooling/repo/
+# The gate's tests that drive go-task, git or npm over a made-up tree (a second to 24 s each):
+# they run when the gate's own code changes; on a change of the Taskfile or the gate's tables
+# alone the drain's proof runs them, and the push runs the gate's other tests, which read those.
+slow	./internal/tooling/gate	TestAChangedTestdataOrEmbedSelectsItsPackage|TestAFullPushOfAProvenTreeSkipsEveryMember|TestAFullPushRefusesARegisterRowStillHoldingItsPlaceholder|TestAPageChangeReachesTheTestOfTheREADMEsScreens|TestAPushIsFullOnMainOrAVTagAndABranchPushElsewhere|TestAPushedCommitNamingAPrivateWordIsRefused|TestAReleaseDrainRunsTheParityOnceForItsTree|TestAReleaseRunsTheFullParityFirstAndAlone|TestASelectionOfManyPackagesIsOneCommand|TestATestMemberThatRanNoTestIsRed|TestATierRunsPastARedAndListsTheCheapestFirst|TestFmtReadsTheTrackedGoFilesAloneAndNeverAFolderNpmWrites|TestOnlyTheMachineListRunsWithCountOne|TestSelectListsWhatAChangeReaches|TestTestSelectionSkipsAPlantedFailureItCannotReach|TestTheCacheableAndMachineListsCoverEveryPackage|TestTheFanOutFromAnEmptyNodeModulesNeverFailsWithENOTEMPTYTenTimes|TestTheFanOutInstallsTheDependenciesOnce|TestTheGatesRunNoWiderThanTheirWidth|TestTheTestTimeoutsAreTheMachinesToSet|TestTheTestsMembersLeaveTheRepoAndAcceptanceSuitesToTheirOwn|TestTheWebInstallRunsOnceForEveryWebMember	internal/tooling/gate/

@@ -23,6 +23,12 @@ const (
 	// DefaultNoteKeepDays is how many days a long note's file is kept after
 	// its delivery where [inbox] note_keep_days is unset.
 	DefaultNoteKeepDays = 7
+	// DefaultEdgeOKDays is how many days a database keeps the rows of
+	// skein's successful outside calls, and DefaultEdgeFailedDays its failed
+	// ones', before a day of them is rolled up into its sums and deleted;
+	// the sums are kept for good.
+	DefaultEdgeOKDays     = 2
+	DefaultEdgeFailedDays = 30
 )
 
 // CheckDays is what is wrong with a count of days a setting names: nil for 1

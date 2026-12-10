@@ -37,6 +37,25 @@ type EngineBinding struct {
 	Binding  Binding `json:"binding"`
 }
 
+// BindingLister is the rows that answer every binding of a fleet at once,
+// where Binding answers one: BindingRows' implementations, and a program's
+// way to a fleet's read in one call. A list that cannot be read is an error,
+// every agent's binding unread, never an empty list.
+type BindingLister interface { //nolint:iface // port: the store implements it and the door and app/bound call it, outside this package
+	Bindings(ctx context.Context, project string) ([]Binding, error)
+}
+
+// EngineBindingListPath answers an EngineLaunchAsk of project (its Name
+// empty) with an EngineBindings: every binding of the fleet, none where it
+// has no database.
+const EngineBindingListPath = "/binding/list"
+
+// EngineBindings is a fleet's bindings on the socket.
+type EngineBindings struct {
+	Contract int       `json:"contract"`
+	Bindings []Binding `json:"bindings"`
+}
+
 // EngineBindingMove asks that agent From's binding of the fleet Project be
 // To's.
 type EngineBindingMove struct {

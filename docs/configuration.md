@@ -226,12 +226,16 @@ machine.toml:
 ```
 # skein.toml
 [record]
-keep_days = 400
+keep_days        = 400
+edge_ok_days     = 2    # skein's successful outside calls, row by row
+edge_failed_days = 30   # its failed ones
 
 # machine.toml
 [store]
-keep_days   = 400    # each fleet whose skein.toml sets none
-sweep_every = "24h"  # a duration of 1h or more
+keep_days        = 400    # each fleet whose skein.toml sets none
+sweep_every      = "24h"  # a duration of 1h or more
+edge_ok_days     = 2      # the machine's database, and each fleet whose skein.toml sets none
+edge_failed_days = 30
 
 [inbox]
 note_keep_days = 7   # a long note's file, after its delivery
@@ -243,10 +247,19 @@ none, keeps a row a kept decision or message points at, and writes one ledger li
 table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
 and its file's version that set the rule. Then it checkpoints, which frees the deleted rows' blocks
 inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
-the last note naming it was taken. `check` refuses a `keep_days` or `note_keep_days` under 1 and a
-`sweep_every` under an hour, naming the key.
+the last note naming it was taken.
 
-A sweep that deleted rows is followed by a compaction, which gives that space back to the disk. A
+skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
+when they succeeded and `edge_failed_days` when they failed, in the machine's database and in each
+fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outcome and reason,
+with the count of calls, the failures and the median and 99th percentile of a call's time, kept for
+good, so an old day reads as its calls, never as none. A parser's checkpoint is kept only for a
+file read in the last `edge_ok_days`; a file that grows after its checkpoint went is read again
+from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`. `check`
+refuses any of these under 1 and a `sweep_every` under an hour, naming the key.
+
+A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
+the machine's database and in each fleet's. A
 fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
 the disk holds the copy twice over. The copy is made while the database goes on taking writes. Then,
 for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the

@@ -61,3 +61,19 @@ func (c Client) readOne(ctx context.Context, path string, ask spec.EngineLaunchA
 	}
 	return contract(*contracted)
 }
+
+var _ spec.InstanceLister = Client{}
+
+// Instances is spec.InstanceLister's: every instance of project, in one
+// call.
+func (c Client) Instances(ctx context.Context, project string) ([]spec.Instance, error) {
+	var got spec.EngineInstances
+	if err := c.readOne(ctx, spec.EngineInstanceListPath, spec.EngineLaunchAsk{Contract: spec.DoorVersion, Project: project}, &got, &got.Contract); err != nil {
+		return nil, err
+	}
+	out := make([]spec.Instance, 0, len(got.Instances))
+	for _, m := range got.Instances {
+		out = append(out, m.Instance())
+	}
+	return out, nil
+}

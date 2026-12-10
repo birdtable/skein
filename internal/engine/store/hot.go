@@ -7,13 +7,15 @@ import (
 	"database/sql/driver"
 	"errors"
 	"io"
+	"reflect"
 	"sync"
 	"sync/atomic"
 )
 
-// The hot statements are the few the writer runs again and again, with
-// the same text and new values each time: a work piece's two statements, a
-// session's row, an event's row. DuckDB parses, binds and plans a statement
+// The hot statements are the few run again and again, with the same text
+// and new values each time: the writer's a work piece's two statements, a
+// session's row, an event's row; and the reads made for each agent every
+// time the fleet is read, its binding, its held notes and its last launch. DuckDB parses, binds and plans a statement
 // each time it is run by its text, and for these that was most of what
 // they cost. A connection prepares each hot statement once, the first time
 // it runs, and runs it again from there; every other statement is planned
@@ -102,7 +104,7 @@ func (c *preparing) Connect(ctx context.Context) (driver.Conn, error) {
 	if !ok {
 		return &plainConn{Conn: conn, by: c, gen: gen}, nil
 	}
-	return &hotConn{innerConn: in, by: c, gen: gen, stmts: map[string]driver.Stmt{}}, nil
+	return &hotConn{innerConn: in, by: c, gen: gen, stmts: map[string]driver.Stmt{}, open: map[string]bool{}}, nil
 }
 
 // closed counts a connection of gen closed.
@@ -164,6 +166,27 @@ type hotConn struct {
 	by    *preparing
 	gen   uint64
 	stmts map[string]driver.Stmt
+	// open is the hot reads whose prepared statement has rows not yet
+	// closed: the driver refuses to run a statement again, or close it,
+	// before then, so a second read of the same text meanwhile is planned
+	// as any other statement is.
+	open map[string]bool
+}
+
+// stmt is the connection's prepared statement of the hot statement q,
+// prepared the first time q runs.
+func (c *hotConn) stmt(ctx context.Context, q string) (driver.Stmt, error) {
+	if st, ok := c.stmts[q]; ok {
+		c.by.reused.Add(1)
+		return st, nil
+	}
+	st, err := c.PrepareContext(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	c.stmts[q] = st
+	c.by.prepared.Add(1)
+	return st, nil
 }
 
 var (
@@ -184,12 +207,6 @@ func (c *hotConn) ResetSession(context.Context) error {
 // goes back to no pool.
 func (c *hotConn) IsValid() bool { return c.by.current(c.gen) }
 
-// QueryContext runs q, recorded where a compaction records the writer's.
-func (c *hotConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
-	recordStmt(ctx, q, args, true)
-	return c.innerConn.QueryContext(ctx, q, args)
-}
-
 // ExecContext runs q, from its prepared statement where q is hot, recorded
 // where a compaction records the writer's.
 func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
@@ -198,22 +215,68 @@ func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.Named
 	if !hotTexts[q] {
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
-	st, ok := c.stmts[q]
-	if ok {
-		c.by.reused.Add(1)
-	} else {
-		var err error
-		if st, err = c.PrepareContext(ctx, q); err != nil {
-			return nil, err
-		}
-		c.stmts[q] = st
-		c.by.prepared.Add(1)
+	st, err := c.stmt(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 	run, ok := st.(driver.StmtExecContext)
 	if !ok {
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
 	return run.ExecContext(ctx, args)
+}
+
+// QueryContext runs the read q, from its prepared statement where q is hot
+// and that statement's last rows are closed, recorded where a compaction
+// records the writer's.
+func (c *hotConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	recordStmt(ctx, q, args, true)
+	if !hotTexts[q] || c.open[q] {
+		return c.innerConn.QueryContext(ctx, q, args)
+	}
+	st, err := c.stmt(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	run, ok := st.(driver.StmtQueryContext)
+	if !ok {
+		return c.innerConn.QueryContext(ctx, q, args)
+	}
+	rows, err := run.QueryContext(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	c.open[q] = true
+	return &hotRows{Rows: rows, closed: func() { delete(c.open, q) }}, nil
+}
+
+// hotRows is a hot read's rows, which free its statement as they close.
+type hotRows struct {
+	driver.Rows
+	closed func()
+}
+
+// Close closes the rows, and the statement may run again.
+func (r *hotRows) Close() error {
+	err := r.Rows.Close()
+	r.closed()
+	return err
+}
+
+// ColumnTypeScanType is the driver's, where it says one.
+func (r *hotRows) ColumnTypeScanType(i int) reflect.Type {
+	if t, ok := r.Rows.(driver.RowsColumnTypeScanType); ok {
+		return t.ColumnTypeScanType(i)
+	}
+	return reflect.TypeFor[any]()
+}
+
+// ColumnTypeDatabaseTypeName is the driver's, where it says one.
+func (r *hotRows) ColumnTypeDatabaseTypeName(i int) string {
+	if t, ok := r.Rows.(driver.RowsColumnTypeDatabaseTypeName); ok {
+		return t.ColumnTypeDatabaseTypeName(i)
+	}
+	return ""
 }
 
 // Close closes the connection's prepared statements, then the connection,

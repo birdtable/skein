@@ -9,4 +9,11 @@
 // recorder is a hook that only records, so it fails open: a spool that
 // cannot be written is logged and the call's own result is returned
 // unchanged.
+//
+// With Every set (the binary sets a minute), a call that returns ok within
+// Slow is counted in memory and appended as one sum event a kind and
+// target, its data's count the calls and its duration their total, at each
+// interval and at Flush as the program ends; an error, a refusal and a slow
+// call stay one event each. A reader of the kinds adds the count, as
+// MachineEventSums does.
 package edges
