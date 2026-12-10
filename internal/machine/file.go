@@ -444,6 +444,12 @@ type Job struct {
 	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
+	// Cores is how many cores one run of this job may use: skein job hands
+	// it to the run as GOMAXPROCS and go's -p, so a slot is a count of cores
+	// and not a count of runs that each take the whole machine. Unset (0)
+	// leaves the run its own choice. CoreErrors holds slots x cores under
+	// the machine's cores less JobCoreReserve.
+	Cores int `toml:"cores"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
@@ -895,6 +901,9 @@ func (c Config) checkJobs() []error {
 		if len(j.Except) > 0 && len(j.Commands) == 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: except leaves out of commands, and the job has none", name))
 		}
+		if j.Cores < 0 {
+			errs = append(errs, fmt.Errorf("jobs.%s: cores is %d, and a run uses 1 core or more (unset leaves it free)", name, j.Cores))
+		}
 		if v := j.StallAfter; v != "" {
 			if d, err := time.ParseDuration(v); err != nil || d <= 0 {
 				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
@@ -909,6 +918,40 @@ func (c Config) checkJobs() []error {
 		}
 	}
 	return errs
+}
+
+// JobCoreReserve is how many of the machine's cores the jobs' runs leave
+// to everything else: the Engine, the hooks and the people at the machine.
+const JobCoreReserve = 2
+
+// JobCores is the cores the jobs' slots may all use at once: each queue's
+// slots times the most cores a job in it names (a pool's jobs share its
+// slots, so the largest run is the one it must hold room for).
+func (c Config) JobCores() int {
+	per := map[string]int{}
+	slots := map[string]int{}
+	for name, j := range c.Jobs {
+		q := j.Queue(name)
+		slots[q] = j.Slots
+		per[q] = max(per[q], j.Cores)
+	}
+	n := 0
+	for q, cores := range per {
+		n += slots[q] * cores
+	}
+	return n
+}
+
+// CoreErrors is what is wrong with the jobs' cores on a machine of cpus
+// cores: slots x cores past the cores less JobCoreReserve, where every
+// slot would run at once (the load that made the Engine's hooks miss
+// their answer). Jobs with no cores count nothing.
+func (c Config) CoreErrors(cpus int) []error {
+	limit := cpus - JobCoreReserve
+	if n := c.JobCores(); n > limit {
+		return []error{fmt.Errorf("[jobs] cores: slots x cores come to %d, past this machine's %d cores less a reserve of %d (%d): lower a job's cores or its slots", n, cpus, JobCoreReserve, limit)}
+	}
+	return nil
 }
 
 // bashRule is what is wrong with r as a [jobs] commands or except entry:

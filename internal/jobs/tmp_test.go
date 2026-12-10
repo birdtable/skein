@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A heavy run gets a TMPDIR of its own under the agent's scratch, and
@@ -69,5 +70,37 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(outer); len(left) != 0 {
 		t.Errorf("the user temp folder holds %v", left)
+	}
+}
+
+// A job's cores key reaches the run as GOMAXPROCS and go's -p, after any
+// GOFLAGS the run was given, and both are set back once it ends; a job with
+// no cores key leaves the environment as it was.
+//
+// What it costs when this fails: every slot's run takes all the machine's
+// cores, four go test runs together make a load of 60 on 15 cores, and the
+// Engine's hooks miss their answer (a load of 60 on 15 cores).
+func TestAJobsCoresReachItsRunAndAreSetBack(t *testing.T) {
+	t.Setenv("GOFLAGS", "-mod=mod")
+	t.Setenv("TMPDIR", isolate.TempDir(t))
+	var procs, flags string
+	look := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
+		procs, flags = os.Getenv("GOMAXPROCS"), os.Getenv("GOFLAGS")
+		return 0, nil
+	}
+	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}, Cores: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if procs != "4" || flags != "-mod=mod -p=4" {
+		t.Errorf("the run saw GOMAXPROCS=%q GOFLAGS=%q", procs, flags)
+	}
+	if _, set := os.LookupEnv("GOMAXPROCS"); set || os.Getenv("GOFLAGS") != "-mod=mod" {
+		t.Errorf("after the run GOMAXPROCS is set: %v, GOFLAGS %q", set, os.Getenv("GOFLAGS"))
+	}
+	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}}); err != nil {
+		t.Fatal(err)
+	}
+	if procs != "" || flags != "-mod=mod" {
+		t.Errorf("a job with no cores changed the run's environment: %q %q", procs, flags)
 	}
 }
