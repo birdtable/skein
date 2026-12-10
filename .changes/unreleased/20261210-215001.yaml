@@ -1,3 +1,0 @@
-body: |-
-  - An Engine worker on a quiet fleet no longer asks the Engine for every agent's held notes, binding, config and transcript facts on every round: it asks again once the answer is three seconds old, or at once after a write of its own, and reads each agent's held notes once a round, not twice. Commands and hooks still ask every time.
-time: 2026-12-10T21:50:01.000000+01:00

@@ -1,3 +1,0 @@
-body: |-
-  - An Engine worker no longer keeps hundreds of MB after it first reads a fleet's transcripts. The facts it reads are sent on in smaller pieces as they pile up, not all at the next half-second, and its Go memory is held to 256 MB, so it hands back what the first read took. `GOMEMLIMIT` still wins where it is set.
-time: 2026-12-10T18:55:00.000000+01:00

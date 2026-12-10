@@ -1,3 +1,0 @@
-body: |-
-  - `skein send` now waits for an agent to take its note with one call the Engine holds open and renews at its limit, not a question every 100 ms: on a quiet machine that was 158 calls a minute for each waiting send. What send prints and its exit codes are as before, and against an Engine that does not hold the call it asks every 100 ms as it did.
-time: 2026-12-10T21:05:01.000000+01:00

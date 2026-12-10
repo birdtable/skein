@@ -9,6 +9,30 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.4.2 (10 December 2026)
+
+Proven with Claude Code 2.1.340.
+
+v0.4.2 also carries v0.4.1, which had no release of its own: read v0.4.1's notes below with these. v0.4.2 keeps the Engine and its workers small on a busy machine, gives a large database's space back at compaction, and has `skein send` say whether a note was delivered.
+
+- An Engine worker no longer keeps hundreds of MB after it first reads a fleet's transcripts. The facts it reads are sent on in smaller pieces as they pile up, not all at the next half-second, and its Go memory is held to 256 MB, so it hands back what the first read took. `GOMEMLIMIT` still wins where it is set.
+- `skein report --check` names each agent still stuck at the end of the night, where it said only how many.
+- `skein send` to another project's agent names `skein send --project` as the way and no longer tells you to ask your own lead where that form works; the context note no longer says "for 0m"; and `skein stop` says "held X down: a running watch leaves it down until skein up --apply", which reads as a fact where it read as a warning.
+- `skein doctor --edges` now reads the outside calls of the whole `skein.edge.*` family from the Engine (a kind asked as `family.*` answers the kinds under it, as `family.` does), `skein job` keeps a run the Engine did not answer for in a file and sends it again at the next take or release, so a busy Engine no longer drops runs from the job history, and `skein engine` reads the hook's p99 from the door's own table instead of saying the Engine holds no hook timings, and shows each fleet's last use and who used it (the door's number is 26).
+- A terminal's reply to a query skein sent, such as the answer to a terminal-mode probe, is no longer typed into the answer of a question skein asks as plain lines (`--accessible`, `ACCESSIBLE`). In v0.4.1 such a reply could be read as part of a name or a yes. This takes go-console v0.24.2.
+- `skein send` now waits for an agent to take its note with one call the Engine holds open and renews at its limit, not a question every 100 ms: on a quiet machine that was 158 calls a minute for each waiting send. What send prints and its exit codes are as before, and against an Engine that does not hold the call it asks every 100 ms as it did.
+- The Engine's worker no longer reads a fleet's last 24 hours of events again on every round. It keeps the rows it read and asks only for newer ones, together with the Engine's count of the rows it already holds. When a row landed late or was deleted, the count differs and the worker reads the whole window again, so the round still sees what a full read would.
+- A message from a person or another agent reaches a session that is working as plain context at its stop, not as a "Stop hook blocking error"; a stand-down and skein's own notes still block, and an idle session is woken as before.
+- A few packages' tests start at once beside a held slot: `quick_packages` on a job in machine.toml (`skein job tests -- go test ./a ./b` of that many named packages or fewer takes no slot; whole-tree runs, `-race`, `-fuzz` and `-bench` still queue). A branch push's lint takes no `lint` slot either, and the repo-checks member has its own timeout, 180 s, `SKEIN_REPO_TIMEOUT` to set it.
+- `skein report` reads each session's messages from the transcript its record holds, so `--check` no longer says hundreds of sessions name no transcript.
+- An Engine worker on a quiet fleet no longer asks the Engine for every agent's held notes, binding, config and transcript facts on every round: it asks again once the answer is three seconds old, or at once after a write of its own, and reads each agent's held notes once a round, not twice. Commands and hooks still ask every time.
+- `skein usage` reads only what the answer needs as a fleet's history grows: its tokens by kind read the week's tool calls alone, not every tool call the fleet's database holds, and its tokens by open item read only the sessions that worked an open item. Its memory follows the week and the open items, not the length of the history.
+- `skein log now` no longer writes the time twice when the text already starts with an HH:MMZ time: that time is kept once.
+- A compaction now gives a large database's space back. The machine's database, with millions of events, ran out of its memory at every compaction, so its file never shrank and stayed past its size limit. The copy is now built in memory of its own, only while it is made, so the database's own memory limit holds. A backup is made the same way. A compaction that began before the database's first fact also no longer fails because its copy's sequence came out ahead of the database's.
+- A round whose read of the fleet's events doesn't come back no longer tells every lead that its working seats' hooks stopped firing. The round now says the events were unread and judges no seat's silence, stall or limit from them.
+- `skein send --apply` now ends by saying whether the note was delivered (the receiver's hook took it) or is waiting in the receiver's inbox, not read yet. `skein status` adds to each agent's note how many notes wait in its inbox unread.
+- The Engine's worker records each running agent's memory every five minutes, so `skein report` shows RAM per role instead of "no resource sample".
+- A stop or remove no longer refuses work that is already on the remote because the branch tracks another branch. A commit any remote branch holds counts as pushed: a branch made from origin/main and pushed to its own branch without `-u`, and one whose upstream was deleted after a merge, used to read as unpushed or not known, and skein refused to stand its agent down.
 ## v0.4.1 (10 December 2026)
 
 Proven with Claude Code 2.1.340.

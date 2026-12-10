@@ -1,3 +1,0 @@
-body: |-
-  - A few packages' tests start at once beside a held slot: `quick_packages` on a job in machine.toml (`skein job tests -- go test ./a ./b` of that many named packages or fewer takes no slot; whole-tree runs, `-race`, `-fuzz` and `-bench` still queue). A branch push's lint takes no `lint` slot either, and the repo-checks member has its own timeout, 180 s, `SKEIN_REPO_TIMEOUT` to set it.
-time: 2026-12-10T21:38:00.000000+01:00
