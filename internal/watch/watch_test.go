@@ -154,6 +154,27 @@ func TestWaitingOnInputAndPermission(t *testing.T) {
 // A working agent silent past stall_after names its step; one with a
 // background task listed is not silent; one alive with no event at all is
 // hook not firing; one not running is nothing.
+// A round whose events could not be read judges no running agent from
+// them: not its hook as silent, not a stall, not a limit; the same agent
+// with its events read and none for it is HookSilent.
+//
+// What it costs when this fails: an Engine that does not answer one round's
+// read tells every lead that each of its working seats' hooks stopped, as
+// all 16 seats were flagged at 20:52:28Z on 10 Dec.
+func TestUnreadEventsAreNotAHookThatStopped(t *testing.T) {
+	t.Parallel()
+	w := builder
+	w.State = contract.Working
+	w.EventsUnread = true
+	if f := Assess(w, nil, t0.Add(time.Hour), Defaults); len(f) != 0 {
+		t.Errorf("with its events unread: %+v, want no finding", f)
+	}
+	w.EventsUnread = false
+	if f := Assess(w, nil, t0.Add(time.Hour), Defaults); len(f) != 1 || f[0].Kind != HookSilent {
+		t.Errorf("with its events read and none: %+v, want HookSilent", f)
+	}
+}
+
 func TestSilentAndHookSilent(t *testing.T) {
 	w := builder
 	w.State = contract.Working

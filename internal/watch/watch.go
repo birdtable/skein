@@ -108,6 +108,9 @@ type Agent struct {
 	// none.
 	Jobs       int
 	JobsUnread bool
+	// EventsUnread says the round's events could not be read: what the
+	// events would say (silence, a stall, a limit) is judged from none.
+	EventsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
 	// ContextPast is when its context's climb passed its warning's share,
@@ -308,8 +311,8 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		}
 		return append(out, f)
 	}
-	if !a.State.Running() {
-		return nil
+	if !a.State.Running() || a.EventsUnread {
+		return nil // unread events are not silence (R5)
 	}
 	if len(mine) == 0 {
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
