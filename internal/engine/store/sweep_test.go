@@ -233,3 +233,38 @@ func TestStoreStopsGrowingAfterSweep(t *testing.T) {
 		t.Errorf("the file grew from %d to %d bytes under the sweep: %v", settled, last, sizes)
 	}
 }
+
+// A table of more old rows than one chunk goes whole, in jobs of sweepChunk
+// rows each in a commit of its own.
+//
+// What it costs when this fails: the sweep deletes a table in one
+// transaction again, and every request of a database with a long history
+// waits behind it, at each start of the engine.
+func TestSweepDeletesATableInChunks(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	const rows = 2*sweepChunk + 123
+	sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) SELECT 'bulk-' || i, ?, 'engine', 'skein' FROM range(?) t(i)`, old(), rows)
+	sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) VALUES ('keep', ?, 'engine', 'skein')`, fresh())
+	before := w.commits.Load()
+
+	got, err := w.Sweep(t.Context(), cutoff())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var deleted int64
+	for _, s := range got {
+		if s.Table == "events" {
+			deleted = s.Deleted
+		}
+	}
+	if deleted != rows {
+		t.Errorf("the sweep deleted %d events, want %d", deleted, rows)
+	}
+	if n := rowCount(t, w, "events", `id = 'keep'`); n != 1 {
+		t.Errorf("a fresh event was swept: %d left, want 1", n)
+	}
+	if jobs := w.commits.Load() - before; jobs < 3 {
+		t.Errorf("the sweep took %d commits for %d rows, want one per chunk, at least 3", jobs, rows)
+	}
+}
