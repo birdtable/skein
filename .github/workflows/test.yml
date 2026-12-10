@@ -67,9 +67,14 @@ on:
 # refuses beside cancel-in-progress. A run takes its group before a job's `if`, so a run that will
 # skip every job, a push to a drain without ci:full among them, has a group of its own and cancels
 # nothing, as have main, a tag and the merge queue, which nothing cancels.
+#
+# A label other than ci:full, ci:os and ci:race-all (a milestone, a release, a note to a lead) changes
+# what runs on none of them: its run takes a group of its own and skips every job, so it cancels the
+# proof under way and starts none. Giving ci:full and a second label at once is one proof, not two.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('test-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
     || format('test-{0}', github.run_id) }}
@@ -93,7 +98,7 @@ jobs:
   # in the job's summary. changes honours its full, and runs everything when this job does not
   # succeed, so a scope that fails never leaves the legs to a narrower selection.
   scope:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     name: changes (shared)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -139,7 +144,7 @@ jobs:
   # merge queue, a label of ci:full and a change to what every package builds from (go.mod, tools/,
   # gate/, Taskfile.yml, .github/) run the whole tree. A selection that cannot be read runs it too.
   changes:
-    if: ${{ !github.event.repository.private && !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     needs: [scope]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -205,7 +210,7 @@ jobs:
   # first here as the longest job: more jobs than the account runs at once wait their turn, roughly
   # in the order they stand.
   proof-linked:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.linked == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && needs.changes.outputs.skip != 'true' && needs.changes.outputs.linked == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     name: linked TMPDIR
     needs: [changes]
     runs-on: ubuntu-latest
@@ -233,7 +238,7 @@ jobs:
   # go test, a job a domain of gate/domains.txt, named for it: every domain on a whole-tree run,
   # and otherwise those that hold a package the change reaches (changes.sh's `domains`).
   go-test:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.domains != '[]' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.domains != '[]' }}
     needs: [changes]
     name: go test ${{ matrix.domain }}
     runs-on: ubuntu-latest
@@ -277,7 +282,7 @@ jobs:
   # them runs those under it, a job a domain. cli's tests are two jobs by name: those CLI_FLEET
   # matches, and every other (-run and -skip of the one pattern, so none is in both or neither).
   race-part:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
     needs: [changes]
     name: race ${{ matrix.part }}
     runs-on: ubuntu-latest
@@ -333,7 +338,7 @@ jobs:
 
   # The one check that stands for the race jobs: red unless every one succeeded.
   race:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result == 'success' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && always() && github.event_name != 'push' && needs.changes.result == 'success' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
     needs: [changes, race-part]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -351,7 +356,7 @@ jobs:
   # best start (the Taskfile's hook-gate, so the numbers live in one place). It is a need of `test`,
   # the one check, so there is no second name for the branch rules.
   hook-gate:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.hookgate == 'true' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name != 'push' && needs.changes.outputs.hookgate == 'true' }}
     name: hook gate
     needs: [changes]
     runs-on: ubuntu-latest
@@ -387,7 +392,7 @@ jobs:
   # counts as passed. So too on a push to a ready drain without ci:full, where changes is skipped:
   # that push proves nothing, and a skipped test there would pass a head no test ran on.
   test:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, go-test, race, hook-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -420,7 +425,7 @@ jobs:
   # A change to documents alone: the tests that read them, and public-text's check, which is its own
   # workflow. test, static and proof are skipped.
   docs:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.docs == 'true' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name != 'push' && needs.changes.outputs.docs == 'true' }}
     needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -455,7 +460,7 @@ jobs:
   # and golangci-lint stop on it when a scoped selection names it: gate lintdirs keeps the folders
   # that hold a file for the system each run builds for, and a run with none left runs nothing.
   static-domain:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.static == 'true' && needs.changes.outputs.domains != '[]' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name != 'push' && needs.changes.outputs.static == 'true' && needs.changes.outputs.domains != '[]' }}
     needs: [changes]
     name: static ${{ matrix.domain }}
     runs-on: ubuntu-latest
@@ -526,7 +531,7 @@ jobs:
   # The static checks no domain holds, on a whole tree: gofmt over every tracked Go file, the
   # workflows and the modules.
   static-modules:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.full == 'true' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name != 'push' && needs.changes.outputs.full == 'true' }}
     needs: [changes]
     name: static modules and workflows
     runs-on: ubuntu-latest
@@ -606,7 +611,7 @@ jobs:
   # and is red, when changes failed or the run was cancelled, and on a push to a ready drain without
   # ci:full, as test is.
   static:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, static-domain, static-modules]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -634,7 +639,7 @@ jobs:
   # ci:full): what test and static leave out. Its parts run side by side, each when the change
   # reaches it (changes.sh: systems, page, linked; all on a whole tree), and proof stands for them.
   proof-build:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.systems == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && needs.changes.outputs.skip != 'true' && needs.changes.outputs.systems == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     needs: [changes]
     name: vet and build ${{ matrix.target }}
     runs-on: ubuntu-latest
@@ -673,7 +678,7 @@ jobs:
   # cache job's save, and the install is then nothing to do; the system libraries it loads are the
   # runner image's own.
   proof-page:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.page == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && needs.changes.outputs.skip != 'true' && needs.changes.outputs.page == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     name: page tests
     needs: [changes]
     runs-on: ubuntu-latest
@@ -718,7 +723,7 @@ jobs:
   # run did not succeed, when any part failed or was cancelled, and on a push to a ready drain
   # without ci:full, as test is.
   proof:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))) || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))) || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, proof-build, proof-page, proof-linked]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -759,7 +764,7 @@ jobs:
   # action) holds every need to success and uploads proved-tree-<tree>, a proof.json naming the
   # tree, the commit and the run, for the tree changes names: a whole-tree run's alone.
   proved:
-    if: ${{ !github.event.repository.private && always() && needs.changes.result == 'success' && needs.test.result == 'success' && needs.static.result == 'success' && needs.proof.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && always() && needs.changes.result == 'success' && needs.test.result == 'success' && needs.static.result == 'success' && needs.proof.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
     needs: [changes, test, static, proof]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -773,7 +778,7 @@ jobs:
   # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
   # build and vet for windows/amd64 and windows/arm64 in the proof job's targets keep it compiling.
   os-shard:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:os') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:os') }}
     needs: [changes]
     name: go test macOS
     runs-on: macos-latest
@@ -804,7 +809,7 @@ jobs:
   # The one check that stands for macOS: red when its job is, skipped when macOS is not asked for
   # or changes did not run (a builder's pull request labelled ci:os alone).
   os:
-    if: ${{ !github.event.repository.private && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:os') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:os') }}
     needs: [changes, os-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -820,7 +825,7 @@ jobs:
   # ci:race-all. ci:full does not run it: the race jobs hold the race list, and long-runs.yml runs
   # every package each night.
   race-all:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all') }}
     name: race every package, ${{ matrix.part }}
     needs: [changes]
     runs-on: ubuntu-latest
@@ -869,7 +874,7 @@ jobs:
   # from the merge queue or a pull request from one of this repository's drain-* branches,
   # completed with success. Any doubt is red.
   verdict:
-    if: ${{ !github.event.repository.private && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -893,7 +898,7 @@ jobs:
   # The one writer of Go's caches: a push to main, from main's own tree. A pull request's job
   # restores them and never saves, so a pull request cannot write into main's scope.
   cache:
-    if: ${{ !github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !github.event.repository.private && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

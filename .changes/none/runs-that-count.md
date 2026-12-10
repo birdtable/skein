@@ -1,0 +1,1 @@
+A label that is not ci:full, ci:os or ci:race-all no longer restarts a running proof or a public-text read; each starts nothing and cancels nothing. Giving ci:full and a second label at once is one proof.

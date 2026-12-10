@@ -21,11 +21,11 @@ Each test runs at the stage where it can find something:
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
 | On a pull request's label | on a drain, `ci:os` the macOS job (`os-shard`, go test of every package, under the one check `os`) and `ci:race-all` every package under race, a job a domain; `ci:full` on any pull request runs the drain's jobs, all on Linux: macOS comes with `ci:os` alone, beside `ci:full` on a pull request that is not a drain's | `test.yml` |
 
-A newer `test.yml` run cancels a drain's running one, so any label added to a running drain, or a
-push to one labelled `ci:full`, starts its proof again; a push to a drain without it has a group of
+A newer `test.yml` run cancels a drain's running one, so `ci:full`, `ci:os` or `ci:race-all` added to a running drain, or a
+push to one labelled `ci:full`, starts its proof again, and any other label starts nothing and cancels nothing; a push to a drain without it has a group of
 its own and cancels nothing. Every other pull request labelled `ci:full` has its own group,
 `ci-full-<branch>`, so a push or a label cancels its older run, and two of them run side by side. `public-text.yml` reads an edit only when the title or body changed: a change of
-base alone keeps the last result until the next run: a label, marking it ready, or a push to a
+base alone keeps the last result until the next run: the `ci:full` label, marking it ready, or a push to a
 pull request labelled `ci:full`. A push to any other pull request skips the job in a group of its
 own, so it cancels no real check.
 

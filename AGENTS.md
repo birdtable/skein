@@ -238,7 +238,7 @@ secrets and the release dry run, which reports and never holds. The release work
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
 go-flake-hunt and go-nightly. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed: when it is opened, reopened, labelled or marked ready, on an edit of its title or body, and on a
+is public once pushed: when it is opened, reopened, labelled `ci:full` or marked ready, on an edit of its title or body, and on a
 push only where `test.yml` runs on one (a pull request labelled `ci:full`); any other push is the push hook's to check,
 and its skipped run cancels nothing. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
 and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`, a draft or not; a push to any
@@ -249,7 +249,7 @@ that changed neither the title nor the body runs nothing and cancels nothing. A 
 run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
-the one before it, so any label added to a running drain, or a push to one labelled `ci:full`, starts it again; every other
+the one before it, so `ci:full`, `ci:os` or `ci:race-all` added to a running drain, or a push to one labelled `ci:full`, starts it again, while any other label starts nothing and cancels nothing; every other
 pull request labelled `ci:full` has a group of its own too, so a push or a label cancels its older run, and two of them run side by side. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
 sha (its page, `docs/go-release.md` there, says what each of its jobs does), with no steps of its own;
 the call's `publish` is its one job whose token writes; it tests again only macOS (`os`). The call's guard refuses,
