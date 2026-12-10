@@ -46,7 +46,7 @@ func TestTheWorkerSamplesEachRunningAgentOncePerGap(t *testing.T) {
 	if len(put) != 1 || put[0].Agent != "builder-2" || put[0].Kind != spec.SpoolSample || put[0].Project != "acme" || !put[0].TS.Equal(now) {
 		t.Fatalf("one sample, of builder-2: %+v", put)
 	}
-	if d := put[0].Data; d["footprint"] != int64(1000) || d["processes"] != 1 || d["unread"] != 1 {
+	if d := put[0].Data; d["footprint"] != int64(1000) || d["processes"] != 1 || d[keyUnread] != 1 {
 		t.Errorf("builder-2's sample = %v, want footprint 1000 of 1 process, 1 unread", d)
 	}
 
@@ -55,7 +55,7 @@ func TestTheWorkerSamplesEachRunningAgentOncePerGap(t *testing.T) {
 		t.Errorf("a round inside the gap samples nothing: %+v, %v", put, err)
 	}
 	now = now.Add(time.Second)
-	_ = s.Round(t.Context(), run) //nolint:errcheck // the unread trees are said, and this one is not asked
+	_ = s.Round(t.Context(), run)
 	if len(put) != 2 {
 		t.Errorf("a round a gap after the first samples again: %d samples", len(put))
 	}

@@ -15,6 +15,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// keyUnread is the data key of how many processes of a tree gave no footprint.
+const keyUnread = "unread"
+
 // SampleEvery is how often the worker samples the running agents.
 const SampleEvery = 5 * time.Minute
 
@@ -62,7 +65,7 @@ func (s *Sampler) Round(ctx context.Context, running []Running) error {
 			continue
 		}
 		e := spec.SpoolEvent{TS: now, Project: s.Project, Agent: r.Agent, Kind: spec.SpoolSample, Src: "engine",
-			Data: map[string]any{"footprint": sum, "processes": n, "unread": unread}}
+			Data: map[string]any{"footprint": sum, "processes": n, keyUnread: unread}}
 		if err := s.Put(ctx, e); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", r.Agent, err))
 		}
