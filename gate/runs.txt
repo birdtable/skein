@@ -32,4 +32,4 @@ tmux internal/adapters/launcher/tmux
 #   tooling/hookbench  bench.go: the skein binary it is handed
 #   tooling/isolate    script.go: the repo's own script, named by the test; tool.go: a pinned tool go install built, or git, named by the test (#3535)
 #   tooling/standin    session.go: this stand-in itself (os.Executable), started detached through go-proc as a host's session process (#3561)
-unseen internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin
+unseen internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin internal/tooling/stress

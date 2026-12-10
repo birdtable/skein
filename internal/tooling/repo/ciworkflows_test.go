@@ -16,7 +16,7 @@ import (
 // runs, the org's public-text check, the module's first fetch a person starts (#3575), and the
 // canary's install a person starts (#3576).
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml", "weekly-hunt.yml", "flake-hunt.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml", "weekly-hunt.yml", "flake-hunt.yml", "stress.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
