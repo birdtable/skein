@@ -18,38 +18,8 @@ import (
 	"github.com/birdtable/skein/internal/standdown"
 )
 
-// read is the loop's Read of this fleet, over this machine; readKept is
-// send's and start's, from what the Engine's worker kept while it is young,
-// its age said (loop.Crew.ReadKept).
-func (fl *crew) read(ctx context.Context) { fl.Read(ctx, fl.reading()) }
-func (fl *crew) readKept(ctx context.Context) {
-	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading()))
-}
-
-// reading is a read's Host, taking nothing of the Engine yet.
-func (fl *crew) reading() reading {
-	return reading{fl, &taken{bindings: bound.NewCache(fl.Dirs, fl.Roster.Project)}}
-}
-
-// reading is the Host's side of a fleet's read. It asks the Engine for the
-// fleet's bindings once, and its instances once if a running name the roster
-// does not declare asks for one, and answers every agent from what came
-// back: a round's calls to the Engine do not grow with the roster.
-type reading struct {
-	fl *crew
-	at *taken
-}
-
-// taken is what one read took of the Engine's rows, each on its first use.
-type taken struct {
-	bindings *bound.Cache
-
-	instances   map[string]spec.Instance
-	instancesOK bool
-}
-
 func (r reading) Bound(agent string) (loop.Bound, error) {
-	b, err := r.at.bindings.Read(rootCtx(), agent)
+	b, err := r.at.Bindings.Read(rootCtx(), agent)
 	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, Account: b.Account, PID: b.PID,
 		Adopted: b.Source == SourceAdopt, Closed: b.Source == bound.SourceAdoptClosed}
 	if b.AccountBy == bound.AccountByCommand {
@@ -64,15 +34,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 		return plan.Agent{}, false
 	}
 	project := r.fl.Roster.Project
-	l := r.at
-	if !l.instancesOK {
-		got, err := readInstances(context.Background(), r.fl.Dirs, project) //nolint:forbidigo // Instance is handed no context; the call is bounded by launchWait
-		if err == nil {
-			l.instances = got
-		}
-		l.instancesOK = true
-	}
-	in := l.instances[name] // an instance the list did not read is the kind's alone, as a read that failed was
+	in := r.at.Instance(context.Background(), name) //nolint:forbidigo // Instance is handed no context; the call is bounded by launchWait
 	return plan.Agent{Name: name, Kind: m[1], Team: in.Team, Parent: in.Parent, Instance: true,
 		Effective: config.Effective{Project: project, Agent: name, Kind: m[1]}}, true
 }
@@ -80,7 +42,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 // Listing is the status report's reading, kept on the fleet for what asks
 // it after the read.
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {
-	ctx = bound.WithCache(ctx, r.at.bindings)
+	ctx = r.at.Within(ctx)
 	l := sessions(ctx, r.fl.Homes)
 	rep := statusRead{dirs: r.fl.Dirs}.report(ctx, r.fl.Roster, l.Reads)
 	if len(r.fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, r.fl.Homes)) {
