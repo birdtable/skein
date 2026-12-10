@@ -51,15 +51,22 @@ type Options struct {
 	Machine string
 	After   time.Duration // FlushAfter when zero
 	Cap     int64         // PutCap when zero
+	FlushAt int           // FlushFacts when zero
 	Warn    func(error)
 	Now     func() time.Time // time.Now when nil
 }
 
 // FlushAfter is how long a note waits for its put, and PutCap the most of
-// its notes one put carries, under the socket's bound on a call.
+// its notes one put carries, under the socket's bound on a call. FlushFacts
+// is how many facts may wait before a flush starts at once, not after
+// FlushAfter, and Behind how many times that the reader waits on a flush:
+// a first read of a large fleet otherwise holds every fact it has read
+// until the timer, and each put's whole body as it is written.
 const (
 	FlushAfter = 500 * time.Millisecond
-	PutCap     = 24 << 20
+	PutCap     = 4 << 20
+	FlushFacts = 8192
+	Behind     = 4
 )
 
 // PutHold is how long the notes of a put that got no answer in time wait
@@ -77,6 +84,10 @@ type Feeder struct {
 	sweeps []spec.FactSweep
 	timer  *time.Timer
 	closed bool
+	// queued is how many facts the notes hold, and now that the timer was
+	// set to flush at once
+	queued int
+	now    bool
 	// fleet is the fleet each file is stored in, once its session is known
 	fleet map[key]string
 	// refused is where the record held each file when a note of it was
@@ -120,7 +131,7 @@ type note struct {
 // New is a Feeder of o, whose flushes no owner makes run under ctx's values
 // and outlive its end.
 func New(ctx context.Context, o Options) *Feeder {
-	o.After, o.Cap = cmp.Or(o.After, FlushAfter), cmp.Or(o.Cap, PutCap)
+	o.After, o.Cap, o.FlushAt = cmp.Or(o.After, FlushAfter), cmp.Or(o.Cap, PutCap), cmp.Or(o.FlushAt, FlushFacts)
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -202,19 +213,32 @@ func (f *Feeder) Refused(id transcriptfact.FileID) bool {
 
 // Note queues what a feeder read of the file at path, from from to to: the
 // facts, and the parser's state at to, nil for none. A file noted twice
-// before its put is one note, from the first from, with every fact.
+// before its put is one note, from the first from, with every fact. Past
+// FlushAt facts waiting a flush starts at once, and past Behind times that
+// Note makes the flush itself before it returns, so a read faster than its
+// puts holds a bounded number of facts, not the whole fleet's.
 func (f *Feeder) Note(id transcriptfact.FileID, path string, from, to int64, state []byte, facts transcriptfact.Facts) {
 	id = f.own(id)
 	k := keyOf(id)
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	n, ok := f.notes[k]
 	if !ok {
 		n = &note{from: from, since: f.o.Now()}
 		f.notes[k] = n
 	}
-	n.id, n.path, n.to, n.state, n.facts = id, path, to, state, n.facts.And(facts)
+	n.id, n.path, n.to, n.state = id, path, to, state
+	if n.facts.Empty() {
+		n.facts = n.facts.And(facts) // a copy: the caller's slices are never kept
+	} else {
+		n.facts.Append(facts) // the note's own slices, grown in place
+	}
+	f.queued += facts.Len()
+	behind := f.queued >= Behind*f.o.FlushAt
 	f.arm()
+	f.mu.Unlock()
+	if behind {
+		f.flushLater()
+	}
 }
 
 // Sweep queues a walk of the folders that listed them whole, seen the files
@@ -228,11 +252,23 @@ func (f *Feeder) Sweep(seen []transcriptfact.FileID, under []string) {
 	f.arm()
 }
 
-// arm starts the timer that flushes a note or a sweep no owner flushed.
-// The caller holds f.mu.
+// arm starts the timer that flushes a note or a sweep no owner flushed:
+// after FlushAfter, or at once where FlushAt facts wait. The caller holds
+// f.mu.
 func (f *Feeder) arm() {
-	if f.timer == nil && !f.closed && (len(f.notes) > 0 || len(f.sweeps) > 0) {
-		f.timer = time.AfterFunc(f.o.After, f.flushLater)
+	if f.closed || (len(f.notes) == 0 && len(f.sweeps) == 0) {
+		return
+	}
+	full := f.queued >= f.o.FlushAt
+	if f.timer != nil && full && !f.now && f.timer.Stop() {
+		f.timer = nil // set again below, to fire at once
+	}
+	if f.timer == nil {
+		after := f.o.After
+		if full {
+			after = 0
+		}
+		f.timer, f.now = time.AfterFunc(after, f.flushLater), full
 	}
 }
 
@@ -302,10 +338,10 @@ func (f *Feeder) take() (map[key]*note, []spec.FactSweep, bool) {
 		return nil, nil, false
 	}
 	notes, sweeps := f.notes, f.sweeps
-	f.notes, f.sweeps = map[key]*note{}, nil
+	f.notes, f.sweeps, f.queued = map[key]*note{}, nil, 0
 	if f.timer != nil {
 		f.timer.Stop()
-		f.timer = nil
+		f.timer, f.now = nil, false
 	}
 	now := f.o.Now()
 	var wait []*note
@@ -436,6 +472,7 @@ func (f *Feeder) requeue(notes []*note, sweeps []spec.FactSweep) {
 	defer f.mu.Unlock()
 	for _, n := range notes {
 		k := keyOf(n.id)
+		f.queued += n.facts.Len()
 		if later, ok := f.notes[k]; ok {
 			n.to, n.state, n.facts = later.to, later.state, n.facts.And(later.facts)
 		}
