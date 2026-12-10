@@ -49,6 +49,8 @@ func night(t *testing.T) Inputs {
 	e2e := spanOf(p.File(), "s-e2e")
 	return Inputs{
 		Project: "acme", Since: since, Now: now,
+		Held: []Held{{Agent: "hub"}, {Agent: "builder-2", Count: 2, Since: at(6, 40)}}, Unsent: map[string]time.Time{"builder-3": at(7, 25)},
+		PastLimit: map[string]int{"builder-2": 1}, LedgerRead: true,
 		Questions: Questions{
 			Decided: []Item{{At: at(2, 10), Agent: "builder-2", What: "answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z"}},
 			Open:    []Item{{At: at(3, 0), Agent: "builder-3", What: "builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)"}},

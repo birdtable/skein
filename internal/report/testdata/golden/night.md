@@ -65,6 +65,17 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 - databases at the night's start and end: unread
 - runtime version: unread
 
+## Dialogs
+
+Unread: the events were not read whole.
+
+## Notes held
+
+- builder-2: 2 notes waiting since 21 Oct 06:40 +00:00, overdue
+- builder-3: events not yet taken in, the latest at 21 Oct 07:25 +00:00
+
+Starts past the limit: 1
+
 ## Tokens and RAM per role
 
 | role | agents | input | output | cache read | cache write | RAM peak |

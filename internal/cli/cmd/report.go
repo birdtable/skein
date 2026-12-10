@@ -32,13 +32,6 @@ import (
 	"github.com/birdtable/skein/internal/watch"
 )
 
-// ReportOptions are report's flags.
-type ReportOptions struct {
-	File  string
-	Since string
-	JSON  bool
-}
-
 // reportNow is the report's clock.
 var reportNow = time.Now
 
@@ -58,8 +51,12 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
 		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(rootCtx(), d, f.Project), Disk: append(diskLines(d, f.Project), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
 	in.Spans, in.SpansErr = reportSpans(context.Background(), d, spec.ReportAsk{Project: f.Project, From: since, To: now, WakeWithin: f.WakeWithin()}) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
-	r := morning.Build(in.WithNight(context.Background(), EngineSizes, d.State, statusread.RuntimeVersion))                                            //nolint:forbidigo // the command has no context of its own, as ReadStatus above
+	readJudged(&in, statusread.Reader{Dirs: d, Project: f.Project}.Judged(f.AgentNames(), since, now), f.NoteHeldAfter())
+	r := morning.Build(in.WithNight(context.Background(), EngineSizes, d.State, statusread.RuntimeVersion)) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r.Unread = append(g.unread, r.Unread...)
+	if o.Check {
+		return printVerdict(r.Check(f.NightMin()), o.JSON)
+	}
 	if o.JSON {
 		return printJSON(r)
 	}
