@@ -212,8 +212,13 @@ func (r *Recorder) event(e spec.Edge) (spec.SpoolEvent, error) {
 	return spec.SpoolEvent{TS: e.Start, Project: r.Project, Kind: e.Kind(), Src: Src, Data: data}, nil
 }
 
-// A sumKey is what the calls of one sum event share.
-type sumKey struct{ adapter, op, target string }
+// A sumKey is what the calls of one sum event share: a failed or refused
+// call's outcome and reason too.
+type sumKey struct {
+	adapter, op, target string
+	outcome             spec.Outcome
+	reason              string
+}
 
 // A sum is the ok, fast calls of one sumKey since the last flush.
 type sum struct {
@@ -225,16 +230,18 @@ type sum struct {
 // DefaultSlow is how long an ok call may take and still only be counted.
 const DefaultSlow = time.Second
 
-// count adds e to its sum where it is an ok call within Slow, and is
-// whether it did; an interval past Every since the last flush then
-// appends the sums. An error, a refusal and a slow call are not counted:
-// each is its own event.
+// count adds e to its sum where it is a call within Slow, and is whether
+// it did; an interval past Every since the last flush then appends the sums.
+// A slow call is not counted, and neither is the first failed or refused
+// call of a kind, target and reason since the last flush: each is its own
+// event, written at once. The same failure again is counted in a sum of its
+// own, so a call that fails every second is two rows a minute, not sixty.
 func (r *Recorder) count(e spec.Edge) bool {
 	slow := r.Slow
 	if slow == 0 {
 		slow = DefaultSlow
 	}
-	if e.Outcome != spec.OutcomeOK || e.Duration > slow {
+	if e.Duration > slow {
 		return false
 	}
 	now := r.Now
@@ -249,11 +256,19 @@ func (r *Recorder) count(e spec.Edge) bool {
 		// Every: the count is not held until a next call or its exit.
 		r.timer = time.AfterFunc(r.Every, r.Flush)
 	}
-	k := sumKey{e.Adapter, e.Op, e.Target}
+	k := sumKey{e.Adapter, e.Op, e.Target, e.Outcome, e.Reason}
 	s := r.sums[k]
+	if s == nil && e.Outcome != spec.OutcomeOK {
+		r.sums[k] = &sum{}
+		r.mu.Unlock()
+		return false
+	}
 	if s == nil {
 		s = &sum{first: e.Start}
 		r.sums[k] = s
+	}
+	if s.n == 0 {
+		s.first = e.Start
 	}
 	s.n++
 	s.total += e.Duration
@@ -265,8 +280,8 @@ func (r *Recorder) count(e spec.Edge) bool {
 	return true
 }
 
-// Flush appends one sum event for each kind and target counted since the
-// last flush: the kind of the calls, the fields of an edge with count, the
+// Flush appends one sum event for each kind, target, outcome and reason
+// counted since the last flush: the kind of the calls, the fields of an edge with count, the
 // calls it sums, and its duration their total. A sum that cannot be
 // appended is logged and dropped, as an event is.
 func (r *Recorder) Flush() {
@@ -280,7 +295,10 @@ func (r *Recorder) Flush() {
 	}
 	r.mu.Unlock()
 	for k, s := range sums {
-		e := spec.Edge{Adapter: k.adapter, Op: k.op, Target: k.target, Start: s.first.UTC(), Duration: s.total, Outcome: spec.OutcomeOK}
+		if s.n == 0 {
+			continue // a failure written as its own event, and none again
+		}
+		e := spec.Edge{Adapter: k.adapter, Op: k.op, Target: k.target, Start: s.first.UTC(), Duration: s.total, Outcome: k.outcome, Reason: k.reason}
 		ev, err := r.event(e)
 		if err == nil {
 			ev.Data["count"] = s.n
