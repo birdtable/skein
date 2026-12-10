@@ -1,0 +1,3 @@
+body: |-
+  - engine.log says a delay in taking in events is a delay. When events with no row wait, it says once how many are on disk, how old the oldest is, that none is lost and that each is tried again every 2 seconds, and says so again when they are taken in. It used to repeat "could not be taken in: context deadline exceeded", which read as a loss.
+time: 2026-12-10T14:19:00.000000+01:00

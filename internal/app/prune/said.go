@@ -1,9 +1,14 @@
 package prune
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/dustin/go-humanize"
 )
@@ -12,31 +17,63 @@ import (
 // so a huge scratch costs a bounded read and says "at least".
 const diskEntries = 100_000
 
-// Said is the disk of project as status and report say it: the free
-// space r against the floor of limits, whose reading failed with limitsErr,
-// then the total of the agents folder and each agent that holds anything,
-// with its largest items. What could not be read says so (R5).
-func Said(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, agents, project string) []string {
-	var out []string
-	if r.Free == nil {
-		out = append(out, "free: not read: "+r.Unread)
-	} else {
-		line := fmt.Sprintf("free: %s on %s", size(*r.Free), r.Path)
-		switch {
-		case limitsErr != nil:
-			line += ", the floor not read: " + limitsErr.Error()
-		case limits != nil && limits.Available.OK:
-			line += ", floor " + limits.Available.Text
-			if *r.Free < limits.Available.Bytes {
-				line += ": below the floor, so starts are queued"
-			}
+// Agents is where Said reads project's agents' folders: walked under Dirs'
+// state folder, or, when Kept, as the Engine last weighed them (Weigh),
+// said with how long before Now.
+type Agents struct {
+	Dirs    paths.Dirs
+	Project string
+	Kept    bool
+	Now     time.Time
+}
+
+// Said is the disk of a.Project: the free space r against the floor of
+// limits, whose reading failed with limitsErr, then the total of the agents'
+// folders and each agent that holds anything, with its largest items. What
+// could not be read says so (R5): a weight never kept, or kept unreadable,
+// is not read, never nothing held.
+func Said(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, a Agents) []string {
+	out := freeLine(r, limits, limitsErr)
+	if !a.Kept {
+		held, err := Measure(filepath.Join(a.Dirs.State, a.Project, "agents"), diskEntries)
+		if err != nil {
+			return append(out, "scratch and tmp: not read: "+err.Error())
 		}
-		out = append(out, line)
+		return append(out, heldLines(held, a.Project, "")...)
 	}
-	held, err := Measure(agents, diskEntries)
-	if err != nil {
+	m, err := Kept(a.Dirs, a.Project)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return append(out, "scratch and tmp: not read: the Engine has not weighed the agents' folders yet")
+	case err != nil:
 		return append(out, "scratch and tmp: not read: "+err.Error())
+	case m.Unread != "":
+		return append(out, "scratch and tmp: not read: "+m.Unread)
 	}
+	return append(out, heldLines(m.Held, a.Project, ", weighed "+ago(a.Now.Sub(m.At))+" ago")...)
+}
+
+// freeLine is the free space r against the floor of limits.
+func freeLine(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error) []string {
+	if r.Free == nil {
+		return []string{"free: not read: " + r.Unread}
+	}
+	line := fmt.Sprintf("free: %s on %s", size(*r.Free), r.Path)
+	switch {
+	case limitsErr != nil:
+		line += ", the floor not read: " + limitsErr.Error()
+	case limits != nil && limits.Available.OK:
+		line += ", floor " + limits.Available.Text
+		if *r.Free < limits.Available.Bytes {
+			line += ": below the floor, so starts are queued"
+		}
+	}
+	return []string{line}
+}
+
+// heldLines is the total of held and each agent that holds anything, with
+// its largest items; when is said after the total.
+func heldLines(held []Held, project, when string) []string {
 	var total int64
 	atLeast := false
 	var each []string
@@ -59,8 +96,15 @@ func Said(r spec.DiskReading, limits *spec.DiskLimits, limitsErr error, agents, 
 		}
 		each = append(each, line)
 	}
-	out = append(out, "scratch and tmp, "+project+": "+sized(total, atLeast))
-	return append(out, each...)
+	return append([]string{"scratch and tmp, " + project + ": " + sized(total, atLeast) + when}, each...)
+}
+
+// ago is d to the minute, a second under one.
+func ago(d time.Duration) string {
+	if d < time.Minute {
+		return max(d, 0).Round(time.Second).String()
+	}
+	return d.Round(time.Minute).String()
 }
 
 func size(n int64) string { return humanize.IBytes(uint64(max(n, 0))) }

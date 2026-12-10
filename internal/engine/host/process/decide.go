@@ -65,13 +65,14 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if asked.IsZero() {
 		asked = f.now()
 	}
-	until := ctx
-	if !ask.By.IsZero() && ask.Guard != "" {
-		var cancel context.CancelFunc
-		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
-		defer cancel()
+	until, cancel := answerBy(ctx, ask)
+	defer cancel()
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ask.Caller.Project, rows))
+	if ask.Guard == "" {
+		// Its events were kept unsent, not written: they go in below every
+		// request now, and no answer waits on them.
+		f.takeSoon(ctx, ask.Caller.Project)
 	}
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ctx, ask.Caller.Project, rows))
 	if err != nil || ask.Guard == "" {
 		return a, err
 	}
@@ -136,16 +137,48 @@ func (f *Fleets) fleet(name string) spec.Fleet {
 	return spec.Fleet{Name: name, File: f.owned[name].File, Env: f.env[name]}
 }
 
+// answerBy is ctx bounded by the time the hook gives up on ask, less inTime
+// for a guard's, whose answer must be ready well before it.
+func answerBy(ctx context.Context, ask spec.HookAsk) (context.Context, context.CancelFunc) {
+	if ask.By.IsZero() {
+		return ctx, func() {}
+	}
+	by := ask.By
+	if ask.Guard != "" {
+		by = by.Add(-inTime)
+	}
+	return context.WithDeadline(ctx, by)
+}
+
 // bindingsFor is the bindings of project's rows, nil for a database that
-// keeps none, which reads every binding as unread. What the fleet's hooks
-// kept unsent, its sessions' starts among them, is taken in first, so the
-// answer reads the binding a start made; one that can't be taken in is
-// said by the take-in's own loop.
-func (f *Fleets) bindingsFor(ctx context.Context, project string, rows door.Rows) spec.BindingRows {
-	f.TakeIn(ctx, project)
+// keeps none, which reads every binding as unread. A binding the rows do not
+// hold may be one a session's start kept unsent, so a read that finds none
+// takes in what the fleet's hooks kept unsent, bounded by the ctx its read is given, and reads
+// again; an answer that finds its binding takes in nothing. One that can't
+// be taken in is said by the take-in's own loop.
+func (f *Fleets) bindingsFor(project string, rows door.Rows) spec.BindingRows {
 	b, ok := rows.(spec.BindingRows)
 	if !ok {
 		return nil
 	}
-	return b
+	return takesIn{BindingRows: b, f: f, project: project}
+}
+
+// takesIn is BindingRows that takes in the fleet's unsent events before it
+// says an agent has no binding.
+type takesIn struct {
+	spec.BindingRows
+	f       *Fleets
+	project string
+}
+
+// Binding is the agent's binding, read again after a take-in where it was
+// not there.
+func (t takesIn) Binding(ctx context.Context, project, agent string) (spec.Binding, error) {
+	b, err := t.BindingRows.Binding(ctx, project, agent)
+	if !errors.Is(err, spec.ErrNoBinding) {
+		return b, err
+	}
+	t.f.TakeIn(ctx, t.project)
+	return t.BindingRows.Binding(ctx, project, agent)
 }

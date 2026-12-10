@@ -21,7 +21,7 @@ func TestDiskLinesNameFreeSpaceAndEachAgentsLargest(t *testing.T) {
 	if err := os.WriteFile(at, []byte("log"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := strings.Join(diskLines(paths.Dirs{State: state}, "acme"), "\n")
+	got := strings.Join(diskLines(paths.Dirs{State: state}, "acme", false), "\n")
 	for _, want := range []string{"free: ", "scratch and tmp, acme: ", "builder: ", "(tmp/t.log "} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in:\n%s", want, got)

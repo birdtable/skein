@@ -66,6 +66,13 @@ type Crew struct {
 	// Rows sends the agents' state to skein-engine each round, the Engine's
 	// worker's crew's; nil sends none.
 	Rows RowSender
+	// Mark is where the ledger stood before a watch's round read the world:
+	// the round keeps what it read for the commands between rounds, keyed
+	// to it (snapshot.go).
+	Mark plan.Mark
+	// listed is the last read's listing, whose sessions and whether it was
+	// read whole a kept world takes.
+	listed Listing
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time

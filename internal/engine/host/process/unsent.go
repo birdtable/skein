@@ -15,30 +15,61 @@ import (
 const unsentEvery = 2 * time.Second
 
 // takeIn has c.TakeIn give the unsent events to their fleets' databases, now
-// and every unsentEvery until ctx ends. What can't be taken in is said
-// once, and again only when it changes.
+// and every unsentEvery until ctx ends. While some can't be taken in it says
+// so once, and again only when the cause changes: how many wait, how old the
+// oldest is, and that none is lost. When they are taken in after that it
+// says so.
 func (f *Fleets) takeIn(ctx context.Context, c Config) {
 	if c.TakeIn == nil || f.open == nil {
 		return
 	}
 	tick := time.NewTicker(unsentEvery)
 	defer tick.Stop()
-	last := ""
+	var round takeRound
 	for {
-		why := ""
-		if err := c.TakeIn(func(e spec.SpoolEvent, payload []byte) error { return f.putUnsent(ctx, e, payload) }); err != nil {
-			why = err.Error()
-		}
-		if why != "" && why != last {
-			said(c.Say)("an event with no row could not be taken in: %s", why)
-		}
-		last = why
+		round.run(ctx, c, f)
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
 		}
 	}
+}
+
+// takeRound is what the loop remembers between rounds: the cause it last
+// said, which is also whether events were left waiting.
+type takeRound struct{ last string }
+
+// run is one round of takeIn.
+func (r *takeRound) run(ctx context.Context, c Config, f *Fleets) {
+	why := ""
+	if err := c.TakeIn(func(e spec.SpoolEvent, payload []byte) error { return f.putUnsent(ctx, e, payload) }); err != nil {
+		why = err.Error()
+	}
+	say := said(c.Say)
+	switch {
+	case why != "" && why != r.last:
+		say("events with no row wait to be taken in, %s; none is lost, each is tried again every %s: %s", waiting(c, time.Now()), unsentEvery, why)
+	case why == "" && r.last != "":
+		say("the events with no row that waited are taken in")
+	}
+	r.last = why
+}
+
+// waiting says how many events wait and how old the oldest is, or that it
+// could not be read.
+func waiting(c Config, now time.Time) string {
+	if c.Waiting == nil {
+		return "how many is not read"
+	}
+	n, oldest, err := c.Waiting()
+	if err != nil {
+		return "how many is not read: " + err.Error()
+	}
+	if n == 0 {
+		return "none is left on disk now"
+	}
+	return fmt.Sprintf("%d on disk, the oldest kept %s ago", n, now.Sub(oldest).Round(time.Second))
 }
 
 // TakeIn is door.Keeper's: what fleet's hooks kept unsent taken in now, by
@@ -64,7 +95,45 @@ func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byt
 	if !ok {
 		return fmt.Errorf("%s's database keeps no events", e.Project)
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unsentEvery)
+	ctx, cancel := context.WithTimeout(ctx, unsentEvery)
 	defer cancel()
+	if later, ok := rows.(eventsLater); ok {
+		return later.PutEventLater(ctx, e, payload)
+	}
 	return record.PutEvent(ctx, e, payload)
+}
+
+// eventsLater is a database that writes an event below every request, as the
+// intake does: a take-in is nobody's answer, and waits for none.
+type eventsLater interface {
+	PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error
+}
+
+// takeSoon takes in fleet's unsent events in the background, one pass at a
+// time for a fleet: a call while a pass runs asks for one more after it.
+func (f *Fleets) takeSoon(ctx context.Context, fleet string) {
+	f.soonMu.Lock()
+	if f.soon == nil {
+		f.soon = map[string]bool{}
+	}
+	_, running := f.soon[fleet]
+	f.soon[fleet] = true // one more pass is wanted
+	f.soonMu.Unlock()
+	if running {
+		return
+	}
+	ctx = context.WithoutCancel(ctx) // the pass outlives the answer
+	go func() {
+		for {
+			f.soonMu.Lock()
+			if !f.soon[fleet] {
+				delete(f.soon, fleet)
+				f.soonMu.Unlock()
+				return
+			}
+			f.soon[fleet] = false
+			f.soonMu.Unlock()
+			f.TakeIn(ctx, fleet)
+		}
+	}()
 }

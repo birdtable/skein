@@ -7,6 +7,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
@@ -26,6 +29,10 @@ type Run struct {
 	// Held is the slot the run holds, which says while it runs when the
 	// run last used CPU time (Held.Watch, #396); nil watches nothing.
 	Held *Held
+	// Cores is the job's cores key: the run's GOMAXPROCS and go's -p, so
+	// its build, tests and linter keep to the cores the job's slot is
+	// worth. 0 leaves them as they are.
+	Cores int
 }
 
 // Hold runs run.Argv through host with a TMPDIR of the run's own: a
@@ -55,12 +62,17 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if err := os.Setenv("TMPDIR", dir); err != nil {
 		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
 	}
+	restoreCores, err := setCores(run.Cores)
+	if err != nil {
+		return 1, errors.Join(err, machine.RemoveTemp(dir))
+	}
 	unwatch := func() {}
 	if run.Held != nil {
 		unwatch = run.Held.Watch()
 	}
 	code, err := host(ctx, run.Out, run.Argv, record...)
 	unwatch()
+	err = errors.Join(err, restoreCores())
 	restore := os.Unsetenv("TMPDIR")
 	if had {
 		restore = os.Setenv("TMPDIR", prev)
@@ -72,4 +84,52 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 		err = errors.Join(err, fmt.Errorf("the run's TMPDIR %s was not removed: %w", dir, rerr))
 	}
 	return code, err
+}
+
+// setCores gives the process, and so the command it hands its
+// environment to, GOMAXPROCS=n and go's -p=n at the end of GOFLAGS, and
+// returns what puts both back. n of 0 changes nothing.
+func setCores(n int) (func() error, error) {
+	if n <= 0 {
+		return func() error { return nil }, nil
+	}
+	var undo []func() error
+	set := func(key, val string) error {
+		prev, had := os.LookupEnv(key) //nolint:forbidigo // the job's environment is read where the job is set up
+		if err := os.Setenv(key, val); err != nil {
+			return err
+		}
+		undo = append(undo, func() error {
+			if had {
+				return os.Setenv(key, prev)
+			}
+			return os.Unsetenv(key)
+		})
+		return nil
+	}
+	restore := func() error {
+		var err error
+		for _, u := range undo {
+			err = errors.Join(err, u())
+		}
+		return err
+	}
+	flags := strings.TrimSpace(os.Getenv("GOFLAGS") + fmt.Sprintf(" -p=%d", n)) //nolint:forbidigo // as above
+	for _, kv := range [][2]string{{"GOMAXPROCS", strconv.Itoa(n)}, {"GOFLAGS", flags}} {
+		if err := set(kv[0], kv[1]); err != nil {
+			return restore, errors.Join(fmt.Errorf("the run's %s: %w", kv[0], err), restore())
+		}
+	}
+	return restore, nil
+}
+
+// CoreWarnings are what is wrong with c's jobs' cores on this machine:
+// slots x cores past its cores less the reserve. Said by check, never a
+// refusal, as its other [jobs] lines are.
+func CoreWarnings(c machine.Config) []string {
+	var out []string
+	for _, err := range c.CoreErrors(runtime.NumCPU()) {
+		out = append(out, err.Error())
+	}
+	return out
 }

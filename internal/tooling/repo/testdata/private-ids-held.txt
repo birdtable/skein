@@ -5,7 +5,6 @@ go.mod
 internal/adapters/launcher/ssh/launcher.go
 internal/config/crowd.go
 internal/config/load.go
-internal/facts/roster/read/file.go
 internal/formation/formation.go
 internal/formation/keylines_test.go
 internal/kernel/ending/ending.go

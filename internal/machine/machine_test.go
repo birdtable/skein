@@ -424,7 +424,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth",
 		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
-		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
+		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Config.JobCores", "Config.CoreErrors", "JobCoreReserve", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
 		"Forge", "DefaultForgeShare", "DefaultForgeCache", "Config.ForgeShare", "Config.ForgeCache", "Forge.check",
@@ -731,5 +731,41 @@ func TestFloorWriteIsOffUnlessMachineTomlSaysSo(t *testing.T) {
 	said := fmt.Sprint(err, c.Unknown)
 	if c.WritesFloor() || !strings.Contains(said, "Did you mean write?") {
 		t.Errorf("a misspelt key: writes %v, said %s", c.WritesFloor(), said)
+	}
+}
+
+// A job's cores key is read, a negative one refused, and slots x cores must
+// stay under the machine's cores less JobCoreReserve: a pool's jobs share
+// its slots, so the pool counts once, at its largest job's cores.
+//
+// What it costs when this fails: the slots can all run at once on more
+// cores than the machine has, the load passes 60 on 15 cores, and the
+// Engine's hooks miss their answer (a load of 60 on 15 cores).
+func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", []byte("[jobs.tests]\nslots = 3\ncores = 4\n[jobs.lint]\nslots = 2\ncores = 1\n"))
+	if err != nil || c.Jobs["tests"].Cores != 4 {
+		t.Fatalf("cores was not read: %+v %v", c.Jobs, err)
+	}
+	if n := c.JobCores(); n != 14 {
+		t.Errorf("3 x 4 and 2 x 1 come to %d, not 14", n)
+	}
+	if errs := c.CoreErrors(16); len(errs) != 0 {
+		t.Errorf("14 cores fit 16 less the reserve: %v", errs)
+	}
+	errs := c.CoreErrors(15)
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "come to 14, past this machine's 15 cores less a reserve of 2 (13)") {
+		t.Errorf("14 cores on 15: %v", errs)
+	}
+	hub, err := ParseConfig("machine.toml", []byte("[jobs.tests]\nslots = 2\ncores = 2\n[jobs.lint]\nslots = 2\ncores = 2\n[jobs.build]\nslots = 2\ncores = 2\n"))
+	if err != nil || hub.JobCores() != 12 || len(hub.CoreErrors(15)) != 0 {
+		t.Errorf("tests 2x2, lint 2x2, build 2x2 on 15 cores: %d, %v, %v", hub.JobCores(), hub.CoreErrors(15), err)
+	}
+	p, err := ParseConfig("machine.toml", []byte("[pools.p]\nslots = 2\njobs = [\"a\", \"b\"]\n[jobs.a]\ncores = 3\n[jobs.b]\ncores = 5\n"))
+	if err != nil || p.JobCores() != 10 {
+		t.Errorf("a pool counts once at its largest job: %d, %v", p.JobCores(), err)
+	}
+	if _, err := ParseConfig("machine.toml", []byte("[jobs.t]\nslots = 1\ncores = -1\n")); err == nil || !strings.Contains(err.Error(), "jobs.t: cores is -1") {
+		t.Errorf("a negative cores: %v", err)
 	}
 }

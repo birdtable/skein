@@ -102,7 +102,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s slot %d, after %s\n", o.Name, h.Slot, waited.Round(time.Second))
 	}
 	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut, Held: h}, h.RecordTree)
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores}, h.RecordTree)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)

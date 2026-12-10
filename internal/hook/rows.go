@@ -24,6 +24,10 @@ const rowWait = 2 * time.Second
 // errSkipped is an event not sent, the run's allowance being spent.
 var errSkipped = errors.New("the event was not sent")
 
+// ErrLater is what a put gives for an event whose row waits: it is kept as
+// an unsent file, as one not sent is, for the engine to take in.
+var ErrLater = errSkipped
+
 // rowsAllowance is all the time one run of a hook gives to sending rows. A
 // var so a test can move it.
 var rowsAllowance = 250 * time.Millisecond //nolint:gochecknoglobals // a test moves it

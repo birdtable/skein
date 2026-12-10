@@ -20,12 +20,21 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// Each database's share of the machine. DuckDB's defaults are a thread per
+// core and 80% of the memory, for each database, and the Engine opens one a
+// fleet and the machine's beside them.
+const (
+	dbThreads = 2
+	dbMemory  = "1GB"
+)
+
 // offline is the database's configuration, in this order: the folders it
 // may read and write (the database's own, where it is a file), access to
 // any other file or the network off, extensions neither installed nor
 // loaded (built in or not, by INSTALL, LOAD or on first use, community or
 // core), / between two integers an integer as SQLite and PostgreSQL read
-// it, which the record's views are written in, and lock_configuration last,
+// it, which the record's views are written in, its share of the machine
+// (dbThreads, dbMemory), and lock_configuration last,
 // which refuses every SET after, so no statement turns any of them back on. JSON and Parquet are built into the
 // driver's library, so they read and write inside the folders as before.
 func offline(folders []string) []string {
@@ -40,6 +49,8 @@ func offline(folders []string) []string {
 		"SET autoload_known_extensions = false",
 		"SET allow_community_extensions = false",
 		"SET GLOBAL integer_division = true",
+		"SET threads = " + strconv.Itoa(dbThreads),
+		"SET memory_limit = '" + dbMemory + "'",
 		"SET lock_configuration = true",
 	}
 }

@@ -26,3 +26,20 @@ func (m Mark) Moved() bool {
 	now, moved := since(m.ledger, m.at)
 	return moved || now.err != nil || m.at.err != nil
 }
+
+// Taken is whether m was taken, by MarkNow.
+func (m Mark) Taken() bool { return m.ledger != nil }
+
+// Lines is how far the ledger had got at the mark: its lines and those that
+// did not parse; ok is false where it was not read.
+func (m Mark) Lines() (lines, bad int, ok bool) {
+	return m.at.lines, m.at.bad, m.at.err == nil
+}
+
+// MovedSince is Moved for a mark kept as its Lines: whether another command
+// applied something since the ledger read had lines and bad lines, or the
+// ledger can't be read now.
+func MovedSince(read Ledger, lines, bad int) bool {
+	now, moved := since(read, where{lines: lines, bad: bad})
+	return moved || now.err != nil
+}

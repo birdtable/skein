@@ -2,6 +2,7 @@ package process
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -82,5 +83,46 @@ func TestTheEngineTakesInAnUnsentEvent(t *testing.T) {
 	}
 	if left, err := unsent.Sessions(state, "acme"); err != nil || len(left) != 0 {
 		t.Errorf("left %v, %v", left, err)
+	}
+}
+
+// A delay in taking events in is said as a delay: how many wait, how old the
+// oldest is, that none is lost, and a line once they are taken in. The same
+// cause is said once.
+//
+// What it costs when this fails: a log that says "could not be taken in" for
+// a wait of seconds reads as lost events, and a person restarts a healthy
+// Engine.
+func TestADelayInTakingInIsSaidAsADelayWithNothingLost(t *testing.T) {
+	t.Parallel()
+	var said []string
+	failing := true
+	c := Config{
+		Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) },
+		TakeIn: func(func(spec.SpoolEvent, []byte) error) error {
+			if failing {
+				return context.DeadlineExceeded
+			}
+			return nil
+		},
+		Waiting: func() (int, time.Time, error) { return 3, time.Now().Add(-42 * time.Second), nil },
+	}
+	var r takeRound
+	for range 3 {
+		r.run(t.Context(), c, &Fleets{})
+	}
+	failing = false
+	r.run(t.Context(), c, &Fleets{})
+	r.run(t.Context(), c, &Fleets{})
+	if len(said) != 2 {
+		t.Fatalf("said %d lines, want the delay once and the catch-up once: %q", len(said), said)
+	}
+	for _, want := range []string{"3 on disk", "oldest kept 42s ago", "none is lost", "every 2s", "context deadline exceeded"} {
+		if !strings.Contains(said[0], want) {
+			t.Errorf("the delay line %q lacks %q", said[0], want)
+		}
+	}
+	if !strings.Contains(said[1], "are taken in") {
+		t.Errorf("the catch-up line is %q", said[1])
 	}
 }

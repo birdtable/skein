@@ -1,0 +1,161 @@
+package loop
+
+// A round's world, kept for the commands that plan between rounds. What a
+// read costs most (what the launcher holds, the machine's sessions,
+// the runtime's own list and records, and the tickets and folders behind a
+// stand-down and a sweep) is taken from the worker's last round while it is
+// young and the ledger has not moved since, and read live otherwise. A
+// snapshot only ever makes what was read older: one that left anything
+// unread is never kept (R5).
+
+import (
+	"errors"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+)
+
+// A Snapshot is what a read observed at At, with the ledger at its lines
+// and bad lines then.
+type Snapshot struct {
+	At        time.Time                `json:"at"`
+	Lines     int                      `json:"lines"`
+	Bad       int                      `json:"bad"`
+	Observed  map[string]plan.Observed `json:"observed"`
+	Fleet     contract.Fleet           `json:"fleet"`
+	Boot      time.Time                `json:"boot"`
+	Unbooted  string                   `json:"boot_unread,omitempty"`
+	Instances []string                 `json:"instances,omitempty"`
+	Reads     []keptRead               `json:"reads,omitempty"`
+	// Sessions is, by agent, the session the status the read made named:
+	// whose context a command says of the others.
+	Sessions map[string]string `json:"sessions,omitempty"`
+}
+
+// keptRead is a session read as a snapshot keeps it: its error as words.
+type keptRead struct {
+	spec.SessionRead
+	Err string `json:"err,omitempty"`
+}
+
+// Snapshot is what c's last Read observed, at at, with the ledger as mark
+// found it; ok is false where the read or the mark left something unread,
+// which no command takes from a snapshot.
+func (c *Crew) Snapshot(at time.Time, mark plan.Mark) (Snapshot, bool) {
+	w := c.World
+	lines, bad, read := mark.Lines()
+	if !read || w.Unread != "" || w.NoList != "" || w.NoLedger != "" || w.LedgerLater ||
+		w.Fleet.Unread != "" || w.Fleet.MachineUnread != "" || w.Fleet.Reserved != 0 || c.listed.Partial {
+		return Snapshot{}, false
+	}
+	s := Snapshot{At: at.UTC(), Lines: lines, Bad: bad, Observed: w.Observed, Fleet: w.Fleet, Boot: w.Boot, Unbooted: w.BootUnread}
+	s.Sessions = map[string]string{}
+	for _, a := range c.listed.Agents {
+		s.Sessions[a.Name] = a.Session
+	}
+	roster := map[string]bool{}
+	for _, a := range c.Roster.Agents {
+		roster[a.Name] = true
+	}
+	for _, a := range c.Agents {
+		if !roster[a.Name] {
+			s.Instances = append(s.Instances, a.Name)
+		}
+	}
+	for _, r := range c.Reads {
+		k := keptRead{SessionRead: r}
+		if r.Err != nil {
+			k.SessionRead.Err, k.Err = nil, r.Err.Error()
+		}
+		s.Reads = append(s.Reads, k)
+	}
+	return s, true
+}
+
+// ReadFrom is Read with what costs most taken from s, at now: the
+// roster's agents, their stops, the ledger's marks and the agents' own are
+// read again. It is false, and the crew is to be read live, where s is
+// older than young or from later than now, where the ledger moved since s,
+// by read, or where an instance s names is not one now.
+func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
+	if age := now.Sub(s.At); age < 0 || age > young || plan.MovedSince(read, s.Lines, s.Bad) {
+		return false
+	}
+	w, _ := c.begin(h)
+	for _, name := range s.Instances {
+		in, ok := h.Instance(name)
+		if !ok {
+			return false
+		}
+		c.Agents = append(c.Agents, in)
+	}
+	w.Observed = make(map[string]plan.Observed, len(s.Observed))
+	for name, o := range s.Observed {
+		if o.Session != "" {
+			o.InHome = c.InHome(name, o.Session)
+			o.BoundSize = h.Size(o.Home, o.Session)
+		}
+		o.Holding = slices.Clone(o.Holding)
+		w.Observed[name] = o
+	}
+	w.Fleet = s.Fleet
+	w.Fleet.ByTeam, w.Fleet.ByKind, w.Fleet.MachineBy = counts(s.Fleet.ByTeam), counts(s.Fleet.ByKind), counts(s.Fleet.MachineBy)
+	w.Boot, w.BootUnread = s.Boot, s.Unbooted
+	c.Reads = nil
+	for _, k := range s.Reads {
+		r := k.SessionRead
+		if k.Err != "" {
+			r.Err = errors.New(k.Err)
+		}
+		c.Reads = append(c.Reads, r)
+	}
+	c.finish(&w, h)
+	c.World.Context = h.LastContext
+	return true
+}
+
+// counts is m, a fleet's count, as its own map: never nil.
+func counts(m map[string]int) map[string]int {
+	if m == nil {
+		return map[string]int{}
+	}
+	return maps.Clone(m)
+}
+
+// observed is the name a watch's round keeps its world under, in the
+// fleet's folder of skein's cache (facts/derived).
+const observed = "observed.json"
+
+// keepWorld keeps the world c's watch round just read, the ledger as c.Mark
+// found it before the read, where the read left nothing unread; otherwise
+// it drops what an earlier round kept, so no command plans from a read
+// older than one that could not be made. A world not kept is read live by
+// the next command (R5); one the cache would not drop is refused by its
+// age a few seconds on, as ReadFrom's young.
+func (c *Crew) keepWorld() {
+	m, err := spec.WiredMeasures(c.Dirs.Cache)
+	if err != nil {
+		return
+	}
+	project := c.Roster.Project
+	if s, ok := c.Snapshot(c.Now(), c.Mark); ok && m.KeepMeasure(project, observed, s) == nil {
+		return
+	}
+	_ = m.DropMeasure(project, observed) //nolint:errcheck // a world the cache keeps is refused by its age, as above
+}
+
+// Kept is the world project's watch last kept in d's cache folder; one never
+// kept, or dropped, is fs.ErrNotExist.
+func Kept(d paths.Dirs, project string) (Snapshot, error) {
+	var s Snapshot
+	m, err := spec.WiredMeasures(d.Cache)
+	if err == nil {
+		err = m.ReadMeasure(project, observed, &s)
+	}
+	return s, err
+}

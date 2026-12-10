@@ -1,0 +1,3 @@
+body: |-
+  - A tool call is no longer refused as "skein is not up" while the Engine is busy writing. The plain entry's answer waited for its own row and for every unsent event of its fleet to be written, behind whatever long job held the writer. Now the Engine answers first: those events are kept as unsent files and taken in below every request, in the background, and nothing is lost. An answer takes in what is unsent only when its agent's binding is not found, and every wait inside an answer ends at the time the hook gave up.
+time: 2026-12-10T14:15:00.000000+01:00

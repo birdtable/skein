@@ -36,6 +36,18 @@ const maxPayload = 64 << 20
 // e.DataBlob, or whose size is not e.DataBytes, is refused before the
 // transaction, and so is a digest with no payload or a payload with none.
 func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
+	return w.putEvent(ctx, w.in, e, payload)
+}
+
+// PutEventLater is PutEvent below every request: the event is a job of the
+// intake (queueIntake), so a request never waits behind it, and it waits for
+// as long as requests do. It is for an event no answer depends on.
+func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
+	return w.putEvent(ctx, w.low, e, payload)
+}
+
+// putEvent is PutEvent, queued on q.
+func (w *Writer) putEvent(ctx context.Context, q chan job, e spec.SpoolEvent, payload []byte) error {
 	if e.Project == "" {
 		return errNoProject
 	}
@@ -49,7 +61,7 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 	case err != nil:
 		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
-	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueOn(ctx, q, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
 		if len(payload) > 0 {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
 				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
