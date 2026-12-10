@@ -15,7 +15,7 @@ func anchorRoutes(mux *http.ServeMux, k Keeper) {
 	read := func(path string, get func(context.Context, Rows, string) (any, error)) {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			q := r.URL.Query()
-			rows, err := k.Rows(q.Get("fleet"))
+			rows, err := k.Rows(r.Context(), q.Get("fleet"))
 			var out any
 			if err == nil {
 				out, err = get(r.Context(), rows, q.Get("machine"))

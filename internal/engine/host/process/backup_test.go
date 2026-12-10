@@ -82,7 +82,7 @@ func TestALetGoWaitsForABackupAndWritesDoNot(t *testing.T) {
 	done := make(chan []spec.DatabaseBackup, 1)
 	go func() { done <- f.Backup(t.Context(), "/b", 1) }()
 	<-c.begun
-	if _, err := f.Rows("acme"); err != nil {
+	if _, err := f.Rows(context.Background(), "acme"); err != nil {
 		t.Fatalf("a fleet's rows during a backup: %v", err)
 	}
 	gone := make(chan error, 1)

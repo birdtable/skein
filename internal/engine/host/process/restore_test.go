@@ -41,7 +41,7 @@ func TestARestoreClosesTheDatabaseAndOpensItAgain(t *testing.T) {
 		if got := o.said()[before:]; !slices.Equal(got, []string{"close acme", "restore acme", "open acme"}) {
 			t.Errorf("Restore with %v did %v", failed, got)
 		}
-		if _, err := f.Rows("acme"); err != nil {
+		if _, err := f.Rows(context.Background(), "acme"); err != nil {
 			t.Errorf("after Restore with %v: %v", failed, err)
 		}
 	}

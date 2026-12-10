@@ -79,7 +79,7 @@ func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
 
 func (k *keeper) Sends() (spec.SendLog, error) { return &k.rows, nil }
 
-func (k *keeper) Rows(fleet string) (Rows, error) {
+func (k *keeper) Rows(_ context.Context, fleet string) (Rows, error) {
 	k.calls++
 	switch {
 	case k.fail != nil:
@@ -90,7 +90,7 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 	return &k.rows, nil
 }
 
-func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
+func (k *keeper) Ledger(_ context.Context, fleet string, write bool) (Rows, error) {
 	if fleet == "tidy" && k.fail == nil {
 		k.calls++
 		if !write {
@@ -99,7 +99,7 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
-	return k.Rows(fleet)
+	return k.Rows(context.Background(), fleet)
 }
 
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,

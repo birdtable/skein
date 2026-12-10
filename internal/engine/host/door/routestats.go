@@ -6,6 +6,7 @@ package door
 // both (ownrun.go).
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -53,12 +54,14 @@ func newRouteStats(now func() time.Time) *routeStats {
 func (s *routeStats) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := s.now()
-		next.ServeHTTP(w, r)
-		route := r.Pattern
+		name := asker(r.Header.Get(spec.EngineAskerHeader))
+		asked := r.WithContext(WithAsker(r.Context(), name)) // the mux names the route on the request it is given
+		next.ServeHTTP(w, asked)
+		route := asked.Pattern
 		if route == "" {
 			return // no route answered: the mux's own refusal is no route's
 		}
-		s.add(route, asker(r.Header.Get(spec.EngineAskerHeader)), s.now().Sub(start))
+		s.add(route, name, s.now().Sub(start))
 	})
 }
 
@@ -171,4 +174,21 @@ func (s *routeStats) told(pid int) (spec.EngineWorkerMemory, bool) {
 	defer s.mu.Unlock()
 	m, ok := s.workers[pid]
 	return m, ok
+}
+
+// WorkerAsker is the name the Engine's own worker gives itself.
+const WorkerAsker = "skein engine worker"
+
+type askerKey struct{}
+
+// AskerFrom is the asker's name the call carrying ctx gave itself, "" for a
+// ctx no call made.
+func AskerFrom(ctx context.Context) string {
+	name, _ := ctx.Value(askerKey{}).(string)
+	return name
+}
+
+// WithAsker is ctx as a call by the asker name makes it.
+func WithAsker(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, askerKey{}, name)
 }

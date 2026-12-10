@@ -31,8 +31,8 @@ var errNoInbox = errors.New("this fleet's database keeps no inbox")
 // inboxRoutes adds the inbox's hold, read, hand and drop to mux, the fleets
 // k owns.
 func inboxRoutes(mux *http.ServeMux, k Keeper) {
-	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
-	byName := func(fleet string) (Rows, error) { return k.Ledger(fleet, false) }
+	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
+	byName := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, false) }
 	writeInto(mux, into, InboxHoldPath, maxBody, noteHead, holdNote)
 	mux.HandleFunc("POST "+InboxHeldPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineInboxAsk
@@ -74,7 +74,7 @@ func inboxHead(m *spec.EngineInboxAsk) (contract *int, fleet string) { return &m
 // heldNotes is the held notes of the agent m names, none in a fleet with
 // no database.
 func heldNotes(ctx context.Context, k Keeper, m *spec.EngineInboxAsk) (spec.EngineInbox, error) {
-	rows, err := k.Ledger(m.Project, false)
+	rows, err := k.Ledger(ctx, m.Project, false)
 	if err != nil || rows == nil {
 		return spec.EngineInbox{Contract: spec.DoorVersion, Notes: []spec.EngineNote{}}, err
 	}

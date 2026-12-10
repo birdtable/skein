@@ -21,7 +21,7 @@ const maxMachineBody = 4 << 20
 
 // eventRoute adds the two writes of events to mux, reaching k.
 func eventRoute(mux *http.ServeMux, k Keeper) {
-	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
+	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	writeInto(mux, into, spec.EngineEventPath, maxEventBody,
 		func(m *spec.EngineEvent) (*int, string) { return &m.Contract, m.Event.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineEvent) error {

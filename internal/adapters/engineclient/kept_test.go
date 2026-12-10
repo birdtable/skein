@@ -18,7 +18,7 @@ import (
 // no facts. One call at a time.
 type keptKeeper struct{ rowsKeeper }
 
-func (k *keptKeeper) Rows(fleet string) (door.Rows, error) {
+func (k *keptKeeper) Rows(_ context.Context, fleet string) (door.Rows, error) {
 	switch fleet {
 	case "other":
 		return nil, door.ErrNotOwned

@@ -31,7 +31,7 @@ var errNoBindings = errors.New("this fleet's database keeps no bindings")
 
 // bindingRoutes adds the bindings' put, move and read to mux.
 func bindingRoutes(mux *http.ServeMux, k Keeper) {
-	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
+	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	writeInto(mux, into, BindingPutPath, maxBody, bindingHead, takenFirst(k, bindingHead, putBinding))
 	writeInto(mux, into, BindingMovePath, maxBody, moveHead, takenFirst(k, moveHead, moveBinding))
 	readRoute(mux, k, BindingReadPath, bindingRead)
@@ -83,7 +83,7 @@ func moveBinding(ctx context.Context, r Rows, m *spec.EngineBindingMove) error {
 func bindingRead(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.EngineBinding, error) {
 	none := spec.EngineBinding{Contract: spec.DoorVersion}
 	k.TakeIn(ctx, m.Project)
-	rows, err := k.Ledger(m.Project, false)
+	rows, err := k.Ledger(ctx, m.Project, false)
 	if err != nil || rows == nil {
 		return none, err
 	}
@@ -106,7 +106,7 @@ func bindingRead(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.En
 func bindingList(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.EngineBindings, error) {
 	none := spec.EngineBindings{Contract: spec.DoorVersion, Bindings: []spec.Binding{}}
 	k.TakeIn(ctx, m.Project)
-	rows, err := k.Ledger(m.Project, false)
+	rows, err := k.Ledger(ctx, m.Project, false)
 	if err != nil || rows == nil {
 		return none, err
 	}
