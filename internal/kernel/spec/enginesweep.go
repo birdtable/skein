@@ -22,6 +22,17 @@ type SweepRule struct {
 	// successful and failed outside calls are kept before a day of them is
 	// rolled up and deleted; 0 sweeps none.
 	EdgeOKDays, EdgeFailedDays int
+	// MaxBytes is how big the database's file may grow: past it, the sweep
+	// deletes its oldest rows until what it holds is under MaxBytes, and the
+	// compaction after gives the file's space back. 0 sets no limit.
+	MaxBytes int64
+}
+
+// A UsedSizer is a database that says how many bytes its rows hold now: its
+// used blocks, which fall as soon as a delete is checkpointed, where its
+// file's size falls only once it is compacted.
+type UsedSizer interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+	UsedBytes(ctx context.Context) (int64, error)
 }
 
 // An EdgeSweeper is a database that rolls up and deletes the rows of

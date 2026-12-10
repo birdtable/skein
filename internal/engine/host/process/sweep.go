@@ -8,6 +8,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/retain"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -63,8 +64,9 @@ func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatab
 	if rule.KeepDays > 0 {
 		sweepDetail(ctx, c, name, db, rule, at)
 	}
-	if es, ok := db.(spec.EdgeSweeper); ok && rule.EdgeOKDays > 0 && rule.EdgeFailedDays > 0 {
-		swept, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays))
+	sweepToSize(ctx, c, name, db, rule, at)
+	if es, ok := db.(spec.EdgeSweeper); ok && (rule.EdgeOKDays > 0 || rule.EdgeFailedDays > 0) {
+		swept, err := es.SweepEdges(ctx, cutoffOf(at, rule.EdgeOKDays), cutoffOf(at, rule.EdgeFailedDays))
 		if err != nil {
 			said(c.Say)("%s's calls were not swept whole: %v", name, err)
 		}
@@ -162,11 +164,51 @@ func (f *Fleets) sweepMachine(ctx context.Context, c Config, last map[string]tim
 		return
 	}
 	last[machineKey] = now()
-	if rule.EdgeOKDays <= 0 || rule.EdgeFailedDays <= 0 {
+	at := now()
+	if rule.EdgeOKDays > 0 || rule.EdgeFailedDays > 0 {
+		if _, err := es.SweepEdges(ctx, cutoffOf(at, rule.EdgeOKDays), cutoffOf(at, rule.EdgeFailedDays)); err != nil {
+			say("the machine's calls were not swept whole: %v", err)
+		}
+	}
+	if used, ok := es.(spec.UsedSizer); ok && overSize(c, "machine", rule.MaxBytes) {
+		toSize(ctx, c, sizeLimit{name: "the machine", used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.EdgeOKDays, retain.DefaultEdgeOKDays), least: time.Hour, at: at,
+			step: func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
+				return es.SweepEdges(ctx, cutoff, cutoff)
+			}})
+	}
+}
+
+// sweepToSize deletes name's oldest detail, past what rule's KeepDays keeps,
+// until its database is under rule's MaxBytes, and says in its ledger what
+// each step took.
+func sweepToSize(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) {
+	sw, ok := db.(spec.Sweeper)
+	used, sized := db.(spec.UsedSizer)
+	if !ok || !sized || !overSize(c, "fleet-"+name, rule.MaxBytes) {
 		return
 	}
-	at := now()
-	if _, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays)); err != nil {
-		say("the machine's calls were not swept whole: %v", err)
+	toSize(ctx, c, sizeLimit{name: name, used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.KeepDays, retain.DefaultKeepDays), least: time.Hour, at: at,
+		step: func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
+			swept, err := sw.Sweep(ctx, cutoff)
+			ledgerSwept(ctx, c, name, db, swept, sweptLine(c, name, at, sizeRule(rule, cutoff, at)))
+			return swept, err
+		}})
+}
+
+// cutoffOf is the cut-off of rows kept days at at: the zero time, before
+// every row, where days is retain.Forever.
+func cutoffOf(at time.Time, days int) time.Time {
+	if days == retain.Forever {
+		return time.Time{}
 	}
+	return at.AddDate(0, 0, -days)
+}
+
+// sizeFrom is how far back an age limit of days keeps, from which the size
+// limit's steps start: def days' where it keeps rows for good.
+func sizeFrom(days, def int) time.Duration {
+	if days == retain.Forever {
+		days = def
+	}
+	return time.Duration(days) * 24 * time.Hour
 }

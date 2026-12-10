@@ -5,6 +5,7 @@ package machine
 // long note's file is kept once delivered. The defaults are retain's.
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/retain"
@@ -22,6 +23,35 @@ type Store struct {
 	// fleet's unless its skein.toml's [record] says otherwise.
 	EdgeOKDays     *int `toml:"edge_ok_days"`
 	EdgeFailedDays *int `toml:"edge_failed_days"`
+	// MaxSize and MachineMaxSize are how big each fleet's database and the
+	// machine's may grow, a size like 256M; Unlimited, or "0", sets none.
+	MaxSize        string `toml:"max_size"`
+	MachineMaxSize string `toml:"machine_max_size"`
+}
+
+// MaxBytes is [store] max_size and machine_max_size in bytes, each retain's
+// default where it is unset or not a size; 0 is no limit.
+func (c Config) MaxBytes() (fleet, machine int64) {
+	return sizeOr(c.Store.MaxSize, retain.DefaultFleetMaxBytes), sizeOr(c.Store.MachineMaxSize, retain.DefaultMachineMaxBytes)
+}
+
+// Unlimited is the value of a size limit that sets none.
+const Unlimited = "unlimited"
+
+// sizeOr is s in bytes, 0 for Unlimited, or def where s is unset or not a
+// size.
+func sizeOr(s string, def int64) int64 {
+	switch s {
+	case "":
+		return def
+	case Unlimited:
+		return 0
+	}
+	n, err := ParseSize(s)
+	if err != nil {
+		return def
+	}
+	return n
 }
 
 // EdgeDays is [store] edge_ok_days and edge_failed_days, each retain's
@@ -59,19 +89,24 @@ func (c Config) SweepEvery() time.Duration {
 func (c Config) checkStore() []error {
 	var errs []error
 	if n := c.Store.KeepDays; n != nil {
-		if err := retain.CheckDays("store.keep_days", *n); err != nil {
+		if err := retain.CheckKeep("store.keep_days", *n); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	for key, n := range map[string]*int{"store.edge_ok_days": c.Store.EdgeOKDays, "store.edge_failed_days": c.Store.EdgeFailedDays} {
 		if n != nil {
-			if err := retain.CheckDays(key, *n); err != nil {
+			if err := retain.CheckKeep(key, *n); err != nil {
 				errs = append(errs, err)
 			}
 		}
 	}
 	if _, err := retain.SweepEvery(c.Store.SweepEvery, retain.DefaultSweepEvery); err != nil {
 		errs = append(errs, err)
+	}
+	for key, s := range map[string]string{"store.max_size": c.Store.MaxSize, "store.machine_max_size": c.Store.MachineMaxSize} {
+		if _, err := ParseSize(s); s != "" && s != Unlimited && err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w, or %q", key, err, Unlimited))
+		}
 	}
 	if n := c.Inbox.NoteKeepDays; n != nil {
 		if err := retain.CheckDays("inbox.note_keep_days", *n); err != nil {

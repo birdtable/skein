@@ -19,8 +19,12 @@ import (
 func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 	return func(fleet string) (spec.SweepRule, error) {
 		rule := spec.SweepRule{KeepDays: retain.DefaultKeepDays, From: "the default", Every: retain.DefaultSweepEvery,
-			NoteKeepDays: retain.DefaultNoteKeepDays, EdgeOKDays: retain.DefaultEdgeOKDays, EdgeFailedDays: retain.DefaultEdgeFailedDays}
-		if err := machineRule(d, &rule); err != nil {
+			NoteKeepDays: retain.DefaultNoteKeepDays, EdgeOKDays: retain.DefaultEdgeOKDays, EdgeFailedDays: retain.DefaultEdgeFailedDays,
+			MaxBytes: retain.DefaultFleetMaxBytes}
+		if fleet == "" { // the machine's database
+			rule.MaxBytes = retain.DefaultMachineMaxBytes
+		}
+		if err := machineRule(d, fleet, &rule); err != nil {
 			return rule, err
 		}
 		e, ok, err := registry.Lookup(d, fleet)
@@ -41,9 +45,10 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 	}
 }
 
-// machineRule lays machine.toml's [store] over the defaults in rule; a machine
-// with no machine.toml keeps them.
-func machineRule(d paths.Dirs, rule *spec.SweepRule) error {
+// machineRule lays machine.toml's [store] over the defaults in rule, the
+// size limit of fleet's database, or the machine's where fleet is ""; a
+// machine with no machine.toml keeps them.
+func machineRule(d paths.Dirs, fleet string, rule *spec.SweepRule) error {
 	path, err := machine.ConfigPath(d)
 	if err != nil {
 		return err
@@ -57,10 +62,21 @@ func machineRule(d paths.Dirs, rule *spec.SweepRule) error {
 	}
 	rule.Every, rule.NoteKeepDays = c.SweepEvery(), c.NoteKeepDays()
 	rule.EdgeOKDays, rule.EdgeFailedDays = c.EdgeDays()
+	rule.MaxBytes = maxBytesOf(c, fleet)
 	if c.Store.KeepDays == nil {
 		return nil
 	}
 	rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
 	rule.Config, err = machine.ConfigVersion(path)
 	return err
+}
+
+// maxBytesOf is machine.toml's size limit of fleet's database, or of the
+// machine's where fleet is "".
+func maxBytesOf(c machine.Config, fleet string) int64 {
+	f, m := c.MaxBytes()
+	if fleet == "" {
+		return m
+	}
+	return f
 }

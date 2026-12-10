@@ -236,6 +236,8 @@ keep_days        = 400    # each fleet whose skein.toml sets none
 sweep_every      = "24h"  # a duration of 1h or more
 edge_ok_days     = 2      # the machine's database, and each fleet whose skein.toml sets none
 edge_failed_days = 30
+max_size         = "256M"  # each fleet's database; "unlimited" (or "0") sets no limit
+machine_max_size = "512M"  # the machine's database
 
 [inbox]
 note_keep_days = 7   # a long note's file, after its delivery
@@ -254,8 +256,21 @@ fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outco
 with the count of calls, the failures and the median and 99th percentile of a call's time, kept for
 good, so an old day reads as its calls, never as none. A parser's checkpoint is kept only for a
 file read in the last `edge_ok_days`; a file that grows after its checkpoint went is read again
-from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`. `check`
-refuses any of these under 1 and a `sweep_every` under an hour, naming the key.
+from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`.
+`keep_days`, `edge_ok_days` or `edge_failed_days` = 0 keeps those rows for good, an age limit of
+none; `check` refuses any of them under 0, a `note_keep_days` under 1 and a `sweep_every` under an
+hour, naming the key.
+
+A database also has a size limit, whichever comes first: `max_size` for each fleet's, 256M when
+unset, and `machine_max_size` for the machine's, 512M when unset, each a size like `256M` or
+`1G`. A sweep that finds a database's file past its limit deletes its oldest rows, a step at a
+time, each step keeping half as far back as the one before, until the rows it holds (DuckDB's
+used blocks, which fall as soon as a delete is checkpointed) are under the limit. In a fleet's
+database that is its oldest detail, under the same rules as the age limit, a `swept` line per table
+naming "the size limit"; in the machine's, its oldest days of skein's outside calls, each rolled up
+first. The compaction after the sweep gives the file's space back. Rows a sweep may not delete,
+a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
+or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key.
 
 `anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
 skein cannot rewrite it:
