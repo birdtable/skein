@@ -1,0 +1,1 @@
+The release workflow calls birdtable/ci's shared release workflow, which builds and publishes; the archives and packages it ships are built and published the same way, so a person running skein notices nothing.

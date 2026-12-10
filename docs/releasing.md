@@ -93,15 +93,16 @@ script it names must exist, and every asset it lists must be one the release bui
    the proven drain landed as, on main; `git push origin vX.Y.Z` pushes it. Pushing a tag
    starts no build.
 5. **The release workflow builds and publishes it, on hosted runners.** A person starts
-   `release.yml` by hand (`workflow_dispatch`, naming the tag). Its `verdict` job refuses a tree
-   with no green hosted drain proof. Its steps
-   (`.github/workflows/release.yml`) are, in order:
-   - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag or a commit not on main
-     (`hatch tag --tagged`), and a version with no `.changes/<version>.md` or that is not
-     changie's latest;
-   - **verdict:** runs no test: the tag's tree was proved once, by its drain. It asks for
-     the `proved-tree-<tree>` artifact a green drain run of
-     `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
+   `release.yml` by hand (`workflow_dispatch`, naming the tag). It has one job, `release`, a call
+   of birdtable/ci's `go-release.yml` at a full commit sha, with no steps of its own; it grants the
+   call `contents: write`, which only the call's `publish` job takes. The call's jobs
+   (birdtable/ci `docs/go-release.md` says what each does and every setting) are, in order:
+   - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N` (a test tag adds `-ci-test`)
+     or a lightweight tag, and a version with no `.changes/<version>.md`, with notes that are only
+     a heading, or that is not the latest version `.changes` holds;
+   - **verdict:** runs no test: the tag's tree was proved once, by its drain. It holds the tag's
+     commit to main (validate-sha), asks for the `proved-tree-<tree>` artifact a green drain run
+     of `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
    - **engine:** `skein-engine` is built with cgo, for DuckDB's library, on each system's own
      runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
@@ -125,16 +126,19 @@ script it names must exist, and every asset it lists must be one the release bui
    - **os:** go test of every package on macOS on arm, on the tag's tree, the system a drain's
      Linux proof leaves out; one leg of up to 60 minutes, and a red one holds publish. Intel is built and
      shipped but not tested here; `long-runs.yml` tests it every night;
-   - **publish:** only when `os` passed and the two builds' `checksums.txt` are the same, `gh release create`
-     with build's archives and packages, its notes `.changes/<version>.md` without its heading.
-     A real tag's release is public; a test tag's is a draft. Publish then asks GitHub for the
+   - **check:** only when the two builds' `checksums.txt` are the same, it hands back build's
+     archives and packages, `checksums.txt` and the version's notes, `.changes/<version>.md`
+     without its heading, as one artifact, with the commit it proved;
+   - **publish:** the one job whose token writes, and only when every job before it is green. It
+     checks out and builds nothing: it takes check's artifact, holds the tag to the commit verdict
+     proved and each asset to `checksums.txt`, and `gh release create` publishes them with those
+     notes. A real tag's release is public; a test tag's is a draft. It then asks GitHub for the
      release it made: named for the tag, a draft only for a test tag, and nine assets (the four
      archives, the four packages and `checksums.txt`).
 
-   The workflow's eight jobs, each with a time limit, do this step: the tree must have its
-   drain's proof, go test must pass on macOS, the two builds must be the same, the Linux archive's `skein version` must
-   print the tag, and each system's archive must run in a home of its own, before `gh release
-   create` publishes.
+   So before `gh release create` publishes, the tree must have its drain's proof, go test must
+   pass on macOS, the two builds must be the same, the Linux archive's `skein version` must print
+   the tag, and each system's archive must run in a home of its own.
 6. **Two more workflows are started by hand, each naming the published tag**, once the
    repository is public:
    - `module.yml`: the first fetch of the version through the public Go module proxy, then its
@@ -145,7 +149,7 @@ script it names must exist, and every asset it lists must be one the release bui
      empty home, `go install` fetches the tag through the proxy and the binary it builds
      reports that tag.
 
-A **test tag**, `vX.Y.Z-ci-test`, goes through all eight jobs and is published only as a
+A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.
