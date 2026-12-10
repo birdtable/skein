@@ -239,13 +239,15 @@ x-page: &page
   HEAVYJOB: '{{if and (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}'
   # The same for go build of the binary, in a job named build, which the page's vars carry.
   BUILDJOB: '{{if and (not .SKEIN_BUILD_HELD) (contains "\"build\": {" .JOBS)}}{{shellQuote .SKEIN}} job build -- {{end}}'
-  # build's stamp: the tag git describe finds, v0.0.0-<commit> where none reaches, -dirty for
-  # changed tracked files, read with no optional lock.
+  # build's stamp: VERSION on the command line, else the tag git describe finds (DESCRIBED),
+  # v0.0.0-<commit> where none reaches, -dirty for changed tracked files, read with no optional
+  # lock. A task's own sh: var would win over the command line, so VERSION is a template.
   COMMIT: {sh: 'git rev-parse --short=7 HEAD 2>/dev/null || echo none'}
-  VERSION:
+  DESCRIBED:
     sh: >-
       d=$(git --no-optional-locks status --porcelain --untracked-files=no 2>/dev/null) && [ -n "$d" ] && d=-dirty || d=;
       v=$(git describe --tags --match 'v*' --abbrev=7 2>/dev/null) || v=v0.0.0-$(git describe --always --abbrev=7 2>/dev/null || echo dev); echo "$v$d"
+  VERSION: '{{if .VERSION}}{{.VERSION}}{{else}}{{.DESCRIBED}}{{end}}'
 
 tasks:
   default:
@@ -1024,6 +1026,26 @@ tasks:
         CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
         go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
         -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
+
+  # A candidate: the two programs a release carries, built from this clone and stamped, into one
+  # folder (INTO), with no tier and no member, so a fresh clone on any branch builds them. VERSION
+  # on the command line is the stamp, else git describe's. Not a release: it publishes nothing,
+  # installs nothing and writes no folder outside the clone's .tools and INTO.
+  candidate:
+    desc: 'Build skein (with the page) and skein-engine (cgo), both stamped VERSION, into INTO: task candidate VERSION=vX.Y.Z-rc.N'
+    deps: [release-page]
+    dir: '{{.ROOT}}'
+    vars: *page
+    cmds:
+      - >-
+        CGO_ENABLED=0 {{.BUILDJOB}}go build -trimpath -overlay {{shellQuote .PAGE}} -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} ./cmd/skein
+      - >-
+        CGO_ENABLED=1 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} ./cmd/skein-engine
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} version'
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} --version'
+
 
   # GoReleaser's before hook: nfpm puts each file's own time from disk into the .rpm, whatever
   # .goreleaser.yaml's mtime says, so LICENSE as checked out and each skein-engine as downloaded are

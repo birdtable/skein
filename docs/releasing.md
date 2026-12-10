@@ -155,6 +155,21 @@ draft. A person deletes the draft. This is the control for a change to the workf
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.
 
+## A candidate build, by hand
+
+To try a build before it is a release, build both programs from a clone, stamped with the
+version you give them:
+
+    task candidate VERSION=v0.4.1-rc.1
+
+It builds `skein`, with the page, and `skein-engine`, with cgo, into `.tools/candidate`, and
+runs each to say its version: `skein version` and `skein-engine --version` both name
+`v0.4.1-rc.1` and the commit. Without `VERSION` the stamp is what git describes, as a plain
+`task build` gives. `INTO=<folder>` builds into another folder. It runs on any branch of a
+fresh clone, with no tier and no slot but `skein job build` where the machine declares one,
+and it installs nothing: copying the two programs where your shell finds them is your own
+step.
+
 ## Long-run checks, by hand
 
 `long-runs.yml` runs what a pull request and a drain leave out, every night on main and by hand
