@@ -139,6 +139,7 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 		c.say("%s's worker starts", f.Name)
 		why, clean := c.once(ctx, f)
 		if ctx.Err() != nil {
+			c.forget(f.Name) // before the line, so whoever waits on the line reads it gone
 			c.say("%s's worker is ended", f.Name)
 			return
 		}
