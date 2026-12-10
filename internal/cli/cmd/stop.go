@@ -168,7 +168,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	case out.Closed:
 		return ui.End(ui.Done(a.Name + " is closed: " + loop.EndedWords))
 	case out.Code == ending.Code(ending.Refused):
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why))))
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why)).Because(tokenUnsaved)))
 	}
 	return out.Code
 }

@@ -1,0 +1,3 @@
+body: |-
+  - Every skein command that fails now ends on one more line, last, on stderr: `reason: <token> · retry: safe|no|after N s`. A script can branch on the token, such as `start_failed`, `unsaved_work` or `engine_down`, and learn whether running the same command again can help. A start that queued says `reason: queued · retry: no`, though it still exits 0. The exit codes are unchanged, and docs/exit-codes.md lists every token.
+time: 2026-12-10T14:59:00.000000+01:00

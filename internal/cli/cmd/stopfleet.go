@@ -172,6 +172,8 @@ type fleetTally struct {
 	// failure, in the order they ended.
 	refused []string
 	code    int
+	// unsaved is whether any was left running for work not saved (R3).
+	unsaved bool
 	// held are the agents the stop holds from the watch, in the stop's
 	// order, and down the ones it ended or found not running: the rest of
 	// held still run.
@@ -189,6 +191,7 @@ func (t *fleetTally) add(name string, out stopOutcome) {
 		t.down = append(t.down, name)
 	case out.Code == ending.Code(ending.Refused):
 		t.refuse(name, "left running: "+out.Why+" (R3)")
+		t.unsaved = true
 	default:
 		t.fail(name, out.Why, out.Code)
 	}
@@ -229,11 +232,7 @@ func (t *fleetTally) end(gone int, again, project string) int {
 	if len(t.refused) == 0 {
 		return ui.End(ui.Done(summary))
 	}
-	for _, r := range t.refused {
-		con.Info("%s", con.Attn(r))
-	}
-	ui.End(ui.NeedsYou(summary, again+" asks the rest again"))
-	return t.code
+	return t.endRefused(summary, again)
 }
 
 // leavesFirst is agents in the reporting tree's order from the bottom: the
