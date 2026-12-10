@@ -10,7 +10,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
@@ -71,14 +71,14 @@ func TestMain(m *testing.M) {
 	spec.RegisterProcesses(proc.Reader{})                                         // and the process table (wire_proc.go)
 	WatchLog = daylog.Streams                                                     // and the watch's day log (wire_daylog.go)
 	AccountsAt = func(dir string, homes func() []spec.ConfigHome) spec.Accounts { // and the guard's port (wire_cswap.go)
-		return &accounts.Port{Src: accounts.Cswap{Dir: dir}, Homes: homes}
+		return &account.Port{Src: account.Cswap{Dir: dir}, Homes: homes}
 	}
 	spec.RegisterVerdicts(runlog.Reader) // and the E2E verdicts' parser (wire_runlog.go)
 	event.Register()                     // and the record of an event an Orchestrator step sends (wire_event.go)
 	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
 	inbox.Use(inbox.NewMemory())         // and the notes, held in this process where the binary holds them in the Engine's table (wire_inbox.go)
-	accounts.Wire()                      // and the switcher and the bindings the view reads
+	account.Wire()                       // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
 	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)

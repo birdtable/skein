@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
@@ -46,7 +46,7 @@ var (
 // what only the commands read beside it.
 type crew struct {
 	loop.Crew
-	found accounts.Found
+	found account.Found
 	// report is the status the world was read from, with its runtime readings.
 	report StatusReport
 	// by is when the command's own --wait ends, zero where it has none:
@@ -70,7 +70,7 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not find Claude's config homes: %v", err))
 	}
-	cswap, err := accounts.Dir()
+	cswap, err := account.Dir()
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where the account switcher keeps its files: %v", err))
 	}

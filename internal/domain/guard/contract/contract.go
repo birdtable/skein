@@ -15,7 +15,7 @@ type Start struct {
 	// Account is the roster's account for the agent: a pin, auto, or "".
 	Account string
 	// Acct is the account the start runs on, chosen once for the round
-	// (accounts.Match); PickErr is why none could be, and Acct is then zero.
+	// (account.Match); PickErr is why none could be, and Acct is then zero.
 	Acct    spec.Account
 	PickErr error
 	Resume  bool

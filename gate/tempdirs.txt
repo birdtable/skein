@@ -12,9 +12,9 @@
 # (lower or remove the row in the change that removes the calls).
 1 cmd/skein/wire_claude_test.go
 2 cmd/skein/wire_dirs_test.go
-1 internal/accounts/fixture_test.go
-3 internal/accounts/homediff_test.go
-7 internal/accounts/homes_test.go link
+1 internal/adapters/account/fixture_test.go
+3 internal/adapters/account/homediff_test.go
+7 internal/adapters/account/homes_test.go link
 2 internal/adapters/account/cswap/accounts_test.go
 1 internal/adapters/account/cswap/fuzz_test.go
 1 internal/adapters/account/cswap/nowait_test.go

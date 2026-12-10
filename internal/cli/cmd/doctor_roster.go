@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
@@ -181,7 +181,7 @@ func printOrphans(found []DoctorOrphan) {
 // now, and is a warning for each it cannot place, and for each whose folder
 // that home's runtime has not trusted, which a start would sit at the trust
 // dialog of. No roster is no warning: doctor is the machine's.
-func placeRoster(ctx context.Context, d paths.Dirs, file string, found accounts.Found, homes []DoctorHome) []string {
+func placeRoster(ctx context.Context, d paths.Dirs, file string, found account.Found, homes []DoctorHome) []string {
 	if _, err := os.Stat(file); file == "" || errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -202,7 +202,7 @@ func placeRoster(ctx context.Context, d paths.Dirs, file string, found accounts.
 		}
 		pl := found.Place(e.Account)
 		if pl.Err != nil {
-			warn = append(warn, a.Name+": "+accounts.Pathless(pl.Err))
+			warn = append(warn, a.Name+": "+account.Pathless(pl.Err))
 			continue
 		}
 		for i := range homes {

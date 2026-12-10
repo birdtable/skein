@@ -1,4 +1,4 @@
-package accounts
+package account
 
 import (
 	"github.com/birdtable/skein/internal/kernel/paths"

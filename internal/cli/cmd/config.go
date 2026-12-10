@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
@@ -75,7 +75,7 @@ func ConfigShow(d paths.Dirs, o ConfigOptions) int {
 		e.Account = by
 		e.Sources[accountKey] = []config.Source{{File: "the command"}}
 	}
-	var at *accounts.Place
+	var at *account.Place
 	if found, _, _, err := machineHomes(d); err == nil {
 		pl := found.Place(e.Account)
 		at = &pl
@@ -110,7 +110,7 @@ func runsRow(f *formation.Formation, team string) [2]string {
 // where the agent's run logs are when runs is set, then the keys no level
 // set, in one line. at is where a start runs, shown as the account row
 // whether or not a level set it; nil leaves it out.
-func Show(e config.Effective, runs [2]string, at *accounts.Place) string {
+func Show(e config.Effective, runs [2]string, at *account.Place) string {
 	var b strings.Builder
 	who := e.Agent
 	if who == "" {
@@ -167,10 +167,10 @@ func Show(e config.Effective, runs [2]string, at *accounts.Place) string {
 // accountRow is the account row: the pin, or auto, then the home it picks
 // and that home's account, "auto → default (account-3)", from the file
 // that set it, or cswap when the account is its active one.
-func accountRow(row func(k, v, from string), e config.Effective, at accounts.Place) {
+func accountRow(row func(k, v, from string), e config.Effective, at account.Place) {
 	pin := e.Account
 	if pin == "" {
-		pin = accounts.Auto
+		pin = account.Auto
 	}
 	v := pin + " → unread"
 	if at.Err == nil {
@@ -193,7 +193,7 @@ func accountRow(row func(k, v, from string), e config.Effective, at accounts.Pla
 	}
 	row("account", v, strings.Join(from, ", "))
 	if at.Err != nil {
-		row("", accounts.Pathless(at.Err), "")
+		row("", account.Pathless(at.Err), "")
 	}
 }
 

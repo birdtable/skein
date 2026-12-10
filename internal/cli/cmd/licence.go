@@ -5,7 +5,7 @@ package cmd
 // writes to any home.
 
 import (
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 )
 
@@ -25,16 +25,16 @@ func (st starting) Lacks(label string) []string {
 	if def == nil || !ok || h.Err != nil {
 		return nil
 	}
-	return accounts.Differs(h.Label, *def, accounts.ReadFeatures(h.Dir))
+	return account.Differs(h.Label, *def, account.ReadFeatures(h.Dir))
 }
 
 // otherHome is the home labelled label when it is not the default one, the
 // home skein names "default" whether or not CLAUDE_CONFIG_DIR is set.
-func otherHome(homes []accounts.Home, label string) (accounts.Home, bool) {
+func otherHome(homes []account.Home, label string) (account.Home, bool) {
 	for _, h := range homes {
 		if h.Label == label {
-			return h, h.Source != accounts.FromDefault
+			return h, h.Source != account.FromDefault
 		}
 	}
-	return accounts.Home{}, false
+	return account.Home{}, false
 }

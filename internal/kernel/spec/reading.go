@@ -19,7 +19,7 @@ type AccountReading struct {
 }
 
 // An Account is the home a start runs in and the account that home runs on,
-// chosen once for the start from the roster's value (accounts.Match). It
+// chosen once for the start from the roster's value (account.Match). It
 // names the home by its label and holds no folder: the adapter that starts
 // the session turns the label into one.
 type Account struct {
