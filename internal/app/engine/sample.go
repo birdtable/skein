@@ -94,3 +94,18 @@ func (s *Sampler) sum(root int) (total int64, read, unread int, err error) {
 	}
 	return total, read, unread, nil
 }
+
+// NewSampler is a Sampler of project that reads each agent's process tree
+// through procs and its memory through footprint, and records through put.
+func NewSampler(project string, now func() time.Time, procs spec.Processes, footprint func(pid int) (int64, error),
+	put func(ctx context.Context, e spec.SpoolEvent) error) *Sampler {
+	return &Sampler{Project: project, Now: now, Footprint: footprint, Put: put,
+		Tree: func(root int) ([]int, error) {
+			tree, err := procs.Tree(root)
+			pids := make([]int, 0, len(tree))
+			for _, p := range tree {
+				pids = append(pids, p.PID)
+			}
+			return pids, err
+		}}
+}
