@@ -1,6 +1,7 @@
 package process
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -370,7 +371,7 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 // writer, opened again if it was closed. A name skein.toml does not allow is
 // refused, and so is a fleet not owned, or owned by an engine that opens no
 // database.
-func (f *Fleets) Rows(name string) (door.Rows, error) {
+func (f *Fleets) Rows(ctx context.Context, name string) (door.Rows, error) {
 	if !paths.IsName(name) {
 		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
 	}
@@ -389,7 +390,7 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 			return nil, fmt.Errorf("%s's database can't be opened again, so its rows can't be kept: %w", name, err)
 		}
 	}
-	return f.handOut(name, db), nil
+	return f.handOut(ctx, name, db), nil
 }
 
 // Ledger is the database the fleet name's ledger and events are kept in, the
@@ -397,14 +398,14 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 // stops or lets the fleet go, with no entry on the list and no worker. A
 // read (write false) of a fleet that has no database is nil and no error,
 // and makes none. A name skein.toml does not allow is refused.
-func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
+func (f *Fleets) Ledger(ctx context.Context, name string, write bool) (door.Rows, error) {
 	if !paths.IsName(name) {
 		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if db, ok := f.dbs[name]; ok {
-		return f.handOut(name, db), nil
+		return f.handOut(ctx, name, db), nil
 	}
 	if f.open == nil || f.has == nil {
 		return nil, fmt.Errorf("this engine opens no database, so %s's ledger is not kept", name)
@@ -422,7 +423,7 @@ func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s's database can't be opened: %w", name, err)
 	}
-	return f.handOut(name, db), nil
+	return f.handOut(ctx, name, db), nil
 }
 
 // opened tells the weighing, without waiting, that a fleet's database was

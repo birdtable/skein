@@ -1,11 +1,13 @@
 package process
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -31,7 +33,7 @@ func TestAnIdleFleetsDatabaseClosesAndOpensAgainAtItsNextCall(t *testing.T) {
 		}
 	}
 	step(9 * time.Minute)
-	if _, err := f.Rows("tidy"); err != nil {
+	if _, err := f.Rows(context.Background(), "tidy"); err != nil {
 		t.Fatal(err)
 	}
 	step(time.Minute)
@@ -46,7 +48,7 @@ func TestAnIdleFleetsDatabaseClosesAndOpensAgainAtItsNextCall(t *testing.T) {
 	if owned := f.Owned(); len(owned) != 2 {
 		t.Errorf("owned %+v after an idle close, want both fleets", owned)
 	}
-	if _, err := f.Rows("acme"); err != nil {
+	if _, err := f.Rows(context.Background(), "acme"); err != nil {
 		t.Fatalf("acme's rows after its idle close: %v", err)
 	}
 	if got, want := dbs.said(), []string{"open acme", "open tidy", "closing acme", "close acme", "open acme"}; !slices.Equal(got, want) {
@@ -75,5 +77,56 @@ func TestNoIdleCloseWhileABackupReadsADatabase(t *testing.T) {
 	}
 	if got := f.CloseIdle(later, time.Minute, func(string, ...any) {}); !slices.Equal(got, []string{"acme"}) {
 		t.Errorf("closed %q once the backup ended, want acme", got)
+	}
+}
+
+// Test: the Engine's own worker handing out a fleet's database is no use of
+// it: a fleet only the worker asks for closes at the idle time, and one a
+// hook, a command or a page asked for within it keeps its database.
+//
+// What it costs when this fails: a quiet fleet's database, tens of megabytes
+// each, stays open for as long as its worker runs, which is as long as the
+// fleet is owned.
+func TestTheWorkersRoundsAreNoUseOfAFleetsDatabase(t *testing.T) {
+	t.Parallel()
+	dbs := &opened{}
+	f, _ := wiredFleets(t, dbs, nil, nil)
+	at := time.Date(2026, 12, 10, 17, 0, 0, 0, time.UTC)
+	var mu sync.Mutex
+	f.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return at }
+	step := func(d time.Duration) { mu.Lock(); defer mu.Unlock(); at = at.Add(d) }
+	file := roster(t, "skein.toml")
+	for _, name := range []string{"acme", "tidy"} {
+		if _, err := f.Own(spec.Fleet{Name: name, File: file}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	worker := door.WithAsker(context.Background(), door.WorkerAsker)
+	asker := door.WithAsker(context.Background(), "skein status")
+	for range 11 {
+		step(time.Minute)
+		if _, err := f.Rows(worker, "acme"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Ledger(worker, "tidy", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.Rows(context.Background(), "tidy"); err != nil { // an unnamed asker, an old binary's
+		t.Fatal(err)
+	}
+	if got := f.CloseIdle(f.now(), 10*time.Minute, func(string, ...any) {}); !slices.Equal(got, []string{"acme"}) {
+		t.Errorf("closed %q after acme's worker alone asked for 11 minutes, want acme alone", got)
+	}
+	if _, err := f.Rows(asker, "acme"); err != nil { // opened again by a command
+		t.Fatal(err)
+	}
+	step(8 * time.Minute)
+	if _, err := f.Rows(worker, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	step(time.Minute)
+	if got := f.CloseIdle(f.now(), 10*time.Minute, func(string, ...any) {}); slices.Contains(got, "acme") {
+		t.Errorf("closed %q, but a command asked for acme within the window", got)
 	}
 }

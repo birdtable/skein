@@ -57,7 +57,7 @@ func TestTwentyFleetsStayUnderTheBudget(t *testing.T) {
 		if _, err := f.Own(spec.Fleet{Name: name, File: file}); err != nil {
 			t.Fatal(err)
 		}
-		rows, err := f.Rows(name)
+		rows, err := f.Rows(context.Background(), name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestTwentyFleetsStayUnderTheBudget(t *testing.T) {
 	mu.Unlock()
 	inUse := []string{"fleet01", "fleet02"}
 	for _, name := range inUse {
-		if _, err := f.Rows(name); err != nil {
+		if _, err := f.Rows(context.Background(), name); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -28,7 +28,7 @@ func givenRoutes(mux *http.ServeMux, k Keeper) {
 	writeUpTo(mux, k, GivenPath, givenMax, givenHead, putGiven)
 	mux.HandleFunc("GET "+GivenPath, func(w http.ResponseWriter, r *http.Request) {
 		fleet := r.URL.Query().Get(spec.EngineFleetQuery)
-		rows, err := k.Rows(fleet)
+		rows, err := k.Rows(r.Context(), fleet)
 		if err != nil {
 			refused(w, err)
 			return
