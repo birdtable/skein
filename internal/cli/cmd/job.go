@@ -107,7 +107,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		tellf("skein: %v\n", err)
 	}
-	return code
+	return passed(code)
 }
 
 // JobStop stops the caller's runs of name's job, or every job's (jobs.StopRuns).

@@ -109,6 +109,8 @@ func Execute(stamped, commit string) int {
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
 	cmd.SetConsole(session(terminal()))
+	ui.Ended, ui.Cause, ui.Passed = nil, "", false
+	ui.Outcomes, ui.Fleet, reporting, verb, named = nil, "", false, "", ""
 	args := os.Args[1:]
 	cmd.SetBuild(stamped, commit)
 	tree := newRoot(stamped, commit)
@@ -147,6 +149,8 @@ func Execute(stamped, commit string) int {
 		// twice): neither is a command line misread
 		code = ending.Code(ending.Failed)
 	}
+	sayAgents(code)
+	sayReason(code)
 	j.finish(code)
 	return code
 }
@@ -333,6 +337,7 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 	root.PersistentFlags().String("file", "skein.toml", "The formation file (env: SKEIN_FILE)")
 	root.PersistentFlags().String("project", "", "A registered project, wherever this runs (env: SKEIN_PROJECT)")
 	addCommands(root, version, commit)
+	wireAgentJSON(root)
 	applyFlags(root)
 	root.CompletionOptions.HiddenDefaultCmd = true
 	// The help flag, the help command and completion are the tree's own, made

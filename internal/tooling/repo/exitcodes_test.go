@@ -5,12 +5,16 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
@@ -37,6 +41,41 @@ line.
 	}
 	fmt.Fprintf(&b, "\nThe table also holds %s, at code %d, because go-console's session needs\nthe kind. No skein command ends on it.\n",
 		ending.Declined, ending.Code(ending.Declined))
+	b.WriteString(`
+## A failure's last line
+
+A run that fails ends on one more line, last, on stderr, so a ` + "`--json`" + ` run's stdout
+stays its objects: why, in a token a script matches, and whether running the
+same command again can help. A start that queued says it too, though it exits 0.
+
+    reason: <token> · retry: safe|no|after N s
+
+A command whose exit code is another program's (` + "`skein job`" + `'s
+command, the forge program, the hook) passes it on with no line.
+
+| Token | Retry | Meaning |
+|---|---|---|
+`)
+	toks := slices.Sorted(maps.Keys(words.Tokens()))
+	for _, t := range toks {
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, words.RetryOf(t), words.TokenMeaning(t))
+	}
+	b.WriteString(`
+## An agent's verb in ` + "`--json`" + `
+
+` + "`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release`" + ` with ` + "`--apply --json`" + `
+answer once the run ends, with one object on stdout. The person's lines and the reason
+line go to stderr, and the exit code is the text form's. A dry run's ` + "`--json`" + ` is
+the plan.
+
+    {"fleet": "acme",
+     "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
+     "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+An agent's result is one of: ` + strings.Join(ui.Results(), ", ") + `. Its reason and
+retry, and the run's, are the tokens above, or null.
+`)
 	b.WriteString(`
 ## The old codes
 

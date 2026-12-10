@@ -76,6 +76,10 @@ type EngineAction struct {
 	Action  string `json:"action"`
 	Outcome string `json:"outcome"`
 	Reason  string `json:"reason,omitempty"`
+	// Agent is the agent the action is of, where it is one agent's: what a
+	// --json run's line for it is named by. Empty from a worker of a
+	// release before it, and for an action of no one agent.
+	Agent string `json:"agent,omitempty"`
 }
 
 // The outcomes of an EngineAction.

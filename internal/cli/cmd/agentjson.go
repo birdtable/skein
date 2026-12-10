@@ -1,0 +1,115 @@
+package cmd
+
+// What an agent's verb came to for each agent, told for a --json run's
+// answer (the root prints it): from the plan an apply did, from the actions
+// the Engine's worker said it did, and from a fleet stop's closes.
+
+import (
+	"strings"
+
+	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// reportsAs is fl, its project now the fleet a --json run's answer names.
+func reportsAs(fl *crew) *crew {
+	if fl.Roster != nil {
+		ui.Fleet = fl.Roster.Project
+	}
+	return fl
+}
+
+// resultOf is the result an action of do comes to, with why where it has a
+// cause: failed is whether it was tried and did not take, and "" for an
+// action that comes to nothing of an agent's (leave).
+func resultOf(do string, failed bool) (string, reasons.Token) {
+	switch do {
+	case plan.Start, plan.Restart, plan.Resume:
+		switch {
+		case failed:
+			return ui.ResultNotStarted, reasons.CauseStartFailed
+		case do == plan.Resume:
+			return ui.ResultResumed, ""
+		}
+		return ui.ResultStarted, ""
+	case plan.Queued, plan.Wait:
+		return ui.ResultQueued, reasons.CauseQueued
+	case plan.Blocked:
+		return ui.ResultHeld, reasons.CauseNotReady
+	case plan.Sleep, plan.Park:
+		if failed {
+			return ui.ResultRefused, ""
+		}
+		return ui.ResultParked, ""
+	}
+	return "", ""
+}
+
+// toldApply tells what each action of p came to, by its do and whether
+// its result in res failed, and gives res back.
+func toldApply(p plan.Plan, res []plan.Result) []plan.Result {
+	failed := map[string]bool{}
+	for _, r := range res {
+		failed[r.Agent] = r.Err != ""
+	}
+	for _, a := range p.Actions {
+		if r, why := resultOf(a.Do, failed[a.Agent]); r != "" {
+			ui.AddOutcome(a.Agent, r, why)
+		}
+	}
+	return res
+}
+
+// toldActions tells what each of xs the Engine's worker did came to, each
+// of one agent's, by its ledger action, and gives xs back.
+func toldActions(xs []spec.EngineAction) []spec.EngineAction {
+	for _, x := range xs {
+		if r, why := ledgerResult(x); x.Agent != "" && r != "" {
+			ui.AddOutcome(x.Agent, r, why)
+		}
+	}
+	return xs
+}
+
+// ledgerResult is the result x, a line the worker's apply wrote, comes to,
+// with why where it has a cause, and "" for one that is no agent's result
+// (a clone, a worktree). A failure is a start's: the worker's applies are
+// starts.
+func ledgerResult(x spec.EngineAction) (string, reasons.Token) {
+	switch action := strings.TrimSuffix(x.Action, " "+x.Agent); {
+	case enginecmd.Unsaved(x):
+		return ui.ResultNotStopped, tokenUnsaved
+	case action == spec.LedgerStarted:
+		return ui.ResultStarted, ""
+	case action == spec.LedgerResumed:
+		return ui.ResultResumed, ""
+	case action == spec.LedgerQueued:
+		return ui.ResultQueued, reasons.CauseQueued
+	case action == spec.LedgerFailed:
+		return ui.ResultNotStarted, reasons.CauseStartFailed
+	case action == spec.LedgerClosed:
+		return ui.ResultStopped, ""
+	case action == spec.LedgerParked:
+		return ui.ResultParked, ""
+	case strings.HasPrefix(action, spec.LedgerRefused):
+		return ui.ResultRefused, ""
+	}
+	return "", ""
+}
+
+// toldStop tells what a fleet stop's close of name came to: stopped, or not
+// stopped, for work not saved where that is why (R3).
+func toldStop(name string, out stopOutcome) {
+	switch {
+	case out.Closed:
+		ui.AddOutcome(name, ui.ResultStopped, "")
+	case out.Code == ending.Code(ending.Refused):
+		ui.AddOutcome(name, ui.ResultNotStopped, tokenUnsaved)
+	default:
+		ui.AddOutcome(name, ui.ResultNotStopped, "")
+	}
+}
