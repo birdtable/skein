@@ -387,6 +387,9 @@ func refusal(resp *http.Response, method, path string) error {
 		if mismatched(resp, r) {
 			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch(r.Error))
 		}
+		if reasons.IsOffTheList(r.Error) {
+			return noWorkerSaying(r.Error)
+		}
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
 	case mismatched(resp, r):
 		return doorMismatch(r.Error)
@@ -440,3 +443,10 @@ type doorMismatch string
 
 func (m doorMismatch) Error() string      { return string(m) }
 func (doorMismatch) Is(target error) bool { return target == spec.ErrDoorMismatch }
+
+// noWorkerSaying is spec.ErrEngineNoWorker whose text is the refusal's own
+// sentence, which names the fix and needs no sentinel's words before it.
+type noWorkerSaying string
+
+func (n noWorkerSaying) Error() string      { return string(n) }
+func (noWorkerSaying) Is(target error) bool { return target == spec.ErrEngineNoWorker }
