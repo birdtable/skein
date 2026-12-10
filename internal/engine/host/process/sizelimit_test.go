@@ -173,3 +173,34 @@ func TestTheMachinesDatabasePastItsSizeLimitIsTrimmedToTheHourAndCompacted(t *te
 }
 
 func (sizedMachine) Close() error { return nil }
+
+// The machine's database whose file is past its size limit while its used
+// blocks are under it, as on the Mac on 10 Dec at 22:47Z (601 MiB, 441 MiB
+// used), with no call old enough to sweep, is compacted, whatever share of
+// it is free: its free blocks are all that keeps it past the limit.
+//
+// What it costs when this fails: the sweep deletes nothing, so nothing
+// compacts the file, and it stays past its limit until its rows age out
+// days later.
+func TestTheMachinesFilePastItsSizeLimitWithItsUsedBlocksUnderItIsCompacted(t *testing.T) {
+	at := time.Date(2026, 12, 10, 22, 47, 0, 0, time.UTC)
+	var rows []time.Time
+	for m := range 8 * 60 { // a row a minute since 14:47Z, 0.9 MiB each: 441 MiB used
+		rows = append(rows, at.Add(-time.Duration(m)*time.Minute))
+	}
+	compacted := 0
+	db := sizedMachine{rows: &rows, per: 941 << 10, compacted: &compacted}
+	f := NewFleets(func() time.Time { return at })
+	f.machine = db
+	c := Config{Machine: "box", Databases: sizedDatabases{sizer: sizer{"machine": 601 << 20}}, Compact: spec.CompactRule{MinFree: 0.25},
+		Sweep: func(string) (spec.SweepRule, error) {
+			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
+		}}
+	f.sweepMachine(t.Context(), c, map[string]time.Time{}, func() time.Time { return at })
+	if len(rows) != 8*60 {
+		t.Fatalf("%d rows left of %d: the sweep deleted rows under the limit", len(rows), 8*60)
+	}
+	if compacted != 1 {
+		t.Errorf("the machine's database was compacted %d times, want once: its file is past the limit", compacted)
+	}
+}

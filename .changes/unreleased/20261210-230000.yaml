@@ -1,0 +1,3 @@
+body: |-
+  - A database whose file is past its size limit while what it holds is under the limit is now compacted at the next sweep. The machine's database stayed at 601 MiB against its 512 MiB limit, its free space never given back, because nothing was old enough to delete and only a sweep that deleted rows compacted the file.
+time: 2026-12-10T23:00:00.000000Z
