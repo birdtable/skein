@@ -90,10 +90,6 @@ type AgentStatus struct {
 	// no push gate until it starts through skein.
 	Adopted bool             `json:"adopted,omitempty"`
 	Denied  []observe.Denial `json:"denied,omitempty"` // calls each deny rule refused it today
-	// Waiting is how many notes wait in its inbox not read yet, and
-	// WaitingUnread why its inbox could not be read, never 0 for unread.
-	Waiting       int    `json:"waiting,omitempty"`
-	WaitingUnread string `json:"waitingUnread,omitempty"`
 	// several is more than one session matching it, none by anything
 	// stronger than its folder: the plan starts nothing beside them.
 	several bool
@@ -178,7 +174,6 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markPanes(ctx, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
-		markWaiting(f, &r) // status_notes.go
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
 		r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
