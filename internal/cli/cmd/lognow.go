@@ -81,7 +81,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		return ending.As(ending.NotReady, closed(ui.Refused("the run log is written by the fleet's worker under the Engine, and this fleet has none: "+names.Expand(names.Tool+" {engine} start"))))
 	}
 	c := spec.EngineCommand{Command: logNowCommand, Caller: who, Plan: keep, Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{argText: text}}
+		Args: map[string]string{argText: text, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:
