@@ -41,13 +41,60 @@ type InitOptions struct {
 
 var notName = regexp.MustCompile(`[^a-z0-9-]+`)
 
-// Init writes skein.toml and docs/runs/<date>.md, under the rule that nothing
-// changes without --apply: a dry run says what it would write. It refuses to
-// write over a skein.toml that is there.
-func Init(o InitOptions) int {
+// An InitPlan is what init would write, worked out and checked and not yet
+// written: the app shows it as its plan, and Apply is the one writer both it
+// and the command use.
+type InitPlan struct {
+	// Dir is the project's folder.
+	Dir string
+	// Toml is the roster's path, Body what goes in it and What its one-line
+	// description.
+	Toml, What string
+	Body       []byte
+	// Runlog is the run log's path under Dir, Log what goes in it.
+	Runlog, Log string
+}
+
+// initFailure is a plan init refuses, by what it refused.
+type initFailure struct {
+	kind  initFailKind
+	path  string
+	team  int
+	cause error
+}
+
+type initFailKind int
+
+const (
+	failDir initFailKind = iota
+	failExists
+	failRead
+	failTeam
+	failCheck
+)
+
+// Error says it as the command does, without its colours.
+func (e *initFailure) Error() string {
+	switch e.kind {
+	case failDir:
+		return fmt.Sprintf("could not tell which folder this is: %v", e.cause)
+	case failExists:
+		return e.path + " is there already, and init writes only a new one"
+	case failRead:
+		return fmt.Sprintf("could not read %s: %v", e.path, e.cause)
+	case failTeam:
+		return fmt.Sprintf("--team %d: a team here is 1 to %d agents, a lead and the rest under it", e.team, formation.MaxTeam)
+	case failCheck:
+	}
+	return fmt.Sprintf("init writes no skein.toml that fails its own check: %v", e.cause)
+}
+
+// PlanInit is what Init would write for o, reading only: the folder, whether a
+// skein.toml is already in it, and the starter's own check.
+func PlanInit(o InitOptions) (InitPlan, error) {
 	dir, err := initDir(o)
 	if err != nil {
-		return ui.Die("could not tell which folder this is: %v", err)
+		return InitPlan{}, &initFailure{kind: failDir, cause: err}
 	}
 	project := o.Project
 	if project == "" {
@@ -63,41 +110,88 @@ func Init(o InitOptions) int {
 	}
 	toml := filepath.Join(dir, formation.FileName)
 	if _, err := os.Stat(toml); err == nil {
-		return ui.End(ui.Refused(ui.Name(toml) + " is there already, and init writes only a new one"))
+		return InitPlan{}, &initFailure{kind: failExists, path: toml}
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return ui.Die("could not read %s: %v", ui.Name(toml), err)
+		return InitPlan{}, &initFailure{kind: failRead, path: toml, cause: err}
 	}
 	body, what := formation.Starter(project, o.Pin, repo), "1 agent (builder), launcher tmux, cap 1"
 	switch {
 	case o.Team == 0 || o.Team == 1:
 	case o.Team < 0 || o.Team > formation.MaxTeam:
-		return ending.As(ending.Usage, ui.Die("--team %d: a team here is 1 to %d agents, a lead and the rest under it", o.Team, formation.MaxTeam))
+		return InitPlan{}, &initFailure{kind: failTeam, team: o.Team}
 	default:
 		body = formation.TeamStarter(project, o.Pin, repo, o.Team)
 		what = fmt.Sprintf("%d agents (a lead, %s), launcher tmux, cap %d", o.Team, teamOf(o.Team), o.Team)
 	}
 	if _, err := formation.Parse(toml, body); err != nil {
 		// what the check refuses is the person's flags, the starter's only parts that vary
-		return ending.As(ending.Usage, ui.Die("init writes no skein.toml that fails its own check: %v", err))
+		return InitPlan{}, &initFailure{kind: failCheck, cause: err}
 	}
-	runlog := filepath.Join("docs", "runs", now.Format("2006-01-02")+".md")
+	return InitPlan{Dir: dir, Toml: toml, Body: body, What: what,
+		Runlog: filepath.Join("docs", "runs", now.Format("2006-01-02")+".md"),
+		Log:    "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"}, nil
+}
 
-	con.Change("write %s  %s", formation.FileName, what)
-	con.Change("write %s", runlog)
+// initWriteFailure is a write of Apply that failed, with the file it was for.
+type initWriteFailure struct {
+	what  string
+	cause error
+}
+
+func (e *initWriteFailure) Error() string { return fmt.Sprintf("could not %s: %v", e.what, e.cause) }
+
+// Apply writes the plan: the roster, then the run log's folder and file. It is
+// the one place init writes; a run log that is there already is left.
+func (p InitPlan) Apply() error {
+	if err := writeNew(p.Toml, p.Body); err != nil {
+		return &initWriteFailure{what: "write " + p.Toml, cause: err}
+	}
+	if err := os.MkdirAll(filepath.Join(p.Dir, "docs", "runs"), 0o750); err != nil {
+		return &initWriteFailure{what: "make docs/runs", cause: err}
+	}
+	if err := writeNew(filepath.Join(p.Dir, p.Runlog), []byte(p.Log)); err != nil && !errors.Is(err, fs.ErrExist) {
+		return &initWriteFailure{what: "write " + p.Runlog, cause: err}
+	}
+	return nil
+}
+
+// Init writes skein.toml and docs/runs/<date>.md, under the rule that nothing
+// changes without --apply: a dry run says what it would write. It refuses to
+// write over a skein.toml that is there.
+func Init(o InitOptions) int {
+	p, err := PlanInit(o)
+	if fail, ok := errors.AsType[*initFailure](err); ok {
+		switch fail.kind {
+		case failDir:
+			return ui.Die("could not tell which folder this is: %v", fail.cause)
+		case failExists:
+			return ui.End(ui.Refused(ui.Name(fail.path) + " is there already, and init writes only a new one"))
+		case failRead:
+			return ui.Die("could not read %s: %v", ui.Name(fail.path), fail.cause)
+		case failTeam:
+			return ending.As(ending.Usage, ui.Die("--team %d: a team here is 1 to %d agents, a lead and the rest under it", fail.team, formation.MaxTeam))
+		case failCheck:
+			return ending.As(ending.Usage, ui.Die("init writes no skein.toml that fails its own check: %v", fail.cause))
+		}
+	}
+	con.Change("write %s  %s", formation.FileName, p.What)
+	con.Change("write %s", p.Runlog)
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {init} --apply"))))
 	}
-	if err := writeNew(toml, body); err != nil {
-		return ui.Die("could not write %s: %v", ui.Name(toml), err)
+	if err := p.Apply(); err != nil {
+		if w, ok := errors.AsType[*initWriteFailure](err); ok {
+			switch w.what {
+			case "write " + p.Toml:
+				return ui.Die("could not write %s: %v", ui.Name(p.Toml), w.cause)
+			case "make docs/runs":
+				return ui.Die("could not make docs/runs: %v", w.cause)
+			}
+			return ui.Die("could not write %s: %v", p.Runlog, w.cause)
+		}
+		return ui.Die("%v", err)
 	}
-	log := "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"
-	if err := os.MkdirAll(filepath.Join(dir, "docs", "runs"), 0o750); err != nil {
-		return ui.Die("could not make docs/runs: %v", err)
-	}
-	if err := writeNew(filepath.Join(dir, runlog), []byte(log)); err != nil && !errors.Is(err, fs.ErrExist) {
-		return ui.Die("could not write %s: %v", runlog, err)
-	}
-	return ui.End(ui.Done("wrote " + formation.FileName + " and " + runlog))
+	return ui.End(ui.Done("wrote " + formation.FileName + " and " + p.Runlog))
 }
 
 // initDir is the project's folder: o.Dir, or the current one.
