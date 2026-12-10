@@ -4,5 +4,4 @@ stop_test.go /proc
 stop_test.go /proc
 stop_test.go /proc
 stop_test.go exec.Command
-stop_test.go time.Since
 stopcmd_test.go /proc

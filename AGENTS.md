@@ -36,7 +36,11 @@ run).
     when it changes the Taskfile, `gate/`, `hooks/`, `tools/` or the gate's code; those of
     `internal/tooling/register` when it changes the register. A push of Go code, docs or change
     files alone runs none of them: the drain's hosted run holds the whole-tree rules (the layers,
-    R7's words over every file, the register's rows), and a red there is one re-cut. A push
+    R7's words over every file, the register's rows), and a red there is one re-cut. The tests
+    the push itself adds or changes run too (`new-tests`): each Test function whose own lines
+    changed, ten times in a shuffled order on its own package, so a test that leans on another's
+    state or its own earlier run is red at the push and not first in the drain (`task new-tests
+    RACE=1` adds the race detector, as the drain's hosted run takes it). A push
     to main, of a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` run them all. Then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
@@ -48,8 +52,7 @@ run).
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
     compile and no test), secrets, gofmt and golangci-lint over the changed packages whole, against the preset's pinned revision as the full push lints (dupl compares a new file with its old siblings)
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line), with no `skein job` slot unless machine.toml declares a `lint` job, whose slots the two
-    runs take (docs/testing.md, Slots), and
+    counts every line), with no `skein job` slot (a full push's lint takes a `lint` job's slots where machine.toml declares one, docs/testing.md, Slots), and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
     nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
     own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh

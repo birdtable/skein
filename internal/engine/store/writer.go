@@ -71,9 +71,10 @@ type Writer struct {
 	// compactions is what the last compaction did and what one under way
 	// is doing, for Jobs.
 	compactions compactions
-	// copied, where set, runs once a compaction's copy is made and before
+	// begun, where set, runs once a compaction's snapshot is taken and
+	// before it is written out; copied, once its copy is made and before
 	// its replay: the tests write there.
-	copied func()
+	begun, copied func()
 }
 
 var _ spec.Store = (*Writer)(nil)

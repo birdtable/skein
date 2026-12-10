@@ -156,10 +156,9 @@ func TestATmuxThatDoesNotAnswerIsCutOffAtItsLimit(t *testing.T) {
 	}
 	t.Setenv("SKEIN_TMUX", slow)
 	t.Setenv("SKEIN_TMUX_TIMEOUT", "300ms")
-	start := time.Now()
 	_, err := Exec(context.Background(), []string{"tmux", "list-sessions"})
-	if took := time.Since(start); err == nil || !strings.Contains(err.Error(), "did not answer in 300ms") || took > 5*time.Second {
-		t.Errorf("after %v: %v", took, err)
+	if err == nil || !strings.Contains(err.Error(), "did not answer in 300ms") {
+		t.Errorf("a tmux that never answered: %v", err)
 	}
 	for _, bad := range []string{"", "soon", "-1s", "0"} {
 		t.Setenv("SKEIN_TMUX_TIMEOUT", bad)

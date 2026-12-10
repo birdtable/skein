@@ -34,7 +34,12 @@ type stat struct {
 	max      time.Duration
 	recent   [60]int
 	recentAt [60]int64
+	took     [sampleKept]time.Duration // the last sampleKept calls' times, a ring
 }
+
+// sampleKept is how many of a route's latest calls' times each asker keeps,
+// for the p99 of a route.
+const sampleKept = 256
 
 // routeStats is every route's and asker's stat, and each worker's memory.
 type routeStats struct {
@@ -120,6 +125,7 @@ func (s *routeStats) add(route, who string, took time.Duration) {
 	st.calls++
 	st.total += took
 	st.max = max(st.max, took)
+	st.took[(st.calls-1)%sampleKept] = took
 	sec := s.now().Unix()
 	i := int(sec % int64(len(st.recent)))
 	if st.recentAt[i] != sec {
@@ -193,4 +199,23 @@ func AskerFrom(ctx context.Context) string {
 // WithAsker is ctx as a call by the asker name makes it.
 func WithAsker(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, askerKey{}, name)
+}
+
+// p99 is the 99th percentile of the latest calls' times, in whole
+// milliseconds, of the route whose pattern is "POST path" over every asker,
+// and whether the door holds a call of it.
+func (s *routeStats) p99(path string) (int, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var took []time.Duration
+	for k, st := range s.by {
+		if k[0] == path || strings.HasSuffix(k[0], " "+path) {
+			took = append(took, st.took[:min(st.calls, sampleKept)]...)
+		}
+	}
+	if len(took) == 0 {
+		return 0, false
+	}
+	slices.Sort(took)
+	return int(took[(len(took)*99+99)/100-1].Milliseconds()), true
 }

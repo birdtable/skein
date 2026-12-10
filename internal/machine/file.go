@@ -450,6 +450,12 @@ type Job struct {
 	// leaves the run its own choice. CoreErrors holds slots x cores under
 	// the machine's cores less JobCoreReserve.
 	Cores int `toml:"cores"`
+	// QuickPackages is the most packages a go test run may name and still
+	// take no slot: skein job runs it at once, beside whatever holds the
+	// slots, since a few packages' tests are seconds of CPU. A pattern that
+	// reaches the tree (./...), -race, -fuzz and -bench are never quick.
+	// Unset (0) leaves every run in the queue.
+	QuickPackages int `toml:"quick_packages"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
@@ -903,6 +909,9 @@ func (c Config) checkJobs() []error {
 		}
 		if j.Cores < 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: cores is %d, and a run uses 1 core or more (unset leaves it free)", name, j.Cores))
+		}
+		if j.QuickPackages < 0 {
+			errs = append(errs, fmt.Errorf("jobs.%s: quick_packages is %d, and it counts packages (unset or 0 leaves every run in the queue)", name, j.QuickPackages))
 		}
 		if v := j.StallAfter; v != "" {
 			if d, err := time.ParseDuration(v); err != nil || d <= 0 {

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -206,5 +207,42 @@ func TestAFleetsLastUseIsItsLastHandOutAndNotTheLoops(t *testing.T) {
 	}
 	if got := used(); !got.Equal(at) {
 		t.Errorf("acme last used %v after its ledger was read, want %v", got, at)
+	}
+}
+
+// Keeping says each fleet's last use and its asker, kept past the idle
+// close, and the fleet's own worker is no use.
+//
+// What it costs when this fails: `skein engine` names the worker as who is
+// keeping a fleet's database open, or forgets the use once it closed.
+func TestKeepingSaysWhoLastUsedAFleetAndWhen(t *testing.T) {
+	t.Parallel()
+	dbs := &opened{}
+	f, _ := wiredFleets(t, dbs, nil, nil)
+	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
+	f.now = func() time.Time { return at }
+	f.keeping = &spec.KeepingBook{}
+	f.keeping.Put(spec.Keeping{Fleet: "acme", State: spec.KeepingKept})
+	if _, err := f.Own(spec.Fleet{Name: "acme", File: roster(t, "skein.toml")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Keeping()[0]; got.LastUse != nil || got.UsedBy != "" {
+		t.Errorf("a fleet nothing asked of reads used: %+v", got)
+	}
+	at = at.Add(time.Minute)
+	if _, err := f.Rows(door.WithAsker(context.Background(), "skein hook"), "acme"); err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(time.Minute)
+	if _, err := f.Rows(door.WithAsker(context.Background(), door.WorkerAsker), "acme"); err != nil {
+		t.Fatal(err)
+	}
+	got := f.Keeping()[0]
+	if got.UsedBy != "skein hook" || got.LastUse == nil || !got.LastUse.Equal(at.Add(-time.Minute)) {
+		t.Errorf("last use %+v, want skein hook a minute ago", got)
+	}
+	f.CloseIdle(at.Add(time.Hour), time.Minute, func(string, ...any) {})
+	if got := f.Keeping()[0]; got.UsedBy != "skein hook" {
+		t.Errorf("the use was forgotten with the close: %+v", got)
 	}
 }

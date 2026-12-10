@@ -279,7 +279,10 @@ and prints each database's limits as it read them, `unlimited` where one is off.
 A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
 the machine's database and in each fleet's. A
 fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
-the disk holds the copy twice over. The copy is made while the database goes on taking writes. Then,
+the disk holds the copy twice over. The copy is made while the database goes on taking writes: the
+database writes what it holds to a folder beside its file, and a second DuckDB reads it into the copy
+with up to 1 GiB of memory of its own, only while the copy is made, so a primary key's index, which
+DuckDB builds in memory, never takes the database's own memory limit. A backup is made the same way. Then,
 for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the
 two are checked table by table, and the copy is put in the file's place. A compaction that would take
 longer, or that fails anywhere before the swap, removes its copy and leaves the file as it was. The
