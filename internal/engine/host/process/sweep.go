@@ -8,6 +8,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/retain"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -65,15 +66,17 @@ func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatab
 	if rule.KeepDays > 0 {
 		deleted += sweepDetail(ctx, c, name, db, rule, at)
 	}
-	if es, ok := db.(spec.EdgeSweeper); ok && rule.EdgeOKDays > 0 && rule.EdgeFailedDays > 0 {
-		swept, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays))
+	sized := sweepToSize(ctx, c, name, db, rule, at)
+	deleted += sized
+	if es, ok := db.(spec.EdgeSweeper); ok && (rule.EdgeOKDays > 0 || rule.EdgeFailedDays > 0) {
+		swept, err := es.SweepEdges(ctx, cutoffOf(at, rule.EdgeOKDays), cutoffOf(at, rule.EdgeFailedDays))
 		if err != nil {
 			said(c.Say)("%s's calls were not swept whole: %v", name, err)
 		}
 		deleted += ledgerSwept(ctx, c, name, db, swept, sweptLine(c, name, at, rule))
 	}
 	if deleted > 0 {
-		compact(ctx, c, name, db)
+		compact(ctx, sizeCompact(c, sized), name, db)
 	}
 	if nk, ok := db.(spec.NoteKeeper); ok && c.Notes != nil && rule.NoteKeepDays > 0 {
 		sweepNotes(ctx, c, name, nk, at.AddDate(0, 0, -rule.NoteKeepDays))
@@ -170,18 +173,82 @@ func (f *Fleets) sweepMachine(ctx context.Context, c Config, last map[string]tim
 		return
 	}
 	last[machineKey] = now()
-	if rule.EdgeOKDays <= 0 || rule.EdgeFailedDays <= 0 {
-		return
-	}
 	at := now()
-	swept, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays))
-	if err != nil {
-		say("the machine's calls were not swept whole: %v", err)
-	}
-	for _, s := range swept {
-		if s.Deleted > 0 {
-			compactMachine(ctx, c, es)
-			return
+	var deleted int64
+	if rule.EdgeOKDays > 0 || rule.EdgeFailedDays > 0 {
+		swept, err := es.SweepEdges(ctx, cutoffOf(at, rule.EdgeOKDays), cutoffOf(at, rule.EdgeFailedDays))
+		if err != nil {
+			say("the machine's calls were not swept whole: %v", err)
+		}
+		for _, s := range swept {
+			deleted += s.Deleted
 		}
 	}
+	var sized int64
+	if used, ok := es.(spec.UsedSizer); ok && overSize(c, "machine", rule.MaxBytes) {
+		sized = toSize(ctx, c, sizeLimit{name: "the machine", used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.EdgeOKDays, retain.DefaultEdgeOKDays), least: time.Hour, at: at,
+			steps: trimStep(es)})
+	}
+	if deleted+sized > 0 {
+		compactMachine(ctx, sizeCompact(c, sized), es)
+	}
+}
+
+// sweepToSize deletes name's oldest rows, its outside calls' first and then
+// its detail past what rule's KeepDays keeps, until its database is under
+// rule's MaxBytes, says in its ledger what each step took, and is how many
+// rows went.
+func sweepToSize(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) int64 {
+	sw, ok := db.(spec.Sweeper)
+	used, sized := db.(spec.UsedSizer)
+	if !ok || !sized || !overSize(c, "fleet-"+name, rule.MaxBytes) {
+		return 0
+	}
+	line := func(cutoff time.Time) func(spec.Head, spec.Swept) ([]byte, error) {
+		return sweptLine(c, name, at, sizeRule(rule, cutoff, at))
+	}
+	steps := []sizeStep{}
+	for _, trim := range trimStep(db) {
+		steps = append(steps, func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
+			swept, err := trim(ctx, cutoff)
+			ledgerSwept(ctx, c, name, db, swept, line(cutoff))
+			return swept, err
+		})
+	}
+	steps = append(steps, func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
+		swept, err := sw.Sweep(ctx, cutoff)
+		ledgerSwept(ctx, c, name, db, swept, line(cutoff))
+		return swept, err
+	})
+	return toSize(ctx, c, sizeLimit{name: name, used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.KeepDays, retain.DefaultKeepDays), least: time.Hour, at: at, steps: steps})
+}
+
+// sizeCompact is c with the compaction that follows a sweep: where the
+// size limit deleted rows, whatever share of the file is free is enough,
+// since the file is what the limit holds; otherwise c's own rule. On the
+// Mac's 622 MB file of 10 Dec the 512 MiB limit freed 18% of its blocks,
+// under the rule's quarter, and the file would have kept its size.
+func sizeCompact(c Config, sized int64) Config {
+	if sized > 0 {
+		c.Compact.MinFree = 0
+	}
+	return c
+}
+
+// cutoffOf is the cut-off of rows kept days at at: the zero time, before
+// every row, where days is retain.Forever.
+func cutoffOf(at time.Time, days int) time.Time {
+	if days == retain.Forever {
+		return time.Time{}
+	}
+	return at.AddDate(0, 0, -days)
+}
+
+// sizeFrom is how far back an age limit of days keeps, from which the size
+// limit's steps start: def days' where it keeps rows for good.
+func sizeFrom(days, def int) time.Duration {
+	if days == retain.Forever {
+		days = def
+	}
+	return time.Duration(days) * 24 * time.Hour
 }

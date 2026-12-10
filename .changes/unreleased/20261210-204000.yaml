@@ -1,0 +1,3 @@
+body: |-
+  - A database now has a size limit beside its age limit, whichever comes first: `max_size` under `[store]` in machine.toml for each fleet's database, 256M when unset, and `machine_max_size` for the machine's, 512M when unset. Past it, the sweep deletes the oldest rows until the database is under the limit, skein's own outside calls first, and the compaction after gives the file's space back. `"unlimited"` or `"0"` turns the size limit off, and `skein check` prints each limit as it read it.
+time: 2026-12-10T20:40:00.000000+01:00

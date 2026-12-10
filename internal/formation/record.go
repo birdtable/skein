@@ -48,13 +48,13 @@ func (f *Formation) checkRecord() []error {
 		errs = append(errs, f.errAt(f.line(key), "[record] "+format, a...))
 	}
 	if n := f.Record.KeepDays; n != nil {
-		if err := retain.CheckDays("keep_days", *n); err != nil {
+		if err := retain.CheckKeep("keep_days", *n); err != nil {
 			bad("record.keep_days", "%v", err)
 		}
 	}
 	for key, n := range map[string]*int{"edge_ok_days": f.Record.EdgeOKDays, "edge_failed_days": f.Record.EdgeFailedDays} {
 		if n != nil {
-			if err := retain.CheckDays(key, *n); err != nil {
+			if err := retain.CheckKeep(key, *n); err != nil {
 				bad("record."+key, "%v", err)
 			}
 		}
