@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // grown is a confined machine for a project in dir: its own config, state
@@ -35,7 +36,7 @@ func ungrown(t *testing.T) (dir string, env map[string]string, run func(args ...
 	t.Helper()
 	dir = t.TempDir()
 	env = map[string]string{
-		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
+		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(), "XDG_CACHE_HOME": isolate.TempDir(t),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
 	}
 	run = func(args ...string) clitest.Result {

@@ -21,7 +21,7 @@ func newCapture(ctx context.Context, fl *crew) *appcapture.Feed {
 		return nil
 	}
 	return appcapture.New(ctx, appcapture.Options{Project: fl.Roster.Project, Rows: EngineFacts(fl.Dirs.State), Reader: rd,
-		Bound: func() time.Duration { return fl.Roster.FeedFor() }, Now: fl.Now})
+		Bound: func() time.Duration { return fl.Roster.FeedFor() }, Now: fl.Now, Cache: fl.Dirs.Cache})
 }
 
 // feedRound is one pass of feed over the agents' folders, what it left
