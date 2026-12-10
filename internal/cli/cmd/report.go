@@ -111,11 +111,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
-	g.events, g.unread = ev, append(g.unread, ev.Behind...)
+	g.events, g.unread = ev, append(append(g.unread, ev.Behind...), ev.Unread...) // each Unread line names the event rows
 	eventsUnread := err != nil || len(ev.Unread) > 0
-	for _, why := range ev.Unread {
-		g.unread = append(g.unread, "the fleet's events: "+why)
-	}
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
@@ -141,11 +138,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.agents = append(g.agents, ra)
 		wa := watch.Agent{EventsUnread: eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
-		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name) // one read of the inbox: Pending is its count
-		if werr == nil {
-			n := w.N
-			wa.Inbox = &n
-		}
+		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
+		wa.Inbox = &w.N
 		wa.Jobs, wa.JobsUnread, wa.DiskWait = held[a.Name], len(jobsUnread) > 0, onDisk[a.Name]
 		member := watch.Member{Name: a.Name}
 		member.Standing, member.Since = watch.Standing(s.Note, contract.State(s.State), s.idleSince, put[a.Name])
