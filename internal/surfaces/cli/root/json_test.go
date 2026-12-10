@@ -15,7 +15,6 @@ func withoutJSON() []string {
 	return []string{
 		"add",
 		"adopt",
-		"assign",
 		"backup",
 		"check",
 		"config",

@@ -1,8 +1,7 @@
 package cmd
 
-// proven, whether the run logs hold a proof of a tree: a proven verdict from an agent of
-// kind e2e whose note says the full verify ran on it. The pre-push hook asks it before the
-// full check: a proven tree is not checked again. It only reads.
+// proven, whether the run logs hold an e2e agent's proof that the full verify ran on a tree.
+// The pre-push hook asks it before the full check: a proven tree is not checked again. It only reads.
 
 import (
 	"context"
