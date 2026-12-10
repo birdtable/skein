@@ -1,0 +1,3 @@
+body: |-
+  - The machine's database no longer grows a row for each read a skein process asks the Engine: a call that returns ok within a second is counted in memory and written as one sum row a minute for each kind (its `count` and total time), and an error, a refusal and a slow call are still one event each. `skein doctor`'s count of the outside calls reads the sum rows' counts.
+time: 2026-12-10T15:50:00.000000+01:00

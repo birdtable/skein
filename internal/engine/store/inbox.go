@@ -51,11 +51,17 @@ func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
 	})
 }
 
+// heldNotes is an agent's notes not taken or dropped, read for it every
+// time the fleet is read.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var heldNotes = hot(`SELECT id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at FROM inbox
+		WHERE project = ? AND machine = ? AND agent = ? AND taken_at IS NULL ORDER BY seq`)
+
 // HeldNotes is spec.InboxRows', read from the database directly, by mark,
 // leaving out the notes taken or dropped.
 func (w *Writer) HeldNotes(ctx context.Context, project, machine, agent string) (out []spec.HeldNote, err error) {
-	rows, err := w.s.db.QueryContext(ctx, `SELECT id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at FROM inbox
-		WHERE project = ? AND machine = ? AND agent = ? AND taken_at IS NULL ORDER BY seq`, project, machine, agent)
+	rows, err := w.s.db.QueryContext(ctx, heldNotes, project, machine, agent)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's inbox: %w", agent, err)
 	}

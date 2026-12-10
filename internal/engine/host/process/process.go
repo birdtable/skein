@@ -43,6 +43,9 @@ type Config struct {
 	// puts a fleet on it and LetGo takes it off. nil keeps them in the
 	// machine's database where Databases opens one (list.go), else none.
 	List spec.FleetList
+	// Processes reads the memory of the Engine and of each process it
+	// started, for the engine-run answer; nil reads none (footprint.go).
+	Processes func() []spec.EngineProcess
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
@@ -143,6 +146,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
+	fl.procs = c.Processes
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
 	fl.say = c.Say
@@ -246,6 +250,7 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.machine = m
 	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
+	fl.files, _ = c.Databases.(Filer)   //nolint:errcheck // not one is none: each database's files say unread
 	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
 	fl.has = c.Databases.Has
 	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil

@@ -98,6 +98,7 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 // Command (machine.go); nil takes none.
 func handler(k Keeper, stop func()) http.Handler {
 	mux := http.NewServeMux()
+	stats := newRouteStats(time.Now)
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
@@ -147,9 +148,10 @@ func handler(k Keeper, stop func()) http.Handler {
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
-	ownRunRoute(mux, k)
+	ownRunRoute(mux, k, stats)
+	workerMemoryRoute(mux, stats)
 	hostQueueRoutes(mux, k)
-	return mux
+	return stats.middleware(mux)
 }
 
 // read decodes r's body, one JSON object of no field but m's, into m, and

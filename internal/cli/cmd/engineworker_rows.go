@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -25,11 +24,11 @@ var EngineRows func(state string) spec.EngineRows //nolint:gochecknoglobals // t
 
 // workerRows is the sender of the rows of fl, the Engine's worker's fleet,
 // nil where none is wired.
-func workerRows(fl *crew) loop.RowSender {
+func workerRows(ctx context.Context, fl *crew) loop.RowSender {
 	if EngineRows == nil {
 		return nil
 	}
-	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
+	return rowsAndMemory(ctx, fl)
 }
 
 // rowsAfter is told each watch round's end. Where the crew *fl has a

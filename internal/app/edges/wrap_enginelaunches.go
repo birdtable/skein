@@ -59,3 +59,16 @@ func recordedRow[R any](ctx context.Context, w launchRowsEdge, op, project, name
 	})
 	return row, ok, err
 }
+
+var _ spec.InstanceLister = launchRowsEdge{}
+
+// Instances is spec.InstanceLister's, recorded, where the rows wrapped list.
+//
+//nolint:dupl // one recorded call a method, as every edge here
+func (w launchRowsEdge) Instances(ctx context.Context, project string) ([]spec.Instance, error) {
+	l, ok := w.rows.(spec.InstanceLister)
+	if !ok {
+		return nil, errNoList
+	}
+	return recorded(ctx, w.r, w.adapter, "instance-list", project, func() ([]spec.Instance, error) { return l.Instances(ctx, project) })
+}

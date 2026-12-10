@@ -139,3 +139,30 @@ func TestABudgetsSkeinOverheadIsRefused(t *testing.T) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+// A roster is budgeted where its project or a kind sets a per_run or a
+// per_item: one that sets none shows no budget, and a status or a worker's
+// round does not ask the Engine for the month's usage for it.
+//
+// What it costs when this fails: every round of a fleet with no budget asks
+// the Engine for a read of a month of calls to show nothing.
+func TestARosterWithNoBudgetIsNotBudgeted(t *testing.T) {
+	t.Parallel()
+	files := func(project, kind string) map[string]string {
+		return map[string]string{"skein.toml": roster + project, "kinds/builder.toml": kind, "kinds/orchestrator.md": "x\n"}
+	}
+	for name, c := range map[string]struct {
+		files map[string]string
+		want  bool
+	}{
+		"none":               {files("", ""), false},
+		"only a warn_at":     {files("\n[budgets]\nwarn_at = 90\n", ""), false},
+		"the project's run":  {files("\n[budgets]\nper_run = { tokens = 2_000_000 }\n", ""), true},
+		"the project's item": {files("\n[budgets]\nper_item = { tokens = 500_000 }\n", ""), true},
+		"a kind's run":       {files("", "budget = { per_run = { tokens = 300_000 } }\n"), true},
+	} {
+		if got := Budgeted(mustTree(t, c.files)); got != c.want {
+			t.Errorf("%s: Budgeted is %v, want %v", name, got, c.want)
+		}
+	}
+}

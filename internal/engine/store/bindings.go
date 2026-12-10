@@ -62,14 +62,38 @@ type StartBinder func(e spec.SpoolEvent, old spec.Binding, err error) (b spec.Bi
 // binding as b says, in the transaction that writes its event.
 func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
 
+// eventKept is whether an event of id is in the events. Only a start asks:
+// it writes the binding, which a start already kept must not write again; a
+// stamp is not written where its row is kept, as the insert keeps the first
+// row of an id.
+func eventKept(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
+	var n int
+	err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, id).Scan(&n)
+	return n > 0, err
+}
+
+// stamped is e with the run, config and step of binding b, where b is
+// e's session.
+func stamped(e spec.SpoolEvent, b spec.Binding) spec.SpoolEvent {
+	if b.SessionID != e.Session {
+		return e
+	}
+	e.RunID, e.ConfigVer = b.RunID, b.Config
+	if b.InTurn {
+		e.Step = spec.StepID(e.Session, b.Step)
+	}
+	return e
+}
+
 // takeIn is a hook's event e as it is taken in, with its data's row fields:
 // a session's start keeps its agent's binding as the StartBinder says, its
 // run the binding's (a resume keeps its run) and its data saying what was
 // kept; and an event its hook stamped with no run, config or step, as the
 // hook's own process sends them, is stamped from the agent's binding where
 // that is e's session, in the same transaction, so the hook made no second
-// call to read it. An event already kept is taken in again unchanged, and so
-// is one that is no agent's.
+// call to read it. A start already kept is taken in again unchanged, and so
+// is an event that is no agent's; another event kept is stamped again and
+// the insert keeps its first row.
 func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) (spec.SpoolEvent, sql.NullString, error) {
 	starts := w.starts.Load()
 	start := e.Kind == spec.SpoolSessionStart && starts != nil
@@ -77,17 +101,15 @@ func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fiel
 	if e.Src != "hook" || e.Agent == "" || e.Session == "" || e.InstanceOf != "" || (!start && !unstamped) {
 		return e, fields, nil
 	}
-	var kept int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, e.ID).Scan(&kept); err != nil || kept > 0 {
-		return e, fields, err
+	if start {
+		if kept, err := eventKept(ctx, tx, e.ID); err != nil || kept {
+			return e, fields, err
+		}
 	}
 	old, err := bindingOf(ctx, tx, e.Project, e.Agent)
 	if !start {
-		if err == nil && old.SessionID == e.Session {
-			e.RunID, e.ConfigVer = old.RunID, old.Config
-			if old.InTurn {
-				e.Step = spec.StepID(e.Session, old.Step)
-			}
+		if err == nil {
+			e = stamped(e, old)
 		}
 		return e, fields, nil
 	}
@@ -119,6 +141,50 @@ func (w *Writer) Binding(ctx context.Context, project, agent string) (spec.Bindi
 	return bindingOf(ctx, w.s.db, project, agent)
 }
 
+var _ spec.BindingLister = (*Writer)(nil)
+
+// Bindings is spec.BindingLister's: every binding of project, read from the
+// database in one query, ordered by agent. A row that cannot be read fails
+// the list, so none is missing without saying so.
+func (w *Writer) Bindings(ctx context.Context, project string) ([]spec.Binding, error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT agent FROM bindings WHERE project = ? ORDER BY agent`, project)
+	if err != nil {
+		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
+	}
+	agents, err := agentsOf(rows)
+	if err != nil {
+		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
+	}
+	out := make([]spec.Binding, 0, len(agents))
+	for _, a := range agents {
+		b, err := bindingOf(ctx, w.s.db, project, a)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+// agentsOf is the agent column rows holds, read and closed.
+func agentsOf(rows *sql.Rows) ([]string, error) {
+	defer rows.Close() //nolint:errcheck // a read
+	var agents []string
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			return nil, err
+		}
+		agents = append(agents, a)
+	}
+	return agents, rows.Err()
+}
+
+// bindingRead is an agent's binding, read for it every time the fleet is read.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var bindingRead = hot(`SELECT ` + bindingColumns + ` FROM bindings WHERE project = ? AND agent = ?`)
+
 // bindingOf is project's agent's binding in q.
 func bindingOf(ctx context.Context, q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -127,7 +193,7 @@ func bindingOf(ctx context.Context, q interface {
 	b := spec.Binding{Schema: 2, Project: project, Agent: agent}
 	var transcript, cwd, pidStart, source, config, home, account, accountBy, run sql.NullString
 	var pid sql.NullInt64
-	err := q.QueryRowContext(ctx, `SELECT `+bindingColumns+` FROM bindings WHERE project = ? AND agent = ?`, project, agent).
+	err := q.QueryRowContext(ctx, bindingRead, project, agent).
 		Scan(&b.SessionID, &transcript, &cwd, &pid, &pidStart, &source, &config, &home, &account, &accountBy, &run, &b.At, &b.Step, &b.InTurn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
