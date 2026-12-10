@@ -319,7 +319,7 @@ tasks:
     cmds: ['{{.G}} judge fmt secrets names merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests]
     cmds:
@@ -327,7 +327,7 @@ tasks:
       - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, kept-p50, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
@@ -336,7 +336,7 @@ tasks:
     preconditions:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
-    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, os-files, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, kept-p50, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
@@ -489,6 +489,15 @@ tasks:
             [ -n "$r" ] || { echo "repo-checks: no changed file"; exit 0; };
             printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
             {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
+  new-tests:
+    desc: The tests a branch adds or changes, each package's run ten times in a shuffled order (RACE=1 adds the race detector, as the drain's hosted run does)
+    cmds:
+      - task: member
+        vars:
+          ID: new-tests
+          CMD: >-
+            git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
+            {{.GATE}} new-tests {{if .RACE}}-race {{end}}-timeout {{.TEST_TIMEOUT}} {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
