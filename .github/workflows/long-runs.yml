@@ -74,6 +74,7 @@ jobs:
         "github.com/birdtable/skein/internal/app",
         "github.com/birdtable/skein/internal/app/logins",
         "github.com/birdtable/skein/internal/app/observe/contract",
+        "github.com/birdtable/skein/internal/app/readings",
         "github.com/birdtable/skein/internal/domain",
         "github.com/birdtable/skein/internal/domain/attribution/contract",
         "github.com/birdtable/skein/internal/domain/guard/contract",
