@@ -51,9 +51,9 @@ func Drop(d paths.Dirs, r spec.JobRun) {
 	}
 }
 
-// Pending is the first max runs waiting, oldest name first. A file that is
+// Pending is the first most runs waiting, oldest name first. A file that is
 // no run is removed.
-func Pending(d paths.Dirs, max int) []Entry {
+func Pending(d paths.Dirs, most int) []Entry {
 	dir := folder(d)
 	if dir == "" {
 		return nil
@@ -61,7 +61,7 @@ func Pending(d paths.Dirs, max int) []Entry {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.json")) //nolint:errcheck // a bad pattern only; none is read
 	var out []Entry
 	for _, f := range files {
-		if len(out) == max {
+		if len(out) == most {
 			break
 		}
 		body, err := os.ReadFile(f) //nolint:gosec // a name Glob listed in skein's own spool folder
