@@ -119,6 +119,19 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	}
 	w.Stop()
 
+	// with no worker the reading ages: past spec.ReadingStaleAfter status
+	// says so first and reads live, and a send no longer plans from it
+	each := time.NewTicker(time.Second)
+	defer each.Stop()
+	for end := time.Now().Add(30 * time.Second); ; <-each.C {
+		r := run("status")
+		if strings.Contains(firstLine(r.Stdout), "old, past 15s: read live") {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("status never said the Engine's reading was stale within 30s of the worker's stop:\n%s", r.Out())
+		}
+	}
 	stale(t, kept, time.Minute)
 	if r := run("send", "agent07", "the tests are green"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
 		t.Errorf("a send with the world kept a minute ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
