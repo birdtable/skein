@@ -13,6 +13,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
@@ -161,7 +162,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		return nil // placeRoster says it does not load
 	}
 	project, l := t.Formation.Project, launchd()
-	doc := engine.Doctor{Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
+	doc := engine.Doctor{Engine: l.EngineLabel(), Project: project, Folder: filepath.Dir(file), Login: loginItemLine(),
 		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: engine.LogsSay(d.State, project), Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
