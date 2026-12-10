@@ -22,6 +22,8 @@ type FleetLook struct {
 	BusyWith   string `json:"busy_with,omitempty"`
 	Since      string `json:"since,omitempty"`
 	Ends       int    `json:"ends,omitempty"`
+	LastUseS   *int   `json:"last_use_s"`
+	UsedBy     string `json:"used_by,omitempty"`
 }
 
 // JobLook is one background job in `skein engine --json`: seconds and
@@ -114,6 +116,10 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 		if k.LastRound != nil {
 			s := int(out.now.Sub(*k.LastRound).Seconds())
 			f.LastRoundS = &s
+		}
+		if k.LastUse != nil {
+			s := int(out.now.Sub(*k.LastUse).Seconds())
+			f.LastUseS, f.UsedBy = &s, k.UsedBy
 		}
 		out.Fleets = append(out.Fleets, f)
 	}
@@ -217,9 +223,18 @@ func (o Looked) fleetWords(k spec.Keeping) string {
 	case k.State == spec.KeepingHeld:
 		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log)", k.Since.Local().Format("15:04"), k.Ends)
 	case k.LastRound == nil:
-		return "last round unread"
+		return "last round unread" + o.useWords(k)
 	}
-	return "last round " + age(o.now.Sub(*k.LastRound)) + " ago"
+	return "last round " + age(o.now.Sub(*k.LastRound)) + " ago" + o.useWords(k)
+}
+
+// useWords is where k's fleet was last used and by whom, or that no caller
+// has since the Engine started.
+func (o Looked) useWords(k spec.Keeping) string {
+	if k.LastUse == nil {
+		return ", not used since the Engine started"
+	}
+	return ", last used " + age(o.now.Sub(*k.LastUse)) + " ago by " + k.UsedBy
 }
 
 // age is d in whole seconds under two minutes, else in whole minutes.
