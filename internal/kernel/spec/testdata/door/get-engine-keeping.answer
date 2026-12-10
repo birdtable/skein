@@ -1,0 +1,8 @@
+spec.EngineKeeping
+contract int
+fleets []spec.Keeping
+fleets[].fleet string
+fleets[].state string
+fleets[].since time.Time
+fleets[].ends int
+fleets[].lastRound *time.Time omitempty

@@ -102,6 +102,29 @@ Engine the same way, stacks in its log, for its unit to start again. Each is an 
 machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
 a round.
 
+**The Engine's own run.** The Engine's door answers `GET /engine-run` with since when this run
+has been going, whether the login service started it or a person did by hand (a run by hand does
+not come back at login, so the answer says `at_login: false`), and its last downtime: from when
+the run before it was last known up to this run's start. The first run the machine's database
+holds has no downtime.
+
+**A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
+list: `kept` since the time its worker started, or `held` since the time it was held after N ends
+(the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
+fleet starts until the fleet is listed anew or the Engine starts again), and when its last round
+finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
+Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
+
+**The Engine's background jobs.** The door answers `GET /engine/jobs` with one row for each
+database's writer (the machine's, then each owned fleet's, named `writer skein`) and one for the
+intake lane below it, which the history's intake and the sweep share: busy with what and since when
+(left out while idle), the writes waiting and how long the oldest has waited, and how long its last
+transaction took (left out before it has run one). A database that does not say what its writer does
+is a row with `unread` and the reason, never idle. Each listed fleet also has a `measures` row
+with `last_at`, when the world its watch last kept was read, or `unread` where none is kept: it has
+no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
+hook timings yet, so the answer does not say 0.
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,

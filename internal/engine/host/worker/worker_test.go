@@ -347,7 +347,9 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 	runs := filepath.Join(dir, "runs")
 	fleets := []spec.Fleet{fleetIn(t, dir, "d")}
 	s := newSaid()
+	book := &spec.KeepingBook{}
 	stop := inBackground(t, spec.Workers{
+		Keeping: book,
 		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
 		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
@@ -355,14 +357,50 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
 		Most: 4, Window: time.Hour,
 	})
-	until(t, s, nil, "fleet d's worker held", func() bool { return s.has("held: it ended 4 times in 1h0m0s") })
+	until(t, s, nil, "fleet d's worker held", func() bool { return s.has("held since") && s.has("after 4 ends in 1h0m0s") })
 	for _, pause := range []string{"runs again in 20ms", "runs again in 40ms", "runs again in 80ms"} {
 		if s.count(pause) != 1 {
 			t.Errorf("%q said %d times:\n%s", pause, s.count(pause), s)
 		}
 	}
+	got := book.All()
+	if len(got) != 1 || got[0].Fleet != "d" || got[0].State != spec.KeepingHeld || got[0].Ends != 4 || got[0].Since.IsZero() {
+		t.Fatalf("the call's answer for a held fleet = %+v, want d held after 4 ends", got)
+	}
+	if line := got[0].Say("exit 1", time.Hour); !s.has(line) {
+		t.Errorf("engine.log does not say what the call does, %q:\n%s", line, s)
+	}
 	stop() // a held worker waits only for its end: nothing more runs before it
-	if s.count("held:") != 1 || !s.has("d's worker ended: exit 1; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
+	if s.count("held since") != 1 || !s.has("d's worker ended: exit 1; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
 		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran(runs, "d"), s)
 	}
+}
+
+// A fleet whose worker runs is kept since it started, with the ends it has
+// had; a fleet taken off the list is not in the call's answer.
+//
+// What it costs when this fails: a surface shows a running fleet as held, or
+// a held one as running, and queued agents wait with nothing saying why.
+func TestAWorkerThatRunsIsKeptSinceItStarted(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	fleets := []spec.Fleet{fleetIn(t, dir, "d")}
+	var mu sync.Mutex
+	s := newSaid()
+	book := &spec.KeepingBook{}
+	stop := inBackground(t, spec.Workers{
+		Keeping: book,
+		Program: fake.Program(t, dir, "stays", fake.AppendArgs(filepath.Join(dir, "runs")), fake.Sleep(time.Minute)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  func() ([]spec.Fleet, error) { mu.Lock(); defer mu.Unlock(); return fleets, nil },
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Most: 4, Window: time.Hour,
+	})
+	until(t, s, nil, "fleet d kept", func() bool { k := book.All(); return len(k) == 1 && k[0].State == spec.KeepingKept })
+	mu.Lock()
+	fleets = nil
+	mu.Unlock()
+	until(t, s, nil, "fleet d forgotten", func() bool { return len(book.All()) == 0 })
+	stop()
 }

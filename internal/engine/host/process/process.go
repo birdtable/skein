@@ -274,6 +274,7 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 // at once where c runs no worker.
 func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
 	w := c.Workers
+	fl.keeping = w.Keeping
 	w.Fleets = fl.Workers
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }

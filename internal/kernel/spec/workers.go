@@ -64,6 +64,8 @@ type Workers struct {
 	Window time.Duration
 	// Say is told each start, end and read that failed.
 	Say func(format string, a ...any)
+	// Keeping, when not nil, is told each listed fleet's keeping state.
+	Keeping *KeepingBook
 }
 
 // Engine is the Engine's host half, as cmd/skein wires it: the list of

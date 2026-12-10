@@ -76,10 +76,15 @@ type MachineKeeper interface {
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
 	MachineEventSums() (spec.MachineEventSums, error)
+	OwnRun(ctx context.Context) (spec.EngineOwnRun, error)
 	Room() (spec.MachineRoom, error)
 	Sizes() (spec.DatabaseSizes, error)
 	JobHistory() (spec.JobHistory, error)
 	ProjectRows() (spec.ProjectRows, error)
+	// Keeping is each listed fleet's keeping state (keeping.go).
+	Keeping() []spec.Keeping
+	// Jobs is what the background jobs are doing (jobs.go).
+	Jobs() spec.EngineJobs
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -134,11 +139,14 @@ func handler(k Keeper, stop func()) http.Handler {
 	c.stop = stop
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
+	keepingRoute(mux, k)
+	jobsRoute(mux, k)
 	jobRunsRoutes(mux, k)
 	projectRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
+	ownRunRoute(mux, k)
 	hostQueueRoutes(mux, k)
 	return mux
 }
