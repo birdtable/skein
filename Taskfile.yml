@@ -1376,3 +1376,57 @@ tasks:
     cmds:
       - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge licences'
+
+  # long-runs.yml's own checks, which birdtable/ci's go-nightly runs (extra-checks) on every night,
+  # the whole tree, each job at most 10 minutes (go-nightly's limit for a check).
+  #
+  # The suite three times in a shuffled order, which finds a test that passes only after another:
+  # five tasks, each the domains of gate/domains.txt it names (ciworkflows_test.go holds every domain
+  # in one of them), grouped by a night's race times so that each fits inside its job.
+  ci-shuffle-1:
+    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the gate and engine domains, three times shuffled
+    cmds: [{task: ci-shuffle, vars: {DOMAINS: gate engine}}]
+  ci-shuffle-2:
+    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the acceptance and facts domains, three times shuffled
+    cmds: [{task: ci-shuffle, vars: {DOMAINS: acceptance facts}}]
+  ci-shuffle-3:
+    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the repo, adapters and view domains, three times shuffled
+    cmds: [{task: ci-shuffle, vars: {DOMAINS: repo adapters view}}]
+  ci-shuffle-4:
+    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the cli domain, three times shuffled
+    cmds: [{task: ci-shuffle, vars: {DOMAINS: cli}}]
+  ci-shuffle-5:
+    desc: long-runs.yml's shuffle (a go-nightly extra-check) - the app, surfaces, domain, kernel and tooling domains, three times shuffled
+    cmds: [{task: ci-shuffle, vars: {DOMAINS: app surfaces domain kernel tooling}}]
+  ci-shuffle:
+    internal: true
+    requires: {vars: [DOMAINS]}
+    cmds:
+      - >-
+        pkgs=$(for d in {{.DOMAINS}}; do DOMAIN=$d bash .github/scripts/domains.sh || exit 1; done) && [ -n "$pkgs" ] ||
+        { echo "ci-shuffle: no package in the domains {{.DOMAINS}}"; exit 1; };
+        go test -shuffle=on -count=3 -timeout {{default "9m" .CI_TEST_TIMEOUT}} $pkgs
+  ci-store-long-run:
+    desc: long-runs.yml's store writer (a go-nightly extra-check) - session after session on one database file for five minutes
+    cmds:
+      # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
+      # test's own PASS line.
+      - >-
+        log=$(mktemp) && go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
+        grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" ||
+        { echo "ci-store-long-run: the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
+  ci-journeys:
+    desc: long-runs.yml's journeys (a go-nightly extra-check) - every browser journey in WebKit and Chromium
+    vars:
+      PLAYWRIGHT: {sh: '{{.NODE}} -p "require(''./e2e/package.json'').devDependencies[''@playwright/test'']"'}
+    cmds:
+      # The browsers at the version e2e/package.json pins, and the system libraries they load, which
+      # a runner does not hold. BASE=HEAD: the journeys are the whole set, so nothing is selected
+      # against a base; FULL=1: the page's install and build are members a branch push leaves out.
+      - 'npx --yes playwright@{{.PLAYWRIGHT}} install --with-deps --only-shell chromium webkit'
+      - '{{.CHILD}} e2e {{.PASS}} BASE=HEAD FULL=1'
+  ci-secrets-history:
+    desc: long-runs.yml's secrets (a go-nightly extra-check, fetch-depth 0) - gitleaks over every commit and every tracked file
+    cmds:
+      - '{{.CHILD}} secrets-history {{.PASS}} BASE=HEAD FULL=1'
+      - '{{.G}} judge secrets-history'

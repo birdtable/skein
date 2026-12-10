@@ -17,7 +17,7 @@ Each test runs at the stage where it can find something:
 | A push to main | no test again: nothing runs, and the nightly writes the Go caches the next drain reads | `test.yml`, `long-runs.yml` |
 | A `v*` tag | `tag` finds the green proof of that tree, and is red without one; the release workflow runs go test on macOS before it publishes | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
-| Every night, and by hand | macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on one standing issue (birdtable/ci's nightly-report: a red night opens it, a green one closes it) and never holds | `long-runs.yml` |
+| Every night, and by hand | through birdtable/ci's go-nightly: go test on Linux and macOS (arm, and Intel report-only), race on every package, fuzz, vulnerabilities for linux, darwin and windows; skein's own checks as its tasks: the suite three times shuffled (`ci-shuffle-1` … `5`, by domain), the store's writer for five minutes, the journeys in WebKit and Chromium, licences, every commit's secrets; beside the call, the release dry run; it reports on one standing issue (birdtable/ci's nightly-report: a red night opens it, a green one closes it) and never holds | `long-runs.yml` |
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
 | On a pull request's label | `ci:os` the macOS job (go test of every package) on a drain, or beside `ci:full` on a pull request that is not a drain's; `ci:race-all` every reached package under race, a job a domain, on a run that calls go-lib; `ci:full` on any pull request runs the drain's jobs, all on Linux: macOS comes with `ci:os` alone | `test.yml` |
 
@@ -100,7 +100,8 @@ Named `main`, on the default branch, active, with no one to bypass it.
     panic under the HTTP server, and leaves `run-records-unsent` files and a `machine.duckdb.wal`
     where the state-folder and dry-stop tests look for none. The acceptance suite takes about 33
     minutes there. Raising the deadlines to fit one slow host would loosen them for every
-    machine, so the leg stays in `long-runs.yml` for a person to read and never holds a merge.
+    machine, so the leg stays in `long-runs.yml` for a person to read and never holds a merge:
+    go-nightly runs the `-intel` leg report-only, so it does not turn the night red either.
   - *Windows is not a gate and not in the nightly.* skein does not support Windows as a system
     (docs/wsl.md), and a run there fails in 60 packages and over a thousand tests, from causes
     that are the port itself and not a flake: go-proc refuses to start the test stand-ins (`the

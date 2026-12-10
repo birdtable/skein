@@ -180,9 +180,10 @@ step.
 at any branch; on a night's run it reports on one standing issue and never holds anything.
 Each long check has a place:
 
-- **The long fuzz**, every fuzz target for a minute (`task run IDS=fuzz-long`, about 25 minutes
-  of targets, a few at a time), runs every night in `long-runs.yml`, and by hand on a Linux box
-  with `task proof-go RELEASE=1`, whose proof line ends with its seconds, `fuzz-long=<s>`.
+- **The long fuzz**, every fuzz target for a minute, runs every night in `long-runs.yml` through
+  go-nightly (`fuzztime: 1m`). By hand it is `task run IDS=fuzz-long` (about 25 minutes of
+  targets, a few at a time), or `task proof-go RELEASE=1` on a Linux box, whose proof line ends
+  with its seconds, `fuzz-long=<s>`.
 - **govulncheck and gitleaks over the whole history** are in every proof and every release.
 - **The store's writer for five minutes**, one database over session after session, runs every
   night in `long-runs.yml`.
