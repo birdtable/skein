@@ -66,7 +66,8 @@ func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatab
 	if rule.KeepDays > 0 {
 		deleted += sweepDetail(ctx, c, name, db, rule, at)
 	}
-	deleted += sweepToSize(ctx, c, name, db, rule, at)
+	sized := sweepToSize(ctx, c, name, db, rule, at)
+	deleted += sized
 	if es, ok := db.(spec.EdgeSweeper); ok && (rule.EdgeOKDays > 0 || rule.EdgeFailedDays > 0) {
 		swept, err := es.SweepEdges(ctx, cutoffOf(at, rule.EdgeOKDays), cutoffOf(at, rule.EdgeFailedDays))
 		if err != nil {
@@ -75,7 +76,7 @@ func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatab
 		deleted += ledgerSwept(ctx, c, name, db, swept, sweptLine(c, name, at, rule))
 	}
 	if deleted > 0 {
-		compact(ctx, c, name, db)
+		compact(ctx, sizeCompact(c, sized), name, db)
 	}
 	if nk, ok := db.(spec.NoteKeeper); ok && c.Notes != nil && rule.NoteKeepDays > 0 {
 		sweepNotes(ctx, c, name, nk, at.AddDate(0, 0, -rule.NoteKeepDays))
@@ -183,12 +184,13 @@ func (f *Fleets) sweepMachine(ctx context.Context, c Config, last map[string]tim
 			deleted += s.Deleted
 		}
 	}
+	var sized int64
 	if used, ok := es.(spec.UsedSizer); ok && overSize(c, "machine", rule.MaxBytes) {
-		deleted += toSize(ctx, c, sizeLimit{name: "the machine", used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.EdgeOKDays, retain.DefaultEdgeOKDays), least: time.Hour, at: at,
+		sized = toSize(ctx, c, sizeLimit{name: "the machine", used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.EdgeOKDays, retain.DefaultEdgeOKDays), least: time.Hour, at: at,
 			steps: trimStep(es)})
 	}
-	if deleted > 0 {
-		compactMachine(ctx, c, es)
+	if deleted+sized > 0 {
+		compactMachine(ctx, sizeCompact(c, sized), es)
 	}
 }
 
@@ -219,6 +221,18 @@ func sweepToSize(ctx context.Context, c Config, name string, db FleetDatabase, r
 		return swept, err
 	})
 	return toSize(ctx, c, sizeLimit{name: name, used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.KeepDays, retain.DefaultKeepDays), least: time.Hour, at: at, steps: steps})
+}
+
+// sizeCompact is c with the compaction that follows a sweep: where the
+// size limit deleted rows, whatever share of the file is free is enough,
+// since the file is what the limit holds; otherwise c's own rule. On the
+// Mac's 622 MB file of 10 Dec the 512 MiB limit freed 18% of its blocks,
+// under the rule's quarter, and the file would have kept its size.
+func sizeCompact(c Config, sized int64) Config {
+	if sized > 0 {
+		c.Compact.MinFree = 0
+	}
+	return c
 }
 
 // cutoffOf is the cut-off of rows kept days at at: the zero time, before

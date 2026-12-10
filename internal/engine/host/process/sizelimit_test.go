@@ -128,7 +128,10 @@ func (d sizedMachine) UsedBytes(context.Context) (int64, error) {
 	return int64(len(*d.rows)) * d.per, nil
 }
 
-func (d sizedMachine) Compact(context.Context, spec.CompactRule) (spec.Compacted, error) {
+func (d sizedMachine) Compact(_ context.Context, rule spec.CompactRule) (spec.Compacted, error) {
+	if rule.MinFree != 0 {
+		return spec.Compacted{Skipped: "under the share free"}, nil
+	}
 	*d.compacted++
 	return spec.Compacted{}, nil
 }
@@ -152,7 +155,7 @@ func TestTheMachinesDatabasePastItsSizeLimitIsTrimmedToTheHourAndCompacted(t *te
 	db := sizedMachine{rows: &rows, per: 1360 << 10, compacted: &compacted}
 	f := NewFleets(func() time.Time { return at })
 	f.machine = db
-	c := Config{Machine: "box", Databases: sizedDatabases{sizer: sizer{"machine": int64(len(rows)) * db.per}},
+	c := Config{Machine: "box", Databases: sizedDatabases{sizer: sizer{"machine": int64(len(rows)) * db.per}}, Compact: spec.CompactRule{MinFree: 0.25},
 		Sweep: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
 		}}
@@ -165,7 +168,7 @@ func TestTheMachinesDatabasePastItsSizeLimitIsTrimmedToTheHourAndCompacted(t *te
 		t.Errorf("the newest row left is %v, want %v: the oldest go first", newest, at)
 	}
 	if compacted != 1 {
-		t.Errorf("the machine's database was compacted %d times, want once, after its rows went", compacted)
+		t.Errorf("the machine's database was compacted %d times, want once after its rows went, whatever share of it is free", compacted)
 	}
 }
 

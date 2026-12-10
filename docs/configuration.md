@@ -270,7 +270,8 @@ used blocks, which fall as soon as a delete is checkpointed) are under the limit
 outside calls go first, oldest first and to the hour, with no day's rollup of what goes (the days
 already rolled up stay); in a fleet's database its oldest detail follows only where the calls were
 not enough, under the same rules as the age limit, a `swept` line per table naming "the size
-limit". The compaction after the sweep gives the file's space back. Rows a sweep may not delete,
+limit". The compaction after the sweep gives the file's space back, whatever share of the file
+the size limit freed, where a sweep of the age limit alone waits for a quarter. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
 or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
 and prints each database's limits as it read them, `unlimited` where one is off.
