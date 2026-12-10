@@ -99,3 +99,23 @@ func TestTheEngineRunSaysWhatEachDatabaseHolds(t *testing.T) {
 		t.Errorf("with no Filer the machine's database read as %+v", m)
 	}
 }
+
+// The engine-run answer says the Engine's own Go memory: a heap in use,
+// within what the Go runtime took from the system.
+//
+// What it costs when this fails: the Engine's resident memory can't be
+// split between its Go heap and what DuckDB holds.
+func TestTheEngineRunSaysItsGoMemory(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
+	f := NewFleets(func() time.Time { return now })
+	f.machine, f.host = &machineDB{}, "box"
+	f.recordsRun(t.Context(), Config{Machine: "box", StartedBy: spec.EngineStartedByHand}, func() time.Time { return now })
+	got, err := f.OwnRun(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.GoMemory.HeapInuse <= 0 || got.GoMemory.Sys < got.GoMemory.HeapInuse {
+		t.Errorf("the Engine's Go memory read %+v, want a heap in use within what it took from the system", got.GoMemory)
+	}
+}

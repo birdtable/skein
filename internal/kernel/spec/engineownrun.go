@@ -35,6 +35,17 @@ type EngineOwnRun struct {
 	// Databases is each database the Engine holds open, the machine's first,
 	// as it read them for this answer.
 	Databases []EngineDatabase `json:"databases"`
+	// GoMemory is the Engine's own Go memory as it read it for this answer:
+	// what DuckDB holds is outside it.
+	GoMemory EngineGoMemory `json:"go_memory"`
+}
+
+// EngineGoMemory is the Engine process's Go runtime memory: HeapInuse, the
+// bytes in the heap's spans in use, and Sys, all the Go runtime took from
+// the system. DuckDB's memory, allocated in C, is in neither.
+type EngineGoMemory struct {
+	HeapInuse int64 `json:"heap_inuse_bytes"`
+	Sys       int64 `json:"sys_bytes"`
 }
 
 // EngineDatabase is one database the Engine holds open, read at the ask:

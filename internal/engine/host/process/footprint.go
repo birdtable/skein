@@ -6,6 +6,7 @@ package process
 import (
 	"context"
 	"maps"
+	"runtime"
 	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -81,4 +82,13 @@ func footprint(ctx context.Context, name string, db any, files Filer) spec.Engin
 func withUnread(d spec.EngineDatabase, why string) spec.EngineDatabase {
 	d.Unread = append(d.Unread, why)
 	return d
+}
+
+// goMemory is this process's Go memory now. ReadMemStats stops the world
+// for a moment, once an ask: the engine-run read is a person's, not a
+// hook's.
+func goMemory() spec.EngineGoMemory {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	return spec.EngineGoMemory{HeapInuse: int64(ms.HeapInuse), Sys: int64(ms.Sys)} //nolint:gosec // a process's memory is far below 2^63
 }

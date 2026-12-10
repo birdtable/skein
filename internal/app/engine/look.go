@@ -57,7 +57,9 @@ type Looked struct {
 	// Databases is each database the Engine holds open, as it read them:
 	// memory by DuckDB's tag, temporary files, file and write-ahead log.
 	Databases []spec.EngineDatabase `json:"databases"`
-	Unread    []string              `json:"unread,omitempty"`
+	// GoMemory is the Engine's own Go memory, outside every database's.
+	GoMemory spec.EngineGoMemory `json:"go_memory"`
+	Unread   []string            `json:"unread,omitempty"`
 
 	run  spec.EngineOwnRun
 	keep []spec.Keeping
@@ -77,7 +79,7 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 	if err != nil {
 		return Looked{}, err
 	}
-	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, run: run}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, run: run}
 	if out.Databases == nil {
 		out.Databases = []spec.EngineDatabase{}
 	}
@@ -124,7 +126,7 @@ func (o Looked) Lines() []string {
 		ls = append(ls, fmt.Sprintf("  %-8s %s", k.Fleet, o.fleetWords(k)))
 	}
 	ls = append(ls, o.jobLines()...)
-	return append(ls, databaseLines(o.Databases)...)
+	return append(ls, databaseLines(o.Databases, o.GoMemory)...)
 }
 
 // jobLook is j in the JSON's shape.

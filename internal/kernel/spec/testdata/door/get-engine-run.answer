@@ -18,3 +18,6 @@ databases[].temp_bytes *int64
 databases[].file_bytes *int64
 databases[].wal_bytes *int64
 databases[].unread []string omitempty
+go_memory spec.EngineGoMemory
+go_memory.heap_inuse_bytes int64
+go_memory.sys_bytes int64
