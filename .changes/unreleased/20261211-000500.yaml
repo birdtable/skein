@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - The Engine's worker asks for each agent's launch row and for the fleet's ledger at most once every 3 seconds, as it already does for notes, bindings and config, so a quiet fleet makes fewer door calls.
+time: 2026-12-11T00:05:00.000000+01:00

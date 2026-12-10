@@ -1,6 +1,7 @@
 package engineclient
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -41,6 +42,11 @@ func (c Client) LedgerAfter(ctx context.Context, project, machine string, after 
 	if err != nil {
 		return err
 	}
+	key := ledgerKey(who(), addr, q.Encode())
+	if raw, ok := recall(key, time.Now()); key != "" && ok {
+		_, err := w.Write(raw)
+		return err
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return dialErr(addr, err)
@@ -49,11 +55,19 @@ func (c Client) LedgerAfter(ctx context.Context, project, machine string, after 
 	if resp.StatusCode != http.StatusOK {
 		return refusal(resp, http.MethodGet, spec.EngineLedgerPath)
 	}
-	if _, err := io.Copy(w, resp.Body); err != nil {
+	kept := &limited{max: memoLedger}
+	into := w
+	if key != "" {
+		into = io.MultiWriter(w, kept)
+	}
+	if _, err := io.Copy(into, resp.Body); err != nil {
 		return fmt.Errorf("read %s's ledger from skein-engine: %w", project, err)
 	}
 	if resp.Trailer.Get(spec.EngineLedgerEnd) != spec.EngineLedgerWhole {
 		return fmt.Errorf("skein-engine's answer of %s's ledger ended before its chain did", project)
+	}
+	if key != "" && !kept.over {
+		remember(key, kept.buf.Bytes(), time.Now())
 	}
 	return nil
 }
@@ -62,4 +76,24 @@ func (c Client) LedgerAfter(ctx context.Context, project, machine string, after 
 // returns once the engine has committed it (spec.LedgerRecorder).
 func (c Client) RecordLine(ctx context.Context, project string, line []byte) error {
 	return c.write(ctx, spec.EngineLedgerPath, spec.EngineLedgerLine{Contract: spec.DoorVersion, Project: project, Line: line})
+}
+
+// limited keeps what it is given up to max bytes; past them it keeps nothing
+// and says so, so a chain longer than a worker keeps is never held whole.
+type limited struct {
+	buf  bytes.Buffer
+	max  int
+	over bool
+}
+
+// Write keeps p while the whole fits, and never fails.
+func (l *limited) Write(p []byte) (int, error) {
+	if !l.over && l.buf.Len()+len(p) > l.max {
+		l.over = true
+		l.buf.Reset()
+	}
+	if !l.over {
+		l.buf.Write(p)
+	}
+	return len(p), nil
 }

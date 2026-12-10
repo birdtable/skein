@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,8 +25,14 @@ func heldCounted(t *testing.T) (Client, *atomic.Int64) {
 	}
 	var n atomic.Int64
 	srv := &http.Server{ReadHeaderTimeout: time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == spec.EngineInboxHeldPath {
+		if r.URL.Path == spec.EngineInboxHeldPath || r.URL.Path == spec.EngineLaunchReadPath || r.URL.Path == spec.EngineLedgerPath {
 			n.Add(1)
+		}
+		if r.URL.Path == spec.EngineLedgerPath {
+			w.Header().Set("Trailer", spec.EngineLedgerEnd)
+			_, _ = w.Write([]byte("line\n"))
+			w.Header().Set(spec.EngineLedgerEnd, spec.EngineLedgerWhole)
+			return
 		}
 		_, _ = w.Write([]byte(`{"contract":` + strconv.Itoa(spec.DoorVersion) + `}`))
 	})}
@@ -71,5 +78,61 @@ func TestAWorkersRepeatedReadsAskTheEngineOnceAWhile(t *testing.T) { //nolint:pa
 	ask()
 	if n.Load() != 2 {
 		t.Fatalf("a read after the worker's own write made %d calls in all, want 2", n.Load())
+	}
+}
+
+// The worker also asks every agent's launch row and the fleet's ledger on
+// each round; both are kept for the same few seconds, the ledger by the
+// question it was asked (its machine and the line it reads after), and a
+// write this process makes drops both.
+//
+// What it costs when this fails: a quiet fleet's worker makes a hundred
+// and more launch and ledger calls a minute that change nothing.
+func TestAWorkersLaunchAndLedgerReadsAskTheEngineOnceAWhile(t *testing.T) { //nolint:paralleltest // it names the process's asker, a global
+	prev := who
+	t.Cleanup(func() { who = prev; forget() })
+	forget()
+	c, n := heldCounted(t)
+	launch := func() {
+		t.Helper()
+		if _, _, err := c.Launch(t.Context(), "acme", "builder-2"); err != nil {
+			t.Log(err)
+		}
+	}
+	ledger := func(after uint64) string {
+		t.Helper()
+		var b strings.Builder
+		if err := c.LedgerAfter(t.Context(), "acme", "box", after, &b); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	who = func() string { return "skein status" }
+	launch()
+	launch()
+	ledger(0)
+	ledger(0)
+	if n.Load() != 4 {
+		t.Fatalf("a command's four reads made %d calls, want 4", n.Load())
+	}
+	who = func() string { return workerAsker }
+	n.Store(0)
+	for range 5 {
+		launch()
+		if got := ledger(0); got != "line\n" {
+			t.Fatalf("a kept ledger read gave %q, want its line", got)
+		}
+	}
+	ledger(7)
+	if n.Load() != 3 {
+		t.Fatalf("a worker's launch and ledger reads made %d calls, want 3 (one launch, the ledger from 0 and from 7)", n.Load())
+	}
+	if err := c.HoldNote(t.Context(), spec.HeldNote{}); err != nil {
+		t.Fatal(err)
+	}
+	launch()
+	ledger(0)
+	if n.Load() != 5 {
+		t.Fatalf("reads after the worker's own write made %d calls in all, want 5", n.Load())
 	}
 }
