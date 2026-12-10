@@ -1,33 +1,11 @@
-# The organisation's shared public-text check on each pull request: it reads the text the pull request would publish (its added lines and
-# paths, title, body and commit messages) for a home folder path, a private email address, an
-# internal reference or a secret. With squash merges the commit on main is the pull request's
-# title and body, so this covers main's history too. Its patterns are read at the commit pinned
-# below, so what it checks for changes only when the pin moves. A file of its own, so an edit to
-# the title or body runs this check again and nothing else. Never under pull_request_target.
-#
-# A newer event on the same pull request cancels the run it supersedes, a drain's too. It runs on a
-# draft too: a draft's text is public once pushed.
-#
-# An edit is read only when it changed the title or the body. Any other edit (the base branch) skips
-# the job in a group of its own, since a run takes its group before a job's `if` and would cancel a
-# real check. The skipped job reports as `public-text`, not the required `public-text / public-text`,
-# so it never stands in for that check's red on the same head.
-#
-# Like test.yml, it runs only once the repository is public: in a private one the job is skipped.
+# .github/workflows/public-text.yml: birdtable/ci's public-text check, on every edit of the pull request.
+# What it reads and why: birdtable/ci docs/public-text.md
 name: public-text
-
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-
-concurrency:
-  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
 jobs:
   public-text:
-    if: ${{ !github.event.repository.private && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}
-    uses: birdtable/.github/.github/workflows/public-text.yml@89bc88324a84c291cbccf9b91330ac7e29ebf3f6
+    uses: birdtable/ci/.github/workflows/public-text.yml@main

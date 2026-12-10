@@ -1285,3 +1285,358 @@ tasks:
     desc: Time skein hook claude PreToolUse cold (BIN=./skein RUNS=31); hook-p99 is the member that holds its p99
     deps: [build]
     cmds: ['go run ./internal/tooling/hookbench -bin {{default "./skein" .BIN}} -runs {{default "31" .RUNS}}']
+
+  # The jobs birdtable/ci tools/callers moved out of the workflows, each run by go-lib's extra-checks.
+  nightly-store-long-run:
+    desc: 'long-runs.yml''s store-long-run job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        log="$RUNNER_TEMP/long-run.log"
+        go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log"
+        grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" || { echo "::error::the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
+        { echo "the last sessions:"; grep -e ': session [0-9]*: [0-9]* facts' "$log" | tail -n 3; } >> "$GITHUB_STEP_SUMMARY"
+
+  nightly-journeys:
+    desc: 'long-runs.yml''s journeys job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+        npx --yes "playwright@$v" install --with-deps --only-shell chromium webkit
+      - |
+        go tool -modfile=tools/task.mod task e2e BASE=HEAD FULL=1
+
+  nightly-secrets:
+    desc: 'long-runs.yml''s secrets job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go tool -modfile=tools/task.mod task run IDS=secrets-history
+
+  nightly-engine-dry-run:
+    desc: 'long-runs.yml''s engine-dry-run job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
+
+  nightly-release-dry-run:
+    desc: 'long-runs.yml''s release-dry-run job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+      SKEIN_PAGE_BUILT: '1'
+    cmds:
+      - |
+        go tool -modfile=tools/task.mod task release-page
+      - |
+        set -eu
+        go tool -modfile=tools/task.mod task goreleaser-bin
+        .tools/bin/goreleaser release --snapshot --clean
+      - |
+        set -eu
+        set --
+        for f in dist/*.tar.gz dist/*.deb dist/*.rpm; do set -- "$@" "${f#dist/}"; done
+        [ "$#" = 8 ] || { echo "::error::dist holds $# archives and packages, want 8"; exit 1; }
+        go tool -modfile=tools/hatch.mod hatch release check --dist dist \
+          --held '*.tar.gz' --held '*.zip' --held '*.deb' --held '*.rpm' "$@"
+        go tool -modfile=tools/task.mod task release-carries
+        { echo "pass ${{ matrix.pass }}:"; cat dist/checksums.txt; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  nightly-release-dry-run-compare:
+    desc: 'long-runs.yml''s release-dry-run-compare job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        set -eu
+        cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt || {
+          diff sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt || true
+          echo "::error::the two snapshot builds differ: the release would not build to the same bytes"
+          exit 1
+        }
+        echo "the two passes' checksums.txt are the same: $(wc -l < sums/dry-checksums-build/checksums.txt) artifacts" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ci-go-test:
+    desc: 'test.yml''s go-test job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go mod tidy -diff
+      - |
+        list=$(bash .github/scripts/domains.sh)
+        pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+        [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN to test"; exit 1; }
+        go test -count=1 -timeout 20m "${pkgs[@]}"
+
+  ci-race-part:
+    desc: 'test.yml''s race-part job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+      CLI_FLEET: '^Test.*(Up|Start|Stop|Plan|Watch|Park|Send|Adopt)'
+    cmds:
+      - |
+        go mod tidy -diff
+      - |
+        all=()
+        if [ "$FULL" = true ]; then
+          while read -r p; do
+            case "$p" in ''|'#'*) continue;; esac
+            all+=("./$p")
+          done < gate/race.txt
+        else
+          read -r -a all <<<"$RACE"
+        fi
+        [ "${#all[@]}" -gt 0 ] || { echo "no package of the race list is reached"; exit 1; }
+        list=$(PKGS="${all[*]}" DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
+        pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+        [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is in $PART"; exit 1; }
+        args=()
+        case "$PART" in
+        "cli fleet") args=(-run "$CLI_FLEET") ;;
+        "cli other") args=(-skip "$CLI_FLEET") ;;
+        esac
+        go test -race -count=1 -timeout 20m ${args[@]+"${args[@]}"} "${pkgs[@]}"
+
+  ci-hook-gate:
+    desc: 'test.yml''s hook-gate job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go tool -modfile=tools/task.mod task release-page
+      - |
+        go tool -modfile=tools/task.mod task run IDS=hook-gate
+
+  ci-docs:
+    desc: 'test.yml''s docs job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go mod tidy -diff
+      - |
+        read -r -a pkgs <<<"$PKGS"
+        [ "${#pkgs[@]}" -gt 0 ] || { echo "no test reads these documents"; exit 0; }
+        go test -count=1 -timeout 20m "${pkgs[@]}"
+
+  ci-static-domain:
+    desc: 'test.yml''s static-domain job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        list=$(bash .github/scripts/domains.sh)
+        pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+        [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN"; exit 1; }
+        out=$(gofmt -l "${pkgs[@]}")
+        [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
+      - |
+        list=$(bash .github/scripts/domains.sh)
+        pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+        [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN"; exit 1; }
+        go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
+        list=$("$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}")
+        read -r -a keep <<<"$(echo $list)"
+        [ "${#keep[@]}" -gt 0 ] || { echo "no package builds here"; exit 0; }
+        go vet "${keep[@]}"
+      - |
+        go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
+        lint=$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)
+        status=0
+        for goos in linux darwin; do
+          # listed for each system, so a package only one of them builds is linted for it
+          list=$(GOOS=$goos bash .github/scripts/domains.sh) || { status=1; continue; }
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN for $goos"; continue; }
+          list=$(GOOS=$goos "$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}") || { status=1; continue; }
+          read -r -a keep <<<"$(echo $list)"
+          [ "${#keep[@]}" -gt 0 ] || { echo "no package builds for $goos"; continue; }
+          GOOS=$goos "$lint" run "${keep[@]}" || status=1
+        done
+        [ "$status" = 0 ]
+
+  ci-static-modules:
+    desc: 'test.yml''s static-modules job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        out=$(gofmt -l $(git ls-files '*.go'))
+        [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
+      - |
+        go tool -modfile=tools/actionlint.mod actionlint -shellcheck= -pyflakes=
+      - |
+        status=0
+        go mod tidy -diff || status=1
+        # each tools/*.mod in a module of its own, as the gate's tool-mods member runs it: tidy
+        # with -modfile alone reads the root module's packages too
+        go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
+        for modfile in tools/*.mod; do
+          dir=$("$RUNNER_TEMP/gate" toolmod "$modfile") || { status=1; continue; }
+          go -C "$dir" mod tidy -diff -modfile="${modfile##*/}" || { echo "not tidy: $modfile" >&2; status=1; }
+        done
+        go mod verify || status=1
+        exit "$status"
+      - |
+        if git diff --name-only "$BASE" HEAD | grep -Eq '^(go\.(mod|sum)|tools/)'; then
+          echo "deps=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "deps=false" >> "$GITHUB_OUTPUT"
+          echo "no module changed: the vulnerabilities and licences are the nightly's"
+        fi
+      - |
+        bin=$(go tool -n -modfile=tools/govulncheck.mod govulncheck)
+        status=0
+        for os in linux darwin windows; do
+          echo "govulncheck, GOOS=$os"
+          GOOS=$os "$bin" ./... || status=1
+        done
+        exit "$status"
+      - |
+        go tool -modfile=tools/task.mod task run IDS=licences
+
+  ci-proof-build:
+    desc: 'test.yml''s proof-build job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        status=0
+        GOOS=${TARGET%/*} GOARCH=${TARGET#*/} go vet ./... || status=1
+        GOOS=${TARGET%/*} GOARCH=${TARGET#*/} go build -o /dev/null ./cmd/skein || status=1
+        exit "$status"
+
+  ci-proof-page:
+    desc: 'test.yml''s proof-page job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+        echo "version=$v" >> "$GITHUB_OUTPUT"
+      - |
+        npx --yes "playwright@$V" install --only-shell chromium
+      - |
+        go tool -modfile=tools/task.mod task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all
+
+  ci-os-shard:
+    desc: 'test.yml''s os-shard job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go mod tidy -diff
+      - |
+        go test -count=1 -timeout 20m ./...
+
+  ci-race-all:
+    desc: 'test.yml''s race-all job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+      CLI_FLEET: '^Test.*(Up|Start|Stop|Plan|Watch|Park|Send|Adopt)'
+    cmds:
+      - |
+        go mod tidy -diff
+      - |
+        list=$(DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
+        pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+        [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $PART"; exit 1; }
+        args=()
+        case "$PART" in
+        "cli fleet") args=(-run "$CLI_FLEET") ;;
+        "cli other") args=(-skip "$CLI_FLEET") ;;
+        esac
+        go test -race -count=1 -timeout 25m ${args[@]+"${args[@]}"} "${pkgs[@]}"
+
+  ci-cache:
+    desc: 'test.yml''s cache job, as birdtable/ci tools/callers moved it'
+    env:
+      GOFLAGS: '-mod=mod'
+      GOPROXY: 'https://proxy.golang.org'
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    cmds:
+      - |
+        go mod download
+        go build ./...
+        go vet ./...
+        go test -count=1 -run '^$' ./...
+        # the selection's own programs (changes job): built here so a pull request restores them
+        go tool -n -modfile=tools/task.mod task
+        go build -modfile=tools/gta.mod -o "$RUNNER_TEMP/gtaselect" tools/gtaselect.go
+      - |
+        v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+        echo "version=$v" >> "$GITHUB_OUTPUT"
+      - |
+        npx --yes "playwright@$V" install --only-shell chromium
