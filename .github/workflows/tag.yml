@@ -13,10 +13,9 @@
 # A test tag, vX.Y.Z-ci-test, goes through this the same way and is the gate after a change to
 # release.yml or the call it takes (docs/releasing.md).
 #
-# Its one job holds contents: write, the only token in this repository that creates a ref. It
-# checks nothing out and takes no action, so no code from the tree runs under it. Its only
-# credential is its own GITHUB_TOKEN. The tags ruleset must let the GitHub Actions app create a
-# version tag (docs/repo-settings.md).
+# Its one job holds contents: write, to create the ref. It checks nothing out and takes no action,
+# so no code from the tree runs under it. Its only credential is its own GITHUB_TOKEN. The tags
+# ruleset has no creation rule and no bypass, so this needs no setting (docs/repo-settings.md).
 name: tag
 
 on:
