@@ -66,6 +66,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.err = msg.Err.Error()
 		}
 	case tea.KeyPressMsg:
+		if m.finding && !m.help {
+			m.findKey(msg)
+			return nil
+		}
 		a := keys.Lookup(msg.String(), m.scopes()...)
 		switch a {
 		case keys.Quit:
@@ -76,7 +80,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.help = false
 		case keys.Down, keys.Up:
 			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.world.Fleets), 1).Row
-		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job:
+		case keys.Find:
+			m.startFind()
+		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job, keys.CloseFind, keys.Open, keys.Backspace:
 			// no screen yet takes a fleet's tab, a park or a job
 		}
 	}

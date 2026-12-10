@@ -44,6 +44,7 @@ type Fleet struct {
 	Name              string
 	Here              bool
 	Agents            int
+	Names             []string // the agents it declares, as the filter finds them
 	Running, NeedsYou int
 	Read              bool
 	Why               string
@@ -71,6 +72,9 @@ func (w World) engineWord() string {
 	}
 	return "Engine unread: " + w.EngineWhy
 }
+
+// reading is what a count says until it comes.
+const reading = "reading…"
 
 // fleetsTab is the first tab's name, and the Fleets screen's title.
 const fleetsTab = "Fleets"
@@ -111,7 +115,7 @@ func (w World) fleetLine(f Fleet, width int) string {
 func (w World) running(f Fleet) string {
 	switch {
 	case !f.Read && !w.Counted:
-		return "reading…"
+		return reading
 	case !f.Read && f.Why != "":
 		return "unread: " + f.Why
 	case !f.Read:
