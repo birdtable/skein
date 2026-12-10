@@ -33,3 +33,16 @@ func (c Client) Binding(ctx context.Context, project, agent string) (spec.Bindin
 func (c Client) MoveBinding(ctx context.Context, project, from, to string) error {
 	return c.write(ctx, spec.EngineBindingMovePath, spec.EngineBindingMove{Contract: spec.DoorVersion, Project: project, From: from, To: to})
 }
+
+var _ spec.BindingLister = Client{}
+
+// Bindings is spec.BindingLister's: every binding of project, in one call.
+// A socket that does not answer is an error, every binding unread, never
+// none.
+func (c Client) Bindings(ctx context.Context, project string) ([]spec.Binding, error) {
+	var got spec.EngineBindings
+	if err := c.readOne(ctx, spec.EngineBindingListPath, spec.EngineLaunchAsk{Contract: spec.DoorVersion, Project: project}, &got, &got.Contract); err != nil {
+		return nil, err
+	}
+	return got.Bindings, nil
+}

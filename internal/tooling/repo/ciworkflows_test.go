@@ -287,7 +287,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	// every check the proof ran as one job runs in a part of it
 	for job, want := range map[string]string{
 		"proof-build":  "target: [darwin/amd64, darwin/arm64, linux/amd64, linux/arm64, freebsd/amd64, freebsd/arm64, windows/amd64, windows/arm64]",
-		"proof-page":   "task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all",
+		"proof-page":   `task run IDS="page-unit layers format-web page-tests" TESTALL=1 FULL=1 SKEIN_VERIFY=all`,
 		"proof-linked": "task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all",
 	} {
 		if !strings.Contains(strings.Join(jobs[job], "\n"), want) {

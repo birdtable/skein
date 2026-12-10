@@ -1,0 +1,20 @@
+spec.EngineBindings
+contract int
+bindings []spec.Binding
+bindings[].schema int
+bindings[].project string
+bindings[].agent string
+bindings[].sessionId string
+bindings[].transcript string omitempty
+bindings[].cwd string omitempty
+bindings[].pid *int
+bindings[].pidStart string omitempty
+bindings[].source string omitempty
+bindings[].config string omitempty
+bindings[].home string omitempty
+bindings[].account string omitempty
+bindings[].account_by string omitempty
+bindings[].runId string omitempty
+bindings[].at time.Time
+bindings[].step int omitempty
+bindings[].inTurn bool omitempty

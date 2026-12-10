@@ -21,6 +21,7 @@ const (
 	LaunchReadPath   = spec.EngineLaunchReadPath
 	InstancePutPath  = spec.EngineInstancePutPath
 	InstanceReadPath = spec.EngineInstanceReadPath
+	InstanceListPath = spec.EngineInstanceListPath
 )
 
 // errNoLaunches is a fleet whose rows keep no launches.
@@ -33,6 +34,7 @@ func launchRoutes(mux *http.ServeMux, k Keeper) {
 	writeInto(mux, into, InstancePutPath, maxBody, instanceHead, putInstance)
 	readRoute(mux, k, LaunchReadPath, launchRead)
 	readRoute(mux, k, InstanceReadPath, instanceRead)
+	readRoute(mux, k, InstanceListPath, instanceList)
 }
 
 // readRoute answers POST path with what get reads of the row an ask names.
@@ -123,4 +125,26 @@ func launchRead(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.Eng
 func instanceRead(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.EngineInstance, error) { //nolint:dupl // one read a row, each its own type
 	none := spec.EngineInstance{Contract: spec.DoorVersion, Project: m.Project, Name: m.Name}
 	return readRow(k, m, none, func(l spec.LaunchRows) (spec.Instance, bool, error) { return l.Instance(ctx, m.Project, m.Name) }, spec.InstanceOf)
+}
+
+// instanceList is every instance of the fleet m names, none where it has no
+// database.
+func instanceList(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.EngineInstances, error) {
+	none := spec.EngineInstances{Contract: spec.DoorVersion, Instances: []spec.EngineInstance{}}
+	rows, err := k.Ledger(m.Project, false)
+	if err != nil || rows == nil {
+		return none, err
+	}
+	l, ok := rows.(spec.InstanceLister)
+	if !ok {
+		return none, errNoLaunches
+	}
+	got, err := l.Instances(ctx, m.Project)
+	if err != nil {
+		return none, err
+	}
+	for _, in := range got {
+		none.Instances = append(none.Instances, spec.InstanceOf(in))
+	}
+	return none, nil
 }

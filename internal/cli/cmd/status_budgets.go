@@ -26,13 +26,11 @@ func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport
 	if handed, err := statusread.OnList(ctx, Engine.List, d.State, r.Project); err != nil || !handed {
 		return // a fleet not on the Engine's list reads nothing; the list's error is markEngine's to say
 	}
-	u, err := usage.Of(ctx, file, d, EngineUsage, fleetNow())
-	switch {
-	case err != nil:
-		r.Unread = append(r.Unread, "budgets: the roster's config: "+err.Error())
-	case u.Unread != "":
-		r.Unread = append(r.Unread, "budgets: "+u.Unread)
+	u, asked, err := usage.WhereBudgeted(ctx, file, d, EngineUsage, fleetNow())
+	if err == nil && !asked {
+		return // no budget is set, so none is shown and the Engine's month is not asked for
 	}
+	r.Unread = append(r.Unread, usage.Unsaid(u, err)...)
 	r.usage, r.Budgets = u, usage.Warnings(u)
 }
 
@@ -52,12 +50,12 @@ func printWarnings(r StatusReport) {
 // an instance's the agent that ran it.
 func budgetFindings(ctx context.Context, st StatusReport) []watch.Finding {
 	var items []watch.ItemSpend
-	for _, it := range st.usage.Items {
-		lead := it.Lead
-		if in, ok := readInstance(ctx, st.dirs, st.Project, it.Agent); ok && lead == "" {
-			lead = in.Parent
-		}
-		items = append(items, watch.ItemSpend{Agent: it.Agent, Lead: lead, Item: it.Item, Tokens: it.Tokens,
+	parent := func(agent string) (string, bool) {
+		in, ok := readInstance(ctx, st.dirs, st.Project, agent)
+		return in.Parent, ok
+	}
+	for _, it := range usage.Leads(st.usage.Items, parent) {
+		items = append(items, watch.ItemSpend{Agent: it.Agent, Lead: it.Lead, Item: it.Item, Tokens: it.Tokens,
 			Budget: it.Budget.Tokens, WarnAt: it.WarnAt, Verdict: it.Verdict})
 	}
 	return watch.AssessBudgets(items)
