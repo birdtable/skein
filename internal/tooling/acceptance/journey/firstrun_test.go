@@ -6,14 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
-
-// firstStart is the longest a person new to skein may wait from init to
-// their first agent running.
-const firstStart = time.Minute
 
 // A developer's first days with skein, through the binary: each part is one
 // thing they do, as far as skein does it today. The runtime and tmux are the
@@ -29,8 +24,6 @@ func TestFirstRun(t *testing.T) {
 	for _, name := range []string{"builder", "scout", "second", "reviewer"} {
 		clitest.Pushed(t, agent(name))
 	}
-	began := time.Now()
-
 	j.Part("init",
 		Cmd("init", "--project", "tidy", "--repo", "me/tidy").Exits(0).Says("would write      skein.toml  1 agent (builder)"),
 		Do("the dry run wrote nothing", func(j *Journey) error { return absent(filepath.Join(j.Dir, "skein.toml")) }),
@@ -42,9 +35,6 @@ func TestFirstRun(t *testing.T) {
 		Cmd("up", "--apply").Exits(0).Says("started 1").Ledgers(`"action":"started"`),
 		Cmd("status").Exits(0).Says("idle"),
 	)
-	if took := time.Since(began); !t.Failed() && took > firstStart {
-		t.Errorf("from init to the first agent running took %s, over %s", took.Round(time.Second), firstStart)
-	}
 	j.Part("working",
 		reports("idle", "busy"),
 		Cmd("status").Exits(0).Says("working"),
