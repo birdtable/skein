@@ -1,9 +1,13 @@
 package engineclient
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -33,5 +37,34 @@ func TestAHookAskNotTheEnginesSaysSo(t *testing.T) {
 		Caller: spec.HookCaller{Project: "tidy"}})
 	if !errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the question left to the hook", err)
+	}
+}
+
+// A hook's question that ends at its deadline is named by the engine's lock,
+// not by the time it took: slow while the lock is held, down once nothing
+// holds it, and neither where the dial is not a proven one.
+//
+// What it costs when this fails: a hook tells agents to start an engine that
+// is running, or lets a call through while no engine runs.
+func TestAHookAskPastItsDeadlineIsSlowOrDownByTheLock(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(isolate.TempDir(t), spec.EngineLockName)
+	c := Client{dial: Proven{Over: Dial{}, Lock: path}}
+	late := fmt.Errorf("no answer: %w", context.DeadlineExceeded)
+	l, err := lock.Take(path, path+".note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.slowOrDown(late); !errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, spec.ErrEngineDown) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("lock held: %v, want slow", err)
+	}
+	if err := l.Release(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.slowOrDown(late); !errors.Is(err, spec.ErrEngineDown) || errors.Is(err, spec.ErrEngineSlow) {
+		t.Errorf("lock let go: %v, want down", err)
+	}
+	if err := (Client{dial: Dial{}}).slowOrDown(late); errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("an unproven dial: %v, want neither", err)
 	}
 }

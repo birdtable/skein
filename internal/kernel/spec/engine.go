@@ -117,6 +117,10 @@ var ErrDoorMismatch = errors.New("door mismatch")
 // tool call it asked about, as with no answer.
 var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
 
+// ErrEngineSlow is a question skein-engine did not answer in time while it
+// was up: its lock was held when the wait ended. Nothing needs starting.
+var ErrEngineSlow = errors.New("skein-engine is up but gave no answer in time")
+
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
 var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 

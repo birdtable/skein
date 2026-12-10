@@ -134,10 +134,10 @@ func StartEngine() string {
 	return names.Tool + " " + names.Engine + " " + names.Start + " --apply"
 }
 
-// NotUp is what a tool call says when skein-engine gives no answer, which
-// refuses it, and the command that starts the Engine.
+// NotUp is what a tool call says when skein's Engine is down, which refuses
+// it from every hook entry, and the command that starts the Engine.
 func NotUp() string {
-	return "skein is not up, so this tool call is refused. A person starts it with: " + StartEngine()
+	return "skein's Engine isn't running, so this tool call is refused and nothing ran. A person starts it with: " + StartEngine()
 }
 
 // StartIt is the line status ends with while the Engine is down.

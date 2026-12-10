@@ -13,7 +13,7 @@ import (
 )
 
 // With no Engine on the machine, the hook in an agent's session refuses a
-// tool call, saying skein is not up and the line a person types to start
+// tool call, saying skein's Engine isn't running and the line a person types to start
 // it; a prompt, a stop and a tool's end pass in silence. Nothing under
 // skein's state folder is new or changed afterwards, so nothing waits to be
 // sent once the Engine is up. A session skein did not start is let be in
@@ -47,7 +47,7 @@ func TestWithSkeinNotUpAToolCallIsRefusedAndNothingIsWritten(t *testing.T) {
 
 	before := tree(t, state)
 	r := hook(agent, "PreToolUse", tool)
-	if said := r.Out(); !strings.Contains(said, "skein is not up") || !strings.Contains(said, "skein engine start") || (r.Code != 2 && !strings.Contains(said, `"deny"`)) {
+	if said := r.Out(); !strings.Contains(said, "skein's Engine isn't running") || !strings.Contains(said, "skein engine start") || (r.Code != 2 && !strings.Contains(said, `"deny"`)) {
 		t.Errorf("a tool call with skein not up: exit %d, want it refused naming skein engine start:\n%s", r.Code, said)
 	}
 	for event, stdin := range map[string]string{

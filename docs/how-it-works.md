@@ -69,7 +69,18 @@ not ready (exit 4), saying what failed and `skein engine start --apply`. Command
 | `skein status`, `plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread |
 | `skein engine start --apply` | starts it |
 | an agent's own command, `skein engine log` | never starts it |
-| a tool call in a session skein started | refused, saying skein is not up; a prompt and a stop are never refused |
+| a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
+
+**When the Engine is up but slow.** "Up" is read from the Engine's lock, which it holds for as
+long as it runs, never from how fast it answers. A tool call's hook waits for the Engine's
+answer until half a second before its own limit. If no answer comes while the lock is held,
+the plain tool-call hook answers alone from local files: the kill guard, the GUI guard and the
+heavy-job slot still deny, and the messages' rate and held guards let the call through, since
+they need the Engine's counts. Its record is kept as an unsent file, marked
+`answered_alone_ms` with how long the Engine was waited for, and the Engine takes it in once.
+The gate and ask hooks never answer alone: they refuse, saying "skein's Engine is running but
+didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try
+the call again." Where the lock can't be read, the refusal says neither.
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the

@@ -51,9 +51,9 @@ func TestTheEnginesAnswerIsTheHooks(t *testing.T) { //nolint:paralleltest // ser
 	}
 }
 
-// With no engine, or one that does not answer inside the entry's time, a
-// tool call is refused with the line a person types, any other event passes,
-// and the hook records and binds nothing.
+// With no engine, a tool call is refused with the line a person types, any
+// other event passes, and the hook records and binds nothing. An engine up
+// but slow is TestAnEngineUpButSlowRefusesNoToolCall's.
 //
 // What it costs when this fails: a tool runs with no guard asked, a person
 // can't type to their agent, or events pile up in files to be sent later.
@@ -64,7 +64,6 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 	}{
 		"a guarded tool call, no engine":  {event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), says: "skein engine start --apply", engine: asked{err: spec.ErrEngineDown}},
 		"a recorded tool call, no engine": {event: EvPreToolUse, payload: bash("ls"), says: "skein engine start --apply", engine: asked{err: spec.ErrEngineDown}},
-		"a tool call, an answer too late": {event: EvPreToolUse, payload: bash("ls"), says: "no answer within", engine: asked{held: true}},
 		"a prompt, no engine":             {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, engine: asked{err: spec.ErrEngineDown}},
 		"a stop, no engine":               {event: EvStop, payload: `{"session_id":"s1"}`, engine: asked{err: spec.ErrEngineDown}},
 	} {
@@ -75,7 +74,7 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 		if c.says == "" && (code != 0 || said != "") {
 			t.Errorf("%s: %d, %q, want it to pass in silence", name, code, said)
 		}
-		if c.says != "" && (!strings.Contains(said, "skein is not up") || !strings.Contains(said, c.says) || !strings.Contains(said, `"deny"`) && code != 2) {
+		if c.says != "" && (!strings.Contains(said, "skein's Engine isn't running") || !strings.Contains(said, c.says) || !strings.Contains(said, `"deny"`) && code != 2) {
 			t.Errorf("%s: %d, %q, want a refusal saying %q", name, code, said, c.says)
 		}
 		if len(x.events) != 0 || len(x.bindings) != 0 {
