@@ -20,9 +20,10 @@
 # - A push to main runs nothing: the caches are written by the nightly (long-runs.yml). A v* tag
 #   runs tag, which looks for the artifact of a green drain or merge-queue run of this workflow, in
 #   this repo, that tested this very tree, and is red without one.
-# - ci:os adds go test on macOS, on a drain's pull request or beside ci:full. ci:full is the Linux
-#   whole tree, never macOS. Windows, macOS, race on every package and the long runs are
-#   long-runs.yml's, every night.
+# - ci:full gives the whole tree with os and race-all: it carries ci:os (go test on macOS) and
+#   ci:race-all (race on every reached domain) with it, through the call's label-implies, so a drain's
+#   proof includes the macOS leg. ci:os alone adds macOS on a pull request without ci:full. Windows,
+#   race on every package and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts when it is labelled, marked ready or pushed to. Opening and reopening
 # one start nothing. A push runs the call only on a pull request labelled ci:full, a draft or not:
@@ -54,15 +55,18 @@ on:
     tags: ['v*']
 
 # Each pull request that runs has a group of its own, and a newer run in it cancels the one before
-# it: a drain's is test-<ref>, any other labelled ci:full ci-full-<branch>. So a label added to a
-# running one, whatever the label, or a push to one labelled ci:full, starts its proof again from
-# the beginning, and two pull requests labelled ci:full run side by side. No `queue:`, which GitHub
+# it: a drain's is test-<ref>, any other labelled ci:full ci-full-<branch>. So a push to one
+# labelled ci:full, or a label that changes the proof (ci:full, ci:os, ci:race-all) added to a
+# running one, starts its proof again from the beginning, and two pull requests labelled ci:full
+# run side by side. Any other label (a milestone's, say) runs in a group of its own: it cancels no
+# proof, and no job is skipped for it, so the required verdict is never a skipped pass (skein#602). No `queue:`, which GitHub
 # refuses beside cancel-in-progress. A run takes its group before a job's `if`, so a run that will
 # skip every job, a push to a drain without ci:full among them, has a group of its own and cancels
 # nothing, as have main, a tag and the merge queue, which nothing cancels.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('test-label-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
     || format('test-{0}', github.run_id) }}
@@ -80,7 +84,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     permissions:
       contents: read
-    uses: birdtable/ci/.github/workflows/go-lib.yml@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+    uses: birdtable/ci/.github/workflows/go-lib.yml@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main, 2026-12-10
     with:
       select: domain
       # skein's selection, gta and its policy, read from the head against the base: every file it
@@ -99,6 +103,8 @@ jobs:
       os-pr: '["ubuntu-latest"]'
       os-label: '["macos-latest"]'
       macos: label
+      # ci:full carries ci:os and ci:race-all: a drain's proof runs macOS and the race on every domain.
+      label-implies: '{"ci:full": ["ci:os", "ci:race-all"]}'
       prepare: .github/ci/prepare.sh
       test-timeout: 20m
       # ci-page-tests' members diff CI_BASE...HEAD, so every checkout holds the history.
@@ -230,7 +236,7 @@ jobs:
       # their own reach and honour CI_FULL.
       extra-checks: >-
         [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**", "internal/surfaces/view/web/**", "site/**"]},
-        {"task": "ci-page-tests"}, {"task": "ci-linked-tmp"}, {"task": "ci-licences"}]
+        {"task": "ci-page-tests"}, {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green. On a drain
@@ -249,7 +255,7 @@ jobs:
         run: |
           echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
           exit 1
-      - uses: birdtable/ci/actions/verdict@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+      - uses: birdtable/ci/actions/verdict@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main, 2026-12-10
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
@@ -264,14 +270,14 @@ jobs:
       actions: read
     steps:
       # The tag's commit, on main: validate-sha checks it out, and refuses one main does not hold.
-      - uses: birdtable/ci/actions/validate-sha@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+      - uses: birdtable/ci/actions/validate-sha@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main, 2026-12-10
         with:
           sha: ${{ github.sha }}
 
       # A green drain or merge-queue run of this file, in this repo and from its own code, whose
       # head has the tag's tree, which holds proved-tree-<tree> and whose every job is green or
       # skipped. Red without one.
-      - uses: birdtable/ci/actions/tree-proof@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+      - uses: birdtable/ci/actions/tree-proof@94ca7b3558c942aa548ae0f8bae0a3275dbb015f # main, 2026-12-10
         with:
           workflow-paths: '[".github/workflows/test.yml"]'
           proof-sources: batch,merge_group

@@ -1411,6 +1411,11 @@ tasks:
       - '{{.CHILD}} release-page {{.PASS}}'
       - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge hook-gate'
+  ci-new-tests:
+    desc: test.yml's new tests (a go-lib extra-check) - the tests the change adds or changes, each package's run ten times shuffled under the race detector (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1'
+      - '{{.G}} judge new-tests'
   ci-licences:
     desc: test.yml's licences (a go-lib extra-check) - every module skein and skein-engine link, on each target
     cmds:

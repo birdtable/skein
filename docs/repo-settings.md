@@ -19,7 +19,7 @@ Each test runs at the stage where it can find something:
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
 | Every night, and by hand | macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on one standing issue (birdtable/ci's nightly-report: a red night opens it, a green one closes it) and never holds | `long-runs.yml` |
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
-| On a pull request's label | `ci:os` the macOS job (go test of every package) on a drain, or beside `ci:full` on a pull request that is not a drain's; `ci:race-all` every reached package under race, a job a domain, on a run that calls go-lib; `ci:full` on any pull request runs the drain's jobs, all on Linux: macOS comes with `ci:os` alone | `test.yml` |
+| On a pull request's label | `ci:os` the macOS job (go test of every package) on a drain, or beside `ci:full` on a pull request that is not a drain's; `ci:race-all` every reached package under race, a job a domain, on a run that calls go-lib; `ci:full` on any pull request runs the drain's jobs and carries `ci:os` and `ci:race-all` with it (the call's `label-implies`), so macOS and race on every reached package run beside it | `test.yml` |
 
 A newer `test.yml` run cancels a drain's running one, so any label added to a running drain, or a
 push to one labelled `ci:full`, starts its proof again; a push to a drain without it has a group of
