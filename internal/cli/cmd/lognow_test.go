@@ -141,3 +141,31 @@ func TestANowLineIsNeverWrittenByTheCommandItself(t *testing.T) { //nolint:paral
 		t.Errorf("the command wrote %d times itself", f.Puts)
 	}
 }
+
+// A NOW line handed to the Engine names the config folder and the
+// runtime home its caller read, as every command's hand-off does, since
+// the worker takes nothing of a Command that does not read the same.
+//
+// What it costs when this fails: the worker declines every NOW line, and
+// no seat's line lands on the run log.
+func TestANowLineHandedOnNamesTheFoldersItsCallerRead(t *testing.T) { //nolint:paralleltest // serial: it swaps the agent and EngineDoor
+	p := newProject(t, logNowRoster)
+	swap(t, &logNowAgent, func() string { return "builder" })
+	dryRun(t, false)
+	door := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true }}
+	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
+
+	capture(t, func() int { return LogNow(t.Context(), LogNowOptions{File: p.file, Text: "picked up the fix"}) })
+	if len(door.sent) != 1 {
+		t.Fatalf("%d Commands sent, want 1", len(door.sent))
+	}
+	args := door.sent[0].Args
+	for _, k := range []string{argConfig, argRuntimeHome} {
+		if _, ok := args[k]; !ok {
+			t.Errorf("the Command carries no %q: %v", k, args)
+		}
+	}
+	if args[argConfig] == "" {
+		t.Errorf("the Command's config folder is empty: %v", args)
+	}
+}
