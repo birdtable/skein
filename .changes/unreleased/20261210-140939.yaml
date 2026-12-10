@@ -1,3 +1,3 @@
 body: |-
-  - skein-engine holds each of its databases to two threads and a gigabyte of memory. Before, each one took DuckDB's defaults, a thread per core and most of the machine's memory, so the Engine could take the cores and the memory the agents need.
+  - skein-engine holds each of its databases to two threads, and to a memory budget: 128 MiB for the machine's database and 256 MiB for each fleet's. Before, each one took DuckDB's defaults, a thread per core and most of the machine's memory, so the Engine could take the cores and the memory the agents need.
 time: 2026-12-10T14:09:39.081713+01:00
