@@ -192,6 +192,7 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestSetupMovesTheEnginesUnitToItsProgram","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestSetupSaysTheStartAtBootStep","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestSetupWritesTheMachinesRestartIntoTheUnit","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
+        {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestUpWatchInstallsItsSystemdUnitOnLinux","system":"darwin","why":"go-proc/service drives \"launchd\" here, and systemctl is systemd's"},
         {"package":"github.com/birdtable/skein/internal/cli/cmd","test":"TestUpWatchLoadsItsLaunchdAgent","system":"linux","why":"go-proc/service drives \"systemd\" here, and launchctl is launchd's"},
         {"package":"github.com/birdtable/skein/internal/jobs","test":"TestHelperRun","system":"darwin","why":"the stop tests' helper process, run only by them"},
         {"package":"github.com/birdtable/skein/internal/jobs","test":"TestHelperRun","system":"linux","why":"the stop tests' helper process, run only by them"},
