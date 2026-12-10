@@ -1,0 +1,3 @@
+body: |-
+  - `skein report` reads each session's messages from the transcript its record holds, so `--check` no longer says hundreds of sessions name no transcript.
+time: 2026-12-10T21:50:00.000000+01:00
