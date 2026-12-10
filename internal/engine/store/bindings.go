@@ -119,6 +119,45 @@ func (w *Writer) Binding(ctx context.Context, project, agent string) (spec.Bindi
 	return bindingOf(ctx, w.s.db, project, agent)
 }
 
+var _ spec.BindingLister = (*Writer)(nil)
+
+// Bindings is spec.BindingLister's: every binding of project, read from the
+// database in one query, ordered by agent. A row that cannot be read fails
+// the list, so none is missing without saying so.
+func (w *Writer) Bindings(ctx context.Context, project string) ([]spec.Binding, error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT agent FROM bindings WHERE project = ? ORDER BY agent`, project)
+	if err != nil {
+		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
+	}
+	agents, err := agentsOf(rows)
+	if err != nil {
+		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
+	}
+	out := make([]spec.Binding, 0, len(agents))
+	for _, a := range agents {
+		b, err := bindingOf(ctx, w.s.db, project, a)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+// agentsOf is the agent column rows holds, read and closed.
+func agentsOf(rows *sql.Rows) ([]string, error) {
+	defer rows.Close() //nolint:errcheck // a read
+	var agents []string
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			return nil, err
+		}
+		agents = append(agents, a)
+	}
+	return agents, rows.Err()
+}
+
 // bindingOf is project's agent's binding in q.
 func bindingOf(ctx context.Context, q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row

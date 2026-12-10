@@ -35,6 +35,24 @@ func readInstance(ctx context.Context, d paths.Dirs, project, name string) (spec
 	return in, err == nil && ok
 }
 
+// readInstances is every instance run kept for project, by name, in one call
+// where readInstance is one a name. A list that cannot be read is an error.
+func readInstances(ctx context.Context, d paths.Dirs, project string) (map[string]spec.Instance, error) {
+	out := map[string]spec.Instance{}
+	err := launchRowsOf(ctx, d, func(ctx context.Context, rows spec.LaunchRows) error {
+		l, ok := rows.(spec.InstanceLister)
+		if !ok {
+			return errNoLaunches
+		}
+		got, err := l.Instances(ctx, project)
+		for _, in := range got {
+			out[in.Name] = in
+		}
+		return err
+	})
+	return out, err
+}
+
 func writeInstance(d paths.Dirs, in spec.Instance) error {
 	return launchRows(d, func(ctx context.Context, rows spec.LaunchRows) error { return rows.PutInstance(ctx, in) })
 }

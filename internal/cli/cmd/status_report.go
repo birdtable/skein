@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"github.com/birdtable/skein/internal/app/bound"
 
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/formation"
@@ -16,6 +17,7 @@ type statusRead struct{ dirs paths.Dirs }
 
 // report is f's agents as the Host reads them (statusread), as status prints them.
 func (sr statusRead) report(ctx context.Context, f *formation.Formation, reads []spec.SessionRead) StatusReport {
+	ctx = bound.Cached(ctx, sr.dirs, f.Project)
 	cands, unbound := candidates(ctx, sr.dirs, f)
 	in := statusread.Input{Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
 		Held: stopHolds(ctx, sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),

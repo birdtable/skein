@@ -83,3 +83,29 @@ func (w *Writer) Instance(ctx context.Context, project, name string) (spec.Insta
 	in.Team, in.Task, in.At = team.String, task.String, in.At.UTC()
 	return in, true, nil
 }
+
+var _ spec.InstanceLister = (*Writer)(nil)
+
+// Instances is spec.InstanceLister's: every instance of project, in one
+// query, ordered by name.
+func (w *Writer) Instances(ctx context.Context, project string) ([]spec.Instance, error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT name, kind, parent, team, task, "at" FROM instances WHERE project = ? ORDER BY name`, project)
+	if err != nil {
+		return nil, fmt.Errorf("list %s's instances: %w", project, err)
+	}
+	defer rows.Close() //nolint:errcheck // a read
+	var out []spec.Instance
+	for rows.Next() {
+		in := spec.Instance{Project: project}
+		var team, task sql.NullString
+		if err := rows.Scan(&in.Name, &in.Kind, &in.Parent, &team, &task, &in.At); err != nil {
+			return nil, fmt.Errorf("list %s's instances: %w", project, err)
+		}
+		in.Team, in.Task, in.At = team.String, task.String, in.At.UTC()
+		out = append(out, in)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list %s's instances: %w", project, err)
+	}
+	return out, nil
+}

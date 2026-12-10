@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -81,6 +82,9 @@ func rows(d paths.Dirs) (spec.BindingRows, error) {
 // ever bound; any other failure is unread, the agent unknown, never not
 // started.
 func Read(ctx context.Context, d paths.Dirs, project, agent string) (Binding, error) {
+	if c, ok := ctx.Value(cacheKey{}).(*Cache); ok && c.project == project && c.d.State == d.State {
+		return c.Read(ctx, agent)
+	}
 	r, err := rows(d)
 	if err != nil {
 		return Binding{}, err
@@ -92,6 +96,84 @@ func Read(ctx context.Context, d paths.Dirs, project, agent string) (Binding, er
 		return Binding{}, ErrNone
 	}
 	return b, err
+}
+
+// errNoList is rows that cannot list a fleet's bindings.
+var errNoList = errors.New("the bindings have no list: the rows wired answer one agent a call")
+
+// Cache is a fleet's bindings read once, in one call, for the reads of one
+// round: Read answers each agent from it, and a list that cannot be read
+// leaves every agent's binding unread, never none (R5).
+type Cache struct {
+	d       paths.Dirs
+	project string
+	once    sync.Once
+	by      map[string]Binding
+	err     error
+}
+
+// NewCache is a cache of project's bindings under d's state folder, read on
+// its first Read.
+func NewCache(d paths.Dirs, project string) *Cache { return &Cache{d: d, project: project} }
+
+// Read is agent's binding, as the package's Read answers it: ErrNone where
+// the fleet has none for it, and any other failure unread.
+func (c *Cache) Read(ctx context.Context, agent string) (Binding, error) {
+	c.once.Do(func() { c.by, c.err = list(ctx, c.d, c.project) })
+	if c.err != nil {
+		return Binding{}, c.err
+	}
+	b, ok := c.by[agent]
+	if !ok {
+		return Binding{}, ErrNone
+	}
+	return b, nil
+}
+
+type cacheKey struct{}
+
+// WithCache is ctx with c, which the package's Read answers from where it is
+// asked for c's fleet.
+func WithCache(ctx context.Context, c *Cache) context.Context {
+	return context.WithValue(ctx, cacheKey{}, c)
+}
+
+// Cached is ctx with a cache of project's bindings under d's state folder,
+// or ctx itself where it holds one already: the reads made with it ask the
+// Engine once.
+func Cached(ctx context.Context, d paths.Dirs, project string) context.Context {
+	if c, ok := ctx.Value(cacheKey{}).(*Cache); ok && c.project == project && c.d.State == d.State {
+		return ctx
+	}
+	return WithCache(ctx, NewCache(d, project))
+}
+
+// list is every binding of project under d's state folder, by agent, in one
+// call: an agent with no row is not in it, and where no Engine has ever run
+// it is empty.
+func list(ctx context.Context, d paths.Dirs, project string) (map[string]Binding, error) {
+	r, err := rows(d)
+	if err != nil {
+		return nil, err
+	}
+	l, ok := r.(spec.BindingLister)
+	if !ok {
+		return nil, errNoList
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	got, err := l.Bindings(ctx, project)
+	if errors.Is(err, spec.ErrEngineNeverRan) {
+		return map[string]Binding{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]Binding, len(got))
+	for _, b := range got {
+		out[b.Agent] = b
+	}
+	return out, nil
 }
 
 // Write keeps b in place of its agent's binding. A binding that says no
