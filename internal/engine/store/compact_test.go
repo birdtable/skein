@@ -388,3 +388,38 @@ func (w *Writer) isClosed() bool {
 	defer w.mu.RUnlock()
 	return w.closed
 }
+
+// A sequence that has given no value at the snapshot, and gives some while
+// the copy is written out, gives the copy's replay the same values it gave
+// the database: EXPORT writes it as it is then, ahead of the snapshot.
+func TestASequenceUnusedAtTheSnapshotStartsTheCopyWhereItWas(t *testing.T) {
+	t.Parallel()
+	w, _ := sweptDB(t)
+	put := func(i int) {
+		t.Helper()
+		if err := w.Put(t.Context(), []spec.Fact{{Entity: "agent:builder-" + strconv.Itoa(i), Field: "state", Value: "busy",
+			Source: "test", At: time.Unix(int64(i), 0)}}, "test", strconv.Itoa(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.begun = func() {
+		for i := range 3 { // seq gives 1 to 3 after the snapshot, before the export reads it
+			put(i)
+		}
+	}
+	w.copied = func() { put(3) }
+	got, err := w.Compact(t.Context(), compactRule())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Skipped != "" || got.Replayed != 8 {
+		t.Fatalf("skipped %q, %d statements run again, want 8", got.Skipped, got.Replayed)
+	}
+	var seqs string
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT string_agg(seq::VARCHAR, ',' ORDER BY seq) FROM facts`).Scan(&seqs); err != nil {
+		t.Fatal(err)
+	}
+	if seqs != "1,2,3,4" {
+		t.Errorf("the compacted file's facts have seq %s, want 1,2,3,4 as the database gave them", seqs)
+	}
+}

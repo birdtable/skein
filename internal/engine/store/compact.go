@@ -78,6 +78,9 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 	if err := c.begin(ctx); err != nil {
 		return out, fmt.Errorf("begin the copy: %w", err)
 	}
+	if w.begun != nil {
+		w.begun()
+	}
 	step("copy the file")
 	if err := c.copyOut(ctx); err != nil {
 		return out, fmt.Errorf("copy the database: %w", err)
@@ -105,11 +108,13 @@ type compaction struct {
 	conn             *sql.Conn
 	tx               *sql.Tx
 	seqs             map[string]int64
+	unused           map[string]int64
 	fresh            *sql.DB
 }
 
 // begin, in one job of the writer, opens the snapshot the copy is read
-// from and reads the sequences' values there, then starts recording what
+// from and reads the sequences' values there, and where each one that has
+// given none starts, then starts recording what
 // the writer commits: no write commits between the snapshot and the
 // recording's first line.
 func (c *compaction) begin(ctx context.Context) error {
@@ -126,6 +131,9 @@ func (c *compaction) begin(ctx context.Context) error {
 		if c.seqs, err = sequences(ctx, c.tx, c.name); err != nil {
 			return err
 		}
+		if c.unused, err = unusedSequences(ctx, c.tx, c.name); err != nil {
+			return err
+		}
 		c.w.s.hot.rec.Store(c.rec)
 		return nil
 	})
@@ -134,9 +142,14 @@ func (c *compaction) begin(ctx context.Context) error {
 // copyOut copies the database from the snapshot into the copy's file while
 // the writer goes on (copy.go), the copy opened on its own, its sequences
 // set back to the snapshot's: DuckDB writes a sequence's value as it is
-// now, not as the snapshot saw it.
+// now, not as the snapshot saw it. A sequence that had given no value at
+// the snapshot starts where it was made to, since one that has given
+// values while the copy was written out can't be set back to none.
 func (c *compaction) copyOut(ctx context.Context) error {
 	if err := exportDatabase(ctx, c.tx, c.part+exportSuffix); err != nil {
+		return err
+	}
+	if err := startSequencesAt(c.part+exportSuffix, c.unused); err != nil {
 		return err
 	}
 	if err := c.tx.Commit(); err != nil {
@@ -160,6 +173,11 @@ func (c *compaction) copyOut(ctx context.Context) error {
 		if _, err := c.fresh.ExecContext(ctx, `SELECT setval($1, $2)`, seq, v); err != nil {
 			return fmt.Errorf("set the copy's sequence %s: %w", seq, err)
 		}
+	}
+	// the import's rows are written into the copy's file here, so its close
+	// in the writer's hold writes only the replay
+	if _, err := c.fresh.ExecContext(ctx, `CHECKPOINT`); err != nil {
+		return fmt.Errorf("write the copy's file: %w", err)
 	}
 	return nil
 }
@@ -268,8 +286,19 @@ func blocks(ctx context.Context, db *sql.DB) (total, free int64, err error) {
 
 // sequences are the last values of database name's sequences that have
 // given one, by name.
-func sequences(ctx context.Context, q rowsDB, name string) (out map[string]int64, err error) {
-	rows, err := q.QueryContext(ctx, `SELECT sequence_name, last_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NOT NULL`, name)
+func sequences(ctx context.Context, q rowsDB, name string) (map[string]int64, error) {
+	return readSequences(ctx, q, `SELECT sequence_name, last_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NOT NULL`, name)
+}
+
+// unusedSequences are where database name's sequences that have given no
+// value start, by name.
+func unusedSequences(ctx context.Context, q rowsDB, name string) (map[string]int64, error) {
+	return readSequences(ctx, q, `SELECT sequence_name, start_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NULL`, name)
+}
+
+// readSequences is query's rows, a sequence's name and a value, by name.
+func readSequences(ctx context.Context, q rowsDB, query, name string) (out map[string]int64, err error) {
+	rows, err := q.QueryContext(ctx, query, name)
 	if err != nil {
 		return nil, fmt.Errorf("read the sequences: %w", err)
 	}
@@ -332,7 +361,8 @@ func values(args []driver.NamedValue) []any {
 }
 
 // holdsTheSame is nil when fresh holds what live does: the same tables, each with
-// the same count of rows, and the same sequences' values. It is read while
+// the same count of rows, and the same sequences' values, none of them
+// given in one and not the other. It is read while
 // the writer is held, so live does not move under it.
 func holdsTheSame(ctx context.Context, live, fresh *sql.DB, name string) error {
 	lt, err := countRows(ctx, live)
@@ -366,6 +396,11 @@ func holdsTheSame(ctx context.Context, live, fresh *sql.DB, name string) error {
 	for s, v := range ls {
 		if fs[s] != v {
 			return fmt.Errorf("the copy's sequence %s is at %d where the database's is at %d", s, fs[s], v)
+		}
+	}
+	for s, v := range fs {
+		if _, ok := ls[s]; !ok {
+			return fmt.Errorf("the copy's sequence %s is at %d where the database's has given no value", s, v)
 		}
 	}
 	return nil

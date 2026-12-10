@@ -17,8 +17,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -42,6 +44,80 @@ func exportDatabase(ctx context.Context, tx *sql.Tx, dir string) error {
 		return fmt.Errorf("write the database out to %s: %w", dir, err)
 	}
 	return nil
+}
+
+// startSequencesAt makes each sequence starts names begin, once dir is
+// read into a copy, at its value there. EXPORT writes a sequence as one
+// that starts at the value it would give next, as it is when the export
+// reads it and not as the snapshot saw it, and DuckDB can neither set a
+// sequence back to having given nothing nor drop one a column's default
+// names, so the statement that makes it is written again. A sequence of
+// starts that dir's schema.sql does not make refuses the copy.
+func startSequencesAt(dir string, starts map[string]int64) error {
+	if len(starts) == 0 {
+		return nil
+	}
+	path := filepath.Join(filepath.Clean(dir), "schema.sql")
+	b, err := os.ReadFile(path) //nolint:gosec // the schema EXPORT wrote into the copy's own folder
+	if err != nil {
+		return fmt.Errorf("read the copy's schema: %w", err)
+	}
+	lines := strings.Split(string(b), "\n")
+	left := maps.Clone(starts)
+	for i, l := range lines {
+		name, ok := sequenceMade(l)
+		if !ok {
+			continue
+		}
+		start, ok := left[name]
+		if !ok {
+			continue
+		}
+		at := strings.LastIndex(l, " START ")
+		end := strings.LastIndex(l, " NO CYCLE;")
+		if end < 0 {
+			end = strings.LastIndex(l, " CYCLE;")
+		}
+		if at < 0 || end < at {
+			return fmt.Errorf("the copy's schema makes sequence %s with no start it can read: %s", name, l)
+		}
+		lines[i] = l[:at] + " START " + strconv.FormatInt(start, 10) + l[end:]
+		delete(left, name)
+	}
+	for name := range left {
+		return fmt.Errorf("the copy's schema does not make sequence %s", name)
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600); err != nil { //nolint:forbidigo // EXPORT's own schema in the copy's folder, read in and removed with it
+		return fmt.Errorf("write the copy's schema: %w", err)
+	}
+	return nil
+}
+
+// sequenceMade is the name of the sequence line makes, as EXPORT writes it:
+// bare or in double quotes.
+func sequenceMade(line string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, "CREATE SEQUENCE ")
+	if !ok {
+		return "", false
+	}
+	if q, ok := strings.CutPrefix(rest, `"`); ok {
+		var b strings.Builder
+		for i := 0; i < len(q); i++ {
+			if q[i] != '"' {
+				b.WriteByte(q[i])
+				continue
+			}
+			if i+1 < len(q) && q[i+1] == '"' {
+				b.WriteByte('"')
+				i++
+				continue
+			}
+			return b.String(), true
+		}
+		return "", false
+	}
+	name, _, ok := strings.Cut(rest, " ")
+	return name, ok
 }
 
 // importDatabase makes the database at part from what exportDatabase wrote
