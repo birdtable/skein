@@ -1,0 +1,1 @@
+The home page journey on a phone measured the machine strip with the unread job-slot line in it, a line only the second read can draw: a check of the page's own test, nothing a person running skein sees.
