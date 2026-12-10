@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's service now asks the system to schedule it as interactive (launchd's `ProcessType`, systemd's `CPUWeight`), so a machine busy with builds no longer throttles it below them, and a held `skein job` command and the Engine's workers run below the Engine's answers. Run `skein setup --apply` to rewrite the Engine's unit.
+time: 2026-12-10T17:30:00.000000+01:00

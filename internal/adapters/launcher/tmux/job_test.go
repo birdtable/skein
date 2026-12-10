@@ -5,10 +5,12 @@ package tmux
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,8 +18,11 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // HoldJob gives each record the id of the command's tree as
@@ -43,6 +48,79 @@ func TestAHeldJobReportsTheTreeItLeads(t *testing.T) { //nolint:paralleltest // 
 	}
 	if got == syscall.Getpgrp() {
 		t.Errorf("reported the caller's own group %d", got)
+	}
+}
+
+// A held job runs below the process that holds it, and what it starts
+// runs there too, so a build or a test run never takes the CPU the
+// Engine's answers and the agents' hooks need.
+//
+// What it costs when this fails: a heavy run at the caller's own priority
+// slows every hook while it runs.
+func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // serial: HoldJob forwards the process's own interrupt and terminate, and reads jobLeft, which another test swaps
+	ni := func(pid string) int {
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", `ps -o ni= -p "$0"`, pid).Output() //nolint:gosec // reads the nice of this test's own process
+		if err != nil {
+			t.Fatalf("ps: %v", err)
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+		if err != nil {
+			t.Fatalf("nice %q: %v", out, err)
+		}
+		return n
+	}
+	file := filepath.Join(isolate.TempDir(t), "nice")
+	code, err := HoldJob(context.Background(), io.Discard, []string{"sh", "-c", "sh -c 'ps -o ni= -p $$' > " + file})
+	if err != nil || code != 0 {
+		t.Fatalf("exit %d, %v", code, err)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatalf("nice %q: %v", b, err)
+	}
+	if own := ni(strconv.Itoa(os.Getpid())); got <= own {
+		t.Errorf("a job's grandchild runs at nice %d, the caller's is %d: it is not below it", got, own)
+	}
+}
+
+// Where the system refuses to start a held job below skein's own priority,
+// before anything ran, the job line says so and the command runs at skein's
+// own; any other error is the command's and runs nothing twice.
+//
+// What it costs when this fails: the refusal is silent, or a run that never
+// started is taken for the command's own failure.
+func TestAHeldJobSaysWhenItRunsAtItsCallersPriority(t *testing.T) {
+	t.Parallel()
+	var seen []proc.Priority
+	refuse := func(_ context.Context, f proc.Fore) (proc.ForeResult, error) {
+		seen = append(seen, f.Priority)
+		if f.Priority == proc.PriorityLow {
+			return proc.ForeResult{}, fmt.Errorf("the helper: %w", proc.ErrNotHeld)
+		}
+		return proc.ForeResult{}, nil
+	}
+	var said strings.Builder
+	if _, err := foreAtLow(t.Context(), &said, proc.Fore{Priority: proc.PriorityLow}, refuse); err != nil {
+		t.Fatal(err)
+	}
+	if want := []proc.Priority{proc.PriorityLow, proc.PriorityNormal}; !slices.Equal(seen, want) {
+		t.Errorf("started at %v, want %v", seen, want)
+	}
+	if !strings.Contains(said.String(), "does not start a command below skein's own priority") {
+		t.Errorf("the job line says %q, which does not say it runs at skein's own priority", said.String())
+	}
+	seen, said = nil, strings.Builder{}
+	boom := errors.New("boom")
+	_, err := foreAtLow(t.Context(), &said, proc.Fore{Priority: proc.PriorityLow}, func(_ context.Context, f proc.Fore) (proc.ForeResult, error) {
+		seen = append(seen, f.Priority)
+		return proc.ForeResult{}, boom
+	})
+	if !errors.Is(err, boom) || len(seen) != 1 || said.Len() != 0 {
+		t.Errorf("another error: started %v, said %q, err %v; want one start, no line, the error", seen, said.String(), err)
 	}
 }
 
