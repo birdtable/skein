@@ -1363,3 +1363,56 @@ tasks:
     desc: Time skein hook claude PreToolUse cold (BIN=./skein RUNS=31); hook-p99 is the member that holds its p99
     deps: [build]
     cmds: ['go run ./internal/tooling/hookbench -bin {{default "./skein" .BIN}} -runs {{default "31" .RUNS}}']
+
+  # test.yml's own checks, which birdtable/ci's go-lib runs (lint-task and extra-checks) with its
+  # environment: CI_BASE the base the change is read against, CI_FULL true where nothing is narrowed
+  # (a push to main, a tag, the merge queue, a drain, ci:full), CI_PKGS the packages the change
+  # reaches. Each runs its member in a child go-task read against CI_BASE, so a member the change does
+  # not reach is skipped as a push's is, and judged as task run judges it.
+  ci-lint:
+    desc: test.yml's lint (go-lib's lint-task, once in each static job) - golangci-lint for linux and darwin over the job's CI_PKGS, new lines from CI_LINT_NEW_FROM_REV when it is set
+    # go-lib's static job runs gofmt and go vet itself; this is its golangci-lint, the one tools/
+    # pins, over the folders that build for each system (gate lintdirs), as task lint runs it.
+    deps: [gate-bin, tools-bin]
+    vars: *select
+    cmds:
+      - for: [linux, darwin]
+        cmd: >-
+          {{if .CI_PKGS}}d=$(GOOS={{.ITEM}} {{.GATE}} lintdirs {{.CI_PKGS}}) && { [ -z "$d" ] || GOOS={{.ITEM}} {{.GOLANGCI}} run
+          --allow-parallel-runners{{if .CI_LINT_NEW_FROM_REV}} --new-from-rev={{.CI_LINT_NEW_FROM_REV}}{{end}} $d; }{{else}}echo "ci-lint: CI_PKGS is empty: nothing to lint"{{end}}
+  ci-page-tests:
+    desc: >-
+      test.yml's page leg (a go-lib extra-check) - the page's checks (page-unit, layers, format-web), which a drain would
+      otherwise land unseen and the tag's push hook then refuse, and page-tests when the change reaches the page from
+      CI_BASE, or CI_FULL is true
+    vars:
+      # The Chromium shell of e2e's Playwright, which a proof never installs in its middle (gate browsers).
+      PLAYWRIGHT: {sh: '{{.NODE}} -p "require(''./e2e/package.json'').devDependencies[''@playwright/test'']"'}
+      PAGE_IDS: page-unit layers format-web page-tests
+    cmds:
+      - 'npx --yes playwright@{{.PLAYWRIGHT}} install --only-shell chromium'
+      - '{{.CHILD}} {{.PAGE_IDS}} {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1 TESTALL=1{{if eq (default "" .CI_FULL) "true"}} SKEIN_VERIFY=all{{end}}'
+      - '{{.G}} judge {{.PAGE_IDS}}'
+  ci-linked-tmp:
+    desc: test.yml's linked-TMPDIR leg (a go-lib extra-check) - linked-tmp when CI_PKGS holds a package of LINKED_PKGS, or CI_FULL is true
+    vars:
+      # 1 where it runs: CI_FULL, or a package of LINKED_PKGS (a ./x/... one, any below it) in CI_PKGS.
+      REACHED: >-
+        {{if eq (default "" .CI_FULL) "true"}}1{{else}}{{$m := .MODULE}}{{$pk := splitArgs (default "" .CI_PKGS)}}{{range $l := splitArgs .LINKED_PKGS}}{{$p
+        := print $m "/" (trimPrefix "./" (trimSuffix "/..." $l))}}{{range $pk}}{{if or (eq . $p) (and (hasSuffix "/..." $l) (hasPrefix (print $p "/")
+        .))}}1{{end}}{{end}}{{end}}{{end}}
+    cmds:
+      - >-
+        {{if .REACHED}}{{.CHILD}} linked-tmp {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1 TESTALL=1 && {{.G}} judge linked-tmp{{else}}echo
+        "ci-linked-tmp: CI_PKGS holds no package of LINKED_PKGS and CI_FULL is not true: nothing to run"{{end}}
+  ci-hook-gate:
+    desc: test.yml's hook gate (a go-lib extra-check, its paths the selection) - the page built as the release builds it, then hook-gate
+    cmds:
+      - '{{.CHILD}} release-page {{.PASS}}'
+      - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      - '{{.G}} judge hook-gate'
+  ci-licences:
+    desc: test.yml's licences (a go-lib extra-check) - every module skein and skein-engine link, on each target
+    cmds:
+      - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      - '{{.G}} judge licences'

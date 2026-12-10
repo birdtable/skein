@@ -162,18 +162,39 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 	}
 }
 
-// test.yml is the stage plan's drain, main and tag (#3574): a drain's pull request, the merge
-// queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
-// the race list alone, and proof, and proved records a drain's tree; main's push runs only the
-// cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
-// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled, marked
-// ready or pushed to, never on an open.
+// ciGate is test.yml's gate on go-lib's call: the merge queue, a pull request labelled ci:full, and
+// a drain's pull request once it is not a draft and the event is not a push to it.
+const ciGate = "github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')"
+
+// ciUnprovedStep is the step verdict runs first on a push to a ready drain without ci:full, where the
+// call is skipped as ci:full would have run it: it is red.
+const ciUnprovedStep = "      - name: a push to a ready drain without ci:full proves nothing\n        if: ${{ github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.ci.result == 'skipped' }}\n        run: |\n          echo \"a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label\" >&2\n          exit 1\n"
+
+// ciTaskBlock is the Taskfile's task name, from its header to the next task.
+func ciTaskBlock(t *testing.T, name string) string {
+	t.Helper()
+	_, rest, found := strings.Cut(readRepoFile(t, "Taskfile.yml"), "\n  "+name+":\n")
+	if !found {
+		t.Fatalf("Taskfile.yml has no task %s", name)
+	}
+	// a task's own lines are indented deeper: the next key two spaces in ends it
+	if end := regexp.MustCompile(`\n  [^\s#]`).FindStringIndex(rest); end != nil {
+		return rest[:end[0]]
+	}
+	return rest
+}
+
+// test.yml is the stage plan's drain, main and tag (#3574), as a call of birdtable/ci's go-lib: a
+// drain's pull request, the merge queue and a pull request labelled ci:full run the ci job, which
+// is go-lib's test, race (the race list alone), static, build and extra-check jobs on ubuntu, and
+// verdict, the one required check, records a drain's tree; main's push runs nothing, and a tag's
+// only tag, which reads the record; macOS runs only on its label, and ci:full never runs it. A pull
+// request's run starts when it is labelled, marked ready or pushed to, never on an open.
 //
 // What it costs when this fails: a ci:full head is proved only after its label is given again,
-// every opened draft fills the Actions list with a run that skips itself,
-// every pull request waits on Windows and macOS runners and every
-// package under race, a push to main tests the tree its drain already proved, or main gets a tree
-// nothing proved and nothing says so.
+// every opened draft fills the Actions list with a run that skips itself, every pull request waits
+// on Windows and macOS runners, a push to main tests the tree its drain already proved, or main
+// gets a tree nothing proved and nothing says so.
 func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
@@ -187,160 +208,79 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		t.Error("test.yml runs by hand: the runs by hand are a pull request's labels and long-runs.yml")
 	}
 	jobs := ciJobs(wf)
-	for job, want := range map[string]string{
-		"changes":        "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')",
-		"test":           "needs.changes.outputs.test == 'true'",
-		"go-test":        "needs.changes.outputs.test == 'true'",
-		"race":           "needs.changes.outputs.test == 'true'",
-		"race-part":      "needs.changes.outputs.test == 'true'",
-		"proof-build":    "startsWith(github.head_ref, 'drain-')",
-		"proof-page":     "startsWith(github.head_ref, 'drain-')",
-		"proof-linked":   "startsWith(github.head_ref, 'drain-')",
-		"static":         "needs.changes.outputs.static == 'true'",
-		"static-domain":  "needs.changes.outputs.static == 'true'",
-		"static-modules": "needs.changes.outputs.full == 'true'",
-		"docs":           "needs.changes.outputs.docs == 'true'",
-		"proof":          "startsWith(github.head_ref, 'drain-')",
-		"proved":         "startsWith(github.head_ref, 'drain-')",
-		"verdict":        "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')",
-		"os":             "'ci:os'",
-		"os-shard":       "'ci:os'",
-		"race-all":       "'ci:race-all'",
-	} {
-		lines, ok := jobs[job]
-		if !ok {
+	for _, job := range []string{"ci", "verdict", "tag"} {
+		if _, ok := jobs[job]; !ok {
 			t.Errorf("test.yml has no job %s", job)
-			continue
-		}
-		if !strings.Contains(ciKey(lines, "if"), want) {
-			t.Errorf("test.yml's job %s does not run on %s: %s", job, want, ciKey(lines, "if"))
-		}
-		if job != "os-shard" && ciKey(lines, "runs-on") != "ubuntu-latest" {
-			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(lines, "runs-on"))
 		}
 	}
-	// A drain is proven on Linux: macOS takes a runner only by a label, and every night.
-	for _, job := range []string{"os", "os-shard"} {
-		if cond := ciKey(jobs[job], "if"); strings.Contains(cond, "needs.changes.outputs.") || strings.Contains(cond, "head_ref") {
-			t.Errorf("test.yml's job %s runs on more than a label: %s", job, cond)
+	for _, job := range []string{"verdict", "tag"} {
+		if ciKey(jobs[job], "runs-on") != "ubuntu-latest" {
+			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(jobs[job], "runs-on"))
 		}
 	}
-	for _, job := range []string{"go-test", "race-part", "static-domain", "static-modules", "docs", "os-shard"} {
-		if ciKey(jobs[job], "needs") != "[changes]" {
-			t.Errorf("test.yml's job %s does not wait on changes", job)
-		}
+	// the call is go-lib at a full sha, and its inputs are the repo's own settings
+	if !regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-lib\.yml@[0-9a-f]{40}$`).MatchString(strings.SplitN(ciKey(jobs["ci"], "uses"), " #", 2)[0]) {
+		t.Errorf("test.yml's ci job does not call go-lib at a full sha: %q", ciKey(jobs["ci"], "uses"))
 	}
-	if !strings.Contains(ciKey(jobs["proof"], "if"), "'ci:full'") {
-		t.Error("test.yml's job proof does not run on ci:full")
-	}
-	// race over every package is too slow for ci:full, whose race jobs hold the race list
-	if cond := ciKey(jobs["race-all"], "if"); strings.Contains(cond, "'ci:full'") {
-		t.Errorf("test.yml's job race-all runs on ci:full: %s", cond)
-	}
-	// ci:full is the Linux whole tree: macOS is asked for by its own label
-	for _, job := range []string{"os", "os-shard"} {
-		if cond := ciKey(jobs[job], "if"); strings.Contains(cond, "'ci:full'") {
-			t.Errorf("test.yml's job %s runs on ci:full, which is Linux alone: %s", job, cond)
-		}
-	}
-	// os stands for the macOS job as test does for the Linux shards: it runs when that fails.
-	if ciKey(jobs["os"], "needs") != "[changes, os-shard]" || !strings.Contains(ciKey(jobs["os"], "if"), "!cancelled()") {
-		t.Error("test.yml's os job does not stand for the macOS job, whatever it ends in")
-	}
-	// macOS is one job over every package: four runners for one drain held the org's queue
-	if mac := strings.Join(jobs["os-shard"], "\n"); strings.Contains(mac, "matrix") || !strings.Contains(mac, "go test -count=1 -timeout 20m ./...") {
-		t.Error("test.yml's macOS run is not one job over every package")
-	}
-	if osJob := strings.Join(jobs["os-shard"], "\n"); ciKey(jobs["os-shard"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
-		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
-	}
-	// the jobs that run are the domains and race parts changes.sh found in the change
-	for job, want := range map[string]string{"go-test": "fromJSON(needs.changes.outputs.domains)", "static-domain": "fromJSON(needs.changes.outputs.domains)", "race-part": "fromJSON(needs.changes.outputs.race_parts)"} {
-		if !strings.Contains(strings.Join(jobs[job], "\n"), want) {
-			t.Errorf("test.yml's job %s does not take its matrix from %s", job, want)
-		}
-	}
-	// test stands for the shards, the race run and the hook gate: it runs when they fail, which a skipped check
-	// would pass, and it fails then.
-	if ciKey(jobs["test"], "needs") != "[changes, go-test, race, hook-gate]" || !strings.Contains(ciKey(jobs["test"], "if"), "always()") {
-		t.Error("test.yml's test job does not stand for the domain jobs and the race run, whatever they end in")
-	}
-	if race := strings.Join(jobs["race-part"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
-		t.Error("test.yml's race job does not run the race list alone under the race detector")
-	}
-	// race and proof stand for their parts as test does: they run when one fails or is cancelled,
-	// and pass on success alone.
-	for job, needs := range map[string]string{"race": "[changes, race-part]", "static": "[changes, static-domain, static-modules]", "proof": "[changes, proof-build, proof-page, proof-linked]"} {
-		if ciKey(jobs[job], "needs") != needs || !strings.Contains(ciKey(jobs[job], "if"), "always()") {
-			t.Errorf("test.yml's job %s does not stand for %s, whatever they end in", job, needs)
-		}
-	}
-	if !strings.Contains(strings.Join(jobs["race"], "\n"), `[ "$RESULTS" = success ] || exit 1`) {
-		t.Error("test.yml's race passes on something other than every part's success")
-	}
-	// each part of the proof runs for what reaches it
-	for job, output := range map[string]string{"proof-build": "systems", "proof-page": "page", "proof-linked": "linked"} {
-		if !strings.Contains(ciKey(jobs[job], "if"), "needs.changes.outputs."+output+" == 'true'") {
-			t.Errorf("test.yml's job %s does not run for changes' %s: %s", job, output, ciKey(jobs[job], "if"))
-		}
-	}
-	// every check the proof ran as one job runs in a part of it
-	for job, want := range map[string]string{
-		"proof-build":  "target: [darwin/amd64, darwin/arm64, linux/amd64, linux/arm64, freebsd/amd64, freebsd/arm64, windows/amd64, windows/arm64]",
-		"proof-page":   `task run IDS="page-unit layers format-web page-tests" TESTALL=1 FULL=1 SKEIN_VERIFY=all`,
-		"proof-linked": "task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all",
+	call := strings.Join(jobs["ci"], "\n")
+	for _, want := range []string{
+		"select: domain",
+		`select-command: cd "$CI_HEAD_DIR" && go tool -modfile=tools/task.mod task select BASE="$CI_BASE"`,
+		"domains-file: gate/domains.txt", "race-file: gate/race.txt", "batch-branch: drain-*",
+		"gate/**", "hooks/**", ".golangci*", ".goreleaser*", ".gitleaks*", "internal/tooling/fixtures/**",
+		"prepare: .github/ci/prepare.sh", "lint-task: ci-lint",
+		`build-targets: '["darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "freebsd/amd64", "freebsd/arm64", "windows/amd64", "windows/arm64"]'`,
 	} {
-		if !strings.Contains(strings.Join(jobs[job], "\n"), want) {
-			t.Errorf("test.yml's job %s lacks %q", job, want)
+		if !strings.Contains(call, want) {
+			t.Errorf("test.yml's ci job lacks %q", want)
 		}
 	}
-	if ciKey(jobs["proved"], "needs") != "[changes, test, static, proof]" {
-		t.Error("test.yml's proved does not wait on test, static and proof")
-	}
-	// a job skipped above them must not skip proved, so it reads each result itself
-	for _, want := range []string{"always()", "needs.test.result == 'success'", "needs.static.result == 'success'", "needs.proof.result == 'success'"} {
-		if !strings.Contains(ciKey(jobs["proved"], "if"), want) {
-			t.Errorf("test.yml's proved lacks %q: %s", want, ciKey(jobs["proved"], "if"))
+	// A drain is proven on Linux: macOS takes a runner only by its label, and every night. Windows is
+	// WSL's, as Linux (docs/wsl.md), so it is a build target and nothing else.
+	for _, want := range []string{`os-pr: '["ubuntu-latest"]'`, `os-label: '["macos-latest"]'`, "macos: label"} {
+		if !strings.Contains(call, want) {
+			t.Errorf("test.yml's ci job lacks %q: macOS is asked for by a label, and ci:full is the Linux whole tree", want)
 		}
 	}
-	// proved hands its needs to birdtable/ci's verdict, which uploads proved-tree-<tree> when
-	// changes names the whole tree it proved (proof-tree), every need passed and the verdict is green
-	proved := strings.Join(jobs["proved"], "\n")
-	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true"} {
-		if !strings.Contains(proved, want) {
-			t.Errorf("test.yml's proved lacks %q", want)
+	if strings.Contains(call, "windows-latest") {
+		t.Error("test.yml's ci job runs a test on Windows: it is WSL's, as Linux")
+	}
+	// skein's own checks are tasks of the Taskfile, each of which exists
+	tasks := readRepoFile(t, "Taskfile.yml")
+	for _, task := range []string{"ci-hook-gate", "ci-page-tests", "ci-linked-tmp", "ci-licences", "ci-lint"} {
+		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
+			t.Errorf("test.yml's ci job does not name the task %s", task)
+		}
+		if !strings.Contains(tasks, "\n  "+task+":\n") {
+			t.Errorf("Taskfile.yml has no task %s, which test.yml's ci job runs", task)
 		}
 	}
-	if !strings.Contains(strings.Join(jobs["changes"], "\n"), "proof-tree: ${{ steps.tree.outputs.proof-tree }}") {
-		t.Error("test.yml's changes does not name the tree a whole-tree run proves (proof-tree)")
+	// the page leg runs the page's checks as well as its DOM tests: a drain would otherwise land a
+	// red format or layer unseen, and the tag's push hook then refuse it
+	if !strings.Contains(tasks, "PAGE_IDS: page-unit layers format-web page-tests\n") {
+		t.Error("Taskfile.yml's ci-page-tests does not run page-unit, layers, format-web and page-tests")
 	}
-	// the shared changes job (scope) runs first, and changes runs whatever it did, honouring its full
-	// and running everything when it did not succeed, so a broken scope never skips a required check
-	scope := strings.Join(jobs["scope"], "\n")
-	for _, want := range []string{"uses: birdtable/ci/actions/changes@", "domains-file: gate/domains.txt", "batch-branch: drain-*"} {
-		if !strings.Contains(scope, want) {
-			t.Errorf("test.yml's scope lacks %q", want)
+	prepare := readRepoFile(t, ".github/ci/prepare.sh")
+	for _, want := range []string{"export GOPROXY=https://proxy.golang.org\n", "echo GOPROXY=https://proxy.golang.org\n", "GOFLAGS=-mod=mod", "SKEIN_TEST=all", "SKEIN_TEST_TIMEOUT=", "SKEIN_ACCEPT_TIMEOUT="} {
+		if !strings.Contains(prepare, want) {
+			t.Errorf(".github/ci/prepare.sh does not set %s, which a called workflow cannot read from test.yml", want)
 		}
 	}
-	changes := strings.Join(jobs["changes"], "\n")
-	if ciKey(jobs["changes"], "needs") != "[scope]" || !strings.Contains(ciKey(jobs["changes"], "if"), "!cancelled()") {
-		t.Errorf("test.yml's changes does not run after scope whatever it did: needs %q, if %s", ciKey(jobs["changes"], "needs"), ciKey(jobs["changes"], "if"))
-	}
-	for _, want := range []string{"SCOPE: ${{ needs.scope.result }}", "SCOPE_FULL: ${{ needs.scope.outputs.full }}"} {
-		if !strings.Contains(changes, want) {
-			t.Errorf("test.yml's changes lacks %q", want)
-		}
-	}
-	// a tag's verdict asks birdtable/ci's tree-proof for a drain's or the merge queue's proof of
-	// this repo's test.yml, at a commit validate-sha holds to main
+	// verdict hands its needs to birdtable/ci's verdict, which uploads proved-tree-<tree> when the
+	// whole tree of a drain or the merge queue is green
 	verdict := strings.Join(jobs["verdict"], "\n")
-	for _, want := range []string{"actions: read", "uses: birdtable/ci/actions/validate-sha@", "uses: birdtable/ci/actions/tree-proof@", `workflow-paths: '[".github/workflows/test.yml"]'`, "proof-sources: batch,merge_group", "batch-branch: drain-*"} {
+	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true"} {
 		if !strings.Contains(verdict, want) {
 			t.Errorf("test.yml's verdict lacks %q", want)
 		}
 	}
-	if !strings.Contains(wf, "GOPROXY: https://proxy.golang.org") {
-		t.Error("test.yml does not fetch through the public proxy")
+	// a tag's job asks birdtable/ci's tree-proof for a drain's or the merge queue's proof of this
+	// repo's test.yml, at a commit validate-sha holds to main
+	tag := strings.Join(jobs["tag"], "\n")
+	for _, want := range []string{"actions: read", "uses: birdtable/ci/actions/validate-sha@", "uses: birdtable/ci/actions/tree-proof@", `workflow-paths: '[".github/workflows/test.yml"]'`, "proof-sources: batch,merge_group", "batch-branch: drain-*"} {
+		if !strings.Contains(tag, want) {
+			t.Errorf("test.yml's tag lacks %q", want)
+		}
 	}
 	if strings.Contains(wf, "GOPRIVATE") {
 		t.Error("test.yml fetches a module privately: every module skein needs is public")
@@ -348,10 +288,9 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 }
 
 // test.yml runs nothing for a builder's pull request, a draft or not, unless it is labelled ci:full:
-// every job either waits on changes, which runs only for a drain, the merge queue and ci:full, or
-// holds that itself in its own if; main's push runs the cache job alone. A push runs a drain again
-// only when it carries ci:full: every job that names the drain in that gate also asks that the
-// run is not a push's.
+// the ci job holds the drain, the merge queue and ci:full in its own if, and main's push runs
+// nothing. A push runs a drain again only when it carries ci:full: the gate and the group both say
+// so, and verdict is red on the push the gate skips.
 //
 // What it costs when this fails: every push to a builder's pull request takes the org's runners
 // for a run the drain repeats on the same code, and the drains wait behind them; a push to a ready
@@ -360,22 +299,22 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	jobs := ciJobs(wf)
-	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))))"
-	if !strings.Contains(ciKey(jobs["changes"], "if"), gate) {
-		t.Errorf("test.yml's changes job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["changes"], "if"))
+	if want := "${{ !github.event.repository.private && (" + ciGate + ") }}"; ciKey(jobs["ci"], "if") != want {
+		t.Errorf("test.yml's ci job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["ci"], "if"))
 	}
 	for job, lines := range jobs {
-		// the gate without its last parenthesis: proof adds a way to run, unproved, inside it
-		if cond := ciKey(lines, "if"); strings.Contains(cond, "'ci:full') || (startsWith(github.head_ref, 'drain-')") && !strings.Contains(cond, strings.TrimSuffix(gate, ")")) {
-			t.Errorf("test.yml's job %s runs on a push to a drain without ci:full: %s", job, cond)
+		cond := ciKey(lines, "if")
+		if job != "ci" && (strings.Contains(cond, "'ci:full'") || strings.Contains(cond, "'drain-'")) {
+			t.Errorf("test.yml's job %s names the drain or ci:full itself, beside the ci job's gate: %s", job, cond)
+		}
+		if job != "tag" && strings.Contains(cond, "github.event_name == 'push'") {
+			t.Errorf("test.yml's job %s runs on a push, where only tag runs: %s", job, cond)
 		}
 	}
-	// A push to a ready drain without ci:full skips changes and proves nothing, and the ruleset
-	// takes a skipped required check as passed: each of the three runs there and is red.
-	for _, job := range []string{"test", "static", "proof"} {
-		if !strings.Contains(ciKey(jobs[job], "if"), "|| "+ciUnproved+")") || !strings.Contains(strings.Join(jobs[job], "\n"), ciUnprovedStep) {
-			t.Errorf("test.yml's required job %s is skipped, so passes, on a push to a ready drain without ci:full", job)
-		}
+	// A push to a ready drain without ci:full skips the call and proves nothing, and the ruleset
+	// takes a skipped required check as passed: verdict runs there and is red.
+	if !strings.Contains(strings.Join(jobs["verdict"], "\n"), ciUnprovedStep) {
+		t.Error("test.yml's required job verdict is not red on a push to a ready drain without ci:full, where its call is skipped")
 	}
 	const group = "\n    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)\n"
 	if !strings.Contains(wf, group) {
@@ -383,135 +322,100 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	}
 }
 
-// Every job of test.yml but cache waits on changes, itself or through a job it needs, or holds the
-// drain, ci:full or the merge queue in its own if; one that runs past a skipped changes by a status
-// function also asks that changes ran, or runs past it only on a push to a ready drain, to fail in
-// its first step.
+// Every job of test.yml holds the gate or waits on the call: ci in its own if, verdict by needing
+// ci and running past it by always() on every event but a push, tag on a tag's push alone; nothing
+// else, so a new job is placed here.
 //
 // What it costs when this fails: a job runs for a builder's pull request without ci:full, on the
-// org's runners, or a required job runs over a changes that never ran and passes with nothing proved.
-func TestEveryTestJobWaitsOnChangesOrHoldsTheGate(t *testing.T) {
+// org's runners, or the required check is skipped, and a skipped one passes with nothing proved.
+func TestEveryTestJobWaitsOnTheCallOrHoldsTheGate(t *testing.T) {
 	t.Parallel()
-	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
-	// waits reports whether job waits on changes, itself or through a job it needs
-	var waits func(job string, seen map[string]bool) bool
-	waits = func(job string, seen map[string]bool) bool {
-		if seen[job] {
-			return false
-		}
-		seen[job] = true
-		for need := range strings.SplitSeq(strings.Trim(ciKey(jobs[job], "needs"), "[]"), ",") {
-			if need = strings.TrimSpace(need); need == "changes" || need != "" && waits(need, seen) {
-				return true
-			}
-		}
-		return false
-	}
-	for job, lines := range jobs {
+	for job, lines := range ciJobs(readRepoFile(t, ".github/workflows/test.yml")) {
 		cond := ciKey(lines, "if")
-		switch {
-		case job != "changes" && waits(job, map[string]bool{}) && (strings.Contains(cond, "!cancelled()") || strings.Contains(cond, "always()")):
-			// a status function runs a job past a skipped changes, unless its if also asks, as one of
-			// its terms and not as one way among others, that changes ran
-			// or that runs past it only on a push to a ready drain, to fail in its first step
-			if !slices.ContainsFunc(ciTerms(cond), func(term string) bool {
-				return term == "needs.changes.result == 'success'" || term == "needs.changes.result != 'skipped'" || strings.HasPrefix(term, "needs.changes.outputs.") ||
-					strings.HasPrefix(term, "(needs.changes.result != 'skipped' && ") && strings.HasSuffix(term, " || "+ciUnproved+")") && strings.Contains(strings.Join(jobs[job], "\n"), ciUnprovedStep)
-			}) {
-				t.Errorf("test.yml's job %s runs when changes is skipped: %s", job, cond)
+		switch job {
+		case "ci":
+			if !strings.Contains(cond, "("+ciGate+")") {
+				t.Errorf("test.yml's ci job does not hold the gate: %s", cond)
 			}
-		case job == "changes" || waits(job, map[string]bool{}):
-		case job == "cache":
-			if !strings.Contains(cond, "github.event_name == 'push' && github.ref == 'refs/heads/main'") {
-				t.Errorf("test.yml's cache job runs beyond main's push: %s", cond)
+		case "verdict":
+			if ciKey(lines, "needs") != "[ci]" || !strings.Contains(cond, "always()") || !strings.Contains(cond, "github.event_name != 'push'") {
+				t.Errorf("test.yml's verdict does not stand for the call whatever it ends in, or runs on a push: needs %q, if %s", ciKey(lines, "needs"), cond)
 			}
-		case strings.Contains(cond, "github.event_name == 'push'"):
-			if !strings.Contains(cond, "startsWith(github.ref, 'refs/tags/')") {
-				t.Errorf("test.yml's job %s runs on main's push, where only cache runs: %s", job, cond)
+		case "tag":
+			if !strings.Contains(cond, "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')") {
+				t.Errorf("test.yml's tag job runs beyond a tag's push: %s", cond)
 			}
 		default:
-			for clause := range strings.SplitSeq(cond, "||") {
-				if !strings.Contains(clause, "'drain-'") && !strings.Contains(clause, "'ci:full'") && !strings.Contains(clause, "merge_group") {
-					t.Errorf("test.yml's job %s can run for a builder's pull request without ci:full: %s", job, cond)
-					break
-				}
-			}
+			t.Errorf("test.yml's job %s is neither the call, its verdict nor the tag's proof: place it", job)
 		}
 	}
 }
 
 // .golangci.yml holds the findings already in the tree by new-from-rev, which golangci-lint can
-// apply only where that commit was fetched.
+// apply only where that commit was fetched; go-lib's static job fetches the history, and runs the
+// Taskfile's ci-lint, which gives golangci-lint the base it is told.
 //
 // What it costs when this fails: every old finding fails the job, on a tree that changed none.
-func TestEveryJobThatLintsFetchesTheHistory(t *testing.T) {
+func TestTheLintTaskHoldsTheFindingsAlreadyInTheTree(t *testing.T) {
 	t.Parallel()
 	if !strings.Contains(readRepoFile(t, ".golangci.yml"), "\n  new-from-rev: ") {
 		t.Fatal(".golangci.yml has no new-from-rev: this test reads for one")
 	}
-	linting := 0
-	for job, lines := range ciJobs(readRepoFile(t, ".github/workflows/test.yml")) {
-		body := strings.Join(lines, "\n")
-		if !strings.Contains(body, `"$lint" run`) {
-			continue
-		}
-		linting++
-		if !strings.Contains(body, "fetch-depth: 0") {
-			t.Errorf("test.yml's job %s runs golangci-lint on a shallow checkout", job)
-		}
+	if !strings.Contains(strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n"), "lint-task: ci-lint") {
+		t.Error("test.yml's ci job runs no golangci-lint: it names no lint-task ci-lint")
 	}
-	if linting == 0 {
-		t.Error("test.yml has no job that runs golangci-lint")
+	lint := ciTaskBlock(t, "ci-lint")
+	for _, want := range []string{"{{.GOLANGCI}} run", "--new-from-rev={{.CI_LINT_NEW_FROM_REV}}"} {
+		if !strings.Contains(lint, want) {
+			t.Errorf("Taskfile.yml's ci-lint lacks %q", want)
+		}
 	}
 }
 
-// test.yml's static jobs vet and lint the selection through gate lintdirs, for each system it
-// builds for. A scoped selection names a folder whose every file is //go:build cgo, and vet and
-// golangci-lint stop on it ("build constraints exclude all Go files") where cgo is off.
+// The Taskfile's ci-lint, the lint test.yml's static jobs run, lints the selection through gate
+// lintdirs, for each system it builds for. A scoped selection names a folder whose every file is
+// //go:build cgo, and golangci-lint stops on it ("build constraints exclude all Go files") where
+// cgo is off.
 //
 // What it costs when this fails: a pull request that touches an engine package goes red on the
 // hosted static job though nothing in it is wrong.
-func TestTheStaticJobDropsFoldersThatHoldNoFileForTheBuild(t *testing.T) {
+func TestTheLintTaskDropsFoldersThatHoldNoFileForTheBuild(t *testing.T) {
 	t.Parallel()
-	static := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["static-domain"], "\n")
-	for _, want := range []string{
-		`"$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}"`,
-		`GOOS=$goos "$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}"`,
-		`go vet "${keep[@]}"`,
-		`GOOS=$goos "$lint" run "${keep[@]}"`,
-	} {
-		if !strings.Contains(static, want) {
-			t.Errorf("test.yml's static job lacks %q", want)
+	lint := ciTaskBlock(t, "ci-lint")
+	for _, want := range []string{"for: [linux, darwin]", "GOOS={{.ITEM}} {{.GATE}} lintdirs {{.CI_PKGS}}", "GOOS={{.ITEM}} {{.GOLANGCI}} run", "$d"} {
+		if !strings.Contains(lint, want) {
+			t.Errorf("Taskfile.yml's ci-lint lacks %q", want)
 		}
 	}
-	if strings.Contains(static, `go vet "${pkgs[@]}"`) || strings.Contains(static, `run "${pkgs[@]}"`) {
-		t.Error("test.yml's static job vets or lints the selection as named, not through gate lintdirs")
+	if strings.Contains(lint, "{{end}} {{.CI_PKGS}}") {
+		t.Error("Taskfile.yml's ci-lint lints the selection as named, not through gate lintdirs")
 	}
 }
 
-// test.yml's hook-gate job builds the hook binary with the release's page and runs the
-// Taskfile's member, and `test`, the one required check, waits on it: no second check name, and
-// a skipped gate (a change that cannot move the binary) does not fail `test`.
+// test.yml's hook gate is an extra check of the ci call, the Taskfile's ci-hook-gate, which builds
+// the page as the release does and runs the gate's member; `verdict`, the one required check, waits
+// on the call: no second check name, and a gate the change cannot move is skipped by its paths and
+// does not fail `verdict`.
 //
 // What it costs when this fails: a C package, a size or a start time the hook gate would catch
 // reaches main because the hosted proof never ran it, or the branch rules need a new check.
-func TestTheHookGateIsPartOfTheTestCheck(t *testing.T) {
+func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	t.Parallel()
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
-	gate := strings.Join(jobs["hook-gate"], "\n")
-	for _, want := range []string{"needs.changes.outputs.hookgate == 'true'", "task release-page", "task run IDS=hook-gate", "ubuntu-latest"} {
-		if !strings.Contains(gate, want) {
-			t.Errorf("test.yml's hook-gate job lacks %q", want)
+	call := strings.Join(jobs["ci"], "\n")
+	for _, want := range []string{`"task": "ci-hook-gate"`, `"cmd/**"`, `"internal/hook/**"`, `"internal/surfaces/view/web/**"`} {
+		if !strings.Contains(call, want) {
+			t.Errorf("test.yml's ci job lacks %q", want)
 		}
 	}
-	if !strings.Contains(ciKey(jobs["test"], "needs"), "hook-gate") {
-		t.Error("test.yml's test job does not wait on hook-gate")
+	gate := ciTaskBlock(t, "ci-hook-gate")
+	for _, want := range []string{"release-page", "hook-gate", "judge hook-gate"} {
+		if !strings.Contains(gate, want) {
+			t.Errorf("Taskfile.yml's ci-hook-gate lacks %q", want)
+		}
 	}
-	if !strings.Contains(strings.Join(jobs["test"], "\n"), `[ "$CHANGES" = success ] ||`) || !strings.Contains(ciKey(jobs["test"], "if"), "always()") {
-		t.Error("test.yml's test job is skipped, which a required check takes as passed, when changes failed or the run was cancelled")
-	}
-	if !strings.Contains(strings.Join(jobs["test"], "\n"), "failure|cancelled) exit 1") {
-		t.Error("test.yml's test job does not fail on a red hook gate, or fails on a skipped one")
+	if ciKey(jobs["verdict"], "needs") != "[ci]" || !strings.Contains(ciKey(jobs["verdict"], "if"), "always()") {
+		t.Error("test.yml's verdict is skipped, which a required check takes as passed, when the call failed or the run was cancelled")
 	}
 }
 
@@ -546,30 +450,35 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	}
 }
 
-// Every job of long-runs.yml and test.yml that runs every package's tests fills the
-// module cache first: TestRootModuleIsTidy runs go mod tidy offline, and a
-// runner's cache holds only what a build asked for. A -run '^$' only compiles.
+// Every job of long-runs.yml that runs every package's tests fills the module cache first:
+// TestRootModuleIsTidy runs go mod tidy offline, and a runner's cache holds only what a build asked
+// for. A -run '^$' only compiles. test.yml's tests are go-lib's, which fetches only what a build asks
+// for: its prepare, .github/ci/prepare.sh, fills the cache the same way before every test job.
 //
-// What it costs when this fails: that test is red every night, or on every labelled
-// race run, and a real failure beside it is read as the same red.
+// What it costs when this fails: that test is red every night, or on every drain, and a real
+// failure beside it is read as the same red.
 func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
 	t.Parallel()
-	for _, wf := range []string{"long-runs.yml", "test.yml"} {
-		all := 0
-		for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/"+wf)) {
-			job := strings.Join(lines, "\n")
-			run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
-			if run == nil || strings.Contains(job[run[0]:run[1]], "-run '^$'") {
-				continue
-			}
-			all++
-			if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
-				t.Errorf("%s's %s runs every package without filling the module cache first", wf, name)
-			}
+	if !strings.Contains(strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n"), "prepare: .github/ci/prepare.sh") {
+		t.Error("test.yml's ci job runs no prepare: nothing fills the module cache before go-lib's tests")
+	}
+	if prepare := readRepoFile(t, ".github/ci/prepare.sh"); !strings.Contains(prepare, "if ! go mod tidy -diff >/dev/null; then") {
+		t.Error(".github/ci/prepare.sh does not fill the module cache with go mod tidy -diff")
+	}
+	all := 0
+	for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml")) {
+		job := strings.Join(lines, "\n")
+		run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
+		if run == nil || strings.Contains(job[run[0]:run[1]], "-run '^$'") {
+			continue
 		}
-		if all == 0 {
-			t.Errorf("%s has no job that runs every package", wf)
+		all++
+		if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
+			t.Errorf("long-runs.yml's %s runs every package without filling the module cache first", name)
 		}
+	}
+	if all == 0 {
+		t.Error("long-runs.yml has no job that runs every package")
 	}
 }
 
@@ -655,12 +564,12 @@ func TestTheModuleAndGoLiveWorkflowsTakeAReleaseCandidate(t *testing.T) {
 	}
 }
 
-// docs/repo-settings.md names as required checks the pull request's ubuntu jobs, the drain's proof
-// and public-text, and the Windows and macOS legs as not required (#3574).
+// docs/repo-settings.md names as the required checks `verdict`, test.yml's one job that reads the
+// whole call, and public-text, and the macOS leg as not required (#3574).
 //
 // What it costs when this fails: the required checks name a job that does not exist, so no pull
-// request can merge, or a Windows or macOS runner holds every merge.
-func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
+// request can merge, a skipped one the ruleset takes as passed, or a macOS runner holds every merge.
+func TestTheRequiredCheckIsTheVerdict(t *testing.T) {
 	t.Parallel()
 	settings := readRepoFile(t, "docs/repo-settings.md")
 	start := strings.Index(settings, "- **Required checks**")
@@ -670,21 +579,23 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 	}
 	required, rest := settings[start:end], settings[end:]
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	if _, ok := jobs["verdict"]; !ok {
+		t.Error("the required check names no job of test.yml: verdict")
+	}
+	if !strings.Contains(required, "  - `verdict`") {
+		t.Error("docs/repo-settings.md does not require `verdict`")
+	}
+	// the three checks the multi-job file reported are no job of test.yml, so none is required
 	for _, c := range []string{"test", "static", "proof"} {
-		if _, ok := jobs[c]; !ok {
-			t.Errorf("a required check names no job of test.yml: %s", c)
-		}
-		if !strings.Contains(required, "`"+c+"`") {
-			t.Errorf("docs/repo-settings.md does not require %q", c)
+		if _, ok := jobs[c]; ok || strings.Contains(required, "  - `"+c+"`") {
+			t.Errorf("%q is a job of test.yml or a required check: verdict is the one", c)
 		}
 	}
 	if !strings.Contains(required, "`public-text / public-text`") {
 		t.Error("docs/repo-settings.md does not require public-text")
 	}
-	for _, c := range []string{"os", "race-all"} {
-		if strings.Contains(required, "`"+c+"`") || !strings.Contains(rest, "`"+c+"`") {
-			t.Errorf("docs/repo-settings.md does not name %q as not required", c)
-		}
+	if strings.Contains(required, "macOS") || !strings.Contains(rest, "macOS") {
+		t.Error("docs/repo-settings.md does not name the macOS job as not required")
 	}
 	for _, want := range []string{"`NIGHTLY`", "`ci:os`", "`ci:race-all`", "`ci:full`"} {
 		if !strings.Contains(settings, want) {
@@ -714,8 +625,13 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		t.Error("test.yml does not start when a draft is marked ready")
 	}
 	drains := 0
+	// the gates are each job's if, and the call-skipped verdict reads beside ci's
+	gates := map[string]string{}
 	for job, lines := range ciJobs(wf) {
-		cond := ciKey(lines, "if")
+		gates[job] = ciKey(lines, "if")
+	}
+	gates["verdict (call-skipped)"] = regexp.MustCompile(`(?m)^\s+call-skipped: (.+)$`).FindStringSubmatch(strings.Join(ciJobs(wf)["verdict"], "\n"))[1]
+	for job, cond := range gates {
 		for clause := range strings.SplitSeq(cond, "||") {
 			if strings.Contains(clause, "'drain-'") {
 				drains++
@@ -728,8 +644,8 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 			}
 		}
 	}
-	if drains < 4 {
-		t.Errorf("test.yml names a drain in %d clauses, want changes, proof, proved and race-all", drains)
+	if drains < 2 {
+		t.Errorf("test.yml names a drain in %d clauses, want ci's if and verdict's call-skipped", drains)
 	}
 	text := readRepoFile(t, ".github/workflows/public-text.yml")
 	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
@@ -768,13 +684,6 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		t.Error("test.yml's concurrency queues a run, which GitHub refuses beside cancel-in-progress")
 	}
 }
-
-// ciUnproved is test.yml's push to a ready drain without ci:full: changes is skipped, as ci:full
-// would have run it. ciUnprovedStep is the first step a required job runs there, which is red.
-const (
-	ciUnproved     = "github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped'"
-	ciUnprovedStep = "      - name: a push to a ready drain without ci:full proves nothing\n        if: ${{ needs.changes.result == 'skipped' }}\n        run: |\n          echo \"a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label\" >&2\n          exit 1\n"
-)
 
 // ciTerms is an if's terms joined by && outside any parentheses, each trimmed: every one must
 // hold for the job to run.
@@ -949,150 +858,95 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 	}
 }
 
-// The gathering jobs' own scripts are run: a part that was to run must have succeeded, one the
-// change left out may be skipped, and a failed or cancelled part, or changes not read, is red.
+// ciCallSkippedHolds is whether verdict's call-skipped input is exactly the negation of the gate in
+// ci's own if: the one reads the call as skipped where the other does not run it, and no other.
+func ciCallSkippedHolds(ciIf, callSkipped string) bool {
+	gate, ok := strings.CutPrefix(strings.TrimSpace(ciIf), "${{ !github.event.repository.private && ")
+	gate, ok2 := strings.CutSuffix(gate, " }}")
+	return ok && ok2 && strings.TrimSpace(callSkipped) == "${{ !"+gate+" }}"
+}
+
+// test.yml's verdict passes only what was to run: it reads the call as skipped exactly where ci's
+// gate does not run it (call-skipped, the gate's negation), so a skipped call is green only where
+// none was due, and a failed or cancelled call, or one skipped when it was due, is red; a push to
+// a ready drain without ci:full, whose call is skipped, fails in a step of its own first.
 //
-// What it costs when this fails: a drain's proof is green over a job that never ran, or red over a
-// job nothing asked for.
-func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
+// What it costs when this fails: a drain's proof is green over a call that never ran, or red over
+// one nothing asked for.
+func TestTheVerdictPassesOnlyWhatWasToRun(t *testing.T) {
 	t.Parallel()
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
-	// Each step runs in turn, as GitHub runs them; the red first step only where changes was skipped.
-	run := func(job string, env ...string) bool {
-		changes := ""
-		for _, e := range env {
-			if v, ok := strings.CutPrefix(e, "CHANGES="); ok {
-				changes = v
-			}
-		}
-		steps := strings.Split(strings.Join(jobs[job], "\n"), "\n      - name: ")[1:]
-		if len(steps) == 0 {
-			t.Fatalf("test.yml's job %s has no step", job)
-		}
-		for _, step := range steps {
-			_, script, found := strings.Cut(step, "        run: |\n")
-			if !found {
-				t.Fatalf("test.yml's job %s has a step with no script: %q", job, step)
-			}
-			if strings.Contains(step, "        if: ${{ needs.changes.result == 'skipped' }}\n") && changes != "skipped" {
-				continue
-			}
-			if _, code := isolate.Exec(t, root(t), append([]string{"PATH=" + os.Getenv("PATH")}, env...), "", "bash", "-c", "set -eo pipefail\n"+script); code != 0 {
-				return false
-			}
-		}
-		return true
+	verdict := strings.Join(jobs["verdict"], "\n")
+	m := regexp.MustCompile(`(?m)^\s+call-skipped: (.+)$`).FindStringSubmatch(verdict)
+	if m == nil {
+		t.Fatal("test.yml's verdict hands birdtable/ci's verdict no call-skipped")
 	}
-	// the environment of a whole tree where everything passed, then each case's changes to it
-	whole := map[string][]string{
-		"test":   {"CHANGES=success", "FULL=true", "GOTEST=success", "RACE=success", `RACE_PARTS=["cli fleet"]`, "HOOK=success", "HOOKGATE=true"},
-		"static": {"CHANGES=success", "FULL=true", `DOMAINS=["cli"]`, "DOMAIN=success", "MODULES=success"},
-		"proof": {"CHANGES=success", "FULL=true", "SYSTEMS=true", "PAGE=true", "LINKED=true",
-			"BUILD_RESULT=success", "PAGE_RESULT=success", "LINKED_RESULT=success"},
+	if !ciCallSkippedHolds(ciKey(jobs["ci"], "if"), m[1]) {
+		t.Errorf("test.yml's verdict reads the call as skipped on something other than the negation of ci's gate:\n%s\n%s", ciKey(jobs["ci"], "if"), m[1])
 	}
-	for _, c := range []struct {
-		job  string
-		env  []string
-		pass bool
-	}{
-		{"test", nil, true},
-		{"test", []string{"CHANGES=failure"}, false},
-		{"test", []string{"CHANGES=skipped"}, false},
-		{"test", []string{"GOTEST=skipped"}, false},
-		{"test", []string{"GOTEST=cancelled"}, false},
-		{"test", []string{"RACE=skipped"}, false},
-		{"test", []string{"HOOK=skipped"}, false},
-		{"test", []string{"FULL=false", "RACE=skipped", "RACE_PARTS=[]", "HOOK=skipped", "HOOKGATE=false"}, true},
-		{"test", []string{"FULL=false", "RACE=failure", "RACE_PARTS=[]"}, false},
-		{"static", nil, true},
-		{"static", []string{"CHANGES=failure"}, false},
-		{"static", []string{"CHANGES=skipped"}, false},
-		{"static", []string{"DOMAIN=skipped"}, false},
-		{"static", []string{"MODULES=skipped"}, false},
-		{"static", []string{"DOMAIN=failure"}, false},
-		{"static", []string{"FULL=false", "DOMAINS=[]", "DOMAIN=skipped", "MODULES=skipped"}, true},
-		{"proof", nil, true},
-		{"proof", []string{"CHANGES=failure"}, false},
-		{"proof", []string{"CHANGES=skipped"}, false},
-		{"proof", []string{"BUILD_RESULT=skipped"}, false},
-		{"proof", []string{"PAGE_RESULT=failure"}, false},
-		{"proof", []string{"LINKED_RESULT=cancelled"}, false},
-		{"proof", []string{"FULL=false", "SYSTEMS=false", "PAGE=false", "LINKED=false", "BUILD_RESULT=skipped", "PAGE_RESULT=skipped", "LINKED_RESULT=skipped"}, true},
-		{"proof", []string{"FULL=false", "SYSTEMS=false", "BUILD_RESULT=failure"}, false},
+	// the planted breaks: a gate that lost its draft term, one not negated, and a different call
+	ci := ciKey(jobs["ci"], "if")
+	for name, call := range map[string]string{
+		"a draft term lost": strings.Replace(m[1], " && github.event.pull_request.draft != true", "", 1),
+		"not negated":       strings.Replace(m[1], "${{ !", "${{ ", 1),
+		"another gate":      "${{ !(github.event_name == 'merge_group') }}",
+		"none":              "",
 	} {
-		// a later entry of an environment wins
-		if got := run(c.job, append(slices.Clone(whole[c.job]), c.env...)...); got != c.pass {
-			t.Errorf("%s with %q passed = %v, want %v", c.job, c.env, got, c.pass)
+		if ciCallSkippedHolds(ci, call) {
+			t.Errorf("a call-skipped with %s was held to ci's gate", name)
 		}
+	}
+	// the red step comes before birdtable/ci's verdict reads the needs
+	step, action := strings.Index(verdict, "a push to a ready drain without ci:full proves nothing"), strings.Index(verdict, "uses: birdtable/ci/actions/verdict@")
+	if step < 0 || action < step || !strings.Contains(verdict, "needs.ci.result == 'skipped'") || !strings.Contains(verdict, "exit 1") {
+		t.Error("test.yml's verdict does not fail a push to a ready drain without ci:full before it reads the call")
+	}
+	if !strings.Contains(verdict, "needs: ${{ toJSON(needs) }}") || ciKey(jobs["verdict"], "needs") != "[ci]" {
+		t.Error("test.yml's verdict does not read the result of the call it needs")
 	}
 }
 
-// test.yml's race jobs run, between them, every package of the race list, each once, and cli's two
-// jobs split its tests by one pattern: the job's own script is run for each part changes.sh names
-// on a whole tree, with a go that only says what it was given.
+// test.yml's race jobs are go-lib's, one for each domain that holds a package of the race list
+// (race-file): the list is a file of this repo's, and each package it names is a package of the
+// tree that a domain row of gate/domains.txt places, so a job a domain can reach it.
 //
-// What it costs when this fails: a package or a test of the race list is run by no job, and a data
-// race in it reaches main under a green race check.
+// What it costs when this fails: a package of the race list is run by no job, and a data race in
+// it reaches main under a green race check.
 func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 	t.Parallel()
-	job := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["race-part"], "\n")
-	_, script, found := strings.Cut(job, "        run: |\n          all=()")
-	pattern := regexp.MustCompile(`CLI_FLEET: '([^'/]+)'`).FindStringSubmatch(job)
-	if !found || pattern == nil {
-		t.Fatal("test.yml's race-part has no script over its part, or no CLI_FLEET pattern")
+	if !strings.Contains(strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n"), "race-file: gate/race.txt") {
+		t.Error("test.yml's ci job gives go-lib no race-file: gate/race.txt, so no job runs the race list")
 	}
-	var list []string
-	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
-			list = append(list, "./"+l)
+	var rows []string
+	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
+		if f := strings.Fields(line); len(f) == 2 && !strings.HasPrefix(line, "#") {
+			rows = append(rows, f[1])
 		}
 	}
-	parts := []string{}
-	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
-		f := strings.Fields(line)
-		if len(f) != 2 || strings.HasPrefix(line, "#") || slices.Contains(parts, f[0]) {
+	var listed int
+	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
+		if l = strings.TrimSpace(l); l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}
-		parts = append(parts, f[0])
-	}
-	if i := slices.Index(parts, "cli"); i >= 0 {
-		parts = append(slices.Delete(parts, i, i+1), "cli fleet", "cli other")
-	}
-	var got []string
-	cli := map[string][]string{}
-	for _, part := range parts {
-		out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "FULL=true", "RACE=", "CLI_FLEET=" + pattern[1]}, "",
-			"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' \"$@\"; }\nall=()"+script)
-		if code != 0 {
-			// a domain with no package in the race list has no job
-			if strings.Contains(out, "no package of the race list is in "+part) {
-				continue
-			}
-			t.Fatalf("race %s: exit %d:\n%s", part, code, out)
+		listed++
+		if !slices.ContainsFunc(rows, func(row string) bool {
+			base, under := strings.CutSuffix(row, "/...")
+			return l == base || under && strings.HasPrefix(l, base+"/")
+		}) {
+			t.Errorf("gate/race.txt names %s, which no row of gate/domains.txt places: no race job holds it", l)
 		}
-		words := strings.Fields(out)
-		pkgs := slices.DeleteFunc(slices.Clone(words), func(w string) bool { return !strings.HasPrefix(w, "./") })
-		if strings.HasPrefix(part, "cli ") {
-			cli[part] = words
-			if part == "cli other" {
-				continue // the same packages as cli fleet, its other tests
-			}
+		if len(filesIn(t, func(rel string) bool { return goSource(rel) && path.Dir(rel) == l })) == 0 {
+			t.Errorf("gate/race.txt names %s, which holds no Go file", l)
 		}
-		got = append(got, pkgs...)
 	}
-	slices.Sort(got)
-	if want := slices.Sorted(slices.Values(list)); !slices.Equal(got, want) {
-		t.Errorf("the race jobs run %q, want %q", got, want)
-	}
-	for part, flag := range map[string]string{"cli fleet": "-run", "cli other": "-skip"} {
-		if i := slices.Index(cli[part], flag); i < 0 || i+1 >= len(cli[part]) || cli[part][i+1] != pattern[1] {
-			t.Errorf("race %s does not give go test %s %s: %q", part, flag, pattern[1], cli[part])
-		}
+	if listed == 0 {
+		t.Error("gate/race.txt names no package")
 	}
 }
 
-// Race over every package, in test.yml on its label and in long-runs.yml each night, is a job a
-// domain, and between them the jobs run every package of the map, cli's two by test name.
+// Race over every package, in long-runs.yml each night, is a job a domain, and between them the
+// jobs run every package of the map, cli's two by test name. (test.yml's ci:race-all is go-lib's
+// label now: one race job a reached domain, whatever the race list says.)
 //
 // What it costs when this fails: a domain's packages are never raced and the night is green, or
 // race over the whole tree is one job again and takes as long as all of them.
@@ -1118,7 +972,7 @@ func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
 		}
 		parts = append(parts, d)
 	}
-	for file, id := range map[string]string{".github/workflows/test.yml": "race-all", ".github/workflows/long-runs.yml": "race"} {
+	for file, id := range map[string]string{".github/workflows/long-runs.yml": "race"} {
 		job := strings.Join(ciJobs(readRepoFile(t, file))[id], "\n")
 		if want := "part: [" + strings.Join(parts, ", ") + "]"; !strings.Contains(job, want) {
 			t.Errorf("%s: job %s does not run %q", file, id, want)
@@ -1153,6 +1007,60 @@ func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
 		slices.Sort(got)
 		if want := slices.Sorted(slices.Values(all)); !slices.Equal(got, want) {
 			t.Errorf("%s: job %s runs %q, want %q", file, id, got, want)
+		}
+	}
+}
+
+// ciList is the JSON a workflow's input key holds as a folded block, `key: >-` and the lines under it
+// to the one that ends in `]`, joined; empty when the workflow has no such input.
+func ciList(wf, key string) string {
+	var list []string
+	in := false
+	for line := range strings.SplitSeq(wf, "\n") {
+		switch {
+		case strings.TrimSpace(line) == key+": >-":
+			in = true
+		case in:
+			list = append(list, strings.TrimSpace(line))
+			if strings.HasSuffix(line, "]") {
+				return strings.Join(list, " ")
+			}
+		}
+	}
+	return ""
+}
+
+// test.yml's no-test-packages are the tree's packages with no test files: go-lib's test-counts holds
+// any other package red when none of its tests passed, and refuses a listed one that is gone. Each
+// entry is a folder of the tree with Go files and no _test.go, so a package that gains its tests
+// leaves the list in the same change.
+//
+// What it costs when this fails: a package keeps its exemption after it has tests, and the day
+// they all skip the leg is green.
+func TestTheNoTestPackagesHaveNoTests(t *testing.T) {
+	t.Parallel()
+	list := ciList(readRepoFile(t, ".github/workflows/test.yml"), "no-test-packages")
+	pkgs := regexp.MustCompile(`"github\.com/birdtable/skein/([^"]+)"`).FindAllStringSubmatch(list, -1)
+	if len(pkgs) == 0 {
+		t.Fatal("test.yml's go-lib call names no no-test-packages")
+	}
+	for _, p := range pkgs {
+		files, err := os.ReadDir(path.Join(root(t), p[1]))
+		if err != nil {
+			t.Errorf("test.yml's no-test-packages names %s, which is not a folder of the tree", p[1])
+			continue
+		}
+		goFiles, tests := 0, 0
+		for _, f := range files {
+			switch {
+			case strings.HasSuffix(f.Name(), "_test.go"):
+				tests++
+			case strings.HasSuffix(f.Name(), ".go"):
+				goFiles++
+			}
+		}
+		if goFiles == 0 || tests > 0 {
+			t.Errorf("test.yml's no-test-packages names %s, which has %d Go files and %d test files: want a package with none", p[1], goFiles, tests)
 		}
 	}
 }
