@@ -11,16 +11,16 @@ import (
 )
 
 // riseIn is the rise in paths, the newest of them that holds replies, as q
-// asks: nil where q's window is 0, or where it neither reads a rate nor
-// stands past its share.
-func riseIn(paths []string, q spec.ContextAsk, at time.Time) *spec.ContextRise {
+// asks, read through memo where it is not nil: nil where q's window is 0,
+// or where it neither reads a rate nor stands past its share.
+func riseIn(paths []string, q spec.ContextAsk, at time.Time, memo *Rises) *spec.ContextRise {
 	if q.Window <= 0 {
 		return nil
 	}
 	floor := int64(q.Limit) * int64(q.Share) / 100
 	var best []spec.TranscriptReading
 	for _, p := range paths {
-		rs, err := ReadReplies(p, riseStop(at.Add(-q.Window), floor))
+		rs, err := memo.replies(p, at.Add(-q.Window), floor)
 		if err == nil && len(rs) > 0 && (len(best) == 0 || rs[0].At.After(best[0].At)) {
 			best = rs
 		}
