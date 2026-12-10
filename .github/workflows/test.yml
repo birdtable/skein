@@ -37,9 +37,10 @@
 # takes a runner.
 #
 # It holds no secret. Its token reads the repository's contents, and in tag alone the repository's
-# runs and artifacts too. go-lib keeps no credential in the git config, only reads Go's caches, and
-# takes every module through the public Go module proxy, as a program that imports skein fetches
-# it. Only standard runners, which are free on a public repo. Every action and called workflow is
+# runs and artifacts too. go-lib keeps no credential in the git config and only reads Go's caches.
+# Every job that runs skein's tests takes its modules through the public Go module proxy alone, as a
+# program that imports skein fetches them (.github/ci/prepare.sh). go-lib's other jobs use Go's
+# default proxy until birdtable/ci#67 lets the call pin it. Only standard runners, which are free on a public repo. Every action and called workflow is
 # pinned to a full commit sha; the comment names birdtable/ci's branch and the day of the commit,
 # as it has no release.
 name: test
@@ -79,7 +80,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     permissions:
       contents: read
-    uses: birdtable/ci/.github/workflows/go-lib.yml@473367a9c850652a90621c896d4954713b5f8010 # main, 2026-12-10
+    uses: birdtable/ci/.github/workflows/go-lib.yml@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
     with:
       select: domain
       # skein's selection, gta and its policy, read from the head against the base: every file it
@@ -126,7 +127,7 @@ jobs:
         run: |
           echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
           exit 1
-      - uses: birdtable/ci/actions/verdict@473367a9c850652a90621c896d4954713b5f8010 # main, 2026-12-10
+      - uses: birdtable/ci/actions/verdict@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
@@ -141,14 +142,14 @@ jobs:
       actions: read
     steps:
       # The tag's commit, on main: validate-sha checks it out, and refuses one main does not hold.
-      - uses: birdtable/ci/actions/validate-sha@473367a9c850652a90621c896d4954713b5f8010 # main, 2026-12-10
+      - uses: birdtable/ci/actions/validate-sha@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
         with:
           sha: ${{ github.sha }}
 
       # A green drain or merge-queue run of this file, in this repo and from its own code, whose
       # head has the tag's tree, which holds proved-tree-<tree> and whose every job is green or
       # skipped. Red without one.
-      - uses: birdtable/ci/actions/tree-proof@473367a9c850652a90621c896d4954713b5f8010 # main, 2026-12-10
+      - uses: birdtable/ci/actions/tree-proof@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
         with:
           workflow-paths: '[".github/workflows/test.yml"]'
           proof-sources: batch,merge_group
