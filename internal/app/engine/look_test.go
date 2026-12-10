@@ -15,10 +15,13 @@ type looks struct {
 	ks   []spec.Keeping
 	err  error
 	kerr error
+	jobs spec.EngineJobs
+	jerr error
 }
 
 func (l looks) OwnRun(context.Context) (spec.EngineOwnRun, error) { return l.run, l.err }
 func (l looks) Keeping(context.Context) ([]spec.Keeping, error)   { return l.ks, l.kerr }
+func (l looks) Jobs(context.Context) (spec.EngineJobs, error)     { return l.jobs, l.jerr }
 
 // Look says a kept fleet by its last round's age, a held one by when and why
 // it stopped, and a read that failed as unread, never as no fleets.
@@ -34,12 +37,20 @@ func TestLook(t *testing.T) {
 		{Fleet: "acme", State: spec.KeepingKept, LastRound: &last},
 		{Fleet: "ops", State: spec.KeepingHeld, Since: now, Ends: 5},
 	}}
+	n, wait, took := 2, 4*time.Second, 12*time.Millisecond
+	since := now.Add(-time.Minute)
+	l.jobs = spec.EngineJobs{Jobs: []spec.JobState{
+		{Name: "writer", BusySince: &since, BusyWith: "a transaction", Waiting: &n, LongestWait: &wait, LastUnit: &took},
+		{Name: "intake", Unread: "no answer"},
+	}, Waiting: []spec.WaitingRow{{What: "starts for room", Count: 3, Since: since}}}
 	got, err := Look(t.Context(), l, clock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	said := strings.Join(got.Lines(), "\n")
-	for _, w := range []string{"since 13:02", "acme     last round 3 min ago", "ops      stopped keeping at 13:05, after it ended 5 times"} {
+	for _, w := range []string{"since 13:02", "acme     last round 3 min ago", "ops      stopped keeping at 13:05, after it ended 5 times",
+		"writer         busy with a transaction since 13:04 · 2 waiting, the oldest 4 s · last took 12 ms", "intake         unread: no answer",
+		"3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {
 			t.Errorf("missing %q:\n%s", w, said)
 		}
@@ -47,6 +58,14 @@ func TestLook(t *testing.T) {
 	if got.Fleets[0].LastRoundS == nil || *got.Fleets[0].LastRoundS != 180 || got.Fleets[1].LastRoundS != nil || got.Fleets[1].Kept {
 		t.Errorf("json rows %+v", got.Fleets)
 	}
+	if len(got.Jobs) != 2 || got.Jobs[0].LongestWaitS == nil || *got.Jobs[0].LongestWaitS != 4 || got.Jobs[1].Waiting != nil || got.HookP99 != nil || len(got.Waiting) != 1 {
+		t.Errorf("json jobs %+v %+v", got.Jobs, got.Waiting)
+	}
+	l.jerr = errors.New("jobs gone")
+	if got, _ = Look(t.Context(), l, clock); !strings.Contains(strings.Join(got.Lines(), "\n"), "unread: jobs gone") || len(got.Unread) != 1 {
+		t.Errorf("a failed jobs read was not said unread: %+v", got.Unread)
+	}
+	l.jerr = nil
 	l.kerr = errors.New("no answer in 1 s")
 	if got, _ = Look(t.Context(), l, clock); !strings.Contains(strings.Join(got.Lines(), "\n"), "unread: no answer in 1 s") || len(got.Unread) != 1 {
 		t.Errorf("a failed read was not said unread: %+v", got.Unread)

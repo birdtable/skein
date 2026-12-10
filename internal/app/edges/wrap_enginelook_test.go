@@ -21,6 +21,10 @@ func (s stubLook) Keeping(context.Context) ([]spec.Keeping, error) {
 	return []spec.Keeping{{Fleet: "acme", State: spec.KeepingKept}}, s.err
 }
 
+func (s stubLook) Jobs(context.Context) (spec.EngineJobs, error) {
+	return spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer"}}}, s.err
+}
+
 // The wrapped reads return what the bare ones return, and append one edge
 // event per request.
 //
@@ -39,10 +43,12 @@ func TestWrapEngineLook(t *testing.T) { //nolint:paralleltest // serial: freshLi
 	ir, _ := inner.OwnRun(t.Context())
 	wk, kerr := w.Keeping(t.Context())
 	ik, _ := inner.Keeping(t.Context())
-	if !reflect.DeepEqual(wr, ir) || !reflect.DeepEqual(wk, ik) || !errors.Is(werr, spec.ErrEngineDown) || !errors.Is(kerr, spec.ErrEngineDown) {
+	wj, jerr := w.Jobs(t.Context())
+	ij, _ := inner.Jobs(t.Context())
+	if !reflect.DeepEqual(wr, ir) || !reflect.DeepEqual(wk, ik) || !reflect.DeepEqual(wj, ij) || !errors.Is(jerr, spec.ErrEngineDown) || !errors.Is(werr, spec.ErrEngineDown) || !errors.Is(kerr, spec.ErrEngineDown) {
 		t.Fatal("a request returned another result than the client's")
 	}
-	if len(got) != 2 || got[0].Kind != "skein.edge.engineclient.own-run" || got[1].Kind != "skein.edge.engineclient.keeping" {
-		t.Errorf("events %+v, want own-run and keeping", got)
+	if len(got) != 3 || got[0].Kind != "skein.edge.engineclient.own-run" || got[1].Kind != "skein.edge.engineclient.keeping" || got[2].Kind != "skein.edge.engineclient.jobs" {
+		t.Errorf("events %+v, want own-run, keeping and jobs", got)
 	}
 }

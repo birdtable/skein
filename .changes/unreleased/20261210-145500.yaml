@@ -1,3 +1,3 @@
 body: |-
-  - `skein engine` with no command prints the Engine's state in plain words: since when it runs, how fast it answered, and each fleet it keeps with its last round or why it stopped keeping it; what could not be read says unread, and `--json` gives the same fields. With the Engine down it prints one line and ends not ready.
+  - `skein engine` with no command prints the Engine's state in plain words: since when it runs, how fast it answered, each fleet it keeps with its last round or why it stopped keeping it, what its background jobs do, what waits for room and the hook's p99; what could not be read says unread, and `--json` gives the same fields. With the Engine down it prints one line and ends not ready.
 time: 2026-12-10T14:45:00.000000+01:00

@@ -125,13 +125,15 @@ with `last_at`, when the world its watch last kept was read, or `unread` where n
 no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
 hook timings yet, so the answer does not say 0.
 
-**What `skein engine` prints.** With no command it reads the Engine's own run and each fleet's keeping
-state from its socket and prints the Engine's state in plain words: since when it runs (hh:mm local),
-how long it took to answer, and one line a fleet, either its last round's age in s or min or, for a
-held fleet, when it stopped keeping it and after how many ends. Background and Waiting say `unread`
-where this skein reads nothing of them; what could not be read is never 0. `--json` gives `since`,
-`answer_ms`, `fleets`, `jobs`, `hook_p99_ms` and `waiting`, null where unread. With the Engine down it
-prints one line, `skein engine start --apply`, and ends not ready (4).
+**What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
+state and its background jobs from its socket and prints the Engine's state in plain words: since when
+it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min or,
+for a held fleet, when it stopped keeping it and after how many ends), one line a background job (busy
+with what since when, what waits for it and how long the oldest has waited, how long its last unit
+took), what waits for room, and the hook's p99, `unread` where the Engine holds no timings. A part the
+Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
+`hook_p99_ms` and `waiting`, null where unread. With the Engine down it prints one line,
+`skein engine start --apply`, and ends not ready (4).
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it

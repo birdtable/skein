@@ -21,6 +21,9 @@ type engineLooks struct {
 
 func (l engineLooks) OwnRun(context.Context) (spec.EngineOwnRun, error) { return l.run, l.err }
 func (l engineLooks) Keeping(context.Context) ([]spec.Keeping, error)   { return l.ks, l.kerr }
+func (l engineLooks) Jobs(context.Context) (spec.EngineJobs, error) {
+	return spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer"}}}, nil
+}
 
 // skein engine prints since when the Engine runs, each fleet's keeping
 // state, and unread for what it could not read, never 0; with the Engine
@@ -50,7 +53,7 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 	}{
 		{"block", engineLooks{run: run, ks: ks}, false, 0, []string{
 			"The Engine is running, since 13:02 · answered in 0 ms", "acme     last round 4 s ago", "ops      last round unread",
-			"rules    stopped keeping at 13:02, after it ended 5 times (see engine.log)", "Background", "Waiting", "unread"}, nil},
+			"rules    stopped keeping at 13:02, after it ended 5 times (see engine.log)", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, nil},
 		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"none handed"}},
 		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"last_round_s": 4`, `"kept": false`, `"hook_p99_ms": null`}, nil},
 		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start --apply"}, []string{"since"}},
