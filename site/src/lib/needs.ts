@@ -5,7 +5,7 @@ import { A, LANES, MSG, RAWHOME, RAWSNAP, RUNNING, ST, byId, tokWin } from './wo
 import { H, atT, fleetRR, fmt, turnsNow, visible } from './common'
 import { V } from './state'
 import { ready, unserved } from './regions'
-import { ownNeeds, stalledNeeds, type OwnNeed } from './own-needs'
+import { ownNeeds, stalledNeeds } from './own-needs'
 import { joinM, markup, ur } from './html'
 import { icon } from './marks'
 import { doingLine, laneTitle, ticketOf, turnsWord } from './names'
@@ -17,8 +17,19 @@ import { allPast, switchLine } from './limits'
 // is the agent's state, and an account's limit is told in the accounts (accounts.ts), since no one
 // can lift it before its reset (state.NeedOf on the server). Every account past its line is the
 // one exception: there is nowhere to move a start to, and only a person can add an account.
+/** One row of Needs you: an agent's, a stalled slot's, the project's own or the accounts'. */
+interface Need {
+    k: string
+    id?: number | string
+    s: string
+    b: string
+    t: string
+    acct?: boolean
+    own?: boolean
+    unread?: string
+}
 export function needs() {
-    const out: any = []
+    const out: Need[] = []
     A.filter((a?: any) => visible(a) && a.s === 'waiting').forEach((a?: any) =>
         out.push({
             k: 'attn',
@@ -51,12 +62,12 @@ const ATTN = markup`<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="8
 export const needsHTML = () => {
     const n = needs()
     return n.length
-        ? markup`<ul class="items">${n.map((x?: any) => (x.own ? ownRow(x) : markup`<li><button type="button" class="item ${x.k}" ${x.acct ? markup`data-accts="1"` : markup`data-sel="${x.id}"`}>${x.s === 'attn' ? ATTN : icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.t}</span></span><span class="chev">›</span></button></li>`))}</ul>`
+        ? markup`<ul class="items">${n.map((x) => (x.own ? ownRow(x) : markup`<li><button type="button" class="item ${x.k}" ${x.acct ? markup`data-accts="1"` : markup`data-sel="${x.id}"`}>${x.s === 'attn' ? ATTN : icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.t}</span></span><span class="chev">›</span></button></li>`))}</ul>`
         : ''
 }
 // a project's own need opens nothing, so it is a row and not a button (V-1, V-22); an unread one
 // carries the unread mark with its reason (R5)
-const ownRow = (x: OwnNeed) =>
+const ownRow = (x: Need) =>
     markup`<li class="item ${x.k}">${icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.unread ? markup`${ur(x.unread)} ` : ''}${x.t}</span></span></li>`
 export function teamsHTML() {
     return markup`<div class="teams">${LANES.map(([team, lead]: any) => {

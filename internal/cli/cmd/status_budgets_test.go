@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -63,4 +64,46 @@ func TestUsagePastCeilingWarnsInStatusAndReport(t *testing.T) { //nolint:paralle
 	says(t, "the report", out, "## Budgets")
 	says(t, "the report", out, past)
 	says(t, "the report", out, item)
+}
+
+// countedRows is a skein-engine's read that counts how often it is asked.
+type countedRows struct{ asked *int }
+
+func (u countedRows) Usage(context.Context, spec.UsageAsk) (spec.FleetUsage, error) {
+	*u.asked++
+	return spec.FleetUsage{}, nil
+}
+
+// A worker's rounds ask the Engine for the usage behind a budget once a
+// minute, and hold what the last read said between; a fleet that sets no
+// budget asks it never.
+//
+// What it costs when this fails: every round of every fleet, about each 20 to
+// 30 seconds, asks the Engine for a read of a month of calls.
+func TestARoundAsksForUsageOnceAMinuteAndOnlyForABudget(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineUsage and the clock
+	budgeted := strings.Replace(fmt.Sprintf(twoAgents, 2), "[agents]", "[budgets]\nper_run = { tokens = 1_000 }\n\n[agents]", 1)
+	for name, c := range map[string]struct {
+		roster string
+		asked  int
+	}{"a budget": {budgeted, 2}, "no budget": {fmt.Sprintf(twoAgents, 2), 0}} {
+		p := newProject(t, c.roster)
+		var asked int
+		swap(t, &EngineUsage, func(string) spec.EngineUsage { return countedRows{&asked} })
+		if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+			t.Fatal(err)
+		}
+		fl, code := openFleet(envDirs(t), p.file)
+		if fl == nil {
+			t.Fatal(code)
+		}
+		now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+		swap(t, &fleetNow, func() time.Time { return now })
+		for _, after := range []time.Duration{0, 21 * time.Second, 40 * time.Second, 61 * time.Second} {
+			now = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC).Add(after)
+			fl.readBudgets(t.Context(), &StatusReport{Project: "acme"})
+		}
+		if asked != c.asked {
+			t.Errorf("%s: four rounds in 61 s asked the Engine %d times, want %d", name, asked, c.asked)
+		}
+	}
 }
