@@ -57,7 +57,7 @@ typed. Without those jobs the runs go as before. The rows are the machine's owne
     slots = 2
     cores = 2
 
-`skein check` warns where each queue's slots x cores pass the machine's cores less 1.
+`skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
 ## What a tier does
 
