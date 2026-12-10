@@ -35,10 +35,15 @@ func (w *Writer) PutLaunch(ctx context.Context, l spec.Launch) error {
 	})
 }
 
+// launchRead is an agent's last launch, read for it every time the fleet is read.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var launchRead = hot(`SELECT session_id, "at" FROM launches WHERE project = ? AND agent = ?`)
+
 // Launch is spec.LaunchRows', read from the database directly.
 func (w *Writer) Launch(ctx context.Context, project, agent string) (spec.Launch, bool, error) {
 	l := spec.Launch{Project: project, Agent: agent}
-	err := w.s.db.QueryRowContext(ctx, `SELECT session_id, "at" FROM launches WHERE project = ? AND agent = ?`, project, agent).Scan(&l.Session, &l.At)
+	err := w.s.db.QueryRowContext(ctx, launchRead, project, agent).Scan(&l.Session, &l.At)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return spec.Launch{}, false, nil

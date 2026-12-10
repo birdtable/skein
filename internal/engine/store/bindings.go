@@ -158,6 +158,11 @@ func agentsOf(rows *sql.Rows) ([]string, error) {
 	return agents, rows.Err()
 }
 
+// bindingRead is an agent's binding, read for it every time the fleet is read.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var bindingRead = hot(`SELECT ` + bindingColumns + ` FROM bindings WHERE project = ? AND agent = ?`)
+
 // bindingOf is project's agent's binding in q.
 func bindingOf(ctx context.Context, q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -166,7 +171,7 @@ func bindingOf(ctx context.Context, q interface {
 	b := spec.Binding{Schema: 2, Project: project, Agent: agent}
 	var transcript, cwd, pidStart, source, config, home, account, accountBy, run sql.NullString
 	var pid sql.NullInt64
-	err := q.QueryRowContext(ctx, `SELECT `+bindingColumns+` FROM bindings WHERE project = ? AND agent = ?`, project, agent).
+	err := q.QueryRowContext(ctx, bindingRead, project, agent).
 		Scan(&b.SessionID, &transcript, &cwd, &pid, &pidStart, &source, &config, &home, &account, &accountBy, &run, &b.At, &b.Step, &b.InTurn)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
