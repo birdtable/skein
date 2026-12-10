@@ -233,9 +233,9 @@ A drain is proven on Linux: go test of every package on macOS, in one job, runs 
 `ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree, with race on the race list alone
 and no macOS. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS on arm at the tag, and publish waits for it; Intel is built and shipped, tested only by `long-runs.yml`. `weekly-hunt.yml` repeats on
-Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
-and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
+secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS on arm at the tag, and publish waits for it; Intel is built and shipped, tested only by `long-runs.yml`. `flake-hunt.yml` runs
+one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
+go-flake-hunt and go-nightly. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
 is public once pushed. A pull request's `test.yml` run starts only when it is labelled or marked ready: opening, pushing
 and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
@@ -243,7 +243,7 @@ After a push to a ready drain, set it back to draft and ready again, or give a l
 `ci:full` head give the label again after the push; a pull request opened ready runs nothing until
 labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
-run on a ref cancels the one before it, never a drain's, main's or a tag's, and so do `weekly-hunt.yml`'s and
+run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs

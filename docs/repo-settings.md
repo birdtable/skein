@@ -18,7 +18,6 @@ Each test runs at the stage where it can find something:
 | A `v*` tag | `verdict` finds the green proof of that tree, and is red without one; the release workflow runs go test on macOS (`os`) before it publishes | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
 | Every night, and by hand | macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on one standing issue (birdtable/ci's nightly-report: a red night opens it, a green one closes it) and never holds | `long-runs.yml` |
-| Every Sunday, and by hand | the tests that failed and then passed on a rerun that week, each 200 times plain and 200 under race on Linux and macOS, and every fuzz target for ten minutes; the run's summary names what failed, and it never holds | `weekly-hunt.yml` |
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
 | On a pull request's label | on a drain, `ci:os` the macOS job (`os-shard`, go test of every package, under the one check `os`) and `ci:race-all` every package under race, a job a domain; `ci:full` on any pull request runs the drain's jobs, all on Linux: macOS comes with `ci:os` alone, beside `ci:full` on a pull request that is not a drain's | `test.yml` |
 
@@ -60,7 +59,7 @@ release sets `contents: write` for its own run alone.
 | `sha_pinning_required` | true |
 | `default_workflow_permissions` | `read` |
 | `can_approve_pull_request_reviews` | false |
-| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` and `weekly-hunt.yml` run only by hand |
+| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` runs only by hand |
 | Labels | `ci:os`, `ci:race-all`, `ci:full` |
 
 Read back: `gh api repos/birdtable/skein/actions/permissions`,
