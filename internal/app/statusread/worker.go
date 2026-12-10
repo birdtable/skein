@@ -15,6 +15,8 @@ import (
 type Worker struct {
 	LastRound string            `json:"lastRound,omitempty"`
 	Intake    *capture.Progress `json:"intake,omitempty"`
+	// Reading is the Engine's reading status answered from, where it took one.
+	Reading *ReadingAge `json:"reading,omitempty"`
 }
 
 // WorkerOf is fleet's Worker under d, with unread and why a part of it
