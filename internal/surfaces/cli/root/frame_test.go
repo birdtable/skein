@@ -136,8 +136,7 @@ func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:parallelte
 // name in names.
 //
 // What it costs when this fails: the terminal app is built and nobody finds it.
-func TestHelpListsTui(t *testing.T) {
-	t.Parallel()
+func TestHelpListsTui(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	for _, c := range newRoot("", "").Commands() {
 		if c.Name() == names.TUI {
 			if c.GroupID != groupMain || c.Hidden {
