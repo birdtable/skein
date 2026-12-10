@@ -1,0 +1,8 @@
+# Tests that still compare a measured wall-clock time with a bar, as file:Test. The list only
+# shrinks: a test that no longer offends comes off it, and one not on it that offends is red.
+internal/app/hooks/measure_test.go:TestStartTimeGate
+internal/engine/store/compact_test.go:readOn
+internal/tooling/acceptance/fleet_test.go:TestTheJobSlotIsHeldForTheCommandsLife
+internal/tooling/acceptance/fullauto_context_test.go:fullAutoContext
+internal/tooling/acceptance/journey/firstrun_test.go:TestFirstRun
+internal/tooling/standin/standin_test.go:TestTheClaudeStandInAnswersAsTheScriptDid

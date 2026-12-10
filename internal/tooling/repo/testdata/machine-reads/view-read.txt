@@ -1,3 +1,2 @@
 # package internal/view/read
 # Each read of the machine in this package's tests, outside a machine place: only able to go down (TestOnlyMachineTestsReadTheMachine).
-budget_test.go time.Since

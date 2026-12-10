@@ -65,12 +65,11 @@ func TestAFastForwardLeavesAnotherGitsLockAndNeverRemovesIt(t *testing.T) {
 	if err := os.WriteFile(lock, []byte("another git's"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
-	if err := (Writer{}).FastForward(ctx, clone, "main", lock); !errors.Is(err, workspace.ErrLocked) || !strings.Contains(err.Error(), "another git holds "+lock) {
+	// A run that waited for the lock would end on the context's deadline, not on ErrLocked.
+	held, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := (Writer{}).FastForward(held, clone, "main", lock); !errors.Is(err, workspace.ErrLocked) || !strings.Contains(err.Error(), "another git holds "+lock) {
 		t.Errorf("a held lock: %v", err)
-	}
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("it waited %s for a held lock", took)
 	}
 	if b, err := os.ReadFile(lock); err != nil || string(b) != "another git's" { //nolint:gosec // the test's own lock
 		t.Errorf("the lock was touched: %q %v", b, err)

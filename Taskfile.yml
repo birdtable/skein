@@ -873,6 +873,9 @@ tasks:
     desc: Every fuzz target for 10 s, a quarter of the CPUs at once (hatch fuzz, R5)
     vars: *tools
     cmds: [{task: member, vars: {ID: fuzz, CMD: '{{.HATCH}} fuzz -fuzztime 10s ./...'}}]
+  perf:
+    desc: The wall-clock bars, the tests tagged perf (*_perf_test.go), which no tier runs
+    cmds: [go test -tags perf -run . ./...]
   secrets-history:
     desc: gitleaks over HEAD's whole history and the tracked files (hatch secrets)
     deps: [gitleaks-bin]

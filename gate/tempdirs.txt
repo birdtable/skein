@@ -92,7 +92,7 @@
 1 internal/adapters/runtime/claude/settings_block_test.go
 1 internal/adapters/runtime/claude/settings_test.go
 4 internal/adapters/runtime/claude/tokens_test.go link
-1 internal/adapters/runtime/claude/transcript/bench_test.go
+1 internal/adapters/runtime/claude/transcript/bench_perf_test.go
 1 internal/adapters/runtime/claude/transcript/checkpoint_test.go
 2 internal/adapters/runtime/claude/transcript/tail_test.go
 2 internal/adapters/runtime/claude/transcript/transcript_test.go
