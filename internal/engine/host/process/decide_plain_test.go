@@ -70,6 +70,7 @@ func plainFleet(t *testing.T, db *bound, read func(context.Context, spec.Binding
 	if _, err := fl.Own(spec.Fleet{Name: "acme", File: file}); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { fl.settle(t) }) // the background take-in ends before the test's folders and database go
 	return fl
 }
 
