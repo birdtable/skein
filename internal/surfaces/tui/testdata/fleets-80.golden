@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↑↓  move   q  quit   ?  help                    $ skein status --project acme
+  ↑↓  move   q  quit   ?  help   m  this Mac      $ skein status --project acme

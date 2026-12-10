@@ -60,6 +60,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
 		return m.read(true)
+	case macMsg:
+		m.mac, m.macRead = msg.mac, true
+		m.macSel = min(m.macSel, max(len(msg.mac.Rows)-1, 0))
+		if m.screen == ScreenMac {
+			return macAgain()
+		}
+	case macTickMsg:
+		if m.screen == ScreenMac {
+			return m.readMac()
+		}
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
@@ -74,7 +84,16 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.help = !m.help
 		case keys.CloseHelp:
 			m.help = false
+		case keys.OpenMac:
+			m.screen, m.macSel = ScreenMac, 0
+			return m.readMac()
+		case keys.GoBack:
+			m.screen = ScreenFleets
 		case keys.Down, keys.Up:
+			if m.screen == ScreenMac {
+				m.macSel = keys.Selection{Row: m.macSel}.Move(a, len(m.mac.Rows), 1).Row
+				break
+			}
 			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.world.Fleets), 1).Row
 		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job:
 			// no screen yet takes a fleet's tab, a park or a job
