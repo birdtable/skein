@@ -24,6 +24,8 @@ type engineLookEdge struct {
 }
 
 // OwnRun is spec.EngineLook's OwnRun, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineLookEdge) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
 	var out spec.EngineOwnRun
 	err := w.r.CallContext(ctx, w.adapter, "own-run", "", func() (Sent, error) {
@@ -35,6 +37,8 @@ func (w engineLookEdge) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
 }
 
 // Keeping is spec.EngineLook's Keeping, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineLookEdge) Keeping(ctx context.Context) ([]spec.Keeping, error) {
 	var out []spec.Keeping
 	err := w.r.CallContext(ctx, w.adapter, "keeping", "", func() (Sent, error) {
@@ -46,6 +50,8 @@ func (w engineLookEdge) Keeping(ctx context.Context) ([]spec.Keeping, error) {
 }
 
 // Jobs is spec.EngineLook's Jobs, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineLookEdge) Jobs(ctx context.Context) (spec.EngineJobs, error) {
 	var out spec.EngineJobs
 	err := w.r.CallContext(ctx, w.adapter, "jobs", "", func() (Sent, error) {
