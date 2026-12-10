@@ -27,16 +27,16 @@ func (f *Fleets) idling(ctx context.Context, c Config, now func() time.Time) {
 			return
 		case <-tick.C:
 		}
-		f.closeIdle(now(), c.IdleClose, say)
+		f.CloseIdle(now(), c.IdleClose, say)
 	}
 }
 
-// closeIdle closes the database of each fleet last used idle or more before
+// CloseIdle closes the database of each fleet last used idle or more before
 // at, its open or its last hand-out (open.go), and names those it closed. A
 // round while a backup or an export reads a database whole, or a fleet is
 // let go, closes nothing; a fleet used while an earlier close of the round
 // ran keeps its database. A close that fails is said.
-func (f *Fleets) closeIdle(at time.Time, idle time.Duration, say func(string, ...any)) []string {
+func (f *Fleets) CloseIdle(at time.Time, idle time.Duration, say func(string, ...any)) []string {
 	if !f.copying.TryLock() {
 		return nil
 	}
