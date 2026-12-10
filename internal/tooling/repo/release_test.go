@@ -381,3 +381,58 @@ func TestTheReleaseBuildsThePageBeforeGoReleaser(t *testing.T) {
 		t.Error("the drive, build-command without SKEIN_PAGE_BUILT: nothing named, so the test cannot tell")
 	}
 }
+
+// permissionGrants reads the permissions: block that opens at indent (0 for the workflow's own,
+// 4 for a job's) from lines, as scope: level; nil when there is none.
+func permissionGrants(lines []string, indent int) map[string]string {
+	pad := strings.Repeat(" ", indent)
+	grants := map[string]string{}
+	in, found := false, false
+	for _, l := range lines {
+		switch {
+		case l == pad+"permissions:":
+			in, found = true, true
+		case in && strings.HasPrefix(l, pad+"  ") && strings.Contains(l, ":"):
+			k, v, _ := strings.Cut(strings.TrimSpace(l), ":")
+			grants[k] = strings.TrimSpace(v)
+		case in:
+			in = false
+		}
+	}
+	if !found {
+		return nil
+	}
+	return grants
+}
+
+// release.yml's token is contents: read and actions: read, and its one job, the call of
+// go-release.yml, adds contents: write (it publishes the release) and actions: read (it reads the
+// runs it proves the tag by) and nothing else: no id-token, packages or other write.
+//
+// What it costs when this fails: the call that can write releases also writes what it was never
+// meant to, and the shared workflow's own permission rule is the only thing that stops it.
+func TestTheReleaseCallHoldsContentsWriteAndActionsReadAlone(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/release.yml")
+	lines := strings.Split(wf, "\n")
+	if got, want := permissionGrants(lines, 0), map[string]string{"contents": "read", "actions": "read"}; !maps.Equal(got, want) {
+		t.Errorf("release.yml's token is %v, want %v", got, want)
+	}
+	jobs := ciJobs(wf)
+	if len(jobs) != 1 {
+		t.Fatalf("release.yml has %d jobs, want the one call", len(jobs))
+	}
+	for name, job := range jobs {
+		if got, want := permissionGrants(job, 4), map[string]string{"contents": "write", "actions": "read"}; !maps.Equal(got, want) {
+			t.Errorf("release.yml's job %s holds %v, want %v", name, got, want)
+		}
+	}
+	// the reader sees an added grant and a missing block, so a pass above is not a blind one
+	extra := []string{"    permissions:", "      contents: write", "      actions: read", "      id-token: write", "    uses: x"}
+	if maps.Equal(permissionGrants(extra, 4), map[string]string{"contents": "write", "actions": "read"}) {
+		t.Error("an id-token: write line goes unread: the test cannot tell")
+	}
+	if permissionGrants([]string{"    uses: x"}, 4) != nil {
+		t.Error("a job with no permissions: block reads as holding one: the test cannot tell")
+	}
+}
