@@ -65,7 +65,7 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 		t.Error("release.yml's token does not read contents and actions alone")
 	}
 	writes := 0
-	for _, l := range strings.Split(wf, "\n") {
+	for l := range strings.SplitSeq(wf, "\n") {
 		if code := strings.TrimSpace(l); !strings.HasPrefix(code, "#") && strings.Contains(code, ": write") {
 			writes++
 		}
