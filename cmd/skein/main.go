@@ -42,6 +42,7 @@ func main() {
 	redact.Use(rules)
 	os.Args = asShim(os.Args) // started as the forge program's shim (wire_shim.go)
 	code := root.Execute(version, commit)
+	recorder.Flush() // the calls counted since the last sum, before the batch goes
 	machineRecord.Flush(context.Background())
 	os.Exit(code)
 }
