@@ -12,7 +12,8 @@ import (
 
 // helpBarred are words a command's help may not hold: make has had no
 // Makefile since v0.3.0, and E2E is a fleet's seat name, not a word of
-// skein's a person running it knows (#4720).
+// skein's a person running it knows. v0.4.0's help said both, in proven's
+// and report's lines.
 func helpBarred() []string { return []string{"make ", "E2E"} }
 
 // helpSources are the files that write a command's help: the command tree,
@@ -93,7 +94,7 @@ func flagCall(c *ast.CallExpr) bool {
 }
 
 // No command's help says make or E2E: the help says what a command does in
-// the words of the person running it, and neither is one of them (#4720).
+// the words of the person running it, and neither is one of them.
 //
 // What it costs when this fails: skein --help names a build tool skein no
 // longer has, or a fleet's seat, and a person reads it as a step of theirs.
