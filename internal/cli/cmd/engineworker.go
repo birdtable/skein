@@ -7,9 +7,26 @@ package cmd
 
 import (
 	"context"
+	"math"
+	"runtime/debug"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
+
+// WorkerMemory is the soft limit a worker's Go memory is held to, where
+// GOMEMLIMIT sets none: the collector works to it, and hands back what a
+// first read of every transcript took, which a worker otherwise keeps for
+// its life. Its live heap after that read is tens of MB.
+const WorkerMemory = 256 << 20
+
+// memoryLimit is the limit a worker sets, given the one the runtime has:
+// GOMEMLIMIT's where it set one, else WorkerMemory.
+func memoryLimit(set int64) int64 {
+	if set != math.MaxInt64 {
+		return set
+	}
+	return WorkerMemory
+}
 
 // EngineWorkerOptions are engine worker's flags: the fleet's roster by its
 // full path, the file its rounds' lines go to, and whether it is on call.
@@ -24,6 +41,7 @@ type EngineWorkerOptions struct {
 // to end it. It applies, so it runs with --apply, as the Engine starts it;
 // without, it plans nothing and says so (workerFleet).
 func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
+	debug.SetMemoryLimit(memoryLimit(debug.SetMemoryLimit(-1)))
 	fl, code := workerFleet(o) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
