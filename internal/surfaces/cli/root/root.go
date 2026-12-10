@@ -275,10 +275,9 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		// Two edits: a swapped pair (stauts) or a dropped letter (pln).
 		SuggestionsMinimumDistance: 2,
 	}
-	// At a terminal, ask which project where none resolves, then
-	// offer the commands and run the pick. Anywhere else, print the help
-	// and the registered projects, because a pipe waiting on a keypress is
-	// a hang.
+	// At a terminal, open the app on every fleet skein knows, this
+	// folder's selected. Anywhere else, print the help and the registered
+	// projects, because a pipe waiting on a keypress is a hang.
 	root.RunE = func(c *cobra.Command, _ []string) error {
 		if !cmd.CanAsk() {
 			err := c.Help()
@@ -287,20 +286,13 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 			}
 			return err
 		}
-		resolved := rosterFile
-		roster := file(c)
-		argv, picked := cmd.Menu(roster)
-		if !picked {
-			// Somebody who picked quit, or pressed Ctrl-C, has said they want
-			// nothing, and a page of help is the one thing they ruled out.
-			return nil
+		// this folder's fleet is the roster named or the one here: never
+		// the only one registered, which is not this folder's
+		here := ""
+		if rosterFile == rosterAsk.File || c.Flags().Changed("project") {
+			here = rosterFile
 		}
-		// The roster asked for or picked goes with the pick, so its command
-		// does not ask again.
-		if c.Flags().Changed("file") || c.Flags().Changed("project") || roster != resolved {
-			argv = append(argv, "--file", roster)
-		}
-		return rerun(argv)
+		return exitErr(cmd.App(here))
 	}
 	rerun = func(argv []string) error {
 		// A fresh tree rather than re-entering this one: cobra keeps parsed

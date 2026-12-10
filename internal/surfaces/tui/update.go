@@ -1,22 +1,65 @@
 package tui
 
 import (
+	"context"
+	"time"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 )
 
-// Init asks the terminal for its ground, so the look draws each role's half for it.
-func (m *Model) Init() tea.Cmd { return tea.RequestBackgroundColor }
+// readEvery is how often the counts are read again while the app is open.
+const readEvery = 10 * time.Second
 
-// Update takes the terminal's size and ground, puts an error on the error line,
-// and does what the keymap says of a key: quits, or opens and closes the help overlay.
+// readFor is how long one reading of the world may take before it is given up.
+const readFor = 30 * time.Second
+
+// worldMsg is a world read, and whether it holds the counts.
+type worldMsg struct {
+	world  World
+	counts bool
+}
+
+// readMsg asks for the counts again.
+type readMsg struct{}
+
+// read is the command that reads the world through m's source: none where m
+// has no source.
+func (m *Model) read(counts bool) tea.Cmd {
+	src, parent := m.src, m.ctx
+	if src == nil || parent == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(parent, readFor)
+		defer cancel()
+		return worldMsg{world: src(ctx, counts), counts: counts}
+	}
+}
+
+// Init asks the terminal for its ground, so the look draws each role's half for
+// it, and reads the fleets and the Engine at once.
+func (m *Model) Init() tea.Cmd { return tea.Batch(tea.RequestBackgroundColor, m.read(false)) }
+
+// Update takes the terminal's size and ground, the world as read, an error for
+// the error line, and does what the keymap says of a key: quits, moves the
+// selection, or opens and closes the help overlay. A world without its counts
+// asks for them, and one with them asks again after readEvery.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
 		m.look.Dark = msg.IsDark()
+	case worldMsg:
+		m.see(msg.world)
+		if !msg.counts {
+			return m.read(true)
+		}
+		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
+	case readMsg:
+		return m.read(true)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
@@ -31,10 +74,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.help = !m.help
 		case keys.CloseHelp:
 			m.help = false
-		case keys.Left, keys.Down, keys.Up, keys.Right:
-			m.sel = m.sel.Move(a, len(m.rows), len(boardCols()))
-		case keys.None, keys.Park, keys.Job:
-			// no screen takes a park or a job
+		case keys.Down, keys.Up:
+			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.world.Fleets), 1).Row
+		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job:
+			// no screen yet takes a fleet's tab, a park or a job
 		}
 	}
 	return nil
