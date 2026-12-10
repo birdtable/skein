@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/jobspool"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -89,14 +90,14 @@ func (t *Timer) keep(ctx context.Context, tell func(string, ...any)) {
 	}
 	err := t.keepOne(ctx, t.run)
 	if err != nil {
-		spool(t.d, t.run)
+		jobspool.Put(t.d, t.run)
 		if !t.told {
 			t.told = true
 			tell("skein: this %s run was not kept in the job history now, and is sent again at the next: %v\n", t.job, err)
 		}
 		return
 	}
-	unspool(t.d, t.run)
+	jobspool.Drop(t.d, t.run)
 	t.resend(ctx)
 }
 
