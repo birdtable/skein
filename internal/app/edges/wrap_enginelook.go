@@ -44,3 +44,14 @@ func (w engineLookEdge) Keeping(ctx context.Context) ([]spec.Keeping, error) {
 	})
 	return out, err
 }
+
+// Jobs is spec.EngineLook's Jobs, recorded.
+func (w engineLookEdge) Jobs(ctx context.Context) (spec.EngineJobs, error) {
+	var out spec.EngineJobs
+	err := w.r.CallContext(ctx, w.adapter, "jobs", "", func() (Sent, error) {
+		var err error
+		out, err = w.look.Jobs(ctx)
+		return Sent{}, err
+	})
+	return out, err
+}
