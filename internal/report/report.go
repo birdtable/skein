@@ -104,6 +104,20 @@ type Inputs struct {
 	// turns at or over one are flagged in the night in numbers, and 0, or
 	// no Flags, flags nothing.
 	Flags func() (restarts, failedTurns int)
+	// Held are each agent's notes waiting undelivered at Now, and Unsent
+	// the latest event of each agent's not yet taken in, UnsentErr why they
+	// were not read. NoteHeldAfter is how long either may wait before the
+	// night counts it open, 0 for formation.DefaultNoteHeldAfter.
+	Held          []Held
+	Unsent        map[string]time.Time
+	UnsentErr     string
+	NoteHeldAfter time.Duration
+	// PastLimit are the starts a person lifted the account's limit for in
+	// the span, by agent, read from the ledger: LedgerRead says it was read
+	// and LedgerErr why it was not.
+	PastLimit  map[string]int
+	LedgerRead bool
+	LedgerErr  string
 }
 
 // A Need is one item for the operator.
@@ -207,9 +221,14 @@ type Report struct {
 	QueueWaits    []Wait         `json:"queueWaits"`
 	Spans         []Span         `json:"spans"`
 	Wakes         *Wakes         `json:"wakes"`
-	Unread        []string       `json:"unread"`
-	Disk          []string       `json:"-"`
-	Budgets       []string       `json:"budgets,omitempty"`
+	Dialogs       Dialogs        `json:"dialogs"`
+	Notes         Notes          `json:"notes"`
+	// PastLimitStarts are the starts --past-limit let past a full account in
+	// the span: nil when the ledger was not read, never 0.
+	PastLimitStarts *int     `json:"pastLimitStarts"`
+	Unread          []string `json:"unread"`
+	Disk            []string `json:"-"`
+	Budgets         []string `json:"budgets,omitempty"`
 }
 
 // Build is the report over in.
@@ -237,6 +256,7 @@ func Build(in Inputs) Report {
 	r.queue(in)
 	r.told(in)
 	r.spans(in)
+	r.judged(in)
 	r.needs(in)
 	r.inZone(in.Now.Location())
 	r.Disk, r.Budgets = in.Disk, in.Budgets
@@ -264,6 +284,12 @@ func (r *Report) inZone(loc *time.Location) {
 	}
 	for i := range r.Restarts {
 		in(&r.Restarts[i].At)
+	}
+	for i := range r.Notes.Held {
+		in(&r.Notes.Held[i].Since)
+	}
+	for i := range r.Notes.Unsent {
+		in(&r.Notes.Unsent[i].Latest)
 	}
 	for i := range r.QueueWaits {
 		in(&r.QueueWaits[i].Held)

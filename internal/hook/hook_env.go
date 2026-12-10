@@ -66,7 +66,7 @@ type Deps struct {
 	Says spec.StandDownSayer
 	// Wait is the Stop's wait's clock, zero in the binary.
 	Wait WaitClock
-	// Screen reads the machine's screen for the GUI guard (#3592); nil
+	// Screen reads the machine's screen for the GUI guard; nil
 	// reads nothing, which the guard lets through.
 	Screen spec.ScreenReader
 	// Engine is asked first, and its answer is the hook's; nil asks none.
@@ -94,7 +94,7 @@ var (
 	EncodeDeny func(r spec.Reply, out, errw io.Writer) int
 )
 
-// ReadScreen is the OS reader's screen, for the GUI guard (#3592), set by the
+// ReadScreen is the OS reader's screen, for the GUI guard, set by the
 // binary that wires the machine adapter; Machine hands it to every hook it
 // runs, and nil reads nothing, which the guard lets through.
 var ReadScreen spec.ScreenReader //nolint:gochecknoglobals // the seam the binary wires, as UserLookup is: hook may not import the adapter
@@ -141,7 +141,7 @@ func (d Deps) Told(says spec.StandDownSayer) Deps {
 }
 
 // Machine is the binary's Deps, over d, skein's folders as the run read
-// them once at its start (#3455).
+// them once at its start.
 func Machine(d paths.Dirs) Deps {
 	m := Deps{
 		Dirs: d,

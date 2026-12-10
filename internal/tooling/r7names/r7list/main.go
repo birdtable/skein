@@ -1,4 +1,4 @@
-// Command r7list writes R7's list for hatch names (#3535) to a path outside
+// Command r7list writes R7's list for hatch names to a path outside
 // the tree: the floor, and a real roster's names when a second argument or
 // SKEIN_R7_ROSTER names one.
 //

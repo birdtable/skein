@@ -1,11 +1,11 @@
-# hatch names' exceptions for R7 (make r7, #3535): each stanza lets one tracked file name one row of
+# hatch names' exceptions for R7 (make r7): each stanza lets one tracked file name one row of
 # the list, by the row's what, and says why. A stanza nothing uses is a finding, so this file only
 # holds what the tree needs. The list itself is kept outside the tree (internal/tooling/r7names).
 
 file: LICENSE
 what: the owner's name
-why: the copyright holder, which the licence ruling keeps (#3568)
+why: the copyright holder, which the licence ruling keeps
 
 file: NOTICE
 what: the owner's name
-why: the copyright holder, which the licence ruling keeps (#3568)
+why: the copyright holder, which the licence ruling keeps

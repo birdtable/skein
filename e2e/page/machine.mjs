@@ -160,7 +160,7 @@ function switcher(tmp, kind, lines) {
             lastGood: { five_hour: { pct: h5, resets_at: soon(r5) }, seven_day: { pct: wk, resets_at: soon(90) }, scoped },
             fetchedAt: Date.now() / 1000,
         })
-        // model-scoped weeks (#3384): work's first above its 5 hours and its shared week, its
+        // model-scoped weeks: work's first above its 5 hours and its shared week, its
         // second unread; team's under both, so it never names itself
         const opus = (pct) => ({ name: 'Opus', pct, resets_at: soon(50) })
         const accounts = {

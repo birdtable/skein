@@ -107,7 +107,7 @@ func sparedFaults(rows []usesRow, tree map[string]treeFile) []string {
 	return out
 }
 
-// #3861, arch.shared.8: the forbidigo rows for a register pick's calls, and the exclusions that
+// arch.shared.8: the forbidigo rows for a register pick's calls, and the exclusions that
 // spare its owner and the files still on the call, are rendered from .gragas/uses.yaml's calls
 // and nowhere written by hand; a spared file that no longer calls is red, so the list only falls.
 //

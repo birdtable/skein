@@ -37,7 +37,7 @@ func callInput(wf, key string) string {
 
 // The release is birdtable/ci's go-release.yml, called at a full commit sha, and nothing else: no
 // job of release.yml has steps of its own, and the call alone is granted contents: write, which
-// go-release.yml gives its publish job alone (#3574, birdtable/ci docs/go-release.md). The call runs no test again but
+// go-release.yml gives its publish job alone (birdtable/ci docs/go-release.md). The call runs no test again but
 // on the systems a drain's proof leaves out, builds only a tree a drain proved, twice to the same
 // bytes, and installs it on Linux and macOS; its own fixture tests hold its jobs to that. What this
 // repo holds is what it gives the call: the drain's proof (test.yml, from a drain or the merge

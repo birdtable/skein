@@ -18,7 +18,7 @@ func sample(t *testing.T) string {
 	return string(b)
 }
 
-// #2512. The sample manifest parses with the Go type as it stands, and a
+// The sample manifest parses with the Go type as it stands, and a
 // key the format does not have is refused, named, with the key it may have
 // meant; so is each value the format refuses.
 //

@@ -40,7 +40,7 @@ func analyzed(t *testing.T, tool, path string) (int, []string) {
 	return r.Code, about
 }
 
-// #2734: the systemd user unit skein writes is one systemd itself accepts.
+// The systemd user unit skein writes is one systemd itself accepts.
 // The unit is rendered as testdata/skein-engine.service holds it, but with a
 // program, a folder and a log that exist on this machine, and
 // systemd-analyze verify loads it: exit 0, and not a line about the file.

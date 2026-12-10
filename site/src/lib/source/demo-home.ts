@@ -78,7 +78,7 @@ export function homeShapes(x: Ctx) {
                 readAt: null,
                 active: !!x.active,
                 source: 'accounts',
-                // the design's scoped week as the contract carries it, and the binds #3386 is to serve
+                // the design's scoped week as the contract carries it, and the binds the server is to serve
                 scoped: x.sc ? [{ name: x.sc.n, pct: x.sc.wk, reset: weekly(x.rw) }] : [],
                 scopedUnread: null,
                 binds: x.sc ? x.sc.n : null,

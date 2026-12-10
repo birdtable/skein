@@ -1,5 +1,5 @@
 // Package waitfor records an agent's ask to be told once when a CI run ends
-// (#3591): it checks the ask, reads a run named by its id once so its creation
+// : it checks the ask, reads a run named by its id once so its creation
 // time bounds the watch's reads, and puts the wait in the record it is handed. The watch
 // reads the forge and tells the agent.
 package waitfor

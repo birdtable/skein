@@ -209,7 +209,7 @@ func TestTheLinuxFormRefusesOnlyALeadingRefusalOrAFailedCount(t *testing.T) {
 		{"go, race, accept, lint, fuzz, no data race", false},
 		{"go, race, accept, lint", false},
 	} {
-		line := "E2E (e2e): proven #3068 at 1111111 — tree 1a1a1a1: " + c.note
+		line := "E2E (e2e): proven #68 at 1111111 — tree 1a1a1a1: " + c.note
 		if _, ok := ProvenTree(vsOf(line, "docs/runs/2026-11-01.md"), "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"); ok != c.proof {
 			t.Errorf("%q proves its tree: %v, want %v", c.note, ok, c.proof)
 		}

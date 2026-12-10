@@ -1,6 +1,6 @@
 package repo
 
-// #2411: a page's examples are the shapes a person copies, so every fenced
+// A page's examples are the shapes a person copies, so every fenced
 // toml or json example on the templates page parses.
 
 import (

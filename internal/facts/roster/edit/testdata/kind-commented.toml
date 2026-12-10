@@ -1,0 +1,16 @@
+# A builder writes the code a ticket asks for.
+
+# The model a builder runs on.
+model           = "sonnet" # cheaper than opus, good enough
+context         = 200_000
+
+# What it may run without asking.
+allow           = [
+  "Bash(npm test*)", # the tests
+  "Bash(git push *)",
+]
+idle_timeout    = "30m"
+
+[runtime.claude]
+# The builder edits without a prompt.
+permission_mode = "acceptEdits"

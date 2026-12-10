@@ -11,7 +11,7 @@ import (
 )
 
 // CrashFile is the file beside a fleet's watch.log that holds its worker's
-// own stdout and stderr (#3527).
+// own stdout and stderr.
 const CrashFile = "watch.crash.log"
 
 // LogsSay is Doctor's Why for project: the Engine's log and the fleet's

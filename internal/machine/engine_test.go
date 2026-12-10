@@ -36,7 +36,7 @@ func TestEngineRestartIsReadOrRefused(t *testing.T) {
 	}
 }
 
-// #4699: [engine] log_keep is how many day files of its log the Engine
+// [engine] log_keep is how many day files of its log the Engine
 // keeps, a week where unset, and skein check refuses fewer than one.
 //
 // What it costs when this fails: the Engine keeps a count its owner did not

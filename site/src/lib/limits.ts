@@ -33,7 +33,7 @@ export function binding(a: Account): Binding {
 }
 
 /** The Accounts tile's limit: the scoped window the answer says binds, "opus week", where it
- *  was read, or binding()'s own. The popover, the chip and the strip keep binding() (#3384). */
+ *  was read, or binding()'s own. The popover, the chip and the strip keep binding(). */
 export function tileBinding(a: Account & Scoped): Binding {
     const w = boundWindow(a)
     if (!w) return binding(a)

@@ -34,7 +34,7 @@ func TestAPointerFitsOneNote(t *testing.T) {
 	}
 }
 
-// #3607: from an agent of acme, skein send to shop's builder-a, as
+// From an agent of acme, skein send to shop's builder-a, as
 // shop/builder-a or by its bare name, posts nothing and refuses, naming
 // builder-a's lead in shop, the roster that says so, and the sender's own
 // lead to ask: whether a note crosses into another project is the scope

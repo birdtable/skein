@@ -38,7 +38,7 @@ const ONLY = arg('only', '')
 const STEPS = arg('steps', process.env.PARITY_STEPS ?? '')
 const QUICK = process.argv.includes('--quick')
 // the cases a full run covers, each size by each theme, the home's sizes and the page while it
-// reads: a file of its own, which the parity stamp holds (#3566), so a new size is a change the
+// reads: a file of its own, which the parity stamp holds, so a new size is a change the
 // full parity must pass before verify is green again
 const MATRIX = JSON.parse(fs.readFileSync(new URL('./matrix.json', import.meta.url), 'utf8'))
 const SIZES = MATRIX.sizes

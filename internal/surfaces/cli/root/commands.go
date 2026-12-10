@@ -1032,7 +1032,13 @@ read is listed as not read. It only reads.
 
   skein {report}
   skein {report} --since 22:00
-  skein {report} --since 12h --json`),
+  skein {report} --since 12h --json
+  skein {report} --since 12h --check
+
+--check judges the night instead of printing it: no agent stuck, no dialog
+unanswered, no limit or stall unhandled, no note lost. It prints why and ends
+0 for a clean night, 1 when something stands open, and 4 when a record could not
+be read, which is never taken for clean.`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
@@ -1041,10 +1047,11 @@ read is listed as not read. It only reads.
 	}
 	c.Flags().StringVar(&o.Since, "since", "", "Where the night starts: 18:00, 12h, or a date and time (default 18:00)")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
+	c.Flags().BoolVar(&o.Check, "check", false, "Judge the night: exit 0 clean, 1 something open, 4 something unread")
 	return c
 }
 
-// forgeCmd is the forge program's shim (#3586): hidden, since a person
+// forgeCmd is the forge program's shim: hidden, since a person
 // never types it. A link named for the forge's program on an agent's PATH
 // starts skein as it, and the binary turns that into skein forge -- <args>.
 func forgeCmd() *cobra.Command {
@@ -1471,5 +1478,5 @@ skills_enabled in the runtime block of the agent's or its kind's file, and
 }
 
 // initAsker is what init's wizard asks through: the session. A test swaps it
-// for one that backs out at a question, which lines can't (#3460).
+// for one that backs out at a question, which lines can't.
 var initAsker = func() cmd.InitAsker { return cmd.Console() } //nolint:gochecknoglobals // a test's seam

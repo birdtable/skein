@@ -1,6 +1,6 @@
-// An account's model-scoped weekly windows, as the view's contract serves them (#3383): each by
+// An account's model-scoped weekly windows, as the view's contract serves them: each by
 // the name the switcher gives it, its share and reset null where unread, never 0. Which window
-// binds is the server's to say (binds, #3386, not served); the page never works it out, so
+// binds is the server's to say (binds, not served yet); the page never works it out, so
 // until it is served the tile draws what it drew before (wire, reserve, never placeholder).
 // types.ts is at its line limit, so these fields live here, optional on any Account. It imports
 // no module of the page's, so the mirror reads it without the page's state.
@@ -20,7 +20,7 @@ export interface Scoped {
     scoped?: ScopedWindow[]
     /** Why the scoped list could not be read, null where it was. */
     scopedUnread?: string | null
-    /** The name of the window that binds; absent until #3386 serves it. */
+    /** The name of the window that binds; absent until the server serves it. */
     binds?: string | null
 }
 

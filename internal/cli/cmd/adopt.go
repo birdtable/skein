@@ -163,7 +163,7 @@ func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
 	if code := adoptAs(t, &o, &ad); code != 0 {
 		return ad, code
 	}
-	reads, unread, err := listSessions(context.Background(), o.dirs) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	reads, unread, err := listSessions(context.Background(), o.dirs) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	if err != nil {
 		return ad, ending.As(ending.Failed, ui.Die("could not find Claude's config homes: %v", err))
 	}

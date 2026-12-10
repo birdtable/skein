@@ -1,0 +1,3 @@
+body: |-
+  - `skein report --check` judges a night from skein's own records and exits 0 when nothing stands open, 1 when something does (a dialog nobody answered, a note or event held too long, a stall, a failed notice, a start still queued) and 4 when something could not be read. The report gains Dialogs and Notes held sections and the starts let past the limit, and `[report]` takes `note_held_after` and `night_min`.
+time: 2026-12-09T13:00:00.000000+01:00

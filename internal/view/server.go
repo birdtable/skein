@@ -149,7 +149,7 @@ func Server(o Options) http.Handler {
 type server struct {
 	o Options
 	// home is the person's home folder, written ~ in every answer: the
-	// reader's, from the folders skein read at its start (#3455).
+	// reader's, from the folders skein read at its start.
 	home string
 }
 
@@ -237,7 +237,7 @@ func answer(w http.ResponseWriter, home string, v any, err error) {
 		_ = api.Encode(w, home, e) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
 		return
 	}
-	_ = api.Encode(w, home, v) //nolint:errcheck // a write the client dropped has no one to tell, as on main (#3455: the line only takes the run's Dirs)
+	_ = api.Encode(w, home, v) //nolint:errcheck // a write the client dropped has no one to tell, as on main (the line only takes the run's Dirs)
 }
 
 // when is the RFC 3339 time in q's key, zero when it is not set.

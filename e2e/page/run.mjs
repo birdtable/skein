@@ -11,7 +11,7 @@
 //   its box or the screen, 44 px taps, type sizes and contrast from computed styles. make parity (photographs against the reference) proved the
 //   page equal to the design; this keeps its rules on every push.
 // - What the page asks the network for (network.mjs): in real mode its assets and the view's
-//   contract alone, and in demo mode nothing under /api (#2154).
+//   contract alone, and in demo mode nothing under /api.
 // - Fit's floors: the example fleet whole on screen at about 100% at 1512 and 37% on a phone.
 //
 //   node page/run.mjs [--port 7496]   (default: two free ports)
@@ -246,7 +246,7 @@ const [fleet, empty, unread, past, none, outsiders] = await Promise.all([
     machine('cswap-past', PORT && PORT + 3),
     // no switcher folder at all
     machine('fleet', PORT && PORT + 4, { SKEIN_CSWAP_DIR: '/nonexistent/cswap' }),
-    // four sessions outside acme's roster, one in each state the view serves (#1411)
+    // four sessions outside acme's roster, one in each state the view serves
     machine('outside', PORT && PORT + 5),
 ])
 const cswap = { unread, past, none }
@@ -263,7 +263,7 @@ try {
                     const n = await rules(b, fleet.url, size, theme, page)
                     steps += n
                 })
-    // the widest of parity's sizes, where the panel's lifeline wraps: 8 px between its rows (#3564)
+    // the widest of parity's sizes, where the panel's lifeline wraps: 8 px between its rows
     jobs.push(async (b) => {
         const n = await rules(b, fleet.url, ['wide', 2560, 1440], 'light', 'project')
         steps += n
