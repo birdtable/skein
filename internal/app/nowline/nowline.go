@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -38,8 +39,10 @@ type Runs struct {
 // Keeping is r with the folder under state where project's lines the forge
 // would not take are kept; a state folder not read keeps none.
 func Keeping(r Runs, state, project string) Runs {
-	dir, _ := paths.KeptRunLines(state, project) //nolint:errcheck // no folder keeps nothing, and a line the forge fails on then says it is lost
-	r.Kept = runlog.Kept{Dir: dir}
+	r.Kept = runlog.Kept{}
+	if state != "" && paths.IsName(project) {
+		r.Kept.Dir = filepath.Join(state, project, "runlog-kept")
+	}
 	return r
 }
 

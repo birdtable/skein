@@ -67,16 +67,3 @@ func (d Dirs) MachineDatabase() (string, error) {
 	}
 	return filepath.Join(d.State, MachineScope, "machine.duckdb"), nil
 }
-
-// KeptRunLines is the folder under the state folder state where project's
-// NOW lines wait that the forge would not take: `skein log now` writes
-// them on its next call. A state folder not read ("") is refused.
-func KeptRunLines(state, project string) (string, error) {
-	if !safeName.MatchString(project) {
-		return "", fmt.Errorf("%q is not a project skein.toml allows", project)
-	}
-	if state == "" {
-		return "", ErrNoState
-	}
-	return filepath.Join(state, project, "runlog-kept"), nil
-}
