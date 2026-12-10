@@ -1,0 +1,3 @@
+body: |-
+  - `skein doctor --edges` now reads the outside calls of the whole `skein.edge.*` family from the Engine (a kind asked as `family.*` answers the kinds under it, as `family.` does), `skein job` keeps a run the Engine did not answer for in a file and sends it again at the next take or release, so a busy Engine no longer drops runs from the job history, and `skein engine` reads the hook's p99 from the door's own table instead of saying the Engine holds no hook timings.
+time: 2026-12-10T20:52:00.000000+01:00

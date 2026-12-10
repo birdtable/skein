@@ -180,7 +180,7 @@ func (o Looked) jobLines() []string {
 	for _, w := range o.jobs.Waiting {
 		ls = append(ls, fmt.Sprintf("  %d %s since %s", w.Count, w.What, w.Since.Local().Format("15:04")))
 	}
-	p99 := "p99 unread: the Engine holds no hook timings"
+	p99 := "p99 unread: the Engine has answered no hook call yet"
 	if o.HookP99 != nil {
 		p99 = fmt.Sprintf("p99 %d ms", *o.HookP99)
 	}

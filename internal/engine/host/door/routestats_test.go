@@ -144,3 +144,35 @@ func (*procKeeper) OwnRun(_ context.Context) (spec.EngineOwnRun, error) {
 		{Role: spec.ProcessChild, PID: 4343},
 	}}, nil
 }
+
+// The jobs read carries the hook's p99 from the door table's /hook row, the
+// slowest of every hundred calls counted out, and none where the door has
+// answered no hook call.
+//
+// What it costs when this fails: doctor says the hook's p99 is unread on an
+// Engine that has answered thousands of hook calls.
+func TestTheJobsReadCarriesTheHooksP99FromTheDoorTable(t *testing.T) {
+	t.Parallel()
+	s := newRouteStats(time.Now)
+	mux := http.NewServeMux()
+	jobsRoute(mux, &keeper{}, s)
+	read := func() *int {
+		code, out := call(t, mux, http.MethodGet, spec.EngineJobsPath, "")
+		var got spec.EngineJobs
+		if code != http.StatusOK || json.Unmarshal([]byte(out), &got) != nil {
+			t.Fatalf("jobs read: %d %s", code, out)
+		}
+		return got.HookP99MS
+	}
+	if got := read(); got != nil {
+		t.Fatalf("p99 %d with no hook call in the table, want unread", *got)
+	}
+	s.add("GET /other", "skein status", 900*time.Millisecond)
+	for i := range 100 {
+		s.add("POST "+spec.HookAskPath, "skein hook claude pretooluse", time.Duration(i+1)*time.Millisecond)
+	}
+	s.add("POST "+spec.HookAskPath, "skein hook claude stop", 2*time.Millisecond)
+	if got := read(); got == nil || *got != 99 {
+		t.Errorf("hook p99 = %v, want 99 ms from the /hook row alone", got)
+	}
+}
