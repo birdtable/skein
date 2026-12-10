@@ -241,6 +241,44 @@ func TestOkCallsAreCountedAndOnlyTheOddOnesAreEvents(t *testing.T) {
 	}
 }
 
+// A call that fails again and again is one event at its first failure and
+// one sum of the rest a flush, by reason; a new reason is its own event.
+//
+// What it costs when this fails: a worker whose read fails every second
+// writes a machine event for each, about 3,000 rows an hour a fleet, which
+// the machine's database keeps.
+func TestARepeatedFailureIsSummedAfterItsFirstEvent(t *testing.T) {
+	t.Parallel()
+	var got []event.Event
+	clock := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	r := &Recorder{Every: time.Hour, Now: func() time.Time { return clock },
+		Append: func(e event.Event) error { got = append(got, e); return nil }}
+	down := func() (Sent, error) { clock = clock.Add(time.Millisecond); return Sent{}, errors.New("down") }
+	for range 60 {
+		_ = r.Call("engineclient", "binding-read", "acme", down)
+	}
+	_ = r.Call("engineclient", "binding-read", "acme", func() (Sent, error) { return Sent{}, context.DeadlineExceeded })
+	if len(got) != 2 {
+		t.Fatalf("%d events before the flush, want the first failure's and the new reason's", len(got))
+	}
+	first, other := edgeOf(t, got[0]), edgeOf(t, got[1])
+	if first.Outcome != spec.OutcomeFailed || first.Reason == other.Reason {
+		t.Fatalf("the two events are %v/%s and %v/%s, want two failures of two reasons", first.Outcome, first.Reason, other.Outcome, other.Reason)
+	}
+	r.Flush()
+	if len(got) != 3 {
+		t.Fatalf("%d events after the flush, want one sum more", len(got))
+	}
+	sum := edgeOf(t, got[2])
+	if got[2].Data["count"] != int64(59) || sum.Outcome != spec.OutcomeFailed || sum.Reason != first.Reason {
+		t.Errorf("the sum is %v %s count %v, want the other 59 failures of %s", sum.Outcome, sum.Reason, got[2].Data["count"], first.Reason)
+	}
+	_ = r.Call("engineclient", "binding-read", "acme", down)
+	if len(got) != 4 {
+		t.Errorf("the first failure after a flush made %d events, want its own", len(got)-3)
+	}
+}
+
 // A process that counts calls and then makes none still sends its sums
 // within Every, not at a next call or its exit.
 //
