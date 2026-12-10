@@ -73,6 +73,41 @@ func (w *Writer) SweepEdges(ctx context.Context, okBefore, failedBefore time.Tim
 	return out, nil
 }
 
+var _ spec.EdgeTrimmer = (*Writer)(nil)
+
+// TrimEdges deletes the rows of skein's outside calls, ok and failed,
+// written before before, a chunk at a time, and checkpoints, so the blocks
+// they held are free: a size limit's step, which rolls up nothing of what it
+// deletes and leaves the days' rollups as they are.
+func (w *Writer) TrimEdges(ctx context.Context, before time.Time) (spec.Swept, error) {
+	s := spec.Swept{Table: "events (calls, past the size limit)", Cutoff: before.UTC()}
+	for {
+		var n int64
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
+			res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM events WHERE rowid IN (SELECT rowid FROM events
+				WHERE src = '%s' AND "at" < ? LIMIT %d)`, edgeSrc, sweepChunk), before.UTC())
+			if err != nil {
+				return err
+			}
+			n, err = res.RowsAffected()
+			return err
+		}); err != nil {
+			return s, fmt.Errorf("trim the calls' edge rows: %w", err)
+		}
+		s.Deleted += n
+		if n < sweepChunk {
+			break
+		}
+	}
+	if s.Deleted == 0 {
+		return s, nil
+	}
+	if _, err := w.s.db.ExecContext(ctx, `CHECKPOINT`); err != nil {
+		return s, fmt.Errorf("checkpoint after the calls' trim: %w", err)
+	}
+	return s, nil
+}
+
 // sweepCheckpoints drops the parser's checkpoint of each file gone, or not
 // read since cutoff: a checkpoint is worth its state (up to 256 KB) only to a
 // file that still grows, an agent's live transcript. A file whose checkpoint

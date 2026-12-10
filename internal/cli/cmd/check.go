@@ -12,7 +12,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/usage"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -56,9 +55,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 			ui.Warn("add_dirs %s of %s is not there: %s prints the line that makes it", d.path, strings.Join(d.agents, ", "), names.Expand(names.Tool+" {setup}"))
 		}
 	}
-	said, warn := jobs.Catching(ctx, GitRead, machineOf(t.Machine).Jobs, f.ClonesIn(d)) // what each [jobs] rule catches: said, never a refusal
-	printEach(con.Note, "jobs  ", said)
-	printEach(con.Attn, "warning: ", append(warn, jobs.CoreWarnings(machineOf(t.Machine))...))
+	checkMachine(ctx, t.Machine, f.ClonesIn(d))
 	return checkArmed(ctx, f.ClonesIn(d))
 }
 

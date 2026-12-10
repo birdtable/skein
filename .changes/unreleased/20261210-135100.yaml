@@ -1,4 +1,0 @@
-body: |-
-  - `skein proven --hosted owner/name <tree>` asks GitHub whether the repo's own test workflow, run on a drain's pull request or the merge queue, passed on a tree and kept its proof. It reads only, needs no roster, and a forge it cannot read is no proof.
-  - The pre-push hook asks it when a push carries a `v*` tag, after the run logs, and skips the full tier for a tree the hosted proof holds. A tree with no proof, or a forge that could not be read, runs the full tier as before. A push to main or a branch never asks.
-time: 2026-12-10T13:50:00.000000+01:00

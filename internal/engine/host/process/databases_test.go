@@ -224,10 +224,10 @@ func TestAnOwnedFleetsRowsAreItsOpenDatabase(t *testing.T) {
 	f := NewFleets(time.Now)
 	f.open = func(name string) (FleetDatabase, error) { return dbs.Fleet(t.Context(), name) }
 	file := roster(t, "skein.toml")
-	if _, err := f.Rows("../acme"); !errors.Is(err, door.ErrInvalid) {
+	if _, err := f.Rows(context.Background(), "../acme"); !errors.Is(err, door.ErrInvalid) {
 		t.Errorf("rows of a name skein.toml does not allow: %v", err)
 	}
-	if _, err := f.Rows("acme"); !errors.Is(err, door.ErrNotOwned) {
+	if _, err := f.Rows(context.Background(), "acme"); !errors.Is(err, door.ErrNotOwned) {
 		t.Errorf("rows of a fleet not owned: %v", err)
 	}
 	for _, name := range []string{"acme", "tidy"} {
@@ -235,20 +235,20 @@ func TestAnOwnedFleetsRowsAreItsOpenDatabase(t *testing.T) {
 			t.Fatalf("own %s: %v", name, err)
 		}
 	}
-	if rows, err := f.Rows("acme"); err != nil || rows.(fleetDB).name != "acme" {
+	if rows, err := f.Rows(context.Background(), "acme"); err != nil || rows.(fleetDB).name != "acme" {
 		t.Errorf("acme's rows: %+v, %v", rows, err)
 	}
 	if _, err := f.LetGo("acme"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Rows("acme"); !errors.Is(err, door.ErrNotOwned) {
+	if _, err := f.Rows(context.Background(), "acme"); !errors.Is(err, door.ErrNotOwned) {
 		t.Errorf("rows of a fleet let go: %v", err)
 	}
 	bare := NewFleets(time.Now)
 	if _, err := bare.Own(spec.Fleet{Name: "acme", File: file}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bare.Rows("acme"); err == nil || !strings.Contains(err.Error(), "no database open") {
+	if _, err := bare.Rows(context.Background(), "acme"); err == nil || !strings.Contains(err.Error(), "no database open") {
 		t.Errorf("rows of a fleet owned with no database: %v", err)
 	}
 }
@@ -268,21 +268,21 @@ func TestALedgerNeedsNoOwnedFleet(t *testing.T) {
 	f := NewFleets(time.Now)
 	f.open = func(name string) (FleetDatabase, error) { return dbs.Fleet(t.Context(), name) }
 	f.has = dbs.Has
-	if rows, err := f.Ledger("tidy", false); rows != nil || err != nil {
+	if rows, err := f.Ledger(context.Background(), "tidy", false); rows != nil || err != nil {
 		t.Errorf("a read of a fleet with no database: %+v, %v; want none and no error", rows, err)
 	}
-	if _, err := f.Ledger("../tidy", true); !errors.Is(err, door.ErrInvalid) {
+	if _, err := f.Ledger(context.Background(), "../tidy", true); !errors.Is(err, door.ErrInvalid) {
 		t.Errorf("a name skein.toml does not allow: %v", err)
 	}
 	for _, write := range []bool{true, false, true} {
-		if rows, err := f.Ledger("acme", write); err != nil || rows.(fleetDB).name != "acme" {
+		if rows, err := f.Ledger(context.Background(), "acme", write); err != nil || rows.(fleetDB).name != "acme" {
 			t.Fatalf("acme's ledger: %+v, %v", rows, err)
 		}
 	}
 	if workers, err := f.Workers(); err != nil || len(workers) != 0 || len(f.Owned()) != 0 {
 		t.Errorf("owned %+v, workers %+v, %v; want neither", f.Owned(), workers, err)
 	}
-	if _, err := f.Rows("acme"); !errors.Is(err, door.ErrNotOwned) {
+	if _, err := f.Rows(context.Background(), "acme"); !errors.Is(err, door.ErrNotOwned) {
 		t.Errorf("rows of a fleet only its ledger opened: %v", err)
 	}
 	if _, err := f.Own(spec.Fleet{Name: "acme", File: roster(t, "skein.toml")}); err != nil {

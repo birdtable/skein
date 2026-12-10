@@ -53,7 +53,12 @@ func TestAHeldJobReportsTheTreeItLeads(t *testing.T) { //nolint:paralleltest // 
 
 // A held job runs below the process that holds it, and what it starts
 // runs there too, so a build or a test run never takes the CPU the
-// Engine's answers and the agents' hooks need.
+// Engine's answers and the agents' hooks need. A holder below nice 10 has
+// the job strictly below it. A holder already at nice 10 or more (a
+// runner's test process) is in the low band: go-proc's low start is the
+// nice of the thread that starts the job plus 10, and that thread can be at
+// 0 where the process's own, which ps reads, is 10, so the job is held to
+// no higher than the holder's nice, the same band, which is right.
 //
 // What it costs when this fails: a heavy run at the caller's own priority
 // slows every hook while it runs.
@@ -82,8 +87,12 @@ func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // ser
 	if err != nil {
 		t.Fatalf("nice %q: %v", b, err)
 	}
-	if own := ni(strconv.Itoa(os.Getpid())); got <= own {
+	own := ni(strconv.Itoa(os.Getpid()))
+	if own < 10 && got <= own {
 		t.Errorf("a job's grandchild runs at nice %d, the caller's is %d: it is not below it", got, own)
+	}
+	if own >= 10 && got < own {
+		t.Errorf("a job's grandchild runs at nice %d, the caller's is %d, already in the low band: it is above it", got, own)
 	}
 }
 

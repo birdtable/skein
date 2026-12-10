@@ -2,6 +2,7 @@ exit 0
 --- stdout
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
+store  a fleet's database: detail 400 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
   jobs  heavy-test catches none of the scripts read
   warning: jobs: acme/hq's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
   warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs

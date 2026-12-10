@@ -30,14 +30,14 @@ const LedgerPath = spec.EngineLedgerPath
 // ledgerRoutes adds the ledger's write and read to mux, the fleets' ledgers
 // k's.
 func ledgerRoutes(mux *http.ServeMux, k Keeper) {
-	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
+	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	writeInto(mux, into, LedgerPath, maxBody, func(m *spec.EngineLedgerLine) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineLedgerLine) error {
 			return r.RecordLine(ctx, m.Project, m.Line)
 		})
 	mux.HandleFunc("GET "+LedgerPath, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		rows, err := k.Ledger(q.Get(spec.EngineFleetQuery), false)
+		rows, err := k.Ledger(r.Context(), q.Get(spec.EngineFleetQuery), false)
 		if err != nil {
 			refused(w, err)
 			return

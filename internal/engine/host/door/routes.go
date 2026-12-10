@@ -58,8 +58,8 @@ type Keeper interface {
 	OnCall(name, file string, env map[string]string) error
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
-	Rows(fleet string) (Rows, error)
-	Ledger(fleet string, write bool) (Rows, error)
+	Rows(ctx context.Context, fleet string) (Rows, error)
+	Ledger(ctx context.Context, fleet string, write bool) (Rows, error)
 	// TakeIn takes in what fleet's hooks kept unsent, its sessions' starts
 	// among them, so a call answered after it reads them; what can't be
 	// taken in is said by the take-in's own loop.

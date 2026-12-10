@@ -1,3 +1,0 @@
-body: |-
-  - `skein log now --apply` is no longer refused by the Engine with "the command reads its config from , and the worker from ...": the line it hands on now names the config folder and Claude home it read, as every other command does, so a seat's NOW line lands on the run log again.
-time: 2026-12-10T12:39:00.000000+01:00

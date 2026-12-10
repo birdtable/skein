@@ -1,3 +1,0 @@
-body: |-
-  - An agent can read the Engine's state: `skein engine` and `skein engine --json` answer the hub and every other agent, as they answer a person, so the fleet's lead sees how the Engine is doing at any point. They had been refused with "the engine commands are a person's". The commands that change the Engine, `start`, `stop` and `restart`, stay a person's, and an agent is still refused them.
-time: 2026-12-10T16:08:00.000000+01:00

@@ -1,1 +1,0 @@
-A launcher that makes its own folder is handed the folder and branch workspace.Resolve gives, and an answer naming another is refused. No launcher skein ships makes its own folder today, so a person running skein sees nothing change.

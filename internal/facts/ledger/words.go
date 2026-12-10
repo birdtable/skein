@@ -42,6 +42,10 @@ const (
 	// cut-off, the rows it deleted, those kept for a session with no total
 	// yet, and the config that set the rule (SweptLine).
 	Swept = "swept"
+	// Compacted is the Engine's line for a compaction of a database's file
+	// after a sweep: its bytes before and after, or why it did not run or
+	// failed, the file then as it was (CompactedLine).
+	Compacted = "compacted"
 )
 
 // KindOK is the check an action must pass before Append writes its line:
