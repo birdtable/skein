@@ -243,8 +243,8 @@ push only where `test.yml` runs on one (a pull request labelled `ci:full`); any 
 and its skipped run cancels nothing. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
 and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`, a draft or not; a push to any
 other, a drain's included, leaves a run that skips every job. A drain still a draft runs nothing, and marking it ready
-starts it. After a push to a ready drain without `ci:full`, set it back to draft and ready again, or give a label
-again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
+starts it. A push to a ready drain without `ci:full` proves nothing, so `test`, `static` and `proof` are red at its head
+(a skipped required check would count as passed): set it back to draft and ready again, or give a label again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
 run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels

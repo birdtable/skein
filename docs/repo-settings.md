@@ -82,7 +82,9 @@ Named `main`, on the default branch, active, with no one to bypass it.
   - `test` (it waits on `shard`, `race` and, where the change can move the hook binary, `hook-gate`)
   - `static`
   - `proof` (it runs on a drain's pull request; on a builder's, `test`, `static` and `proof` without
-    `ci:full` either wait, with no run at all, or are skipped by another label, which counts as passed)
+    `ci:full` either wait, with no run at all, or are skipped by another label or a push, which
+    counts as passed; a push to a ready drain without `ci:full` proves nothing, so there the three
+    run and are red until the drain is marked ready again or labelled)
   - `public-text / public-text`
 - **Not required:** the macOS job (`os`) and
   `race-all`, and the nightly. They find what the platform did not give us;

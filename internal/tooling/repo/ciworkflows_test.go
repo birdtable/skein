@@ -365,8 +365,16 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 		t.Errorf("test.yml's changes job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["changes"], "if"))
 	}
 	for job, lines := range jobs {
-		if cond := ciKey(lines, "if"); strings.Contains(cond, "'ci:full') || (startsWith(github.head_ref, 'drain-')") && !strings.Contains(cond, gate) {
+		// the gate without its last parenthesis: proof adds a way to run, unproved, inside it
+		if cond := ciKey(lines, "if"); strings.Contains(cond, "'ci:full') || (startsWith(github.head_ref, 'drain-')") && !strings.Contains(cond, strings.TrimSuffix(gate, ")")) {
 			t.Errorf("test.yml's job %s runs on a push to a drain without ci:full: %s", job, cond)
+		}
+	}
+	// A push to a ready drain without ci:full skips changes and proves nothing, and the ruleset
+	// takes a skipped required check as passed: each of the three runs there and is red.
+	for _, job := range []string{"test", "static", "proof"} {
+		if !strings.Contains(ciKey(jobs[job], "if"), "|| "+ciUnproved+")") || !strings.Contains(strings.Join(jobs[job], "\n"), ciUnprovedStep) {
+			t.Errorf("test.yml's required job %s is skipped, so passes, on a push to a ready drain without ci:full", job)
 		}
 	}
 	const group = "\n    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)\n"
@@ -393,8 +401,10 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 		case job != "changes" && waits(job, map[string]bool{}) && (strings.Contains(cond, "!cancelled()") || strings.Contains(cond, "always()")):
 			// a status function runs a job past a skipped changes, unless its if also asks, as one of
 			// its terms and not as one way among others, that changes ran
+			// or that runs past it only on a push to a ready drain, to fail in its first step
 			if !slices.ContainsFunc(ciTerms(cond), func(term string) bool {
-				return term == "needs.changes.result == 'success'" || term == "needs.changes.result != 'skipped'" || strings.HasPrefix(term, "needs.changes.outputs.")
+				return term == "needs.changes.result == 'success'" || term == "needs.changes.result != 'skipped'" || strings.HasPrefix(term, "needs.changes.outputs.") ||
+					strings.HasPrefix(term, "(needs.changes.result != 'skipped' && ") && strings.HasSuffix(term, " || "+ciUnproved+")") && strings.Contains(strings.Join(jobs[job], "\n"), ciUnprovedStep)
 			}) {
 				t.Errorf("test.yml's job %s runs when changes is skipped: %s", job, cond)
 			}
@@ -713,6 +723,12 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
 		t.Error("public-text.yml skips a draft, whose text is public once pushed")
 	}
+	// A skipped call of a reusable workflow reports a check named public-text, not the required
+	// public-text / public-text, so a push it skips leaves the required check missing and holds the
+	// merge. An inlined job would report the required name, skipped, which passes.
+	if !strings.HasPrefix(ciKey(ciJobs(text)["public-text"], "uses"), "birdtable/ci/.github/workflows/public-text.yml@") {
+		t.Error("public-text.yml's job is not a call of birdtable/ci's workflow, so a push it skips passes the required check")
+	}
 	for file, wants := range map[string][]string{
 		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}\n"},
 		"public-text.yml": {
@@ -740,6 +756,13 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		t.Error("test.yml's concurrency queues a run, which GitHub refuses beside cancel-in-progress")
 	}
 }
+
+// ciUnproved is test.yml's push to a ready drain without ci:full: changes is skipped, as ci:full
+// would have run it. ciUnprovedStep is the first step a required job runs there, which is red.
+const (
+	ciUnproved     = "github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped'"
+	ciUnprovedStep = "      - name: a push to a ready drain without ci:full proves nothing\n        if: ${{ needs.changes.result == 'skipped' }}\n        run: |\n          echo \"a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label\" >&2\n          exit 1\n"
+)
 
 // ciTerms is an if's terms joined by && outside any parentheses, each trimmed: every one must
 // hold for the job to run.

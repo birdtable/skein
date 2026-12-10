@@ -384,13 +384,19 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=hook-gate
 
   # It runs, and is red, when changes failed or the run was cancelled: a skipped required check
-  # counts as passed.
+  # counts as passed. So too on a push to a ready drain without ci:full, where changes is skipped:
+  # that push proves nothing, and a skipped test there would pass a head no test ran on.
   test:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') }}
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, go-test, race, hook-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: a push to a ready drain without ci:full proves nothing
+        if: ${{ needs.changes.result == 'skipped' }}
+        run: |
+          echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
+          exit 1
       # A job may be skipped only where the change gave it nothing to run: never go test, never
       # race or the hook gate on a whole tree.
       - name: every domain, the race jobs and the hook gate
@@ -597,13 +603,19 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=licences
 
   # The one check that stands for the static checks: proved and the branch rules name it. It runs,
-  # and is red, when changes failed or the run was cancelled.
+  # and is red, when changes failed or the run was cancelled, and on a push to a ready drain without
+  # ci:full, as test is.
   static:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') }}
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, static-domain, static-modules]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: a push to a ready drain without ci:full proves nothing
+        if: ${{ needs.changes.result == 'skipped' }}
+        run: |
+          echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
+          exit 1
       - name: every domain, the modules and the workflows
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -701,13 +713,19 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all
 
   # The one check that stands for the proof: red when changes was not read, when a part that was to
-  # run did not succeed, and when any part failed or was cancelled.
+  # run did not succeed, when any part failed or was cancelled, and on a push to a ready drain
+  # without ci:full, as test is.
   proof:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))) || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, proof-build, proof-page, proof-linked]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: a push to a ready drain without ci:full proves nothing
+        if: ${{ needs.changes.result == 'skipped' }}
+        run: |
+          echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
+          exit 1
       - name: every part of the proof
         env:
           CHANGES: ${{ needs.changes.result }}
