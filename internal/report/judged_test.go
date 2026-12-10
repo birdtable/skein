@@ -48,3 +48,22 @@ func TestTheNightsVerdictCodes(t *testing.T) {
 		})
 	}
 }
+
+// A night left open by stuck agents names them: "9 agents still stuck" sent a
+// person to read the whole report to find out which nine.
+func TestTheStuckReasonNamesEachStuckAgent(t *testing.T) {
+	t.Parallel()
+	zero := 0
+	r := Report{Since: since, Until: now, PastLimitStarts: &zero, Dialogs: Dialogs{Agents: []DialogCount{}}}
+	r.Numbers.Fleet.LimitsHit = &zero
+	r.Stalls = []Item{
+		{Agent: "hub", What: "still silent for 30m"},
+		{Agent: "builder-2", What: "still waiting on permission for 40m"},
+		{Agent: "builder-3", What: "waiting on permission for 5m"},
+		{Agent: "hub", What: "still silent for 31m"},
+	}
+	want := "2 agents still stuck: builder-2, hub"
+	if v := r.Check(0); !slices.Contains(v.Reasons, want) {
+		t.Errorf("reasons lack %q: %v", want, v.Reasons)
+	}
+}
