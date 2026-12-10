@@ -21,7 +21,7 @@ import (
 // unread and never gone (R5), and a start there is refused (R4).
 //
 // The remote tmux is not probed for how it reports a dead pane, as the tmux
-// launcher's is (#3462): that probe is for psmux on a Windows PC, and a
+// launcher's is: that probe is for psmux on a Windows PC, and a
 // machine reached by ssh runs a Unix tmux and a POSIX login shell.
 type Launcher struct {
 	// Host is the machine new sessions start on, as ssh names it: a name

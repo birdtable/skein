@@ -150,8 +150,10 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 			lead[k] = v
 		}
 	}
-	r := clitest.RunStdin(t, dir, lead, `{"hook_event_name":"PreToolUse","tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"builder","message":"ticket 41 is yours"}}`,
-		"hook", "claude", "PreToolUse")
+	r, _ := untilDenied(hookAttempts, func() clitest.Result {
+		return clitest.RunStdin(t, dir, lead, `{"hook_event_name":"PreToolUse","tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"builder","message":"ticket 41 is yours"}}`,
+			"hook", "claude", "PreToolUse")
+	})
 	if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "held for builder; skein wakes it") {
 		t.Fatalf("the lead's SendMessage: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -164,6 +166,47 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 || !strings.Contains(c, "ticket 41 is yours") {
 		t.Errorf("the start does not carry the held message:\n%s", c)
+	}
+}
+
+// hookAttempts bounds the lead's hook call in the test above.
+const hookAttempts = 4
+
+// untilDenied makes call, which runs the PreToolUse hook, until it answers a
+// deny or attempts calls were made, and gives the last result and how many
+// calls it made. The hook fails open on an engine answer that comes too near
+// its limit (R9) and nothing is held then, so a loaded runner's late answer is
+// asked again; a hook that never denies is still failed, after attempts.
+func untilDenied(attempts int, call func() clitest.Result) (clitest.Result, int) {
+	var r clitest.Result
+	for n := 1; ; n++ {
+		if r = call(); strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || n >= attempts {
+			return r, n
+		}
+	}
+}
+
+// A hook that never denies is asked attempts times and then given up on, so
+// the retry above can not hide a hook that is broken.
+//
+// What it costs when this fails: the test above waits for ever on a hook that
+// answers nothing, or hides it.
+func TestAHookThatNeverDeniesIsAskedOnlyTheAttemptsAndGivenUpOn(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	r, n := untilDenied(hookAttempts, func() clitest.Result { calls++; return clitest.Result{} })
+	if n != hookAttempts || calls != hookAttempts || strings.Contains(r.Stdout, "deny") {
+		t.Errorf("a hook that never denies: %d calls reported, %d made, want %d", n, calls, hookAttempts)
+	}
+	calls = 0
+	if _, n := untilDenied(hookAttempts, func() clitest.Result {
+		calls++
+		if calls < 3 {
+			return clitest.Result{}
+		}
+		return clitest.Result{Stdout: `{"permissionDecision":"deny"}`}
+	}); n != 3 || calls != 3 {
+		t.Errorf("a hook that answers late: %d calls reported, %d made, want 3", n, calls)
 	}
 }
 
