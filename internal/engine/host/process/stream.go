@@ -198,6 +198,12 @@ type slowTeller interface {
 	TellSlow(tell func(what string, took time.Duration))
 }
 
+// slowStatementTeller is a fleet's database that says the statements that
+// ran long, reads too (store.Writer.TellSlowStatements).
+type slowStatementTeller interface {
+	TellSlowStatements(tell func(stmt string, took time.Duration))
+}
+
 var _ spec.EngineStream = (*Fleets)(nil)
 
 // Follow is spec.EngineStream's, over the owned fleets' commits.
