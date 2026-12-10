@@ -18,6 +18,17 @@ type SweepRule struct {
 	Config       string
 	Every        time.Duration
 	NoteKeepDays int
+	// EdgeOKDays and EdgeFailedDays are how many days the rows of skein's
+	// successful and failed outside calls are kept before a day of them is
+	// rolled up and deleted; 0 sweeps none.
+	EdgeOKDays, EdgeFailedDays int
+}
+
+// An EdgeSweeper is a database that rolls up and deletes the rows of
+// skein's outside calls of the days before okBefore, successful ones, and
+// before failedBefore, failed ones.
+type EdgeSweeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+	SweepEdges(ctx context.Context, okBefore, failedBefore time.Time) ([]Swept, error)
 }
 
 // A Swept is what one sweep did to one detail table: the rows written
