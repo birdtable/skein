@@ -19,8 +19,8 @@
 // the new one, whose workers run the new skein. Its databases are DuckDB's,
 // so a build without cgo refuses to start. A release carries it beside skein,
 // built with cgo on each system's
-// own runner (task release-engine); nothing stamps it with the release's
-// version.
+// own runner (task release-engine), which stamps it with the release's
+// version, so the door can name it where two releases disagree.
 package main
 
 import (
@@ -67,6 +67,10 @@ const busy = 3
 // skein its workers run, was replaced: not 0, since its login unit starts
 // it again only after a failure, and not 1, since nothing failed.
 func replaced() int { return ending.Code(ending.NotReady) }
+
+// version is stamped at build time (task release-engine); empty in a plain
+// go build.
+var version = ""
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
@@ -167,6 +171,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			return ok, err
 		},
 		Machine: machine,
+		Release: version,
 		State:   d.State,
 		Inbox:   hostInbox(machine),
 		TakeIn:  func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },

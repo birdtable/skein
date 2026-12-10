@@ -350,7 +350,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": "`+req+`"}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
-	if code := Hook("claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
+	if code := Hook("", "claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
 		t.Fatalf("wake: %d %q", code, errb.String())
 	}
 	t.Setenv("SKEIN_AGENT", "")
@@ -816,7 +816,7 @@ func TestTheStopHookBlocksOnce(t *testing.T) {
 	swap[io.Writer](t, &briefOut, &b)
 	for _, in := range []string{`{"session_id": "s-1", "stop_hook_active": true}`, `{"session_id": "s-1"}`, `{"session_id": "s-1"}`} {
 		swap[io.Reader](t, &hookIn, strings.NewReader(in))
-		if code := Hook("claude", "Stop", ""); code != 0 {
+		if code := Hook("", "claude", "Stop", ""); code != 0 {
 			t.Errorf("exit %d", code)
 		}
 	}

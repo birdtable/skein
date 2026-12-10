@@ -243,7 +243,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 //
 // What it costs when this fails: a hook with nothing to read prints or exits non-zero, and a session stops on it (R9).
 func TestTheHookNeverStopsASession(t *testing.T) {
-	out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") })
+	out, code := capture(t, func() int { return Hook("", "claude", "SessionStart", "") })
 	if code != 0 || out != "" {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
@@ -287,7 +287,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "")
 	swap[io.Reader](t, &hookIn, strings.NewReader(payload))
-	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
+	if out, code := capture(t, func() int { return Hook("", "claude", "SessionStart", "") }); code != 0 || out != "" {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	takeIn(t)
@@ -299,7 +299,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "hub")
 	t.Setenv("CLAUDE_PID", strconv.Itoa(os.Getpid()))
 	hookIn = strings.NewReader(payload)
-	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || !strings.Contains(out, "SKEIN_ROSTER") { // no roster was handed to it, which it says
+	if out, code := capture(t, func() int { return Hook("", "claude", "SessionStart", "") }); code != 0 || !strings.Contains(out, "SKEIN_ROSTER") { // no roster was handed to it, which it says
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	takeIn(t)
@@ -311,7 +311,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 
 	t.Setenv("CLAUDE_PID", "")
 	hookIn = strings.NewReader("{not json")
-	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
+	if out, code := capture(t, func() int { return Hook("", "claude", "SessionStart", "") }); code != 0 || out != "" {
 		t.Errorf("a broken payload: exit %d:\n%s", code, out)
 	}
 	takeIn(t)
@@ -348,17 +348,17 @@ func TestTheHookUnderRoot(t *testing.T) {
 	swap(t, &Root, func() bool { return true })
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
-	out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") })
+	out, code := capture(t, func() int { return Hook("", "claude", "PreToolUse", "gate") })
 	if code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) || !strings.Contains(out, "never runs as root (R6)") {
 		t.Errorf("the gate as root: %d %s", code, out)
 	}
 	for _, guard := range []string{""} {
-		if out, code := capture(t, func() int { return Hook("claude", "SessionStart", guard) }); code != 0 || out != "" {
+		if out, code := capture(t, func() int { return Hook("", "claude", "SessionStart", guard) }); code != 0 || out != "" {
 			t.Errorf("the recording hook as root: %d %q", code, out)
 		}
 	}
 	t.Setenv("SKEIN_AGENT", "")
-	if out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") }); code != 0 || out != "" {
+	if out, code := capture(t, func() int { return Hook("", "claude", "PreToolUse", "gate") }); code != 0 || out != "" {
 		t.Errorf("the gate as root, outside a skein session: %d %q", code, out)
 	}
 	swap(t, &Root, func() bool { return false })

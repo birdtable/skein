@@ -107,6 +107,21 @@ var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 // engine has recorded a socket: nothing was ever written to its databases.
 var ErrEngineNeverRan = fmt.Errorf("%w: no engine has run here", ErrEngineDown)
 
+// EngineReleaseHeader is the header every answer of the Engine carries, its
+// release version, where it was built with one: a refusal for another door
+// can then name both releases.
+const EngineReleaseHeader = "Skein-Engine-Release"
+
+// EngineReleaseOf is the Engine's release version an error from the door
+// carries, "" where it carries none.
+func EngineReleaseOf(err error) string {
+	var r interface{ EngineRelease() string }
+	if errors.As(err, &r) {
+		return r.EngineRelease()
+	}
+	return ""
+}
+
 // ErrDoorMismatch is a message across the Engine's door that one side
 // refused for another door number than its own. Its error's text is
 // reasons.DoorMismatch, which a refused tool call says as it is.

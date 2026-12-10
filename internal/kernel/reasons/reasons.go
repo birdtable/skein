@@ -128,6 +128,13 @@ func DoorMismatch(engine, skein string) string {
 	return fmt.Sprintf("door mismatch: skein-engine speaks door %s and this skein door %s; restart the Engine so both are one release: %s", engine, skein, RestartEngine())
 }
 
+// AnotherVersion is what a tool call says when the Engine and the hook are
+// of two releases: both are named, the call is refused and nothing ran, and
+// the line to type restarts the Engine as the installed release.
+func AnotherVersion(engine, hook string) string {
+	return fmt.Sprintf("skein's Engine is %s and this hook is %s, so this tool call is refused and nothing ran. A person restarts it with: %s --apply", engine, hook, RestartEngine())
+}
+
 // StartEngine is the command a person types to start a stopped Engine. A
 // command an agent types never starts it.
 func StartEngine() string {

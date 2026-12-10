@@ -116,6 +116,9 @@ func askEngine(runtime, event, guard string, d Deps) int {
 		}
 		return unanswered(event, slowLine(err, budgetOf(event, guard)), d)
 	case errors.Is(err, spec.ErrDoorMismatch):
+		if engine := spec.EngineReleaseOf(err); engine != "" && d.Release != "" {
+			return unanswered(event, reasons.AnotherVersion(engine, d.Release), d)
+		}
 		return unanswered(event, err.Error()+", so this tool call is refused", d)
 	case err != nil:
 		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), d)

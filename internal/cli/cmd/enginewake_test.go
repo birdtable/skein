@@ -129,7 +129,7 @@ func TestTheHookNeverStartsTheEngine(t *testing.T) {
 		t.Setenv("SKEIN_AGENT", agent)
 		for _, event := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "FileChanged", "SessionEnd"} {
 			swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","cwd":"/w/acme/hub"}`))
-			capture(t, func() int { return Hook("claude", event, "") })
+			capture(t, func() int { return Hook("", "claude", event, "") })
 		}
 	}
 	if unit.starts != 0 {

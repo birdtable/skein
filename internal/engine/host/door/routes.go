@@ -140,7 +140,21 @@ func handler(k Keeper, stop func()) http.Handler {
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
 	hostQueueRoutes(mux, k)
-	return mux
+	return withRelease(mux, k)
+}
+
+// withRelease has each answer of h carry the Engine's release version, where
+// k says it: a Keeper with no Release method says none.
+func withRelease(h http.Handler, k Keeper) http.Handler {
+	r, ok := k.(interface{ Release() string })
+	if !ok || r.Release() == "" {
+		return h
+	}
+	release := r.Release()
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set(spec.EngineReleaseHeader, release)
+		h.ServeHTTP(w, req)
+	})
 }
 
 // read decodes r's body, one JSON object of no field but m's, into m, and

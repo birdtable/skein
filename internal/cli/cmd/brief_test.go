@@ -74,7 +74,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id":"s","source":"compact"}`))
 	var b strings.Builder
 	swap[io.Writer](t, &briefOut, &b)
-	if code := Hook("claude", "SessionStart", ""); code != 0 {
+	if code := Hook("", "claude", "SessionStart", ""); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
 	says(t, "the hook's stdout", b.String(), "responsible for  The shop's tickets")
@@ -82,7 +82,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("SKEIN_ROSTER", "") // a session that was not handed its roster
 	hookIn = strings.NewReader(`{}`)
-	if code := Hook("claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), "builder-2/wake") {
+	if code := Hook("", "claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), "builder-2/wake") {
 		t.Errorf("no roster: exit %d:\n%s", code, b.String())
 	}
 }

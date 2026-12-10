@@ -51,7 +51,10 @@ func EnvFrom(get func(string) string) Env { return hooks.EnvFrom(get) }
 // Out and Err, and the runtime's reader of the payload on In.
 type Deps struct {
 	hooks.Deps
-	In io.Reader
+	// Release is the release version of this skein, "" where it was built
+	// with none: a refusal for another Engine's release names it.
+	Release string
+	In      io.Reader
 	// Read turns the runtime's payload on In into skein's Event: the
 	// runtime's own ParseEvent, bounded, which the binary hands in so that
 	// nothing here names a runtime's JSON. nil reads nothing.

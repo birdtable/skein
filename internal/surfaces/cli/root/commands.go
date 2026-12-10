@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(version), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -1389,7 +1389,7 @@ func versionCmd(version, commit string) *cobra.Command {
 // hookCmd is the entrypoint a runtime runs for each event:
 // skein hook <runtime> <event>, always exit 0 where it only records.
 // hook list is what a person reads.
-func hookCmd() *cobra.Command {
+func hookCmd(version string) *cobra.Command {
 	c := &cobra.Command{
 		Use:        names.Hook + " <runtime> <event> [guard]",
 		SuggestFor: []string{"brief"}, // the scaffold's name for it
@@ -1406,7 +1406,7 @@ wrong (R9). To see what is passed where:
 			if len(a) == 3 {
 				guard = a[2]
 			}
-			return exitErr(cmd.Hook(a[0], a[1], guard))
+			return exitErr(cmd.Hook(version, a[0], a[1], guard))
 		},
 	}
 	c.AddCommand(&cobra.Command{
@@ -1426,7 +1426,7 @@ JSON line on stdout.
 			if len(a) == 2 {
 				guard = a[1]
 			}
-			return exitErr(cmd.Hook(hook.Runtime, a[0], guard))
+			return exitErr(cmd.Hook(version, hook.Runtime, a[0], guard))
 		},
 	})
 	c.AddCommand(hookFloorCmd())
