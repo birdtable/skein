@@ -140,6 +140,14 @@ func TestAStartIsBoundAsItIsTakenIn(t *testing.T) {
 	if run, step, config, _ := row("e-wake"); run != "run-of-s-b" || step != "s-b:5" || config != "c0ffee" {
 		t.Errorf("the hook's own event is stamped run %q step %q config %q, want its binding's", run, step, config)
 	}
+	turned.Step = 9
+	if err := w.PutBinding(ctx, turned); err != nil {
+		t.Fatal(err)
+	}
+	put(ev("e-wake", "s-b", spec.SpoolNative, at.Add(time.Minute)))
+	if _, step, _, _ := row("e-wake"); step != "s-b:5" {
+		t.Errorf("the hook's event taken in again is of step %q, want its first row's s-b:5 kept", step)
+	}
 	put(ev("e-other", "s-x", spec.SpoolNative, at.Add(time.Minute)))
 	if run, step, config, _ := row("e-other"); run != "" || step != "" || config != "" {
 		t.Errorf("another session's event is stamped run %q step %q config %q, want none", run, step, config)

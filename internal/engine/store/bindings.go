@@ -68,8 +68,9 @@ func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
 // kept; and an event its hook stamped with no run, config or step, as the
 // hook's own process sends them, is stamped from the agent's binding where
 // that is e's session, in the same transaction, so the hook made no second
-// call to read it. An event already kept is taken in again unchanged, and so
-// is one that is no agent's.
+// call to read it. A start already kept is taken in again unchanged, and so
+// is an event that is no agent's; another event kept is stamped again and
+// the insert keeps its first row.
 func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) (spec.SpoolEvent, sql.NullString, error) {
 	starts := w.starts.Load()
 	start := e.Kind == spec.SpoolSessionStart && starts != nil
@@ -77,9 +78,14 @@ func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fiel
 	if e.Src != "hook" || e.Agent == "" || e.Session == "" || e.InstanceOf != "" || (!start && !unstamped) {
 		return e, fields, nil
 	}
-	var kept int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, e.ID).Scan(&kept); err != nil || kept > 0 {
-		return e, fields, err
+	if start {
+		// Only a start writes the binding, which a start already kept must
+		// not write again; a stamp is not written where its row is kept, as
+		// the insert keeps the first row of an id.
+		var kept int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, e.ID).Scan(&kept); err != nil || kept > 0 {
+			return e, fields, err
+		}
 	}
 	old, err := bindingOf(ctx, tx, e.Project, e.Agent)
 	if !start {
