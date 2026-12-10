@@ -1,0 +1,2 @@
+body: '- In an unattended phase, a permission prompt is no longer left waiting for a person who isn''t there. skein refuses it before it shows, telling the agent which call nobody can approve and to take another route or ask its lead, and records the refusal with the call. A phase that can''t be read refuses it too. In an attended phase the prompt shows as before.'
+time: 2026-12-11T00:15:00.000000+01:00
