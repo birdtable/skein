@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's worker no longer reads a fleet's last 24 hours of events again on every round. It keeps the rows it read and asks only for newer ones, together with the Engine's count of the rows it already holds. When a row landed late or was deleted, the count differs and the worker reads the whole window again, so the round still sees what a full read would.
+time: 2026-12-10T20:10:00.000000+00:00

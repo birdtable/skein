@@ -301,6 +301,44 @@ func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to
 	}
 }
 
+// EventsAfter are the fleet project's event rows of kind from from to to
+// after after, every page of them, and how many rows from from to after the
+// fleet holds; counted is false where the Engine answered no count.
+func (c Client) EventsAfter(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (rows []spec.SpoolEvent, held int, counted bool, err error) {
+	ask := spec.EngineEventsAsk{Contract: spec.DoorVersion, Project: project, Kind: kind, From: from, To: to, After: &after, Held: true}
+	for {
+		body, err := json.Marshal(ask)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		var got spec.EngineEventRows
+		if err := c.call(ctx, http.MethodPost, spec.EngineEventsOfKindPath, body, &got); err != nil {
+			return nil, 0, false, err
+		}
+		if err := contract(got.Contract); err != nil {
+			return nil, 0, false, err
+		}
+		if ask.Held {
+			held, counted = 0, got.Held != nil
+			if counted {
+				held = *got.Held
+			}
+			ask.Held = false
+		}
+		rows = append(rows, got.Events...)
+		if !got.More {
+			return rows, held, counted, nil
+		}
+		if len(got.Events) == 0 {
+			return nil, 0, false, fmt.Errorf("skein-engine says more of %s's events follow an empty page", project)
+		}
+		last := got.Events[len(got.Events)-1]
+		ask.After = &spec.EventCursor{At: last.TS, ID: last.ID}
+	}
+}
+
+var _ spec.EngineEventIncrements = Client{}
+
 // MachineEventSums are the sums of the machine's events, those no fleet
 // holds, of kind as spec.KindAsked reads it, from from to to, latest first.
 func (c Client) MachineEventSums(ctx context.Context, kind string, from, to time.Time) ([]spec.EventSum, error) {

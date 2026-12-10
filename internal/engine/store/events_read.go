@@ -36,6 +36,20 @@ func (w *Writer) EventsOfKind(ctx context.Context, project, kind string, from, t
 	}
 }
 
+// EventsHeld is how many of project's event rows of kind, of every kind
+// when "", are from from to after, after's own row among them, and at or
+// before to: the rows a reader that read up to after holds.
+func (w *Writer) EventsHeld(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (n int, err error) {
+	err = w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM events
+		WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
+			AND ("at" < ? OR ("at" = ? AND id <= ?))`,
+		project, kind, kind, from.UTC(), to.UTC(), after.At.UTC(), after.At.UTC(), after.ID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count %s's %s events: %w", project, kind, err)
+	}
+	return n, nil
+}
+
 // EventPage is one page of EventsOfKind: the rows after after, from the
 // start when nil, up to spec.EventPageBytes, and whether more follow.
 func (w *Writer) EventPage(ctx context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) (out []spec.SpoolEvent, more bool, err error) {

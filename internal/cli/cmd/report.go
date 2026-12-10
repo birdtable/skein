@@ -107,7 +107,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, err := statusread.Wired(st.dirs, f.Project, since, now)
+	ev, err := statusread.WiredKept(st.dirs, f.Project, since, now) // a round reads only the rows past the last it read
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
