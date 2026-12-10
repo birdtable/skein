@@ -84,8 +84,10 @@ type Feeder struct {
 	sweeps []spec.FactSweep
 	timer  *time.Timer
 	closed bool
-	// queued is how many facts the notes hold, and now that the timer was
-	// set to flush at once
+	// queued is how many facts were noted since the last take, and now that
+	// the timer was set to flush at once. A note a flush sent back (held, or
+	// its put failed) is not counted: it waits for the timer, or a take spins
+	// on it
 	queued int
 	now    bool
 	// fleet is the fleet each file is stored in, once its session is known
@@ -472,7 +474,6 @@ func (f *Feeder) requeue(notes []*note, sweeps []spec.FactSweep) {
 	defer f.mu.Unlock()
 	for _, n := range notes {
 		k := keyOf(n.id)
-		f.queued += n.facts.Len()
 		if later, ok := f.notes[k]; ok {
 			n.to, n.state, n.facts = later.to, later.state, n.facts.And(later.facts)
 		}

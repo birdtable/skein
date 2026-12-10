@@ -2,6 +2,8 @@ package factfeed
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -76,5 +78,61 @@ func TestAReadFasterThanItsPutsHoldsABoundedNumberOfFacts(t *testing.T) {
 	}
 	if want := transcriptfact.Fold(all, read().Steps, read().Messages); !reflect.DeepEqual(held.Past, want) {
 		t.Errorf("the record's past is not every fact read, once:\n got %+v\nwant %+v", held.Past, want)
+	}
+}
+
+// refusing is a fact store that fails every put with err, and says on put
+// that one came.
+type refusing struct {
+	*factfake.FactRows
+	err  error
+	puts chan struct{}
+}
+
+func (r *refusing) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
+	r.puts <- struct{}{}
+	return spec.FactRound{}, r.err
+}
+
+// A note a flush sent back, held after a put with no answer or kept after
+// one that failed, waits for the timer: it is not what starts a flush at
+// once, so the flush that sent it back arms the timer for FlushAfter.
+//
+// What it costs when this fails: a worker spins take and requeue for the
+// whole of PutHold, or puts again at once into a failing record, at a core
+// and gigabytes allocated a second (on the A/B run, 41 s of CPU and 19 GB in
+// 40 s).
+func TestANoteAFlushSentBackWaitsForTheTimer(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		err  error
+		puts int
+	}{
+		{"no answer", fmt.Errorf("the record gave no answer: %w", context.DeadlineExceeded), 1},
+		{"refused", errors.New("the record is busy"), 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			rows := &refusing{FactRows: &factfake.FactRows{}, err: c.err, puts: make(chan struct{}, 1024)}
+			now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+			who := sessions()
+			f := New(t.Context(), Options{Rows: rows, Fleets: func() []string { return []string{"acme"} }, Read: read(), Machine: "box",
+				After: time.Hour, FlushAt: 2, Now: func() time.Time { return now }, Resolve: func(s string) (string, string, bool) {
+					w, ok := who[s]
+					return w[0], w[1], ok
+				}})
+			path := "/h/.claude/projects/a/s1.jsonl"
+			f.Note(file(path), path, 0, 50, []byte("at"), said("s1", 0)) // past FlushAt: flushed at once
+			<-rows.puts
+			_ = f.Flush(t.Context()) // after the timer's flush, which holds f.flush until it has armed again
+			f.mu.Lock()
+			atOnce, armed := f.now, f.timer != nil
+			f.mu.Unlock()
+			if atOnce || !armed || len(rows.puts)+1 != c.puts {
+				t.Errorf("after a flush sent its note back: timer at once %v, armed %v, %d puts; want it armed for After and %d puts",
+					atOnce, armed, len(rows.puts)+1, c.puts)
+			}
+		})
 	}
 }
