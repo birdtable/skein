@@ -94,7 +94,8 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 	for _, p := range projects {
 		f := tui.Fleet{Name: p.Name, Here: s.here(p.File)}
 		if p.Formation != nil {
-			f.Agents = len(p.Formation.AgentNames())
+			f.Names = p.Formation.AgentNames()
+			f.Agents = len(f.Names)
 		}
 		if p.Err != nil {
 			f.Why = p.Err.Error()

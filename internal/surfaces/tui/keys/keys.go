@@ -19,6 +19,8 @@ const (
 	Help   Scope = "help"
 	Move   Scope = "move"
 	Agents Scope = "agents"
+	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
+	Typing Scope = "typing" // the filter while it is open: text goes to the query
 )
 
 // An Action is what a key does.
@@ -36,6 +38,10 @@ const (
 	Right
 	Park
 	Job
+	Find
+	CloseFind
+	Open
+	Backspace
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -46,6 +52,7 @@ type Binding struct {
 	Action Action
 	Help   string
 	Foot   bool
+	Cap    string // the keycap the footer draws where it is not the first key
 }
 
 // Table is every key of every screen, in the order the help overlay lists them.
@@ -58,6 +65,12 @@ func Table() []Binding {
 		{Keys: []string{"j", "down"}, Scope: Move, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Move, Action: Up, Help: "move up"},
 		{Keys: []string{"l", "right"}, Scope: Move, Action: Right, Help: "move right"},
+		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find", Foot: true},
+		{Keys: []string{"enter"}, Scope: Typing, Action: Open, Help: "open", Foot: true, Cap: "↵"},
+		{Keys: []string{"esc"}, Scope: Typing, Action: CloseFind, Help: "back", Foot: true},
+		{Keys: []string{"down", "ctrl+n"}, Scope: Typing, Action: Down, Help: "next agent"},
+		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
+		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 	}
@@ -118,7 +131,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Find, CloseFind, Open, Backspace:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

@@ -38,6 +38,10 @@ type Model struct {
 	sel           int  // the selected row of the screen's rows that act
 	placed        bool // the selection was put on this folder's fleet
 	seen          bool // a world was read: until then the Engine is not named
+	finding       bool // the filter over every fleet's agents is open
+	query         string
+	hit           int  // the selected hit of the filter
+	opened        *Hit // the agent the person opened from the filter
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -87,8 +91,11 @@ func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
+	if m.finding {
+		return []keys.Scope{keys.Typing}
+	}
 	if len(m.world.Fleets) > 0 {
-		return []keys.Scope{keys.Move, keys.All}
+		return []keys.Scope{keys.Move, keys.Finds, keys.All}
 	}
 	return []keys.Scope{keys.All}
 }

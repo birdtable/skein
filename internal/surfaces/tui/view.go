@@ -34,6 +34,9 @@ func (m *Model) View() string {
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
 	title, rows := fleetsTab, m.fleetRows()
+	if m.finding {
+		title, rows = findTitle, m.findRows()
+	}
 	if m.help {
 		title, rows = "Keys", helpRows(m.scopes())
 	}
@@ -53,7 +56,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case m.world.Unread != "":
 		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		return append(rows, widgets.PanelRow{Text: "reading…", Dim: true})
+		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
 	case len(m.world.Fleets) == 0:
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}
@@ -86,6 +89,9 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 // typed is the command a person types for what the selection is on: the
 // fleet's status, or the fleets skein knows.
 func (m *Model) typed() string {
+	if m.finding && !m.help {
+		return m.findTyped()
+	}
 	if f, ok := m.selected(); ok && !m.help {
 		return "skein status --project " + f.Name
 	}
@@ -104,7 +110,11 @@ func barKeys(scopes []keys.Scope) []widgets.Key {
 	}
 	for _, b := range keys.For(scopes...) {
 		if b.Foot {
-			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help})
+			keycap := b.Keys[0]
+			if b.Cap != "" {
+				keycap = b.Cap
+			}
+			out = append(out, widgets.Key{Cap: keycap, Words: b.Help})
 		}
 	}
 	return out
