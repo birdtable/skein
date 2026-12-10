@@ -659,7 +659,7 @@ tasks:
           ID: page-unit
           CMD: >-
             node site/scripts/goldens.mjs --check && npm --prefix site test --silent &&
-            node --test e2e/lib/free-port.test.mjs e2e/lib/workers.test.mjs e2e/lib/edit.test.mjs e2e/lib/bound.test.mjs e2e/lib/state-dir.test.mjs
+            node --test e2e/lib/free-port.test.mjs e2e/lib/workers.test.mjs e2e/lib/edit.test.mjs e2e/lib/bound.test.mjs e2e/lib/state-dir.test.mjs e2e/lib/clean-env.test.mjs
   site:
     desc: The page type-checked (astro check, strictest)
     deps: [web-install]
