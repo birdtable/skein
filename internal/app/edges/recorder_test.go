@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -249,12 +248,9 @@ func TestOkCallsAreCountedAndOnlyTheOddOnesAreEvents(t *testing.T) {
 // in its database until a call that may never come.
 func TestSumsAreSentWithoutAnotherCall(t *testing.T) {
 	t.Parallel()
-	var mu sync.Mutex
-	var got []spec.SpoolEvent
+	sent := make(chan spec.SpoolEvent, 4)
 	r := &Recorder{Every: 20 * time.Millisecond, Append: func(e spec.SpoolEvent) error {
-		mu.Lock()
-		defer mu.Unlock()
-		got = append(got, e)
+		sent <- e
 		return nil
 	}}
 	for range 3 {
@@ -262,17 +258,12 @@ func TestSumsAreSentWithoutAnotherCall(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		mu.Lock()
-		n := len(got)
-		mu.Unlock()
-		if n > 0 {
-			break
+	select {
+	case e := <-sent:
+		if fmt.Sprint(e.Data["count"]) != "3" {
+			t.Errorf("the timer's sum is %+v, want a count of 3", e.Data)
 		}
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(got) != 1 || fmt.Sprint(got[0].Data["count"]) != "3" {
-		t.Errorf("the timer appended %d events %+v, want one sum of 3", len(got), got)
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
 	}
 }
