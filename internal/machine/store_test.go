@@ -47,15 +47,20 @@ func TestStoreSettingsDefaults(t *testing.T) {
 	}
 }
 
-// A keep_days under a day, or a sweep_every that is not an hour or more, is
-// refused as the file is read, naming the key.
+// A keep_days under 0, or a sweep_every that is not an hour or more, is
+// refused as the file is read, naming the key; keep_days = 0 keeps the
+// detail for good, an age limit of none.
 //
-// What it costs when this fails: keep_days = 0 sweeps every session's detail
-// the day it ends, and no one wrote that.
+// What it costs when this fails: a negative keep_days sweeps every
+// session's detail the day it ends, and no one wrote that; or 0, the
+// operator's unlimited, is refused.
 func TestKeepDaysInvalidIsConfigError(t *testing.T) {
 	t.Parallel()
+	if c, err := readStore(t, "[store]\nkeep_days = 0\nedge_ok_days = 0\n"); err != nil || c.KeepDays() != 0 {
+		t.Errorf("keep_days = 0: %d, %v, want 0, kept for good", c.KeepDays(), err)
+	}
 	for body, want := range map[string]string{
-		"[store]\nkeep_days = 0\n":         "store.keep_days is 0",
+		"[store]\nkeep_days = -1\n":        "store.keep_days is -1",
 		"[store]\nkeep_days = -3\n":        "store.keep_days is -3",
 		"[store]\nsweep_every = \"5m\"\n":  `sweep_every "5m"`,
 		"[store]\nsweep_every = \"day\"\n": `sweep_every "day"`,
@@ -64,5 +69,32 @@ func TestKeepDaysInvalidIsConfigError(t *testing.T) {
 		if _, err := readStore(t, body); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want a refusal naming %s", body, err, want)
 		}
+	}
+}
+
+// A database's size limit is 256M for each fleet's and 512M for the
+// machine's when unset, a size where set, none for "unlimited" or "0", and
+// any other word is refused, naming the key.
+//
+// What it costs when this fails: a machine with no [store] lets its
+// databases grow without bound, "unlimited" reads as a default, or a typo
+// sets a limit no one chose.
+func TestASizeLimitIsADefaultASizeOrUnlimited(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string][2]int64{
+		"": {256 << 20, 512 << 20},
+		"[store]\nmax_size = \"1G\"\nmachine_max_size = \"64M\"\n":      {1 << 30, 64 << 20},
+		"[store]\nmax_size = \"unlimited\"\nmachine_max_size = \"0\"\n": {0, 0},
+	} {
+		c, err := readStore(t, body)
+		if err != nil {
+			t.Fatalf("%q: %v", body, err)
+		}
+		if fleet, machine := c.MaxBytes(); fleet != want[0] || machine != want[1] {
+			t.Errorf("%q: fleet %d, machine %d, want %d and %d", body, fleet, machine, want[0], want[1])
+		}
+	}
+	if _, err := readStore(t, "[store]\nmax_size = \"lots\"\n"); err == nil || !strings.Contains(err.Error(), "store.max_size") {
+		t.Errorf("a size that is no size: %v, want refused naming store.max_size", err)
 	}
 }

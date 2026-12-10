@@ -75,6 +75,23 @@ type EngineLaunchAsk struct {
 	Name     string `json:"name"`
 }
 
+// InstanceLister is the rows that answer every instance of a fleet at once,
+// where LaunchRows' Instance answers one. A list that cannot be read is an
+// error, never an empty list.
+type InstanceLister interface { //nolint:iface // port: the store implements it and the door and app/bound call it, outside this package
+	Instances(ctx context.Context, project string) ([]Instance, error)
+}
+
+// EngineInstanceListPath answers an EngineLaunchAsk of project (its Name
+// empty) with an EngineInstances: every instance the fleet kept.
+const EngineInstanceListPath = "/instance/list"
+
+// EngineInstances is a fleet's instances on the socket.
+type EngineInstances struct {
+	Contract  int              `json:"contract"`
+	Instances []EngineInstance `json:"instances"`
+}
+
 // LaunchOf is l on the socket, carrying the contract.
 func LaunchOf(l Launch) EngineLaunch {
 	return EngineLaunch{Contract: DoorVersion, Project: l.Project, Agent: l.Agent, Session: l.Session, At: l.At}

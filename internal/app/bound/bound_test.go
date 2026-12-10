@@ -134,3 +134,35 @@ func TestABindingsWriteWaitsAsLongAsAnEngineWriteMay(t *testing.T) {
 		t.Errorf("the write was given %v (a deadline: %v), want about %v", got, ok, spec.EngineWriteWait)
 	}
 }
+
+// A cache of a fleet's bindings answers each agent from one list: the agent
+// with a row is read whole, one with none is ErrNone, and a list the Engine
+// could not answer is unread for every agent, never none.
+//
+// What it costs when this fails: a round reads an agent the Engine could
+// not answer for as never started, or asks the Engine once an agent.
+func TestACachedFleetReadsEachAgentFromOneList(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: "/state/cached"}
+	if err := bindings.Of(d.State).PutBinding(t.Context(), spec.Binding{Project: "acme", Agent: "hub", SessionID: "s-1", At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	c := bound.NewCache(d, "acme")
+	if b, err := c.Read(t.Context(), "hub"); err != nil || b.SessionID != "s-1" {
+		t.Errorf("hub: %+v, %v, want s-1", b, err)
+	}
+	if _, err := c.Read(t.Context(), "builder"); !errors.Is(err, bound.ErrNone) {
+		t.Errorf("an agent with no row: %v, want ErrNone", err)
+	}
+	ctx := bound.WithCache(t.Context(), c)
+	if b, err := bound.Read(ctx, d, "acme", "hub"); err != nil || b.SessionID != "s-1" {
+		t.Errorf("Read with the cache: %+v, %v", b, err)
+	}
+	down := paths.Dirs{State: "/state/cached-down"}
+	bindings.Of(down.State).Break(spec.ErrEngineDown)
+	for _, agent := range []string{"hub", "builder"} {
+		if _, err := bound.NewCache(down, "acme").Read(t.Context(), agent); err == nil || errors.Is(err, bound.ErrNone) {
+			t.Errorf("%s with an Engine that does not answer: %v, want unread", agent, err)
+		}
+	}
+}

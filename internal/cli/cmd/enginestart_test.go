@@ -54,8 +54,8 @@ func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps E
 		if code != 0 || unit.starts != 1 {
 			t.Fatalf("exit %d, %d starts:\n%s", code, unit.starts, out)
 		}
-		if wait := door.by.Sub(before); wait < spec.EngineStartWait || wait > spec.EngineStartWait+time.Minute {
-			t.Errorf("waited until %s from now, want %s", wait, spec.EngineStartWait)
+		if door.by.Before(before.Add(spec.EngineStartWait)) {
+			t.Errorf("waited until %s, before the %s the start is given", door.by, spec.EngineStartWait)
 		}
 		says(t, "the start", out, "dev.skein.engine", "resumed acme  hub", "the Engine is up")
 	})

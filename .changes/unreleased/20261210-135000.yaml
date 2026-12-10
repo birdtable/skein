@@ -1,3 +1,0 @@
-body: |-
-  - The linter and the binary's build can have jobs of their own in machine.toml, `lint` and `build`: the lint member's golangci-lint runs and `task build`'s `go build` take a slot of the job where it is declared, at that job's `cores`, outside the tests' queue. Without the jobs nothing changes.
-time: 2026-12-10T13:50:00.000000+01:00

@@ -88,7 +88,13 @@ func Encode(event string, r spec.Reply, w io.Writer) error {
 		return encodeToolOutput(r.ToolOutput, w)
 	case eventStop:
 		if r.StopBlock == "" {
-			return nil
+			if r.StopContext == "" {
+				return nil
+			}
+			var o expansionOut
+			o.HookSpecificOutput.HookEventName = event
+			o.HookSpecificOutput.AdditionalContext = r.StopContext
+			return line(w, o)
 		}
 		return line(w, map[string]string{"decision": "block", "reason": r.StopBlock})
 	}

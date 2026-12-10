@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The hash: the same layers in another key order hash the same, a
@@ -39,7 +40,7 @@ func TestTheHashFollowsTheConfigNotTheText(t *testing.T) {
 // What it costs when this fails: a changed roster reads as running, or an
 // agent never started reads as current.
 func TestDiffComparesWhatTheAgentStartedWith(t *testing.T) {
-	d := paths.Dirs{State: "/state/diff"} // the configs are the test's own, held in memory by state folder
+	d := paths.Dirs{State: isolate.TempDir(t)} // the configs are held in memory by state folder: a folder of this run's own
 	files := map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "the hub\n", "kinds/builder.toml": "model = \"sonnet\"\ncontext = 200_000\n", "kinds/builder.md": "card\n"}
 	before := resolve(t, mustTree(t, files), "builder-2")
 	if _, err := Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, ErrNotStarted) {
@@ -89,7 +90,7 @@ func TestDiffComparesWhatTheAgentStartedWith(t *testing.T) {
 // reads as never started.
 func TestAStartKeepsTheFlagNames(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: "/state/flags"} // the configs are the test's own, held in memory by state folder
+	d := paths.Dirs{State: isolate.TempDir(t)} // the configs are held in memory by state folder: a folder of this run's own
 	e := resolve(t, mustTree(t, map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "the hub\n", "kinds/builder.toml": "model = \"sonnet\"\n"}), "builder-2")
 	for _, bad := range []string{"opus", "--model opus", "--settings=/state/settings.json", "8f14e45f-ceea-467a-9a36-dedd4bea2543", ""} {
 		if err := Record(t.Context(), d, e, "--session-id", bad); err == nil {
@@ -126,7 +127,7 @@ func TestAStartKeepsTheFlagNames(t *testing.T) {
 // changed.
 func TestAConfigTheEngineCannotAnswerForIsUnread(t *testing.T) {
 	t.Parallel()
-	down, never := paths.Dirs{State: "/state/down"}, paths.Dirs{State: "/state/never-ran"}
+	down, never := paths.Dirs{State: isolate.TempDir(t)}, paths.Dirs{State: isolate.TempDir(t)} // this run's own, as above
 	configs.Of(down.State).Break(spec.ErrEngineDown)
 	configs.Of(never.State).Break(spec.ErrEngineNeverRan)
 	if _, err := Started(t.Context(), down, "acme", "builder-2"); err == nil || errors.Is(err, ErrNotStarted) {

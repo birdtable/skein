@@ -9,4 +9,5 @@
 <key>StandardErrorPath</key><string>/s/a&amp;b/engine/engine.log</string>
 <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 <key>ThrottleInterval</key><integer>60</integer>
+<key>ProcessType</key><string>Interactive</string>
 </dict></plist>

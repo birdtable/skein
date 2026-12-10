@@ -31,6 +31,9 @@ func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if !strings.Contains(string(b), "<key>ProcessType</key><string>Interactive</string>") {
+		t.Errorf("the plist sets no ProcessType, so launchd throttles the Engine below the builds:\n%s", b)
+	}
 	d := xml.NewDecoder(strings.NewReader(string(b)))
 	d.Strict = true
 	for {

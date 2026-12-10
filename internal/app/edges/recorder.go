@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -65,6 +66,21 @@ type Recorder struct {
 	// Now is the clock a call is timed on; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
+
+	// Every, where it is above 0, makes the Recorder count a call that
+	// returned ok within Slow in memory and append one sum event of each
+	// kind and target every Every, and at Flush: the call's own event is
+	// then only an error, a refusal or a slow call. 0 appends every call.
+	Every time.Duration
+	// Slow is the longest an ok call is only counted; 0 is a second.
+	Slow time.Duration
+
+	mu      sync.Mutex
+	sums    map[sumKey]*sum
+	flushed time.Time
+	timer   *time.Timer
+
+	flushing sync.Mutex // held while a Flush appends its sums
 
 	// failing is whether the last append failed: a failure is logged once,
 	// when its events stop being sent, and again only after they were.
@@ -146,7 +162,15 @@ func reasonOf(err error) string {
 
 // record appends e, and logs a record that cannot be written once.
 func (r *Recorder) record(e spec.Edge) {
-	if err := r.appendEdge(e); err != nil {
+	if r.Every > 0 && r.count(e) {
+		return
+	}
+	r.logFailure(e, r.appendEdge(e))
+}
+
+// logFailure logs err, once until an event is appended again.
+func (r *Recorder) logFailure(e spec.Edge, err error) {
+	if err != nil {
 		if !r.failing.Swap(true) {
 			log := r.Log
 			if log == nil {
@@ -162,12 +186,17 @@ func (r *Recorder) record(e spec.Edge) {
 
 // appendEdge writes e as one event, its fields the event's data.
 func (r *Recorder) appendEdge(e spec.Edge) error {
-	if r.Append == nil {
-		return errNoRecord
-	}
 	ev, err := r.event(e)
 	if err != nil {
 		return err
+	}
+	return r.appendEvent(ev)
+}
+
+// appendEvent writes ev through Append.
+func (r *Recorder) appendEvent(ev spec.SpoolEvent) error {
+	if r.Append == nil {
+		return errNoRecord
 	}
 	return r.Append(ev)
 }
@@ -183,4 +212,86 @@ func (r *Recorder) event(e spec.Edge) (spec.SpoolEvent, error) {
 		return spec.SpoolEvent{}, err
 	}
 	return spec.SpoolEvent{TS: e.Start, Project: r.Project, Kind: e.Kind(), Src: Src, Data: data}, nil
+}
+
+// A sumKey is what the calls of one sum event share.
+type sumKey struct{ adapter, op, target string }
+
+// A sum is the ok, fast calls of one sumKey since the last flush.
+type sum struct {
+	first time.Time
+	n     int64
+	total time.Duration
+}
+
+// DefaultSlow is how long an ok call may take and still only be counted.
+const DefaultSlow = time.Second
+
+// count adds e to its sum where it is an ok call within Slow, and is
+// whether it did; an interval past Every since the last flush then
+// appends the sums. An error, a refusal and a slow call are not counted:
+// each is its own event.
+func (r *Recorder) count(e spec.Edge) bool {
+	slow := r.Slow
+	if slow == 0 {
+		slow = DefaultSlow
+	}
+	if e.Outcome != spec.OutcomeOK || e.Duration > slow {
+		return false
+	}
+	now := r.Now
+	if now == nil {
+		now = time.Now
+	}
+	r.mu.Lock()
+	if r.sums == nil {
+		r.sums = map[sumKey]*sum{}
+		r.flushed = now()
+		// A process that stops calling still sends what it counted, within
+		// Every: the count is not held until a next call or its exit.
+		r.timer = time.AfterFunc(r.Every, r.Flush)
+	}
+	k := sumKey{e.Adapter, e.Op, e.Target}
+	s := r.sums[k]
+	if s == nil {
+		s = &sum{first: e.Start}
+		r.sums[k] = s
+	}
+	s.n++
+	s.total += e.Duration
+	due := now().Sub(r.flushed) >= r.Every
+	r.mu.Unlock()
+	if due {
+		r.Flush()
+	}
+	return true
+}
+
+// Flush appends one sum event for each kind and target counted since the
+// last flush: the kind of the calls, the fields of an edge with count, the
+// calls it sums, and its duration their total. A sum that cannot be
+// appended is logged and dropped, as an event is. It returns only after a
+// flush already under way, the timer's, has appended its sums, so a program
+// that sends its records after it sends those too.
+func (r *Recorder) Flush() {
+	r.flushing.Lock()
+	defer r.flushing.Unlock()
+	r.mu.Lock()
+	sums := r.sums
+	r.sums = nil
+	r.flushed = time.Time{}
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
+	r.mu.Unlock()
+	for k, s := range sums {
+		e := spec.Edge{Adapter: k.adapter, Op: k.op, Target: k.target, Start: s.first.UTC(), Duration: s.total, Outcome: spec.OutcomeOK}
+		ev, err := r.event(e)
+		if err == nil {
+			ev.Data["count"] = s.n
+			err = r.appendEvent(ev)
+		}
+		r.logFailure(e, err)
+	}
 }

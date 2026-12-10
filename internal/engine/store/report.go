@@ -55,12 +55,13 @@ func reportOf(ctx context.Context, db *sql.DB, q spec.ReportAsk) ([]spec.ReportA
 // reportSessions are the main sessions that ran in the span, by agent and
 // start, each with whether a note delivered within q's WakeWithin of its
 // start, the start in the span, was its first prompt: the wake that started
-// it.
+// it. A session's transcript is its own transcript_path where set, else the
+// path of the source it was read from, which is where the intake leaves it.
 func reportSessions(ctx context.Context, db *sql.DB, q spec.ReportAsk, agent func(string) *spec.ReportAgent) (err error) {
-	rows, err := db.QueryContext(ctx, `SELECT s.agent, s.id, s.started_at, coalesce(s.transcript_path, ''),
+	rows, err := db.QueryContext(ctx, `SELECT s.agent, s.id, s.started_at, coalesce(s.transcript_path, src.path, ''),
 		s.started_at >= ? AND EXISTS (SELECT 1 FROM messages m WHERE m.to_session_id = s.id
 			AND abs(epoch_ms(m.delivered_at) - epoch_ms(s.started_at)) <= ?)
-		FROM sessions s
+		FROM sessions s LEFT JOIN sources src ON src.id = s.source_id AND src.kind = 'transcript'
 		WHERE s.project = ? AND s.agent IS NOT NULL AND s.kind = 'main'
 			AND s.started_at <= ? AND (s.ended_at IS NULL OR s.ended_at >= ?)
 		ORDER BY s.agent, s.started_at, s.id`, q.From.UTC(), wakeWithin(q).Milliseconds(), q.Project, q.To.UTC(), q.From.UTC())

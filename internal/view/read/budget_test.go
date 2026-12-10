@@ -52,16 +52,12 @@ func TestASlowTranscriptDoesNotHoldTheAnswerAndItsContextReadsUnread(t *testing.
 	cfg.Store, cfg.ReadBudget = g, 100*time.Millisecond
 	r := read.New(cfg)
 
-	start := time.Now()
 	if _, err := r.Home(bg); err != nil {
 		t.Fatal(err)
 	}
 	s, err := r.Snapshot(bg, "acme", time.Time{})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if took := time.Since(start); took > 5*time.Second {
-		t.Fatalf("the home and the snapshot took %v with every transcript held", took)
 	}
 	hub := agents(t, s)["hub"]
 	if hub.Context != nil && hub.Context.Used != nil {

@@ -2,6 +2,7 @@ package door
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -54,5 +55,42 @@ func TestTheDoorKeepsWhatAHostWasGiven(t *testing.T) {
 	}
 	if code, body := call(t, h, http.MethodGet, GivenPath+"?fleet=tidy", ""); code != http.StatusNotFound {
 		t.Errorf("a read of a fleet not owned: %d %s, want 404", code, body)
+	}
+}
+
+// A given put carries every agent's whole effective config, 4 to 6 KB each,
+// so /given takes a body up to givenMax: a fleet of 50 agents at 6 KB is
+// kept whole, and a body past givenMax is refused. Every other write keeps
+// maxBody: a 65 KiB own is still refused.
+//
+// What it costs when this fails: every round's put of a fleet past about a
+// dozen agents is refused at maxBody, as it was from 7 Dec, and the Engine
+// keeps no fleet's configs; or a route meant for a name and a path takes a
+// megabyte.
+func TestAGivenPutOfAWholeFleetIsTakenAndOtherWritesKeepTheirCap(t *testing.T) {
+	t.Parallel()
+	k := &keeper{rows: fleetRows{}}
+	h := Handler(k)
+	put := func(agents, size int) string {
+		rows := make([]string, agents)
+		for i := range rows {
+			rows[i] = fmt.Sprintf(`{"agent":"builder-%d","version":"v1","effective":{"summary":%q},"at":"2026-12-10T19:00:00Z"}`, i, strings.Repeat("a", size))
+		}
+		return `{"contract":` + strconv.Itoa(spec.DoorVersion) + `,"project":"acme","machine":"box","config":[` + strings.Join(rows, ",") + `]}`
+	}
+	fleet := put(50, 6000)
+	if code, body := call(t, h, http.MethodPost, GivenPath, fleet); code != http.StatusOK {
+		t.Fatalf("a put of 50 agents' configs, %d bytes: %d %s", len(fleet), code, body)
+	}
+	if got, err := k.rows.LastGiven(t.Context(), "acme"); err != nil || len(got.Config) != 50 {
+		t.Errorf("acme holds %d configs (%v), want 50", len(got.Config), err)
+	}
+	past := put(1, givenMax)
+	if code, body := call(t, h, http.MethodPost, GivenPath, past); code != http.StatusBadRequest || !strings.Contains(body, "too large") {
+		t.Errorf("a put of %d bytes, past givenMax: %d %s, want 400, too large", len(past), code, body)
+	}
+	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/%s.toml"}`, spec.DoorVersion, strings.Repeat("a", 65<<10))
+	if code, body := call(t, h, http.MethodPost, OwnPath, own); code != http.StatusBadRequest || !strings.Contains(body, "too large") {
+		t.Errorf("an own of %d bytes, past maxBody: %d %s, want 400, too large", len(own), code, body)
 	}
 }

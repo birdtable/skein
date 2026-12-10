@@ -52,12 +52,14 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 	if err != nil {
 		return 127, err
 	}
-	res, err := proc.Foreground(ctx, proc.Fore{
+	fore := proc.Fore{
 		Path:    path,
 		Args:    argv[1:],
 		Env:     os.Environ(), //nolint:forbidigo // a held command gets its caller's environment, whole
 		Forward: nil,          // go-proc's set: an interrupt, a quit, a hangup and a terminate on Unix, the console's own on Windows
 		Left:    jobLeft,
+		// A heavy run yields to the Engine's answers and the agents' hooks: it and every process it starts run below this one.
+		Priority: proc.PriorityLow,
 		Started: func(id proc.TreeID) error {
 			for _, r := range record {
 				if err := r(string(id)); err != nil {
@@ -66,7 +68,8 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 			}
 			return nil
 		},
-	})
+	}
+	res, err := foreAtLow(ctx, w, fore, proc.Foreground)
 	if res.Left {
 		_, _ = fmt.Fprintf(w, "skein: %s exited, and processes it started still ran: skein sent them a terminate, held the slot until they exited, and killed what was left after %s\n", argv[0], jobLeft) //nolint:errcheck // a stderr that fails has no one to tell
 	}
@@ -77,4 +80,18 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 		return 126, err
 	}
 	return 1, errors.New("the command's end could not be read")
+}
+
+// foreAtLow runs fore through run, and where the system refuses to start it
+// below this process, before anything ran, says so on w and runs it at
+// this process's own priority: a held run that did not start is worse than
+// one that starts as the caller does.
+func foreAtLow(ctx context.Context, w io.Writer, fore proc.Fore, run func(context.Context, proc.Fore) (proc.ForeResult, error)) (proc.ForeResult, error) {
+	res, err := run(ctx, fore)
+	if errors.Is(err, proc.ErrNotHeld) && fore.Priority != proc.PriorityNormal {
+		_, _ = fmt.Fprintf(w, "skein: this system does not start a command below skein's own priority (%v), so it runs at skein's own\n", err) //nolint:errcheck // a stderr that fails has no one to tell
+		fore.Priority = proc.PriorityNormal
+		return run(ctx, fore)
+	}
+	return res, err
 }

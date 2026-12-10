@@ -51,4 +51,6 @@ func TestTheNoticesKeepTheirContractAcrossTheSocket(t *testing.T) {
 // writes two.
 type everyFleet struct{ *rowsKeeper }
 
-func (k everyFleet) Rows(string) (door.Rows, error) { return k.rowsKeeper, nil }
+func (k everyFleet) Rows(_ context.Context, fleet string) (door.Rows, error) {
+	return k.rowsKeeper, nil
+}

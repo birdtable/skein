@@ -9,6 +9,7 @@ jobs[].longest_wait *time.Duration omitempty
 jobs[].last_unit *time.Duration omitempty
 jobs[].last_at *time.Time omitempty
 jobs[].unread string omitempty
+jobs[].failed string omitempty
 waiting []spec.WaitingRow
 waiting[].what string
 waiting[].count int

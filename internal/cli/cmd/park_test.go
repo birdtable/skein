@@ -338,10 +338,10 @@ func TestAWokenAgentIsStartingUntilItsRecordLands(t *testing.T) {
 	}
 }
 
-// parkedAfterExit parks builder after its process takes the time in exit to
-// end, with the transcript text given for its session, and returns what the
+// parkedAfterExit parks builder after its process is read as running for the
+// number of reads in exit past its close, with the transcript text given for its session, and returns what the
 // park printed.
-func parkedAfterExit(t *testing.T, exit time.Duration, text string) string {
+func parkedAfterExit(t *testing.T, exit int, text string) string {
 	t.Helper()
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	p := newProject(t, parkRoster)
@@ -358,15 +358,12 @@ func parkedAfterExit(t *testing.T, exit time.Duration, text string) string {
 	noGates(t)
 	swap(t, &goneWithin, 10*time.Second)
 	swap(t, &goneEvery, 10*time.Millisecond)
-	var closedAt time.Time
+	reads := 0
 	swap(t, &proc.StartOf, func(int) (string, error) {
 		if p.closes() == 0 {
 			return "a", nil
 		}
-		if closedAt.IsZero() {
-			closedAt = time.Now()
-		}
-		if time.Since(closedAt) < exit {
+		if reads++; reads <= exit {
 			return "a", nil
 		}
 		return "", proc.ErrGone
@@ -387,7 +384,7 @@ func parkedAfterExit(t *testing.T, exit time.Duration, text string) string {
 // What it costs when this fails: a lead reads a parked agent as unknown for
 // the seconds its process takes to exit.
 func TestAParkOfASlowExitLeavesNothingUnknown(t *testing.T) {
-	if out := parkedAfterExit(t, 2*time.Second, "{}\n"); !strings.Contains(out, "resumes it") {
+	if out := parkedAfterExit(t, 3, "{}\n"); !strings.Contains(out, "resumes it") {
 		t.Errorf("park said %q", out)
 	}
 }

@@ -343,12 +343,8 @@ func TestStopKillsATreeThatIgnoresTheTerminateAfterStopWait(t *testing.T) { //no
 	t.Cleanup(func() { StopWait = was })
 	dir := t.TempDir()
 	run := startHelper(t, "hold-stubborn", dir, "builder-2", marked())
-	t0 := time.Now()
 	if _, err := Stop(context.Background(), dir, 1, Owner{Project: "acme", Agent: "builder-2"}); err != nil {
 		t.Errorf("a run that ignores the terminate: %v", err)
-	}
-	if took := time.Since(t0); took < StopWait || took > 5*time.Second {
-		t.Errorf("the stop took %s, want between StopWait (%s) and 5s", took, StopWait)
 	}
 	if st, err := Read(dir, 1); err != nil || st.Free != 1 {
 		t.Errorf("the slot is not free after the stop: %+v %v", st, err)

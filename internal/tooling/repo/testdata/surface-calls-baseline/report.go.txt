@@ -17,7 +17,6 @@ report.go formation.Load
 report.go formation.ParseDuration
 report.go formation.Runs
 report.go gitread.DefaultBranch
-report.go inbox.Pending
 report.go inbox.WaitingFor
 report.go machine.Config
 report.go machine.Config

@@ -28,7 +28,7 @@ var errNoConfigs = errors.New("this fleet's database keeps no configs")
 
 // configRoutes adds the configs' put, move and read to mux.
 func configRoutes(mux *http.ServeMux, k Keeper) {
-	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
+	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	writeInto(mux, into, ConfigPutPath, maxBody, configHead, putConfig)
 	writeInto(mux, into, ConfigMovePath, maxBody, moveHead, moveConfigs)
 	askRoute(mux, k, ConfigReadPath, func(m *spec.EngineConfigAsk) *int { return &m.Contract }, configRead)
@@ -68,7 +68,7 @@ func moveConfigs(ctx context.Context, r Rows, m *spec.EngineBindingMove) error {
 // fleet no database.
 func configRead(ctx context.Context, k Keeper, m spec.EngineConfigAsk) (spec.EngineConfig, error) {
 	none := spec.EngineConfig{Contract: spec.DoorVersion}
-	rows, err := k.Ledger(m.Project, false)
+	rows, err := k.Ledger(ctx, m.Project, false)
 	if err != nil || rows == nil {
 		return none, err
 	}
