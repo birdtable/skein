@@ -1,0 +1,3 @@
+body: |-
+  - A terminal's reply to a query skein sent, such as the answer to a terminal-mode probe, is no longer typed into the answer of a question skein asks as plain lines (`--accessible`, `ACCESSIBLE`). In v0.4.1 such a reply could be read as part of a name or a yes. This takes go-console v0.24.2.
+time: 2026-12-10T21:00:00.000000+01:00
