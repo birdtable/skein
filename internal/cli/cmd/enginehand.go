@@ -20,12 +20,12 @@ import (
 func hand(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
 	c.Env = engine.Unset(launchdEnv(fl.Dirs), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) // what the caller has unset, its worker has too
 	bound := enginecmd.Within(enginecmd.Bound(actions), fl.by, fleetNow())
-	return enginecmd.Hand(ctx, door, c, fleetNow, bound, func(t enginecmd.Told) {
+	return caused(enginecmd.Hand(ctx, door, c, fleetNow, bound, func(t enginecmd.Told) {
 		if t == enginecmd.Taken {
 			return
 		}
 		con.Info("%s", con.Note(fmt.Sprintf("the Engine's worker is applying this; waiting up to %s in all", bound)))
-	})
+	}))
 }
 
 // The args every Command carries beside its command's own: what the

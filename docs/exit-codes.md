@@ -24,6 +24,33 @@ line.
 The table also holds declined, at code 6, because go-console's session needs
 the kind. No skein command ends on it.
 
+## A failure's last line
+
+A run that fails ends on one more line, last, on stderr, so a `--json` run's stdout
+stays its objects: why, in a token a script matches, and whether running the
+same command again can help. A start that queued says it too, though it exits 0.
+
+    reason: <token> · retry: safe|no|after N s
+
+A command whose exit code is another program's (`skein job`'s
+command, the forge program, the hook) passes it on with no line.
+
+| Token | Retry | Meaning |
+|---|---|---|
+| busy | safe | exit 3, busy, where no step named the cause |
+| declined | no | exit 6, declined, where no step named the cause |
+| door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
+| engine_down | no | skein's Engine is not running, and a person starts it |
+| engine_slow | safe | skein's Engine runs and did not answer in time |
+| failed | no | exit 1, failed, where no step named the cause |
+| no_name | no | no agent was named, or the name was empty |
+| not_ready | no | exit 4, not ready, where no step named the cause |
+| queued | no | a guard held the start, and it starts by itself as room frees: exit 0 |
+| refused | no | exit 5, refused, where no step named the cause |
+| start_failed | safe | a start was tried and did not take, and nothing changed for the agent |
+| unsaved_work | no | the stop was refused: the agent's work is not committed or not pushed (R3) |
+| usage | no | exit 2, usage, where no step named the cause |
+
 ## The old codes
 
 Earlier releases of skein exited with sysexits' codes, and a script that branched on

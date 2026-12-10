@@ -109,6 +109,7 @@ func Execute(stamped, commit string) int {
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
 	cmd.SetConsole(session(terminal()))
+	ui.Ended, ui.Cause, ui.Passed = nil, "", false
 	args := os.Args[1:]
 	cmd.SetBuild(stamped, commit)
 	tree := newRoot(stamped, commit)
@@ -147,6 +148,7 @@ func Execute(stamped, commit string) int {
 		// twice): neither is a command line misread
 		code = ending.Code(ending.Failed)
 	}
+	sayReason(code)
 	j.finish(code)
 	return code
 }
