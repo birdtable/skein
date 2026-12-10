@@ -202,11 +202,16 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 	cmd := proc.Cmd{
 		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),
 		Stdout: out, Stderr: out, Stream: out != nil, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
+		Priority: proc.PriorityLow, // the worker's intake and sweeps are background: they run below the Engine's answers
 	}
 	if _, err := proc.Holds(cmd); err != nil && cmd.Grace > 0 {
 		cmd.Grace = 0 // a system that holds no grace ends the worker at once
 	}
 	r, err := proc.Run(ctx, cmd)
+	if errors.Is(err, proc.ErrNotHeld) {
+		cmd.Priority = proc.PriorityNormal // a system that cannot start it below this process started nothing
+		r, err = proc.Run(ctx, cmd)
+	}
 	var ended proc.Ended
 	switch {
 	case errors.As(err, &ended):

@@ -46,6 +46,42 @@ func TestAHeldJobReportsTheTreeItLeads(t *testing.T) { //nolint:paralleltest // 
 	}
 }
 
+// A held job runs below the process that holds it, and what it starts
+// runs there too, so a build or a test run never takes the CPU the
+// Engine's answers and the agents' hooks need.
+//
+// What it costs when this fails: a heavy run at the caller's own priority
+// slows every hook while it runs.
+func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // serial: HoldJob forwards the process's own interrupt and terminate, and reads jobLeft, which another test swaps
+	ni := func(pid string) int {
+		out, err := exec.CommandContext(t.Context(), "ps", "-o", "ni=", "-p", pid).Output() //nolint:forbidigo // reads a test process's nice
+		if err != nil {
+			t.Fatalf("ps: %v", err)
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(string(out)))
+		if err != nil {
+			t.Fatalf("nice %q: %v", out, err)
+		}
+		return n
+	}
+	file := filepath.Join(t.TempDir(), "nice")
+	code, err := HoldJob(context.Background(), io.Discard, []string{"sh", "-c", "sh -c 'ps -o ni= -p $$' > " + file})
+	if err != nil || code != 0 {
+		t.Fatalf("exit %d, %v", code, err)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatalf("nice %q: %v", b, err)
+	}
+	if own := ni(strconv.Itoa(os.Getpid())); got <= own {
+		t.Errorf("a job's grandchild runs at nice %d, the caller's is %d: it is not below it", got, own)
+	}
+}
+
 // treeGroup is the process group a tree's id leads with, its leader's pid:
 // 0 for an id that does not start with one.
 func treeGroup(tree string) int {
