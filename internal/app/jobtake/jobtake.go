@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/jobspool"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -87,12 +88,24 @@ func (t *Timer) keep(ctx context.Context, tell func(string, ...any)) {
 	if t.h.Runs == nil || t.h.Machine == "" {
 		return
 	}
+	err := t.keepOne(ctx, t.run)
+	if err != nil {
+		jobspool.Put(t.d, t.run)
+		if !t.told {
+			t.told = true
+			tell("skein: this %s run was not kept in the job history now, and is sent again at the next: %v\n", t.job, err)
+		}
+		return
+	}
+	jobspool.Drop(t.d, t.run)
+	t.resend(ctx)
+}
+
+// keepOne writes r to the history, within writeWait.
+func (t *Timer) keepOne(ctx context.Context, r spec.JobRun) error {
 	ctx, cancel := context.WithTimeout(ctx, writeWait)
 	defer cancel()
-	if err := t.h.Runs.KeepJobRun(ctx, t.run, time.Time{}); err != nil && !t.told {
-		t.told = true
-		tell("skein: this %s run was not kept in the job history: %v\n", t.job, err)
-	}
+	return t.h.Runs.KeepJobRun(ctx, r, time.Time{})
 }
 
 // instant is t as the job history keeps it: UTC, to the microsecond, so the
