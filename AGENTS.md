@@ -238,7 +238,9 @@ secrets and the release dry run, which reports and never holds. The release work
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
 go-flake-hunt and go-nightly. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
+is public once pushed: when it is opened, reopened, labelled or marked ready, on an edit of its title or body, and on a
+push only where `test.yml` runs on one (a pull request labelled `ci:full`); any other push is the push hook's to check,
+and its skipped run cancels nothing. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
 and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`, a draft or not; a push to any
 other, a drain's included, leaves a run that skips every job. A drain still a draft runs nothing, and marking it ready
 starts it. After a push to a ready drain without `ci:full`, set it back to draft and ready again, or give a label

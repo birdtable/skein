@@ -674,15 +674,17 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 // A drain still a draft takes no runner from test.yml, and marking it ready starts its run; a
 // pull request labelled ci:full runs, a draft or not: in each job's if, every clause that names a
 // drain also asks that it is not a draft, and no clause that names ci:full does. public-text runs
-// on a draft all the same, reads an edit of the title or body, and a newer run cancels the one it
+// on a draft all the same, reads an edit of the title or body, reads a push only where test.yml
+// runs on one, starts on a label and on ready as test.yml does, and a newer run cancels the one it
 // supersedes; the long runs never cancel a drain's. A pull request labelled ci:full has a group of
 // its own, so a push cancels its older run and two such pull requests run side by side.
 //
 // What it costs when this fails: a drain being put together holds the organisation's runners
 // while the heads to be proved wait, a ready drain is never tested, a ci:full head is never tested
-// while it is a draft, a draft publishes text nothing read, an edit that checks nothing cancels
-// the run that was checking, a pushed ci:full head waits behind a proof of the head it replaced,
-// or one pull request's proof cancels another's.
+// while it is a draft, a draft publishes text nothing read, an edit or a push that checks nothing
+// cancels the run that was checking, every push to a draft takes a runner for public-text, a drain
+// marked ready after a push has no public-text at its head and cannot merge, a pushed ci:full head
+// waits behind a proof of the head it replaced, or one pull request's proof cancels another's.
 func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
@@ -714,9 +716,11 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}\n"},
 		"public-text.yml": {
+			"\n    types: [opened, edited, synchronize, reopened, labeled, ready_for_review]\n",
 			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id)",
+			"|| github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || '' }}\n",
 			"\n  cancel-in-progress: true\n",
-			"(github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
+			"&& (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
 		},
 		"test.yml": {
 			"&& format('test-{0}', github.ref)\n",
