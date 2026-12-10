@@ -78,6 +78,7 @@ type Recorder struct {
 	mu      sync.Mutex
 	sums    map[sumKey]*sum
 	flushed time.Time
+	timer   *time.Timer
 
 	// failing is whether the last append failed: a failure is logged once,
 	// when its events stop being sent, and again only after they were.
@@ -244,6 +245,9 @@ func (r *Recorder) count(e spec.Edge) bool {
 	if r.sums == nil {
 		r.sums = map[sumKey]*sum{}
 		r.flushed = now()
+		// A process that stops calling still sends what it counted, within
+		// Every: the count is not held until a next call or its exit.
+		r.timer = time.AfterFunc(r.Every, r.Flush)
 	}
 	k := sumKey{e.Adapter, e.Op, e.Target}
 	s := r.sums[k]
@@ -270,6 +274,10 @@ func (r *Recorder) Flush() {
 	sums := r.sums
 	r.sums = nil
 	r.flushed = time.Time{}
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
 	r.mu.Unlock()
 	for k, s := range sums {
 		e := spec.Edge{Adapter: k.adapter, Op: k.op, Target: k.target, Start: s.first.UTC(), Duration: s.total, Outcome: spec.OutcomeOK}

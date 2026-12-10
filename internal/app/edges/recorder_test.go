@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -238,5 +239,40 @@ func TestOkCallsAreCountedAndOnlyTheOddOnesAreEvents(t *testing.T) {
 	r.Flush()
 	if len(got) != 3 {
 		t.Errorf("a second flush appended %d events, want none", len(got)-3)
+	}
+}
+
+// A process that counts calls and then makes none still sends its sums
+// within Every, not at a next call or its exit.
+//
+// What it costs when this fails: the Engine's last minute of edges is not
+// in its database until a call that may never come.
+func TestSumsAreSentWithoutAnotherCall(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var got []spec.SpoolEvent
+	r := &Recorder{Every: 20 * time.Millisecond, Append: func(e spec.SpoolEvent) error {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, e)
+		return nil
+	}}
+	for range 3 {
+		if err := r.Call("tmux", "list", "", func() (Sent, error) { return Sent{}, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		mu.Lock()
+		n := len(got)
+		mu.Unlock()
+		if n > 0 {
+			break
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 1 || fmt.Sprint(got[0].Data["count"]) != "3" {
+		t.Errorf("the timer appended %d events %+v, want one sum of 3", len(got), got)
 	}
 }

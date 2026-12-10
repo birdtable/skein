@@ -29,7 +29,16 @@ var machineRecord = &event.Batch{} //nolint:gochecknoglobals // as recorder: thi
 // sumEvery is how often a process appends the sum of its ok, fast calls
 // instead of an event each: a fleet's worker asked the Engine a hundred
 // times a second, a row a call.
+// SKEIN_EDGE_SUM_EVERY (a Go duration, such as 1s) sets it, for the
+// acceptance suite's wait; unset or not read, it is a minute.
 const sumEvery = time.Minute
+
+func sumInterval() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("SKEIN_EDGE_SUM_EVERY")); err == nil && d > 0 { //nolint:forbidigo // a tuning knob of this wiring file alone
+		return d
+	}
+	return sumEvery
+}
 
 // hookWait is the longest a hook waits for the Engine's event rows.
 const hookWait = 100 * time.Millisecond
@@ -39,7 +48,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// wire_gitread.go reads its home.
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	machineRecord.To = machineEvents(d.State)
-	recorder.Every = sumEvery
+	recorder.Every = sumInterval()
 	recorder.Append = onApply(func(e event.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	event.Register()
 	agentrows.LocalMachine = event.LocalMachine
