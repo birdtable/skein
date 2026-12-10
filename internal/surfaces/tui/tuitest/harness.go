@@ -85,7 +85,7 @@ func Rows(frame string) []string {
 	var out []string
 	for l := range strings.SplitSeq(frame, "\n") {
 		f := strings.Fields(l)
-		if len(f) > 0 && strings.Trim(f[0], "│┼─") != "" {
+		if len(f) > 0 && strings.Trim(f[0], "│┼─╭╮╰╯") != "" {
 			out = append(out, f[0])
 		}
 	}

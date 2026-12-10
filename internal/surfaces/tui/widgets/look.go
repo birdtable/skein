@@ -19,6 +19,9 @@ type Look struct {
 	Theme ui.Theme
 	Dark  bool // the terminal's ground is dark: each role's Dark half is drawn
 	Plain bool // no escape at all: NO_COLOR is set, or the stream is not a terminal
+	// Mark is the mark's two colours on each ground, the pair's then the lead's:
+	// the banner's own (ui.Wordmark), handed in. Nil draws the mark in the text's colour.
+	Mark *ui.Gradient
 }
 
 // LookFor is the look for a terminal, plain where NO_COLOR is set to anything.

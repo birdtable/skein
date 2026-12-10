@@ -1,88 +1,140 @@
 package tui
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/birdtable/go-console/uitest"
 
-	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-func boardRows() [][]string {
-	return [][]string{
-		{"builder-1", "busy", "#101", "skein/101-fix", "2m"},
-		{"builder-2", "parked", "#102", "skein/102-fix", "9m"},
-		{"hub", "waiting", "#103", "main", "1m"},
-	}
+// fourFleets is a machine of four fleets: acme in this folder with two
+// needing a person, shop running, and two with nothing running.
+func fourFleets() World {
+	return World{Version: "v0.5.0", Engine: EngineUp, Counted: true, Fleets: []Fleet{
+		{Name: "tidy", Agents: 3, Read: true},
+		{Name: "acme", Here: true, Agents: 28, Running: 6, NeedsYou: 2, Read: true},
+		{Name: "shop", Agents: 12, Running: 4, Read: true},
+		{Name: "docs", Agents: 1, Read: true},
+	}}
 }
 
-func boardModel() *Model {
-	m := New(widgets.Look{Plain: true})
-	m.SetRows(boardRows())
-	return m
-}
+func fleetsModel(w World) *Model { return New(widgets.Look{Plain: true}).Showing(w) }
 
-// Below 60 by 16 the frame is one line naming the minimum; at 80, 120 and 200 columns
-// the board keeps the same rows and drops columns in priority order, last first.
+// Below 60 by 16 the frame is one line naming the minimum, and at or above it
+// the frame fills the terminal, row for row.
 //
-// What it costs when this fails: a small terminal gets a torn frame, or a wide one
-// loses rows, and the person cannot tell which.
-func TestWidthBands(t *testing.T) {
+// What it costs when this fails: a small terminal gets a torn frame, or a big
+// one a frame that stops short.
+func TestTheFloorAndTheFill(t *testing.T) {
 	t.Parallel()
 	for _, size := range [][2]int{{59, 15}, {59, 40}, {200, 15}} {
-		r := uitest.Run(uitest.ModelScreen(boardModel()), size[0], size[1])
+		r := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), size[0], size[1])
 		if strings.Count(r.Frame, "\n") != 0 || !strings.Contains(r.Frame, "60x16") {
 			t.Errorf("at %dx%d the frame is not one line naming 60x16:\n%s", size[0], size[1], r.Frame)
 		}
 	}
-	uitest.Golden(t, "small", uitest.Run(uitest.ModelScreen(boardModel()), 59, 15).Frame)
-	for _, c := range []struct {
-		w, h int
-		kept []string
-	}{
-		{60, 16, []string{"agent", "state"}},
-		{80, 24, []string{"agent", "state", "ticket"}},
-		{120, 40, []string{"agent", "state", "ticket", "branch"}},
-		{200, 50, []string{"agent", "state", "ticket", "branch", "idle"}},
-	} {
-		frame := uitest.Run(uitest.ModelScreen(boardModel()), c.w, c.h).Frame
-		for _, col := range boardCols() {
-			if has := strings.Contains(frame, col.head); has != slices.Contains(c.kept, col.head) {
-				t.Errorf("at %dx%d column %q shown=%v, want %v:\n%s", c.w, c.h, col.head, has, !has, frame)
-			}
-		}
-		for _, row := range boardRows() {
-			if strings.Count(frame, row[0]) != 1 {
-				t.Errorf("at %dx%d the row %q is not drawn once:\n%s", c.w, c.h, row[0], frame)
-			}
+	uitest.Golden(t, "small", uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 59, 15).Frame)
+	for _, size := range [][2]int{{60, 16}, {80, 24}, {120, 40}, {200, 50}} {
+		frame := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), size[0], size[1]).Frame
+		if rows := strings.Count(frame, "\n") + 1; rows != size[1] {
+			t.Errorf("at %dx%d the frame is %d rows:\n%s", size[0], size[1], rows, frame)
 		}
 	}
 }
 
-// A resize in the middle of a screen keeps the selection, drawn on the same row.
+// The frame is the brand line, the tabs, one panel titled with the screen and
+// the key bar. Fleets is lit; only the fleets with something running, needing
+// a person or in this folder get a tab, each need a count, and the rest fold
+// to +N. The selection opens on this folder's fleet, and the key bar names the
+// command that does the same for it.
+//
+// What it costs when this fails: bare skein opens on a screen that does not
+// say where you are, or hides a fleet that needs you behind +N.
+func TestTheFrame(t *testing.T) {
+	t.Parallel()
+	frame := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 80, 24).Frame
+	uitest.Golden(t, "fleets-80", frame)
+	lines := strings.Split(frame, "\n")
+	if !strings.HasPrefix(lines[0], " :● skein  v0.5.0") || strings.Contains(lines[0], "Engine") {
+		t.Errorf("the brand line is %q, not the mark, the name and the version with no Engine while it is up", lines[0])
+	}
+	if want := " [Fleets] ╎  acme  2  shop  +2"; lines[1] != want {
+		t.Errorf("the tabs are %q, not %q", lines[1], want)
+	}
+	if !strings.HasPrefix(lines[2], "╭─ Fleets ─") || !strings.HasPrefix(lines[len(lines)-2], "╰─") {
+		t.Errorf("the panel is not titled Fleets, edge to edge:\n%s", frame)
+	}
+	sel := 0
+	for _, l := range lines {
+		if strings.Contains(l, "▌›") {
+			sel++
+			if !strings.Contains(l, "acme") || !strings.Contains(l, "6 running (2 need you)") || !strings.Contains(l, "← this folder") {
+				t.Errorf("the selected row is %q, not this folder's fleet with its counts", l)
+			}
+		}
+	}
+	if sel != 1 {
+		t.Errorf("%d rows are selected, not 1:\n%s", sel, frame)
+	}
+	foot := lines[len(lines)-1]
+	if !strings.Contains(foot, "↑↓  move") || !strings.Contains(foot, "q  quit") || !strings.HasSuffix(foot, "$ skein status --project acme") {
+		t.Errorf("the key bar is %q, not the keys and the selected fleet's command", foot)
+	}
+	moved := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 80, 24, "down").Frame
+	if !strings.Contains(moved, "▌› shop") || !strings.Contains(moved, "$ skein status --project shop") {
+		t.Errorf("down did not move the selection and its command to shop:\n%s", moved)
+	}
+}
+
+// The Engine is on the brand line only when it is not up, and a fleet's counts
+// are "reading" until they come and unread, never 0, where they could not be
+// read (R5).
+//
+// What it costs when this fails: a newcomer meets the word Engine before it
+// matters, or a fleet nobody could read shows as nothing running.
+func TestTheEngineAndUnreadCounts(t *testing.T) {
+	t.Parallel()
+	for e, want := range map[Engine]string{
+		EngineNeverRan: "", EngineUp: "",
+		EngineDown:   "○ Engine down",
+		EngineOther:  "○ Engine is another release: skein engine restart",
+		EngineUnread: "○ Engine unread",
+	} {
+		w := fourFleets()
+		w.Engine = e
+		if e == EngineOther {
+			w.EngineWhy = "skein engine restart"
+		}
+		brand, _, _ := strings.Cut(uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame, "\n")
+		if got := strings.Contains(brand, "Engine"); got != (want != "") || (want != "" && !strings.HasSuffix(brand, want)) {
+			t.Errorf("engine %d: the brand line is %q, want it to end %q", e, brand, want)
+		}
+	}
+	w := World{Version: "v0.5.0", Engine: EngineUp, Fleets: []Fleet{{Name: "acme", Agents: 2}}}
+	if f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame; !strings.Contains(f, "reading…") {
+		t.Errorf("a fleet before its counts is not reading:\n%s", f)
+	}
+	w.Counted, w.Fleets[0].Why = true, "claude agents --json: exit status 1"
+	if f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame; !strings.Contains(f, "unread: claude agents --json") || strings.Contains(f, "nothing running") {
+		t.Errorf("a fleet whose counts were not read is not unread with why:\n%s", f)
+	}
+}
+
+// A resize keeps the selection on its fleet.
 //
 // What it costs when this fails: a person who widens their terminal loses their place.
 func TestResizeKeepsSelection(t *testing.T) {
 	t.Parallel()
-	m := boardModel()
+	m := fleetsModel(fourFleets())
 	s := uitest.ModelScreen(m)
-	uitest.Run(s, 200, 50, "j", "l", "l")
-	want := keys.Selection{Row: 1, Col: 2}
-	if m.Selection() != want {
-		t.Fatalf("the selection is %v before the resize, want %v", m.Selection(), want)
-	}
+	uitest.Run(s, 200, 50, "down")
 	for _, size := range [][2]int{{80, 24}, {60, 16}, {120, 40}} {
 		r := uitest.Feed(s, tea.WindowSizeMsg{Width: size[0], Height: size[1]})
-		if m.Selection() != want {
-			t.Errorf("after a resize to %dx%d the selection is %v, want %v", size[0], size[1], m.Selection(), want)
-		}
-		// the frame is the name, the head, its rule, then the rows: row 1 is line 4
-		if strings.Count(r.Frame, "> ") != 1 || !strings.Contains(strings.Split(r.Frame, "\n")[4], "> ") {
-			t.Errorf("after a resize to %dx%d the mark left row 1:\n%s", size[0], size[1], r.Frame)
+		if strings.Count(r.Frame, "▌›") != 1 || !strings.Contains(r.Frame, "▌› shop") {
+			t.Errorf("after a resize to %dx%d the selection left shop:\n%s", size[0], size[1], r.Frame)
 		}
 	}
 }

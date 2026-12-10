@@ -52,7 +52,7 @@ docs/register/G-200.md	the watch	2
 docs/register/G-220.md	the watch	1
 docs/register/G-352.md	the watch	1
 docs/register/G-454.md	the watch	1
-docs/register/G-468.md	runner	2
+docs/register/G-468.md	runner	1
 docs/register/G-473.md	the watch	1
 docs/register/G-475.md	the watch	2
 docs/register/G-478.md	the watch	1

@@ -1,10 +1,12 @@
 // Package tui is skein's terminal app: one full-screen program whose root model holds
-// the screen on show, the terminal's size and an error line. Every screen extends it.
-// It reads nothing. Its colours are the widgets' Look, so it names none, and the
-// hook links none of it.
+// the world it read, the screen on show, the terminal's size and an error line, and
+// draws them in the app's frame: the brand line, the tabs, one panel and the key bar.
+// It reads through the Source it is handed. Its colours are the widgets' Look, so it
+// names none, and the hook links none of it.
 package tui
 
 import (
+	"context"
 	"errors"
 	"os"
 
@@ -15,46 +17,81 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// A Screen is one of the app's screens. The root is the only one so far.
+// A Screen is one of the app's screens.
 type Screen int
 
-// ScreenRoot is the screen the app opens on.
-const ScreenRoot Screen = iota
+// ScreenFleets is the screen the app opens on: every fleet skein knows.
+const ScreenFleets Screen = iota
 
-// Model is the root model. It holds the screen on show, the terminal's size and
-// the error line, and is driven as go-console's uitest drives a model: Update
-// returns only a command, and View the frame as text.
+// Model is the root model. It holds the world, the screen on show, the
+// terminal's size and the error line, and is driven as go-console's uitest
+// drives a model: Update returns only a command, and View the frame as text.
 type Model struct {
 	look          widgets.Look
+	src           Source
+	ctx           context.Context // what every reading of src is under
+	world         World
 	screen        Screen
 	width, height int
 	err           string
 	help          bool // the help overlay is open
-	rows          [][]string
-	sel           keys.Selection
+	sel           int  // the selected row of the screen's rows that act
+	placed        bool // the selection was put on this folder's fleet
+	seen          bool // a world was read: until then the Engine is not named
 }
 
-// New is the root model, drawn in look, on the root screen, with no size until
-// the terminal says one.
-func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenRoot} }
+// New is the root model, drawn in look, on the Fleets screen, reading nothing
+// and with no size until the terminal says one.
+func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenFleets} }
 
-// scopes is the keys the screen on show takes: every screen's, and the help
-// overlay's while it is open, and the movement keys while the board has rows.
+// Reading is m reading its world through src, each reading under ctx.
+func (m *Model) Reading(ctx context.Context, src Source) *Model {
+	m.src, m.ctx = src, ctx
+	return m
+}
+
+// Showing is m showing w, as read: for a test, and for a world read before
+// the app opens.
+func (m *Model) Showing(w World) *Model {
+	m.see(w)
+	return m
+}
+
+// see takes w as the world: the selection stays on the fleet it was on, and
+// opens on this folder's fleet.
+func (m *Model) see(w World) {
+	was := ""
+	if f, ok := m.selected(); ok {
+		was = f.Name
+	}
+	m.world, m.seen = w, true
+	for i, f := range w.Fleets {
+		if (was != "" && f.Name == was) || (was == "" && !m.placed && f.Here) {
+			m.sel, m.placed = i, true
+		}
+	}
+	m.sel = min(max(m.sel, 0), max(len(w.Fleets)-1, 0))
+}
+
+// selected is the fleet the selection is on, if any.
+func (m *Model) selected() (Fleet, bool) {
+	if m.screen != ScreenFleets || m.sel >= len(m.world.Fleets) {
+		return Fleet{}, false
+	}
+	return m.world.Fleets[m.sel], true
+}
+
+// scopes is the keys the screen on show takes: every screen's, the help
+// overlay's while it is open, and the movement keys while it has rows.
 func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
-	if len(m.rows) > 0 {
+	if len(m.world.Fleets) > 0 {
 		return []keys.Scope{keys.Move, keys.All}
 	}
 	return []keys.Scope{keys.All}
 }
-
-// SetRows gives the board its rows: a cell for each of the board's columns, in their order.
-func (m *Model) SetRows(rows [][]string) { m.rows = rows }
-
-// Selection is the board's selected cell, kept across a resize.
-func (m *Model) Selection() keys.Selection { return m.sel }
 
 // Screen is the screen on show.
 func (m *Model) Screen() Screen { return m.screen }
@@ -69,7 +106,7 @@ func (m *Model) Err() string { return m.err }
 type ErrMsg struct{ Err error }
 
 // ErrNoTerminal is Run's answer off a terminal: a full screen needs one to draw on.
-var ErrNoTerminal = errors.New("skein tui draws on a terminal, and this is not one")
+var ErrNoTerminal = errors.New("skein's app draws on a terminal, and this is not one")
 
 // Run runs m full screen on the process's terminal until it quits.
 func Run(m *Model) error {

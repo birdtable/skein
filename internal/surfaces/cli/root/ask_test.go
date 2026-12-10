@@ -354,14 +354,12 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 
 	// #203's picker: with several projects registered and no roster here,
 	// a command that reaches for one asks which of a person, and bare
-	// skein asks it before its menu; in an agent's session neither asks.
+	// skein, whose app shows every fleet, asks nothing; in an agent's
+	// session neither asks.
 	for _, agent := range []string{"", "builder"} {
 		for _, argv := range [][]string{{"status"}, {}} {
 			want := []string{"Which project?"}
-			if len(argv) == 0 {
-				want = append(want, "What would you like to do?")
-			}
-			if agent != "" {
+			if agent != "" || len(argv) == 0 {
 				want = nil
 			}
 			if qs := pickerAsks(t, agent, argv...); !slices.Equal(qs, want) {
@@ -379,8 +377,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 
 // pickerAsks runs argv as agent ("" for a person), in a folder with no
 // roster and two projects registered, answering no to every yes or no,
-// zeta to which project and quit to the menu (a pick can't be backed out of
-// as lines), and returns what it asked.
+// zeta to which project, and returns what it asked.
 func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	t.Helper()
 	t.Setenv("SKEIN_AGENT", agent)
@@ -393,7 +390,7 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 		}
 	}
 	p := &ask.Person{Reply: func(title string) (string, bool) {
-		got, ok := map[string]string{"Which project?": "zeta", "What would you like to do?": "quit"}[title]
+		got, ok := map[string]string{"Which project?": "zeta"}[title]
 		return got, ok
 	}}
 	atTerminal(t, p)
@@ -402,18 +399,6 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	tree.SetOut(new(strings.Builder))
 	_ = tree.Execute() //nolint:errcheck // what was asked is the test
 	return p.Asked()
-}
-
-// every row the menu offers is a command in the tree, under the name
-// package names gives it, so a rename or a removal can't leave a row that
-// runs nothing.
-func TestTheMenuOffersOnlyCommands(t *testing.T) {
-	tree := newRoot("", "")
-	for _, name := range cmd.MenuNames() {
-		if c, _, err := tree.Find([]string{name}); err != nil || c == tree || c.Name() != name {
-			t.Errorf("the menu offers %s, which is no command", name)
-		}
-	}
 }
 
 // loadNow is the one-minute load for a failure message, or says it is unread (R5).
