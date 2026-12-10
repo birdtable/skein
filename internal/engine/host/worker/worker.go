@@ -133,12 +133,17 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 	var ends []time.Time
 	for {
 		c.say("%s's worker starts", f.Name)
-		why := c.once(ctx, f)
+		why, clean := c.once(ctx, f)
 		if ctx.Err() != nil {
 			c.say("%s's worker is ended", f.Name)
 			return
 		}
-		if f.OnCall && !c.listed(f) {
+		// A worker on call ends of itself once its wait for a Command ends
+		// with none, and its time on call is the Command's bound, longer
+		// than that wait: it is often still listed, and that end is no crash,
+		// so no pause, no count toward Most and no "off the list" after.
+		// Listed still, it has a worker again at the next reading (match).
+		if f.OnCall && (clean || !c.listed(f)) {
 			c.say("%s's worker on call ended: %s; no Command waits for it", f.Name, why)
 			return
 		}
@@ -181,20 +186,20 @@ func (c pool) listed(f spec.Fleet) bool {
 	return slices.ContainsFunc(fleets, f.Same)
 }
 
-// once runs f's worker to its end and is how it ended. A panic in this
-// process while it starts or runs one is how it ended too, never the
-// Engine's end.
-func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
+// once runs f's worker to its end and is how it ended, and whether that was
+// a clean exit, code 0 and no signal. A panic in this process while it
+// starts or runs one is how it ended too, never the Engine's end.
+func (c pool) once(ctx context.Context, f spec.Fleet) (why string, clean bool) {
 	defer func() {
 		if r := recover(); r != nil {
-			why = fmt.Sprintf("its start panicked: %v", r)
+			why, clean = fmt.Sprintf("its start panicked: %v", r), false
 		}
 	}()
 	var out io.Writer
 	if c.Log != nil {
 		w, err := appendTo(c.Log(f))
 		if err != nil {
-			return "its log could not be opened: " + err.Error()
+			return "its log could not be opened: " + err.Error(), false
 		}
 		defer w.Close() //nolint:errcheck // the log of a run that ended; nothing is read from it here
 		out = w
@@ -210,13 +215,13 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 	var ended proc.Ended
 	switch {
 	case errors.As(err, &ended):
-		return "ended by " + ended.Why
+		return "ended by " + ended.Why, false
 	case err != nil:
-		return err.Error()
+		return err.Error(), false
 	case r.Signal != nil:
-		return "killed by " + r.Signal.String()
+		return "killed by " + r.Signal.String(), false
 	}
-	return fmt.Sprintf("exit %d", r.Code)
+	return fmt.Sprintf("exit %d", r.Code), r.Code == 0
 }
 
 // say is c.Say, when there is one.

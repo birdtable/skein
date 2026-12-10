@@ -1,0 +1,3 @@
+body: |-
+  - The Engine no longer treats an idle worker on call as a crash. A fleet it does not own gets a worker for each Command, which ends of itself after 50 seconds with none, while the fleet stays on call for 60. The Engine read that end as a failure: it logged "ended: exit 0; it runs again in 10s" and then "off the list", counted it toward the limit that holds a worker, and a few Commands in an hour held the worker, so the fleet's next Command had none to answer it. The end is now said once, as "on call ended", and counts for nothing.
+time: 2026-12-10T14:12:11.000000+01:00
