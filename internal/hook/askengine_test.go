@@ -215,6 +215,9 @@ func TestADoorMismatchNamesBothReleases(t *testing.T) { //nolint:paralleltest //
 	x.d.Release = "v0.4.1"
 	x.run(EvPreToolUse, GuardGate, bash("ls"))
 	want := reasons.AnotherVersion("v0.4.0", "v0.4.1")
+	if !strings.Contains(want, "Retrying won't help until it's restarted: tell your lead.") {
+		t.Errorf("the sentence %q does not say retrying won't help and whom to tell", want)
+	}
 	if said := x.out.String() + x.err.String(); !strings.Contains(said, want) || !strings.Contains(want, "v0.4.0") || !strings.Contains(want, "v0.4.1") {
 		t.Errorf("said %q, want it to say %q", said, want)
 	}
