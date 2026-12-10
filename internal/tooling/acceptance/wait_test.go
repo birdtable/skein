@@ -26,7 +26,7 @@ type waitKeeper struct {
 	rows waitRows
 }
 
-func (k waitKeeper) Rows(string) (door.Rows, error) { return k.rows, nil }
+func (k waitKeeper) Rows(_ context.Context, fleet string) (door.Rows, error) { return k.rows, nil }
 
 // ProjectRows is door.Keeper's: this keeper has no machine database.
 func (waitKeeper) ProjectRows() (spec.ProjectRows, error) {

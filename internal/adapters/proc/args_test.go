@@ -59,6 +59,25 @@ func TestALeftOutProcessReadsUnknownNeverNotRunning(t *testing.T) {
 	}
 }
 
+// A process go-proc could not read in time (its bound is a second a pid) is
+// unknown, never absent, and the refusal says so in plain words with its pid.
+//
+// What it costs when this fails: a start goes ahead beside a claude whose
+// command line stalled, and two processes write one transcript (R4); or it
+// refuses with a bare library error nobody can act on.
+func TestAnUnreadPidReadsUnknownAndSaysSo(t *testing.T) {
+	t.Parallel()
+	read := []gp.Cmdline{{Pid: 12, Argv: []string{"claude", "--resume", "a"}}}
+	unread := &gp.CmdlinesUnreadError{Pids: []int{4242}}
+	got, err := argsOf(read, unread, "claude")
+	if got != nil || !errors.Is(err, gp.ErrCmdlinesUnread) {
+		t.Fatalf("%+v, %v; want no lines and the unread error", got, err)
+	}
+	if msg := err.Error(); !strings.Contains(msg, "4242") || !strings.Contains(msg, "unknown") || !strings.Contains(msg, "claude") {
+		t.Errorf("the refusal does not say which pid is unknown: %q", msg)
+	}
+}
+
 // An npm install of claude runs as node with the package's cli.js in
 // its arguments, by the shim or by hand: that line counts, from cli.js on, so
 // the runtime reads its flags; a plain node does not.

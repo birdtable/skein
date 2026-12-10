@@ -50,12 +50,12 @@ func printWarnings(r StatusReport) {
 // an instance's the agent that ran it.
 func budgetFindings(ctx context.Context, st StatusReport) []watch.Finding {
 	var items []watch.ItemSpend
-	for _, it := range st.usage.Items {
-		lead := it.Lead
-		if in, ok := readInstance(ctx, st.dirs, st.Project, it.Agent); ok && lead == "" {
-			lead = in.Parent
-		}
-		items = append(items, watch.ItemSpend{Agent: it.Agent, Lead: lead, Item: it.Item, Tokens: it.Tokens,
+	parent := func(agent string) (string, bool) {
+		in, ok := readInstance(ctx, st.dirs, st.Project, agent)
+		return in.Parent, ok
+	}
+	for _, it := range usage.Leads(st.usage.Items, parent) {
+		items = append(items, watch.ItemSpend{Agent: it.Agent, Lead: it.Lead, Item: it.Item, Tokens: it.Tokens,
 			Budget: it.Budget.Tokens, WarnAt: it.WarnAt, Verdict: it.Verdict})
 	}
 	return watch.AssessBudgets(items)

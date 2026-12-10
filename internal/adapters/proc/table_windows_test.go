@@ -28,7 +28,7 @@ func TestTheWindowsTableHoldsThisProcess(t *testing.T) {
 		t.Fatalf("this process in the table: %+v (found %v)", me, ok)
 	}
 	at, ok := When(me.Start)
-	if !ok || time.Since(at) < 0 || time.Since(at) > 24*time.Hour {
+	if !ok || at.After(time.Now()) || at.Before(time.Now().Add(-24*time.Hour)) {
 		t.Errorf("its start %q reads as %v (%v)", me.Start, at, ok)
 	}
 	if got, err := Start(os.Getpid()); err != nil || got != me.Start {

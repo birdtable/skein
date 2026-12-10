@@ -112,14 +112,17 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 		name, caller string
 		want         []string
 	}{
-		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's, so ask your own lead, hub, to reach it"}},
-		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "ask your own lead, hub"}},
-		{"shop/builder-a", formation.Operator, []string{"whose lead is shop/lead-b", "so reach it through its lead"}},
+		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein send --project shop builder-a \"<text>\" --apply"}},
+		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein send --project shop builder-a \"<text>\" --apply"}},
+		{"shop/builder-a", formation.Operator, []string{"whose lead is shop/lead-b", "skein send --project shop builder-a"}},
 		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no project called gone is registered on this machine", "ask your own lead, hub"}},
 		{"builder-z", "builder-2", nil},
 		{"acme/builder-9", "builder-2", nil},
 	} {
 		got := New(d).Refusal(acme, c.name, c.caller)
+		if c.name == "gone/builder-a" && strings.Contains(got, "skein send --project") {
+			t.Errorf("%s: %q names a --project form for a project no one registered", c.name, got) // it would not deliver
+		}
 		if c.want == nil {
 			if got != "" {
 				t.Errorf("%s: %q, want the roster's own refusal", c.name, got)

@@ -1,6 +1,7 @@
 package process
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -34,7 +35,16 @@ type Fleets struct {
 	open  func(name string) (FleetDatabase, error)
 	has   func(name string) (bool, error)
 	dbs   map[string]FleetDatabase
-	sends spec.SendLog // the machine's database, under mu: a restore changes it
+	// used is when each fleet's database was last handed to a caller, and
+	// closing each fleet whose database a let-go is closing, closed when it
+	// has (open.go).
+	used map[string]time.Time
+	// lastUse and usedBy are each fleet's last hand-out to a caller and its
+	// asker, kept past an idle close, for `skein engine`.
+	lastUse map[string]time.Time
+	usedBy  map[string]string
+	closing map[string]chan struct{}
+	sends   spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
 	openMachine func() (MachineDatabase, error)
 	// decide answers a hook's question and host is the machine its record
@@ -72,6 +82,8 @@ type Fleets struct {
 	// reads a database whole, and a let-go or the stop takes it, so no
 	// database closes under either.
 	machine io.Closer
+	files   Filer // nil reads no database's files (footprint.go)
+	procs   func() []spec.EngineProcess
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex
@@ -85,7 +97,7 @@ type Fleets struct {
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
-		refused: map[string]string{}, onCall: map[string]called{}}
+		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, onCall: map[string]called{}}
 	f.stream = newStream(f.ownedNames)
 	f.taken = make(chan struct{}, 1)
 	return f
@@ -193,22 +205,9 @@ func ownable(name, file string) error {
 // or that can't be put on the list, is not owned, and its database is
 // closed again.
 func (f *Fleets) take(fl spec.Fleet, listing bool) error {
-	if _, ok := f.dbs[fl.Name]; !ok && f.open != nil { // its ledger's calls may have opened it
-		db, err := f.open(fl.Name)
-		if err != nil {
+	if f.open != nil { // its ledger's calls may have opened it
+		if _, err := f.openOne(fl.Name); err != nil {
 			return fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", fl.Name, err)
-		}
-		f.dbs[fl.Name] = db
-		f.opened()
-		if a, ok := db.(announcer); ok {
-			name := fl.Name
-			a.Announce(func(tables []string) { f.stream.moved(name, tables) })
-		}
-		if t, ok := db.(slowTeller); ok && f.say != nil {
-			name, say := fl.Name, f.say
-			t.TellSlow(func(what string, took time.Duration) {
-				say("%s's writer was held %s by %s", name, took.Round(time.Millisecond), what)
-			})
 		}
 	}
 	if listing && f.keep != nil {
@@ -339,12 +338,8 @@ func (f *Fleets) closeOne(name string) error {
 		return nil
 	}
 	delete(f.dbs, name)
-	if a, ok := db.(announcer); ok {
-		a.Announce(nil)
-	}
-	if t, ok := db.(slowTeller); ok {
-		t.TellSlow(nil)
-	}
+	delete(f.used, name)
+	unwire(db)
 	return db.Close()
 }
 
@@ -362,7 +357,7 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 	delete(f.owned, name)
 	delete(f.env, name)
 	var errs []error
-	if err := f.closeOne(name); err != nil {
+	if err := f.shut(name); err != nil {
 		errs = append(errs, fmt.Errorf("%s is let go, and its database did not close: %w", name, err))
 	}
 	if f.drop != nil {
@@ -377,9 +372,10 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 }
 
 // Rows are the owned fleet name's rows, written through its database's one
-// writer. A name skein.toml does not allow is refused, and so is a fleet
-// not owned, or owned with no database open.
-func (f *Fleets) Rows(name string) (door.Rows, error) {
+// writer, opened again if it was closed. A name skein.toml does not allow is
+// refused, and so is a fleet not owned, or owned by an engine that opens no
+// database.
+func (f *Fleets) Rows(ctx context.Context, name string) (door.Rows, error) {
 	if !paths.IsName(name) {
 		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
 	}
@@ -390,9 +386,15 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 	}
 	db, ok := f.dbs[name]
 	if !ok {
-		return nil, fmt.Errorf("%s is owned with no database open, so its rows can't be kept", name)
+		if f.open == nil {
+			return nil, fmt.Errorf("%s is owned with no database open, so its rows can't be kept", name)
+		}
+		var err error
+		if db, err = f.openOne(name); err != nil {
+			return nil, fmt.Errorf("%s's database can't be opened again, so its rows can't be kept: %w", name, err)
+		}
 	}
-	return db, nil
+	return f.handOut(ctx, name, db), nil
 }
 
 // Ledger is the database the fleet name's ledger and events are kept in, the
@@ -400,14 +402,14 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 // stops or lets the fleet go, with no entry on the list and no worker. A
 // read (write false) of a fleet that has no database is nil and no error,
 // and makes none. A name skein.toml does not allow is refused.
-func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
+func (f *Fleets) Ledger(ctx context.Context, name string, write bool) (door.Rows, error) {
 	if !paths.IsName(name) {
 		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if db, ok := f.dbs[name]; ok {
-		return db, nil
+		return f.handOut(ctx, name, db), nil
 	}
 	if f.open == nil || f.has == nil {
 		return nil, fmt.Errorf("this engine opens no database, so %s's ledger is not kept", name)
@@ -421,13 +423,11 @@ func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
 			return nil, nil
 		}
 	}
-	db, err := f.open(name)
+	db, err := f.openOne(name)
 	if err != nil {
 		return nil, fmt.Errorf("%s's database can't be opened: %w", name, err)
 	}
-	f.dbs[name] = db
-	f.opened()
-	return db, nil
+	return f.handOut(ctx, name, db), nil
 }
 
 // opened tells the weighing, without waiting, that a fleet's database was

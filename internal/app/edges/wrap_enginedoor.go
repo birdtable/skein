@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"errors"
 	"io"
 	"time"
 
@@ -248,6 +249,27 @@ func (w engineReadsEdge) EventsOfKind(ctx context.Context, project, kind string,
 	return recordedRead(ctx, w, "events", project, func() ([]spec.SpoolEvent, error) {
 		return w.reads.EventsOfKind(ctx, project, kind, from, to)
 	})
+}
+
+// EventsAfter is spec.EngineEventIncrements' EventsAfter, recorded, where
+// the reads it wraps take one: an error where they do not, so the caller
+// reads every row again.
+func (w engineReadsEdge) EventsAfter(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (rows []spec.SpoolEvent, held int, counted bool, err error) {
+	inc, ok := w.reads.(spec.EngineEventIncrements)
+	if !ok {
+		return nil, 0, false, errors.New("these engine reads take no cursor")
+	}
+	type got struct {
+		rows    []spec.SpoolEvent
+		held    int
+		counted bool
+	}
+	g, err := recordedRead(ctx, w, "events", project, func() (got, error) {
+		rows, held, counted, err := inc.EventsAfter(ctx, project, kind, from, to, after)
+		return got{rows, held, counted}, err
+	})
+	rows, held, counted = g.rows, g.held, g.counted
+	return rows, held, counted, err
 }
 
 // WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,

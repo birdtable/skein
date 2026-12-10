@@ -32,7 +32,7 @@ func TestAFleetOwnedLaterIsWeighedAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitWeighed(t, weighed, "acme")
-	if _, err := f.Ledger("tidy", false); err != nil {
+	if _, err := f.Ledger(context.Background(), "tidy", false); err != nil {
 		t.Fatal(err)
 	}
 	waitWeighed(t, weighed, "tidy")

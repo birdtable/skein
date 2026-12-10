@@ -30,7 +30,7 @@ func (fl *crew) lastContext(agent string) (int64, bool) {
 }
 
 func (r reading) Cleared(agent string) bool {
-	return bound.Cleared(rootCtx(), r.fl.Dirs, r.fl.Roster.Project, agent)
+	return bound.Cleared(r.at.Within(rootCtx()), r.fl.Dirs, r.fl.Roster.Project, agent)
 }
 
 func (r reading) LastContext(agent string) (int64, bool) { return r.fl.lastContext(agent) }

@@ -53,7 +53,7 @@ func askUpTo[M any](mux *http.ServeMux, k Keeper, path string, limit int64, head
 			return
 		}
 		_, fleet := head(&m) // read since the body was
-		rows, err := k.Rows(fleet)
+		rows, err := k.Rows(r.Context(), fleet)
 		var got any
 		if err == nil {
 			got, err = do(r.Context(), rows, &m)

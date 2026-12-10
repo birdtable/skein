@@ -1,0 +1,2 @@
+# Tests that still compare a measured wall-clock time with a bar, as file:Test. The list only
+# shrinks: a test that no longer offends comes off it, and one not on it that offends is red.

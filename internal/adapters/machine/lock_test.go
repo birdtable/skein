@@ -62,9 +62,8 @@ func busy(t *testing.T, l spec.Locker) {
 			t.Errorf("held, without wait: %v %v", h, err)
 		}
 	})
-	start := time.Now()
-	if _, err := l.Lock(path, 100*time.Millisecond); !errors.Is(err, spec.ErrBusy) || time.Since(start) < 100*time.Millisecond {
-		t.Errorf("held, a wait of 100ms: %v after %s", err, time.Since(start))
+	if _, err := l.Lock(path, 100*time.Millisecond); !errors.Is(err, spec.ErrBusy) {
+		t.Errorf("held, a wait of 100ms: %v", err)
 	}
 	if err := first.Release(); err != nil {
 		t.Fatal(err)

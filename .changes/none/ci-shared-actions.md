@@ -1,1 +1,0 @@
-The workflows take the change selection's fail-safe, the verdict, the tree proof and the nightly report from birdtable/ci's shared actions; what is tested, released and shipped is the same, so a person running skein notices nothing.

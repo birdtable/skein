@@ -35,7 +35,7 @@ func holdRows(r Rows) (spec.HoldRows, error) {
 
 // holdRoutes adds the holds' read, put and release to mux.
 func holdRoutes(mux *http.ServeMux, k Keeper) {
-	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
+	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	writeInto(mux, into, HoldsPutPath, maxBody, holdsPutHead, putHolds)
 	mux.HandleFunc("POST "+HoldsReadPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineHoldsAsk
@@ -77,7 +77,7 @@ func putHolds(ctx context.Context, r Rows, m *spec.EngineHoldsPut) error {
 
 // readHolds is the holds of project, none where it has no database.
 func readHolds(ctx context.Context, k Keeper, project string) ([]spec.StopHold, error) {
-	rows, err := k.Ledger(project, false)
+	rows, err := k.Ledger(ctx, project, false)
 	if err != nil || rows == nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func readHolds(ctx context.Context, k Keeper, project string) ([]spec.StopHold, 
 // releaseHolds is the agents m releases, none where the fleet has no
 // database.
 func releaseHolds(ctx context.Context, k Keeper, m spec.EngineHoldsRelease) ([]string, error) {
-	rows, err := k.Ledger(m.Project, false)
+	rows, err := k.Ledger(ctx, m.Project, false)
 	if err != nil || rows == nil {
 		return nil, err
 	}

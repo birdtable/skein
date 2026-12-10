@@ -71,9 +71,10 @@ func stepFree(has func(string) bool) string {
 // sweeps are the detail tables in the order they are swept: a row before
 // the rows it names, so what a deleted row named can go after it.
 func sweeps() []ageOut {
-	none := func(func(string) bool) string { return sqlTrue }
 	return []ageOut{
-		{table: eventsTable, at: atColumn, keeps: none},
+		{table: eventsTable, at: atColumn, keeps: func(func(string) bool) string {
+			return `events.src <> '` + edgeDaySrc + `'` // a day's rollup of the edges is kept for good
+		}},
 		{table: toolCallsTable, at: atColumn, keeps: func(has func(string) bool) string {
 			conds := []string{sqlTrue}
 			if has("decisions") {
@@ -154,12 +155,17 @@ func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, err
 func (w *Writer) sweepTable(ctx context.Context, sw ageOut, has func(string) bool, cutoff time.Time) (spec.Swept, error) {
 	s := spec.Swept{Table: sw.table, Cutoff: cutoff}
 	if sw.table != costLinesTable {
+		// The job scans into waiting, not into s: queueIntake returns ctx's
+		// error while the writer may still run the job, and the writer's
+		// goroutine must not write what this one returns.
+		var waiting int64
 		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
 			return tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s < $1 AND NOT %s`, sw.table, sw.at, done(sw.table)),
-				cutoff).Scan(&s.Waiting)
+				cutoff).Scan(&waiting)
 		}); err != nil {
 			return s, err
 		}
+		s.Waiting = waiting
 	}
 	for {
 		var n int64

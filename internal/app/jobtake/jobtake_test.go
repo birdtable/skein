@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A take keeps its run in the job history as it starts, with no end, and
@@ -52,7 +53,40 @@ func TestATakeKeepsItsRunAtTheTakeAndTheRelease(t *testing.T) {
 	tk = Ask(paths.Dirs{}, "acme", "builder-2", "check", "task check").Keeping(History{Runs: down, Machine: "box"})
 	tk.Taken(t.Context(), 0, tell)
 	tk.Release(t.Context(), func() error { freed = true; return nil }, 0, tell)
-	if n := strings.Count(strings.Join(said, ""), "was not kept in the job history: skein is not up"); n != 1 || !freed {
+	if n := strings.Count(strings.Join(said, ""), "was not kept in the job history now, and is sent again at the next: skein is not up"); n != 1 || !freed {
 		t.Errorf("a down Engine was said %d times (want 1), freed %v: %q", n, freed, said)
+	}
+}
+
+// A run the Engine did not answer for is kept in a file and sent by the
+// next take, so a busy Engine loses none from the job history.
+//
+// What it costs when this fails: runs taken while the Engine is slow are
+// missing from skein job history for good.
+func TestARunTheEngineMissedIsSentAtTheNextTake(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	var said []string
+	tell := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+	down := &contract.Kept{Down: errors.New("no answer within 2s")}
+	tk := Ask(d, "acme", "builder-2", "tests", "go test").Keeping(History{Runs: down, Machine: "box"})
+	tk.Taken(t.Context(), 1, tell)
+	tk.Release(t.Context(), func() error { return nil }, 0, tell)
+
+	up := &contract.Kept{}
+	next := Ask(d, "acme", "builder-2", "tests", "go test").Keeping(History{Runs: up, Machine: "box"})
+	next.Taken(t.Context(), 2, tell)
+	runs, err := up.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+	if err != nil || len(runs) != 2 {
+		t.Fatalf("after the next take the history holds %d runs (%v); want the missed run and the new one: %+v", len(runs), err, runs)
+	}
+	var ended int
+	for _, r := range runs {
+		if r.EndedAt != nil {
+			ended++
+		}
+	}
+	if ended != 1 {
+		t.Errorf("%d runs ended in the history, want the missed run's end kept: %+v", ended, runs)
 	}
 }

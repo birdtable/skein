@@ -24,9 +24,11 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
@@ -84,17 +86,43 @@ func New(addr string, d LocalDialer) Client {
 	return Client{where: func() (string, error) { return addr, nil }, dial: d}
 }
 
-// client is an HTTP client of the socket where names now, each request
-// one connection, and its address; limit bounds a request where it is not
-// 0, as the context does where it is.
+// client is an HTTP client of the socket where names now, and its address;
+// limit bounds a request where it is not 0, as the context does where it
+// is. A client of the machine's own dial shares one connection a socket
+// with every other call of the process, so a round's calls open one socket,
+// not one each; any other dialer's calls each open their own.
 func (c Client) client(limit time.Duration) (*http.Client, string, error) {
 	addr, err := c.where()
 	if err != nil {
 		return nil, "", err
 	}
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return c.dial.Local(ctx, addr) }
-	return &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: limit}, addr, nil
+	return &http.Client{Transport: asking{next: transportTo(addr, c.dial), who: askerName(os.Args)}, Timeout: limit}, addr, nil
 }
+
+// kept holds the transport of each socket the machine's own dial reached,
+// by its address, for the life of the process.
+var kept sync.Map //nolint:gochecknoglobals // one connection a socket for the whole process is the point
+
+// transportTo is the transport that reaches addr through d: the process's
+// one for addr where d is the machine's own Dial, which keeps its
+// connection idle for keptIdle, and a transport of its own call, closing
+// its connection, where it is any other.
+func transportTo(addr string, d LocalDialer) *http.Transport {
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return d.Local(ctx, addr) }
+	if _, own := d.(Dial); !own {
+		return &http.Transport{DialContext: dial, DisableKeepAlives: true}
+	}
+	fresh := &http.Transport{DialContext: dial, MaxIdleConnsPerHost: 4, IdleConnTimeout: keptIdle}
+	if t, _ := kept.LoadOrStore(addr, fresh); t == any(fresh) {
+		return fresh
+	} else if tr, ok := t.(*http.Transport); ok {
+		return tr
+	}
+	return fresh
+}
+
+// keptIdle is how long a kept connection waits for the process's next call.
+const keptIdle = 30 * time.Second
 
 // recorded is the socket's path in the engine's record: a file this
 // account owns, which no other account may write or read, holding one
@@ -273,6 +301,44 @@ func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to
 	}
 }
 
+// EventsAfter are the fleet project's event rows of kind from from to to
+// after after, every page of them, and how many rows from from to after the
+// fleet holds; counted is false where the Engine answered no count.
+func (c Client) EventsAfter(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (rows []spec.SpoolEvent, held int, counted bool, err error) {
+	ask := spec.EngineEventsAsk{Contract: spec.DoorVersion, Project: project, Kind: kind, From: from, To: to, After: &after, Held: true}
+	for {
+		body, err := json.Marshal(ask)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		var got spec.EngineEventRows
+		if err := c.call(ctx, http.MethodPost, spec.EngineEventsOfKindPath, body, &got); err != nil {
+			return nil, 0, false, err
+		}
+		if err := contract(got.Contract); err != nil {
+			return nil, 0, false, err
+		}
+		if ask.Held {
+			held, counted = 0, got.Held != nil
+			if counted {
+				held = *got.Held
+			}
+			ask.Held = false
+		}
+		rows = append(rows, got.Events...)
+		if !got.More {
+			return rows, held, counted, nil
+		}
+		if len(got.Events) == 0 {
+			return nil, 0, false, fmt.Errorf("skein-engine says more of %s's events follow an empty page", project)
+		}
+		last := got.Events[len(got.Events)-1]
+		ask.After = &spec.EventCursor{At: last.TS, ID: last.ID}
+	}
+}
+
+var _ spec.EngineEventIncrements = Client{}
+
 // MachineEventSums are the sums of the machine's events, those no fleet
 // holds, of kind as spec.KindAsked reads it, from from to to, latest first.
 func (c Client) MachineEventSums(ctx context.Context, kind string, from, to time.Time) ([]spec.EventSum, error) {
@@ -300,6 +366,8 @@ func (c Client) write(ctx context.Context, path string, m any) error {
 		return err
 	}
 	var done spec.EngineDone
+	forget()
+	defer forget()
 	if err := c.call(ctx, http.MethodPost, path, body, &done); err != nil {
 		return err
 	}
@@ -313,6 +381,8 @@ func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFlee
 		return spec.EngineFleets{}, err
 	}
 	var out spec.EngineFleets
+	forget()
+	defer forget()
 	if err := c.call(ctx, http.MethodPost, path, body, &out); err != nil {
 		return spec.EngineFleets{}, err
 	}
@@ -341,6 +411,12 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	if err != nil {
 		return 0, err
 	}
+	key := memoKey(who(), addr, method, path, body)
+	if raw, ok := recall(key, time.Now()); key != "" && ok && outs[http.StatusOK] != nil {
+		if err := json.Unmarshal(raw, outs[http.StatusOK]); err == nil {
+			return http.StatusOK, nil
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
 	if err != nil {
 		return 0, err
@@ -364,6 +440,17 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	case !ok:
 		return resp.StatusCode, refusal(resp, method, path)
 	case out == nil:
+		return resp.StatusCode, nil
+	}
+	if key != "" && resp.StatusCode == http.StatusOK {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+		if err != nil {
+			return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
+		}
+		if err := json.Unmarshal(raw, out); err != nil {
+			return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
+		}
+		remember(key, raw, time.Now())
 		return resp.StatusCode, nil
 	}
 	if err := dec.Decode(out); err != nil {

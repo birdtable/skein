@@ -6,3 +6,5 @@ fleets[].state string
 fleets[].since time.Time
 fleets[].ends int
 fleets[].lastRound *time.Time omitempty
+fleets[].lastUse *time.Time omitempty
+fleets[].usedBy string omitempty

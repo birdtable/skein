@@ -53,14 +53,22 @@ type MachineEventSums interface { //nolint:iface // port: the store and the engi
 }
 
 // KindAsked is whether an event of kind is one a read of ask answers: every
-// kind for "", every kind ask begins for an ask that ends in a dot (the
-// outside calls' EdgeKindPrefix), and kind itself otherwise.
+// kind for "", every kind ask begins for an ask that ends in a dot or in
+// ".*" (the outside calls' EdgeKindPrefix, or that without its last dot and
+// a star), and kind itself otherwise.
 func KindAsked(ask, kind string) bool {
-	switch {
-	case ask == "":
-		return true
-	case strings.HasSuffix(ask, "."):
-		return strings.HasPrefix(kind, ask)
+	if prefix, family := KindFamily(ask); family {
+		return strings.HasPrefix(kind, prefix)
 	}
-	return kind == ask
+	return ask == "" || kind == ask
+}
+
+// KindFamily is the prefix every kind of ask's family begins, and whether
+// ask names a family: "a.b." and "a.b.*" both name the kinds that begin
+// "a.b.".
+func KindFamily(ask string) (prefix string, family bool) {
+	if p, ok := strings.CutSuffix(ask, ".*"); ok {
+		return p + ".", true
+	}
+	return ask, strings.HasSuffix(ask, ".")
 }

@@ -24,7 +24,7 @@ Each test runs at the stage where it can find something:
 A newer `test.yml` run cancels a drain's running one, so any label added to a running drain, or a
 push to one labelled `ci:full`, starts its proof again; a push to a drain without it has a group of
 its own and cancels nothing. Every other pull request labelled `ci:full` has its own group,
-`ci-full-<branch>`, so a push or a label cancels its older run, and two of them run side by side. `public-text.yml` reads an edit only when the title or body changed: a change of
+`ci-full-<branch>`, so a push or a label cancels its older run, and two of them run side by side. Every label starts a run of both workflows, and GitHub cannot filter a label at the trigger. A job a label should not start would end skipped, and a skipped required check counts as passed, so a red head could merge: no job skips a label, and a second label while a proof runs restarts it. Give the labels that are not `ci:full` first and `ci:full` last, and mark a pull request ready before labelling it. `public-text.yml` reads an edit only when the title or body changed: a change of
 base alone keeps the last result until the next run: a label, marking it ready, or a push to a
 pull request labelled `ci:full`. A push to any other pull request skips the job in a group of its
 own, so it cancels no real check.

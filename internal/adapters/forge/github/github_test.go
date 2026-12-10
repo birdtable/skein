@@ -75,13 +75,17 @@ func TestTheForgeOnlyReads(t *testing.T) {
 		t.Errorf("a read refused: %s", why)
 	}
 	for _, args := range [][]string{
-		{"api", "-X", "POST", "repos/a/b/contents/docs/runs/2026-12-09.md", "--input", "-"},
-		{"api", "-X", "PUT", "repos/a/b/pulls/1/merge", "--input", "-"},
-		{"api", "-X", "PUT", "repos/a/b/contents/../x", "--input", "-"},
-		{"api", "-X", "PUT", "repos/a/b/contents/docs/runs/x.md", "--input", "body.json"},
-		{"api", "-X", "PUT", "repos/a/b/contents/docs/runs/x.md", "--input", "-", "-f", "branch=other"},
+		{"api", "-X", "PUT", "repos/a/b/contents/docs/runs/2026-12-09.md", "--input", "-"},
+		{"api", "-X", "POST", "repos/a/b/pulls/1/merge", "--input", "-"},
+		{"api", "-X", "POST", "repos/a/b/git/refs", "--input", "-"},
+		{"api", "-X", "POST", "repos/a/b/git/refs/heads/main", "--input", "-"},
+		{"api", "-X", "PATCH", "repos/a/b/git/blobs", "--input", "-"},
+		{"api", "-X", "PATCH", "repos/a/b/git/refs/heads/../x", "--input", "-"},
+		{"api", "-X", "DELETE", "repos/a/b/git/refs/heads/main", "--input", "-"},
+		{"api", "-X", "POST", "repos/a/b/git/blobs", "--input", "body.json"},
+		{"api", "-X", "POST", "repos/a/b/git/blobs", "--input", "-", "-f", "branch=other"},
 	} {
-		if why := contentsPut(args); why == "" {
+		if why := dataWrite(args); why == "" {
 			t.Errorf("gh %v passed as the run log's one write", args)
 		}
 	}
@@ -130,7 +134,7 @@ func funcsOf(t *testing.T, fset *token.FileSet) []*ast.FuncDecl {
 
 // callsIn checks fn's calls: one that starts a program, exec.Command or
 // go-proc's proc.Run, is gh's alone; gh is called by run, whose every call
-// is a gh api read, and by putContents, the one write, alone. It is how
+// is a gh api read, and by putData, the one write, alone. It is how
 // many start a program.
 func callsIn(t *testing.T, fset *token.FileSet, fn *ast.FuncDecl) int {
 	t.Helper()
@@ -151,8 +155,8 @@ func callsIn(t *testing.T, fset *token.FileSet, fn *ast.FuncDecl) int {
 		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "run" {
 			checkRead(t, fset, call)
 		}
-		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "gh" && fn.Name.Name != "run" && fn.Name.Name != "putContents" {
-			t.Errorf("%s: %s runs gh, past run's reads and putContents's one write", fset.Position(call.Pos()), fn.Name.Name)
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "gh" && fn.Name.Name != "run" && fn.Name.Name != "putData" {
+			t.Errorf("%s: %s runs gh, past run's reads and putData's one write", fset.Position(call.Pos()), fn.Name.Name)
 		}
 		return true
 	})

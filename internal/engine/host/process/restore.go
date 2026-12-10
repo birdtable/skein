@@ -43,14 +43,12 @@ func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, erro
 	} else {
 		kept, err = r.Restore(ctx, name, backup)
 	}
-	db, oerr := f.open(name)
+	_, oerr := f.openOne(name)
 	if oerr != nil {
 		delete(f.owned, name)
 		delete(f.env, name)
 		return kept, errors.Join(err, fmt.Errorf("%s's database does not open, so this engine no longer owns it: %w", name, oerr))
 	}
-	f.dbs[name] = db
-	f.opened()
 	return kept, err
 }
 

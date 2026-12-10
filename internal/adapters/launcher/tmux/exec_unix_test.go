@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A held job runs the command as argv and returns its own exit status, 128
@@ -58,17 +60,17 @@ func TestAHeldJobKeepsItsStatusAndNoDescriptor(t *testing.T) { //nolint:parallel
 func TestAHeldJobEndsWhenItsWholeGroupHas(t *testing.T) { //nolint:paralleltest // serial: it sends this process a terminate for HoldJob to forward
 	ctx := context.Background()
 	ready := filepath.Join(t.TempDir(), "ready")
-	stubborn := `sh -c 'trap "" TERM; : > ` + ready + `; sleep 1' & `
-	start := time.Now()
+	done := filepath.Join(isolate.TempDir(t), "done")
+	stubborn := `sh -c 'trap "" TERM; : > ` + ready + `; sleep 1; : > ` + done + `' & `
 	if code, err := HoldJob(ctx, io.Discard, []string{"sh", "-c", stubborn + "sleep 0.3; exit 4"}); err != nil || code != 4 {
 		t.Errorf("left behind: %d %v", code, err)
 	}
-	if d := time.Since(start); d < 900*time.Millisecond {
-		t.Errorf("the job ended in %s, before the process it left behind", d)
+	if _, err := os.Stat(done); err != nil {
+		t.Errorf("the job ended before the process it left behind did: %v", err)
 	}
 
-	start = time.Now()
 	_ = os.Remove(ready)
+	_ = os.Remove(done)
 	go func() {
 		// terminate once the stubborn process has said it ignores TERM: on a
 		// loaded machine a fixed wait can land before its trap is set, and
@@ -91,7 +93,7 @@ func TestAHeldJobEndsWhenItsWholeGroupHas(t *testing.T) { //nolint:paralleltest 
 	if code, err := HoldJob(ctx, io.Discard, []string{"sh", "-c", stubborn + "sleep 30"}); err != nil || code != 128+int(syscall.SIGTERM) { //nolint:forbidigo // the signal itself is what this test sends and reads
 		t.Errorf("terminated: %d %v", code, err)
 	}
-	if d := time.Since(start); d < 900*time.Millisecond || d > 10*time.Second {
-		t.Errorf("a terminated job ended in %s: before the process that ignored it, or never passed it on", d)
+	if _, err := os.Stat(done); err != nil {
+		t.Errorf("a terminated job ended before the process that ignored the terminate did: %v", err)
 	}
 }

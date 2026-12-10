@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -87,7 +88,9 @@ func (f *Fleets) TakeIn(ctx context.Context, fleet string) {
 // putUnsent writes e's row, and the content it names, in its fleet's
 // database.
 func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
-	rows, err := f.Ledger(e.Project, true)
+	// A take-in is the Engine's own work, not a use of the fleet, so it never keeps its
+	// database open.
+	rows, err := f.Ledger(door.WithAsker(ctx, door.WorkerAsker), e.Project, true)
 	if err != nil {
 		return err
 	}

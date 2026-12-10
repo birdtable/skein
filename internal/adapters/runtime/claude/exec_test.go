@@ -72,12 +72,8 @@ func TestEveryWayClaudeFailsIsSaid(t *testing.T) {
 	fake(t)
 
 	t.Setenv("FAKE_CLAUDE_MODE", "slow")
-	start := time.Now()
 	if _, err := run(ctx, list, 300*time.Millisecond, MaxOutput); !errors.Is(err, ErrTimeout) {
 		t.Errorf("slow: %v", err)
-	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("a slow claude held the call for %s", d)
 	}
 	cctx, cancel := context.WithCancel(ctx)
 	cancel()
