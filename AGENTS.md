@@ -28,8 +28,12 @@ run).
     gitleaks over what is staged, in about a second, with no slot.
   - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
     the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
-    in the same push it is full. Any other branch push runs static checks that take seconds and
-    never a test: whether the clone is armed (`hatch hook armed`), R7's
+    in the same push it is full. Any other branch push runs static checks that take seconds, and
+    of the tests only the repo's own checks (`repo-checks`, `gate/repotests.txt`): every test of
+    `internal/tooling/repo`, those of `internal/tooling/gate` when the push changes the Taskfile,
+    `gate/`, `hooks/`, `tools/` or the gate's code, and those of `internal/tooling/register` when it
+    changes the register, but a slow test the table names with every path it reads, which runs only
+    when one of them changed; then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
     `git merge --no-ff -m "merge main"`), no `docs/register` row still
@@ -38,7 +42,7 @@ run).
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
     docs/testing.md), no Go file built on some systems and not on others without its row in
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
-    compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
+    compile and no test), secrets, gofmt and golangci-lint over the changed packages whole, against the preset's pinned revision as the full push lints (dupl compares a new file with its old siblings)
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
     counts every line), with no `skein job` slot unless machine.toml declares a `lint` job, whose slots the two
     runs take (docs/testing.md, Slots), and
@@ -147,7 +151,7 @@ run).
   in a throwaway worktree where it is not the clean HEAD, and a push that only deletes runs
   nothing. What it runs depends on the ref: the
   full members on a push to `main` or of a `v*` tag, the branch members on any other ref (the
-  tiers, above). A branch push runs no test. arch.ports.24's OS-code scan over every Go
+  tiers, above). A branch push runs no test but the repo's own checks. arch.ports.24's OS-code scan over every Go
   file (`os-code`: a system's file name, a `//go:build` naming one, `runtime.GOOS`, a `/proc/`
   path or sysctl needs its row in `gate/exemptions.yaml`, and those rows only fall) run on
   the full push and in `task verify`.
