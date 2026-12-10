@@ -23,6 +23,9 @@ type Screen int
 // ScreenFleets is the screen the app opens on: every fleet skein knows.
 const ScreenFleets Screen = iota
 
+// ScreenMac is This Mac: the Engine, the accounts, the disk, the job slots and the data.
+const ScreenMac Screen = ScreenFleets + 1
+
 // Model is the root model. It holds the world, the screen on show, the
 // terminal's size and the error line, and is driven as go-console's uitest
 // drives a model: Update returns only a command, and View the frame as text.
@@ -38,6 +41,10 @@ type Model struct {
 	sel           int  // the selected row of the screen's rows that act
 	placed        bool // the selection was put on this folder's fleet
 	seen          bool // a world was read: until then the Engine is not named
+	macSrc        MacSource
+	mac           Mac
+	macRead       bool // the This Mac screen was read at least once
+	macSel        int  // the selected row of This Mac
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -87,10 +94,13 @@ func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
-	if len(m.world.Fleets) > 0 {
-		return []keys.Scope{keys.Move, keys.All}
+	if m.screen == ScreenMac {
+		return []keys.Scope{keys.Move, keys.Back, keys.All}
 	}
-	return []keys.Scope{keys.All}
+	if len(m.world.Fleets) > 0 {
+		return []keys.Scope{keys.Move, keys.Fleets, keys.All}
+	}
+	return []keys.Scope{keys.Fleets, keys.All}
 }
 
 // Screen is the screen on show.

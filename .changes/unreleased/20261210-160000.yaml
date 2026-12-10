@@ -1,0 +1,3 @@
+body: |-
+  - The terminal app has a This Mac screen, opened with `m` from the Fleets screen and left with `esc`. It shows the Engine and the disk, each as the machine reports it and as unread where it could not be read. The accounts, the job slots and the data say they are not read yet.
+time: 2026-12-10T16:00:00.000000+01:00

@@ -19,6 +19,10 @@ const (
 	Help   Scope = "help"
 	Move   Scope = "move"
 	Agents Scope = "agents"
+	// Fleets is the keys of the Fleets screen alone: the ones that open another screen.
+	Fleets Scope = "fleets"
+	// Back is the keys of a screen the Fleets screen opens: the one that returns to it.
+	Back Scope = "back"
 )
 
 // An Action is what a key does.
@@ -36,6 +40,8 @@ const (
 	Right
 	Park
 	Job
+	OpenMac // from Fleets: open This Mac
+	GoBack  // return to the Fleets screen
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -58,6 +64,8 @@ func Table() []Binding {
 		{Keys: []string{"j", "down"}, Scope: Move, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Move, Action: Up, Help: "move up"},
 		{Keys: []string{"l", "right"}, Scope: Move, Action: Right, Help: "move right"},
+		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this Mac", Foot: true},
+		{Keys: []string{"esc"}, Scope: Back, Action: GoBack, Help: "back", Foot: true},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 	}
@@ -118,7 +126,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, OpenMac, GoBack:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

@@ -24,7 +24,11 @@ func (m *Model) View() string {
 	if line := tooSmall(m.width, m.height); line != "" {
 		return line
 	}
-	tabs, more := m.world.tabs(fleetsTab)
+	on := fleetsTab
+	if m.screen == ScreenMac {
+		on = ""
+	}
+	tabs, more := m.world.tabs(on)
 	engine := ""
 	if m.seen {
 		engine = m.world.engineWord()
@@ -34,6 +38,9 @@ func (m *Model) View() string {
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
 	title, rows := fleetsTab, m.fleetRows()
+	if m.screen == ScreenMac {
+		title, rows = macTitle, m.macRows()
+	}
 	if m.help {
 		title, rows = "Keys", helpRows(m.scopes())
 	}
@@ -53,7 +60,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case m.world.Unread != "":
 		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		return append(rows, widgets.PanelRow{Text: "reading…", Dim: true})
+		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
 	case len(m.world.Fleets) == 0:
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}
@@ -86,6 +93,9 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 // typed is the command a person types for what the selection is on: the
 // fleet's status, or the fleets skein knows.
 func (m *Model) typed() string {
+	if m.screen == ScreenMac && !m.help {
+		return "skein doctor"
+	}
 	if f, ok := m.selected(); ok && !m.help {
 		return "skein status --project " + f.Name
 	}

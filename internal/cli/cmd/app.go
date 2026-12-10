@@ -35,7 +35,7 @@ func App(roster string) int {
 	d, unread := FoldersOrUnread()
 	src := appSource{d: d, unread: unread, here: samePath(roster)}
 	defer src.close()
-	return runApp(tui.New(appLook()).Reading(context.Background(), src.read)) //nolint:forbidigo // the command has no context of its own, as up's
+	return runApp(tui.New(appLook()).Reading(context.Background(), src.read).ReadingMac(src.mac)) //nolint:forbidigo // the command has no context of its own, as up's
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
