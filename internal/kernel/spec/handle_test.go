@@ -6,7 +6,7 @@ import (
 )
 
 // A handle that was never recorded is said as that, not as a blank
-// "'s handle for  was given to superset" (B-604).
+// "'s handle for  was given to superset".
 func TestAnEmptyHandleIsSaidInWords(t *testing.T) {
 	t.Parallel()
 	err := CheckHandle("superset", Handle{})
