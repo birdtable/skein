@@ -493,20 +493,4 @@ export interface Span {
     to: Time
     what: string
 }
-export interface Samples {
-    schema: number
-    project: string
-    points: Time[]
-    agents: AgentSamples[]
-    unread: Unread[]
-}
-export interface AgentSamples {
-    agent: string
-    samples: Sample[]
-}
-export interface Sample {
-    cpuPct: number | null
-    bytes: number | null
-    processes: number | null
-    tree: Process[]
-}
+export type { Samples, AgentSamples, Sample } from './samples'
