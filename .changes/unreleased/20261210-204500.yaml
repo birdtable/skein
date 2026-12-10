@@ -1,0 +1,3 @@
+body: |-
+  - `skein send` to another project's agent names `skein send --project` as the way and no longer tells you to ask your own lead where that form works; the context note no longer says "for 0m"; and `skein stop` says "held X down: a running watch leaves it down until skein up --apply", which reads as a fact where it read as a warning.
+time: 2026-12-10T20:45:00.000000+01:00

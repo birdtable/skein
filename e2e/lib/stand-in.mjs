@@ -12,6 +12,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cleanEnv } from './clean-env.mjs'
 import { fakeClaude } from './fake-claude.mjs'
 import { onFreePort, serve } from './free-port.mjs'
 import { closeDown, makeState, sweepStale } from './state-dir.mjs'
@@ -135,7 +136,7 @@ const { port: VIEW, child: bin, startMs, budget } = await onFreePort((port) =>
         // never the machine's claude, its home or its state: the tests' stand-in, fixture home
         // and a state folder of the stand-in's own, so the machine's index is never opened
         env: {
-            ...process.env,
+            ...cleanEnv(),
             SKEIN_CLAUDE: fakeClaude(),
             CLAUDE_CONFIG_DIR: join(ROOT, 'internal/view/read/testdata/claude'),
             XDG_STATE_HOME: STATE,
