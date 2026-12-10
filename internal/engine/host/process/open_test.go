@@ -170,8 +170,8 @@ func TestALetGosCloseHoldsNoOtherFleetAndItsReopenWaitsForIt(t *testing.T) {
 }
 
 // Test: a fleet's last use is when its database was
-// last handed to a caller, by Rows or Ledger; the engine's own loops, which
-// read databases(), are no use of it.
+// opened or last handed to a caller, by Rows or Ledger; the engine's own
+// loops, which read databases(), are no use of it.
 //
 // What it costs when this fails: the clock's tick every 2 s keeps every
 // fleet in use, so none is ever idle, or a fleet in use reads as idle.
@@ -187,8 +187,8 @@ func TestAFleetsLastUseIsItsLastHandOutAndNotTheLoops(t *testing.T) {
 	if _, err := f.Own(spec.Fleet{Name: "acme", File: roster(t, "skein.toml")}); err != nil {
 		t.Fatal(err)
 	}
-	if got := used(); !got.IsZero() {
-		t.Errorf("owning acme is a use of it at %v", got)
+	if got := used(); !got.Equal(at) {
+		t.Errorf("acme last used %v after its database opened, want %v", got, at)
 	}
 	step(time.Minute)
 	if _, err := f.Rows("acme"); err != nil {

@@ -6,9 +6,10 @@ import "time"
 // outside the lock, in shut, so the other fleets' calls do not wait the
 // close out: a close waits for the reads still running. A reopen of the
 // fleet waits for that close to end, since DuckDB keeps a database by its
-// path until its close completes. Each hand-out of a fleet's database to a
-// caller (Rows, Ledger) is the fleet's last use; the engine's own loops (the
-// clock, the sweep, the weighing) read databases() and are none.
+// path until its close completes. A fleet's open, and each hand-out of its
+// database to a caller (Rows, Ledger), is its last use; the engine's own
+// loops (the clock, the sweep, the weighing) read databases() and are none,
+// so an idle close (idle.go) never closes a database a call holds.
 
 // openOne is the fleet name's open database, or one opened now and wired as
 // take wires one, once a close of it still running has ended; f.mu is held,
@@ -31,6 +32,7 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 		return nil, err
 	}
 	f.dbs[name] = db
+	f.used[name] = f.now()
 	f.wire(name, db)
 	f.opened()
 	return db, nil
