@@ -1,6 +1,9 @@
 package spec
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // A fleet's reading is what its commands and pages build side by side today:
 // the status report with its unread markers. The Engine keeps the last whole
@@ -21,28 +24,36 @@ const (
 // stops putting.
 const ReadingStaleAfter = 15 * time.Second
 
-// EngineReadingPut is a reading the worker built at At, whole, as the JSON
-// of the report: the Engine keeps it as it is, never reads into it.
+// EngineReadingPut is a reading the worker built at At, whole: Report is the
+// bytes skein status --json prints for the fleet and World the worker's last
+// kept world, both as they are, which the Engine never reads into. Failed is
+// the build's error where it failed, with Report and World then empty: the
+// Engine keeps the reading before and says why it is not newer.
 type EngineReadingPut struct {
-	Contract int       `json:"contract"`
-	Project  string    `json:"project"`
-	At       time.Time `json:"at"`
-	Reading  []byte    `json:"reading"`
+	Contract int             `json:"contract"`
+	Project  string          `json:"project"`
+	At       time.Time       `json:"at"`
+	Failed   string          `json:"failed,omitempty"`
+	Report   json.RawMessage `json:"report,omitempty"`
+	World    json.RawMessage `json:"world,omitempty"`
 }
 
-// EngineReading is the answer to a read. Held is false, and every other field
-// empty, where the Engine has none for the fleet yet or since it restarted:
-// the caller reads live (R5: none, never an empty reading). Where Held, Reading
-// is the last whole one and At its time; Age is how old it is as the Engine
-// answers, Stale is Age past ReadingStaleAfter, and Rebuilding says the
-// worker is in a round that has not yet put its successor. A stale or
-// rebuilding reading is still handed out, and says so.
+// EngineReading is the answer to a read. None is true, and the rest empty,
+// where the Engine holds no reading for the fleet yet or since it restarted:
+// the caller reads live (R5: none, never an empty reading). Otherwise Report
+// and World are the last whole ones, built at At; Stale is that older than
+// ReadingStaleAfter with no build finished, Rebuilding that the worker is in
+// a round that has not yet put its successor, and Failed why the last build
+// left the reading as it was. A stale or rebuilding reading is still handed
+// out, and says so; what it left unread stays unread in Report, never filled
+// from the reading before.
 type EngineReading struct {
-	Contract   int           `json:"contract"`
-	Held       bool          `json:"held"`
-	At         time.Time     `json:"at,omitzero"`
-	Age        time.Duration `json:"age,omitempty"`
-	Stale      bool          `json:"stale,omitempty"`
-	Rebuilding bool          `json:"rebuilding,omitempty"`
-	Reading    []byte        `json:"reading,omitempty"`
+	Contract   int             `json:"contract"`
+	None       bool            `json:"none,omitempty"`
+	At         time.Time       `json:"at,omitzero"`
+	Stale      bool            `json:"stale,omitempty"`
+	Rebuilding bool            `json:"rebuilding,omitempty"`
+	Failed     string          `json:"failed,omitempty"`
+	Report     json.RawMessage `json:"report,omitempty"`
+	World      json.RawMessage `json:"world,omitempty"`
 }
