@@ -10,9 +10,7 @@ import (
 
 // ReadingRows is the Engine's keeping of a fleet's reading, as the worker
 // uses it.
-type ReadingRows interface {
-	PutReading(ctx context.Context, m spec.EngineReadingPut) error
-}
+type ReadingRows = spec.EngineReadings
 
 // EngineReadings is the client of the fleet readings skein-engine keeps, in
 // a state folder; nil where nothing is wired, which keeps none.

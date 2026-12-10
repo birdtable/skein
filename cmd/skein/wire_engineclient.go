@@ -112,8 +112,12 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	spec.RegisterHolds(func(state string) spec.HoldRows {
 		return linked(edges.WrapHoldRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	})
-	cmd.EngineReadings = func(state string) cmd.ReadingRows { return engineclient.AtSocket(state) }
-	spec.RegisterReadings(func(state string) spec.Readings { return engineclient.AtSocket(state) })
+	cmd.EngineReadings = func(state string) cmd.ReadingRows {
+		return linked(edges.WrapEngineReadings(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	spec.RegisterReadings(func(state string) spec.Readings {
+		return linked(edges.WrapEngineReadings(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	})
 	cmd.EngineNotices = func(state string) spec.Notices {
 		return linked(edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
