@@ -922,7 +922,7 @@ func (c Config) checkJobs() []error {
 
 // JobCoreReserve is how many of the machine's cores the jobs' runs leave
 // to everything else: the Engine, the hooks and the people at the machine.
-const JobCoreReserve = 2
+const JobCoreReserve = 1
 
 // JobCores is the cores the jobs' slots may all use at once: each queue's
 // slots times the most cores a job in it names (a pool's jobs share its

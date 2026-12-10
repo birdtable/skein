@@ -1,3 +1,3 @@
 body: |-
-  - A job in machine.toml takes a `cores` key. `skein job` hands it to the run as GOMAXPROCS and go's `-p`, so a slot is worth that many cores and not the whole machine, and `skein check` warns where the slots' cores add up to more than the machine's cores less 2. Without the key a run keeps its own choice.
+  - A job in machine.toml takes a `cores` key. `skein job` hands it to the run as GOMAXPROCS and go's `-p`, so a slot is worth that many cores and not the whole machine, and `skein check` warns where the slots' cores add up to more than the machine's cores less 1. Without the key a run keeps its own choice.
 time: 2026-12-10T13:30:00.000000+01:00
