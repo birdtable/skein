@@ -44,7 +44,7 @@ env:
 
 jobs:
   release:
-    uses: birdtable/ci/.github/workflows/go-release.yml@c0c6efebb344982ac8a0d69119f087c4ad0483bc # main, 2026-12-10
+    uses: birdtable/ci/.github/workflows/go-release.yml@da1e874428c3b16917661a5ef6d0c55a137e1c92 # main, 2026-12-10
     with:
       tag: ${{ inputs.tag }}
       workflow-paths: '[".github/workflows/test.yml"]'
