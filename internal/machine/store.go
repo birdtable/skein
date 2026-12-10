@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/dustin/go-humanize"
+	"github.com/dustin/go-humanize/english"
+
 	"github.com/birdtable/skein/internal/kernel/retain"
 )
 
@@ -33,6 +36,31 @@ type Store struct {
 // default where it is unset or not a size; 0 is no limit.
 func (c Config) MaxBytes() (fleet, machine int64) {
 	return sizeOr(c.Store.MaxSize, retain.DefaultFleetMaxBytes), sizeOr(c.Store.MachineMaxSize, retain.DefaultMachineMaxBytes)
+}
+
+// KeepingRule is [store] read back for check: how long and how big each
+// database may keep, Unlimited where a limit is off.
+func (c Config) KeepingRule() string {
+	fleet, mach := c.MaxBytes()
+	ok, failed := c.EdgeDays()
+	return fmt.Sprintf("store  a fleet's database: detail %s, up to %s; the machine's: calls %s (failed %s), up to %s",
+		keptFor(c.KeepDays()), keptUpTo(fleet), keptFor(ok), keptFor(failed), keptUpTo(mach))
+}
+
+// keptFor is an age limit of n days, Unlimited for retain.Forever.
+func keptFor(n int) string {
+	if n == retain.Forever {
+		return Unlimited
+	}
+	return english.Plural(n, "day", "days")
+}
+
+// keptUpTo is a size limit of n bytes, Unlimited for 0.
+func keptUpTo(n int64) string {
+	if n <= 0 {
+		return Unlimited
+	}
+	return humanize.IBytes(uint64(n))
 }
 
 // Unlimited is the value of a size limit that sets none.
