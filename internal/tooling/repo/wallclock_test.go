@@ -16,6 +16,11 @@ import (
 // offends comes off it, and one not on it that offends is red.
 const wallClockHeld = "testdata/wallclock-held.txt"
 
+// notTagRune is whether r cannot be in a build tag's name.
+func notTagRune(r rune) bool {
+	return r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
+}
+
 // perfTagged is whether a file's build constraint names the perf tag, the tier
 // where a wall-clock bar belongs.
 func perfTagged(src []byte) bool {
@@ -24,11 +29,89 @@ func perfTagged(src []byte) bool {
 		if strings.HasPrefix(line, "package ") {
 			return false
 		}
-		if rest, ok := strings.CutPrefix(line, "//go:build"); ok && slices.Contains(strings.FieldsFunc(rest, func(r rune) bool { return !(r == '_' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') }), "perf") {
+		if rest, ok := strings.CutPrefix(line, "//go:build"); ok && slices.Contains(strings.FieldsFunc(rest, notTagRune), "perf") {
 			return true
 		}
 	}
 	return false
+}
+
+// clockScan follows, through one function, which locals hold time.Now() and
+// which hold a wall-clock reading.
+type clockScan struct {
+	now, read map[string]bool
+}
+
+func (c *clockScan) isNow(e ast.Expr) bool {
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return c.isNow(e.X)
+	case *ast.Ident:
+		return c.now[e.Name]
+	case *ast.CallExpr:
+		return selector(e.Fun, "time", "Now")
+	}
+	return false
+}
+
+func (c *clockScan) isRead(e ast.Expr) bool {
+	switch e := e.(type) {
+	case *ast.ParenExpr:
+		return c.isRead(e.X)
+	case *ast.Ident:
+		return c.read[e.Name]
+	case *ast.BinaryExpr:
+		return c.isRead(e.X) || c.isRead(e.Y)
+	case *ast.CallExpr:
+		return c.isReadCall(e)
+	}
+	return false
+}
+
+// isReadCall is a call that is a reading, or a method or conversion of one.
+func (c *clockScan) isReadCall(e *ast.CallExpr) bool {
+	if selector(e.Fun, "time", "Since") {
+		return true
+	}
+	if s, ok := e.Fun.(*ast.SelectorExpr); ok {
+		if s.Sel.Name == "Sub" && len(e.Args) == 1 && (c.isNow(s.X) || c.isNow(e.Args[0])) {
+			return true
+		}
+		return c.isRead(s.X)
+	}
+	return len(e.Args) == 1 && c.isRead(e.Args[0])
+}
+
+// visit notes what a node assigns, and says whether it is a comparison of a
+// reading with something that is not one.
+func (c *clockScan) visit(n ast.Node) bool {
+	switch n := n.(type) {
+	case *ast.AssignStmt:
+		if len(n.Lhs) == len(n.Rhs) {
+			for i, l := range n.Lhs {
+				if id, ok := l.(*ast.Ident); ok {
+					c.set(id.Name, n.Rhs[i])
+				}
+			}
+		}
+	case *ast.ValueSpec:
+		if len(n.Names) == len(n.Values) {
+			for i, id := range n.Names {
+				c.set(id.Name, n.Values[i])
+			}
+		}
+	case *ast.BinaryExpr:
+		switch n.Op {
+		case token.LSS, token.LEQ, token.GTR, token.GEQ:
+			return c.isRead(n.X) != c.isRead(n.Y)
+		}
+	}
+	return false
+}
+
+func (c *clockScan) set(name string, e ast.Expr) {
+	c.now[name] = c.isNow(e)
+	c.read[name] = c.isRead(e)
 }
 
 // wallClockOffenders are the top-level functions of the Go file src that
@@ -38,8 +121,7 @@ func perfTagged(src []byte) bool {
 // ordering of two timestamps and a select on time.After are no reading of the
 // wall clock against a bar.
 func wallClockOffenders(name string, src []byte) ([]string, error) {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, src, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), name, src, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -49,69 +131,11 @@ func wallClockOffenders(name string, src []byte) ([]string, error) {
 		if !ok || fn.Body == nil {
 			continue
 		}
-		now := map[string]bool{}  // locals holding time.Now()
-		read := map[string]bool{} // locals holding a wall-clock reading
-		var isNow func(ast.Expr) bool
-		var isRead func(ast.Expr) bool
-		isNow = func(e ast.Expr) bool {
-			switch e := e.(type) {
-			case *ast.ParenExpr:
-				return isNow(e.X)
-			case *ast.Ident:
-				return now[e.Name]
-			case *ast.CallExpr:
-				return selector(e.Fun, "time", "Now")
-			}
-			return false
-		}
-		isRead = func(e ast.Expr) bool {
-			switch e := e.(type) {
-			case *ast.ParenExpr:
-				return isRead(e.X)
-			case *ast.Ident:
-				return read[e.Name]
-			case *ast.BinaryExpr:
-				return isRead(e.X) || isRead(e.Y)
-			case *ast.CallExpr:
-				if selector(e.Fun, "time", "Since") {
-					return true
-				}
-				if s, ok := e.Fun.(*ast.SelectorExpr); ok {
-					if s.Sel.Name == "Sub" && len(e.Args) == 1 && (isNow(s.X) || isNow(e.Args[0])) {
-						return true
-					}
-					return isRead(s.X) // elapsed.Seconds()
-				}
-				return len(e.Args) == 1 && isRead(e.Args[0]) // float64(elapsed)
-			}
-			return false
-		}
+		c := &clockScan{now: map[string]bool{}, read: map[string]bool{}}
 		offends := false
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.AssignStmt:
-				if len(n.Lhs) == len(n.Rhs) {
-					for i, l := range n.Lhs {
-						if id, ok := l.(*ast.Ident); ok {
-							now[id.Name] = isNow(n.Rhs[i])
-							read[id.Name] = isRead(n.Rhs[i])
-						}
-					}
-				}
-			case *ast.ValueSpec:
-				if len(n.Names) == len(n.Values) {
-					for i, id := range n.Names {
-						now[id.Name] = isNow(n.Values[i])
-						read[id.Name] = isRead(n.Values[i])
-					}
-				}
-			case *ast.BinaryExpr:
-				switch n.Op {
-				case token.LSS, token.LEQ, token.GTR, token.GEQ:
-					if isRead(n.X) != isRead(n.Y) {
-						offends = true
-					}
-				}
+			if c.visit(n) {
+				offends = true
 			}
 			return true
 		})
