@@ -31,6 +31,11 @@ type Keeping struct {
 	Since     time.Time  `json:"since"`
 	Ends      int        `json:"ends"`
 	LastRound *time.Time `json:"lastRound,omitempty"`
+	// LastUse is when a caller other than the fleet's own worker last had its
+	// database, and UsedBy who (the asker's name, "unnamed" where a call gave
+	// none); nil and empty where none has since the Engine started.
+	LastUse *time.Time `json:"lastUse,omitempty"`
+	UsedBy  string     `json:"usedBy,omitempty"`
 }
 
 // Say is the one line engine.log gives k's held state, so the log and the
