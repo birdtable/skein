@@ -115,6 +115,14 @@ fleet starts until the fleet is listed anew or the Engine starts again), and whe
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
+**The Engine's background jobs.** The door answers `GET /engine/jobs` with one row for each
+database's writer (the machine's, then each owned fleet's, named `writer skein`) and one for the
+intake lane below it, which the history's intake and the sweep share: busy with what and since when
+(left out while idle), the writes waiting and how long the oldest has waited, and how long its last
+transaction took (left out before it has run one). A database that does not say what its writer does
+is a row with `unread` and the reason, never idle. `hook_p99_ms` is left out: the Engine holds no
+hook timings yet, so the answer does not say 0.
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,

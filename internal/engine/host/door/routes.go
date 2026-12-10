@@ -83,6 +83,8 @@ type MachineKeeper interface {
 	ProjectRows() (spec.ProjectRows, error)
 	// Keeping is each listed fleet's keeping state (keeping.go).
 	Keeping() []spec.Keeping
+	// Jobs is what the background jobs are doing (jobs.go).
+	Jobs() spec.EngineJobs
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -138,6 +140,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
 	keepingRoute(mux, k)
+	jobsRoute(mux, k)
 	jobRunsRoutes(mux, k)
 	projectRoutes(mux, k)
 	commandRoutes(mux, k, c)

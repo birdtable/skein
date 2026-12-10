@@ -15,6 +15,7 @@ import (
 func (k *keeper) Room() (spec.MachineRoom, error) { return &k.rows, nil }
 
 func (k *keeper) Keeping() []spec.Keeping                { return nil }
+func (k *keeper) Jobs() spec.EngineJobs                  { return spec.EngineJobs{Contract: spec.DoorVersion} }
 func (k *keeper) ProjectRows() (spec.ProjectRows, error) { return &k.rows, nil }
 
 func (k *keeper) OwnRun(context.Context) (spec.EngineOwnRun, error) {
