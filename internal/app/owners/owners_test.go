@@ -112,7 +112,7 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 		name, caller string
 		want         []string
 	}{
-		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's, so ask your own lead, hub, to reach it"}},
+		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's, so ask your own lead, hub, to reach it", "skein send --project shop builder-a \"<text>\" --apply"}},
 		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "ask your own lead, hub"}},
 		{"shop/builder-a", formation.Operator, []string{"whose lead is shop/lead-b", "so reach it through its lead"}},
 		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no project called gone is registered on this machine", "ask your own lead, hub"}},

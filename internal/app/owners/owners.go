@@ -177,8 +177,8 @@ func (b *Book) Refusal(f *formation.Formation, name, caller string) string {
 	if a, ok := f.Agent(caller); ok {
 		ask = "ask your own lead, " + a.Parent() + ", to reach it"
 	}
-	return fmt.Sprintf("%s declares no agent called %s, and skein send reaches only its own project's agents: %s. A note across projects is the scope rule's, so %s",
-		f.Project, name, strings.Join(their, "; "), ask)
+	return fmt.Sprintf("%s declares no agent called %s, and skein send without --project reaches only its own project's agents: %s. To send it from here: skein send --project %s %s \"<text>\" --apply. A note across projects is the scope rule's, so %s",
+		f.Project, name, strings.Join(their, "; "), found[0].Project, found[0].Agent, ask)
 }
 
 // declaring is every registered project but mine whose roster declares
