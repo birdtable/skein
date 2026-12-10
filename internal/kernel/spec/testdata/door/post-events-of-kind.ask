@@ -7,3 +7,4 @@ to time.Time
 after *spec.EventCursor omitempty
 after.at time.Time
 after.id string
+held bool omitempty
