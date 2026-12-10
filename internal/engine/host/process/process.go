@@ -68,6 +68,11 @@ type Config struct {
 	// nothing.
 	Sweep func(fleet string) (spec.SweepRule, error)
 	Swept SweptLine
+	// Compact is when a database whose sweep deleted rows is compacted, and
+	// Compacted the ledger line that says what it did or why it did not;
+	// nil Compacted compacts nothing.
+	Compact   spec.CompactRule
+	Compacted CompactedLine
 	// IdleClose is how long a fleet's database goes unused before it is
 	// closed, checked each Tick; the fleet stays owned and its next call
 	// opens it again (idle.go). 0 closes none.
