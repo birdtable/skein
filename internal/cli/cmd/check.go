@@ -6,6 +6,7 @@ package cmd
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/dustin/go-humanize/english"
@@ -16,6 +17,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retain"
+	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -56,10 +59,36 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 			ui.Warn("add_dirs %s of %s is not there: %s prints the line that makes it", d.path, strings.Join(d.agents, ", "), names.Expand(names.Tool+" {setup}"))
 		}
 	}
+	con.Log("%s", storeLine(machineOf(t.Machine)))
 	said, warn := jobs.Catching(ctx, GitRead, machineOf(t.Machine).Jobs, f.ClonesIn(d)) // what each [jobs] rule catches: said, never a refusal
 	printEach(con.Note, "jobs  ", said)
 	printEach(con.Attn, "warning: ", append(warn, jobs.CoreWarnings(machineOf(t.Machine))...))
 	return checkArmed(ctx, f.ClonesIn(d))
+}
+
+// storeLine is machine.toml's keeping rule read back: how long and how big
+// each database may keep, "unlimited" where a limit is 0.
+func storeLine(mc machine.Config) string {
+	fleet, mach := mc.MaxBytes()
+	ok, failed := mc.EdgeDays()
+	return fmt.Sprintf("store  a fleet's database: detail %s, up to %s; the machine's: calls %s (failed %s), up to %s",
+		daysText(mc.KeepDays()), sizeText(fleet), daysText(ok), daysText(failed), sizeText(mach))
+}
+
+// daysText is an age limit of n days, "unlimited" for retain.Forever.
+func daysText(n int) string {
+	if n == retain.Forever {
+		return machine.Unlimited
+	}
+	return plural(n, "day", "days")
+}
+
+// sizeText is a size limit of n bytes in MiB, "unlimited" for 0.
+func sizeText(n int64) string {
+	if n <= 0 {
+		return machine.Unlimited
+	}
+	return fmt.Sprintf("%d MiB", n>>20)
 }
 
 // readBy is who reads a place's run logs: [runs] for the project, and

@@ -266,12 +266,14 @@ A database also has a size limit, whichever comes first: `max_size` for each fle
 unset, and `machine_max_size` for the machine's, 512M when unset, each a size like `256M` or
 `1G`. A sweep that finds a database's file past its limit deletes its oldest rows, a step at a
 time, each step keeping half as far back as the one before, until the rows it holds (DuckDB's
-used blocks, which fall as soon as a delete is checkpointed) are under the limit. In a fleet's
-database that is its oldest detail, under the same rules as the age limit, a `swept` line per table
-naming "the size limit"; in the machine's, its oldest days of skein's outside calls, each rolled up
-first. The compaction after the sweep gives the file's space back. Rows a sweep may not delete,
+used blocks, which fall as soon as a delete is checkpointed) are under the limit. skein's own
+outside calls go first, oldest first and to the hour, with no day's rollup of what goes (the days
+already rolled up stay); in a fleet's database its oldest detail follows only where the calls were
+not enough, under the same rules as the age limit, a `swept` line per table naming "the size
+limit". The compaction after the sweep gives the file's space back. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
-or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key.
+or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
+and prints each database's limits as it read them, `unlimited` where one is off.
 
 A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
 the machine's database and in each fleet's. A
