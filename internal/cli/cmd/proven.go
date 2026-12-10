@@ -1,7 +1,8 @@
 package cmd
 
-// proven, whether E2E's run log says make verify ran on a tree. The pre-push hook
-// asks it before make check: a tree E2E proved is not checked again. It only reads.
+// proven, whether the run logs hold a proof of a tree: a proven verdict from an agent of
+// kind e2e whose note says the full verify ran on it. The pre-push hook asks it before the
+// full check: a proven tree is not checked again. It only reads.
 
 import (
 	"context"

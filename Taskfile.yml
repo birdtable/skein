@@ -1232,7 +1232,7 @@ tasks:
     deps: [build]
     vars: *page
     cmds:
-      - SKEIN_SCREENS=write go test -count=1 -run Screen ./internal/cli/...
+      - SKEIN_SCREENS=write go test -count=1 -run Screen ./internal/cli/... ./internal/surfaces/cli/root/
       - '{{.GATE}} browsers chromium webkit && cd e2e && node lib/view-run.mjs screens/shoot.mjs --write'
   register:
     desc: The register as one table, bugs then gaps, from its rows in docs/register

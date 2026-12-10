@@ -50,8 +50,8 @@ var (
 	Show     = "show"     // config show: the effective config and each value's source
 	Diff     = "diff"     // config diff: against what the agent started with
 	Version  = "version"  // this build
-	Report   = "report"   // the morning report: what needs you, what E2E proved, the night's failures
-	Proven   = "proven"   // whether E2E's run log says make verify ran on a tree: the pre-push hook asks it
+	Report   = "report"   // the morning report: what needs you, what was proven, the night's failures
+	Proven   = "proven"   // whether the run logs hold a proof of a tree: the pre-push hook asks it
 	Verify   = "verify"   //nolint:gochecknoglobals // a fleet's ledger, as the Engine keeps it, checked chain by chain
 	Backup   = "backup"   //nolint:gochecknoglobals // hidden while the Engine is: its databases backed up
 	Restore  = "restore"  //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database restored from a backup

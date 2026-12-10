@@ -361,8 +361,8 @@ seconds. The watch writes its lines to watch.log in the project's state
 folder, a new file at midnight and seven kept, and its process's own output,
 a crash trace, goes to watch.crash.log beside it. Run again, it hands the
 fleet over again when its file or settings changed, runs the Engine again
-when the binary is newer than the watch (make install, then {up} --apply
---watch, is an upgrade), and leaves the rest alone. A project's own watch
+when the binary is newer than the watch (installing a new skein, then {up}
+--apply --watch, is an upgrade), and leaves the rest alone. A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
 {down} --apply takes the fleet off the Engine.
 
@@ -433,7 +433,7 @@ Run a command on one from anywhere with --project <name> or SKEIN_PROJECT.
 func downCmd() *cobra.Command {
 	c := withApply(&cobra.Command{
 		Use:   names.Down,
-		Short: "Stop the project's watch in the Engine, and keep it from coming back at login",
+		Short: "Take the fleet off the Engine's list, which ends its watch; the Engine runs on",
 		Long: names.Expand(`Takes the project off the Engine's list, which ends its watch, and removes the
 project's own watch unit from before the Engine where there is one. The Engine
 runs on, with a fleet left or none, and its unit stays.
@@ -981,8 +981,9 @@ agent's lead instead, with the line that answers it: the answer is the note, and
 
 func assignCmd() *cobra.Command {
 	return stub(withApply(&cobra.Command{
-		Use:   names.Assign + " <name> <ticket>",
-		Short: "Record what an agent is assigned, in its team's run log",
+		Use:    names.Assign + " <name> <ticket>",
+		Hidden: true,
+		Short:  "Record what an agent is assigned, in its team's run log",
 		Long: names.Expand(`Written by a lead or the hub, with who gave it and when. The view reads it.
 
   skein {assign} builder-2 41 --apply`),
@@ -1022,11 +1023,11 @@ func reportCmd() *cobra.Command {
 	var o cmd.ReportOptions
 	c := &cobra.Command{
 		Use:   names.Report,
-		Short: "The morning report: what needs you, what E2E proved, and the night's failures",
+		Short: "The morning report: what needs you, what was proven, and the night's failures",
 		Long: names.Expand(`What needs you leads, with about how many minutes it takes: agents waiting on
-a person, stalled agents, failed proofs. Then what E2E proved overnight, read
-from the run logs and the messages (a line "E2E (<name>): proven <subject> at
-<sha>"), then failures, stalls, guard refusals, restarts with their config
+a person, stalled agents, failed proofs. Then what the e2e agents proved
+overnight, read from the proven verdicts in the run logs and the messages,
+then failures, stalls, guard refusals, restarts with their config
 hashes, tokens and RAM per role, and queue waits. A source that could not be
 read is listed as not read. It only reads.
 
@@ -1241,11 +1242,12 @@ func provenCmd() *cobra.Command {
 	var o cmd.ProvenOptions
 	c := &cobra.Command{
 		Use:   names.Proven + " <tree>",
-		Short: "Whether E2E's run log says make verify ran on a tree",
-		Long: names.Expand(`Reads the run logs for a verdict "E2E (<name>): proven <subject> ..." whose note names
-the tree ("tree <hash>") and says make verify ran on it, with no later failed verdict
-for the same tree. It matches the tree, not a commit, so a merge that rewraps a proven
-tree counts. The pre-push hook asks it before make check and skips the check on a yes.
+		Short: "Whether the run logs hold a proof of a tree, so its push can skip the full check",
+		Long: names.Expand(`Reads the run logs for a proven verdict from an agent of kind e2e that names
+the tree ("tree <hash>") and says the full verify ran on it, with no later failed
+verdict for the same tree. It matches the tree, not a commit, so a merge that rewraps
+a proven tree counts. The pre-push hook asks it before the full check and skips the
+check on a yes.
 Exits 0 for a proof, and 1 for none or when the run logs could not be read. It only reads.
 
   skein {proven} $(git rev-parse HEAD^{tree})`),
