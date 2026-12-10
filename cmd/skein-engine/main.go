@@ -19,8 +19,9 @@
 // the new one, whose workers run the new skein. Its databases are DuckDB's,
 // so a build without cgo refuses to start. A release carries it beside skein,
 // built with cgo on each system's
-// own runner (task release-engine); nothing stamps it with the release's
-// version.
+// own runner (task release-engine). `skein-engine --version` says its build:
+// the version and commit a build stamps (task candidate stamps both), else
+// what Go recorded of the module.
 package main
 
 import (
@@ -35,6 +36,7 @@ import (
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
+	goversion "github.com/birdtable/go-run/version"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -48,6 +50,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/unsent"
+	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
@@ -69,8 +72,26 @@ const busy = 3
 // it again only after a failure, and not 1, since nothing failed.
 func replaced() int { return ending.Code(ending.NotReady) }
 
+// version and commit are the build's stamp, set with -ldflags -X main.version
+// and main.commit; empty in a build that stamps neither.
+var (
+	version = ""
+	commit  = "" //nolint:gochecknoglobals // set by the linker, beside version
+)
+
+// versionLine is what --version says: the program and its build, the stamp
+// first, else what Go recorded of the module.
+func versionLine(stamped, commit string) string {
+	r := goversion.Read()
+	return name + " " + buildname.From(buildname.Recorded{Version: r.Version, Commit: r.Commit, Modified: r.Modified}, stamped, commit).String()
+}
+
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
+		if len(args) == 1 && args[0] == "--version" {
+			_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
+			return 0
+		}
 		stop := dayLog(os.Getenv)
 		defer stop()
 		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
@@ -101,7 +122,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		_, _ = fmt.Fprintf(errw, name+": "+format+"\n", a...) //nolint:errcheck // the program's one place to say it; a write there that fails has no one left to tell
 	}
 	if len(args) > 0 {
-		say("takes no arguments, and was given %q", args)
+		say("takes no arguments but --version, and was given %q", args)
 		return 2
 	}
 	rules, err := dredact.New()

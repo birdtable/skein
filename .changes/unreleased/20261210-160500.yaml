@@ -1,0 +1,3 @@
+body: |-
+  - A stamped build to try before a release is now one command, `task candidate VERSION=vX.Y.Z-rc.N`, which builds `skein` and `skein-engine` into `.tools/candidate` from any clone; `VERSION=` on the command line now sets a build's stamp, and `skein-engine --version` says which build it is.
+time: 2026-12-10T16:05:00.000000+01:00
