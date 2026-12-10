@@ -48,7 +48,8 @@ func bigHistory(t *testing.T, db *sql.DB, start time.Time, sessions, calls int) 
 // What it costs when this fails: skein status waits seconds for its tokens
 // and holds the Engine's two threads from the intake meanwhile.
 func TestUsageOverAMonthAnswersInASecond(t *testing.T) {
-	t.Parallel()
+	// Not parallel: a clock on a read is of the read alone. Beside the package's
+	// other tests, a hosted runner's few cores gave it 1.04 s for a read of 0.2 s.
 	db := viewDB(t, workViews)
 	to := time.UnixMilli(1795141200000)
 	bigHistory(t, db, to.Add(-30*24*time.Hour), 6000, 1500)
