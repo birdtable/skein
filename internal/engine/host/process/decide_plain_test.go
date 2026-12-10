@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -120,3 +121,18 @@ func TestAPlainAnswersWaitForABindingEndsAtItsDeadline(t *testing.T) {
 
 // acmeDB is acme's decisions with nothing in them yet.
 func acmeDB() decided { return decided{o: &opened{}, name: "acme"} }
+
+// settle waits until no background take-in pass of f runs, so nothing of
+// the test is read or written by one still going.
+func (f *Fleets) settle(t *testing.T) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); runtime.Gosched() {
+		f.soonMu.Lock()
+		n := len(f.soon)
+		f.soonMu.Unlock()
+		if n == 0 {
+			return
+		}
+	}
+	t.Error("a background take-in pass is still running")
+}

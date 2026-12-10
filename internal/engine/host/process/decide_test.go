@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -256,9 +257,12 @@ func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *te
 	fl := NewFleets(time.Now)
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }
+	var tookMu sync.Mutex // the background take-in after the answer also calls takeFleet
 	var took []string
 	fl.takeFleet = func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
+		tookMu.Lock()
 		took = append(took, fleet)
+		tookMu.Unlock()
 		if err := put(spec.SpoolEvent{ID: "start-1", Project: fleet}, nil); err != nil {
 			return err
 		}
@@ -266,13 +270,20 @@ func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *te
 	}
 	fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
 		_, _ = binds.Binding(ctx, "acme", "hub")
-		if !slices.Equal(db.events, []string{"start-1"}) {
-			t.Errorf("the binding was read with %v taken in, want the start first", db.events)
+		db.mu.Lock()
+		seen := slices.Clone(db.events)
+		db.mu.Unlock()
+		if !slices.Equal(seen, []string{"start-1"}) {
+			t.Errorf("the binding was read with %v taken in, want the start first", seen)
 		}
 		return spec.HookAnswer{Contract: spec.DoorVersion}, nil
 	}
 	ask := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Runtime: "claude", Event: "UserPromptSubmit", Caller: spec.HookCaller{Project: "acme", Agent: "hub"}}
-	if _, err := fl.Decide(t.Context(), ask); err != nil || !slices.Equal(took, []string{"acme"}) {
+	_, err := fl.Decide(t.Context(), ask)
+	fl.settle(t)
+	tookMu.Lock()
+	defer tookMu.Unlock()
+	if err != nil || !slices.Equal(slices.Compact(took), []string{"acme"}) {
 		t.Errorf("Decide: %v, took in %v, want an answer after acme's events", err, took)
 	}
 }
