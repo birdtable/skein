@@ -64,7 +64,7 @@ func Append(ctx context.Context, forge spec.Forge, l Entry, retries int) (string
 		if err == nil {
 			sent = true
 			commit, err = forge.PutRunLog(ctx, spec.RunLogPut{Repo: l.Repo, Runs: l.Runs, File: l.File,
-				Text: withLine(at.Text, l.Text), Over: at.Version, Message: l.Message})
+				Text: withLine(at.Text, l.Text), Parent: at.Commit, Message: l.Message})
 		}
 		switch {
 		case errors.Is(err, spec.ErrRunLogTransient) && wait < len(pauses):

@@ -51,7 +51,7 @@ func (f *FakeForge) RunLog(_ context.Context, _, file, commit string) (spec.RunL
 	return spec.RunLogFile{Text: text, Version: commitName(f.version[file]), Commit: commit}, nil
 }
 
-// PutRunLog writes p over its version, after any busy line by another.
+// PutRunLog writes p on the head it was read at, after any busy line by another.
 func (f *FakeForge) PutRunLog(_ context.Context, p spec.RunLogPut) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -76,7 +76,7 @@ func (f *FakeForge) PutRunLog(_ context.Context, p spec.RunLogPut) (string, erro
 		f.Busy--
 		f.commit(p.File, withLine(f.Files[p.File], "NOW (another): first"))
 	}
-	if _, ok := f.Files[p.File]; ok != (p.Over != "") || ok && p.Over != commitName(f.version[p.File]) {
+	if p.Parent != commitName(f.head) {
 		return "", fmt.Errorf("%s: %w", p.File, spec.ErrRunLogMoved)
 	}
 	return f.commit(p.File, p.Text), nil

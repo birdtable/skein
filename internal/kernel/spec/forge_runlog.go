@@ -12,12 +12,13 @@ type RunLogFile struct {
 
 // A RunLogPut is a run log sent whole to its repo's default branch, the
 // forge's one write: Repo is owner/name, Runs the roster's runs folder and
-// File a day's log in it, Text the file's new text and Over the Version it
-// was read at ("" for a file the branch does not hold yet). Message is the
+// File a day's log in it, Text the file's new text and Parent the commit it
+// was read at, which the write makes its commit on top of and moves the branch
+// to only if the branch is still there (a fast-forward). Message is the
 // commit's, which names the agent the write is for, since the commit is
 // made as the machine's forge login.
 type RunLogPut struct {
-	Repo, Runs, File, Text, Over, Message string
+	Repo, Runs, File, Text, Parent, Message string
 }
 
 // RunLogMost is the largest run log the forge reads or writes, in bytes:
@@ -25,9 +26,9 @@ type RunLogPut struct {
 // larger one is refused by name, never cut short.
 const RunLogMost = 1 << 20
 
-// ErrRunLogMoved is a write the forge refused because the file is no longer
-// the Version it was read at: another line landed first, or the file was
-// made meanwhile. The writer reads it again and tries again, within its
+// ErrRunLogMoved is a write the forge refused because the branch is no longer
+// at the commit the log was read at: another write landed first, and the move
+// would not be a fast-forward. The writer reads it again and tries again, within its
 // bound, and never sends the old text again.
 var ErrRunLogMoved = errors.New("the run log moved since it was read")
 

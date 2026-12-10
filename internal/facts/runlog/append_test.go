@@ -91,3 +91,29 @@ func TestALineThatMeetsAFailureThatPassesIsWrittenOnceAfterPauses(t *testing.T) 
 		t.Errorf("a kept line met in passing: %v after %d writes, want it once, with no pause", err, f.Puts)
 	}
 }
+
+// A day's log of 200 KB, past what the contents API takes, takes one more
+// line in one write on top of the commit it was read at; where another
+// line lands first the whole log is read again and the line rides on top,
+// the other's kept, and no old text is sent back.
+//
+// What it costs when this fails: a busy day's log stops taking lines at
+// about 136 KB, or a line sent over a log that moved drops another's.
+func TestABigDayLogTakesALineInOneWriteAndAMovedOneIsReadAgain(t *testing.T) {
+	t.Parallel()
+	l := Entry{Repo: "acme/hq", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "NOW (hub): x", Message: "runs: hub"}
+	big := strings.Repeat("NOW (builder-2): filler of a day's log, one line of it\n", 200<<10/55)
+	if len(big) < 200_000 {
+		t.Fatalf("the log is %d bytes, want 200 KB", len(big))
+	}
+
+	f := &FakeForge{Files: map[string]string{l.File: big}}
+	if _, err := Append(t.Context(), f, l, 2); err != nil || f.Puts != 1 || f.Files[l.File] != big+"NOW (hub): x\n" {
+		t.Fatalf("a 200 KB log: %v after %d writes, want one on top of what was read", err, f.Puts)
+	}
+
+	f = &FakeForge{Files: map[string]string{l.File: big}, Busy: 1}
+	if _, err := Append(t.Context(), f, l, 2); err != nil || f.Puts != 2 || f.Files[l.File] != big+"NOW (another): first\nNOW (hub): x\n" {
+		t.Errorf("a moved 200 KB log: %v after %d writes, want it read again and written on top of the other's line", err, f.Puts)
+	}
+}
