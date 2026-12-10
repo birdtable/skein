@@ -45,7 +45,7 @@ func TestStopDeliversWhatFileChangedMissed(t *testing.T) {
 
 // A batch with a note skein wrote itself is still a block: the delivery an
 // informing batch gets is for senders' notes alone.
-func TestStopStillBlocksOnANoteSkeinWroteItself(t *testing.T) {
+func TestStopStillBlocksOnANoteSkeinWroteItself(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	x := newFixture(t, "builder-2", "building")
 	for _, n := range []inbox.Note{
 		{ID: "send-1", At: at, From: "hub", Text: "take #12"},
