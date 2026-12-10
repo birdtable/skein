@@ -22,6 +22,16 @@ import (
 // run whose code is another program's (ui.Passed) never does. "" for no
 // line.
 func reasonLine(code int, ended *ui.Ending, cause reasons.Token, passed bool) string {
+	t := runToken(code, ended, cause, passed)
+	if t == "" {
+		return ""
+	}
+	return reasonwords.ReasonLineOf(t)
+}
+
+// runToken is the token a run's last line names, as reasonLine says, and
+// "" for none.
+func runToken(code int, ended *ui.Ending, cause reasons.Token, passed bool) reasons.Token {
 	if passed {
 		return ""
 	}
@@ -32,10 +42,7 @@ func reasonLine(code int, ended *ui.Ending, cause reasons.Token, passed bool) st
 	if t == "" && code != 0 {
 		t = cmp.Or(cause, reasonwords.ForKind(ending.KindOf(code)))
 	}
-	if t == "" {
-		return ""
-	}
-	return reasonwords.ReasonLineOf(t)
+	return t
 }
 
 // sayReason prints the run's reason line last, on stderr, so a --json run's

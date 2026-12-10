@@ -181,7 +181,7 @@ type fleetTally struct {
 }
 
 func (t *fleetTally) add(name string, out stopOutcome) {
-	switch {
+	switch toldStop(name, out); {
 	case out.Closed:
 		if out.Stood {
 			t.closed++

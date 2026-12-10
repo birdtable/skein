@@ -146,7 +146,7 @@ func pluginFor(fl *crew, p plan.Plan) error {
 
 // applyPlan does p; the plugin is written already (pluginFor).
 func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]string) int {
-	res := plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(prompts)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	res := toldApply(p, plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(prompts))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 	sleeps := map[string]bool{}
 	for _, a := range p.Actions {
 		sleeps[a.Agent] = a.Do == plan.Sleep || a.Do == plan.Park

@@ -29,7 +29,7 @@ func closed(e ui.Ending) int {
 func applied(a spec.EngineApplied) int {
 	last := ""
 	var words *ui.Ending
-	worded := slices.ContainsFunc(a.Actions, func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
+	worded := slices.ContainsFunc(toldActions(a.Actions), func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
 	for _, x := range a.Actions {
 		if word, ok := strings.CutPrefix(x.Action, closingMark); ok {
 			e := closingWords(word, x.Reason)

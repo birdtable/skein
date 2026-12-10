@@ -183,7 +183,7 @@ func Outcome(told []any, code int) spec.EngineApplied {
 		if !ok || l.Action == ledger.Blocked {
 			continue
 		}
-		act := spec.EngineAction{Action: strings.TrimSpace(l.Action + " " + l.Agent), Outcome: spec.EngineActionDone, Reason: l.Reason}
+		act := spec.EngineAction{Action: strings.TrimSpace(l.Action + " " + l.Agent), Agent: l.Agent, Outcome: spec.EngineActionDone, Reason: l.Reason}
 		switch l.Action {
 		case ledger.FailedAction:
 			act.Outcome = spec.EngineActionFailed
@@ -199,6 +199,12 @@ func Outcome(told []any, code int) spec.EngineApplied {
 // reports as refused.
 func Queue(x spec.EngineAction) bool {
 	return strings.HasPrefix(x.Action, ledger.Queued+" ")
+}
+
+// Unsaved is whether x is an agent's stop the worker's apply refused for
+// work not saved (R3), which Outcome reports as refused.
+func Unsaved(x spec.EngineAction) bool {
+	return strings.HasPrefix(x.Action, ledger.RefusedStop+" ")
 }
 
 // Nudged is a release's nudge that was made. It and the two below are lines

@@ -51,6 +51,21 @@ command, the forge program, the hook) passes it on with no line.
 | unsaved_work | no | the stop was refused: the agent's work is not committed or not pushed (R3) |
 | usage | no | exit 2, usage, where no step named the cause |
 
+## An agent's verb in `--json`
+
+`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release` with `--apply --json`
+answer once the run ends, with one object on stdout. The person's lines and the reason
+line go to stderr, and the exit code is the text form's. A dry run's `--json` is
+the plan.
+
+    {"fleet": "acme",
+     "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
+     "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+An agent's result is one of: started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused. Its reason and
+retry, and the run's, are the tokens above, or null.
+
 ## The old codes
 
 Earlier releases of skein exited with sysexits' codes, and a script that branched on

@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
@@ -59,6 +60,22 @@ command, the forge program, the hook) passes it on with no line.
 	for _, t := range toks {
 		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, words.RetryOf(t), words.TokenMeaning(t))
 	}
+	b.WriteString(`
+## An agent's verb in ` + "`--json`" + `
+
+` + "`up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release`" + ` with ` + "`--apply --json`" + `
+answer once the run ends, with one object on stdout. The person's lines and the reason
+line go to stderr, and the exit code is the text form's. A dry run's ` + "`--json`" + ` is
+the plan.
+
+    {"fleet": "acme",
+     "agents": [{"name": "hub", "result": "started", "reason": null, "retry": null}],
+     "reason": null, "retry": null,
+     "ending": {"word": "done", "code": 0}}
+
+An agent's result is one of: ` + strings.Join(ui.Results(), ", ") + `. Its reason and
+retry, and the run's, are the tokens above, or null.
+`)
 	b.WriteString(`
 ## The old codes
 

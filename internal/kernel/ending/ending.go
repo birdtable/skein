@@ -89,6 +89,16 @@ func KindOf(code int) string {
 	return ""
 }
 
+// Told is an ending as a --json answer carries it, under the key "ending":
+// the word the run closes on and its exit code.
+type Told struct {
+	Word string `json:"word"`
+	Code int    `json:"code"`
+}
+
+// Tell is the ending a run that exits with code carries.
+func Tell(code int) Told { return Told{Word: KindOf(code), Code: code} }
+
 // Meaning is what an ending of kind tells a script, in docs/exit-codes.md's
 // words, or "" for a kind the table does not hold.
 func Meaning(kind string) string {

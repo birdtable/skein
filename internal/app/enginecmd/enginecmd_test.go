@@ -149,7 +149,8 @@ func TestAWaitOfItsOwnCutsTheBound(t *testing.T) {
 	}
 }
 
-// What a worker did is each line its apply wrote: done, failed with why,
+// What a worker did is each line its apply wrote, with the agent it is of:
+// done, failed with why,
 // and refused with its reason where a guard held it, ending on the code
 // given; a value that is no run-log line is left out, and so is a blocked
 // start, the plan's line the caller printed.
@@ -167,9 +168,9 @@ func TestAnOutcomeIsEachLineTheApplyWrote(t *testing.T) {
 		spec.EngineAction{Action: "asked hub", Outcome: spec.EngineActionDone, Reason: "asked"},
 	}, 5)
 	want := []spec.EngineAction{
-		{Action: "started hub", Outcome: spec.EngineActionDone, Reason: "declared"},
-		{Action: "failed builder-2", Outcome: spec.EngineActionFailed, Reason: "no folder"},
-		{Action: "queued builder-3", Outcome: spec.EngineActionRefused, Reason: "the cap"},
+		{Action: "started hub", Agent: "hub", Outcome: spec.EngineActionDone, Reason: "declared"},
+		{Action: "failed builder-2", Agent: "builder-2", Outcome: spec.EngineActionFailed, Reason: "no folder"},
+		{Action: "queued builder-3", Agent: "builder-3", Outcome: spec.EngineActionRefused, Reason: "the cap"},
 		{Action: "asked hub", Outcome: spec.EngineActionDone, Reason: "asked"},
 	}
 	if got.Code != 5 || !slices.Equal(got.Actions, want) {

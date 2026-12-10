@@ -1,0 +1,3 @@
+body: |-
+  - `up`, `start`, `run`, `stop`, `down`, `park`, `send` and `release` take `--json` with `--apply`, and answer once the run ends with one object on stdout: the fleet, each agent with what came of it (such as `started`, `queued` or `not_stopped`) and its reason and retry, the run's own reason and retry, and the word and code it ends on. The person's lines go to stderr, the exit code is unchanged, and a dry run's `--json` is still the plan. The Engine's door has a new number: after updating, restart the Engine.
+time: 2026-12-10T15:25:00.000000+01:00
