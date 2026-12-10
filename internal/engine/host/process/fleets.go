@@ -72,6 +72,7 @@ type Fleets struct {
 	// reads a database whole, and a let-go or the stop takes it, so no
 	// database closes under either.
 	machine io.Closer
+	files   Filer // nil reads no database's files (footprint.go)
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex

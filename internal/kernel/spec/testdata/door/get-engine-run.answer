@@ -6,3 +6,15 @@ at_login bool
 gap *spec.EngineGap omitempty
 gap.from time.Time
 gap.to time.Time
+databases []spec.EngineDatabase
+databases[].name string
+databases[].memory []spec.MemoryTag
+databases[].memory[].tag string
+databases[].memory[].bytes int64
+databases[].memory[].temp_bytes int64
+databases[].memory_bytes *int64
+databases[].temp_files *int
+databases[].temp_bytes *int64
+databases[].file_bytes *int64
+databases[].wal_bytes *int64
+databases[].unread []string omitempty
