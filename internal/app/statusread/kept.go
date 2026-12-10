@@ -115,12 +115,12 @@ func (k *Kept) keep(key keptKey, w kept) {
 // Kept is an event source.
 var _ spec.EventSource = (*Kept)(nil)
 
-// keptBy is the Kept of each state folder this process has read through
+// kepts is the Kept of each state folder this process has read through
 // WiredKept.
-var (
-	keptMu sync.Mutex
-	keptBy = map[string]*Kept{} //nolint:gochecknoglobals // a long-lived reader's rows, kept between its rounds
-)
+var kepts = struct { //nolint:gochecknoglobals // a long-lived reader's rows, kept between its rounds
+	sync.Mutex
+	by map[string]*Kept
+}{by: map[string]*Kept{}}
 
 // WiredKept is Wired for a reader that reads project's window again each
 // round: through a Kept of d's state folder where the build wired Events,
@@ -134,12 +134,12 @@ func WiredKept(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRead
 	if !ok {
 		return src.Between(project, from, to)
 	}
-	keptMu.Lock()
-	k := keptBy[d.State]
+	kepts.Lock()
+	k := kepts.by[d.State]
 	if k == nil {
 		k = &Kept{Events: ev}
-		keptBy[d.State] = k
+		kepts.by[d.State] = k
 	}
-	keptMu.Unlock()
+	kepts.Unlock()
 	return k.Between(project, from, to)
 }

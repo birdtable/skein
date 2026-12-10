@@ -138,7 +138,7 @@ func TestAKeptReadOfReadsWithNoCursorIsAFullRead(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	r := eventRows{rows: []spec.SpoolEvent{{ID: "a", TS: at}}}
-	k := &Kept{Events: Events{List: onList, Reads: func(string) spec.EngineReads { return r }}}
+	k := &Kept{List: onList, Reads: func(string) spec.EngineReads { return r }}
 	for range 2 {
 		got, err := k.Between("acme", at.Add(-time.Hour), at.Add(time.Hour))
 		if err != nil || keptIDs(got) != "a" {
