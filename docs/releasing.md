@@ -170,11 +170,8 @@ Each long check has a place:
 - **The race detector on every package** runs every night in `long-runs.yml` and in a Linux
   box's proof.
 
-- **The weekly hunt**, `weekly-hunt.yml`, every Sunday: each test that failed and then passed
-  on a rerun in that week's hosted runs, 200 times plain and 200 under race on Linux and macOS,
-  and every fuzz target for ten minutes. The run's summary names what failed, with each rate and
-  each failing input's replay command, and nothing waits for it. One test on one system at one
-  commit is `flake-hunt.yml`, started by hand.
+- **One test, many times:** `flake-hunt.yml`, started by hand, runs one test on one system at one
+  commit. The week's flaky tests and the long fuzz are birdtable/ci's go-flake-hunt and go-nightly.
 
 `task machine` runs the checks for our own machines at once ([testing.md](./testing.md)).
 
