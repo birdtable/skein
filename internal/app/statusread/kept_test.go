@@ -71,7 +71,7 @@ func keptIDs(r spec.SpoolRead) string {
 // new reader, whose first read is a full one. A read that fails is unread
 // and the next round is whole again.
 //
-// What it costs when this fails: the watch judges a fleet on rows that
+// What it costs when this fails: the worker judges a fleet on rows that
 // differ from the Engine's, missing a late refusal or keeping a deleted one;
 // or every round reads 24 h of rows again, about 13 MB, as it did.
 func TestAKeptReadAnswersWhatAFullReadAnswers(t *testing.T) {
