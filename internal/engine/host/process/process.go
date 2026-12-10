@@ -65,6 +65,11 @@ type Config struct {
 	// nothing.
 	Sweep func(fleet string) (spec.SweepRule, error)
 	Swept SweptLine
+	// Compact is when a database whose sweep deleted rows is compacted, and
+	// Compacted the ledger line that says what it did or why it did not;
+	// nil Compacted compacts nothing.
+	Compact   spec.CompactRule
+	Compacted CompactedLine
 	// Weigh, when not nil, weighs an owned fleet's agents' scratch and tmp
 	// and keeps it for status (weigh.go); nil weighs nothing.
 	Weigh func(fleet string) error

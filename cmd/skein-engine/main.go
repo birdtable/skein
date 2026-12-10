@@ -183,6 +183,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
+		Compact:        compactRule(d),
+		Compacted:      ledger.CompactedLine,
 		Weigh:          func(fleet string) error { return prune.Weigh(d, fleet, time.Now()) },
 		Notes:          inbox.Bodies{Dirs: d},
 		Registered: func(fleet string) (bool, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine

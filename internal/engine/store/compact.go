@@ -21,6 +21,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -45,6 +46,7 @@ const (
 func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.Compacted, err error) {
 	began := time.Now()
 	defer func() { out.Took = time.Since(began) }()
+	step := func(what string) { w.compactions.step(began, what) }
 	if w.s.hot == nil {
 		return out, errors.New("this database's connections can't be swapped, so it is not compacted")
 	}
@@ -68,18 +70,26 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 		out.Skipped = fmt.Sprintf("%d of its %d blocks are free, under %.0f%%", out.Free, out.Blocks, rule.MinFree*100)
 		return out, nil
 	}
+	if why := noRoom(rule, out); why != "" {
+		out.Skipped = why
+		return out, nil
+	}
+	step("begin the copy")
+	defer func() { w.compactions.end(time.Now(), out.Took) }()
 	c := &compaction{w: w, name: name, path: path, part: path + compactSuffix, rule: rule,
 		rec: &recorder{max: rule.MaxReplay}}
 	defer func() { err = errors.Join(err, c.cleanUp()) }()
 	if err := c.begin(ctx); err != nil {
 		return out, fmt.Errorf("begin the copy: %w", err)
 	}
+	step("copy the file")
 	if err := c.copyOut(ctx); err != nil {
 		return out, fmt.Errorf("copy the database: %w", err)
 	}
 	if w.copied != nil {
 		w.copied()
 	}
+	step("replay and swap")
 	if out.Replayed, err = c.finish(ctx); err != nil {
 		return out, err
 	}
@@ -236,6 +246,24 @@ func (c *compaction) cleanUp() error {
 	return errors.Join(append(errs, removePart(c.part))...)
 }
 
+// noRoom says why the disk can't take the copy out would make: where its
+// free space is unread, or under twice what the file's used blocks take;
+// "" where it can, or where the rule reads no disk.
+func noRoom(rule spec.CompactRule, out spec.Compacted) string {
+	if rule.Disk == nil {
+		return ""
+	}
+	d := rule.Disk()
+	if d.Free == nil {
+		return "the free space of its disk is unread: " + d.Unread
+	}
+	need := 2 * out.Before * (out.Blocks - out.Free) / out.Blocks
+	if *d.Free < need {
+		return fmt.Sprintf("its disk has %d bytes free, under the %d its copy needs twice over", *d.Free, need)
+	}
+	return ""
+}
+
 // whereIs is the name of db's database and the path of its file.
 func whereIs(ctx context.Context, db *sql.DB) (name, path string, err error) {
 	var p sql.NullString
@@ -388,4 +416,48 @@ func countRows(ctx context.Context, db *sql.DB) (map[string]int64, error) {
 		out[t] = n
 	}
 	return out, nil
+}
+
+// compactions is what a writer's compactions are doing and last did, as the
+// Engine's account of its jobs shows them.
+type compactions struct {
+	mu     sync.Mutex
+	since  time.Time // the one under way began, zero while none runs
+	what   string
+	lastAt time.Time // the last one that ran ended, zero before any
+	took   time.Duration
+}
+
+// step says the compaction that began at since is doing what.
+func (c *compactions) step(since time.Time, what string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.since, c.what = since, what
+}
+
+// end says the compaction under way ended at at, having taken took.
+func (c *compactions) end(at time.Time, took time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.since, c.what, c.lastAt, c.took = time.Time{}, "", at, took
+}
+
+// state is the compactions' row of the writer's jobs, and false while none
+// has run or runs.
+func (c *compactions) state() (spec.JobState, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.since.IsZero() && c.lastAt.IsZero() {
+		return spec.JobState{}, false
+	}
+	s := spec.JobState{Name: "compaction"}
+	if !c.since.IsZero() {
+		since := c.since
+		s.BusySince, s.BusyWith = &since, c.what
+	}
+	if !c.lastAt.IsZero() {
+		at, took := c.lastAt, c.took
+		s.LastAt, s.LastUnit = &at, &took
+	}
+	return s, true
 }

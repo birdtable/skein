@@ -56,24 +56,25 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 }
 
 // sweep ages name's detail out under rule at at, adds a line for each table
-// to its ledger, and removes the long notes' files no note needs. What
-// fails is said, and the engine goes on (R9).
+// to its ledger, compacts its file where rows went, and removes the long
+// notes' files no note needs. What fails is said, and the engine goes on
+// (R9).
 func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) {
-	if rule.KeepDays > 0 {
-		sweepDetail(ctx, c, name, db, rule, at)
+	if rule.KeepDays > 0 && sweepDetail(ctx, c, name, db, rule, at) > 0 {
+		compact(ctx, c, name, db)
 	}
 	if nk, ok := db.(spec.NoteKeeper); ok && c.Notes != nil && rule.NoteKeepDays > 0 {
 		sweepNotes(ctx, c, name, nk, at.AddDate(0, 0, -rule.NoteKeepDays))
 	}
 }
 
-// sweepDetail ages name's detail out under rule at at, and says in its
-// ledger what went from each table. A database that can't be swept is
-// left as it is.
-func sweepDetail(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) {
+// sweepDetail ages name's detail out under rule at at, says in its ledger
+// what went from each table, and answers how many rows went. A database
+// that can't be swept is left as it is.
+func sweepDetail(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) (deleted int64) {
 	sw, ok := db.(spec.Sweeper)
 	if !ok {
-		return
+		return 0
 	}
 	say := said(c.Say)
 	swept, err := sw.Sweep(ctx, at.AddDate(0, 0, -rule.KeepDays))
@@ -81,6 +82,7 @@ func sweepDetail(ctx context.Context, c Config, name string, db FleetDatabase, r
 		say("%s's database was not swept whole: %v", name, err)
 	}
 	for _, s := range swept {
+		deleted += s.Deleted
 		head, err := db.Head(ctx, c.Machine)
 		var line []byte
 		if err == nil {
@@ -93,6 +95,7 @@ func sweepDetail(ctx context.Context, c Config, name string, db FleetDatabase, r
 			say("%s's ledger does not say what the sweep of %s did: %v", name, s.Table, err)
 		}
 	}
+	return deleted
 }
 
 // sweepNotes removes name's long notes' files written before since that no

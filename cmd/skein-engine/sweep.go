@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"time"
 
+	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/retain"
@@ -51,4 +53,20 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		}
 		return rule, nil
 	}
+}
+
+// The compaction after a sweep: a quarter of the file free, the writer
+// held for its replay and swap within the slow-statement line (250 ms) with
+// room to spare, and a replay no longer than that hold takes.
+const (
+	compactMinFree   = 0.25
+	compactHold      = 150 * time.Millisecond
+	compactMaxReplay = 2000
+)
+
+// compactRule is the rule a database whose sweep deleted rows is compacted
+// under, the free space read on the state volume the databases are on.
+func compactRule(d paths.Dirs) spec.CompactRule {
+	return spec.CompactRule{MinFree: compactMinFree, Hold: compactHold, MaxReplay: compactMaxReplay,
+		Disk: func() spec.DiskReading { return osmachine.Disk(d.State) }}
 }

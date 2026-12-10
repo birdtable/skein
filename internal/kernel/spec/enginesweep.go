@@ -56,10 +56,14 @@ type NoteBodies interface { //nolint:iface // a port: facts/inbox fills it and t
 // the most statements the writer may commit while the copy is made; and
 // Hold, the longest the writer and the reads wait for the replay and the
 // swap, past which the compaction gives up and the file stays as it was.
+// Disk, where set, reads the free space of the volume the file is on: a
+// compaction runs only where it holds the copy twice over, and not where
+// it is unread.
 type CompactRule struct {
 	MinFree   float64
 	MaxReplay int
 	Hold      time.Duration
+	Disk      func() DiskReading
 }
 
 // A Compacted is what one compaction of a database's file did: its bytes

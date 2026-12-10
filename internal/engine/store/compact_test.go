@@ -184,6 +184,9 @@ func TestTheSweepShrinksTheFile(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 		during = wr.calls.Load()
+		if j := jobNamed(w, "compaction"); j.BusySince == nil || j.BusyWith != "copy the file" {
+			t.Errorf("while the copy waits, the writer's jobs say %+v", j)
+		}
 	}
 	got, err := w.Compact(t.Context(), compactRule)
 	if err != nil {
@@ -194,6 +197,9 @@ func TestTheSweepShrinksTheFile(t *testing.T) {
 	r.end(t)
 	if got.Skipped != "" {
 		t.Fatalf("skipped: %s", got.Skipped)
+	}
+	if j := jobNamed(w, "compaction"); j.BusySince != nil || j.LastAt == nil || j.LastUnit == nil {
+		t.Errorf("once it ended, the writer's jobs say %+v", j)
 	}
 	usedBefore := (got.Blocks - got.Free) * got.Before / got.Blocks
 	t.Logf("file %d bytes before, %d after (%d of %d blocks free); %d statements run again; %s",
@@ -303,6 +309,26 @@ func TestAFileWithFewFreeBlocksIsNotCompacted(t *testing.T) {
 	t.Log(got.Skipped)
 }
 
+func TestADiskWithoutRoomOrUnreadIsNotCompacted(t *testing.T) {
+	w, path := sweptDB(t)
+	little := int64(1 << 20)
+	for _, disk := range []spec.DiskReading{{Path: "/", Free: &little}, {Path: "/", Unread: "statfs: no such volume"}} {
+		rule := compactRule
+		rule.Disk = func() spec.DiskReading { return disk }
+		got, err := w.Compact(t.Context(), rule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Skipped == "" || got.After != 0 {
+			t.Fatalf("compacted with the disk reading %+v: %+v", disk, got)
+		}
+		t.Log(got.Skipped)
+		if _, err := os.Stat(path + compactSuffix); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a copy's file is there: %v", err)
+		}
+	}
+}
+
 func TestCloseStopsACompaction(t *testing.T) {
 	w, path := sweptDB(t)
 	closed := make(chan error, 1)
@@ -330,6 +356,16 @@ func TestCloseStopsACompaction(t *testing.T) {
 	if n := rowsIn(t, again, "calls"); n != 80000 {
 		t.Errorf("calls holds %d rows after the close, want 80000", n)
 	}
+}
+
+// jobNamed is w's job named name, the zero JobState where it has none.
+func jobNamed(w *Writer, name string) spec.JobState {
+	for _, j := range w.Jobs() {
+		if j.Name == name {
+			return j
+		}
+	}
+	return spec.JobState{}
 }
 
 // isClosed is whether w's Close has begun.
