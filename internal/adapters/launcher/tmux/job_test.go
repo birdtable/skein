@@ -5,10 +5,12 @@ package tmux
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,6 +18,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/go-testkit"
 
@@ -81,6 +84,43 @@ func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // ser
 	}
 	if own := ni(strconv.Itoa(os.Getpid())); got <= own {
 		t.Errorf("a job's grandchild runs at nice %d, the caller's is %d: it is not below it", got, own)
+	}
+}
+
+// Where the system refuses to start a held job below skein's own priority,
+// before anything ran, the job line says so and the command runs at skein's
+// own; any other error is the command's and runs nothing twice.
+//
+// What it costs when this fails: the refusal is silent, or a run that never
+// started is taken for the command's own failure.
+func TestAHeldJobSaysWhenItRunsAtItsCallersPriority(t *testing.T) {
+	t.Parallel()
+	var seen []proc.Priority
+	refuse := func(_ context.Context, f proc.Fore) (proc.ForeResult, error) {
+		seen = append(seen, f.Priority)
+		if f.Priority == proc.PriorityLow {
+			return proc.ForeResult{}, fmt.Errorf("the helper: %w", proc.ErrNotHeld)
+		}
+		return proc.ForeResult{}, nil
+	}
+	var said strings.Builder
+	if _, err := foreAtLow(t.Context(), &said, proc.Fore{Priority: proc.PriorityLow}, refuse); err != nil {
+		t.Fatal(err)
+	}
+	if want := []proc.Priority{proc.PriorityLow, proc.PriorityNormal}; !slices.Equal(seen, want) {
+		t.Errorf("started at %v, want %v", seen, want)
+	}
+	if !strings.Contains(said.String(), "does not start a command below skein's own priority") {
+		t.Errorf("the job line says %q, which does not say it runs at skein's own priority", said.String())
+	}
+	seen, said = nil, strings.Builder{}
+	boom := errors.New("boom")
+	_, err := foreAtLow(t.Context(), &said, proc.Fore{Priority: proc.PriorityLow}, func(_ context.Context, f proc.Fore) (proc.ForeResult, error) {
+		seen = append(seen, f.Priority)
+		return proc.ForeResult{}, boom
+	})
+	if !errors.Is(err, boom) || len(seen) != 1 || said.Len() != 0 {
+		t.Errorf("another error: started %v, said %q, err %v; want one start, no line, the error", seen, said.String(), err)
 	}
 }
 
