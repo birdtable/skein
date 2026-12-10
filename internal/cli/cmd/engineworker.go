@@ -28,7 +28,6 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	if fl == nil {
 		return code
 	}
-	fl.WatchLog, fl.Rows = o.Log, workerRows(fl)
-	tellMemory(ctx, fl.Dirs.State)
+	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl)
 	return watchFleet(withCommands(ctx, fl, o.Fleet), fl)
 }

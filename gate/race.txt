@@ -17,6 +17,7 @@ internal/adapters/runtime/claude
 internal/adapters/runtime/claude/transcript
 internal/app/doctor
 internal/app/edges
+internal/app/engine
 internal/app/factfeed
 internal/app/observe
 internal/app/runrecord
