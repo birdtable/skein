@@ -18,6 +18,8 @@ import (
 	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // HoldJob gives each record the id of the command's tree as
@@ -54,7 +56,7 @@ func TestAHeldJobReportsTheTreeItLeads(t *testing.T) { //nolint:paralleltest // 
 // slows every hook while it runs.
 func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // serial: HoldJob forwards the process's own interrupt and terminate, and reads jobLeft, which another test swaps
 	ni := func(pid string) int {
-		out, err := exec.CommandContext(t.Context(), "ps", "-o", "ni=", "-p", pid).Output() //nolint:forbidigo // reads a test process's nice
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", `ps -o ni= -p "$0"`, pid).Output() //nolint:gosec // reads the nice of this test's own process
 		if err != nil {
 			t.Fatalf("ps: %v", err)
 		}
@@ -64,7 +66,7 @@ func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // ser
 		}
 		return n
 	}
-	file := filepath.Join(t.TempDir(), "nice")
+	file := filepath.Join(isolate.TempDir(t), "nice")
 	code, err := HoldJob(context.Background(), io.Discard, []string{"sh", "-c", "sh -c 'ps -o ni= -p $$' > " + file})
 	if err != nil || code != 0 {
 		t.Fatalf("exit %d, %v", code, err)
