@@ -71,9 +71,10 @@ func stepFree(has func(string) bool) string {
 // sweeps are the detail tables in the order they are swept: a row before
 // the rows it names, so what a deleted row named can go after it.
 func sweeps() []ageOut {
-	none := func(func(string) bool) string { return sqlTrue }
 	return []ageOut{
-		{table: eventsTable, at: atColumn, keeps: none},
+		{table: eventsTable, at: atColumn, keeps: func(func(string) bool) string {
+			return `events.src <> '` + edgeDaySrc + `'` // a day's rollup of the edges is kept for good
+		}},
 		{table: toolCallsTable, at: atColumn, keeps: func(has func(string) bool) string {
 			conds := []string{sqlTrue}
 			if has("decisions") {

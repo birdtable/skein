@@ -19,7 +19,7 @@ import (
 func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 	return func(fleet string) (spec.SweepRule, error) {
 		rule := spec.SweepRule{KeepDays: retain.DefaultKeepDays, From: "the default", Every: retain.DefaultSweepEvery,
-			NoteKeepDays: retain.DefaultNoteKeepDays}
+			NoteKeepDays: retain.DefaultNoteKeepDays, EdgeOKDays: retain.DefaultEdgeOKDays, EdgeFailedDays: retain.DefaultEdgeFailedDays}
 		path, err := machine.ConfigPath(d)
 		if err != nil {
 			return rule, err
@@ -31,6 +31,7 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 			return rule, err
 		default:
 			rule.Every, rule.NoteKeepDays = c.SweepEvery(), c.NoteKeepDays()
+			rule.EdgeOKDays, rule.EdgeFailedDays = c.EdgeDays()
 			if c.Store.KeepDays != nil {
 				rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
 				if rule.Config, err = machine.ConfigVersion(path); err != nil {
@@ -45,6 +46,9 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		f, err := formation.Load(d, e.File)
 		if err != nil {
 			return rule, fmt.Errorf("%s's skein.toml: %w", fleet, err)
+		}
+		if ok, failed := f.EdgeDays(); ok != nil || failed != nil {
+			rule.EdgeOKDays, rule.EdgeFailedDays = retain.Days(ok, rule.EdgeOKDays), retain.Days(failed, rule.EdgeFailedDays)
 		}
 		if n, set := f.KeepDays(); set {
 			rule.KeepDays, rule.From, rule.Config = n, "skein.toml [record] keep_days", f.Version()

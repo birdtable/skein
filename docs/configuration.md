@@ -226,12 +226,16 @@ machine.toml:
 ```
 # skein.toml
 [record]
-keep_days = 400
+keep_days        = 400
+edge_ok_days     = 2    # skein's successful outside calls, row by row
+edge_failed_days = 30   # its failed ones
 
 # machine.toml
 [store]
-keep_days   = 400    # each fleet whose skein.toml sets none
-sweep_every = "24h"  # a duration of 1h or more
+keep_days        = 400    # each fleet whose skein.toml sets none
+sweep_every      = "24h"  # a duration of 1h or more
+edge_ok_days     = 2      # the machine's database, and each fleet whose skein.toml sets none
+edge_failed_days = 30
 
 [inbox]
 note_keep_days = 7   # a long note's file, after its delivery
@@ -242,8 +246,16 @@ deletes the detail older than `keep_days` of each session whose total Claude has
 none, keeps a row a kept decision or message points at, and writes one ledger line, `swept`, per
 table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
 and its file's version that set the rule. Then it checkpoints, so the file gives the space back. A
-long note's file goes `note_keep_days` after the last note naming it was taken. `check` refuses a
-`keep_days` or `note_keep_days` under 1 and a `sweep_every` under an hour, naming the key.
+long note's file goes `note_keep_days` after the last note naming it was taken.
+
+skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
+when they succeeded and `edge_failed_days` when they failed, in the machine's database and in each
+fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outcome and reason,
+with the count of calls, the failures and the median and 99th percentile of a call's time, kept for
+good, so an old day reads as its calls, never as none. A parser's checkpoint is kept only for a
+file read in the last `edge_ok_days`; a file that grows after its checkpoint went is read again
+from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`. `check`
+refuses any of these under 1 and a `sweep_every` under an hour, naming the key.
 
 `anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
 skein cannot rewrite it:
