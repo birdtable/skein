@@ -58,7 +58,7 @@ func startSequencesAt(dir string, starts map[string]int64) error {
 		return nil
 	}
 	path := filepath.Join(filepath.Clean(dir), "schema.sql")
-	b, err := os.ReadFile(path) //nolint:gosec // the schema EXPORT wrote into the copy's own folder
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read the copy's schema: %w", err)
 	}
@@ -87,7 +87,7 @@ func startSequencesAt(dir string, starts map[string]int64) error {
 	for name := range left {
 		return fmt.Errorf("the copy's schema does not make sequence %s", name)
 	}
-	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600); err != nil { //nolint:forbidigo // EXPORT's own schema in the copy's folder, read in and removed with it
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600); err != nil { //nolint:forbidigo,gosec // EXPORT's own schema in the copy's folder beside the database, read in and removed with it
 		return fmt.Errorf("write the copy's schema: %w", err)
 	}
 	return nil
