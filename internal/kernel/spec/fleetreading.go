@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 )
@@ -59,4 +60,12 @@ type EngineReading struct {
 	Failed     string          `json:"failed,omitempty"`
 	Report     json.RawMessage `json:"report,omitempty"`
 	World      json.RawMessage `json:"world,omitempty"`
+}
+
+// ReadingRows is the Engine's keeping of each fleet's reading: the worker
+// puts one, and a command reads the last. A Reading error means the Engine
+// did not answer, which a caller reads as "read live", never as none.
+type ReadingRows interface {
+	Reading(ctx context.Context, project string) (EngineReading, error)
+	PutReading(ctx context.Context, m EngineReadingPut) error
 }

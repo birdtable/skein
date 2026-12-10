@@ -47,6 +47,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
+			putReading(ctx, fl, spec.EngineReadingPut{Building: true})
 			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
 			fl = reread(fl)
 			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
@@ -74,6 +75,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 				lag = line + unread
 			}
 			if code != 0 {
+				putReading(ctx, fl, spec.EngineReadingPut{Failed: fmt.Sprintf("the round's read ended with exit %d", code)})
 				release()
 				return p, fmt.Errorf("exit %d", code)
 			}
@@ -81,6 +83,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+			putWholeReading(ctx, fl, fl.Now())
 			endRound(ctx, release, fl, nudged, p.OnDiskFloor())
 			feedRound(ctx, feed, fl)
 			// Stalls and waits, told to the lead and the operator:
