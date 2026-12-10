@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit"
 
@@ -17,18 +18,18 @@ import (
 func heldCounted(t *testing.T) (Client, *atomic.Int64) {
 	t.Helper()
 	sock := testkit.ShortDir(t) + "/s"
-	l, err := net.Listen("unix", sock)
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", sock)
 	if err != nil {
 		t.Skip("no Unix socket here") //nolint:forbidigo // Windows has no Unix socket
 	}
 	var n atomic.Int64
-	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := &http.Server{ReadHeaderTimeout: time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == spec.EngineInboxHeldPath {
 			n.Add(1)
 		}
-		_, _ = w.Write([]byte(`{"contract":` + strconv.Itoa(spec.DoorVersion) + `}`)) //nolint:errcheck // a test's answer
+		_, _ = w.Write([]byte(`{"contract":` + strconv.Itoa(spec.DoorVersion) + `}`))
 	})}
-	go func() { _ = srv.Serve(l) }() //nolint:errcheck // ends with the test
+	go func() { _ = srv.Serve(l) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return New(sock, Dial{}), &n
 }
@@ -39,7 +40,7 @@ func heldCounted(t *testing.T) (Client, *atomic.Int64) {
 //
 // What it costs when this fails: a quiet fleet's workers make hundreds of
 // door calls a minute and the Engine never has a quiet moment.
-func TestAWorkersRepeatedReadsAskTheEngineOnceAWhile(t *testing.T) {
+func TestAWorkersRepeatedReadsAskTheEngineOnceAWhile(t *testing.T) { //nolint:paralleltest // it names the process's asker, a global
 	prev := who
 	t.Cleanup(func() { who = prev; forget() })
 	forget()
