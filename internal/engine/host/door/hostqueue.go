@@ -55,7 +55,7 @@ func heldStartsRoute(mux *http.ServeMux, k Keeper) {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		rows, err := k.Rows(m.Project)
+		rows, err := k.Rows(r.Context(), m.Project)
 		var held []spec.HostQueued
 		if err == nil {
 			held, err = rows.HeldStarts(r.Context(), m.Project, m.Machine)

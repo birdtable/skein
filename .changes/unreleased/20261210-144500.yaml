@@ -1,3 +1,0 @@
-body: |-
-  - The Engine's door says what its background jobs are doing: each database's writer and the intake below it, busy with what since when, the writes waiting and how long the oldest has waited, and how long the last transaction took; anything the Engine did not read says so.
-time: 2026-12-10T14:45:00.000000+01:00

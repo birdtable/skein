@@ -15,11 +15,11 @@ import (
 // that takes longer than a call from memory does.
 type slowOpen struct{ *rowsKeeper }
 
-func (k slowOpen) Ledger(fleet string, write bool) (door.Rows, error) {
+func (k slowOpen) Ledger(ctx context.Context, fleet string, write bool) (door.Rows, error) {
 	if write {
 		<-time.After(Timeout + time.Second/2)
 	}
-	return k.rowsKeeper.Ledger(fleet, write)
+	return k.rowsKeeper.Ledger(ctx, fleet, write)
 }
 
 // A write the Engine answers only after it has made the fleet's database, which a loaded

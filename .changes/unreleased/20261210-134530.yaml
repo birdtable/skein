@@ -1,3 +1,0 @@
-body: |-
-  - `skein status` no longer walks every agent's scratch and tmp, which took seconds on a machine with large ones. The Engine weighs them when it starts and every 10 minutes after, one folder at a time. Status says the last weight and how long ago it was taken. Until the first weigh, status says the folders are not read, never 0 B. `skein doctor` and the morning report still walk the folders when they run.
-time: 2026-12-10T13:45:30.000000+01:00

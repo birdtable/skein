@@ -1,1 +1,1 @@
-internal/cli/cmd/status.go 5
+internal/cli/cmd/status.go 4

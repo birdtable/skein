@@ -50,7 +50,7 @@ func (t *Timer) Keeping(h History) *Timer {
 }
 
 // Taken marks slot as held, keeps the run so far in the job history, and
-// says how long the wait was.
+// says how long the wait was when it was more than a second.
 func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) time.Duration {
 	t.taken = time.Now()
 	t.run = spec.JobRun{Machine: t.h.Machine, Job: t.job, Slot: slot, QueuedAt: instant(t.asked), StartedAt: instant(t.taken),
@@ -59,7 +59,11 @@ func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) 
 		t.run.LoadStart, t.run.PressureStart = t.h.Pulse()
 	}
 	t.keep(ctx, tell)
-	return t.taken.Sub(t.asked)
+	waited := t.taken.Sub(t.asked)
+	if waited > time.Second {
+		tell("skein: %s slot %d, after %s\n", t.job, slot, waited.Round(time.Second))
+	}
+	return waited
 }
 
 // Release frees the slot, then writes the take and the run's end with the

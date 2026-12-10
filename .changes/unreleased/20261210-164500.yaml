@@ -1,3 +1,0 @@
-body: |-
-  - A worker round and a status read ask the Engine for a fleet's session bindings, and for its instances, in one call each, where they asked once an agent and several times over. Door number 20.
-time: 2026-12-10T16:45:00.000000+01:00

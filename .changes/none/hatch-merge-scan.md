@@ -1,1 +1,0 @@
-The push hook's hatch moves to v0.19.1, whose secrets member reads a merge by its combined diff, so a branch that merges a main whose .gitleaks.toml changed is no longer refused as if it had written the file. Only the repo's own push checks change: a person running skein notices nothing.

@@ -3,6 +3,8 @@ package process
 import (
 	"context"
 	"time"
+
+	"github.com/birdtable/skein/internal/engine/host/door"
 )
 
 // A fleet's database opens in one place, openOne, and a let-go closes it
@@ -74,10 +76,13 @@ func unwire(db FleetDatabase) {
 	}
 }
 
-// handOut is db, given to a caller as the fleet name's: its last use now;
+// handOut is db, given to a caller as the fleet name's: its last use now unless
+// the caller is the Engine's own worker, whose rounds never close a quiet fleet;
 // f.mu is held.
-func (f *Fleets) handOut(name string, db FleetDatabase) FleetDatabase {
-	f.used[name] = f.now()
+func (f *Fleets) handOut(ctx context.Context, name string, db FleetDatabase) FleetDatabase {
+	if door.AskerFrom(ctx) != door.WorkerAsker { // the fleet's own worker is no use of it, an unnamed asker is
+		f.used[name] = f.now()
+	}
 	return db
 }
 

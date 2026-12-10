@@ -17,7 +17,7 @@ func lastHooksRoute(mux *http.ServeMux, k Keeper) {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		rows, err := k.Ledger(m.Project, false)
+		rows, err := k.Ledger(r.Context(), m.Project, false)
 		got := []spec.LastHook{}
 		if err == nil && rows != nil {
 			var found []spec.LastHook

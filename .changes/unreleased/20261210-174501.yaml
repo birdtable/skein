@@ -1,3 +1,0 @@
-body: |-
-  - `skein log now` retries a write that GitHub answered with an empty or cut-short answer, a 5xx or no answer in time, three times with a pause, and writes the line once. A line it still cannot write is kept on the machine, the command says "kept, not lost", and the next `skein log now` writes it first.
-time: 2026-12-10T17:45:01.000000+01:00

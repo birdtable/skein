@@ -47,7 +47,9 @@ type rowsKeeper struct {
 }
 
 // Ledger is the fleet's rows: the fake keeps no ledger of a fleet apart.
-func (k *rowsKeeper) Ledger(fleet string, _ bool) (door.Rows, error) { return k.Rows(fleet) }
+func (k *rowsKeeper) Ledger(ctx context.Context, fleet string, _ bool) (door.Rows, error) {
+	return k.Rows(ctx, fleet)
+}
 
 // TakeIn takes in nothing: these fleets' hooks keep no events unsent.
 func (*rowsKeeper) TakeIn(context.Context, string) {}
@@ -117,7 +119,7 @@ func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
 	return fmt.Errorf("this test's engine puts no fleet on call, %s among them", name)
 }
 
-func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
+func (k *rowsKeeper) Rows(_ context.Context, fleet string) (door.Rows, error) {
 	if fleet != "acme" {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
 	}
