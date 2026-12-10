@@ -23,7 +23,8 @@ type LastHooksAsk struct {
 	To       time.Time `json:"to"`
 }
 
-// A LastHook is a session's last hook event: Why is an attention's. Tool is
+// A LastHook is a session's last hook event: Why is an attention's, and Call
+// what a permission prompt asks for, where its line kept it. Tool is
 // when its last tool event came, zero for none; a row with only that has no
 // Kind and no At.
 type LastHook struct {
@@ -31,6 +32,7 @@ type LastHook struct {
 	Agent   string    `json:"agent"`
 	Kind    string    `json:"kind"`
 	Why     string    `json:"why,omitempty"`
+	Call    string    `json:"call,omitempty"`
 	At      time.Time `json:"at"`
 	After   bool      `json:"after,omitempty"`
 	Tool    time.Time `json:"tool,omitzero"`

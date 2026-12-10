@@ -360,7 +360,8 @@ and to take another route or tell its lead with `skein send`, and the refusal is
 the call. A state that can't be read refuses it too, since it may be unattended. In an
 attended state, or with no phases, the prompt waits for its person as Claude shows it, and
 the agent's lead is told what it waits on: the call itself, `permission prompt for Bash: git
-add -A`, not the tool alone.
+add -A`, not the tool alone. `skein status` names it too: `waiting on you, permission prompt;
+it asks for Bash: git add -A`.
 `skein config show <agent>` prints the rules an agent gets, and the file and line each came
 from.
 

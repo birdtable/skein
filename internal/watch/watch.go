@@ -290,9 +290,9 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 			Detail: a.Note + ": start claude there once, accept the folder, then /exit"}}
 	}
 	if a.State == contract.WaitingOnYou {
-		kind := WaitingInput
+		kind, need := WaitingInput, needOf(a.Note)
 		switch {
-		case slices.Contains(contract.PermissionWaits, a.Note):
+		case slices.Contains(contract.PermissionWaits, need):
 			kind = WaitingPermission
 		case a.Note == "":
 			kind = Waiting
@@ -300,9 +300,9 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		since := lastOf(mine, spec.SpoolAttention)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
 		switch {
-		case a.Note == dialogOpen:
+		case need == dialogOpen:
 			f.Detail = dialogDetail(since) + kindOf(a)
-		case kind == WaitingPermission && since != nil && since.Str("call") != "":
+		case kind == WaitingPermission && since != nil && since.Str("call") != "" && !strings.Contains(f.Detail, since.Str("call")):
 			f.Detail += " for " + since.Str("call") // what it asks, so the lead can send it another route
 		}
 		switch {
@@ -422,6 +422,14 @@ func lastOf(ev []spec.SpoolEvent, kind string) *spec.SpoolEvent {
 		}
 	}
 	return nil
+}
+
+// needOf is what a waiting agent's note says it waits on: its first part,
+// before the notes status adds after a semicolon (what the prompt asks for,
+// a resumed session, held notes).
+func needOf(note string) string {
+	need, _, _ := strings.Cut(note, ";")
+	return need
 }
 
 // dialogOpen is the runtime's own waitingFor for a session it believes sits

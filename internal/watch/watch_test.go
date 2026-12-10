@@ -293,8 +293,10 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 
 // A wait at a permission prompt is told to the agent's lead with the call
 // the prompt asks for, as the hook's attention line recorded it, whether
-// the runtime's note names the prompt or only says a dialog is open; with
-// no call recorded it says the prompt alone.
+// the runtime's note names the prompt or only says a dialog is open, and
+// once where status's note already names it; a note status added to after
+// a semicolon is still a permission wait; with no call recorded it says the
+// prompt alone.
 //
 // What it costs when this fails: the lead reads "permission prompt" and
 // can't tell the agent which route to take instead, and the agent sits.
@@ -309,6 +311,10 @@ func TestAPermissionWaitNamesItsCallToTheLead(t *testing.T) {
 	a.Note = "dialog open"
 	if f := Assess(a, attn, t0.Add(time.Minute), Defaults); len(f) != 1 || !strings.HasPrefix(f[0].Detail, "permission prompt for Bash: git add -A") {
 		t.Errorf("a dialog open: %+v", f)
+	}
+	a.Note = "permission prompt; it asks for Bash: git add -A; 2 notes held"
+	if f := Assess(a, attn, t0.Add(time.Minute), Defaults); len(f) != 1 || f[0].Kind != WaitingPermission || strings.Count(f[0].Detail, "git add -A") != 1 {
+		t.Errorf("a note status added to: %+v", f)
 	}
 	a.Note = "permission prompt"
 	bare := []spec.SpoolEvent{ev(0, spec.SpoolAttention, map[string]any{"why": "permission", "tool": "Bash"})}

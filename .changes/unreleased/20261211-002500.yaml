@@ -1,2 +1,2 @@
-body: '- A lead told that an agent waits at a permission prompt now reads the call it asks for, such as `Bash: git add -A`, not only the tool, so it can send the agent another route.'
+body: '- A wait at a permission prompt now names the call it asks for, such as `Bash: git add -A`, in `skein status` and in what the agent''s lead is told, not only the tool, so the lead can send the agent another route.'
 time: 2026-12-11T00:25:00.000000+01:00
