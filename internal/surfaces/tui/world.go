@@ -116,6 +116,7 @@ type Fleet struct {
 	Here              bool
 	Agents            int
 	Running, NeedsYou int
+	Down              int // stopped unexpectedly, never folded into off
 	Read              bool
 	Why               string
 }
@@ -228,6 +229,8 @@ func (w World) running(f Fleet) string {
 		return "unread: " + f.Why
 	case !f.Read:
 		return "unread"
+	case f.Running == 0 && f.NeedsYou == 0 && f.Down > 0:
+		return "nothing running · " + strconv.Itoa(f.Down) + " down"
 	case f.Running == 0 && f.NeedsYou == 0:
 		return "nothing running"
 	case w.Engine == EngineDown && f.Running > 0:
@@ -239,6 +242,9 @@ func (w World) running(f Fleet) string {
 		s += " (1 needs you)"
 	case f.NeedsYou > 1:
 		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
+	}
+	if f.Down > 0 {
+		s += " · " + strconv.Itoa(f.Down) + " down"
 	}
 	return s
 }
