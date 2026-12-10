@@ -422,10 +422,10 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha.
 // birdtable/ci's go-nightly runs go test on Linux and macOS (Intel report-only), race on every
 // package, fuzz and the vulnerabilities for each system, every night in full; skein's own checks are
-// tasks it runs: the suite three times shuffled, the store's writer for five minutes, the journeys in
-// WebKit and Chromium, the licences and every commit's secrets. Beside the call, the release dry
-// run, skein-engine built on each system's runner and joined, twice, and the two passes compared;
-// all of it reported on the standing issue.
+// tasks it runs: the suite three times shuffled, the store's writer for five minutes, the licences
+// and every commit's secrets. Beside the call, the journeys in WebKit and Chromium, whose red run
+// keeps its traces, and the release dry run, skein-engine built on each system's runner and joined,
+// twice, and the two passes compared; all of it reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
 // everywhere, and a macOS break waits for a user to find it.
@@ -436,8 +436,12 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"schedule:", "workflow_dispatch:",
 		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
 		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
-		"needs: [nightly, engine-dry-run, release-dry-run, release-dry-run-compare]",
+		"needs: [nightly, journeys, engine-dry-run, release-dry-run, release-dry-run-compare]",
 		"vuln: ${{ needs.nightly.outputs.vuln }}",
+		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
+		"task e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
+		// a red journey leaves its trace behind
+		"path: e2e/test-results",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)
@@ -467,7 +471,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		}
 	}
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-shuffle-1", "ci-shuffle-2", "ci-shuffle-3", "ci-shuffle-4", "ci-shuffle-5", "ci-store-long-run", "ci-journeys", "ci-licences", "ci-secrets-history"} {
+	for _, task := range []string{"ci-shuffle-1", "ci-shuffle-2", "ci-shuffle-3", "ci-shuffle-4", "ci-shuffle-5", "ci-store-long-run", "ci-licences", "ci-secrets-history"} {
 		if !strings.Contains(call, `{"task": "`+task+`"}`) {
 			t.Errorf("long-runs.yml's nightly job does not name the task %s", task)
 		}
@@ -478,8 +482,6 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	for _, want := range []string{
 		"go test -shuffle=on -count=3",
 		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
-		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
-		"{{.CHILD}} e2e {{.PASS}} BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
 		"{{.CHILD}} secrets-history {{.PASS}}",
 	} {
 		if !strings.Contains(tasks, want) {

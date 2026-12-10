@@ -1415,16 +1415,6 @@ tasks:
         log=$(mktemp) && go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
         grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" ||
         { echo "ci-store-long-run: the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
-  ci-journeys:
-    desc: long-runs.yml's journeys (a go-nightly extra-check) - every browser journey in WebKit and Chromium
-    vars:
-      PLAYWRIGHT: {sh: '{{.NODE}} -p "require(''./e2e/package.json'').devDependencies[''@playwright/test'']"'}
-    cmds:
-      # The browsers at the version e2e/package.json pins, and the system libraries they load, which
-      # a runner does not hold. BASE=HEAD: the journeys are the whole set, so nothing is selected
-      # against a base; FULL=1: the page's install and build are members a branch push leaves out.
-      - 'npx --yes playwright@{{.PLAYWRIGHT}} install --with-deps --only-shell chromium webkit'
-      - '{{.CHILD}} e2e {{.PASS}} BASE=HEAD FULL=1'
   ci-secrets-history:
     desc: long-runs.yml's secrets (a go-nightly extra-check, fetch-depth 0) - gitleaks over every commit and every tracked file
     cmds:

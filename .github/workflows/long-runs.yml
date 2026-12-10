@@ -3,9 +3,10 @@
 # macOS (Intel macOS report-only, never a gate), every package under the race detector, every fuzz
 # target for a minute and the known vulnerabilities for each system; and skein's own checks as tasks
 # of the Taskfile: the suite three times shuffled (five tasks by domain, each inside go-nightly's
-# 10-minute limit for a check), the store's writer for five minutes, the browser journeys in WebKit
-# and Chromium, the licences and the secrets in every commit. Beside the call, a dry run of the
-# release build, built twice and compared, skein-engine on each system's own runner. Nothing waits
+# 10-minute limit for a check), the store's writer for five minutes, the licences and the secrets in
+# every commit. Beside the call, the browser journeys in WebKit and Chromium, their own job so a red
+# one keeps its traces, and a dry run of the release build, built twice and compared, skein-engine
+# on each system's own runner. Nothing waits
 # for it: on a night's run, report writes on one standing issue (birdtable/ci's nightly-report): a red
 # night opens it, a green one closes it, and the run's summary names each job that did not pass.
 #
@@ -163,10 +164,46 @@ jobs:
       # gate/domains.txt once (ciworkflows_test.go).
       extra-checks: >-
         [{"task": "ci-shuffle-1"}, {"task": "ci-shuffle-2"}, {"task": "ci-shuffle-3"}, {"task": "ci-shuffle-4"},
-        {"task": "ci-shuffle-5"}, {"task": "ci-store-long-run"}, {"task": "ci-journeys"}, {"task": "ci-licences"},
+        {"task": "ci-shuffle-5"}, {"task": "ci-store-long-run"}, {"task": "ci-licences"},
         {"task": "ci-secrets-history"}]
 
   # The release's build as a snapshot, with no tag, publishing nothing, as release.yml makes it:
+  # Every browser journey in WebKit and Chromium (task e2e).
+  journeys:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The browsers at the version e2e/package.json pins, and the system libraries they load,
+      # which a runner does not hold.
+      - name: Chromium and WebKit for the journeys
+        run: |
+          v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+          npx --yes "playwright@$v" install --with-deps --only-shell chromium webkit
+      # BASE=HEAD: the checkout of a branch holds no origin/main, and the journeys are the whole set,
+      # so nothing is selected against a base. FULL=1: the page's install and build are members a
+      # branch push leaves out.
+      - name: the journeys, WebKit and Chromium
+        run: go tool -modfile=tools/task.mod task e2e BASE=HEAD FULL=1
+      # A red journey's trace and screenshot, to read why. The journeys read only made-up data
+      # (e2e/lib/stand-in.mjs), so a public repository may keep them.
+      - name: keep a red journey's traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journey-traces-${{ github.run_attempt }}
+          path: e2e/test-results
+          retention-days: 5
+          if-no-files-found: ignore
+
+
   # skein-engine on each system's own runner (task release-engine), twice; then GoReleaser for each
   # pass, skein built and that pass's engines joined into the four archives and four packages, each
   # held to checksums.txt and to carrying skein-engine (task release-carries); then the two passes'
@@ -284,7 +321,7 @@ jobs:
   # comment links. The keeper job below keeps the schedule on, so the action's own keeper is off.
   report:
     if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}
-    needs: [nightly, engine-dry-run, release-dry-run, release-dry-run-compare]
+    needs: [nightly, journeys, engine-dry-run, release-dry-run, release-dry-run-compare]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
