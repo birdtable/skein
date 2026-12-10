@@ -62,7 +62,7 @@ func TestHelpGolden(t *testing.T) {
 // j or k and a person who moves with them parks an agent.
 func TestKeymapMovement(t *testing.T) {
 	t.Parallel()
-	scopes := []keys.Scope{keys.All, keys.Move, keys.Agents}
+	scopes := []keys.Scope{keys.All, keys.Move, keys.Tabs, keys.Agents}
 	for _, c := range []struct {
 		keys []string
 		want keys.Selection

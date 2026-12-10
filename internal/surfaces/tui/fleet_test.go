@@ -1,0 +1,76 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+)
+
+// tabsLine is a frame's tab bar.
+func tabsLine(frame string) string { return strings.Split(frame, "\n")[1] }
+
+// skein in a fleet's folder opens that fleet's overview, its tab lit; anywhere
+// else it opens Fleets.
+//
+// What it costs when this fails: a person in their fleet's folder has to find
+// it in a list first, or acts on a fleet they never saw named.
+func TestAFleetsFolderOpensItsOverview(t *testing.T) {
+	t.Parallel()
+	w := fourFleets()
+	w.Fleets[1].Dir = "~/src/acme"
+	frame := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
+	uitest.Golden(t, "overview-80", frame)
+	lines := strings.Split(frame, "\n")
+	if want := "  Fleets  ╎ [acme] 2  shop  +2"; tabsLine(frame) != want {
+		t.Errorf("the tabs are %q, not %q, acme's lit", tabsLine(frame), want)
+	}
+	if !strings.HasPrefix(lines[2], "╭─ acme ─") || !strings.Contains(lines[2], "6 running (2 need you)") {
+		t.Errorf("the panel is not acme's, with what runs on its edge: %q", lines[2])
+	}
+	if !strings.Contains(frame, "6 of acme's 28 agents are running, and 2 need you.") || !strings.Contains(frame, "~/src/acme") {
+		t.Errorf("the overview does not say what runs and where:\n%s", frame)
+	}
+	foot := lines[len(lines)-1]
+	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "←→  fleet") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein status --project acme") {
+		t.Errorf("the key bar is %q, not esc, ←→ and acme's command, with no ↵ while no row acts", foot)
+	}
+
+	w.Fleets[1].Here = false
+	m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
+	if m.Screen() != ScreenFleets {
+		t.Errorf("with no fleet here the app opened on %q, not Fleets", m.Fleet())
+	}
+}
+
+// ← and → move between the tabs, held at either end, and Fleets is the first;
+// esc on a fleet goes back to Fleets with that fleet selected, and ↵ on a row
+// opens its fleet, even one folded into +N, whose tab then shows.
+//
+// What it costs when this fails: a person can't get from one fleet to the
+// next, or lands on Fleets with their place lost.
+func TestTabsMoveBetweenFleets(t *testing.T) {
+	t.Parallel()
+	m := New(widgets.Look{Plain: true}).OpenHere().Showing(fourFleets())
+	s := uitest.ModelScreen(m)
+	for _, c := range []struct {
+		key, fleet string
+	}{
+		{"right", "shop"}, {"right", "shop"}, {"left", "acme"}, {"left", ""}, {"left", ""}, {"l", "acme"}, {"h", ""},
+	} {
+		uitest.Run(s, 80, 24, c.key)
+		if m.Fleet() != c.fleet {
+			t.Errorf("after %s the app is on %q, not %q", c.key, m.Fleet(), c.fleet)
+		}
+	}
+	uitest.Run(s, 80, 24, "right", "right", "esc")
+	if f := uitest.Run(s, 80, 24).Frame; m.Screen() != ScreenFleets || !strings.Contains(f, "▌› shop") {
+		t.Errorf("esc on shop did not go back to Fleets with shop selected:\n%s", f)
+	}
+	f := uitest.Run(s, 80, 24, "down", "enter").Frame
+	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "docs's one agent is not running.") {
+		t.Errorf("enter on docs, folded into +N, did not open it with its tab lit:\n%s", f)
+	}
+}

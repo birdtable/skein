@@ -42,6 +42,7 @@ type World struct {
 // whether the counts were read; Why is why not.
 type Fleet struct {
 	Name              string
+	Dir               string // the folder its roster is in, as a person writes it (~ for the home)
 	Here              bool
 	Agents            int
 	Running, NeedsYou int
@@ -103,6 +104,47 @@ func (w World) fleetLine(f Fleet, width int) string {
 		line += "   ← this folder"
 	}
 	return line
+}
+
+// find is the fleet named name.
+func (w World) find(name string) (Fleet, bool) {
+	for _, f := range w.Fleets {
+		if f.Name == name {
+			return f, true
+		}
+	}
+	return Fleet{}, false
+}
+
+// overview is f's own screen in words: what of it runs, and its folder.
+func (w World) overview(f Fleet) []string {
+	agents := strconv.Itoa(f.Agents) + " agents"
+	if f.Agents == 1 {
+		agents = "1 agent"
+	}
+	var says string
+	switch {
+	case !f.Read:
+		says = f.Name + "'s " + agents + ": " + w.running(f) + "."
+	case f.Running == 0 && f.NeedsYou == 0:
+		says = "None of " + f.Name + "'s " + agents + " is running."
+		if f.Agents == 1 {
+			says = f.Name + "'s one agent is not running."
+		}
+	default:
+		says = strconv.Itoa(f.Running) + " of " + f.Name + "'s " + agents + " are running"
+		if f.Running == 1 {
+			says = "1 of " + f.Name + "'s " + agents + " is running"
+		}
+		switch {
+		case f.NeedsYou == 1:
+			says += ", and 1 needs you"
+		case f.NeedsYou > 1:
+			says += ", and " + strconv.Itoa(f.NeedsYou) + " need you"
+		}
+		says += "."
+	}
+	return []string{says, f.Dir}
 }
 
 // running is what runs in f, in a person's words: nothing, a count and how

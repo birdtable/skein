@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,7 +36,10 @@ func App(roster string) int {
 	d, unread := FoldersOrUnread()
 	src := appSource{d: d, unread: unread, here: samePath(roster)}
 	defer src.close()
-	return runApp(tui.New(appLook()).Reading(context.Background(), src.read)) //nolint:forbidigo // the command has no context of its own, as up's
+	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
+	// the fleets are read before the screen opens, so it opens on this
+	// folder's fleet and never on Fleets for a moment first
+	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read))
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
@@ -92,7 +96,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		return w
 	}
 	for _, p := range projects {
-		f := tui.Fleet{Name: p.Name, Here: s.here(p.File)}
+		f := tui.Fleet{Name: p.Name, Here: s.here(p.File), Dir: tilde(s.d.Home, filepath.Dir(p.File))}
 		if p.Formation != nil {
 			f.Agents = len(p.Formation.AgentNames())
 		}
@@ -188,4 +192,15 @@ func realPath(p string) string {
 		return r
 	}
 	return p
+}
+
+// tilde is dir as a person writes it: ~ for the home.
+func tilde(home, dir string) string {
+	if dir == "." {
+		return ""
+	}
+	if rel, err := filepath.Rel(home, dir); home != "" && err == nil && !strings.HasPrefix(rel, "..") {
+		return filepath.Join("~", rel)
+	}
+	return dir
 }

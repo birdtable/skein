@@ -24,7 +24,7 @@ func (m *Model) View() string {
 	if line := tooSmall(m.width, m.height); line != "" {
 		return line
 	}
-	tabs, more := m.world.tabs(fleetsTab)
+	tabs, more := m.world.tabs(m.on())
 	engine := ""
 	if m.seen {
 		engine = m.world.engineWord()
@@ -33,12 +33,15 @@ func (m *Model) View() string {
 		widgets.Brand(m.look, m.world.Version, engine, m.width),
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
-	title, rows := fleetsTab, m.fleetRows()
+	title, edge, rows := fleetsTab, "", m.fleetRows()
+	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
+		title, edge, rows = f.Name, m.world.running(f), m.fleetOverview(f)
+	}
 	if m.help {
 		title, rows = "Keys", helpRows(m.scopes())
 	}
-	out = append(out, widgets.Panel(m.look, title, "", window(rows, m.height-frameRows), m.width, m.height-3)...)
-	foot := widgets.KeyBar(m.look, barKeys(m.scopes()), m.typed(), m.width)
+	out = append(out, widgets.Panel(m.look, title, edge, window(rows, m.height-frameRows), m.width, m.height-3)...)
+	foot := widgets.KeyBar(m.look, m.barKeys(), m.typed(), m.width)
 	if m.err != "" {
 		foot = widgets.Strip(m.look, []widgets.Fact{{Value: m.err, Tone: ui.ToneBad}}, m.width)
 	}
@@ -67,6 +70,16 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	return rows
 }
 
+// fleetOverview is a fleet's own screen: what of it runs, and its folder.
+func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
+	says := m.world.overview(f)
+	rows := []widgets.PanelRow{{}, {Text: says[0]}}
+	if says[1] != "" {
+		rows = append(rows, widgets.PanelRow{Text: says[1], Dim: true})
+	}
+	return rows
+}
+
 // window is rows cut to n, moved down so the selected row shows: the rows
 // above it are never dropped while it fits.
 func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
@@ -86,23 +99,29 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 // typed is the command a person types for what the selection is on: the
 // fleet's status, or the fleets skein knows.
 func (m *Model) typed() string {
-	if f, ok := m.selected(); ok && !m.help {
+	switch f, ok := m.selected(); {
+	case m.help:
+	case m.screen == ScreenFleet:
+		return "skein status --project " + m.fleet
+	case ok:
 		return "skein status --project " + f.Name
 	}
 	return "skein projects"
 }
 
-// barKeys is the key bar's keys for scopes: the movement keys as one pair
-// where the screen takes them, then each key of the table that asks to be
-// on the footer.
-func barKeys(scopes []keys.Scope) []widgets.Key {
+// barKeys is the key bar's keys for the screen on show: only keys that work
+// there, the screen's own first, then quit and help.
+func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
-	for _, s := range scopes {
-		if s == keys.Move {
-			out = append(out, widgets.Key{Cap: "↑↓", Words: "move"})
-		}
+	switch {
+	case m.help:
+		out = append(out, widgets.Key{Cap: "esc", Words: "close help"})
+	case m.screen == ScreenFleet:
+		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet"})
+	case len(m.world.Fleets) > 0:
+		out = append(out, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: "↵", Words: "open"})
 	}
-	for _, b := range keys.For(scopes...) {
+	for _, b := range keys.For(keys.All) {
 		if b.Foot {
 			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help})
 		}
