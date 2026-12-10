@@ -1,12 +1,20 @@
 package door
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -77,4 +85,126 @@ func TestTheContextsAreReadThroughTheWiredReader(t *testing.T) { //nolint:parall
 	if len(rd.homes) != 1 || rd.homes[0] != "/home/a/.claude" || !rd.at.Equal(at) {
 		t.Errorf("the reader was asked under %v at %v", rd.homes, rd.at)
 	}
+}
+
+// slowReader is a transcript reader whose ContextOf holds until it is let
+// go, as a round over a large transcript does, and closes in as it starts.
+type slowReader struct {
+	spec.TranscriptReader
+	once, gone sync.Once
+	in, let    chan struct{}
+}
+
+// letGo ends the hold, once.
+func (r *slowReader) letGo() { r.gone.Do(func() { close(r.let) }) }
+
+func (r *slowReader) ContextOf(_ []string, q spec.ContextAsk, _ time.Time) spec.ContextReading {
+	r.once.Do(func() { close(r.in) })
+	<-r.let
+	return spec.ContextReading{Agent: q.Agent, Context: new(1)}
+}
+
+// statusWaits is how long skein status waits for the Engine's answer
+// (statusread.EngineDeadline), past which it says the Engine unread.
+const statusWaits = 2 * time.Second
+
+// While a round's read of the contexts is slow, the door still answers the
+// read skein status asks (the fleet's agents) and "are you up", each
+// within the time status waits; the slow read answers once its reader
+// does. The Engine's worker asks for the contexts through this same
+// socket, so its round holds no other caller.
+//
+// What it costs when this fails: a fleet with one large transcript leaves
+// status saying the Engine did not answer, and the hooks that ask the
+// socket wait, for as long as each round reads.
+func TestASlowContextsReadHoldsNoOtherCall(t *testing.T) { //nolint:paralleltest // serial: it wires the build's transcript reader
+	k := &keeper{}
+	at := time.Date(2026, 12, 10, 6, 0, 0, 0, time.UTC)
+	if err := k.rows.PutAgentState(t.Context(), spec.AgentState{Project: "acme", Agent: "hub", Machine: "box", State: spec.AgentRunning,
+		Launcher: "tmux", Since: at, Seen: at}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open(t.Context(), filepath.Join(testkit.ShortDir(t), Folder), k)
+	if errors.Is(err, ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	rd := &slowReader{in: make(chan struct{}), let: make(chan struct{})}
+	t.Cleanup(spec.RegisterTranscripts(rd))
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-served })
+	t.Cleanup(rd.letGo)
+
+	type answer struct {
+		code int
+		body string
+		err  error
+	}
+	slow := make(chan answer, 1)
+	go func() {
+		code, body, err := post(t.Context(), d.Addr(), spec.EngineContextsPath, fmt.Sprintf(
+			`{"contract":%d,"project":"acme","at":"%s","homes":["/home/a/.claude"],"agents":[{"agent":"hub","dir":"/acme/hub","session":"s1"}]}`,
+			spec.DoorVersion, at.Format(time.RFC3339)))
+		slow <- answer{code, body, err}
+	}()
+	select {
+	case <-rd.in:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the contexts read never reached the reader")
+	}
+
+	for _, c := range []struct{ name, path, body, want string }{
+		{"the fleet's agents", AgentsPath, fmt.Sprintf(`{"contract":%d,"project":"acme"}`, spec.DoorVersion), `"agent":"hub"`},
+		{"are you up", UpPath, "", fmt.Sprintf(`"contract":%d`, spec.DoorVersion)},
+	} {
+		ask, stop := context.WithTimeout(t.Context(), statusWaits)
+		started := time.Now()
+		code, body, err := post(ask, d.Addr(), c.path, c.body)
+		stop()
+		if err != nil || code != http.StatusOK || !strings.Contains(body, c.want) {
+			t.Errorf("%s, asked while a contexts read was held: %d %s (%v) after %s, within %s", c.name, code, body, err, time.Since(started).Round(time.Millisecond), statusWaits)
+		}
+	}
+	select {
+	case a := <-slow:
+		t.Fatalf("the contexts read answered while its reader still held: %d %s (%v)", a.code, a.body, a.err)
+	default:
+	}
+
+	rd.letGo()
+	select {
+	case a := <-slow:
+		if a.err != nil || a.code != http.StatusOK || !strings.Contains(a.body, `"agent":"hub"`) {
+			t.Errorf("the slow read, once its reader answered: %d %s (%v)", a.code, a.body, a.err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the slow read did not answer within 10 s of its reader")
+	}
+}
+
+// post sends body to path on the socket at addr, a GET where body is "",
+// and is the answer's status and body.
+func post(ctx context.Context, addr, path, body string) (int, string, error) {
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	}}}
+	method := http.MethodPost
+	if body == "" {
+		method = http.MethodGet
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, strings.NewReader(body))
+	if err != nil {
+		return 0, "", err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b), err
 }
