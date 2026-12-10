@@ -112,6 +112,10 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		g.eventsErr = err.Error()
 	}
 	g.events, g.unread = ev, append(g.unread, ev.Behind...)
+	eventsUnread := err != nil || len(ev.Unread) > 0
+	for _, why := range ev.Unread {
+		g.unread = append(g.unread, "the fleet's events: "+why)
+	}
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
@@ -136,7 +140,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+		wa := watch.Agent{EventsUnread: eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
 			wa.Inbox = &n
 		}
