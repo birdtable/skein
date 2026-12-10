@@ -64,8 +64,27 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	if strings.Contains(r.Out(), "scratch and tmp: not read") || !strings.Contains(r.Out(), "weighed") {
 		t.Errorf("status did not say the agents' folders as the Engine weighed them:\n%s", r.Out())
 	}
+	if !strings.Contains(firstLine(r.Stdout), "the fleet, as the Engine read it") {
+		t.Errorf("status did not say first that it answered from the Engine's reading:\n%s", r.Out())
+	}
+	if r := run("status", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
+		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
+	}
 	w.Stop()
 
+	// with no worker the reading ages: past spec.ReadingStaleAfter status
+	// says so first and reads live, and a send no longer plans from it
+	each := time.NewTicker(time.Second)
+	defer each.Stop()
+	for end := time.Now().Add(30 * time.Second); ; <-each.C {
+		r := run("status")
+		if strings.Contains(firstLine(r.Stdout), "old, past 15s: read live") {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("status never said the Engine's reading was stale within 30s of the worker's stop:\n%s", r.Out())
+		}
+	}
 	stale(t, kept, time.Minute)
 	if r := run("send", "agent07", "the tests are green"); strings.Contains(r.Out(), "as the Engine's worker read it") || withoutAge(r.Out()) != fromKept {
 		t.Errorf("a send with the world kept a minute ago planned\n%s\nwant it read live:\n%s", r.Out(), fromKept)
@@ -122,6 +141,12 @@ func stale(t *testing.T, path string, ago time.Duration) {
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// firstLine is s up to its first newline.
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }
 
 // keptFleet is a machine with the roster of builder and 30 on-demand
