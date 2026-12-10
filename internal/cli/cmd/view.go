@@ -93,7 +93,7 @@ func viewScope(d paths.Dirs, o ViewOptions) (viewAt, int) {
 		return viewAt{}, ending.As(ending.Usage, ui.End(ui.Refused(err.Error())))
 	}
 	cwd, _ := os.Getwd()                                                                                                                           //nolint:errcheck // no folder: the walk finds nothing
-	scope, err := registry.Resolve(registry.Ask{Project: o.Project, File: o.File, All: o.All, Env: os.Getenv("SKEIN_PROJECT"), Cwd: cwd, Dirs: d}) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, as on main (#3455: the line only takes the run's Dirs)
+	scope, err := registry.Resolve(registry.Ask{Project: o.Project, File: o.File, All: o.All, Env: os.Getenv("SKEIN_PROJECT"), Cwd: cwd, Dirs: d}) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, as on main (the line only takes the run's Dirs)
 	switch {
 	case errors.Is(err, registry.ErrUnknownProject):
 		return viewAt{}, ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". skein view --all lists the projects that are")))

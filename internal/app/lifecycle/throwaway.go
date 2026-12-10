@@ -9,7 +9,7 @@ import (
 )
 
 // ThrowawayDir is the folder an instance of kind starts in, its own under
-// project's agents folder and never the folder the roster lives in (#3584).
+// project's agents folder and never the folder the roster lives in.
 // An instance's worktree is not made, so a kind that wants one is
 // refused.
 func ThrowawayDir(d paths.Dirs, project, home, name, kind string, worktree bool) (string, error) {
@@ -21,7 +21,7 @@ func ThrowawayDir(d paths.Dirs, project, home, name, kind string, worktree bool)
 
 // Unsaved is what a close of the session working in dir is refused over, and
 // the state it read: standdown.UnsavedIn, where made says dir is a
-// throwaway's, which skein made for it (#3584).
+// throwaway's, which skein made for it.
 func Unsaved(ctx context.Context, dir string, made bool, read standdown.Reader) (string, standdown.State) {
 	return standdown.UnsavedIn(ctx, dir, made, read)
 }

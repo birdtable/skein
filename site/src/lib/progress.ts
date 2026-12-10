@@ -72,7 +72,7 @@ const queued: string[] = []
 // the page's own answer failed at first: the start waits here for a retry to bring it in
 let landed: (() => void) | null = null
 /** Resolves once the page's own answer, which failed at first, comes in from a retry, so the
- *  start goes on and draws it: the error it showed is never the page's last word (#4706). */
+ *  start goes on and draws it: the error it showed is never the page's last word. */
 export const anchored = (): Promise<void> => new Promise((r) => (landed = r))
 /** The first view is drawn: what came in while it was being drawn is applied now. */
 export function go(): void {

@@ -1,4 +1,4 @@
-// What the page asks the network for (#2154, rule 7: the page has no reader of its own). Every
+// What the page asks the network for (rule 7: the page has no reader of its own). Every
 // browser context page-tests opens is watched, and each request the page makes is held to one
 // list. In real mode: the page's own assets (/_astro/, /skein.svg and its PNG icons), the pages themselves, and
 // the view's contract, its routes as the Go side writes them: internal/app/query/shape's

@@ -98,7 +98,7 @@ func archiveContentsFaults(cfg string) []string {
 	return out
 }
 
-// #2744: every release archive carries skein, built from ./cmd/skein for each of the four
+// Every release archive carries skein, built from ./cmd/skein for each of the four
 // targets, skein-engine for the archive's own target, and README.md and CHANGELOG.md beside them;
 // the licence and the notice are held by TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice.
 // The hook is skein's own hook command, so it is no binary of its own. The plants: the skein build

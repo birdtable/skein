@@ -1,0 +1,15 @@
+# Files that carry a tracker id while an open pull request touches them. The list only
+# shrinks: a clean file comes off it, and a file not on it with an id is red.
+.gitleaks.toml
+gate/runs.txt
+go.mod
+internal/adapters/launcher/ssh/launcher.go
+internal/config/crowd.go
+internal/config/load.go
+internal/facts/roster/read/file.go
+internal/formation/formation.go
+internal/formation/keylines_test.go
+internal/kernel/ending/ending.go
+internal/launcher/argvline_test.go
+internal/tooling/repo/ciworkflows_test.go
+site/frozen.txt

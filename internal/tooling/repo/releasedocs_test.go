@@ -1,9 +1,9 @@
 package repo
 
 // The release docs say what is in the tree, and nothing that is not: the
-// tasks and scripts they name exist, and no make target, since the Makefile is gone (#3457), they name no signing step, the
+// tasks and scripts they name exist, and no make target, since the Makefile is gone, they name no signing step, the
 // assets the install section downloads are the ones the release builds, and
-// no page says skein runs on Windows before a release builds for it (#3465).
+// no page says skein runs on Windows before a release builds for it.
 
 import (
 	"os"

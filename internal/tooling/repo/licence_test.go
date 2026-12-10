@@ -12,11 +12,11 @@ import (
 )
 
 // apacheText is the SHA-256 of the Apache License 2.0's text as apache.org
-// gives it, its appendix's copyright line unfilled (#3438).
+// gives it, its appendix's copyright line unfilled.
 const apacheText = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 
 // archiveFile is one entry of .goreleaser.yaml's archive files, each `{src: NAME, info: ...}`
-// on a line of its own, so that its time is the commit's (#3574).
+// on a line of its own, so that its time is the commit's.
 var archiveFile = regexp.MustCompile(`(?m)^[ \t]+- \{src: ('[^']*'|"[^"]*"|[^,}]+)`)
 
 // archiveFiles is the files .goreleaser.yaml's archives carry, in order, from its archives block.
@@ -36,7 +36,7 @@ func archiveFiles(goreleaser []byte) []string {
 }
 
 // holderLine is a filled copyright line, which LICENSE's appendix and NOTICE
-// share (#3568). No test spells the holder: R7 keeps the name to those files.
+// share. No test spells the holder: R7 keeps the name to those files.
 var holderLine = regexp.MustCompile(`(?m)^( *)(Copyright \d{4} .+)$`)
 
 // holderFaults is what is wrong with the holder LICENSE and NOTICE name.
@@ -67,7 +67,7 @@ func licenceFaults(licence, goreleaser []byte) []string {
 	return out
 }
 
-// #3438: skein is Apache-2.0, and every archive carries the licence and the
+// Skein is Apache-2.0, and every archive carries the licence and the
 // notice. The plants: the MIT text back in LICENSE, and NOTICE out of the
 // archive's files.
 //

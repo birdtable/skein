@@ -187,7 +187,7 @@ test('a re-read after a change never brings a skeleton back', async ({ page }) =
     const was = await reads()
     // the stand-in's stream sends a change, then ends; the page reads again on each, the second
     // about 1.5 s in, after its reconnect: asked every 100 ms, not on poll's own 100, 250, 500
-    // and then 1000 ms, which could miss it by most of a second (#3844)
+    // and then 1000 ms, which could miss it by most of a second
     await expect.poll(reads, { timeout: 15_000, intervals: [100] }).toBeGreaterThan(was + 1)
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => (window as unknown as { __flash: number }).__flash)).toBe(0)

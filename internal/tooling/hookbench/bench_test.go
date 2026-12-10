@@ -64,7 +64,7 @@ func TestAnUnreadPeakIsSaidUnread(t *testing.T) {
 	}
 }
 
-// #3450: the hook's p99 is held to its budget, and a loaded machine's time is not judged.
+// The hook's p99 is held to its budget, and a loaded machine's time is not judged.
 func TestTheP99IsJudgedUnlessTheLoadIsAboveTheCPUs(t *testing.T) {
 	t.Parallel()
 	xs := make([]float64, 101)

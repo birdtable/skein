@@ -142,7 +142,7 @@ func TestRunsUnread(t *testing.T) {
 	}
 }
 
-// The source is held to the CI contract (#1943): verdicts are the three
+// The source is held to the CI contract: verdicts are the three
 // words, a run on no tree and a run that never concluded are unread, and
 // each proof names its claim, its checker and its evidence.
 func TestRunsHoldsTheCIContract(t *testing.T) {

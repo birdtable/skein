@@ -137,7 +137,7 @@ test('the tables beside the agents come back whole', () => {
             r5: x.r5,
             rw: x.rw,
             active: !!x.active,
-            // the scoped week the answer says binds comes back as the design's own (#3384)
+            // the scoped week the answer says binds comes back as the design's own
             sc: x.sc,
         })),
     )

@@ -106,9 +106,9 @@ func TestProvenTree(t *testing.T) {
 		"E2E (e2e): proven #255 at 8888888 — on tree 8f8f8f8: make verify — failed",
 		"E2E (e2e): proven #256 at 9999999 — on tree 9a9a9a9: make verify - not run",
 		"E2E (e2e): proven #253 at 6666666 — on tree 6d6d6d6 make verify",
-		"E2E (e2e): proven #3450 at abcdef0 — on tree 1f1f1f1: task verify 300 s",
-		"E2E (e2e): proven #3451 at abcdef1 — on tree 2f2f2f2: task verify skipped",
-		"E2E (e2e): proven #3452 at abcdef2 — on tree 3f3f3f3: task check",
+		"E2E (e2e): proven #450 at abcdef0 — on tree 1f1f1f1: task verify 300 s",
+		"E2E (e2e): proven #451 at abcdef1 — on tree 2f2f2f2: task verify skipped",
+		"E2E (e2e): proven #452 at abcdef2 — on tree 3f3f3f3: task check",
 	}, "\n")
 	vs := vsOf(log, "docs/runs/2026-10-23.md")
 	for _, c := range []struct {
@@ -130,7 +130,7 @@ func TestProvenTree(t *testing.T) {
 		{"a dash then failed", "8f8f8f8aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
 		{"a hyphen then not run", "9a9a9a9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
 		{"no colon after the tree", "6d6d6d6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
-		{"task verify, the Taskfile's run (#3450)", "1f1f1f1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true},
+		{"task verify, the Taskfile's run (#450)", "1f1f1f1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true},
 		{"a task verify skipped", "2f2f2f2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
 		{"task check, less than verify", "3f3f3f3aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
 	} {

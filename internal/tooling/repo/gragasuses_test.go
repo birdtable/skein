@@ -1,6 +1,6 @@
 package repo
 
-// .gragas/uses.yaml is the register of libraries as it holds for skein (#3472): what each
+// .gragas/uses.yaml is the register of libraries as it holds for skein: what each
 // pick bans, and each hand-written copy of a job a pick does. Its bans and .golangci.yml's
 // register-bans rule are held to each other, and a copy it calls removed stays gone.
 

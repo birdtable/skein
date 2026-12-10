@@ -69,7 +69,7 @@ func debContentsFaults(cfg string) []string {
 	return out
 }
 
-// #2746: the release's Linux packages hold skein, skein-hook, skein-engine and the licence, for
+// The release's Linux packages hold skein, skein-hook, skein-engine and the licence, for
 // amd64 and arm64 in both formats, and no unit file or anything under /etc (R6). This holds the
 // config as data; that the built packages carry skein-engine is what task release-carries holds in
 // the release and its dry run. The plants: a systemd unit added to the contents, the rpm taken out,

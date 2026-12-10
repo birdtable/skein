@@ -229,9 +229,9 @@ hub = { kind = "lead", repo = "me/acme" }
 		t.Fatalf("no wait: exit %d\n%s", code, out)
 	}
 	// The wait runs in a synctest bubble: plan.WaitFor's floor and the
-	// trigger's poll are real timers (#3534), and the bubble's clock, which
+	// trigger's poll are real timers, and the bubble's clock, which
 	// fleetNow reads, passes them at once. capture stays outside, so its
-	// goroutine reading the pipe never holds the bubble's clock (#3609).
+	// goroutine reading the pipe never holds the bubble's clock.
 	out, code = capture(t, func() int {
 		var code int
 		synctest.Test(t, func(t *testing.T) {
@@ -735,7 +735,7 @@ builder = { kind = "builder", repo = "me/acme" }
 			want = "resumed builder: declared, not running; resume: its conversation, session " + short(id) + "; the account it ran on is unread"
 		}
 		// the restart places its start, so it trusts the folder first (B-653),
-		// and the scratch it adds, which is in no repository (#3476)
+		// and the scratch it adds, which is in no repository
 		scratch, _ := envDirs(t).Scratch("acme", "builder")
 		if got := strings.Join(lines(t), "\n"); got != want+"; trusted "+realOf(t, tg.Dir)+" first; trusted "+realOf(t, scratch)+" first" {
 			t.Errorf("transcript %v: %s", had, got)
@@ -925,7 +925,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
 		t.Errorf("phase paused: exit %d\n%s", code, out)
 	}
-	// #3473: plan read paused and cached it. With the remote unread, plan falls back to that
+	// Plan read paused and cached it. With the remote unread, plan falls back to that
 	// young cache, and its hold says the phase is a cached one, with its age.
 	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
 		return &phase.Fake{Err: errors.New("timeout")}, nil
@@ -1547,7 +1547,7 @@ func wantAccountBy(t *testing.T, want string) {
 	}
 }
 
-// #3481 item 4: each agent gets its own TMPDIR beside its scratch, in skein's
+// Each agent gets its own TMPDIR beside its scratch, in skein's
 // state, made at its start and passed in the launch's environment, so its temp
 // files are counted with the agent and pruned with its scratch.
 //

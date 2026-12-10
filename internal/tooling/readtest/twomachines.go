@@ -1,6 +1,6 @@
 package readtest
 
-// The second made-up machine (#2445): box2 beside box, for the tests of
+// The second made-up machine: box2 beside box, for the tests of
 // replication, status, placement and verify that read two machines. Each
 // has a state folder of its own holding its ledger and its spool, a
 // launcher that answers List with its own sessions, a machine.toml and a

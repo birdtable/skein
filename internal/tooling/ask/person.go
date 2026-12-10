@@ -1,5 +1,5 @@
 // Package ask is a person at a terminal for a test: the answers to a
-// go-console session's questions, asked as plain lines (#3460). It imports
+// go-console session's questions, asked as plain lines. It imports
 // nothing of the module, so a test that answers questions is not re-run on
 // every change that reaches the binary, as one that imports clitest is.
 package ask
@@ -17,7 +17,7 @@ import (
 // Person is somebody at a terminal answering a session's questions as plain
 // lines: a session's input and its output both, on a Terminal that is
 // interactive and accessible, so every question is asked as lines a test can
-// read and answered with one (#3460). It stands in for the old ui package's
+// read and answered with one. It stands in for the old ui package's
 // AnswerWith and ReplyWith, which go-console has no counterpart of.
 //
 // Each time the session reads, Person reads the question just asked off what

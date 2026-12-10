@@ -95,7 +95,7 @@ export function home(w: World, x: Answers): void {
             r5: clockAt(a.sessionReset, '—'),
             rw: dowClock(a.weekReset),
             active: a.active,
-            // the scoped window the answer says binds, as the design's sc: {n, wk} (scoped.ts, #3384)
+            // the scoped window the answer says binds, as the design's sc: {n, wk} (scoped.ts)
             sc: ((x) => (x ? { n: x.name, wk: x.pct } : undefined))(boundWindow(a)),
         }))
         w.PROJECTS = arr(h.projects).map((p) => ({

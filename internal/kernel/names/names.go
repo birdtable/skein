@@ -26,7 +26,7 @@ var (
 	Open     = "open"     // open an agent's session through the first opener that holds it
 	Release  = "release"  // deliver the notes held for an agent, waking it if it sleeps
 	Send     = "send"     // a note to an agent through skein, waking it if it sleeps
-	Wait     = "wait"     //nolint:gochecknoglobals // be told once when a CI run ends: a run, a tag or a branch (#3591), a command's name, here with the rest
+	Wait     = "wait"     //nolint:gochecknoglobals // be told once when a CI run ends: a run, a tag or a branch, a command's name, here with the rest
 	Assign   = "assign"   // record what an agent is assigned
 	Status   = "status"   // every agent and its state
 	PS       = "ps"       // status's one alias
@@ -40,7 +40,7 @@ var (
 	Adopt    = "adopt"    // an ad-hoc session into the roster, its conversation kept (D30, decision 50)
 	Remove   = "remove"   // downsize: an agent out of the roster, after its stand-down (D30, decision 50)
 	Rename   = "rename"   // an agent under another name, after its stand-down (#289)
-	Prune    = "prune"    // the agents' folders that may go: old scratch and orphans (#3475)
+	Prune    = "prune"    //nolint:gochecknoglobals // the agents' folders that may go: old scratch and orphans
 	Doctor   = "doctor"   // what is missing, and the line to paste
 	Projects = "projects" // the projects skein knows: list, add, forget (#185)
 	Hook     = "hook"     // the hook entrypoint a runtime runs. Was brief
@@ -55,7 +55,7 @@ var (
 	Verify   = "verify"   //nolint:gochecknoglobals // a fleet's ledger, as the Engine keeps it, checked chain by chain
 	Backup   = "backup"   //nolint:gochecknoglobals // hidden while the Engine is: its databases backed up
 	Restore  = "restore"  //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database restored from a backup
-	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call (#3586)
+	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call
 	Export   = "export"   //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database written to Parquet
 	Engine   = "engine"   //nolint:gochecknoglobals // the Engine, one per user; the login unit runs skein-engine
 	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own

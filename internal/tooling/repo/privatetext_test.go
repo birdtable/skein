@@ -1,7 +1,9 @@
 package repo
 
 import (
+	"bytes"
 	"fmt"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -69,5 +71,69 @@ func TestNoPrivateTextInTheShippedTree(t *testing.T) {
 	}
 	if len(hits) > 0 {
 		t.Errorf("%d lines carry text private to the project (the file and line, not the text):\n  %s", len(hits), strings.Join(hits, "\n  "))
+	}
+}
+
+// privateIDHeld lists the files that still carry a tracker id because an open
+// pull request touches them. The list only shrinks: a file that is clean comes
+// off it, and a file not on it that carries an id is red.
+const privateIDHeld = "testdata/private-ids-held.txt"
+
+// anyText is whether the file is text the tree ships: anything tracked but a
+// picture, a vector drawing or a file a test reads as its fixture.
+func anyText(p string, data []byte) bool {
+	if slices.Contains(strings.Split(p, "/"), "testdata") || strings.HasPrefix(p, "docs/images/") {
+		return false
+	}
+	switch path.Ext(p) {
+	case ".svg", ".png", ".jpg", ".gif", ".ico", ".woff", ".woff2":
+		return false
+	}
+	return !bytes.Contains(data, []byte{0})
+}
+
+// A hex colour is six or eight digits after the hash, and a tracker id four or
+// five, so the digits end at the id: a hash and four digits is one, and a hash and six is not. A word
+// character or a slash before the hash is another project's reference.
+var privateID = regexp.MustCompile(`(^|[^\w/.&-])#\d{4,5}\b`)
+
+func TestNoTrackerIDInAnyTextFile(t *testing.T) {
+	t.Parallel()
+	held := map[string]bool{}
+	list, err := os.ReadFile(privateIDHeld)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for l := range strings.SplitSeq(string(list), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			held[l] = true
+		}
+	}
+	tree := repoTree(t)
+	found := map[string][]int{}
+	for p, f := range tree {
+		if !anyText(p, f.Data) {
+			continue
+		}
+		for i, line := range strings.Split(string(f.Data), "\n") {
+			if privateID.MatchString(line) {
+				found[p] = append(found[p], i+1)
+			}
+		}
+	}
+	var hits []string
+	for p, lines := range found {
+		if !held[p] {
+			hits = append(hits, fmt.Sprintf("%s: lines %v", p, lines))
+		}
+	}
+	for p := range held {
+		if _, ok := found[p]; !ok {
+			hits = append(hits, p+": on "+privateIDHeld+" and clean, so take it off")
+		}
+	}
+	slices.Sort(hits)
+	if len(hits) > 0 {
+		t.Errorf("%d files and the held list disagree (the file and lines, not the text):\n  %s", len(hits), strings.Join(hits, "\n  "))
 	}
 }

@@ -9,7 +9,7 @@
 // imports nothing, is built only under the differential tag. The root go.mod
 // ignores this folder, so the root's ./..., all and go mod tidy never read
 // it: tidy loads every build tag but "ignore", and would otherwise add its
-// modules to the root (#1573, TestRootModuleIsTidy). It is built by path,
+// modules to the root (TestRootModuleIsTidy). It is built by path,
 // with its own modfile, which ignores nothing:
 //
 //	go test -tags differential -modfile=internal/tooling/differential/differential.mod ./internal/tooling/differential/

@@ -48,7 +48,7 @@ type Acker interface {
 type Deps struct {
 	Env Env
 	// Dirs is skein's folders, read once where the hook run starts and
-	// handed down (#3455).
+	// handed down.
 	Dirs paths.Dirs
 	// Runtime is the runtime word on the hook line, which a line records.
 	Runtime string
@@ -123,7 +123,7 @@ type Deps struct {
 	PIDStart func(pid int) (string, error)
 	Alive    spec.Liveness
 	// Shim puts the forge program's shim in dir (spec.ForgeCLI's Link), so
-	// a session start can put dir first on the session's PATH (#3586). nil
+	// a session start can put dir first on the session's PATH. nil
 	// puts none there.
 	Shim func(dir string) error
 }

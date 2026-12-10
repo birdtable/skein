@@ -227,7 +227,7 @@ func TestAHeldNoteWaitsForTheFocusAndIsLetGoWhenItEnds(t *testing.T) { //nolint:
 }
 
 // A focus is read from the events under the folders handed in, never
-// under the environment's (#3455): one sent there holds the note, and
+// under the environment's: one sent there holds the note, and
 // another state folder's events, which hold no focus, hold nothing.
 //
 // What it costs when this fails: a command reads the operator's focus from
