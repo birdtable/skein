@@ -108,6 +108,13 @@ not come back at login, so the answer says `at_login: false`), and its last down
 the run before it was last known up to this run's start. The first run the machine's database
 holds has no downtime.
 
+**A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
+list: `kept` since the time its worker started, or `held` since the time it was held after N ends
+(the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
+fleet starts until the fleet is listed anew or the Engine starts again), and when its last round
+finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
+Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,
