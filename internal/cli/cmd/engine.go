@@ -66,22 +66,12 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
 	}
-	// An Engine that runs serves every fleet's hooks: this shell's unit,
-	// its PATH and git folder, is not a reason to take it down. Said, and
-	// left for skein engine restart, a person's (#4843).
-	if keep && job.Installed && job.PID != 0 && (job.Path != path || !l.UnitHolds(path, l.Unit(unit))) {
-		con.Info("%s", con.Attn(fmt.Sprintf("%s runs, and the unit this shell would write for it differs from the one the host holds: left as it is, so no fleet goes down; %s loads the new one", label, names.Tool+" engine restart")))
+	if keep && leftRunning(l, label, path, unit, job) {
 		return 0
 	}
-	if job.Installed && job.Path != path {
-		if code := notAnAgents(label); code != 0 {
-			return code
-		}
-		con.Change("unload %s  loaded from %s: one Engine per user", label, ui.Name(job.Path))
-		if err := l.Remove(ctx, label); err != nil {
-			return ui.Die("could not boot out %s: %v", label, err)
-		}
-		job = spec.ServiceJob{}
+	job, code := unloadElsewhere(ctx, l, label, path, job)
+	if code != 0 {
+		return code
 	}
 	changed := false
 	if !l.UnitHolds(path, l.Unit(unit)) {
@@ -149,4 +139,32 @@ func notAnAgents(label string) int {
 		return 0
 	}
 	return ending.As(ending.Refused, ui.End(ui.Refused(label+" was not changed: "+who+" is an agent, and only a person loads, unloads or runs the Engine again: "+names.Tool+" engine restart, from a terminal outside any agent session")))
+}
+
+// leftRunning is whether an Engine that runs is left as it is though its unit
+// differs from the one this shell would write: it serves every fleet's hooks,
+// and this shell's PATH and git folder are no reason to take it down. It says
+// so, and that skein engine restart, a person's, loads the new one (#4843).
+func leftRunning(l spec.Service, label, path string, unit spec.ServiceUnit, job spec.ServiceJob) bool {
+	if !job.Installed || job.PID == 0 || (job.Path == path && l.UnitHolds(path, l.Unit(unit))) {
+		return false
+	}
+	con.Info("%s", con.Attn(fmt.Sprintf("%s runs, and the unit this shell would write for it differs from the one the host holds: left as it is, so no fleet goes down; %s loads the new one", label, names.Tool+" engine restart")))
+	return true
+}
+
+// unloadElsewhere boots out the Engine's label where it is loaded from
+// another file, one Engine per user, and returns the job as it is then.
+func unloadElsewhere(ctx context.Context, l spec.Service, label, path string, job spec.ServiceJob) (spec.ServiceJob, int) {
+	if !job.Installed || job.Path == path {
+		return job, 0
+	}
+	if code := notAnAgents(label); code != 0 {
+		return job, code
+	}
+	con.Change("unload %s  loaded from %s: one Engine per user", label, ui.Name(job.Path))
+	if err := l.Remove(ctx, label); err != nil {
+		return job, ui.Die("could not boot out %s: %v", label, err)
+	}
+	return spec.ServiceJob{}, 0
 }
