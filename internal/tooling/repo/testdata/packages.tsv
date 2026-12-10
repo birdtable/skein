@@ -204,7 +204,6 @@ internal/kernel/spec/projectfake	HOST-11
 internal/kernel/spec/viewfake	HOST-11
 internal/kernel/tickets	ORCH-12
 internal/kernel/workspace	HOST-11
-internal/launcher	HOST-11
 internal/machine	HOST-6
 internal/phase	HOST-6
 internal/plan	ORCH-2

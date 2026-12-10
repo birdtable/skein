@@ -11,10 +11,10 @@ import (
 const plainAllowed = "internal/adapters/launcher/fake"
 
 // plainBarred are the trees cmd/skein-plain may not link (010 P12): every
-// runtime, launcher and service adapter, and the legacy launcher and
-// runtime packages while they exist.
+// runtime, launcher and service adapter, and the legacy runtime package while it
+// exists.
 func plainBarred() []string {
-	return []string{"internal/adapters/runtime", "internal/adapters/launcher", "internal/adapters/service", "internal/launcher", "internal/runtime"}
+	return []string{"internal/adapters/runtime", "internal/adapters/launcher", "internal/adapters/service", "internal/runtime"}
 }
 
 // plainClosure is every package of the module that pkg links, pkg among
