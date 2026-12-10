@@ -26,6 +26,9 @@ import (
 //	                            OS_REASON_CODESIGNING, as launchd's first spawn
 //	                            after -k did on macOS
 //	kickstart gui/<uid>/<l>     a new pid, the reason cleared
+//	SKEIN_FAKE_LAUNCHCTL_BUSY   N: the first N bootstraps fail with 5, Input/output
+//	                            error, loading nothing, as launchd's did while the
+//	                            label it replaced was still going away
 //	SKEIN_FAKE_LAUNCHCTL_FAULT  set: every call fails with error 141, as
 //	                            launchd did when the host's user lookups
 //	                            failed on 30 Nov
@@ -74,6 +77,11 @@ func (c call) arg(i int) string {
 }
 
 func (c call) bootstrap() (int, bool) {
+	if busy, err := c.busy(); err != nil {
+		return failed(c.sys, err)
+	} else if busy {
+		return say(c.errOut, 5, "Bootstrap failed: 5: Input/output error")
+	}
 	l, err := plistLabel(c.arg(2))
 	if err != nil || l == "" {
 		return say(c.errOut, 5, "fake launchctl: no Label in %s", c.arg(2))
@@ -82,6 +90,22 @@ func (c call) bootstrap() (int, bool) {
 		return say(c.errOut, 17, "Bootstrap failed: 17: File exists")
 	}
 	return c.written(writeJob(c.jobs, l, job{path: c.arg(2), pid: 4242}))
+}
+
+// busy is whether this bootstrap is one of the first SKEIN_FAKE_LAUNCHCTL_BUSY,
+// counted in the busy file beside calls.log.
+func (c call) busy() (bool, error) {
+	n, err := strconv.Atoi(c.env("SKEIN_FAKE_LAUNCHCTL_BUSY"))
+	if err != nil || n <= 0 {
+		return false, nil //nolint:nilerr // no count is no busy bootstrap
+	}
+	file := filepath.Join(filepath.Dir(c.jobs), "busy")
+	b, _ := os.ReadFile(file)                             //nolint:gosec,errcheck // G304: the test's own folder; none yet is 0 so far
+	done, _ := strconv.Atoi(strings.TrimSpace(string(b))) //nolint:errcheck // an unreadable count is 0
+	if done >= n {
+		return false, nil
+	}
+	return true, os.WriteFile(file, []byte(strconv.Itoa(done+1)), 0o644) //nolint:gosec // G306: the test's own folder
 }
 
 func (c call) bootout() (int, bool) {
