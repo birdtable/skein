@@ -48,6 +48,6 @@ type EngineJobs struct {
 
 // JobsRead is the Engine's read of its background jobs. A socket that does
 // not answer is ErrEngineDown.
-type JobsRead interface {
+type JobsRead interface { //nolint:iface // port: the Host implements it and the engine's client does, outside this package
 	Jobs(ctx context.Context) (EngineJobs, error)
 }
