@@ -79,7 +79,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if ask.Guard == "" {
 		// Its events were kept unsent, not written: they go in below every
 		// request now, and no answer waits on them.
-		f.takeSoon(ask.Caller.Project)
+		f.takeSoon(ctx, ask.Caller.Project)
 	}
 	if err != nil || ask.Guard == "" {
 		return a, err

@@ -252,7 +252,7 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 // of its own and is counted as no step.
 func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *testing.T) {
 	t.Parallel()
-	db := &bound{decided: decided{o: &opened{}, name: "acme"}, held: map[string]spec.Binding{}, easy: true}
+	db := &bound{decided: {o: &opened{}, name: "acme"}, held: map[string]spec.Binding{}, easy: true}
 	fl := NewFleets(time.Now)
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }
@@ -265,7 +265,7 @@ func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *te
 		return errors.New("a second file could not be read")
 	}
 	fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
-		_, _ = binds.Binding(ctx, "acme", "hub") //nolint:errcheck // what the read finds is not this test's
+		_, _ = binds.Binding(ctx, "acme", "hub")
 		if !slices.Equal(db.events, []string{"start-1"}) {
 			t.Errorf("the binding was read with %v taken in, want the start first", db.events)
 		}

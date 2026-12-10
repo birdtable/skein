@@ -80,7 +80,7 @@ type eventsLater interface {
 
 // takeSoon takes in fleet's unsent events in the background, one pass at a
 // time for a fleet: a call while a pass runs asks for one more after it.
-func (f *Fleets) takeSoon(fleet string) {
+func (f *Fleets) takeSoon(ctx context.Context, fleet string) {
 	f.soonMu.Lock()
 	if f.soon == nil {
 		f.soon = map[string]bool{}
@@ -91,6 +91,7 @@ func (f *Fleets) takeSoon(fleet string) {
 	if running {
 		return
 	}
+	ctx = context.WithoutCancel(ctx) // the pass outlives the answer
 	go func() {
 		for {
 			f.soonMu.Lock()
@@ -101,7 +102,7 @@ func (f *Fleets) takeSoon(fleet string) {
 			}
 			f.soon[fleet] = false
 			f.soonMu.Unlock()
-			f.TakeIn(context.Background(), fleet)
+			f.TakeIn(ctx, fleet)
 		}
 	}()
 }
