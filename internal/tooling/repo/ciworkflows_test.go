@@ -746,10 +746,9 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		"public-text.yml": {
 			"\n    types: [opened, edited, synchronize, reopened, labeled, ready_for_review]\n",
 			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id)",
-			"github.event.action == 'labeled' && github.event.label.name != 'ci:full' && format('-unread-{0}', github.run_id)",
 			"|| github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || '' }}\n",
 			"\n  cancel-in-progress: true\n",
-			"&& (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full') }}\n",
+			"&& (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
 		},
 		"test.yml": {
 			"&& format('test-{0}', github.ref)\n",

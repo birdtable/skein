@@ -1,11 +1,11 @@
 # birdtable/ci's public-text check on each pull request: the text it would publish. What it reads and why:
 # birdtable/ci docs/public-text.md. A newer event cancels the run it supersedes. It runs on a draft too: a
-# draft's text is public once pushed. It reads a pull request when it is opened, reopened, labelled ci:full or
+# draft's text is public once pushed. It reads a pull request when it is opened, reopened, labelled or
 # marked ready, and an edit only when it changed the title or the body. A push it reads only where
 # test.yml runs on one, a pull request labelled ci:full: a push to any other is the push hook's to
 # check, and a drain pushed to is read again when it is marked ready or labelled, as test.yml runs it.
 # An edit or a push it does not read skips the job in a group of its own, so it never cancels a real
-# check, as does any other label. Never under pull_request_target.
+# check. Never under pull_request_target.
 name: public-text
 
 on:
@@ -13,7 +13,7 @@ on:
     types: [opened, edited, synchronize, reopened, labeled, ready_for_review]
 
 concurrency:
-  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || github.event.action == 'labeled' && github.event.label.name != 'ci:full' && format('-unread-{0}', github.run_id) || github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || '' }}
+  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -21,5 +21,5 @@ permissions:
 
 jobs:
   public-text:
-    if: ${{ !github.event.repository.private && (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) && (github.event.action != 'labeled' || github.event.label.name == 'ci:full') }}
+    if: ${{ !github.event.repository.private && (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}
     uses: birdtable/ci/.github/workflows/public-text.yml@main
