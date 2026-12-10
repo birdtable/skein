@@ -76,6 +76,7 @@ type MachineKeeper interface {
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
 	MachineEventSums() (spec.MachineEventSums, error)
+	OwnRun(ctx context.Context) (spec.EngineOwnRun, error)
 	Room() (spec.MachineRoom, error)
 	Sizes() (spec.DatabaseSizes, error)
 	JobHistory() (spec.JobHistory, error)
@@ -139,6 +140,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
+	ownRunRoute(mux, k)
 	hostQueueRoutes(mux, k)
 	return mux
 }

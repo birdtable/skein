@@ -1,0 +1,8 @@
+spec.EngineOwnRun
+contract int
+started_at time.Time
+started_by string
+at_login bool
+gap *spec.EngineGap omitempty
+gap.from time.Time
+gap.to time.Time

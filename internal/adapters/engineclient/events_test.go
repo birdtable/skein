@@ -90,6 +90,10 @@ func (k *rowsKeeper) MachineEvents() (spec.MachineEvents, error) { return k, nil
 // MachineEventSums reads the sums of the machine's events it keeps.
 func (k *rowsKeeper) MachineEventSums() (spec.MachineEventSums, error) { return keptSums{k}, nil }
 
+func (k *rowsKeeper) OwnRun(context.Context) (spec.EngineOwnRun, error) {
+	return spec.EngineOwnRun{Contract: spec.DoorVersion}, nil
+}
+
 // keptSums sums the machine's events a rowsKeeper keeps.
 type keptSums struct{ k *rowsKeeper }
 

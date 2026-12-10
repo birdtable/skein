@@ -175,6 +175,18 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 	return out, contract(out.Contract)
 }
 
+// OwnRun is the Engine's own run: since when it runs, who started it and
+// its last downtime.
+func (c Client) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
+	var out spec.EngineOwnRun
+	if err := c.call(ctx, http.MethodGet, spec.EngineOwnRunPath, nil, &out); err != nil {
+		return spec.EngineOwnRun{}, err
+	}
+	return out, contract(out.Contract)
+}
+
+var _ spec.OwnRunRead = Client{}
+
 // Own asks the engine to own the fleet f: its name, its roster file, an
 // absolute path, and its worker's environment.
 func (c Client) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {

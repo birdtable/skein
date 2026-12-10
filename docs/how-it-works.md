@@ -102,6 +102,12 @@ Engine the same way, stacks in its log, for its unit to start again. Each is an 
 machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
 a round.
 
+**The Engine's own run.** The Engine's door answers `GET /engine-run` with since when this run
+has been going, whether the login service started it or a person did by hand (a run by hand does
+not come back at login, so the answer says `at_login: false`), and its last downtime: from when
+the run before it was last known up to this run's start. The first run the machine's database
+holds has no downtime.
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,
