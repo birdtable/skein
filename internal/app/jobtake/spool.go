@@ -46,7 +46,7 @@ func spool(d paths.Dirs, r spec.JobRun) {
 // unspool removes r's file, its run kept.
 func unspool(d paths.Dirs, r spec.JobRun) {
 	if dir := spoolFolder(d); dir != "" {
-		_ = os.Remove(filepath.Join(dir, spoolName(r))) //nolint:errcheck,gosec // its file gone or never made
+		_ = os.Remove(filepath.Join(dir, spoolName(r))) //nolint:errcheck // its file gone or never made
 	}
 }
 
@@ -63,14 +63,14 @@ func (t *Timer) resend(ctx context.Context) {
 		var r spec.JobRun
 		if err != nil || json.Unmarshal(body, &r) != nil || r.Check() != nil {
 			if !strings.HasSuffix(name, ".json") || err == nil {
-				_ = os.Remove(name) //nolint:errcheck,gosec // a file that is no run is not worth keeping
+				_ = os.Remove(name) //nolint:errcheck // a file that is no run is not worth keeping
 			}
 			continue
 		}
 		if t.keepOne(ctx, r) != nil {
 			return
 		}
-		_ = os.Remove(name) //nolint:errcheck,gosec // its run is kept, its file gone or not
+		_ = os.Remove(name) //nolint:errcheck // its run is kept, its file gone or not
 	}
 }
 
