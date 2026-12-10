@@ -119,8 +119,6 @@ launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by an open PR
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by an open PR
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by an open PR
 launchd_test.go TestARunningWatchWithAnOldRefusalIsLeftAlone PATH: held by an open PR
-menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by an open PR
-menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by an open PR
 park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_PROJECT: held by an open PR
 park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_AGENT: held by an open PR
 park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_AGENT: held by an open PR

@@ -1,0 +1,159 @@
+package widgets
+
+// The app's frame, the same on every screen: the brand line, the tabs, one
+// panel titled with the screen, and the key bar. Each is a function from data
+// to lines, cut at the width, so a golden holds it.
+
+import (
+	"strconv"
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/birdtable/go-console/ui"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// mark is skein's mark made of type: the pair, then the lead.
+const (
+	markPair = ":"
+	markLead = "●"
+)
+
+// markStyle is the mark's half i, 0 the pair and 1 the lead, in the look's
+// Mark gradient for the ground: none where the look has no mark colours.
+func (l Look) markStyle(i int) lipgloss.Style {
+	s := lipgloss.NewStyle().Bold(true)
+	if l.Mark == nil {
+		return s
+	}
+	stops := l.Mark.Light
+	if l.Dark {
+		stops = l.Mark.Dark
+	}
+	if stops[i] == "" {
+		return s
+	}
+	return s.Foreground(lipgloss.Color(stops[i]))
+}
+
+// spread is left and right on one line of width cells, right against the
+// edge, with two cells at least between them; left is cut first.
+func spread(left, right string, width int) string {
+	rw := ansi.StringWidth(right)
+	if right == "" {
+		return ansi.Truncate(left, width, "…")
+	}
+	left = ansi.Truncate(left, max(width-rw-2, 0), "…")
+	gap := max(width-ansi.StringWidth(left)-rw, 2)
+	return ansi.Truncate(left+strings.Repeat(" ", gap)+right, width, "…")
+}
+
+// Brand is the brand line: the mark, the name and the version, dim, and on
+// the right engine, in the attention tone, where it is not "": the Engine is
+// named only when it is not up.
+func Brand(l Look, version, engine string, width int) string {
+	left := " " + l.markStyle(0).Render(markPair) + l.markStyle(1).Render(markLead) + " " +
+		l.style(ui.ToneStrong).Render("skein") + "  " + l.style(ui.ToneMuted).Render(version)
+	right := ""
+	if engine != "" {
+		right = l.style(ui.ToneAttn).Render("○ "+engine) + " "
+	}
+	return l.out(spread(left, right, width))
+}
+
+// A Tab is one tab of the tab bar: its name, how many things in it need a
+// person, and whether it is the one lit.
+type Tab struct {
+	Name  string
+	Needs int
+	On    bool
+}
+
+// TabBar is the tabs on one line: the first, then a rule, then the rest,
+// each need a count in the attention tone, and more as "+N", muted. The lit
+// tab is in brackets, which a plain look keeps.
+func TabBar(l Look, tabs []Tab, more, width int) string {
+	var b strings.Builder
+	for i, t := range tabs {
+		b.WriteString(" ")
+		if t.On {
+			b.WriteString(l.style(ui.ToneAction).Bold(true).Render("[" + t.Name + "]"))
+		} else {
+			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name + " "))
+		}
+		if t.Needs > 0 {
+			b.WriteString(l.style(ui.ToneAttn).Bold(true).Render(" " + strconv.Itoa(t.Needs)))
+		}
+		if i == 0 && len(tabs) > 1 {
+			b.WriteString(" " + l.style(ui.ToneMuted).Render("╎"))
+		}
+	}
+	if more > 0 {
+		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)))
+	}
+	return l.out(ansi.Truncate(b.String(), width, "…"))
+}
+
+// A PanelRow is one row of a panel: its text, whether it is the selected
+// row, and whether it heads a group.
+type PanelRow struct {
+	Text string
+	Sel  bool
+	Head bool
+	Dim  bool
+}
+
+// Panel is one rounded box of height lines and width cells: title on its top
+// edge, edge muted on the right of it, then rows, the selected one marked
+// with a bar, blank rows to the height, and the bottom edge.
+func Panel(l Look, title, edge string, rows []PanelRow, width, height int) []string {
+	inner := max(width-2, 0)
+	b := l.style(ui.ToneMuted)
+	t := " " + title + " "
+	e := ""
+	if edge != "" {
+		e = " " + edge + " "
+	}
+	fill := max(inner-1-ansi.StringWidth(t)-ansi.StringWidth(e)-1, 1)
+	top := b.Render("╭─") + l.style(ui.ToneStrong).Render(t) + b.Render(strings.Repeat("─", fill)) + b.Render(e) + b.Render("─╮")
+	out := []string{l.out(ansi.Truncate(top, width, "…"))}
+	for i := range max(height-2, 0) {
+		text := ""
+		if i < len(rows) {
+			text = panelRow(l, rows[i], inner)
+		}
+		pad := strings.Repeat(" ", max(inner-ansi.StringWidth(text), 0))
+		out = append(out, l.out(b.Render("│")+text+pad+b.Render("│")))
+	}
+	return append(out, l.out(b.Render("╰"+strings.Repeat("─", inner)+"╯")))
+}
+
+// panelRow is r drawn inside a panel of inner cells.
+func panelRow(l Look, r PanelRow, inner int) string {
+	switch {
+	case r.Sel:
+		return l.style(ui.ToneAction).Bold(true).Render(ansi.Truncate("▌› "+r.Text, inner, "…"))
+	case r.Head:
+		return l.style(ui.ToneStrong).Render(ansi.Truncate(" "+r.Text, inner, "…"))
+	case r.Dim:
+		return l.style(ui.ToneMuted).Render(ansi.Truncate(" "+r.Text, inner, "…"))
+	}
+	return ansi.Truncate("   "+r.Text, inner, "…")
+}
+
+// A Key is one key of the key bar: its cap and what it does.
+type Key struct{ Cap, Words string }
+
+// KeyBar is the keys on one line, each cap in reverse with its words after,
+// and on the right the typed command that does the same, after "$".
+func KeyBar(l Look, keys []Key, typed string, width int) string {
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, l.style(ui.ToneStrong).Reverse(!l.Plain).Render(" "+k.Cap+" ")+" "+k.Words)
+	}
+	right := ""
+	if typed != "" {
+		right = l.style(ui.ToneMuted).Render("$ ") + l.style(ui.ToneAction).Render(typed) + " "
+	}
+	return l.out(spread(" "+strings.Join(parts, "  "), right, width))
+}
