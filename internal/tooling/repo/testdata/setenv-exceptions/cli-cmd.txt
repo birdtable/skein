@@ -182,3 +182,7 @@ watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux SKEIN_FAKE_SYSTEMCTL_
 withdraw_test.go TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw SKEIN_AGENT: held by an open PR
 withdraw_test.go TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw SKEIN_AGENT: held by an open PR
 withyou_test.go TestStatusSaysWhoIsWithYou XDG_STATE_HOME: held by an open PR
+launchd_test.go TestUpWatchForANewFleetLeavesARunningEngineAlone PATH: the unit reads this shell's PATH and git folder
+launchd_test.go TestUpWatchForANewFleetLeavesARunningEngineAlone PATH: the unit reads this shell's PATH and git folder
+launchd_test.go TestUpWatchFromAnAgentNeverMovesTheEngine PATH: the watch binary is the one on PATH
+launchd_test.go TestUpWatchFromAnAgentNeverMovesTheEngine SKEIN_AGENT: the session is an agent's
