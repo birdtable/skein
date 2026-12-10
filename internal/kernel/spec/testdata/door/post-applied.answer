@@ -1,3 +1,7 @@
 spec.EngineQueued
 contract int
 id string
+landed []spec.EngineAction omitempty
+landed[].action string
+landed[].outcome string
+landed[].reason string omitempty

@@ -99,7 +99,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
 	}
-	door := commandDoor(fl)
+	door := sayingLanded(commandDoor(fl))
 	if door == nil {
 		return apply()
 	}

@@ -36,10 +36,7 @@ func applied(a spec.EngineApplied) int {
 			words = &e
 			continue
 		}
-		line := x.Action
-		if x.Reason != "" {
-			line += ": " + x.Reason
-		}
+		line := actionLine(x)
 		if x.Outcome == spec.EngineActionDone {
 			con.Info("%s", con.Note(line))
 			continue
