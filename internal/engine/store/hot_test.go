@@ -85,8 +85,8 @@ func TestWorkPutOutOfOrderIsOneChain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	piece := func(how string, min int, off int64) transcriptfact.Work {
-		return transcriptfact.Work{Session: "s-1", How: how, Ticket: "acme/app#1", At: at.Add(time.Duration(min) * time.Minute), Offset: off}
+	piece := func(how string, minute int, off int64) transcriptfact.Work {
+		return transcriptfact.Work{Session: "s-1", How: how, Ticket: "acme/app#1", At: at.Add(time.Duration(minute) * time.Minute), Offset: off}
 	}
 	put("b.jsonl", 10, piece(transcriptfact.Branch, 30, 1), piece(transcriptfact.Branch, 40, 2), piece(transcriptfact.Dispatch, 35, 3))
 	put("a.jsonl", 20, piece(transcriptfact.Branch, 10, 1), piece(transcriptfact.Branch, 20, 2), piece(transcriptfact.Branch, 20, 3))
