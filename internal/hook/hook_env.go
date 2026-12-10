@@ -70,7 +70,11 @@ type Deps struct {
 	// reads nothing, which the guard lets through.
 	Screen spec.ScreenReader
 	// Engine is asked first, and its answer is the hook's; nil asks none.
-	Engine   spec.EngineHook
+	Engine spec.EngineHook
+	// alone is a question the engine, up but slow, did not answer, which the
+	// hook's own process answers (answerAlone): what needs the engine's
+	// counts is let through.
+	alone    bool
 	Out, Err io.Writer
 }
 

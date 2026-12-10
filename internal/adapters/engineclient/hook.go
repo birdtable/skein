@@ -3,9 +3,12 @@ package engineclient
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -15,7 +18,9 @@ var _ spec.EngineHook = Client{}
 // AskHook puts ask to the engine and returns its answer. The call lasts as
 // long as ctx's deadline allows, and Timeout where ctx has none. An answer
 // of another contract, or one that is no answer, is an error, and a
-// question the engine says is not its own is spec.ErrEngineNotAsked.
+// question the engine says is not its own is spec.ErrEngineNotAsked. A
+// call that ends at its deadline is spec.ErrEngineSlow while the engine's
+// lock is held, and spec.ErrEngineDown while nothing holds it (slowOrDown).
 func (c Client) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	body, err := json.Marshal(ask)
 	if err != nil {
@@ -30,6 +35,8 @@ func (c Client) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	switch {
 	case code == http.StatusNotFound:
 		return spec.HookAnswer{}, fmt.Errorf("%w: %w", spec.ErrEngineNotAsked, err)
+	case errors.Is(err, context.DeadlineExceeded):
+		return spec.HookAnswer{}, c.slowOrDown(err)
 	case err != nil:
 		return spec.HookAnswer{}, err
 	}
@@ -37,4 +44,23 @@ func (c Client) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		return spec.HookAnswer{}, err
 	}
 	return a, a.Check()
+}
+
+// slowOrDown is err, a call that ended at its deadline, named by whether the
+// engine was up: the kernel's lock says so, not the time the answer took. A
+// dial that is not a Proven one leaves err as it is, and a lock that could
+// not be read adds why: either says neither.
+func (c Client) slowOrDown(err error) error {
+	p, ok := c.dial.(Proven)
+	if !ok || p.Lock == "" {
+		return err
+	}
+	h, held, perr := lock.Probe(p.Lock, p.Lock+".note")
+	if perr != nil {
+		return fmt.Errorf("%w, and its lock could not be read: %w", err, perr)
+	}
+	if held {
+		return fmt.Errorf("%w (its lock is held by process %d): %w", spec.ErrEngineSlow, h.By, err)
+	}
+	return fmt.Errorf("%w: nothing holds its lock %s: %w", spec.ErrEngineDown, p.Lock, err)
 }
