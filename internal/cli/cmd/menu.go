@@ -47,7 +47,7 @@ var entries = []entry{
 	{name: names.Open, blurb: "the line that opens an agent's session", agent: true},
 	{name: names.Send, blurb: "a note to an agent, waking it if it sleeps", agent: true, endsGroup: true},
 
-	{name: names.Report, blurb: "what needs you, what E2E proved, and the night's failures"},
+	{name: names.Report, blurb: "what needs you, what was proven, and the night's failures"},
 	{name: names.Doctor, blurb: "what this machine gives skein, and what it is missing"},
 
 	{name: names.Init, blurb: "a starter skein.toml and run log for a new project", more: true},
