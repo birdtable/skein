@@ -9,6 +9,5 @@ internal/facts/roster/read/file.go
 internal/formation/formation.go
 internal/formation/keylines_test.go
 internal/kernel/ending/ending.go
-internal/launcher/argvline_test.go
 internal/tooling/repo/ciworkflows_test.go
 site/frozen.txt
