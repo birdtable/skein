@@ -1,3 +1,3 @@
 body: |-
-  - A command for a fleet that isn't on the Engine's list now says so, and what fixes it. After an Engine restart, a fleet never handed over with `skein up --apply --watch` ran each command on a worker of its own. A second command from another environment was refused with "on call for a Command run with another environment", naming neither cause nor fix. It now says "The Engine isn't keeping rules: it was never handed this fleet. In <folder>, run: skein up --apply --watch".
+  - A tool call skein's hook refuses names its reason as one of `engine_down`, `engine_slow`, `door_mismatch`, `engine_unread`, `event_unread` or `not_set_up`.
 time: 2026-12-10T14:29:00.000000+01:00
