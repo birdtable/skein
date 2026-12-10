@@ -28,6 +28,22 @@ var memoRoutes = map[string]bool{ //nolint:gochecknoglobals // a constant set
 	spec.EngineBindingReadPath: true,
 	spec.EngineConfigReadPath:  true,
 	spec.EngineFactsHeldPath:   true,
+	spec.EngineLaunchReadPath:  true,
+}
+
+// memoLedger is the most bytes of a ledger answer a worker keeps: a longer
+// chain is read every time, so the memory holds a round's small reads and
+// never a whole chain.
+const memoLedger = 256 << 10
+
+// ledgerKey is the key of a worker's ledger read, "" where it is not kept: the
+// process is not the worker. The query names the fleet, the machine and the
+// line it reads after.
+func ledgerKey(who, addr, query string) string {
+	if who != workerAsker {
+		return ""
+	}
+	return addr + " GET " + spec.EngineLedgerPath + "?" + query
 }
 
 type memoed struct {
