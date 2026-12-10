@@ -79,3 +79,24 @@ func TestALineTheForgeWouldNotTakeIsKeptAndWrittenByTheNextCall(t *testing.T) {
 		t.Errorf("two failures then an answer: %v, log %q", err, forge.Files[file])
 	}
 }
+
+// A text that opens with its own HH:MMZ keeps that time once; one without
+// takes the time the line is written at.
+//
+// What it costs when this fails: the run log reads "NOW (x): 21:36Z 21:36Z
+// ...", the time twice.
+func TestATextWithItsOwnTimeIsNotGivenASecond(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
+	r := nowline.Runs{Repo: "acme/hq", Folder: "docs/runs"}
+	for _, c := range []struct{ text, want string }{
+		{"21:36Z picked up the fix", "NOW (b): 21:36Z picked up the fix"},
+		{"picked up the fix", "NOW (b): 03:07Z picked up the fix"},
+		{"21:36 picked up", "NOW (b): 03:07Z 21:36 picked up"},
+		{"21:36Zebra", "NOW (b): 03:07Z 21:36Zebra"},
+	} {
+		if got := nowline.Plan(r, nowline.Ask{Who: "b", Text: c.text, At: at}).Text; got != c.want {
+			t.Errorf("%q: got %q, want %q", c.text, got, c.want)
+		}
+	}
+}

@@ -84,7 +84,7 @@ func fullAutoSlot(t *testing.T) {
 	var inbox string
 	until("the round names the stalled slot to builder's lead", 3*time.Minute, func() bool {
 		inbox = enginetest.Inbox(t, env, "tidy", "lead")
-		return strings.Contains(inbox, "slot stalled for") && strings.Contains(inbox, "has used no CPU time")
+		return strings.Contains(inbox, "slot stalled") && strings.Contains(inbox, "has used no CPU time")
 	})
 	if strings.Contains(inbox, "skein job stop") && !strings.Contains(inbox, "nothing was ended") {
 		t.Errorf("the lead's note ends the run for it, where it or its lead decides:\n%s", inbox)

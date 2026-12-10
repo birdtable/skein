@@ -25,6 +25,8 @@ func TestEncodeWritesEachEventsAnswerInClaudesJSON(t *testing.T) {
 			`{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"no"}}`},
 		{"stop block", "Stop", spec.Reply{StopBlock: StandDownWords},
 			`{"decision":"block","reason":"` + StandDownWords + `"}`},
+		{"stop context", "Stop", spec.Reply{StopContext: "skein note: take #12"},
+			`{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"skein note: take #12"}}`},
 		{"nothing to say", "SessionStart", spec.Reply{}, ""},
 		{"an event without JSON", "PostToolUse", spec.Reply{Deny: "no"}, ""},
 	} {

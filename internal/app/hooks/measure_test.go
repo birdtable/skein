@@ -73,16 +73,14 @@ func TestEdgeMeasuresItself(t *testing.T) {
 	}
 }
 
-// measureShare is the most the measure may add to a hook's start: the
+// The hook's start-time gate holds with the measure added: measuring a hook
+// that does nothing waits on nothing, so no time passes in it. It runs in a
+// synctest bubble, where time.Now and every sleep or timer are the bubble's
+// clock and it moves only when every goroutine in the bubble is blocked: a
+// measure that slept, or waited on a timer or a channel, moves it, and one
+// that did not leaves it where it started, on any box and at any load. The
 // record hook has 2 seconds in all (internal/hook's timeoutRecord), and the
 // measure's part of it is two clock reads and a counted writer.
-const measureShare = 20 * time.Millisecond
-
-// The hook's start-time gate holds with the measure added: measuring a hook
-// that does nothing waits on nothing, so its run ends under measureShare
-// after it starts. It runs in a synctest bubble, where time.Now and every
-// sleep or timer are the bubble's clock, not the machine's: what it weighs is the measure's waiting, and the same run on any
-// box gives the same answer.
 //
 // What it costs when this fails: every hook of every agent starts later by
 // what the measure waits for, and the record hook nears its timeout.
@@ -90,9 +88,8 @@ func TestStartTimeGate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now() // the bubble's clock
 		m := Measured(time.Now, []byte(`{}`), io.Discard, func([]byte, io.Writer) {})
-		end := time.Now()
-		if took := end.Sub(start); took >= measureShare || !m.Timed || m.Took >= measureShare {
-			t.Errorf("the measure adds %v (it says %v) to a hook that does nothing, want under %v", took, m.Took, measureShare)
+		if !time.Now().Equal(start) || !m.Timed || m.Took != 0 {
+			t.Errorf("the measure waited: the bubble's clock moved to %v from %v (it says it took %v), want it where it started", time.Now(), start, m.Took)
 		}
 	})
 }

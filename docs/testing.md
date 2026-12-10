@@ -41,8 +41,8 @@ once and tells what it runs that it holds it (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_H
 inside waits on its own caller. A branch push and the commit tier take none of those.
 
 The linter and the binary's build have jobs of their own, so they are not in the tests' queue: where
-machine.toml declares a job named `lint`, each golangci-lint run of the `lint` member (linux and
-darwin, side by side) takes one of its slots, and where it declares `build`, `task build`'s
+machine.toml declares a job named `lint`, each golangci-lint run of a full push's `lint` member (linux and
+darwin, side by side) takes one of its slots (a branch push's lint is a few packages and takes none), and where it declares `build`, `task build`'s
 `go build` takes one. A job's `cores` is what a run of it gets (GOMAXPROCS and go's `-p`), so
 several slots at a low core count lint and build in parallel without taking the machine. A script
 that starts such a run takes the slot itself, since a PreToolUse hook sees only the line a person
@@ -56,6 +56,8 @@ typed. Without those jobs the runs go as before. The rows are the machine's owne
     [jobs.build]
     slots = 2
     cores = 2
+
+A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` lets `skein job tests -- go test ./a ./b` of at most that many named packages start at once beside the queue, which still holds every whole-tree run, `-race`, `-fuzz` and `-bench`. The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT` (180 s unset), not the 60 s of the other test members.
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
@@ -98,7 +100,12 @@ What a branch push runs of the tests is smaller than that selection: the repo's 
 (`repo-checks`) only where the push changes a path `gate/repotests.txt` names, so a push of Go code,
 docs or change files alone runs none, and a push to main, of a `v*` tag, `SKEIN_PREPUSH=full` and
 `task verify` run them all. The whole-tree rules (the layers, R7's words over every file, the
-register's rows) are then the drain's hosted run's, where a red is one re-cut.
+register's rows) are then the drain's hosted run's, where a red is one re-cut. A branch push also
+runs the tests it adds or changes (`new-tests`, `gate new-tests`): each Test function a changed
+line or a removed one falls inside, its doc comment included, ten times with `-shuffle=on` on its
+own package, judged by name, so a name that ran fewer than ten times is red ("none ran") and one
+that skipped is said. A changed helper does not bring in the tests that call it. No test changed
+is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's

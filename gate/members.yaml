@@ -18,7 +18,8 @@ members:
   - {id: fmt, tier: pre-commit, kind: format, run: fmt, cost: 2, os: [darwin, linux, windows], net: false}
   - {id: secrets-staged, tier: pre-commit, kind: scan, run: secrets-staged, cost: 2, os: [darwin, linux, windows], net: false}
   # pre-push: a branch push runs these without full; the push to main runs them all. A branch push
-  # runs static checks that take seconds and never a test: every test,
+  # runs static checks that take seconds and, of the tests, only the repo's own checks and the
+  # tests the branch adds or changes (new-tests): every other test,
   # build and scan of the tree is full, in the push to main and in verify, proven once on the drain.
   - {id: armed, tier: pre-push, kind: other, run: armed, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: names, tier: pre-push, kind: scan, run: names, cost: 5, os: [darwin, linux], net: false}
@@ -27,6 +28,7 @@ members:
   - {id: golden-ticket, tier: pre-push, kind: other, run: golden-ticket, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: budget-rise, tier: pre-push, kind: other, run: budget-rise, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: repo-checks, tier: pre-push, kind: scan, run: repo-checks, cost: 5, os: [darwin, linux, windows], net: false}
+  - {id: new-tests, tier: pre-push, kind: tests, run: new-tests, cost: 10, os: [darwin, linux, windows], net: false}
   - {id: tempdirs, tier: pre-push, kind: scan, run: tempdirs, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: os-files, tier: pre-push, kind: scan, run: os-files, cost: 3, os: [darwin, linux, windows], net: false}
   - {id: secrets, tier: pre-push, kind: scan, run: secrets, cost: 10, os: [darwin, linux, windows], net: false}

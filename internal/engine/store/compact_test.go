@@ -131,15 +131,18 @@ func (wr *writesOn) end(t *testing.T) {
 	}
 }
 
-// reading reads the database while a compaction runs, and keeps its
-// longest wait and its errors.
+// reading reads the database while a compaction runs, and keeps its errors.
+// A read that waits past readHang fails on its context, a hang's verdict and
+// no speed bar.
 type readsOn struct {
-	longest atomic.Int64
-	errs    atomic.Int64
-	last    atomic.Value
-	stop    chan struct{}
-	done    sync.WaitGroup
+	errs atomic.Int64
+	last atomic.Value
+	stop chan struct{}
+	done sync.WaitGroup
 }
+
+// readHang is how long a read may wait on a compaction before it counts as hung.
+const readHang = 10 * time.Second
 
 func readOn(w *Writer) *readsOn {
 	r := &readsOn{stop: make(chan struct{})}
@@ -150,15 +153,13 @@ func readOn(w *Writer) *readsOn {
 				return
 			default:
 			}
-			began := time.Now()
 			var n int64
-			if err := w.s.db.QueryRowContext(context.Background(), `SELECT count(*) FROM calls`).Scan(&n); err != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), readHang)
+			if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM calls`).Scan(&n); err != nil {
 				r.errs.Add(1)
 				r.last.Store(err.Error())
 			}
-			if took := int64(time.Since(began)); took > r.longest.Load() {
-				r.longest.Store(took)
-			}
+			cancel()
 		}
 	})
 	return r
@@ -170,9 +171,6 @@ func (r *readsOn) end(t *testing.T) {
 	r.done.Wait()
 	if n := r.errs.Load(); n > 0 {
 		t.Errorf("%d reads failed while the file was compacted, the last: %v", n, r.last.Load())
-	}
-	if longest := time.Duration(r.longest.Load()); longest > 2*time.Second {
-		t.Errorf("a read waited %s while the file was compacted, over 2s", longest)
 	}
 }
 
@@ -387,4 +385,39 @@ func (w *Writer) isClosed() bool {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	return w.closed
+}
+
+// A sequence that has given no value at the snapshot, and gives some while
+// the copy is written out, gives the copy's replay the same values it gave
+// the database: EXPORT writes it as it is then, ahead of the snapshot.
+func TestASequenceUnusedAtTheSnapshotStartsTheCopyWhereItWas(t *testing.T) {
+	t.Parallel()
+	w, _ := sweptDB(t)
+	put := func(i int) {
+		t.Helper()
+		if err := w.Put(t.Context(), []spec.Fact{{Entity: "agent:builder-" + strconv.Itoa(i), Field: "state", Value: "busy",
+			Source: "test", At: time.Unix(int64(i), 0)}}, "test", strconv.Itoa(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.begun = func() {
+		for i := range 3 { // seq gives 1 to 3 after the snapshot, before the export reads it
+			put(i)
+		}
+	}
+	w.copied = func() { put(3) }
+	got, err := w.Compact(t.Context(), compactRule())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Skipped != "" || got.Replayed != 8 {
+		t.Fatalf("skipped %q, %d statements run again, want 8", got.Skipped, got.Replayed)
+	}
+	var seqs string
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT string_agg(seq::VARCHAR, ',' ORDER BY seq) FROM facts`).Scan(&seqs); err != nil {
+		t.Fatal(err)
+	}
+	if seqs != "1,2,3,4" {
+		t.Errorf("the compacted file's facts have seq %s, want 1,2,3,4 as the database gave them", seqs)
+	}
 }

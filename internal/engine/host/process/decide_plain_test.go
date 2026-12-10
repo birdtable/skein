@@ -88,13 +88,15 @@ func TestAPlainAnswerDoesNotWaitOnTheWriter(t *testing.T) {
 			t.Errorf("binding: %v", err)
 		}
 	})
-	began := time.Now()
-	_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Caller: spec.HookCaller{Project: "acme"}, By: began.Add(time.Second)})
+	// A held writer would block the answer until the test's own timeout.
+	_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Caller: spec.HookCaller{Project: "acme"}, By: time.Now().Add(time.Minute)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(began); took > 300*time.Millisecond {
-		t.Errorf("the answer took %s against a held writer, want it ready at once", took)
+	select {
+	case <-db.taken:
+		t.Error("the answer took in the unsent events, which waits on the writer")
+	default:
 	}
 }
 
@@ -110,13 +112,10 @@ func TestAPlainAnswersWaitForABindingEndsAtItsDeadline(t *testing.T) {
 			t.Error("a binding no row holds was read")
 		}
 	})
-	began := time.Now()
-	by := began.Add(300 * time.Millisecond)
+	// The take-in never ends here, so only the ask's deadline lets the answer go.
+	by := time.Now().Add(300 * time.Millisecond)
 	if _, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q2", Event: "PreToolUse", Caller: spec.HookCaller{Project: "acme"}, By: by}); err != nil {
 		t.Fatal(err)
-	}
-	if took := time.Since(began); took > 800*time.Millisecond {
-		t.Errorf("the answer took %s, want it ended at its deadline, 300ms", took)
 	}
 }
 

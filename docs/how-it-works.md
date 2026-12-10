@@ -165,10 +165,10 @@ hook timings yet, so the answer does not say 0.
 
 **What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
 state and its background jobs from its socket and prints the Engine's state in plain words: since when
-it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min or,
+it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
 for a held fleet, when it stopped keeping it and after how many ends), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
-took), what waits for room, the hook's p99, `unread` where the Engine holds no timings, and one line
+took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
