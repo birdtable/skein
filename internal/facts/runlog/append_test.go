@@ -1,9 +1,12 @@
 package runlog
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -43,5 +46,48 @@ func TestALineThatMeetsAMovedLogIsReadAndWrittenAgainWithinItsRetries(t *testing
 		if _, err := Append(t.Context(), &FakeForge{}, Entry{Repo: l.Repo, Runs: l.Runs, File: l.File, Text: text, Message: "runs"}, 2); err == nil {
 			t.Errorf("line %q was written", text)
 		}
+	}
+}
+
+// A write that meets a failure that passes (an empty answer, a 5xx, a
+// timeout) is tried again after a pause, three times more, and lands once:
+// where the failed write had landed already, its line is found there and
+// not written twice. A forge that never answers is refused after the
+// pauses, saying the failure passes, so a caller can keep the line.
+//
+// What it costs when this fails: a NOW line is lost to one bad answer from
+// GitHub, or written twice when the answer was lost and not the write.
+func TestALineThatMeetsAFailureThatPassesIsWrittenOnceAfterPauses(t *testing.T) {
+	t.Parallel()
+	var paused []time.Duration
+	l := Entry{Repo: "acme/hq", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "NOW (hub): x", Message: "runs: hub",
+		Pause: func(_ context.Context, d time.Duration) error { paused = append(paused, d); return nil }}
+
+	f := &FakeForge{Flaky: 2}
+	if _, err := Append(t.Context(), f, l, 2); err != nil || f.Puts != 3 || f.Files[l.File] != "NOW (hub): x\n" {
+		t.Errorf("two failures that pass: %v after %d writes, log %q, want it once on the third", err, f.Puts, f.Files[l.File])
+	}
+	if !slices.Equal(paused, Pauses()[:2]) {
+		t.Errorf("paused %v, want %v", paused, Pauses()[:2])
+	}
+
+	f = &FakeForge{Flaky: 1, Landed: true}
+	if _, err := Append(t.Context(), f, l, 2); err != nil || f.Files[l.File] != "NOW (hub): x\n" {
+		t.Errorf("a write that landed and lost its answer: %v, log %q, want the line once", err, f.Files[l.File])
+	}
+
+	paused = nil
+	f = &FakeForge{Flaky: 99}
+	if _, err := Append(t.Context(), f, l, 2); !errors.Is(err, spec.ErrRunLogTransient) {
+		t.Errorf("a forge that never answers: %v", err)
+	}
+	if f.Puts != 4 || len(paused) != 3 || f.Files[l.File] != "" {
+		t.Errorf("a forge that never answers: %d writes, pauses %v, log %q, want 4 writes after 3 pauses and nothing written", f.Puts, paused, f.Files[l.File])
+	}
+
+	l.Once = true
+	f = &FakeForge{Flaky: 99}
+	if _, err := Append(t.Context(), f, l, 2); !errors.Is(err, spec.ErrRunLogTransient) || f.Puts != 1 {
+		t.Errorf("a kept line met in passing: %v after %d writes, want it once, with no pause", err, f.Puts)
 	}
 }

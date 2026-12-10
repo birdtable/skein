@@ -188,3 +188,24 @@ func TestARunLogPathOutsideTheRunsFolderNeverLeavesTheMachine(t *testing.T) { //
 		t.Errorf("a log past the limit: %v, want it refused by name", err)
 	}
 }
+
+// The words GitHub and gh use for a failure that passes (a cut-short
+// answer, a 5xx, no answer in time) are marked as one, which the run log's
+// writer tries again; a refusal, a 404 and a moved file are not.
+//
+// What it costs when this fails: a NOW line is lost to a single bad answer,
+// or a rule that refuses it is hammered as if it passed.
+func TestAFailureThatPassesIsMarkedAndARefusalIsNot(t *testing.T) {
+	t.Parallel()
+	for msg, want := range map[string]bool{
+		"gh could not write x: unexpected end of JSON input":          true,
+		"gh could not write x: gh: Bad Gateway (HTTP 502)":            true,
+		"gh could not read x: no answer in 20s, so it was ended":      true,
+		"gh could not write x: Repository rule violations (HTTP 422)": false,
+		"gh could not read x: gh: Not Found (HTTP 404)":               false,
+	} {
+		if got := errors.Is(transient(errors.New(msg)), spec.ErrRunLogTransient); got != want {
+			t.Errorf("%q marked %v, want %v", msg, got, want)
+		}
+	}
+}

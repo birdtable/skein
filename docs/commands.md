@@ -39,7 +39,7 @@ does nothing until you add `--apply`.
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's GOMAXPROCS and go's `-p`, and `skein check` warns where slots x cores pass the machine's cores less 2 |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein open NAME` | print the line that attaches you to an agent's session |
-| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused |
+| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused. A write GitHub fails on in a way that passes (an empty answer, a 5xx, no answer in time) is tried again after pauses, four tries in all; a line still not written is kept on the machine (`kept, not lost`) and the next `skein log now` writes it first |
 
 Inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents
 under it; a top agent and a person act on anyone.

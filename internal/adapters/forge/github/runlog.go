@@ -90,14 +90,14 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 		if strings.Contains(err.Error(), "(HTTP 404)") {
 			return spec.RunLogFile{Commit: commit}, nil
 		}
-		return spec.RunLogFile{}, err
+		return spec.RunLogFile{}, transient(err)
 	}
 	var v struct {
 		Type, Encoding, Content, SHA string
 		Size                         int
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
-		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no file: %w", file, repo, err)
+		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no file: %w", file, repo, errors.Join(spec.ErrRunLogTransient, err))
 	}
 	switch {
 	case v.Type != "file":
@@ -120,13 +120,13 @@ func (r Reader) head(ctx context.Context, repo string) (string, error) {
 	}
 	out, err := run(ctx, repo+" "+branch, "api", "repos/"+repo+"/git/ref/heads/"+url.PathEscape(branch))
 	if err != nil {
-		return "", err
+		return "", transient(err)
 	}
 	var v struct {
 		Object struct{ SHA string } `json:"object"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil || !commitSHA.MatchString(v.Object.SHA) {
-		return "", fmt.Errorf("gh answered for %s's %s with no commit", repo, branch)
+		return "", fmt.Errorf("gh answered for %s's %s with no commit: %w", repo, branch, spec.ErrRunLogTransient)
 	}
 	return v.Object.SHA, nil
 }
@@ -168,7 +168,7 @@ func (r Reader) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error)
 		Commit struct{ SHA string } `json:"commit"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil || !commitSHA.MatchString(v.Commit.SHA) {
-		return "", fmt.Errorf("GitHub took the write to %s in %s and named no commit", p.File, p.Repo)
+		return "", fmt.Errorf("GitHub took the write to %s in %s and named no commit: %w", p.File, p.Repo, spec.ErrRunLogTransient)
 	}
 	return v.Commit.SHA, nil
 }
@@ -209,5 +209,18 @@ func putRefused(err error, repo, branch, file string) error {
 	if (strings.Contains(msg, "(HTTP 409)") || strings.Contains(msg, "(HTTP 422)")) && moved.MatchString(msg) {
 		return fmt.Errorf("%s in %s: %w", file, repo, spec.ErrRunLogMoved)
 	}
-	return fmt.Errorf("GitHub refused the run log's write to %s on %s's %s: %w", file, repo, branch, err)
+	return fmt.Errorf("GitHub refused the run log's write to %s on %s's %s: %w", file, repo, branch, transient(err))
+}
+
+// passes is what a failure that goes away says: no answer in time, a 5xx,
+// an answer cut short.
+var passes = regexp.MustCompile(`\(HTTP 5[0-9][0-9]\)|no answer in|unexpected end of JSON input|unexpected EOF|connection (reset|refused)|i/o timeout|TLS handshake timeout`)
+
+// transient is err marked spec.ErrRunLogTransient where its words are one
+// that passes, and err as it was otherwise.
+func transient(err error) error {
+	if err != nil && passes.MatchString(err.Error()) {
+		return errors.Join(spec.ErrRunLogTransient, err)
+	}
+	return err
 }

@@ -30,3 +30,8 @@ const RunLogMost = 1 << 20
 // made meanwhile. The writer reads it again and tries again, within its
 // bound, and never sends the old text again.
 var ErrRunLogMoved = errors.New("the run log moved since it was read")
+
+// ErrRunLogTransient is a read or a write the forge failed in a way that
+// passes: an empty or malformed answer, a 5xx, a timeout. The writer tries
+// again after a pause, and a line that still meets it is kept, not lost.
+var ErrRunLogTransient = errors.New("the forge failed in a way that passes")

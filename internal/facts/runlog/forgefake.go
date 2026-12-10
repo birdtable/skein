@@ -16,9 +16,14 @@ import (
 // every write's answer.
 type FakeForge struct {
 	spec.Forge
-	mu      sync.Mutex
-	Files   map[string]string
-	Busy    int
+	mu    sync.Mutex
+	Files map[string]string
+	Busy  int
+	// Flaky is how many of the next writes fail in a way that passes
+	// (spec.ErrRunLogTransient); with Landed, each lands first, as a
+	// write whose answer was lost does.
+	Flaky   int
+	Landed  bool
 	Refuse  error
 	Puts    int
 	head    int
@@ -59,6 +64,13 @@ func (f *FakeForge) PutRunLog(_ context.Context, p spec.RunLogPut) (string, erro
 	}
 	if f.Refuse != nil {
 		return "", f.Refuse
+	}
+	if f.Flaky > 0 {
+		f.Flaky--
+		if f.Landed {
+			f.commit(p.File, p.Text)
+		}
+		return "", fmt.Errorf("%s: %w", p.File, spec.ErrRunLogTransient)
 	}
 	if f.Busy > 0 {
 		f.Busy--
