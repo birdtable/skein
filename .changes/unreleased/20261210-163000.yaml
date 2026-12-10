@@ -1,0 +1,3 @@
+body: |-
+  - `skein` in a fleet's folder opens that fleet's own screen in the terminal app: how many of its agents run, how many need you, and its folder, with its tab lit. Anywhere else it opens Fleets. ↵ on a fleet opens its screen, ← and → move between the fleets' tabs, and esc goes back to Fleets.
+time: 2026-12-10T16:30:00.000000+01:00

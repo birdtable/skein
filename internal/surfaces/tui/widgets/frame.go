@@ -136,7 +136,7 @@ func panelRow(l Look, r PanelRow, inner int) string {
 	case r.Head:
 		return l.style(ui.ToneStrong).Render(ansi.Truncate(" "+r.Text, inner, "…"))
 	case r.Dim:
-		return l.style(ui.ToneMuted).Render(ansi.Truncate(" "+r.Text, inner, "…"))
+		return l.style(ui.ToneMuted).Render(ansi.Truncate("   "+r.Text, inner, "…"))
 	}
 	return ansi.Truncate("   "+r.Text, inner, "…")
 }

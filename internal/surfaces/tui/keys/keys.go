@@ -18,6 +18,8 @@ const (
 	All    Scope = "all"
 	Help   Scope = "help"
 	Move   Scope = "move"
+	Tabs   Scope = "tabs"  // a screen under the tabs: ← and → move between them
+	Fleet  Scope = "fleet" // a fleet's screen: esc goes back to Fleets
 	Agents Scope = "agents"
 )
 
@@ -36,6 +38,8 @@ const (
 	Right
 	Park
 	Job
+	Open // the selected row's screen
+	Back // the screen above
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -54,10 +58,12 @@ func Table() []Binding {
 		{Keys: []string{"q", "ctrl+c"}, Scope: All, Action: Quit, Help: "quit", Foot: true},
 		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help", Foot: true},
 		{Keys: []string{"esc", "?"}, Scope: Help, Action: CloseHelp, Help: "close help"},
-		{Keys: []string{"h", "left"}, Scope: Move, Action: Left, Help: "move left"},
+		{Keys: []string{"enter"}, Scope: Move, Action: Open, Help: "open"},
 		{Keys: []string{"j", "down"}, Scope: Move, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Move, Action: Up, Help: "move up"},
-		{Keys: []string{"l", "right"}, Scope: Move, Action: Right, Help: "move right"},
+		{Keys: []string{"h", "left"}, Scope: Tabs, Action: Left, Help: "the tab before"},
+		{Keys: []string{"l", "right"}, Scope: Tabs, Action: Right, Help: "the tab after"},
+		{Keys: []string{"esc"}, Scope: Fleet, Action: Back, Help: "fleets"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 	}
@@ -118,7 +124,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

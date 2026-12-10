@@ -20,8 +20,11 @@ import (
 // A Screen is one of the app's screens.
 type Screen int
 
-// ScreenFleets is the screen the app opens on: every fleet skein knows.
-const ScreenFleets Screen = iota
+// The screens: Fleets, every fleet skein knows, and one fleet's overview.
+const (
+	ScreenFleets Screen = iota
+	ScreenFleet
+)
 
 // Model is the root model. It holds the world, the screen on show, the
 // terminal's size and the error line, and is driven as go-console's uitest
@@ -34,15 +37,24 @@ type Model struct {
 	screen        Screen
 	width, height int
 	err           string
-	help          bool // the help overlay is open
-	sel           int  // the selected row of the screen's rows that act
-	placed        bool // the selection was put on this folder's fleet
-	seen          bool // a world was read: until then the Engine is not named
+	help          bool   // the help overlay is open
+	sel           int    // the selected row of the screen's rows that act
+	placed        bool   // the selection was put on this folder's fleet
+	seen          bool   // a world was read: until then the Engine is not named
+	fleet         string // the fleet on show on ScreenFleet
+	openHere      bool   // the first world opens on this folder's fleet
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
 // and with no size until the terminal says one.
 func New(look widgets.Look) *Model { return &Model{look: look, screen: ScreenFleets} }
+
+// OpenHere is m opening on this folder's fleet, where the first world it
+// sees has one, and on Fleets where it has none.
+func (m *Model) OpenHere() *Model {
+	m.openHere = true
+	return m
+}
 
 // Reading is m reading its world through src, each reading under ctx.
 func (m *Model) Reading(ctx context.Context, src Source) *Model {
@@ -71,6 +83,58 @@ func (m *Model) see(w World) {
 		}
 	}
 	m.sel = min(max(m.sel, 0), max(len(w.Fleets)-1, 0))
+	if m.openHere {
+		m.openHere = false
+		for _, f := range w.Fleets {
+			if f.Here {
+				m.screen, m.fleet = ScreenFleet, f.Name
+			}
+		}
+	}
+}
+
+// Fleet is the fleet on show, "" on Fleets.
+func (m *Model) Fleet() string {
+	if m.screen != ScreenFleet {
+		return ""
+	}
+	return m.fleet
+}
+
+// on is the tab lit: Fleets, or the fleet on show.
+func (m *Model) on() string {
+	if m.screen == ScreenFleet {
+		return m.fleet
+	}
+	return fleetsTab
+}
+
+// tab moves to the tab by steps from the one lit, held at either end: the
+// first is Fleets, and a fleet's tab opens its overview.
+func (m *Model) tab(by int) {
+	tabs, _ := m.world.tabs(m.on())
+	at := 0
+	for i, t := range tabs {
+		if t.On {
+			at = i
+		}
+	}
+	at = min(max(at+by, 0), len(tabs)-1)
+	if at == 0 {
+		m.back()
+		return
+	}
+	m.screen, m.fleet = ScreenFleet, tabs[at].Name
+}
+
+// back is Fleets, the selection on the fleet that was on show.
+func (m *Model) back() {
+	for i, f := range m.world.Fleets {
+		if m.screen == ScreenFleet && f.Name == m.fleet {
+			m.sel = i
+		}
+	}
+	m.screen = ScreenFleets
 }
 
 // selected is the fleet the selection is on, if any.
@@ -87,10 +151,13 @@ func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
-	if len(m.world.Fleets) > 0 {
-		return []keys.Scope{keys.Move, keys.All}
+	if m.screen == ScreenFleet {
+		return []keys.Scope{keys.Fleet, keys.Tabs, keys.All}
 	}
-	return []keys.Scope{keys.All}
+	if len(m.world.Fleets) > 0 {
+		return []keys.Scope{keys.Move, keys.Tabs, keys.All}
+	}
+	return []keys.Scope{keys.Tabs, keys.All}
 }
 
 // Screen is the screen on show.
