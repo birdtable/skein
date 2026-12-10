@@ -675,12 +675,14 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 // pull request labelled ci:full runs, a draft or not: in each job's if, every clause that names a
 // drain also asks that it is not a draft, and no clause that names ci:full does. public-text runs
 // on a draft all the same, reads an edit of the title or body, and a newer run cancels the one it
-// supersedes; the long runs never cancel a drain's.
+// supersedes; the long runs never cancel a drain's. A pull request labelled ci:full has a group of
+// its own, so a push cancels its older run and two such pull requests run side by side.
 //
 // What it costs when this fails: a drain being put together holds the organisation's runners
 // while the heads to be proved wait, a ready drain is never tested, a ci:full head is never tested
-// while it is a draft, a draft publishes text nothing read, or an edit that checks nothing cancels
-// the run that was checking.
+// while it is a draft, a draft publishes text nothing read, an edit that checks nothing cancels
+// the run that was checking, a pushed ci:full head waits behind a proof of the head it replaced,
+// or one pull request's proof cancels another's.
 func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
@@ -718,9 +720,8 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		},
 		"test.yml": {
 			"&& format('test-{0}', github.ref)\n",
-			"contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'\n",
-			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}\n",
-			"\n  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}\n",
+			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)\n",
+			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}\n",
 		},
 	} {
 		text := readRepoFile(t, ".github/workflows/"+file)
@@ -729,6 +730,10 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 				t.Errorf("%s lacks %q", file, want)
 			}
 		}
+	}
+	// GitHub refuses a queue beside cancel-in-progress
+	if slices.ContainsFunc(ciTopBlock(wf, "concurrency"), func(l string) bool { return strings.HasPrefix(l, "queue:") }) {
+		t.Error("test.yml's concurrency queues a run, which GitHub refuses beside cancel-in-progress")
 	}
 }
 

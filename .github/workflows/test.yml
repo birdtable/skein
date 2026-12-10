@@ -60,22 +60,20 @@ on:
     branches: [main]
     tags: ['v*']
 
-# A newer run on a drain cancels the one before it, so a label added to a running drain, whatever
-# the label, starts its proof again from the beginning, as does a push to a drain labelled ci:full.
-# The other pull requests labelled ci:full share the one group ci-full and run one at a time, none
-# cancelled and up to 100 waiting (`queue: max`, which GitHub refuses beside cancel-in-progress): a
-# push to one queues a run of its new head behind the run of its old one, which runs out. A run
-# takes its group before a job's `if`, so a run that will skip every job, a push to a drain without
-# ci:full among them, has a group of its own and cancels nothing, as have main, a tag and the merge
-# queue, which nothing cancels.
+# Each pull request that runs has a group of its own, and a newer run in it cancels the one before
+# it: a drain's is test-<ref>, any other labelled ci:full ci-full-<branch>. So a label added to a
+# running one, whatever the label, or a push to one labelled ci:full, starts its proof again from
+# the beginning, and two pull requests labelled ci:full run side by side. No `queue:`, which GitHub
+# refuses beside cancel-in-progress. A run takes its group before a job's `if`, so a run that will
+# skip every job, a push to a drain without ci:full among them, has a group of its own and cancels
+# nothing, as have main, a tag and the merge queue, which nothing cancels.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
-    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
     || format('test-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 permissions:
   contents: read
