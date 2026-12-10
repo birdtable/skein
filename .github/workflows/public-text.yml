@@ -5,7 +5,8 @@
 # test.yml runs on one, a pull request labelled ci:full: a push to any other is the push hook's to
 # check, and a drain pushed to is read again when it is marked ready or labelled, as test.yml runs it.
 # An edit or a push it does not read skips the job in a group of its own, so it never cancels a real
-# check. Never under pull_request_target.
+# check; a label that changes no proof (not ci:full, ci:os or ci:race-all) reads the text in a group of
+# its own too, and skips nothing, as the required check must not pass skipped. Never under pull_request_target.
 name: public-text
 
 on:
@@ -13,7 +14,7 @@ on:
     types: [opened, edited, synchronize, reopened, labeled, ready_for_review]
 
 concurrency:
-  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || '' }}
+  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('-label-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions:

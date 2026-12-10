@@ -54,15 +54,18 @@ on:
     tags: ['v*']
 
 # Each pull request that runs has a group of its own, and a newer run in it cancels the one before
-# it: a drain's is test-<ref>, any other labelled ci:full ci-full-<branch>. So a label added to a
-# running one, whatever the label, or a push to one labelled ci:full, starts its proof again from
-# the beginning, and two pull requests labelled ci:full run side by side. No `queue:`, which GitHub
+# it: a drain's is test-<ref>, any other labelled ci:full ci-full-<branch>. So a push to one
+# labelled ci:full, or a label that changes the proof (ci:full, ci:os, ci:race-all) added to a
+# running one, starts its proof again from the beginning, and two pull requests labelled ci:full
+# run side by side. Any other label (a milestone's, say) runs in a group of its own: it cancels no
+# proof, and no job is skipped for it, so the required verdict is never a skipped pass (skein#602). No `queue:`, which GitHub
 # refuses beside cancel-in-progress. A run takes its group before a job's `if`, so a run that will
 # skip every job, a push to a drain without ci:full among them, has a group of its own and cancels
 # nothing, as have main, a tag and the merge queue, which nothing cancels.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('test-label-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
     || format('test-{0}', github.run_id) }}
@@ -229,7 +232,7 @@ jobs:
       # their own reach and honour CI_FULL.
       extra-checks: >-
         [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**", "internal/surfaces/view/web/**", "site/**"]},
-        {"task": "ci-page-tests"}, {"task": "ci-linked-tmp"}, {"task": "ci-licences"}]
+        {"task": "ci-page-tests"}, {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green. On a drain
