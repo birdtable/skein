@@ -1,0 +1,3 @@
+body: |-
+  - A stop or remove no longer refuses work that is already on the remote because the branch tracks another branch. A commit any remote branch holds counts as pushed: a branch made from origin/main and pushed to its own branch without `-u`, and one whose upstream was deleted after a merge, used to read as unpushed or not known, and skein refused to stand its agent down.
+time: 2026-12-10T22:45:00.000000+01:00
