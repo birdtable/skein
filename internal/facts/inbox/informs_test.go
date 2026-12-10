@@ -16,6 +16,7 @@ func TestANoteFromASenderInformsAndSkeinsOwnDoesNot(t *testing.T) {
 	}{
 		{"send-1a2b3c4d", true},
 		{"msg-1a2b3c4d", true},
+		{"standdown-9f3a", false}, // a stand-down request is a blocker
 		{"watch-1", false},
 		{"q", false},
 	} {
