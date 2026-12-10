@@ -6,7 +6,7 @@
 format: 1
 budgets:
   - {id: tier-pre-commit, limit: 3, reason: "the operator's commit budget, 3 Dec"}
-  - {id: tier-pre-push, limit: 10, reason: "a branch push, the wall time of its members; over it the summary says so, whatever the load"}
+  - {id: tier-pre-push, limit: 60, reason: "the operator's push budget, 60 s; a branch push, the wall time of its members; over it the summary says so, whatever the load"}
   - {id: tier-verify, limit: 360, reason: "inside the release's budget, which runs the whole of verify; verify took 374 s at load before it was cut"}
   - {id: tier-release, limit: 360, reason: "the operator's release budget, 6 min, 3 Dec"}
   - {id: markers, limit: 1, reason: "git diff --cached --check over what is staged"}
@@ -17,7 +17,7 @@ budgets:
   - {id: names, limit: 15, reason: "go run of the R7 list, then hatch names over each pushed commit's message"}
   - {id: register-placeholder, limit: 1, reason: "one git grep over docs/register at HEAD"}
   - {id: golden-ticket, limit: 1, reason: "reads the changed paths and the change files"}
-  - {id: repo-checks, limit: 10, reason: "one build and run of tooling/repo's tests but the licences' (17 s at load 27 on 15 CPUs, not measured there), and the gate's when the push changes it"}
+  - {id: repo-checks, limit: 45, reason: "one build and run of tooling/repo's tests but the licences' and the gate's when the push changes it: 25 to 44 s a push at load 12 to 13, 73 s with the gate's tests at load 18 to 24 on 15 CPUs"}
   - {id: tempdirs, limit: 2, reason: "reads the test files gate/tempdirs.txt names and the changed ones, about 360, and counts their bare temp folder calls"}
   - {id: os-files, limit: 6, reason: "go list over the module for four systems at once, cgo off, no compile: about 3 s warm"}
   - {id: budget-rise, limit: 1, reason: "reads two budget files and the change files"}

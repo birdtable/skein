@@ -164,7 +164,9 @@ a database after the Engine's own Go memory (its memory, temporary files, file a
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
 `hook_p99_ms`, `waiting`, `databases`, `go_memory`, `processes` and `routes`, null where unread. With the Engine down it prints one line,
-`skein engine start --apply`, and ends not ready (4).
+`skein engine start --apply`, and ends not ready (4). An agent reads it too, the hub
+first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
+refused them.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
