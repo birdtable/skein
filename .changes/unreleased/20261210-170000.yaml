@@ -1,0 +1,3 @@
+body: |-
+  - A fleet's screen in the terminal app counts its settings warnings, and only there: `1 new warning` in yellow the first time they are shown, `2 warnings, seen` dim after. The ones shown are kept in one file in skein's state folder, and a file that can't be read makes every warning new.
+time: 2026-12-10T17:00:00.000000+01:00

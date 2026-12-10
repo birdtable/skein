@@ -39,7 +39,7 @@ func App(roster string) int {
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
-	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read))
+	return runApp(tui.New(appLook()).OpenHere().Marking(src.shown).Showing(src.read(ctx, false)).Reading(ctx, src.read))
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
@@ -79,6 +79,19 @@ type appSource struct {
 	once   sync.Once
 	rd     *read.Reader
 	rdErr  error
+	seen   seenStore
+	mu     sync.Mutex
+	warns  map[string][]string // each fleet's warnings as last read
+}
+
+// shown records the warnings last read of fleet as shown: its overview is.
+func (s *appSource) shown(fleet string) {
+	s.mu.Lock()
+	keys, ok := s.warns[fleet]
+	s.mu.Unlock()
+	if ok && s.seen != nil {
+		_ = s.seen.Mark(fleet, keys) //nolint:errcheck // a mark that fails leaves the warnings new, never a crash
+	}
 }
 
 func (s *appSource) read(ctx context.Context, counts bool) tui.World {
@@ -102,6 +115,8 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		}
 		if p.Err != nil {
 			f.Why = p.Err.Error()
+		} else {
+			s.warnOf(p.File, &f)
 		}
 		w.Fleets = append(w.Fleets, f)
 	}
@@ -109,6 +124,24 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		s.count(ctx, &w)
 	}
 	return w
+}
+
+// warnOf fills f's settings warnings from the roster at file.
+func (s *appSource) warnOf(file string, f *tui.Fleet) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.seen == nil {
+		path, err := s.d.SeenWarnings()
+		if err != nil {
+			f.WarnWhy = err.Error()
+			return
+		}
+		s.seen = &fileSeen{path: path}
+	}
+	if s.warns == nil {
+		s.warns = map[string][]string{}
+	}
+	s.warns[f.Name] = fleetWarnings(s.d, file, s.seen, f)
 }
 
 // count fills each fleet's counts from the view's home, or says why not.

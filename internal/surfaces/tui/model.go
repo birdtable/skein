@@ -37,12 +37,13 @@ type Model struct {
 	screen        Screen
 	width, height int
 	err           string
-	help          bool   // the help overlay is open
-	sel           int    // the selected row of the screen's rows that act
-	placed        bool   // the selection was put on this folder's fleet
-	seen          bool   // a world was read: until then the Engine is not named
-	fleet         string // the fleet on show on ScreenFleet
-	openHere      bool   // the first world opens on this folder's fleet
+	help          bool               // the help overlay is open
+	sel           int                // the selected row of the screen's rows that act
+	placed        bool               // the selection was put on this folder's fleet
+	seen          bool               // a world was read: until then the Engine is not named
+	fleet         string             // the fleet on show on ScreenFleet
+	openHere      bool               // the first world opens on this folder's fleet
+	onSeen        func(fleet string) // told when a fleet's overview was shown
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -56,6 +57,21 @@ func (m *Model) OpenHere() *Model {
 	return m
 }
 
+// Marking is m telling mark of each fleet whose overview it shows, once, so
+// the warnings the overview named count as seen.
+func (m *Model) Marking(mark func(fleet string)) *Model {
+	m.onSeen = mark
+	m.mark()
+	return m
+}
+
+// mark tells onSeen of the fleet on show, if one is.
+func (m *Model) mark() {
+	if m.onSeen != nil && m.screen == ScreenFleet {
+		m.onSeen(m.fleet)
+	}
+}
+
 // Reading is m reading its world through src, each reading under ctx.
 func (m *Model) Reading(ctx context.Context, src Source) *Model {
 	m.src, m.ctx = src, ctx
@@ -66,6 +82,7 @@ func (m *Model) Reading(ctx context.Context, src Source) *Model {
 // the app opens.
 func (m *Model) Showing(w World) *Model {
 	m.see(w)
+	m.mark()
 	return m
 }
 

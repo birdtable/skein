@@ -48,6 +48,11 @@ type Fleet struct {
 	Running, NeedsYou int
 	Read              bool
 	Why               string
+	// Warnings is how many settings warnings the fleet's files carry, and
+	// NewWarnings how many of them a person has not been shown. WarnWhy is why
+	// they could not be read: unread, never 0 (R5).
+	Warnings, NewWarnings int
+	WarnWhy               string
 }
 
 // A Source reads the world: with counts false, the fleets and the Engine,
@@ -145,6 +150,25 @@ func (w World) overview(f Fleet) []string {
 		says += "."
 	}
 	return []string{says, f.Dir}
+}
+
+// warned is the overview's row on settings warnings: how many are new, in
+// the attention colour, or how many there are, seen; no row where there are
+// none, and the reason where they could not be read.
+func warned(f Fleet) (text string, attn, show bool) {
+	switch {
+	case f.WarnWhy != "":
+		return "settings warnings unread: " + f.WarnWhy, false, true
+	case f.NewWarnings == 1:
+		return "1 new warning", true, true
+	case f.NewWarnings > 1:
+		return strconv.Itoa(f.NewWarnings) + " new warnings", true, true
+	case f.Warnings == 1:
+		return "1 warning, seen", false, true
+	case f.Warnings > 1:
+		return strconv.Itoa(f.Warnings) + " warnings, seen", false, true
+	}
+	return "", false, false
 }
 
 // running is what runs in f, in a person's words: nothing, a count and how

@@ -90,5 +90,6 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			// no screen yet takes a park or a job
 		}
 	}
+	m.mark()
 	return nil
 }

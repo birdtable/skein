@@ -77,6 +77,9 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if says[1] != "" {
 		rows = append(rows, widgets.PanelRow{Text: says[1], Dim: true})
 	}
+	if text, attn, ok := warned(f); ok {
+		rows = append(rows, widgets.PanelRow{}, widgets.PanelRow{Text: text, Attn: attn, Dim: !attn})
+	}
 	return rows
 }
 
