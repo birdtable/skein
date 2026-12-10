@@ -95,5 +95,6 @@ func Words() look.Messages {
 		FollowKeys: " · ↑/↓ scroll · ctrl-c leave", PageKeys: "%3.0f%% · ↑/↓ scroll · q leave",
 		HelpFlagHelp: "help for %s", HelpCommandArgs: "[command]", HelpAnyShort: "Help about any command", VersionLine: "version %s",
 		ApplyHelp: "Do it (default: say what would change)", ApplyOffer: "Run it now?", ApplyInWords: "run it again with %s",
+		PickMoreAbove: "%d more above", PickMoreBelow: "%d more below",
 	}
 }
