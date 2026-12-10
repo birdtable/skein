@@ -10,8 +10,12 @@ import (
 )
 
 // Reader is the spec.TranscriptReader the view and the report call, which
-// cmd/skein hands in.
-type Reader struct{}
+// cmd/skein hands in, and skein-engine's door. Rises, where it is not nil,
+// is the memo its context reads keep between calls, which skein-engine
+// gives it, so a round reads only what each transcript gained.
+type Reader struct {
+	Rises *Rises
+}
 
 var _ spec.TranscriptReader = Reader{}
 

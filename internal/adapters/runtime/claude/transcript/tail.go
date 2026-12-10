@@ -123,6 +123,9 @@ type back struct {
 	// atStart is whether the file's first line was reached, as against the
 	// bound.
 	atStart bool
+	// whole is where the file's whole lines end: just past the last
+	// newline, once the line after it has been passed.
+	whole int64
 }
 
 func newBack(f io.ReaderAt, size, chunk, maxRead int64) *back {
@@ -146,7 +149,7 @@ func (b *back) prev() ([]byte, bool, error) {
 		case err == nil:
 			b.end = int64(pos) - 1
 			if b.first {
-				b.first = false // after the last newline: still being written, or nothing
+				b.first, b.whole = false, int64(pos) // after the last newline: still being written, or nothing
 				continue
 			}
 			if len(l)+1 > MaxLine {
@@ -167,6 +170,9 @@ func (b *back) prev() ([]byte, bool, error) {
 			}
 			if err != nil {
 				return nil, false, err
+			}
+			if b.first {
+				b.whole = nl + 1
 			}
 			if nl < 0 {
 				b.atStart = true
