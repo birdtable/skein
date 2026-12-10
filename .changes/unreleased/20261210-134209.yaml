@@ -1,2 +1,3 @@
-body: 'The menu bare `skein` shows at a terminal asks each question once. A picked row used to leave its question on the screen twice: "What would you like to do?", "Which agent?" and "Every command".'
+body: |-
+  - The menu bare `skein` shows at a terminal asks each question once. A picked row used to leave its question on the screen twice: "What would you like to do?", "Which agent?" and "Every command".
 time: 2026-12-10T13:42:09.096493+01:00
