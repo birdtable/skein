@@ -34,6 +34,7 @@ type JobLook struct {
 	Waiting      *int   `json:"waiting"`
 	LongestWaitS *int   `json:"longest_wait_s"`
 	LastUnitMS   *int   `json:"last_unit_ms"`
+	LastAt       string `json:"last_at,omitempty"`
 	Unread       string `json:"unread,omitempty"`
 }
 
@@ -129,6 +130,9 @@ func (o Looked) jobLook(j spec.JobState) JobLook {
 		s := int(j.LongestWait.Seconds())
 		l.LongestWaitS = &s
 	}
+	if j.LastAt != nil {
+		l.LastAt = j.LastAt.UTC().Format(time.RFC3339)
+	}
 	if j.LastUnit != nil {
 		ms := int(j.LastUnit.Milliseconds())
 		l.LastUnitMS = &ms
@@ -176,6 +180,9 @@ func (o Looked) jobWords(j spec.JobState) string {
 		if j.LongestWait != nil && *j.Waiting > 0 {
 			w += ", the oldest " + age(*j.LongestWait)
 		}
+	}
+	if j.LastAt != nil {
+		w += " · last at " + j.LastAt.Local().Format("15:04")
 	}
 	if j.LastUnit != nil {
 		w += fmt.Sprintf(" · last took %d ms", j.LastUnit.Milliseconds())
