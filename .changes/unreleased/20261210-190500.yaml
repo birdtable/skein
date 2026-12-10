@@ -1,0 +1,3 @@
+body: |-
+  - A branch push runs the repo's own whole-tree checks only when it changes the Taskfile, `gate/`, `hooks/`, the workflows, the module graph, the tool pins, GoReleaser's config or those tests' own folder. A push of Go code, docs or change files alone runs none of them and stays within seconds; the drain's hosted run, a push to main, a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` still run them all.
+time: 2026-12-10T19:05:00.000000+01:00

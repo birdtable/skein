@@ -29,11 +29,15 @@ run).
   - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
     the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds, and
-    of the tests only the repo's own checks (`repo-checks`, `gate/repotests.txt`): every test of
-    `internal/tooling/repo`, those of `internal/tooling/gate` when the push changes the Taskfile,
-    `gate/`, `hooks/`, `tools/` or the gate's code, and those of `internal/tooling/register` when it
-    changes the register, but a slow test the table names with every path it reads, which runs only
-    when one of them changed; then whether the clone is armed (`hatch hook armed`), R7's
+    of the tests only the repo's own checks (`repo-checks`, `gate/repotests.txt`), and those only
+    where the push changes a path the table names: the tests of `internal/tooling/repo` and the
+    licence check when it changes the Taskfile, `gate/`, `hooks/`, `.github/`, `go.mod`, `go.sum`,
+    `tools/`, GoReleaser's config or that package's own folder; those of `internal/tooling/gate`
+    when it changes the Taskfile, `gate/`, `hooks/`, `tools/` or the gate's code; those of
+    `internal/tooling/register` when it changes the register. A push of Go code, docs or change
+    files alone runs none of them: the drain's hosted run holds the whole-tree rules (the layers,
+    R7's words over every file, the register's rows), and a red there is one re-cut. A push
+    to main, of a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` run them all. Then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
     `git merge --no-ff -m "merge main"`), no `docs/register` row still
