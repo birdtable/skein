@@ -9,6 +9,7 @@ package transcript
 // no reply a fresh read would not reach.
 
 import (
+	"bytes"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -42,16 +43,21 @@ type Rises struct {
 
 // rise is one transcript's memo: replies, newest first, as far back as its
 // stop, and whole, where the file's whole lines ended when they were read,
-// for the stop at from and floor.
+// with the bytes just before it (end), for the stop at from and floor.
 type rise struct {
 	mu      sync.Mutex
 	used    uint64
 	held    bool
 	whole   int64
+	end     []byte
 	from    time.Time
 	floor   int64
 	replies []spec.TranscriptReading
 }
+
+// endLen is how many bytes before where a memo's read stopped it keeps, to
+// know the file there is the one it read.
+const endLen = 64
 
 // bytesRead is how many transcript bytes m's reads have read.
 func (m *Rises) bytesRead() int64 { return m.read.Load() }
@@ -96,24 +102,31 @@ func (m *Rises) replies(path string, from time.Time, floor int64) ([]spec.Transc
 		e.held = false
 		return nil, err
 	}
-	e.held, e.whole, e.from, e.floor, e.replies = true, whole, from, floor, rs
+	end, err := endOf(f, whole)
+	e.held, e.whole, e.end, e.from, e.floor, e.replies = err == nil, whole, end, from, floor, rs
 	return rs, nil
 }
 
+// endOf is the endLen bytes of f before at, fewer near its start.
+func endOf(f io.ReaderAt, at int64) ([]byte, error) {
+	b := make([]byte, min(at, endLen))
+	if _, err := f.ReadAt(b, at-int64(len(b))); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
 // holds is whether e can be gone on from for f, size bytes long now, at
-// from and floor: the file has not shrunk, its whole lines still end where
-// e's did, the floor is the same and from is no earlier, so e's stop is
-// still a stop.
+// from and floor: the file has not shrunk, the bytes before where e's read
+// stopped are the ones it read there, the floor is the same and from is no
+// earlier, so e's stop is still a stop. A file written again in place
+// differs there, and is read whole.
 func (e *rise) holds(f io.ReaderAt, size int64, from time.Time, floor int64) bool {
 	if !e.held || size < e.whole || floor != e.floor || from.Before(e.from) {
 		return false
 	}
-	if e.whole == 0 {
-		return true
-	}
-	var nl [1]byte
-	_, err := f.ReadAt(nl[:], e.whole-1)
-	return err == nil && nl[0] == '\n'
+	end, err := endOf(f, e.whole)
+	return err == nil && bytes.Equal(end, e.end)
 }
 
 // readRise reads f's replies from size back to lo, then goes on through

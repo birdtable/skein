@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,7 +49,8 @@ func TestARoundReadsOnlyWhatTheFileGained(t *testing.T) {
 // Read through the memo, a rise is the one a fresh read gives, round after
 // round: as the context climbs, crosses the floor, is compacted, climbs
 // again and falls, with a line half written at a round, with the floor
-// changed, and with the file replaced by a shorter one.
+// changed, with the file written again in place, lines the same lengths,
+// and with the file replaced by a shorter one.
 //
 // What it costs when this fails: the Engine's warnings come from a rise the
 // transcript no longer holds: a crossing date from before a compaction, or
@@ -98,6 +101,25 @@ func TestTheMemoAnswersAsAFreshReadDoes(t *testing.T) {
 	round("with the floor back", q)
 	climb(30_000, 60_000, time.Minute) // a compaction under the floor
 	round("compacted under the floor", q)
+	climb(100_000, 190_000, time.Minute)
+	round("over the floor again", q)
+
+	// written again in place, each line the length it was, every context
+	// low: the memo's last newline is where it was, and nothing else is
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	low := regexp.MustCompile(`"cache_read_input_tokens":\d+`).ReplaceAllFunc(b, func(m []byte) []byte {
+		digits := len(m) - len(`"cache_read_input_tokens":`)
+		return []byte(`"cache_read_input_tokens":1` + strings.Repeat("0", digits-1))
+	})
+	if err := os.WriteFile(path, low, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	round("the file written again in place", q)
+	climb(20_000, 30_000, time.Minute)
+	round("the file written again in place, and grown", q)
 
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
