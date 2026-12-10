@@ -654,9 +654,11 @@ jobs:
           GOOS=${TARGET%/*} GOARCH=${TARGET#*/} go build -o /dev/null ./cmd/skein || status=1
           exit "$status"
 
-  # The page's DOM tests in one headless Chromium, at the version e2e/package.json pins. The
-  # browser is restored from the cache job's save, and the install is then nothing to do; the
-  # system libraries it loads are the runner image's own.
+  # The page's checks and its DOM tests in one headless Chromium, at the version e2e/package.json
+  # pins: the unit tests, the layers' ratchets and the format, which a drain would otherwise land
+  # unseen and the tag's push hook then refuse, and the DOM tests. The browser is restored from the
+  # cache job's save, and the install is then nothing to do; the system libraries it loads are the
+  # runner image's own.
   proof-page:
     if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.page == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
     name: page tests
@@ -696,8 +698,8 @@ jobs:
           V: ${{ steps.pw.outputs.version }}
         run: npx --yes "playwright@$V" install --only-shell chromium
 
-      - name: the page's tests
-        run: go tool -modfile=tools/task.mod task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all
+      - name: the page's checks and tests
+        run: go tool -modfile=tools/task.mod task run IDS="page-unit layers format-web page-tests" TESTALL=1 FULL=1 SKEIN_VERIFY=all
 
   # The one check that stands for the proof: red when changes was not read, when a part that was to
   # run did not succeed, and when any part failed or was cancelled.
