@@ -1010,3 +1010,57 @@ func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
 		}
 	}
 }
+
+// ciList is the JSON a workflow's input key holds as a folded block, `key: >-` and the lines under it
+// to the one that ends in `]`, joined; empty when the workflow has no such input.
+func ciList(wf, key string) string {
+	var list []string
+	in := false
+	for line := range strings.SplitSeq(wf, "\n") {
+		switch {
+		case strings.TrimSpace(line) == key+": >-":
+			in = true
+		case in:
+			list = append(list, strings.TrimSpace(line))
+			if strings.HasSuffix(line, "]") {
+				return strings.Join(list, " ")
+			}
+		}
+	}
+	return ""
+}
+
+// test.yml's no-test-packages are the tree's packages with no test files: go-lib's test-counts holds
+// any other package red when none of its tests passed, and refuses a listed one that is gone. Each
+// entry is a folder of the tree with Go files and no _test.go, so a package that gains its tests
+// leaves the list in the same change.
+//
+// What it costs when this fails: a package keeps its exemption after it has tests, and the day
+// they all skip the leg is green.
+func TestTheNoTestPackagesHaveNoTests(t *testing.T) {
+	t.Parallel()
+	list := ciList(readRepoFile(t, ".github/workflows/test.yml"), "no-test-packages")
+	pkgs := regexp.MustCompile(`"github\.com/birdtable/skein/([^"]+)"`).FindAllStringSubmatch(list, -1)
+	if len(pkgs) == 0 {
+		t.Fatal("test.yml's go-lib call names no no-test-packages")
+	}
+	for _, p := range pkgs {
+		files, err := os.ReadDir(path.Join(root(t), p[1]))
+		if err != nil {
+			t.Errorf("test.yml's no-test-packages names %s, which is not a folder of the tree", p[1])
+			continue
+		}
+		goFiles, tests := 0, 0
+		for _, f := range files {
+			switch {
+			case strings.HasSuffix(f.Name(), "_test.go"):
+				tests++
+			case strings.HasSuffix(f.Name(), ".go"):
+				goFiles++
+			}
+		}
+		if goFiles == 0 || tests > 0 {
+			t.Errorf("test.yml's no-test-packages names %s, which has %d Go files and %d test files: want a package with none", p[1], goFiles, tests)
+		}
+	}
+}
