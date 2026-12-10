@@ -20,24 +20,8 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 	return func(fleet string) (spec.SweepRule, error) {
 		rule := spec.SweepRule{KeepDays: retain.DefaultKeepDays, From: "the default", Every: retain.DefaultSweepEvery,
 			NoteKeepDays: retain.DefaultNoteKeepDays, EdgeOKDays: retain.DefaultEdgeOKDays, EdgeFailedDays: retain.DefaultEdgeFailedDays}
-		path, err := machine.ConfigPath(d)
-		if err != nil {
+		if err := machineRule(d, &rule); err != nil {
 			return rule, err
-		}
-		c, err := machine.ReadConfig(path)
-		switch {
-		case errors.Is(err, machine.ErrNoConfig):
-		case err != nil:
-			return rule, err
-		default:
-			rule.Every, rule.NoteKeepDays = c.SweepEvery(), c.NoteKeepDays()
-			rule.EdgeOKDays, rule.EdgeFailedDays = c.EdgeDays()
-			if c.Store.KeepDays != nil {
-				rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
-				if rule.Config, err = machine.ConfigVersion(path); err != nil {
-					return rule, err
-				}
-			}
 		}
 		e, ok, err := registry.Lookup(d, fleet)
 		if err != nil || !ok {
@@ -55,4 +39,28 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		}
 		return rule, nil
 	}
+}
+
+// machineRule lays machine.toml's [store] over the defaults in rule; a machine
+// with no machine.toml keeps them.
+func machineRule(d paths.Dirs, rule *spec.SweepRule) error {
+	path, err := machine.ConfigPath(d)
+	if err != nil {
+		return err
+	}
+	c, err := machine.ReadConfig(path)
+	if errors.Is(err, machine.ErrNoConfig) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	rule.Every, rule.NoteKeepDays = c.SweepEvery(), c.NoteKeepDays()
+	rule.EdgeOKDays, rule.EdgeFailedDays = c.EdgeDays()
+	if c.Store.KeepDays == nil {
+		return nil
+	}
+	rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
+	rule.Config, err = machine.ConfigVersion(path)
+	return err
 }
