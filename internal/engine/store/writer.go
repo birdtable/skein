@@ -57,6 +57,9 @@ type Writer struct {
 	// announce, where set, is told after each commit the tables its writes
 	// that named one moved (Announce).
 	announce atomic.Pointer[func(tables []string)]
+	// slow, where set, is told each transaction that held the writer past
+	// SlowWrite (TellSlow).
+	slow atomic.Pointer[func(what string, took time.Duration)]
 	// starts, where set, is what a session's start makes of its agent's
 	// binding as its event is taken in (BindStarts).
 	starts atomic.Pointer[StartBinder]
@@ -69,6 +72,7 @@ var _ spec.Store = (*Writer)(nil)
 type job struct {
 	w     write
 	table string
+	what  string // who queued it (caller), for a slow write line
 	err   chan error
 }
 
@@ -185,7 +189,9 @@ func (w *Writer) commitBatch(batch []job) {
 		ws[i] = j.w
 	}
 	w.commits.Add(1)
+	began := time.Now()
 	errs := w.s.commit(w.ctx, ws)
+	w.slowWrite(batch, began)
 	w.moved(batch, errs)
 	for i, j := range batch {
 		j.err <- errs[i]
@@ -213,7 +219,7 @@ func (w *Writer) queueOn(ctx context.Context, q chan job, table string, wr write
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	j := job{w: wr, table: table, err: make(chan error, 1)}
+	j := job{w: wr, table: table, what: caller(), err: make(chan error, 1)}
 	w.mu.RLock()
 	if w.closed {
 		w.mu.RUnlock()

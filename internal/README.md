@@ -136,6 +136,10 @@ same session.
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
               a spec.Git, so it parses and never runs git; Append writes a NOW line through
               spec.Forge's RunLog and PutRunLog, read again and retried on a moved file
+    derived/  what a pass measures of a fleet and measures again (the agents' folders'
+              weight, the world a round read, the intake's progress), as files of skein's
+              cache folder, never the state folder: one lost reads as not measured (R5);
+              its Port is the build's spec.Measures, the Orchestrator's way to it
 
 ## The rest
 

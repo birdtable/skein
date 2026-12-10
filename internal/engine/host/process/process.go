@@ -65,6 +65,9 @@ type Config struct {
 	// nothing.
 	Sweep func(fleet string) (spec.SweepRule, error)
 	Swept SweptLine
+	// Weigh, when not nil, weighs an owned fleet's agents' scratch and tmp
+	// and keeps it for status (weigh.go); nil weighs nothing.
+	Weigh func(fleet string) error
 	Notes spec.NoteBodies
 	// JobHistoryKeep, when not nil, is how long skein job's runs are kept,
 	// read at each run written, so a change takes no restart; nil keeps
@@ -142,6 +145,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl.traces = c.Traces
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
+	fl.say = c.Say
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err
@@ -179,6 +183,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
+	weighed := make(chan struct{})
+	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
 	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
@@ -188,6 +194,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-scheduled
 	<-swept
 	<-measured
+	<-weighed
 	<-taken
 	return errors.Join(err, <-ended, <-served)
 }

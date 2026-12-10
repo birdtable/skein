@@ -1,0 +1,1 @@
+The Engine's worker keeps what each round read of its fleet in skein's cache folder, and nothing reads it yet: the commands that plan between rounds take it in a later change, so a person running skein notices nothing.

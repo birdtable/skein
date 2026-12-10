@@ -38,7 +38,7 @@ func readForge(deps forgecalls.Deps, project string) ([]ForgeSpender, string) {
 // machine and beyond it: the disk, and the agents that spent the forge's
 // shared quota most in the last hour, or what could not be read of them.
 func printMachine(d paths.Dirs, project string) {
-	printEach(con.Note, "disk ", diskLines(d, project))
+	printEach(con.Note, "disk ", diskLines(d, project, true))
 	printStalled(d, project, fleetNow())
 	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, project)
 	printEach(con.Note, "spends ", forgeLines(spent))

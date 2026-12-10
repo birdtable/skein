@@ -35,7 +35,7 @@ type Bound struct {
 
 // A Seen is the reading of one roster agent's state.
 type Seen struct {
-	Name, State, Why, Note                   string
+	Name, State, Why, Note, Session          string
 	Adopted, Several, BoundRuns, AdoptedDown bool
 	IdleSince                                time.Time
 }
@@ -47,6 +47,9 @@ type Listing struct {
 	Reads  []spec.SessionRead
 	// NoList is why the runtime's own session list could not be read.
 	NoList []string
+	// Partial is a listing whose hook events or status sources were read
+	// only in part: a world read from it is never kept (R5).
+	Partial bool
 }
 
 // A Log is the log of past actions, read once.
@@ -110,6 +113,27 @@ type Runs interface {
 // Read fills c.Agents and c.World from the roster, the launcher and the
 // runtime's own list. Nothing it reads changes anything.
 func (c *Crew) Read(ctx context.Context, h Host) {
+	w, team := c.begin(h) //nolint:contextcheck // the sweep under its stops bounds its own ticket reads
+	held, listErr := c.Held(ctx)
+	if listErr != nil {
+		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", c.Launcher.Name(), listErr)
+	}
+	c.countHeld(ctx, &w, h, held, team)
+	c.CountMachine(ctx, &w)
+	c.observeStates(ctx, &w, h, listErr)
+	c.finish(&w, h)
+	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
+	c.observeCrash(&c.World, h)
+	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads are bounded, as the tickets' above
+	if c.Watching && c.Mark.Taken() {
+		c.keepWorld()
+	}
+}
+
+// begin is a read's start, what costs little: the world of the roster's
+// agents, each by its config and binding, with the stops that hold them,
+// and each agent's team.
+func (c *Crew) begin(h Host) (plan.World, map[string]string) {
 	f, t := c.Roster, c.Tree
 	w := plan.World{Project: f.Project, Observed: map[string]plan.Observed{}, Since: map[string]time.Time{}}
 	w.Fleet.ByTeam, w.Fleet.ByKind, w.Fleet.MachineBy = map[string]int{}, map[string]int{}, map[string]int{}
@@ -127,20 +151,20 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 		}
 		team[a.Name] = a.Team
 		b, err := h.Bound(a.Name)
-		c.Agents = append(c.Agents, c.Counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e, //nolint:contextcheck // a held note's sweep makes its own context, as its read always has
+		c.Agents = append(c.Agents, c.Counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e,
 			OnDemand: a.OnDemand(), Adopted: err == nil && b.Adopted}, b, err)))
 	}
-	if err := c.HoldStopped(); err != nil { //nolint:contextcheck // the sweep under it bounds its own ticket reads
+	if err := c.HoldStopped(); err != nil {
 		w.Unread = "the stops that hold agents down: " + err.Error()
 	}
-	held, listErr := c.Held(ctx)
-	if listErr != nil {
-		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", c.Launcher.Name(), listErr)
-	}
-	c.countHeld(ctx, &w, h, held, team)
-	c.CountMachine(ctx, &w)
-	c.observeStates(ctx, &w, h, listErr)
-	c.markFromLog(&w, h)
+	return w, team
+}
+
+// finish is a read's end, what costs little: the ledger's marks and the
+// agents' own, and w kept as the crew's world.
+func (c *Crew) finish(w *plan.World, h Host) {
+	f := c.Roster
+	c.markFromLog(w, h)
 	c.MarkWithYou()
 	c.MarkPastLimit()
 	c.MarkAccount()
@@ -148,10 +172,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	w.Pick = h.Pick
 	w.Sweep.Restart, w.Sweep.After = f.SweepRestart()
 	w.Sweep.Max, w.Sweep.Window, w.Sweep.Gap = f.RestartBound()
-	c.World = w
-	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
-	c.observeCrash(&c.World, h)
-	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads are bounded, as the tickets' above
+	c.World = *w
 }
 
 // markFromLog marks w and the agents with what the ledger holds. It says who
@@ -229,6 +250,7 @@ func commandBound(ag plan.Agent, b Bound, err error) plan.Agent {
 // launcher's, listing what it holds.
 func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr error) {
 	l := h.Listing(ctx, w.Observed, listErr)
+	c.listed = l
 	w.NoList = strings.Join(l.NoList, "; ")
 	c.Reads = l.Reads
 	for _, a := range l.Agents {

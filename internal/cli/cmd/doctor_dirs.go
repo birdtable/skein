@@ -21,7 +21,7 @@ import (
 // project's scratch and the shared caches, then every folder skein
 // made, with its owner, what file claims and what was not read.
 func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
-	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project), project, os.Getenv, d.Home, os.UserCacheDir), readBackups(context.Background(), d, r), doctorSizes(d, r)) //nolint:forbidigo // cli.config.3 and .5: other tools' variables and cache folders, which no skein helper holds
+	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project, false), project, os.Getenv, d.Home, os.UserCacheDir), readBackups(context.Background(), d, r), doctorSizes(d, r)) //nolint:forbidigo // cli.config.3 and .5: other tools' variables and cache folders, which no skein helper holds
 	got, missed := prune.Folders(doctor.Registry{}, d)
 	r.Dirs = make([]doctor.Folder, 0, len(got))
 	for _, f := range slices.Concat(got, prune.Claims(doctor.Registry{}, d, file, project)) {

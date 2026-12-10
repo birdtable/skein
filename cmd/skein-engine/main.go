@@ -39,6 +39,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -161,6 +162,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
+		Weigh:          func(fleet string) error { return prune.Weigh(d, fleet, time.Now()) },
 		Notes:          inbox.Bodies{Dirs: d},
 		Registered: func(fleet string) (bool, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
 			_, ok, err := registry.Lookup(d, fleet)

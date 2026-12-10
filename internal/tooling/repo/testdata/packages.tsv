@@ -158,6 +158,7 @@ internal/engine/store	HOST-10
 internal/facts/agentdir	HOST-2
 internal/facts/clirun	HOST-9
 internal/facts/configrecord	ORCH-1
+internal/facts/derived	HOST-2
 internal/facts/event	HOST-9
 internal/facts/inbox	HOST-8
 internal/facts/ledger	HOST-9

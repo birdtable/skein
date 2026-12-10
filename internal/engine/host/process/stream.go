@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -189,6 +190,12 @@ func (s *stream) stop() {
 // commit moved: the store's Writer.
 type announcer interface {
 	Announce(tell func(tables []string))
+}
+
+// slowTeller is a fleet's database that says the transactions that held its
+// writer long (store.Writer.TellSlow).
+type slowTeller interface {
+	TellSlow(tell func(what string, took time.Duration))
 }
 
 var _ spec.EngineStream = (*Fleets)(nil)
