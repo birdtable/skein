@@ -1,4 +1,0 @@
-body: |-
-  - The Engine answers commands and hooks while it takes in a long history. On v0.4.0, a machine with many transcripts kept the Engine busy for minutes, writing each fact of a transcript as its own query. `skein send`, `stop` and `start` timed out after 30 seconds, and hook events were dropped with "an event with no row could not be taken in". History now goes in short jobs, many rows per query, behind every request. A request waits for one job at most, tens of milliseconds. Between jobs the intake rests as long as the last one took, so it uses at most half of one core.
-  - A put of history that got no answer in time is no longer sent again at once. Its transcripts wait 30 seconds, so a busy Engine isn't given the same history every round.
-time: 2026-12-10T13:15:00.000000+01:00

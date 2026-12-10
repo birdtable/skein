@@ -62,7 +62,7 @@ func reads[M any](mux *http.ServeMux, k Keeper, path string, head func(*M) (*int
 			return
 		}
 		_, project := head(&m)
-		rows, err := k.Rows(project)
+		rows, err := k.Rows(r.Context(), project)
 		var got any
 		if err == nil {
 			got, err = get(r.Context(), rows, project)

@@ -1,3 +1,0 @@
-body: |-
-  - skein send to another project's agent now names the form that works, `skein send --project <project> <agent> "<text>" --apply`, in the refusal that said only that it reaches its own project's agents.
-time: 2026-12-10T14:30:00.000000+01:00

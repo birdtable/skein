@@ -123,7 +123,7 @@ func writeUpTo[M any](mux *http.ServeMux, k Keeper, path string, limit int64, he
 }
 
 // writeInto is writeUpTo into the rows rowsOf gives for the message's fleet.
-func writeInto[M any](mux *http.ServeMux, rowsOf func(string) (Rows, error), path string, limit int64, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) error) {
+func writeInto[M any](mux *http.ServeMux, rowsOf func(context.Context, string) (Rows, error), path string, limit int64, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) error) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 		var m M
 		contract, _ := head(&m)
@@ -131,7 +131,7 @@ func writeInto[M any](mux *http.ServeMux, rowsOf func(string) (Rows, error), pat
 			return
 		}
 		_, fleet := head(&m) // read since the body was
-		rows, err := rowsOf(fleet)
+		rows, err := rowsOf(r.Context(), fleet)
 		if err == nil {
 			err = do(r.Context(), rows, &m)
 		}

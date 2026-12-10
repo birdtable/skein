@@ -18,7 +18,8 @@ const EngineJobsPath = "/engine/jobs"
 // waited; LastUnit is how long its last unit took. Each is nil where it is
 // not read (Waiting also where the job has no queue to count), LastAt is when
 // the job last did its work where it is a periodic one, and Unread, when set, says why the whole row is not (R5: unread,
-// never 0).
+// never 0). Failed, when set, says when the job's last run failed and why,
+// what it worked on left as it was: a compaction's.
 type JobState struct {
 	Name        string         `json:"name"`
 	BusySince   *time.Time     `json:"busy_since,omitempty"`
@@ -28,6 +29,7 @@ type JobState struct {
 	LastUnit    *time.Duration `json:"last_unit,omitempty"`
 	LastAt      *time.Time     `json:"last_at,omitempty"`
 	Unread      string         `json:"unread,omitempty"`
+	Failed      string         `json:"failed,omitempty"`
 }
 
 // A WaitingRow is Count of What waiting since Since, as "starts for room".

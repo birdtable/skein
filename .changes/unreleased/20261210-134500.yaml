@@ -1,3 +1,0 @@
-body: |-
-  - `skein --help` says what `proven`, `down` and `report` do in plain words. `proven` no longer names make, which skein has not used since v0.3.0, or a fleet's seat. `down` says it takes the fleet off the Engine's list and that the Engine runs on. `report` says what was proven overnight. `assign`, which is not built, is no longer listed in the help.
-time: 2026-12-10T13:45:00.000000+01:00

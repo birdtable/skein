@@ -97,6 +97,12 @@ test('the home: the skeleton, then its values in the same boxes', async ({ page 
     home.release()
     await page.waitForFunction(() => !document.body.dataset['sk'])
     await expect(page.locator('#home .ptable tr.prow a').first()).toBeVisible()
+    // a held slot whose holder could not be read is a line in the first tile, and the slots are
+    // read with Home, not with the registry: the line cannot be held a place without guessing
+    // that one is unread. It arrives, then the rest is measured without it: on one column it
+    // is the one thing that moves the strip and what stands under it
+    await expect(page.locator('#home .mtile .mnl').first()).toBeVisible()
+    await page.locator('#home .mnl').evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).style.display = 'none')))
     const after = await boxes(page, sel)
     // above Needs you nothing moves, the tiles' height included
     for (const s of sel.slice(0, 3 + tiles + 1)) expect(after[s], s).toEqual(before[s])

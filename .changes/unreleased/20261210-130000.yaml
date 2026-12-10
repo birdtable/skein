@@ -1,3 +1,0 @@
-body: |-
-  - A start no longer goes ahead beside a claude whose command line could not be read in time: a process that stalls its read is unknown, not absent, and the refusal names its pid and says so in plain words. skein takes go-proc v0.35.0, which bounds each read at a second.
-time: 2026-12-10T13:00:00.000000+01:00

@@ -19,7 +19,7 @@ func eventsOfKindRoute(mux *http.ServeMux, k Keeper) {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		rows, err := k.Ledger(m.Project, false)
+		rows, err := k.Ledger(r.Context(), m.Project, false)
 		got, more := []spec.SpoolEvent{}, false
 		var held *int
 		if err == nil && rows != nil {

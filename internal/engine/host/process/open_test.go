@@ -1,6 +1,7 @@
 package process
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"testing"
@@ -96,7 +97,7 @@ func TestAClosedFleetsDatabaseOpensAgainWiredAtItsNextCall(t *testing.T) {
 	if made()[0].wired() {
 		t.Error("the closed database is still wired")
 	}
-	rows, err := f.Rows("acme")
+	rows, err := f.Rows(context.Background(), "acme")
 	if err != nil {
 		t.Fatalf("rows of acme after its close: %v", err)
 	}
@@ -135,7 +136,7 @@ func TestALetGosCloseHoldsNoOtherFleetAndItsReopenWaitsForIt(t *testing.T) {
 	go func() { _, err := f.LetGo("acme"); let <- err }()
 	<-began
 	other := make(chan error, 1)
-	go func() { _, err := f.Rows("tidy"); other <- err }()
+	go func() { _, err := f.Rows(context.Background(), "tidy"); other <- err }()
 	select {
 	case err := <-other:
 		if err != nil {
@@ -146,7 +147,7 @@ func TestALetGosCloseHoldsNoOtherFleetAndItsReopenWaitsForIt(t *testing.T) {
 		t.Fatal("tidy's rows waited 5 s on acme's close")
 	}
 	reopened := make(chan error, 1)
-	go func() { _, err := f.Ledger("acme", false); reopened <- err }()
+	go func() { _, err := f.Ledger(context.Background(), "acme", false); reopened <- err }()
 	<-asked
 	early := false
 	select {
@@ -191,7 +192,7 @@ func TestAFleetsLastUseIsItsLastHandOutAndNotTheLoops(t *testing.T) {
 		t.Errorf("acme last used %v after its database opened, want %v", got, at)
 	}
 	step(time.Minute)
-	if _, err := f.Rows("acme"); err != nil {
+	if _, err := f.Rows(context.Background(), "acme"); err != nil {
 		t.Fatal(err)
 	}
 	want := at
@@ -200,7 +201,7 @@ func TestAFleetsLastUseIsItsLastHandOutAndNotTheLoops(t *testing.T) {
 	if got := used(); !got.Equal(want) {
 		t.Errorf("acme last used %v after the loops read it, want %v", got, want)
 	}
-	if _, err := f.Ledger("acme", false); err != nil {
+	if _, err := f.Ledger(context.Background(), "acme", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := used(); !got.Equal(at) {

@@ -1,4 +1,0 @@
-body: |-
-  - A tool call refused because skein's Engine didn't answer now ends with a line a script can read, such as `reason: engine_down · retry: no`, and says to tell your lead where a retry won't help. Each such refusal is also kept as one line on disk with that reason, so refusals while the Engine was down can be counted once it is back.
-  - A fleet the Engine isn't keeping is now named: "The Engine isn't keeping acme, so nothing restarts its agents or brings them back after a reboot", with the command to run in its folder. `skein doctor` says the same.
-time: 2026-12-10T15:15:01.000000+01:00
