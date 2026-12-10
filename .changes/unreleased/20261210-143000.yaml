@@ -1,0 +1,3 @@
+body: |-
+  - `skein status` no longer waits a second or more on the tokens of the open items. They are read from the calls that can reach an open item, not from every call of the history, so a month of the fleet's calls answers in a fraction of a second.
+time: 2026-12-10T14:30:00.000000+01:00

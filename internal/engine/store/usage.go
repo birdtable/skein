@@ -178,8 +178,15 @@ func withViews(narrowed bool, names ...string) (string, error) {
 // itemTokens are each agent's tokens on each open item, every call
 // call_ticket_v gives the item up to the ask's end: an item with a merged or
 // closed outcome is not open.
+//
+// call_ticket_v picks a ticket for every call of the history, which the
+// open items need a part of: a call can land on an open item only through
+// a work row of an open ticket that holds its time, or as a subagent's, the
+// ticket of its parent's. api_calls is narrowed to those calls first, so the
+// view ranks each of them against all of its session's rows as it does
+// for the whole history, and gives the same ticket.
 func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.FleetUsage) (err error) {
-	src, err := withViews(false, "call_ticket_v", "ticket_outcome_v")
+	src, err := openItemViews()
 	if err != nil {
 		return err
 	}
@@ -189,7 +196,7 @@ func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.Fleet
 		FROM call_ticket_v t JOIN api_calls c ON c.id = t.call_id JOIN sessions s ON s.id = c.session_id
 		WHERE s.project = ? AND s.agent IS NOT NULL AND c."at" <= ?
 		  AND NOT EXISTS (SELECT 1 FROM ticket_outcome_v o WHERE o.ticket = t.ticket AND o.ended IN ('merged', 'closed_unmerged'))
-		GROUP BY s.agent, t.ticket ORDER BY s.agent, t.ticket`, q.Project, q.To.UTC())
+		GROUP BY s.agent, t.ticket ORDER BY s.agent, t.ticket`, q.To.UTC(), q.Project, q.To.UTC())
 	if err != nil {
 		return err
 	}
@@ -202,4 +209,27 @@ func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.Fleet
 		out.Items = append(out.Items, it)
 	}
 	return rows.Err()
+}
+
+// openItemViews is the WITH that makes call_ticket_v and ticket_outcome_v
+// over the calls that can be on an open item alone, up to a bound time, the
+// first argument of a query that follows it.
+func openItemViews() (string, error) {
+	outcome, err := withViews(false, "ticket_outcome_v")
+	if err != nil {
+		return "", err
+	}
+	rest, err := withViews(false, "call_ticket_v")
+	if err != nil {
+		return "", err
+	}
+	const narrowed = `api_calls AS (SELECT c.* FROM main.api_calls c WHERE c."at" <= ? AND (
+		c.session_id IN (SELECT id FROM main.sessions WHERE parent_session_id IS NOT NULL)
+		OR EXISTS (SELECT 1 FROM (SELECT session_id, from_at, to_at, ticket FROM main.work
+			UNION ALL SELECT session_id, from_at, to_at, ticket FROM main.now_work) w
+			WHERE w.session_id = c.session_id AND c."at" >= w.from_at AND (w.to_at IS NULL OR c."at" < w.to_at)
+			AND NOT EXISTS (SELECT 1 FROM ticket_outcome_v o WHERE o.ticket = w.ticket AND o.ended IN ('merged', 'closed_unmerged')))))`
+	// withViews names ticket_outcome_v and each view it reads, then
+	// call_ticket_v's, which hold none of the first's.
+	return outcome + ",\n" + narrowed + ",\n" + strings.TrimPrefix(rest, "WITH "), nil
 }
