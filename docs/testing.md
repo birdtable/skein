@@ -98,7 +98,12 @@ What a branch push runs of the tests is smaller than that selection: the repo's 
 (`repo-checks`) only where the push changes a path `gate/repotests.txt` names, so a push of Go code,
 docs or change files alone runs none, and a push to main, of a `v*` tag, `SKEIN_PREPUSH=full` and
 `task verify` run them all. The whole-tree rules (the layers, R7's words over every file, the
-register's rows) are then the drain's hosted run's, where a red is one re-cut.
+register's rows) are then the drain's hosted run's, where a red is one re-cut. A branch push also
+runs the tests it adds or changes (`new-tests`, `gate new-tests`): each Test function a changed
+line or a removed one falls inside, its doc comment included, ten times with `-shuffle=on` on its
+own package, judged by name, so a name that ran fewer than ten times is red ("none ran") and one
+that skipped is said. A changed helper does not bring in the tests that call it. No test changed
+is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
