@@ -73,7 +73,7 @@ func wiredFleets(t *testing.T, dbs *opened, hold, began chan struct{}) (*Fleets,
 	return f, func() []*wiredDB { mu.Lock(); defer mu.Unlock(); return slices.Clone(made) }
 }
 
-// Test (#4787's first part): an owned fleet whose database was closed is
+// Test: an owned fleet whose database was closed is
 // opened again at its next call, wired as an owned fleet's is, so its
 // commits reach the stream again; a restore's reopen is wired the same way.
 //
@@ -108,7 +108,7 @@ func TestAClosedFleetsDatabaseOpensAgainWiredAtItsNextCall(t *testing.T) {
 	}
 }
 
-// Test (#4787's first part): a let-go closes its fleet's database outside
+// Test: a let-go closes its fleet's database outside
 // the engine's lock, so another fleet's call goes on while the close runs,
 // and the same fleet's reopen waits until the close has ended, since DuckDB
 // keeps a database by its path until then.
@@ -169,7 +169,7 @@ func TestALetGosCloseHoldsNoOtherFleetAndItsReopenWaitsForIt(t *testing.T) {
 	}
 }
 
-// Test (#4787's first part): a fleet's last use is when its database was
+// Test: a fleet's last use is when its database was
 // last handed to a caller, by Rows or Ledger; the engine's own loops, which
 // read databases(), are no use of it.
 //
