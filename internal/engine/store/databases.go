@@ -241,17 +241,6 @@ func (w *Writer) DatabaseSizes(ctx context.Context, machine string, since time.T
 // FileSize is the bytes the database at path takes on disk: its file and
 // its write-ahead log, where it has one.
 func FileSize(path string) (int64, error) {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return 0, err
-	}
-	n := fi.Size()
-	wal, err := os.Stat(path + ".wal")
-	switch {
-	case err == nil:
-		n += wal.Size()
-	case !errors.Is(err, os.ErrNotExist):
-		return 0, err
-	}
-	return n, nil
+	file, wal, err := FileSizes(path)
+	return file + wal, err
 }
