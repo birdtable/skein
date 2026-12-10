@@ -424,10 +424,6 @@ body.home #content {
         display: none;
     }
 }
-/* a value and its unit stay on one line: "48% · week" (real mode's account bars) */
-.nw {
-    white-space: nowrap;
-}
 /* no machine.toml: skein's defaults, said calmly, never amber (v48) */
 .mnote {
     font-size: var(--fs-s);
@@ -442,20 +438,6 @@ body.home #content {
 .mnote p {
     margin: 0;
     line-height: 1.45;
-}
-/* a figure not read yet says so, in the box and the line height it will have */
-.mtile .bad {
-    color: var(--bad);
-}
-.rd,
-.am b.rd {
-    color: var(--muted);
-}
-/* a path set elsewhere than ~, or a command wider than a phone, wraps in its box, never cut */
-.mnote .cmd code,
-.empty .cmd code {
-    white-space: normal;
-    overflow-wrap: anywhere;
 }
 /* the home's first read: the projects named, each reading (v48). The card stands over the
    foot of the screen, out of the page's flow, so it goes when the answer lands and nothing

@@ -5,6 +5,7 @@ package launchfake
 import (
 	"context"
 	"fmt"
+	"sort"
 	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -68,4 +69,20 @@ func (f *Launches) Instance(_ context.Context, project, name string) (spec.Insta
 	defer f.mu.Unlock()
 	in, ok := f.instances[[2]string{project, name}]
 	return in, ok, nil
+}
+
+var _ spec.InstanceLister = (*Launches)(nil)
+
+// Instances is every instance of project, by name.
+func (f *Launches) Instances(_ context.Context, project string) ([]spec.Instance, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []spec.Instance
+	for k, in := range f.instances {
+		if k[0] == project {
+			out = append(out, in)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
 }

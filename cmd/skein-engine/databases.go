@@ -56,14 +56,29 @@ func (b databases) Has(name string) (bool, error) {
 // Size is process.Sizer's: the bytes the database name, "machine" or
 // "fleet-<name>", takes on disk.
 func (b databases) Size(name string) (int64, error) {
-	p, err := b.dirs.MachineDatabase()
-	if fleet, ok := strings.CutPrefix(name, "fleet-"); ok {
-		p, err = b.dirs.FleetDatabase(fleet)
-	}
+	p, err := b.path(name)
 	if err != nil {
 		return 0, err
 	}
 	return store.FileSize(p)
+}
+
+// path is where the database named as Size names it sits.
+func (b databases) path(name string) (string, error) {
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); ok {
+		return b.dirs.FleetDatabase(fleet)
+	}
+	return b.dirs.MachineDatabase()
+}
+
+// Files is process.Filer's: the bytes of the database named as Size names
+// it, its file and its write-ahead log apart.
+func (b databases) Files(name string) (file, wal int64, err error) {
+	p, err := b.path(name)
+	if err != nil {
+		return 0, 0, err
+	}
+	return store.FileSizes(p)
 }
 
 // restoreMachine is Restore of the machine's database.
