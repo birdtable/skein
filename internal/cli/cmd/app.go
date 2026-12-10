@@ -145,7 +145,7 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		for i := range w.Fleets {
 			if w.Fleets[i].Name == p.Name {
 				f := &w.Fleets[i]
-				f.Agents, f.Running, f.NeedsYou, f.Read = p.Total, p.Running, p.NeedsYou, true
+				f.Agents, f.Running, f.NeedsYou, f.Down, f.Read = p.Total, p.Running, p.NeedsYou, p.Failed, true
 			}
 		}
 	}
