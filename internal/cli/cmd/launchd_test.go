@@ -591,3 +591,107 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 		t.Errorf("a running watch was kickstarted again:\n%s", after)
 	}
 }
+
+// up --apply --watch for a fleet the running Engine does not keep lists the
+// fleet and nothing else, from a shell whose PATH finds another git, or
+// whose unit would otherwise differ from the one on the host: the Engine
+// every fleet shares is not unloaded, loaded or kicked, and the line says the
+// unit differs and that skein engine restart, a person's, is what changes it.
+//
+// What it costs when this fails: a fleet's first up --watch, which skein's own
+// refusal tells an agent to run, takes the Engine down, and with it every
+// fleet's hooks, until a person starts it by hand.
+func TestUpWatchForANewFleetLeavesARunningEngineAlone(t *testing.T) {
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	swap(t, &launchdHere, true)
+	onlyTheFake(t)
+	bin := filepath.Join(isolate.TempDir(t), "skein")
+	if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runsAs(t, bin)
+	tools := func() string {
+		d := t.TempDir()
+		for _, name := range []string{"tmux", "claude", "git"} {
+			if err := os.WriteFile(filepath.Join(d, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return d
+	}
+	t.Setenv("PATH", tools()+":/usr/bin:/bin")
+	dryRun(t, false)
+	up := func() string {
+		t.Helper()
+		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+		if code != 0 {
+			t.Fatalf("up --apply --watch: exit %d\n%s", code, out)
+		}
+		return out
+	}
+	up()
+	// The Engine runs on, and the fleet is not on its list: as after a restart
+	// while the fleet was shut down.
+	if _, err := memoryList(envDirs(t).State).Take(t.Context(), "acme"); err != nil {
+		t.Fatal(err)
+	}
+	// Another shell: its PATH finds another git, so its unit differs.
+	t.Setenv("PATH", tools()+":/usr/bin:/bin")
+	before := len(launchctlCalls(t))
+	out := up()
+	if got := strings.Join(launchctlCalls(t)[before:], " "); strings.Contains(got, "bootout") || strings.Contains(got, "bootstrap") || strings.Contains(got, "kickstart") {
+		t.Errorf("a new fleet's up --watch moved the running Engine: %s", got)
+	}
+	if got := handed(t); len(got) != 1 || got[0].Name != "acme" {
+		t.Errorf("the Engine's list: %v", got)
+	}
+	flat := strings.Join(strings.Fields(out), " ")
+	for _, w := range []string{"hand acme to the Engine", "differs", "skein engine restart"} {
+		if !strings.Contains(flat, w) {
+			t.Errorf("up --watch lacks %q:\n%s", w, out)
+		}
+	}
+	if strings.Contains(flat, "unload") {
+		t.Errorf("up --watch says it unloads the Engine:\n%s", out)
+	}
+}
+
+// An agent's session never loads, unloads or runs the shared Engine again,
+// whatever command it runs: up --apply --watch from one, with the Engine's
+// unit to be written or the Engine not running, is refused, names the
+// person's command and leaves the Engine and its list as they are.
+//
+// What it costs when this fails: an agent told to run up --watch takes every
+// fleet's hooks down while the Engine loads, and a load that fails leaves
+// them down until a person starts it.
+func TestUpWatchFromAnAgentNeverMovesTheEngine(t *testing.T) {
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	swap(t, &launchdHere, true)
+	onlyTheFake(t)
+	bin := filepath.Join(isolate.TempDir(t), "skein")
+	if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runsAs(t, bin)
+	tools := t.TempDir()
+	for _, name := range []string{"tmux", "claude", "git"} {
+		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", tools+":/usr/bin:/bin")
+	dryRun(t, false)
+	t.Setenv("SKEIN_AGENT", "builder-2")
+	before := len(launchctlCalls(t))
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	flat := strings.Join(strings.Fields(out), " ")
+	if code == 0 || !strings.Contains(flat, "builder-2 is an agent") || !strings.Contains(flat, "skein engine restart") {
+		t.Errorf("up --watch from an agent: exit %d\n%s", code, out)
+	}
+	if got := strings.Join(launchctlCalls(t)[before:], " "); strings.Contains(got, "bootout") || strings.Contains(got, "bootstrap") || strings.Contains(got, "kickstart") {
+		t.Errorf("an agent's up --watch moved the Engine: %s", got)
+	}
+	if got := handed(t); len(got) != 0 {
+		t.Errorf("an agent's refused up --watch handed %v", got)
+	}
+}
