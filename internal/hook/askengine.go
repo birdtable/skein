@@ -66,9 +66,9 @@ const (
 	eventUnread = "skein couldn't read this tool call, so it can't let it through. Retrying won't help: tell your lead."
 	// notSetUp: the engine keeps no database for the fleet on this machine.
 	notSetUp = "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead."
-	// hooksNotAnswered: the engine answers no hook's question, a release
-	// that is not the hook's.
-	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. Retrying won't help until it's restarted: tell your lead. A person restarts it with: %s --apply"
+	// hooksNotAnswered: the engine answers no hook's question, so it is of
+	// a release older than the hook's.
+	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s --apply"
 )
 
 // beforeTheDeadline is how long before the entry's own deadline the ask is
