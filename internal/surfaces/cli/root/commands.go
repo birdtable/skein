@@ -1257,7 +1257,14 @@ a proven tree counts. The pre-push hook asks it before the full check and skips 
 check on a yes.
 Exits 0 for a proof, and 1 for none or when the run logs could not be read. It only reads.
 
-  skein {proven} $(git rev-parse HEAD^{tree})`),
+  skein {proven} $(git rev-parse HEAD^{tree})
+
+With --hosted it asks the forge instead: whether the repo origin names holds a green run of its
+test workflow, from a drain's pull request or the merge queue, that uploaded the tree's
+proved-tree artifact. The tree is then the full forty characters. A tag's push asks it, since
+the hosted proof is the tag's proof. No roster is read, and a forge that cannot be read is no proof.
+
+  skein {proven} --hosted $(git rev-parse HEAD^{tree})`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			o.File = file(c)
@@ -1265,6 +1272,7 @@ Exits 0 for a proof, and 1 for none or when the run logs could not be read. It o
 			return withDirs(func(d paths.Dirs) int { return cmd.Proven(d, o) })
 		},
 	}
+	c.Flags().BoolVar(&o.Hosted, "hosted", false, "read the forge's hosted proof of the tree, in the repo this clone's origin names")
 	return c
 }
 
