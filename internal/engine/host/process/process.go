@@ -68,6 +68,10 @@ type Config struct {
 	// nothing.
 	Sweep func(fleet string) (spec.SweepRule, error)
 	Swept SweptLine
+	// IdleClose is how long a fleet's database goes unused before it is
+	// closed, checked each Tick; the fleet stays owned and its next call
+	// opens it again (idle.go). 0 closes none.
+	IdleClose time.Duration
 	// Weigh, when not nil, weighs an owned fleet's agents' scratch and tmp
 	// and keeps it for status (weigh.go); nil weighs nothing.
 	Weigh func(fleet string) error
@@ -187,6 +191,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
+	idled := make(chan struct{})
+	go func() { defer close(idled); fl.idling(wctx, c, now) }() // idle.go
 	weighed := make(chan struct{})
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
@@ -199,6 +205,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-swept
 	<-measured
 	<-weighed
+	<-idled
 	<-taken
 	return errors.Join(err, <-ended, <-served)
 }

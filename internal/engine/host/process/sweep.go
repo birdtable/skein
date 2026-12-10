@@ -47,6 +47,7 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 			last[name] = now()
 			f.sweep(ctx, c, name, db, rule, now())
 		}
+		f.sweepMachine(ctx, c, last, now)
 		select {
 		case <-ctx.Done():
 			return
@@ -61,6 +62,13 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 func (f *Fleets) sweep(ctx context.Context, c Config, name string, db FleetDatabase, rule spec.SweepRule, at time.Time) {
 	if rule.KeepDays > 0 {
 		sweepDetail(ctx, c, name, db, rule, at)
+	}
+	if es, ok := db.(spec.EdgeSweeper); ok && rule.EdgeOKDays > 0 && rule.EdgeFailedDays > 0 {
+		swept, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays))
+		if err != nil {
+			said(c.Say)("%s's calls were not swept whole: %v", name, err)
+		}
+		ledgerSwept(ctx, c, name, db, swept, sweptLine(c, name, at, rule))
 	}
 	if nk, ok := db.(spec.NoteKeeper); ok && c.Notes != nil && rule.NoteKeepDays > 0 {
 		sweepNotes(ctx, c, name, nk, at.AddDate(0, 0, -rule.NoteKeepDays))
@@ -80,14 +88,27 @@ func sweepDetail(ctx context.Context, c Config, name string, db FleetDatabase, r
 	if err != nil {
 		say("%s's database was not swept whole: %v", name, err)
 	}
+	ledgerSwept(ctx, c, name, db, swept, sweptLine(c, name, at, rule))
+}
+
+// sweptLine is name's ledger line of what a sweep under rule at at did to a
+// table.
+func sweptLine(c Config, name string, at time.Time, rule spec.SweepRule) func(spec.Head, spec.Swept) ([]byte, error) {
+	return func(head spec.Head, s spec.Swept) ([]byte, error) { return c.Swept(head, c.Machine, name, at, s, rule) }
+}
+
+// ledgerSwept says in name's ledger, each line as line makes it, what went
+// from each table swept.
+func ledgerSwept(ctx context.Context, c Config, name string, db FleetDatabase, swept []spec.Swept, line func(spec.Head, spec.Swept) ([]byte, error)) {
+	say := said(c.Say)
 	for _, s := range swept {
 		head, err := db.Head(ctx, c.Machine)
-		var line []byte
+		var b []byte
 		if err == nil {
-			line, err = c.Swept(head, c.Machine, name, at, s, rule)
+			b, err = line(head, s)
 		}
 		if err == nil {
-			_, err = db.Append(ctx, line)
+			_, err = db.Append(ctx, b)
 		}
 		if err != nil {
 			say("%s's ledger does not say what the sweep of %s did: %v", name, s.Table, err)
@@ -111,5 +132,41 @@ func sweepNotes(ctx context.Context, c Config, name string, nk spec.NoteKeeper, 
 		if err != nil {
 			say("%s's long note %s is kept: %v", name, p, err)
 		}
+	}
+}
+
+// machineKey is the machine's database among a sweep's last times: no fleet
+// is named "".
+const machineKey = ""
+
+// sweepMachine rolls up and deletes the machine's database's rows of skein's
+// outside calls under machine.toml's [store], once every Every; its rule is
+// c.Sweep's of no fleet. What fails is said, and the engine goes on (R9).
+func (f *Fleets) sweepMachine(ctx context.Context, c Config, last map[string]time.Time, now func() time.Time) {
+	f.mu.Lock()
+	es, ok := f.machine.(spec.EdgeSweeper)
+	f.mu.Unlock()
+	if !ok {
+		return
+	}
+	say := said(c.Say)
+	rule, err := c.Sweep(machineKey)
+	if err != nil {
+		if _, tried := last[machineKey]; !tried {
+			say("the machine's database is not swept: its [store] can't be read: %v", err)
+		}
+		last[machineKey] = now()
+		return
+	}
+	if t, ok := last[machineKey]; ok && now().Sub(t) < rule.Every {
+		return
+	}
+	last[machineKey] = now()
+	if rule.EdgeOKDays <= 0 || rule.EdgeFailedDays <= 0 {
+		return
+	}
+	at := now()
+	if _, err := es.SweepEdges(ctx, at.AddDate(0, 0, -rule.EdgeOKDays), at.AddDate(0, 0, -rule.EdgeFailedDays)); err != nil {
+		say("the machine's calls were not swept whole: %v", err)
 	}
 }

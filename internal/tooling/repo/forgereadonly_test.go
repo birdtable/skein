@@ -36,17 +36,17 @@ func ghReads() [][]string {
 	return [][]string{{"api"}, {"issue", "view"}, {"pr", "view"}, {"pr", "checks"}}
 }
 
-// The forge's one write: a run log's day file through the contents API, gh api -X PUT,
-// written only in writeFile's funcs, putContents, which runs it, and contentsPut, its guard.
+// The forge's one write: a run log's day file through the git data API, gh api -X POST and PATCH,
+// written only in writeFile's funcs, putData, which runs it, and dataWrite, its guard.
 const writeFile = "runlog.go"
 
-func forgeWriteFuncs() []string { return []string{"putContents", "contentsPut"} }
+func forgeWriteFuncs() []string { return []string{"putData", "dataWrite"} }
 
-func forgeWriteWords() []string { return []string{"-X", "PUT", "--input"} }
+func forgeWriteWords() []string { return []string{"-X", "POST", "PATCH", "--input"} }
 
 // forgeWriteFaults reads the forge's Go (its tests left out) as syntax and names, file and line,
 // each way a gh write could be reached: a program started outside a func named gh; gh called
-// by any func but run and the one write's putContents; a call to
+// by any func but run and the one write's putData; a call to
 // run whose words are not one of ghReads, or that hands it a list the code cannot be read for
 // (args...); a write flag or method written anywhere but the writes list the adapter's own
 // guard refuses with; and a writes list short of any of them, which would weaken that guard.
@@ -149,8 +149,8 @@ func funcFaults(fn *ast.FuncDecl, at func(ast.Node, string, ...any), guarded map
 				at(call, "%s calls %s.%s: only gh starts gh", fn.Name.Name, x.Name, sel.Sel.Name)
 			}
 		}
-		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "gh" && fn.Name.Name != "run" && fn.Name.Name != "putContents" {
-			at(call, "%s calls gh: only run's reads and putContents's one write do", fn.Name.Name)
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "gh" && fn.Name.Name != "run" && fn.Name.Name != "putData" {
+			at(call, "%s calls gh: only run's reads and putData's one write do", fn.Name.Name)
 		}
 		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "run" && fn.Name.Name != "run" {
 			if call.Ellipsis.IsValid() {
@@ -241,7 +241,7 @@ func writeWord(s string) bool {
 }
 
 // The forge only reads (R8), but for its one write, a run log's day file, written
-// only in runlog.go's putContents: no other gh write is reachable from
+// only in runlog.go's putData: no other gh write is reachable from
 // internal/adapters/forge, read from outside the adapter, so a change to the adapter and its own
 // test together cannot let one through.
 //
@@ -277,16 +277,16 @@ func TestForgeReadsOnly(t *testing.T) {
 		"func read(ctx any) { run(ctx, \"x\", \"api\", \"repos/a/b\"); run(ctx, \"x\", \"pr\", \"view\", \"1\") }\n" +
 		"func graph(ctx any) { run(ctx, \"x\", \"api\", \"graphql\", \"-f\", \"query=query { x }\"+m()) }\n"
 	const write = "package github\n" +
-		"func putContents(ctx any, p string, b []byte) ([]byte, error) { a := []string{\"api\", \"-X\", \"PUT\", p, \"--input\", \"-\"}; contentsPut(a); return gh(ctx, \"write\", p, b, a) }\n" +
-		"func contentsPut(a []string) string { if a[1] != \"-X\" || a[2] != \"PUT\" || a[4] != \"--input\" { return \"no\" }; return \"\" }\n"
+		"func putData(ctx any, p string, b []byte) ([]byte, error) { a := []string{\"api\", \"-X\", \"POST\", p, \"--input\", \"-\"}; dataWrite(a); return gh(ctx, \"write\", p, b, a) }\n" +
+		"func dataWrite(a []string) string { if a[1] != \"-X\" || a[2] != \"POST\" || a[4] != \"--input\" { return \"no\" }; return \"\" }\n"
 	if fs := forgeWriteFaults(map[string][]byte{"forge.go": []byte(ok), writeFile: []byte(write)}); len(fs) != 0 {
 		t.Errorf("control, reads and the one write: %q", fs)
 	}
 	for _, c := range []struct{ file, plant, want string }{
-		{"forge.go", write[len("package github\n"):], `"PUT" writes`},
+		{"forge.go", write[len("package github\n"):], `"POST" writes`},
 		{writeFile, "func other(ctx any) { gh(ctx, \"write\", \"x\", nil, []string{\"api\", \"-X\", \"DELETE\", \"x\"}) }", "other calls gh"},
 		{writeFile, "func other() []string { return []string{\"api\", \"-X\", \"PUT\"} }", `"-X" writes`},
-		{writeFile, "func putContents2(ctx any) { gh(ctx, \"write\", \"x\", nil, nil) }", "putContents2 calls gh"},
+		{writeFile, "func putData2(ctx any) { gh(ctx, \"write\", \"x\", nil, nil) }", "putData2 calls gh"},
 	} {
 		files := map[string][]byte{"forge.go": []byte(ok), writeFile: []byte(write)}
 		if c.file == "forge.go" {

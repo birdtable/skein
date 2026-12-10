@@ -73,7 +73,7 @@ run).
     (twelve screens against their committed pictures in `docs/images`, the README's; on Linux
     against `docs/images/linux`, which holds a picture only where its difference from the Mac's is
     glyph edges, and a repo test fails when either set moves without the other) and the Chromium journeys. It also holds the hook's p99 under 300 ms
-    (`task hook-p99`, not measured where the load is above the CPUs), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
+    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine's worker (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
     no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`). A change
     reaches the page when it touches `site/**`, `e2e/**`, `internal/view/**`,
@@ -378,10 +378,17 @@ layer, the imports against the grain in `.golangci.yml`'s layer baseline, exclus
 shrink, and depguard's rows, rendered from the same table, warning as the line is typed.
 
 **R9. Every guard says how it fails.** A session skein started puts its hook events to
-skein-engine. With no answer inside the entry's time limit, a tool call is refused, saying
-what failed (an engine that is down: skein is not up, and `skein engine start`), and any
-other event passes: nothing is started, nothing is written and nothing is sent later. An
-answer ready too near that limit is not given, and its record never says allow. The engine
+skein-engine. A slow Engine is not a down one: with no answer inside the entry's time limit,
+an Engine that speaks another release's door included, the plain tool-call entry answers
+alone from local files and lets the call through where a guard needs the Engine's counts,
+keeping its lines, each marked answered alone with why, for the Engine to take in. Only the
+entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
+guards, gate and ask), saying what failed with its reason token, and any other event passes.
+An Engine that is down refuses every tool call, saying skein is not up and `skein engine
+start`; so do a fleet with no database and a tool call that can't be read. Nothing is
+started. An answer ready too near that limit is not given, and its record never says allow,
+and `skein doctor` counts the last hour's tool calls answered alone and refused for want of
+an answer. The engine
 answers for any fleet that has a database or is set up on this machine, handed over or not; for
 one with neither a tool call is refused, naming `skein setup --apply`. The hook decides nothing
 it put to the engine. In what the hook answers itself (a session start, a watched file's change

@@ -1,0 +1,3 @@
+body: |-
+  - skein's record of its own outside calls no longer grows for good: a successful call's row is kept 2 days and a failed one's 30, then each day is rolled up into one row a kind with its count, failures and times, kept for good. The machine's database is swept too, and a parser's checkpoint is kept only for a file still being read. `edge_ok_days` and `edge_failed_days` set it, in machine.toml's `[store]` and skein.toml's `[record]`.
+time: 2026-12-10T18:05:00.000000+01:00

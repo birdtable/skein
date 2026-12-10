@@ -154,6 +154,7 @@ func description(u spec.ServiceUnit) gp.Description {
 		Argv: append([]string{u.Skein}, u.Args...),
 		Dir:  u.Dir, Log: u.Log,
 		Restart: gp.RestartOnFailure, RestartDelay: restartPause,
+		Priority: gp.PriorityInteractive, // an unset ProcessType gets launchd's light resource limits, which put the Engine below the builds
 	}
 	keys := slices.Sorted(maps.Keys(u.Env))
 	for _, k := range keys {

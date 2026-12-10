@@ -17,6 +17,17 @@ import (
 type Store struct {
 	KeepDays   *int   `toml:"keep_days"`
 	SweepEvery string `toml:"sweep_every"`
+	// EdgeOKDays and EdgeFailedDays are how many days the machine's database
+	// keeps the rows of skein's successful and failed outside calls, and a
+	// fleet's unless its skein.toml's [record] says otherwise.
+	EdgeOKDays     *int `toml:"edge_ok_days"`
+	EdgeFailedDays *int `toml:"edge_failed_days"`
+}
+
+// EdgeDays is [store] edge_ok_days and edge_failed_days, each retain's
+// default where it is unset.
+func (c Config) EdgeDays() (ok, failed int) {
+	return retain.Days(c.Store.EdgeOKDays, retain.DefaultEdgeOKDays), retain.Days(c.Store.EdgeFailedDays, retain.DefaultEdgeFailedDays)
 }
 
 // Inbox is [inbox]. NoteKeepDays is how many days a long note's file is
@@ -50,6 +61,13 @@ func (c Config) checkStore() []error {
 	if n := c.Store.KeepDays; n != nil {
 		if err := retain.CheckDays("store.keep_days", *n); err != nil {
 			errs = append(errs, err)
+		}
+	}
+	for key, n := range map[string]*int{"store.edge_ok_days": c.Store.EdgeOKDays, "store.edge_failed_days": c.Store.EdgeFailedDays} {
+		if n != nil {
+			if err := retain.CheckDays(key, *n); err != nil {
+				errs = append(errs, err)
+			}
 		}
 	}
 	if _, err := retain.SweepEvery(c.Store.SweepEvery, retain.DefaultSweepEvery); err != nil {

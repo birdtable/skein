@@ -29,7 +29,8 @@ const doorBuilt = "github.com/birdtable/skein/internal/kernel/spec.doorBuilt"
 // a skein-engine of N+1, each two programs built at their numbers and
 // running: a person's skein engine start ends failed with the door's own
 // sentence, which names skein-engine and skein engine restart, and the hook
-// in an agent's session refuses a tool call with the same sentence. The
+// in an agent's session refuses a push with the same sentence and lets any
+// other tool call through, answered alone, as while a release installs. The
 // Engine that ran before still runs and stops on its signal, and no
 // service unit was loaded: neither side starts or restarts anything.
 //
@@ -96,9 +97,14 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 			agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
 			maps.Copy(agent, env)
 			tool := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","tool_name":"Bash","tool_input":{"command":"ls"}}`
-			r = clitest.RunAtStdin(t, skein, folder, agent, tool, "hook", "claude", "PreToolUse")
+			push := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}`
+			r = clitest.RunAtStdin(t, skein, folder, agent, push, "hook", "claude", "PreToolUse", "gate")
 			if said := r.Out(); !strings.Contains(said, sentence+", so this tool call is refused") || (r.Code != 2 && !strings.Contains(said, `"deny"`)) {
-				t.Errorf("a tool call: exit %d, want it refused with %q:\n%s", r.Code, sentence, said)
+				t.Errorf("a push: exit %d, want it refused with %q:\n%s", r.Code, sentence, said)
+			}
+			r = clitest.RunAtStdin(t, skein, folder, agent, tool, "hook", "claude", "PreToolUse")
+			if said := r.Out(); r.Code != 0 || strings.Contains(said, "deny") {
+				t.Errorf("a tool call: exit %d, want it through, answered alone:\n%s", r.Code, said)
 			}
 
 			if after := units(); !maps.Equal(before, after) {

@@ -1,0 +1,4 @@
+body: |-
+  - A slow Engine no longer stops agents' work. When skein's Engine doesn't answer a tool call in time, or answers that it is of another release, as it does for a moment while a new skein installs, the tool call goes ahead, decided by what the hook can read itself, and is recorded as answered without the Engine. Only a push past the gate and a question to a person still wait for the Engine's answer and are refused without it. A stopped Engine still refuses every tool call.
+  - `skein doctor` says how many tool calls in the last hour went ahead without the Engine's answer, and how many were refused for want of it.
+time: 2026-12-10T19:00:00.000000+01:00

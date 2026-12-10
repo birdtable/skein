@@ -1,0 +1,3 @@
+body: |-
+  - `skein log now` writes the day's log as a commit through GitHub's git data API (a blob, a tree, a commit, then the default branch moved to it, never forced), so a log past about 136 KB takes a line again where GitHub's contents API answered HTTP 500. A branch that moved meanwhile is read again and the line written on top of what landed.
+time: 2026-12-10T18:10:00.000000+01:00
