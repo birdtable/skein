@@ -86,6 +86,17 @@ func (w *factWrite) stub(b *batch, session string, at time.Time) {
 	b.add([]any{session}, session, w.machine, "main", w.source, at.UTC())
 }
 
+// sessionRow is a session's row, made or filled: hot, as the intake writes
+// one a session it reads.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var sessionRow = hot(`INSERT INTO sessions (id, machine, kind, source_id, project, agent, parent_session_id, started_at, ended_at, "end", exit)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, parent_session_id = excluded.parent_session_id,
+				project = coalesce(excluded.project, project), agent = coalesce(excluded.agent, agent),
+				started_at = least(started_at, excluded.started_at), ended_at = coalesce(excluded.ended_at, ended_at),
+				"end" = coalesce(excluded."end", "end"), exit = coalesce(excluded.exit, exit)`)
+
 // sessionsOf writes a statement a session, as a row at a time did: a note
 // holds a session or two, and a parent's stub goes before its child's row.
 func (w *factWrite) sessionsOf(f transcriptfact.Facts) error {
@@ -97,12 +108,7 @@ func (w *factWrite) sessionsOf(f transcriptfact.Facts) error {
 		if s.Project != "" && s.Agent != "" && s.Kind == transcriptfact.Main {
 			w.agents[[2]string{s.Project, s.Agent}] = true
 		}
-		w.exec("session "+s.ID, `INSERT INTO sessions (id, machine, kind, source_id, project, agent, parent_session_id, started_at, ended_at, "end", exit)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, parent_session_id = excluded.parent_session_id,
-				project = coalesce(excluded.project, project), agent = coalesce(excluded.agent, agent),
-				started_at = least(started_at, excluded.started_at), ended_at = coalesce(excluded.ended_at, ended_at),
-				"end" = coalesce(excluded."end", "end"), exit = coalesce(excluded.exit, exit)`,
+		w.exec("session "+s.ID, sessionRow,
 			s.ID, cmp.Or(s.Machine, w.machine), s.Kind, w.source, null(s.Project), null(s.Agent), null(s.Parent),
 			s.StartedAt.UTC(), nullTime(s.EndedAt), null(s.End), s.Exit)
 	}

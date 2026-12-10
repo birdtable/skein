@@ -61,6 +61,18 @@ func (w *factWrite) totalsOf(f transcriptfact.Facts) error {
 	return nil
 }
 
+// A work piece's two statements, hot: the intake runs a pair a piece. The
+// first ends the work of the same kind the piece follows; the second starts
+// the piece's own, running to the next of its kind where one is held.
+//
+//nolint:gochecknoglobals // statements' texts, hot (hot.go)
+var (
+	workEnds   = hot(`UPDATE work SET to_at = ? WHERE session_id = ? AND how = ? AND from_at < ? AND (to_at IS NULL OR to_at > ?)`)
+	workStarts = hot(`INSERT INTO work (session_id, how, from_at, to_at, ticket, source_id, at_offset)
+			VALUES (?, ?, ?, (SELECT min(from_at) FROM work WHERE session_id = ? AND how = ? AND from_at > ?), ?, ?, ?)
+			ON CONFLICT DO NOTHING`)
+)
+
 // workOf ends the work of the same kind it follows and starts its own,
 // running to the next of that kind where one is held: each piece reads the
 // rows the one before it wrote, so a piece is two statements of its own.
@@ -73,11 +85,8 @@ func (w *factWrite) workOf(f transcriptfact.Facts) error {
 	for _, x := range f.Work {
 		at := x.At.UTC()
 		what := fmt.Sprintf("work at %d", x.Offset)
-		w.exec(what, `UPDATE work SET to_at = ? WHERE session_id = ? AND how = ? AND from_at < ? AND (to_at IS NULL OR to_at > ?)`,
-			at, x.Session, x.How, at, at)
-		w.exec(what, `INSERT INTO work (session_id, how, from_at, to_at, ticket, source_id, at_offset)
-			VALUES (?, ?, ?, (SELECT min(from_at) FROM work WHERE session_id = ? AND how = ? AND from_at > ?), ?, ?, ?)
-			ON CONFLICT DO NOTHING`, x.Session, x.How, at, x.Session, x.How, at, x.Ticket, w.source, x.Offset)
+		w.exec(what, workEnds, at, x.Session, x.How, at, at)
+		w.exec(what, workStarts, x.Session, x.How, at, x.Session, x.How, at, x.Ticket, w.source, x.Offset)
 	}
 	return nil
 }

@@ -1,0 +1,3 @@
+body: |-
+  - `skein status --json` says how far the fleet's history is taken into its record, as the Engine's worker last found it, under `intake`: transcripts and bytes taken of those listed, how many files wait to be written, the longest wait, and when the pass ended. Nothing is said before the first pass, and a progress file that can't be read is listed as unread.
+time: 2026-12-10T14:25:00.000000+01:00

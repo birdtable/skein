@@ -1,0 +1,16 @@
+spec.EngineJobs
+contract int
+jobs []spec.JobState
+jobs[].name string
+jobs[].busy_since *time.Time omitempty
+jobs[].busy_with string omitempty
+jobs[].waiting *int omitempty
+jobs[].longest_wait *time.Duration omitempty
+jobs[].last_unit *time.Duration omitempty
+jobs[].last_at *time.Time omitempty
+jobs[].unread string omitempty
+waiting []spec.WaitingRow
+waiting[].what string
+waiting[].count int
+waiting[].since time.Time
+hook_p99_ms *int omitempty

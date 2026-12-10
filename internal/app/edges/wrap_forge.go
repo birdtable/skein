@@ -3,6 +3,7 @@ package edges
 import (
 	"cmp"
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -148,4 +149,20 @@ func (w wrappedForge) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, 
 		return sent, err
 	})
 	return commit, err
+}
+
+// HostedProof is the forge's, recorded as skein.edge.forge.hosted_proof. A forge that cannot read
+// a tree's proof has none to give: that is an error, never a proof.
+func (w wrappedForge) HostedProof(ctx context.Context, repo, tree string) (spec.HostedProof, bool, error) {
+	t, can := w.f.(spec.TreeProofs)
+	if !can {
+		return spec.HostedProof{}, false, errors.New("the forge reads no hosted proofs")
+	}
+	var p spec.HostedProof
+	var ok bool
+	err := w.rec.Call(forgeEdge, "hosted_proof", repo+" "+tree, func() (sent Sent, err error) {
+		p, ok, err = t.HostedProof(ctx, repo, tree)
+		return sent, err
+	})
+	return p, ok, err
 }

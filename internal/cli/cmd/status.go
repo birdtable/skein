@@ -47,8 +47,8 @@ type StatusReport struct {
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
-	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has.
-	LastRound string `json:"lastRound,omitempty"`
+	// Worker is when the fleet's worker last finished a round and how far its history is taken in.
+	statusread.Worker
 	// statusBudgets is the budgets past warn_at (status_budgets.go).
 	statusBudgets
 }
@@ -176,7 +176,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
-		r.LastRound, r.Unread = statusread.LastRound(d, f.Project, r.Unread)
+		r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
 		markBudgets(ctx, d, f.Path(), &r)
 	}
 	return r, code

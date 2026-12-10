@@ -114,6 +114,11 @@ func (DefaultBranch) NoRemote(ctx context.Context, dir string) ([]string, error)
 	return Outgoing(ctx, dir)
 }
 
+// Origin is dir's origin as owner/name (Remote), for the caller that holds a DefaultBranch.
+func (DefaultBranch) Origin(ctx context.Context, dir string) (string, error) {
+	return Remote(ctx, dir)
+}
+
 // noUpstream and detached are what readStatus says of a branch with no upstream
 // and of a detached HEAD, which an e2e agent checking out what it tests
 // leaves; both are counted against the remote branches.

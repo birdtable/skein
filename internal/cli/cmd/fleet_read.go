@@ -18,8 +18,11 @@ import (
 	"github.com/birdtable/skein/internal/standdown"
 )
 
-// read is the loop's Read of this fleet, over this machine.
-func (fl *crew) read(ctx context.Context) { fl.Read(ctx, reading{fl}) }
+// read is the loop's Read of this fleet, over this machine; readKept is
+// send's and start's, from what the Engine's worker kept while it is young,
+// its age said (loop.Crew.ReadKept).
+func (fl *crew) read(ctx context.Context)     { fl.Read(ctx, reading{fl}) }
+func (fl *crew) readKept(ctx context.Context) { printEach(con.Note, "", fl.ReadKept(ctx, reading{fl})) }
 
 // reading is the Host's side of a fleet's read.
 type reading struct{ fl *crew }
@@ -48,10 +51,9 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 // Listing is the status report's reading, kept on the fleet for what asks
 // it after the read.
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {
-	fl := r.fl
-	l := sessions(ctx, fl.Homes)
-	rep := statusRead{dirs: fl.Dirs}.report(ctx, fl.Roster, l.Reads)
-	if len(fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, fl.Homes)) {
+	l := sessions(ctx, r.fl.Homes)
+	rep := statusRead{dirs: r.fl.Dirs}.report(ctx, r.fl.Roster, l.Reads)
+	if len(r.fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, r.fl.Homes)) {
 		for i := range rep.Agents {
 			rep.Agents[i].State, rep.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")
 		}
@@ -61,8 +63,8 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 		markPane(a, hold, err)
 	}
 	blind(&rep, l.NoList)
-	readFleetUse(ctx, fl, &rep)
-	fl.report = rep
+	readFleetUse(ctx, r.fl, &rep)
+	r.fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: rep.hooksUnread != "" || len(rep.Unread) > 0}
 	for _, a := range rep.Agents {
 		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
@@ -90,10 +92,8 @@ func (r reading) StandDown(agent string) (loop.StandDown, error) {
 	if err != nil {
 		return loop.StandDown{}, err
 	}
-	return loop.StandDown{
-		Delivered: func() bool { return standdown.Delivered(d, project, agent, req) },
-		RefusedAt: standdown.RefusedAt(d, project, agent, req),
-	}, nil
+	delivered := func() bool { return standdown.Delivered(d, project, agent, req) }
+	return loop.StandDown{Delivered: delivered, RefusedAt: standdown.RefusedAt(d, project, agent, req)}, nil
 }
 
 func (r reading) Log() (loop.Log, error) {

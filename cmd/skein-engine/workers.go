@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -54,6 +56,11 @@ func workers(d paths.Dirs, program string, environ []string, say func(format str
 		Log:     func(f spec.Fleet) (string, error) { return filepath.Join(d.State, f.Name, crashLog), nil },
 		Every:   workersEvery, Again: workerAgain, Grace: workerGrace,
 		Say: say,
+		Keeping: &spec.KeepingBook{Round: func(fleet string) (time.Time, error) { return worker.LastRound(d.State, fleet) },
+			Measured: func(fleet string) (time.Time, error) {
+				s, err := loop.Kept(d, fleet)
+				return s.At, err
+			}},
 	}
 }
 

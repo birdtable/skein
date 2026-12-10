@@ -1,0 +1,3 @@
+body: |-
+  - skein-engine prepares the statements its writer runs most, a work piece's two, a session's row and an event's row, once on each connection, and runs them again from there. It used to parse and plan each one every time it ran, which was most of what taking in history cost. A put of a session's 40 work pieces takes about a quarter less time, so a request waits less behind the intake.
+time: 2026-12-10T15:15:00.000000+01:00

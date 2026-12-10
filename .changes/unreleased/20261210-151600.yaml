@@ -1,0 +1,3 @@
+body: |-
+  - skein-engine writes the events each skein command records, about nine a hook, as one statement, not one each. Each was planned on its own before, which was about a fifth of the Engine's database time on a busy fleet.
+time: 2026-12-10T15:16:00.000000+01:00

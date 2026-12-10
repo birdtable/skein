@@ -22,6 +22,9 @@ import (
 // each fleet owned has its database open, in dbs. Where keep and drop are
 // set, the fleets owned are kept in a list a new process owns again (Run).
 type Fleets struct {
+	// keeping is where the workers say each fleet's keeping state, nil with none.
+	keeping *spec.KeepingBook
+
 	traces spec.EngineTraces // nil reads no log (log.go)
 
 	mu    sync.Mutex

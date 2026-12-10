@@ -19,7 +19,7 @@ func (fl *crew) lastContext(agent string) (int64, bool) {
 	cands, _ := candidates(rootCtx(), fl.Dirs, fl.Roster)
 	for _, c := range cands {
 		if c.Agent == agent && c.Dir != "" {
-			q.Agents = append(q.Agents, spec.ContextAsk{Agent: agent, Dir: c.Dir, Session: fl.World.Observed[agent].Session, Binding: c.Binding, Others: slices.Collect(maps.Keys(othersSessions(&fl.report, cands, agent)))})
+			q.Agents = append(q.Agents, spec.ContextAsk{Agent: agent, Dir: c.Dir, Session: fl.World.Observed[agent].Session, Binding: c.Binding, Others: slices.Collect(maps.Keys(statusread.Others(fl.Sessions(), cands, agent)))})
 		}
 	}
 	got, _ := statusread.Contexts(context.Background(), EngineReads, fl.Dirs.State, q) //nolint:forbidigo // the plan asks LastContext with no context; EngineDeadline bounds the read

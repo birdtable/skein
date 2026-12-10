@@ -102,6 +102,39 @@ Engine the same way, stacks in its log, for its unit to start again. Each is an 
 machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
 a round.
 
+**The Engine's own run.** The Engine's door answers `GET /engine-run` with since when this run
+has been going, whether the login service started it or a person did by hand (a run by hand does
+not come back at login, so the answer says `at_login: false`), and its last downtime: from when
+the run before it was last known up to this run's start. The first run the machine's database
+holds has no downtime.
+
+**A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
+list: `kept` since the time its worker started, or `held` since the time it was held after N ends
+(the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
+fleet starts until the fleet is listed anew or the Engine starts again), and when its last round
+finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
+Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
+
+**The Engine's background jobs.** The door answers `GET /engine/jobs` with one row for each
+database's writer (the machine's, then each owned fleet's, named `writer skein`) and one for the
+intake lane below it, which the history's intake and the sweep share: busy with what and since when
+(left out while idle), the writes waiting and how long the oldest has waited, and how long its last
+transaction took (left out before it has run one). A database that does not say what its writer does
+is a row with `unread` and the reason, never idle. Each listed fleet also has a `measures` row
+with `last_at`, when the world its watch last kept was read, or `unread` where none is kept: it has
+no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
+hook timings yet, so the answer does not say 0.
+
+**What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
+state and its background jobs from its socket and prints the Engine's state in plain words: since when
+it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min or,
+for a held fleet, when it stopped keeping it and after how many ends), one line a background job (busy
+with what since when, what waits for it and how long the oldest has waited, how long its last unit
+took), what waits for room, and the hook's p99, `unread` where the Engine holds no timings. A part the
+Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
+`hook_p99_ms` and `waiting`, null where unread. With the Engine down it prints one line,
+`skein engine start --apply`, and ends not ready (4).
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,
@@ -119,7 +152,7 @@ until `skein setup --apply` writes it again.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
-| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, which send and start plan from while it is a few seconds old; a file lost there reads as not measured until the next pass writes it again |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, which send and start plan from while it is a few seconds old; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

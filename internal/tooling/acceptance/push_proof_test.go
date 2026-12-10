@@ -2,6 +2,7 @@ package acceptance
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // proofBench is a throwaway project repo with the real Taskfile in it,
@@ -220,4 +222,69 @@ func TestAMissingOrFailedProofIsNeverReadAsProven(t *testing.T) {
 		t.Errorf("a run log that cannot be read, for a v* tag: %s, want full", got)
 	}
 
+}
+
+// hostedGH makes the forge's answer for tree in the bench's origin, acme/tidy: arts is its
+// artifact list, and the run and commit behind it are a green drain run on a commit of that tree.
+// It returns the file each call to gh is kept in.
+func (b *proofBench) hostedGH(tree, arts string) (calls string) {
+	b.t.Helper()
+	const commit = "1111111111111111111111111111111111111111"
+	dir := isolate.TempDir(b.t)
+	calls = filepath.Join(dir, "calls")
+	run := `{"id":9,"name":"test","head_branch":"drain-1","head_sha":"` + commit + `","status":"completed","conclusion":"success","event":"pull_request","path":".github/workflows/test.yml","created_at":"2026-12-09T10:00:00Z","updated_at":"2026-12-09T10:30:00Z","repository":{"full_name":"acme/tidy"},"head_repository":{"full_name":"acme/tidy"}}`
+	routes := map[string]map[string]string{
+		"api repos/acme/tidy/actions/artifacts?name=proved-tree-" + tree + "&per_page=100": {"out": arts},
+		"api repos/acme/tidy/actions/runs/9":                                               {"out": run},
+		"api repos/acme/tidy/git/commits/" + commit:                                        {"out": `{"sha":"` + commit + `","tree":{"sha":"` + tree + `"}}`},
+	}
+	body, err := json.Marshal(routes)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	table := filepath.Join(dir, "routes.json")
+	b.write(table, string(body), 0o600)
+	b.env = append(b.env, "SKEIN_GH="+standin.Place(b.t, dir, "gh"), "SKEIN_FAKE_GH_ROUTES="+table, "SKEIN_FAKE_GH_CALLS="+calls)
+	return calls
+}
+
+// R9. A push that carries a v* tag asks the forge for the tree's hosted proof, the drain's own
+// green run, and skips the full members on a yes; a tree the forge holds no proved-tree artifact
+// for, or whose proof the forge could not give, gets the full tier, and a push to main or a
+// branch never asks the forge at all.
+//
+// What it costs when this fails: a tag's push runs the whole tier again on a tree the hosted
+// proof already holds, or skips it on one nothing proved.
+func TestATagPushReadsTheHostedProofAndNothingElseDoes(t *testing.T) {
+	t.Parallel()
+	b := newProofBench(t)
+	b.git(b.repo, "remote", "add", "origin", "https://example.com/acme/tidy.git")
+	tree := b.commit("hosted")
+	art := `{"total_count":1,"artifacts":[{"name":"proved-tree-` + tree + `","expired":false,"workflow_run":{"id":9}}]}`
+	calls := b.hostedGH(tree, art)
+	asked := func() bool { _, err := os.Stat(calls); return err == nil }
+
+	if got := b.push("refs/heads/main"); got != "full" || asked() {
+		t.Errorf("a push to main with a hosted proof: %s, forge asked %v, want full and not asked", got, asked())
+	}
+	if got := b.push("refs/heads/topic"); got != "branch" || asked() {
+		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want branch and not asked", got, asked())
+	}
+	if got := b.push("refs/tags/v0.0.1"); got != "proven" || !asked() {
+		t.Errorf("a tag's push with a hosted proof: %s, forge asked %v, want proven and asked", got, asked())
+	}
+
+	// a tree with no proved-tree artifact is checked in full
+	b.commit("unproved")
+	other := b.git(b.repo, "rev-parse", "HEAD^{tree}")
+	b.hostedGH(other, `{"total_count":0,"artifacts":[]}`)
+	if got := b.push("refs/tags/v0.0.2"); got != "full" {
+		t.Errorf("a tag's push of a tree with no hosted proof: %s, want full", got)
+	}
+
+	// a forge that answers nothing for the tree is no proof
+	b.commit("unread")
+	if got := b.push("refs/tags/v0.0.3"); got != "full" {
+		t.Errorf("a tag's push when the forge could not be read: %s, want full", got)
+	}
 }
