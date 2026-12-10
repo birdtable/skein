@@ -1,0 +1,3 @@
+body: |-
+  - The Engine keeps what each fleet's worker sends it of its agents' configurations again. Its socket refused every send past 64 KiB, and a fleet of more than about a dozen agents sends more, so nothing was kept. Those sends now take up to 1 MiB, about 170 agents' configurations; every other call keeps the 64 KiB cap.
+time: 2026-12-10T20:30:00.000000+01:00
