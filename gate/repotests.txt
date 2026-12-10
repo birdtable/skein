@@ -8,8 +8,13 @@
 # no slow row names always runs, so a new test needs no row (R9: any doubt runs the check). A
 # slow row lists every path its tests read, or says in its comment which it leaves to the drain.
 #
-# tooling/repo reads the whole tree: every push runs it.
-runs	./internal/tooling/repo	*
+# tooling/repo reads the whole tree, so a branch push of Go code or docs alone runs none of it: the
+# drain's hosted run holds those tests, and a red there is one re-cut (the push tier takes no slot
+# and stays within seconds). It runs on a push that changes what the gate and the release are built
+# from: the Taskfile, the gate, the hooks, the workflows, the module graph, the tool pins, GoReleaser's
+# config or the tests' own folder; and on a push to main, of a v* tag, SKEIN_PREPUSH=full and in task
+# verify, where the Taskfile adds go.mod to the changed paths.
+runs	./internal/tooling/repo	Taskfile.yml gate/ hooks/ .github/ go.mod go.sum tools/ .goreleaser.yaml internal/tooling/repo/
 # The gate's tests read the Taskfile, the gate's tables, the hooks and the tool pins.
 runs	./internal/tooling/gate	Taskfile.yml gate/ hooks/ tools/ internal/tooling/gate/
 # The register checker reads the register rows.
