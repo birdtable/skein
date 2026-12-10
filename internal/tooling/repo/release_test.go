@@ -392,6 +392,8 @@ func permissionGrants(lines []string, indent int) map[string]string {
 		switch {
 		case l == pad+"permissions:":
 			in, found = true, true
+		case in && (strings.TrimSpace(l) == "" || strings.HasPrefix(strings.TrimSpace(l), "#")):
+			// a blank or comment line sits inside the block and ends nothing
 		case in && strings.HasPrefix(l, pad+"  ") && strings.Contains(l, ":"):
 			k, v, _ := strings.Cut(strings.TrimSpace(l), ":")
 			grants[k] = strings.TrimSpace(v)
@@ -431,6 +433,11 @@ func TestTheReleaseCallHoldsContentsWriteAndActionsReadAlone(t *testing.T) {
 	extra := []string{"    permissions:", "      contents: write", "      actions: read", "      id-token: write", "    uses: x"}
 	if maps.Equal(permissionGrants(extra, 4), map[string]string{"contents": "write", "actions": "read"}) {
 		t.Error("an id-token: write line goes unread: the test cannot tell")
+	}
+	// a blank or comment line inside the block hides no grant after it
+	spaced := []string{"    permissions:", "      contents: write", "", "      # why", "      id-token: write", "    uses: x"}
+	if got := permissionGrants(spaced, 4); got["id-token"] != "write" {
+		t.Errorf("a grant after a blank or comment line is hidden: read %v", got)
 	}
 	if permissionGrants([]string{"    uses: x"}, 4) != nil {
 		t.Error("a job with no permissions: block reads as holding one: the test cannot tell")
