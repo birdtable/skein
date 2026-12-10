@@ -34,13 +34,16 @@ func (c Client) Apply(ctx context.Context, m spec.EngineCommand) (spec.EngineQue
 }
 
 // Applied waits up to wait for what was done with the Command id: false
-// where it is not done yet.
+// where it is not done yet, with the actions its worker has done so far.
 func (c Client) Applied(ctx context.Context, id string, wait time.Duration) (spec.EngineApplied, bool, error) {
-	var a spec.EngineApplied
+	var (
+		a spec.EngineApplied
+		q spec.EngineQueued
+	)
 	path := spec.EngineAppliedPath + "/" + url.PathEscape(id) + "?wait=" + wait.String()
-	status, err := c.exchange(ctx, http.MethodGet, path, nil, wait, map[int]any{http.StatusOK: &a, http.StatusAccepted: nil})
+	status, err := c.exchange(ctx, http.MethodGet, path, nil, wait, map[int]any{http.StatusOK: &a, http.StatusAccepted: &q})
 	if err != nil || status != http.StatusOK {
-		return spec.EngineApplied{}, false, err
+		return spec.EngineApplied{Actions: q.Landed}, false, err
 	}
 	return a, true, contract(a.Contract)
 }

@@ -64,10 +64,13 @@ type EngineCommand struct {
 	Env      map[string]string `json:"env,omitempty"`
 }
 
-// EngineQueued answers a Command the engine took, or one not done yet.
+// EngineQueued answers a Command the engine took, or one not done yet,
+// with Landed, the actions its worker has done so far, in order: none from
+// a worker that tells what it did only once it is done.
 type EngineQueued struct {
-	Contract int    `json:"contract"`
-	ID       string `json:"id"`
+	Contract int            `json:"contract"`
+	ID       string         `json:"id"`
+	Landed   []EngineAction `json:"landed,omitempty"`
 }
 
 // EngineAction is one action of a Command's plan and what came of it:
