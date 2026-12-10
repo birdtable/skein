@@ -51,8 +51,9 @@ func TestTheEnginesAnswerIsTheHooks(t *testing.T) { //nolint:paralleltest // ser
 	}
 }
 
-// With no engine, a tool call is refused with the line a person types, any
-// other event passes, and the hook records and binds nothing. An engine up
+// With no engine, a tool call is refused with the line a person types and
+// keeps one line of the refusal, its code engine.down; any other event
+// passes, and the hook records nothing else and binds nothing. An engine up
 // but slow is TestAnEngineUpButSlowRefusesNoToolCall's.
 //
 // What it costs when this fails: a tool runs with no guard asked, a person
@@ -77,10 +78,28 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 		if c.says != "" && (!strings.Contains(said, "skein's Engine isn't running") || !strings.Contains(said, c.says) || !strings.Contains(said, `"deny"`) && code != 2) {
 			t.Errorf("%s: %d, %q, want a refusal saying %q", name, code, said, c.says)
 		}
-		if len(x.events) != 0 || len(x.bindings) != 0 {
-			t.Errorf("%s: recorded %v and bound %d", name, x.kinds(), len(x.bindings))
+		want := ""
+		if c.says != "" {
+			want = "engine.down"
+		}
+		if got := refusedCodes(x); got != want || len(x.bindings) != 0 {
+			t.Errorf("%s: recorded %v (codes %q) and bound %d, want only %q", name, x.kinds(), got, len(x.bindings), want)
 		}
 	}
+}
+
+// refusedCodes is the reason codes of the refusal lines x recorded, joined,
+// "" where it recorded nothing; any other line recorded is a code "other".
+func refusedCodes(x *fixture) string {
+	var codes []string
+	for _, e := range x.events {
+		code := "other"
+		if e.Kind == spec.SpoolGuardDecision && e.Str("guard") == "engine" && e.Str("decision") == "deny" && e.Str("reason") != "" {
+			code = e.Str("reason_code")
+		}
+		codes = append(codes, code)
+	}
+	return strings.Join(codes, ",")
 }
 
 // doorMismatched is the client's refusal of an Engine of another door number:
@@ -118,8 +137,12 @@ func TestADoorMismatchRefusesAToolCallWithItsSentence(t *testing.T) { //nolint:p
 		case !c.refused && (code != 0 || said != ""):
 			t.Errorf("%s: %d, %q, want it to pass in silence", name, code, said)
 		}
-		if len(e.asks) != 1 || len(x.events) != 0 || len(x.bindings) != 0 {
-			t.Errorf("%s: asked %d times, recorded %v and bound %d", name, len(e.asks), x.kinds(), len(x.bindings))
+		want := ""
+		if c.refused {
+			want = "engine.door"
+		}
+		if got := refusedCodes(x); len(e.asks) != 1 || got != want || len(x.bindings) != 0 {
+			t.Errorf("%s: asked %d times, recorded %v (codes %q, want %q) and bound %d", name, len(e.asks), x.kinds(), got, want, len(x.bindings))
 		}
 	}
 }
@@ -136,8 +159,8 @@ func TestAQuestionTheEngineDoesNotAnswerIsRefused(t *testing.T) { //nolint:paral
 	if said := x.out.String() + x.err.String(); !strings.Contains(said, "gave no answer") {
 		t.Errorf("%q, want the call refused", said)
 	}
-	if len(x.events) != 0 {
-		t.Errorf("the hook recorded %v", x.kinds())
+	if got := refusedCodes(x); got != "engine.not_asked" {
+		t.Errorf("the hook recorded %v (codes %q), want only the refusal's line", x.kinds(), got)
 	}
 }
 

@@ -1,4 +1,5 @@
 body: |-
   - A tool call is no longer refused because the Engine was slow. While the Engine is up, the tool-call hook waits for its answer until half a second before the hook's limit, then answers alone from local files. The heavy-job slot, the kill guard and the GUI guard still deny; message limits let the call through. The step's record is kept on disk and the Engine takes it in later, marked with how long it waited.
   - A refusal for no answer says why. With the Engine down, every tool call is refused with "skein's Engine isn't running, so this tool call is refused and nothing ran", and how a person starts it. A push or an ask refused while the Engine is running says it didn't answer in 40 s and that nothing needs starting: try the call again.
+  - Each tool call refused because the Engine didn't answer is kept as one line on disk, with why (`engine.down`, `engine.slow`, …). The Engine takes the lines in once it is back, so refusals while it was down can be counted.
 time: 2026-12-10T14:00:00.000000+01:00

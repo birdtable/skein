@@ -14,15 +14,17 @@ import (
 
 // With no Engine on the machine, the hook in an agent's session refuses a
 // tool call, saying skein's Engine isn't running and the line a person types to start
-// it; a prompt, a stop and a tool's end pass in silence. Nothing under
-// skein's state folder is new or changed afterwards, so nothing waits to be
-// sent once the Engine is up. A session skein did not start is let be in
+// it, and keeps one line of that refusal under skein's state folder, its
+// code engine.down, so refusals while it was down can be counted once it is
+// up; a prompt, a stop and a tool's end pass in silence and write nothing.
+// A session skein did not start is let be in
 // silence, with something at the Engine's socket or not, and is never put
 // to it.
 //
 // What it costs when this fails: a tool runs with no guard asked, a person
 // is kept from typing to their agent or the agent from ending its turn,
-// events pile up to be sent later, or a person's own session is refused.
+// events pile up to be sent later, a refusal goes uncounted, or a person's
+// own session is refused.
 func TestWithSkeinNotUpAToolCallIsRefusedAndNothingIsWritten(t *testing.T) {
 	t.Parallel()
 	_, env, run := unkeptFleetMachine(t)
@@ -50,6 +52,17 @@ func TestWithSkeinNotUpAToolCallIsRefusedAndNothingIsWritten(t *testing.T) {
 	if said := r.Out(); !strings.Contains(said, "skein's Engine isn't running") || !strings.Contains(said, "skein engine start") || (r.Code != 2 && !strings.Contains(said, `"deny"`)) {
 		t.Errorf("a tool call with skein not up: exit %d, want it refused naming skein engine start:\n%s", r.Code, said)
 	}
+	refusal := tree(t, state)
+	var kept []string
+	for p := range refusal {
+		if _, ok := before[p]; !ok {
+			kept = append(kept, p)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(state, strings.Join(kept, ""))); len(kept) != 1 || err != nil || !strings.Contains(string(b), `"reason_code":"engine.down"`) {
+		t.Errorf("a refused tool call kept %v (%v), want one line, its code engine.down:\n%s", kept, err, b)
+	}
+	before = refusal
 	for event, stdin := range map[string]string{
 		"UserPromptSubmit": `{` + session + `,"prompt":"hello"}`,
 		"Stop":             `{` + session + `}`,

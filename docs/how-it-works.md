@@ -80,7 +80,12 @@ they need the Engine's counts. Its record is kept as an unsent file, marked
 `answered_alone_ms` with how long the Engine was waited for, and the Engine takes it in once.
 The gate and ask hooks never answer alone: they refuse, saying "skein's Engine is running but
 didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try
-the call again." Where the lock can't be read, the refusal says neither.
+the call again." Where the lock can't be read, the refusal says neither. Each tool call
+refused for want of an answer, down or slow, keeps one unsent `guard.decision` line: guard
+`engine`, the deny, its reason code (`engine.down`, `engine.slow`, `engine.unread`,
+`engine.door`, `engine.not_asked`, `engine.no_answer`, `engine.event_unread`) and the entry it
+came through. The Engine takes those lines in once it answers, so refusals while it was down
+can be counted.
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the

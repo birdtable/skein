@@ -14,6 +14,7 @@ package hook
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -84,7 +85,7 @@ func asks(event, guard string, d Deps) bool {
 func askEngine(runtime, event, guard string, d Deps) int {
 	payload, err := io.ReadAll(d.In)
 	if err != nil {
-		return unanswered(event, "skein could not read the runtime's event, so this tool call is refused", d)
+		return unanswered(event, guard, codeEventUnread, "skein could not read the runtime's event, so this tool call is refused", nil, d)
 	}
 	ctx := d.ctx()
 	began := time.Now()
@@ -109,16 +110,22 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	})
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return unanswered(event, reasons.NotUp(), d) // the command is a person's to type: the hook starts nothing
+		return unanswered(event, guard, codeDown, reasons.NotUp(), payload, d) // the command is a person's to type: the hook starts nothing
 	case errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, context.DeadlineExceeded):
 		if alone(event, guard) {
 			return answerAlone(runtime, event, payload, id, time.Since(began), d)
 		}
-		return unanswered(event, slowLine(err, budgetOf(event, guard)), d)
+		code := codeUnread
+		if errors.Is(err, spec.ErrEngineSlow) {
+			code = codeSlow
+		}
+		return unanswered(event, guard, code, slowLine(err, budgetOf(event, guard)), payload, d)
 	case errors.Is(err, spec.ErrDoorMismatch):
-		return unanswered(event, err.Error()+", so this tool call is refused", d)
+		return unanswered(event, guard, codeDoor, err.Error()+", so this tool call is refused", payload, d)
+	case errors.Is(err, spec.ErrEngineNotAsked):
+		return unanswered(event, guard, codeNotAsked, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), payload, d)
 	case err != nil:
-		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), d)
+		return unanswered(event, guard, codeNoAnswer, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), payload, d)
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
@@ -189,12 +196,49 @@ func (d *Deps) answers(question string) {
 	}
 }
 
+// The reason codes of a tool call refused for want of the engine's answer,
+// under the guard name "engine". No guard decided these, so they are the
+// hook's own and stand outside the guards' closed list (kernel/reasons):
+// each says what the engine was when the call was refused, so refusals
+// while it was down or slow can be counted.
+const (
+	guardEngine     = "engine"
+	keyCode         = "reason_code"
+	keyEntry        = "entry"
+	codeDown        = "engine.down"         // nothing holds its lock: it does not run
+	codeSlow        = "engine.slow"         // it holds its lock and gave no answer in time
+	codeUnread      = "engine.unread"       // no answer in time, and whether it runs was not read
+	codeDoor        = "engine.door"         // it speaks another door number
+	codeNotAsked    = "engine.not_asked"    // it said the question is not its own
+	codeNoAnswer    = "engine.no_answer"    // the call failed some other way
+	codeEventUnread = "engine.event_unread" // the runtime's event could not be read, so nothing was asked
+)
+
 // unanswered is the hook with no answer: a tool call is refused with why,
 // and any other event passes, a stop among them, so no one is kept from
-// typing to their agent or the agent from ending its turn.
-func unanswered(event, why string, d Deps) int {
+// typing to their agent or the agent from ending its turn. A refused tool
+// call keeps one unsent guard.decision line, the guard "engine", the deny,
+// code, the entry it came through and why, which the engine takes in once
+// it answers. payload is the runtime's event, nil where it was not read.
+func unanswered(event, guard, code, why string, payload []byte, d Deps) int {
 	if event != EvPreToolUse {
 		return 0
 	}
+	refused(guard, code, why, payload, d)
 	return refuse(d, why)
+}
+
+// refused keeps the line a tool call refused with code leaves: through the
+// hook's own record, kept unsent, never sent to the engine that did not
+// answer. An event that does not read is recorded with what the
+// environment says alone.
+func refused(guard, code, why string, payload []byte, d Deps) {
+	var in spec.Event
+	if payload != nil && d.Read != nil {
+		if ev, err := d.Read(bytes.NewReader(payload)); err == nil {
+			in = ev
+		}
+	}
+	d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: guardEngine, keyDecision: deny, keyCode: code, keyReason: why,
+		keyTool: in.Tool, keyEntry: cmp.Or(guard, "plain")})
 }
