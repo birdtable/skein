@@ -555,7 +555,7 @@ findings:
     removed_by: "wave-5"
     status: "removed"
     ticket: "wave-5"
-    paths: "internal/kernel/paths internal/accounts/select.go internal/domain/state/match.go internal/adapters/runtime/claude/claude.go internal/adapters/runtime/claude/trust.go internal/app/query/shape/encode.go"
+    paths: "internal/kernel/paths internal/adapters/account/select.go internal/domain/state/match.go internal/adapters/runtime/claude/claude.go internal/adapters/runtime/claude/trust.go internal/app/query/shape/encode.go"
     pattern: "os\\.(UserHomeDir|UserConfigDir)\\("
     note: "the files that read the home before wave-5; TestNoFileReadsTheHomeForAFolder holds every other, and cswap's, git's and gitread's own reads of the account's home stay by the ticket"
   - where: "internal/adapters/launcher/tmux/job.go:51-102; internal/jobs/stop.go:48,118,121; internal/adapters/git/git.go:124-140; gitread/access.go:44; gitread/remote.go:109"

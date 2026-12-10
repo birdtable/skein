@@ -48,6 +48,7 @@ var unwrapped = map[string]string{
 	"wire_shim.go: shim.Program":                    "the name the shim's link has on an agent's PATH, a constant that calls nothing",
 	"wire_shim.go: shim.CLI":                        "the forge program's shim: it runs the agent's own call of gh as the agent asked, and app/edges has no Wrap for a spec.ForgeCLI",
 	"wire_gitread.go: gitread.RefuseCheckoutConfig": "git.Writer's check of the main clone before a worktree add, inside the write edges.WrapGitWrite records",
+	"wire_account.go: account.Wire":                 "registers the view's switcher reader, cswap's files read raw as the view always has: an edge event per read would follow every page's poll",
 	"wire_machine.go: machine.UserLookup":           "the host probe's user lookup; app/edges has no Wrap for it",
 	"wire_ssh.go: ssh.Needs":                        "the programs doctor asks the ssh launcher's host for, a constant list that calls nothing",
 	"wire_ssh.go: ssh.Probe":                        "doctor's read-only questions of the ssh launcher's host, each a `true` or `command -v` in batch mode that never accepts a key; app/edges has no Wrap for it",

@@ -9,18 +9,18 @@ loaded at run time.
 
 Every extension keeps three rules:
 
-- **One door to each program.** Only `internal/launcher`, `internal/runtime`, `internal/adapters/runtime/claude`, `internal/adapters/proc`, `internal/adapters/gitread`
-  and `internal/tooling/clitest` may import `os/exec`. A launcher that runs a program lives in the
-  first; anything that runs `claude` lives under `internal/adapters/runtime/claude`, and only its
+- **One door to each program.** Only `internal/adapters/launcher/tmux`, `internal/adapters/launcher/superset`, `internal/adapters/runtime/claude`, `internal/adapters/proc`, `internal/adapters/gitread`
+  and `internal/tooling/clitest` may import `os/exec`. A launcher that runs a program lives in an adapter of its own under
+  `internal/adapters/launcher`; anything that runs `claude` lives under `internal/adapters/runtime/claude`, and only its
   `exec.go` runs it. `internal/tooling/repo`'s test fails otherwise.
 - **Unread is not zero.** What could not be read is unread, with why, never a zero and never left out.
 - **Claude first.** If Claude Code already does it, call it. Build only what it doesn't do.
 
 | to add | the interface | where the first one is | the registry | its fake |
 |---|---|---|---|---|
-| a launcher | `launcher.Launcher` | `internal/adapters/launcher/tmux/tmux.go` | `launcher.Builtins()`, or `launcher.Registry.Add` | `fake.Launcher` (`internal/adapters/launcher/fake`) |
+| a launcher | `spec.Launcher` | `internal/adapters/launcher/tmux/tmux.go` | `spec.Wired`, through `spec.Launchers.Add` | `fake.Launcher` (`internal/adapters/launcher/fake`) |
 | a status source | `contract.Source` (`internal/domain/state/contract`) | `internal/adapters/runtime/claude` (`Claude.Sessions`, the list then the records) | `contract.Sources` | `contract.FakeSource` |
-| an account reader | `accounts.Source` | `accounts.Cswap` | `accounts.Sources(dir)` | `accounts.Fake` |
+| an account reader | `account.Source` | `account.Cswap` | `account.Sources(dir)` | `account.Fake` |
 | an opener | a launcher's `Open(handle)` (`spec.Opener`); the runtime's own, `spec.TargetOpener` | `tmux.Launcher.Open`; `claude.Attach` | the launcher's own; `claude.Openers()`, asked after the launcher by `spec.First` | a `TargetOpener` or `Opener` a test writes |
 | a guard | `contract.Guard` | `guard.Account` | `guard.Registry` | `guard.Fake` |
 | a file the hook delivers through | `hook.Watcher` | `hook.Inbox` | `hook.Deps.Watchers` | a `Watcher` a test writes |
@@ -36,22 +36,23 @@ runtime's. It returns a `Handle` the next call reads back, says what it can do i
 A launcher another owner writes keeps the contract [docs/launchers.md](launchers.md) states, method
 by method, and runs its suite.
 
-1. Write the type in `internal/launcher/<name>.go`, with a `Run Runner` field. Every command
-   goes through `Run`: `launcher.RunnerFor(name)` gives tmux `tmux.Exec`, which runs
-   tmux only and under `go test` only the fake `SKEIN_TMUX` names, and every other launcher
-   `launcher.Refuse`, so a test sees the argv and nothing starts.
-   A launcher that can list every project's sessions implements `launcher.AllLister`, which
+1. Write the type in `internal/adapters/launcher/<name>/`, on kernel/spec's types, with a
+   `Run spec.Runner` field. Every command goes through `Run`: `spec.Wired.Runner(name)` gives
+   tmux `tmux.Exec`, which runs tmux only and under `go test` only the fake `SKEIN_TMUX` names,
+   and every launcher registered without one `spec.Refuse`, so a test sees the argv and
+   nothing starts.
+   A launcher that can list every project's sessions implements `spec.AllLister`, which
    the machine cap counts. One that leaves something behind for an agent, as
-   Superset's workspace is, implements `launcher.Orphaner`: `Orphans` names what it made for
+   Superset's workspace is, implements `spec.Orphaner`: `Orphans` names what it made for
    agents the roster no longer declares, by its own record and never by a label alone, and
-   `ArchiveOrphan` clears one after reading it again, refusing with `launcher.ErrKept` what
+   `ArchiveOrphan` clears one after reading it again, refusing with `spec.ErrKept` what
    is in use or not skein's. `setup`, `remove` and `doctor` call it. One whose
-   workspaces have layouts implements `launcher.Mover`, whose `Moves` names each agent that
+   workspaces have layouts implements `spec.Mover`, whose `Moves` names each agent that
    stands in another layout than its config's and whose `Move` takes an idle one out of the
-   old, and `launcher.LayoutReporter`, which `doctor` prints with each layout's cost.
-2. Add it to `Builtins()` in `launcher.go`. A launcher that hosts only one runtime's command
-   line still sits with the launchers, on kernel/spec's types, as
-   `internal/adapters/launcher/claudebg` does, and registers itself into the registry it is
+   old, and `spec.LayoutReporter`, which `doctor` prints with each layout's cost.
+2. Register it: tmux and Superset register into the `spec.Launchers` they are given
+   (`tmux.Register`), and a launcher that hosts only one runtime's command line, as
+   `internal/adapters/launcher/claudebg` does, registers itself into the registry it is
    given (`claudebg.Register`). Its `cmd/skein/wire_<name>.go` registers it into a
    `spec.Launchers` of its own and hands that to `wireLaunchers`, which puts it in
    `spec.Wired` wrapped by `edges.WrapLauncher`, so every call it makes is recorded
@@ -59,8 +60,10 @@ by method, and runs its suite.
    caller asks for a role (`spec.Mover` and the others) with `spec.RoleOf`, which looks
    through `Unwrap`, never with `l.(spec.Mover)`, which a wrapper answers no.
 3. Add its name to `formation.Launchers`, so `check` accepts it.
-4. Copy the tests: `internal/launcher/launcher_test.go` (golden argv for a start, a close and
-   a list; a handle another launcher wrote is refused; a list keeps only labelled sessions)
+4. Copy the tests: `internal/adapters/launcher/tmux`'s (golden argv for a start, a close and
+   a list; a handle another launcher wrote is refused; a list keeps only labelled sessions),
+   a row in `internal/adapters/launcher/launchertest/launchers_test.go` (each launcher does
+   what its caps say)
    and `internal/adapters/launcher/claudebg/claudebg_test.go` (the start is refused with its argv; the
    source scan that no code path spells `rm`).
 
@@ -87,11 +90,11 @@ the list lacks, across every config home, merged by session id (`claude.List`).
 A reader is a report: each account's usage and resets, which is active, and the threshold.
 It never runs the switcher, never writes its files and never opens a credential.
 
-1. Implement `accounts.Source` (`Name()`, `Read(ctx) (Report, error)`). A machine without
-   the switcher is `accounts.ErrNoSwitcher`, which the guard reads as "nothing to read".
+1. Implement `account.Source` (`Name()`, `Read(ctx) (Report, error)`). A machine without
+   the switcher is `account.ErrNoSwitcher`, which the guard reads as "nothing to read".
 2. Name every account by `Account.Label()`, never its email: the label is what leaves the
    machine.
-3. Add it to `accounts.Sources`.
+3. Add it to `account.Sources`.
 4. Copy the tests: `accounts_test.go` (a slot reused by another account is unread; nothing
    under the folder is written), `homes_test.go` (the homes in their order, a swap mid-run)
    and `fuzz_test.go`.
@@ -102,7 +105,7 @@ An opener says how a person opens a session where they can talk to it. It return
 `spec.Command` (`internal/kernel/spec`), built as argv, and runs nothing: `skein open`
 prints it.
 
-1. Implement `launcher.Opener` (`Name()`, `Open(Target) (spec.Command, bool)`). Return false for a
+1. Implement `spec.Opener` (`Name()`, `Open(Target) (spec.Command, bool)`). Return false for a
    session it does not hold. A Claude opener runs in the session's own config home
    (`Target.ConfigDir`, passed as `CLAUDE_CONFIG_DIR`), or it finds nothing.
 2. Add it to `claude.Openers()` at its place in the order: Superset's deep link, `claude
@@ -119,7 +122,7 @@ A guard is one of the checks on a start. It reads and never acts, and says how i
 
 1. Implement `contract.Guard` (`Name()`, `Check(ctx, contract.Start) contract.Verdict`, from `internal/domain/guard/contract`, which imports only the kernel) in `internal/domain/guard`.
 2. Take everything it reads through an interface with a fake (the account guard takes an
-   `accounts.Source` and a clock), so the test drives every branch.
+   `account.Source` and a clock), so the test drives every branch.
 3. Add it to the registry the planner asks (`fleet.guards` in `internal/cli/cmd/fleet.go`),
    in `guard.Order`: the cap, the share, a kind's max, the phase, the
    machine cap, memory, the disk, the account. A guard that counts what runs reads the

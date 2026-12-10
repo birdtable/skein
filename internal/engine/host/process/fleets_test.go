@@ -192,11 +192,15 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 	if err := f.OnCall("acme", other, env); !errors.Is(err, door.ErrHeld) {
 		t.Errorf("acme on call from another roster: %v, want it held", err)
 	}
-	if err := f.OnCall("tidy", other, env); err == nil || !strings.Contains(err.Error(), "on call with another roster file") {
-		t.Errorf("tidy on call from another roster: %v", err)
+	// off the list, a fleet's refusal names that cause and the line that hands it over
+	offList := func(roster string) string {
+		return "The Engine isn't keeping rules: it was never handed this fleet. In " + filepath.Dir(roster) + ", run: skein up --apply --watch"
 	}
-	if err := f.OnCall("tidy", tidy, map[string]string{"PATH": "/usr/bin"}); err == nil || !strings.Contains(err.Error(), "another environment: run it again in a minute") {
-		t.Errorf("tidy on call for a caller in another environment: %v", err)
+	if err := f.OnCall("tidy", other, env); err == nil || err.Error() != offList(other) {
+		t.Errorf("tidy on call from another roster: %v, want %q", err, offList(other))
+	}
+	if err := f.OnCall("tidy", tidy, map[string]string{"PATH": "/usr/bin"}); err == nil || err.Error() != offList(tidy) {
+		t.Errorf("tidy on call for a caller in another environment: %v, want %q", err, offList(tidy))
 	}
 	if err := f.OnCall("Tidy!", tidy, env); !errors.Is(err, door.ErrInvalid) {
 		t.Errorf("a name skein.toml does not allow: %v", err)

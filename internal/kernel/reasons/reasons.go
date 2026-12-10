@@ -134,10 +134,17 @@ func StartEngine() string {
 	return names.Tool + " " + names.Engine + " " + names.Start + " --apply"
 }
 
-// NotUp is what a tool call says when skein-engine gives no answer, which
-// refuses it, and the command that starts the Engine.
+// NotUp is what a tool call says when skein's Engine is down, which refuses
+// it from every hook entry, and the command that starts the Engine.
 func NotUp() string {
-	return "skein is not up, so this tool call is refused. A person starts it with: " + StartEngine()
+	return "skein's Engine isn't running, so this tool call is refused and nothing ran. A person starts it with: " + StartEngine()
+}
+
+// OffTheList is what a fleet missing from the Engine's list is told: the
+// Engine was never handed it, so it keeps no rules for it, and the line that
+// hands it over, typed in folder, the folder of its roster.
+func OffTheList(folder string) string {
+	return "The Engine isn't keeping rules: it was never handed this fleet. In " + folder + ", run: " + names.Tool + " " + names.Up + " --apply --watch"
 }
 
 // StartIt is the line status ends with while the Engine is down.

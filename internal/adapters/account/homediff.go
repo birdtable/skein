@@ -1,4 +1,4 @@
-package accounts
+package account
 
 // What a person keeps in a config home that another home may lack: the
 // subagents in agents/, the hooks in settings.json, and an organisation's

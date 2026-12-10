@@ -356,7 +356,7 @@ type World struct {
 	// only of an agent about to resume: nil, or false for one that can't be
 	// read, never reads it past resume_max (R5).
 	Context func(agent string) (int64, bool)
-	// Pick is the account a start pinned to pin runs on (accounts.Match),
+	// Pick is the account a start pinned to pin runs on (account.Match),
 	// asked once per agent per round. nil picks none: the actions carry no
 	// account, and the account guard is told so.
 	Pick func(pin string) (spec.Account, error)

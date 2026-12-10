@@ -8,7 +8,7 @@ import (
 
 	"github.com/birdtable/go-files/write"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/domain/brief"
@@ -114,7 +114,7 @@ func (st starting) Licence(a plan.Agent) (loop.Licence, error) {
 	if a.AccountBy == bound.AccountByCommand {
 		l.By = bound.AccountByCommand
 	}
-	l.Dir, l.Default, _ = accounts.DirOf(acct, st.fl.found.Homes)
+	l.Dir, l.Default, _ = account.DirOf(acct, st.fl.found.Homes)
 	return l, nil
 }
 

@@ -40,7 +40,8 @@ run).
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
     compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line), with no `skein job` slot, and
+    counts every line), with no `skein job` slot unless machine.toml declares a `lint` job, whose slots the two
+    runs take (docs/testing.md, Slots), and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
     nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
     own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh
@@ -344,7 +345,7 @@ and a runtime says what the process is. Nothing else calls tmux, Superset or
 `claude`, and nothing but a runtime names an agent's program or its flags. `gate/runs.txt`
 says, program by program, which package starts each, and `hatch runs` (`TestHatchRunsHoldsTheTreeToGateRuns`, in make
 check's tests) holds the tree to it, with the sites where it cannot see the program named; a repo test holds `os/exec` to the packages it names. Today they are
-`internal/launcher`,
+`internal/adapters/launcher/tmux` and `internal/adapters/launcher/superset` (each its own program, and tmux a heavy job's host),
 `internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
@@ -435,8 +436,6 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/config/       machine, project, kind and agent files into one effective config
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/registry/     the projects on the machine, read only
-    internal/accounts/     cswap's usage and accounts, read only, never a credential (R6), and
-                           every Claude config home on the machine, by label
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
                            kind's max, the phase, the machine cap, memory, the disk, the account
     internal/domain/words/ a missing access as one finding text, for doctor and the plan
@@ -500,7 +499,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            machine/, the
                            OS reader: memory, swap, pressure, cores and boot; proc/,
                            the process table, spec.Processes: is a pid the process that
-                           wrote a record, its tree
+                           wrote a record, its tree; account/, cswap's usage and
+                           accounts, read only, never a credential (R6), and every Claude
+                           config home on the machine, by label
     internal/app/          L4: observe/, the one
                            gathering of what runs and its one Derive, for status, the plan
                            and the view; its sources are handed in, never imported;
@@ -510,8 +511,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            orphans, never unsaved work nor a live agent's
     internal/adapters/gitread/  a worktree's git status, read-only (R3, the view)
     internal/machine/      machine.toml, and the OS reader's names, forwarded
-    internal/launcher/     the one interface to tmux and Superset, and a fake (R8);
-                           exec.go is the one place tmux runs, job.go hosts a heavy job's command
+    kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in
+                           adapters/launcher/tmux and superset, a fake in fake/, and
+                           tmux's job.go hosts a heavy job's command
     kernel/spec's Runtime  the one interface to an agent CLI; its runtime #1 is
                            adapters/runtime/claude, whose transcript/ reads
                            Claude's transcripts; the claude --bg

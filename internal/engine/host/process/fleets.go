@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -90,7 +91,8 @@ type called struct {
 // Commands alone and makes no round. Each Command renews it. A fleet owned
 // with file has its own worker, so nothing changes; one owned with another
 // file, or on call with another file or environment, is refused, as is a
-// name or file Own refuses.
+// name or file Own refuses: a fleet off the list is refused naming that cause
+// and the line that hands it to the Engine.
 func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 	if err := ownable(name, file); err != nil {
 		return err
@@ -104,11 +106,9 @@ func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 		return nil
 	}
 	if c, ok := f.onCall[name]; ok && f.now().Before(c.until) {
-		switch {
-		case c.file != file:
-			return fmt.Errorf("%s is on call with another roster file, %s", name, c.file)
-		case !maps.Equal(c.env, env):
-			return fmt.Errorf("%s is on call for a Command run with another environment: run it again in a minute, once that worker has ended", name)
+		if c.file != file || !maps.Equal(c.env, env) {
+			// a command from another roster file or environment holds it on call for a minute
+			return errors.New(reasons.OffTheList(filepath.Dir(file)))
 		}
 	}
 	f.onCall[name] = called{file: file, env: maps.Clone(env), until: f.now().Add(spec.EngineCommandBound)}

@@ -32,8 +32,8 @@ func preToolUse(in spec.Event, d Deps) {
 	if out != nil {
 		_, _ = d.Out.Write(append(out, '\n')) //nolint:errcheck // fails open
 	}
-	if answered {
-		return
+	if answered || d.alone {
+		return // the messages' rate and held guards need the engine's counts; alone, they let it through
 	}
 	app := d.Deps
 	if app.Alive == nil {

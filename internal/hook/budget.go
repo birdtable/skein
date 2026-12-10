@@ -52,7 +52,9 @@ func budgetOf(event, guard string) int {
 // event on a closed PreToolUse entry. It runs under a deadline of the
 // entry's budget less margin, handed to every read; at the deadline a
 // recording entry exits 0 and a closed guard refuses, naming the budget,
-// whatever a store is still doing (R9).
+// whatever a store is still doing (R9). An entry that asked the engine is no
+// different: the plain PreToolUse entry, which answers alone when the engine
+// is slow, exits 0 where even that did not finish.
 func Run(runtime, event, guard string, d Deps) int {
 	budget := budgetOf(event, guard)
 	ctx, cancel := context.WithTimeout(d.ctx(), time.Duration(budget)*time.Second-margin)
@@ -77,7 +79,10 @@ func Run(runtime, event, guard string, d Deps) int {
 	case <-ctx.Done():
 	}
 	if asked {
-		return unanswered(event, late(time.Duration(budget)*time.Second-margin), d)
+		if alone(event, guard) {
+			return 0 // R9: the plain entry's guards fail open, and nothing could decide in time
+		}
+		return unanswered(event, fmt.Sprintf(noAnswer, budget), d)
 	}
 	if event == EvPreToolUse && guard != "" {
 		return refuse(d, fmt.Sprintf("skein: the %s guard could not finish in %d s, so it refuses", guard, budget))

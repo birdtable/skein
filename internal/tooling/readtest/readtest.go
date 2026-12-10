@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
@@ -132,7 +132,7 @@ func Config(t testing.TB) read.Config {
 		ClaudeDir:    claude,
 		CswapDir:     filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
 		ClaudeHome:   claude,
-		ReadAccounts: accounts.Sight,
+		ReadAccounts: account.Sight,
 		Binding:      bound.Read,
 		Observe:      observe.Port{},
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it

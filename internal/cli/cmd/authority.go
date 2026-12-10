@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -61,7 +61,7 @@ func personsFlags(pastLimit bool, account string) int {
 
 // accountFor refuses --account, ending refused, from an agent or for a label that
 // matches no home; asked is "" for no flag. The words of the second
-// are accounts.Match's.
+// are account.Match's.
 func accountFor(fl *crew, asked string) int {
 	if asked == "" {
 		return 0
@@ -70,7 +70,7 @@ func accountFor(fl *crew, asked string) int {
 		return code
 	}
 	if _, err := fl.found.Account(asked); err != nil {
-		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("--account %s: %s", asked, accounts.Pathless(err)))))
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("--account %s: %s", asked, account.Pathless(err)))))
 	}
 	return 0
 }

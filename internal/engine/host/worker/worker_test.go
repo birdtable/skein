@@ -297,6 +297,43 @@ func TestAWorkerOnCallEndsOfItselfAndOnlyThen(t *testing.T) {
 	until(t, s, read, "tidy's second worker on call", func() bool { return ran(runs, "tidy") == 2 })
 }
 
+// A worker on call that ends of itself, its wait for a Command over with
+// none, ended cleanly, whatever the list says: where its fleet is still
+// listed (its time on call is the Command's bound, longer than the worker's
+// wait), that is not a crash, so it is not held back by a pause, not counted
+// toward Most and not followed by "off the list".
+//
+// What it costs when this fails: the log of a fleet's idle worker on call
+// reads as a flap (starts, exit 0, runs again in 10s, off the list, starts),
+// and a few Commands in an hour hold the worker, so the fleet's next Command
+// finds none to answer it.
+func TestAWorkerOnCallThatEndsIdleWhileListedIsNoCrash(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	runs := filepath.Join(dir, "runs")
+	tidy := fleetIn(t, dir, "tidy")
+	tidy.OnCall = true
+	s := newSaid()
+	stop := inBackground(t, spec.Workers{
+		Program: fake.Program(t, dir, "idle", fake.AppendArgs(runs), fake.Sleep(100*time.Millisecond)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  func() ([]spec.Fleet, error) { return []spec.Fleet{tidy}, nil }, // listed throughout
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Most: 2, Window: time.Hour,
+	})
+	until(t, s, nil, "four ends of tidy's worker on call", func() bool { return s.count("tidy's worker on call ended: exit 0") >= 4 || s.has("held:") })
+	stop()
+	for _, bad := range []string{"runs again in", "held:", "off the list"} {
+		if s.has(bad) {
+			t.Errorf("an idle worker on call, its fleet still listed, said %q:\n%s", bad, s)
+		}
+	}
+	if s.count("tidy's worker on call ended: exit 0") < 4 {
+		t.Errorf("tidy's worker on call was not run again after each idle end:\n%s", s)
+	}
+}
+
 // A fleet's worker that ends at every start runs again after a pause that
 // doubles with each end in the window, and once it has ended Most times
 // in the window it is held, said once, and not run again before Run ends.
