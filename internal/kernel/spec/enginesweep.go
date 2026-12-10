@@ -49,3 +49,35 @@ type NoteBodies interface { //nolint:iface // a port: facts/inbox fills it and t
 	Old(fleet string, before time.Time) ([]string, error)
 	Remove(path string) error
 }
+
+// A CompactRule is when a database's file is compacted and how long the
+// writer may be held for it: MinFree, the share of the file's blocks a
+// delete freed (0.25 is a quarter), at or above which it runs; MaxReplay,
+// the most statements the writer may commit while the copy is made; and
+// Hold, the longest the writer and the reads wait for the replay and the
+// swap, past which the compaction gives up and the file stays as it was.
+type CompactRule struct {
+	MinFree   float64
+	MaxReplay int
+	Hold      time.Duration
+}
+
+// A Compacted is what one compaction of a database's file did: its bytes
+// (the file and its log) before and after, its blocks and how many were
+// free when it began, the writer's statements run again on the copy, and
+// how long it took. Skipped says why it did not run, "" when it ran.
+type Compacted struct {
+	Before, After int64
+	Blocks, Free  int64
+	Replayed      int
+	Took          time.Duration
+	Skipped       string
+}
+
+// A Compactor is a database whose file can be compacted: a fresh copy put
+// in its place once a delete has freed at least rule's share of it, so the
+// file gives back what the delete left. A compaction that fails leaves the
+// file as it was and says why.
+type Compactor interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+	Compact(ctx context.Context, rule CompactRule) (Compacted, error)
+}

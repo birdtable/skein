@@ -1,0 +1,340 @@
+//go:build cgo
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// compactRule is the rule the tests compact under: a quarter free, and a
+// hold long enough for a loaded machine, as the Engine's is not.
+var compactRule = spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: 2 * time.Second}
+
+// sweptDB is a writer over a made-up database of 400,000 old rows, 80% of
+// them deleted as a sweep deletes them, and checkpointed: its file is as
+// big as before and mostly free blocks.
+func sweptDB(t *testing.T) (*Writer, string) {
+	t.Helper()
+	ctx := t.Context()
+	path := filepath.Join(isolate.TempDir(t), "record.duckdb")
+	w, err := OpenWriter(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	writeSQL(t, w, `CREATE SEQUENCE kept_id`)
+	writeSQL(t, w, `CREATE TABLE calls (id BIGINT DEFAULT nextval('kept_id'), ts TIMESTAMP, kind VARCHAR, data VARCHAR)`)
+	writeSQL(t, w, `INSERT INTO calls (ts, kind, data) SELECT TIMESTAMP '2026-12-01' + to_microseconds(i * 1000), 'edge-' || (i % 7),
+		md5(i::VARCHAR) || md5((i * 3)::VARCHAR) FROM range(400000) t(i)`)
+	writeSQL(t, w, `DELETE FROM calls WHERE ts < TIMESTAMP '2026-12-01' + INTERVAL 320 SECOND`)
+	if _, err := w.s.db.ExecContext(ctx, `CHECKPOINT`); err != nil {
+		t.Fatal(err)
+	}
+	return w, path
+}
+
+// writeSQL runs q as one of the writer's writes.
+func writeSQL(t *testing.T, w *Writer, q string, args ...any) {
+	t.Helper()
+	if err := w.queue(t.Context(), func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, q, args...)
+		return err
+	}); err != nil {
+		t.Fatal(q, err)
+	}
+}
+
+// rowsIn is the rows of table in the database the writer holds.
+func rowsIn(t *testing.T, w *Writer, table string) int64 {
+	t.Helper()
+	var n int64
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM `+table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// writing is a writer's writes made while a compaction runs: facts (their
+// seq the store's sequence's), calls (kept_id's) and a RETURNING write each
+// round, until stop. Each write that answered nil is counted.
+type writesOn struct {
+	puts, calls atomic.Int64
+	errs        []error
+	mu          sync.Mutex
+	stop        chan struct{}
+	done        sync.WaitGroup
+}
+
+func writeOn(t *testing.T, w *Writer) *writesOn {
+	t.Helper()
+	wr := &writesOn{stop: make(chan struct{})}
+	wr.done.Go(func() {
+		for i := 0; ; i++ {
+			select {
+			case <-wr.stop:
+				return
+			default:
+			}
+			err := w.Put(context.Background(), []spec.Fact{{Entity: "agent:builder-" + strconv.Itoa(i), Field: "state", Value: "busy",
+				Source: "test", At: time.Unix(int64(i), 0)}}, "test", strconv.Itoa(i))
+			if err == nil {
+				wr.puts.Add(1)
+			}
+			if err == nil {
+				err = w.queue(context.Background(), func(ctx context.Context, tx *sql.Tx) error {
+					var id int64
+					return tx.QueryRowContext(ctx, `INSERT INTO calls (ts, kind, data) VALUES ($1, 'kept', 'x') RETURNING id`,
+						time.Date(2026, 12, 10, 0, 0, i, 0, time.UTC)).Scan(&id)
+				})
+				if err == nil {
+					wr.calls.Add(1)
+				}
+			}
+			if err != nil {
+				wr.mu.Lock()
+				wr.errs = append(wr.errs, err)
+				wr.mu.Unlock()
+				return
+			}
+		}
+	})
+	return wr
+}
+
+func (wr *writesOn) end(t *testing.T) {
+	t.Helper()
+	close(wr.stop)
+	wr.done.Wait()
+	for _, err := range wr.errs {
+		t.Errorf("a write while the file was compacted: %v", err)
+	}
+}
+
+// reading reads the database while a compaction runs, and keeps its
+// longest wait and its errors.
+type readsOn struct {
+	longest atomic.Int64
+	errs    atomic.Int64
+	last    atomic.Value
+	stop    chan struct{}
+	done    sync.WaitGroup
+}
+
+func readOn(w *Writer) *readsOn {
+	r := &readsOn{stop: make(chan struct{})}
+	r.done.Go(func() {
+		for {
+			select {
+			case <-r.stop:
+				return
+			default:
+			}
+			began := time.Now()
+			var n int64
+			if err := w.s.db.QueryRowContext(context.Background(), `SELECT count(*) FROM calls`).Scan(&n); err != nil {
+				r.errs.Add(1)
+				r.last.Store(err.Error())
+			}
+			if took := int64(time.Since(began)); took > r.longest.Load() {
+				r.longest.Store(took)
+			}
+		}
+	})
+	return r
+}
+
+func (r *readsOn) end(t *testing.T) {
+	t.Helper()
+	close(r.stop)
+	r.done.Wait()
+	if n := r.errs.Load(); n > 0 {
+		t.Errorf("%d reads failed while the file was compacted, the last: %v", n, r.last.Load())
+	}
+	if longest := time.Duration(r.longest.Load()); longest > 2*time.Second {
+		t.Errorf("a read waited %s while the file was compacted, over 2s", longest)
+	}
+}
+
+func TestTheSweepShrinksTheFile(t *testing.T) {
+	w, path := sweptDB(t)
+	wr := writeOn(t, w)
+	r := readOn(w)
+	var during int64
+	w.copied = func() {
+		// the copy is made: the writer goes on while it waits for the replay
+		for at := wr.calls.Load(); wr.calls.Load() < at+20; {
+			time.Sleep(time.Millisecond)
+		}
+		during = wr.calls.Load()
+	}
+	got, err := w.Compact(t.Context(), compactRule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond) // reads and writes go on after the swap
+	wr.end(t)
+	r.end(t)
+	if got.Skipped != "" {
+		t.Fatalf("skipped: %s", got.Skipped)
+	}
+	usedBefore := (got.Blocks - got.Free) * got.Before / got.Blocks
+	t.Logf("file %d bytes before, %d after (%d of %d blocks free); %d statements run again; %s",
+		got.Before, got.After, got.Free, got.Blocks, got.Replayed, got.Took)
+	if got.After >= got.Before/2 {
+		t.Errorf("the file is %d bytes after compaction, from %d: not smaller by what the delete freed", got.After, got.Before)
+	}
+	if got.After > usedBefore*3/2 {
+		t.Errorf("the file is %d bytes after compaction, over half again the %d its used blocks took", got.After, usedBefore)
+	}
+	if got.Replayed == 0 || during == 0 {
+		t.Errorf("no write was run again (%d statements, %d writes made during the copy)", got.Replayed, during)
+	}
+	if _, err := os.Stat(path + compactSuffix); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copy's file is still there: %v", err)
+	}
+	// every write that answered nil is in the file now in place, and in
+	// it again once it is opened afresh
+	want := func(w *Writer) {
+		t.Helper()
+		if n := rowsIn(t, w, "facts"); n != wr.puts.Load() {
+			t.Errorf("facts holds %d rows, %d were put", n, wr.puts.Load())
+		}
+		if n := rowsIn(t, w, "calls WHERE kind = 'kept'"); n != wr.calls.Load() {
+			t.Errorf("calls holds %d written rows, %d were written", n, wr.calls.Load())
+		}
+		if n := rowsIn(t, w, "(SELECT id FROM calls GROUP BY id HAVING count(*) > 1)"); n != 0 {
+			t.Errorf("%d ids of calls are given twice: the sequence went back", n)
+		}
+	}
+	want(w)
+	writeSQL(t, w, `INSERT INTO calls (ts, kind, data) VALUES (now(), 'after', 'x')`)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	again, err := OpenWriter(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = again.Close() })
+	want(again)
+	if n := rowsIn(t, again, "calls WHERE kind = 'after'"); n != 1 {
+		t.Errorf("a write after the swap is not in the file: %d rows", n)
+	}
+}
+
+func TestACompactionThatFailsLeavesTheFileAsItWas(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rule spec.CompactRule
+		why  string
+	}{
+		{"more writes than its replay takes", spec.CompactRule{MinFree: 0.25, MaxReplay: 1, Hold: 2 * time.Second}, "more than 1 statements"},
+		{"a hold too short for its replay", spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: time.Nanosecond}, "past its hold"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, path := sweptDB(t)
+			before := rowsIn(t, w, "calls")
+			w.copied = func() {
+				for i := range 5 {
+					writeSQL(t, w, `INSERT INTO calls (ts, kind, data) VALUES ($1, 'during', 'x')`, time.Unix(int64(i), 0))
+				}
+			}
+			got, err := w.Compact(t.Context(), tc.rule)
+			if err == nil || !strings.Contains(err.Error(), tc.why) {
+				t.Fatalf("err = %v, want one saying %q", err, tc.why)
+			}
+			if got.After != 0 {
+				t.Errorf("a failed compaction says the file is %d bytes after it", got.After)
+			}
+			if _, err := os.Stat(path + compactSuffix); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("the copy's file is still there: %v", err)
+			}
+			if n := rowsIn(t, w, "calls"); n != before+5 {
+				t.Errorf("calls holds %d rows, want %d", n, before+5)
+			}
+			size, err := FileSize(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if size < got.Before {
+				t.Errorf("the file shrank to %d from %d, though its compaction failed", size, got.Before)
+			}
+			writeSQL(t, w, `INSERT INTO calls (ts, kind, data) VALUES (now(), 'after', 'x')`)
+		})
+	}
+}
+
+func TestAFileWithFewFreeBlocksIsNotCompacted(t *testing.T) {
+	path := filepath.Join(isolate.TempDir(t), "record.duckdb")
+	w, err := OpenWriter(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	writeSQL(t, w, `CREATE TABLE calls AS SELECT i, md5(i::VARCHAR) AS data FROM range(100000) t(i)`)
+	if _, err := w.s.db.ExecContext(t.Context(), `CHECKPOINT`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.Compact(t.Context(), compactRule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Skipped == "" || got.After != 0 {
+		t.Fatalf("compacted a file with %d of %d blocks free: %+v", got.Free, got.Blocks, got)
+	}
+	t.Log(got.Skipped)
+}
+
+func TestCloseStopsACompaction(t *testing.T) {
+	w, path := sweptDB(t)
+	closed := make(chan error, 1)
+	w.copied = func() {
+		go func() { closed <- w.Close() }()
+		for w.compacting.Load() != nil && !w.isClosed() {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	_, err := w.Compact(t.Context(), compactRule)
+	if err == nil {
+		t.Fatal("a compaction went on through its writer's close")
+	}
+	if err := <-closed; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + compactSuffix); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copy's file is still there: %v", err)
+	}
+	again, err := OpenWriter(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = again.Close() }()
+	if n := rowsIn(t, again, "calls"); n != 80000 {
+		t.Errorf("calls holds %d rows after the close, want 80000", n)
+	}
+}
+
+// isClosed is whether w's Close has begun.
+func (w *Writer) isClosed() bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return w.closed
+}
