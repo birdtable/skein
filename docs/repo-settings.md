@@ -84,6 +84,26 @@ Named `main`, on the default branch, active, with no one to bypass it.
 - **Not required:** the macOS job (`os`) and
   `race-all`, and the nightly. They find what the platform did not give us;
   they hold nothing.
+- **Which systems gate, and why the others do not.** The release's `os` job is `go test` on
+  `macos-latest` (arm) beside Linux, and that is the whole gate.
+  - *macOS on Intel (`macos-26-intel`) is nightly only.* The same tests that pass on the arm
+    hosted macOS runner go red there, each for the host's speed and nothing the code does wrong: git's first
+    call takes past gitrun's 10 s deadline (`git config could not be read`, `no credential helper
+    is set` in the login test, `roster lag not read: git rev-parse: context deadline exceeded` in
+    the acceptance goldens), and the Engine's socket gives no answer to `/event` within 3 s, which
+    fails the journey and the closed-guard tests, leaves a test double's nil `ProjectRows` to
+    panic under the HTTP server, and leaves `run-records-unsent` files and a `machine.duckdb.wal`
+    where the state-folder and dry-stop tests look for none. The acceptance suite takes about 33
+    minutes there. Raising the deadlines to fit one slow host would loosen them for every
+    machine, so the leg stays in `long-runs.yml` for a person to read and never holds a merge.
+  - *Windows is not a gate and not in the nightly.* skein does not support Windows as a system
+    (docs/wsl.md), and a run there fails in 60 packages and over a thousand tests, from causes
+    that are the port itself and not a flake: go-proc refuses to start the test stand-ins (`the
+    run is refused and its program was not started`, behind most of the acceptance tests), git
+    fails to spawn the null device the account tests point its config at (`cannot spawn NUL`),
+    the project registry cannot be read at the path the test gives it, and the view's every route
+    answers 500. Making them pass is a port, and `long-runs.yml` does
+    not run the leg, and a repo test holds the matrix to macOS alone.
 - **No merge queue:** a drain's pull request is the landing. `test.yml` also answers the merge
   queue's `merge_group` with the drain's checks, but `public-text.yml` runs on pull requests alone
   and would have to answer it first.
