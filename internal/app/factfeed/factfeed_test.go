@@ -3,7 +3,10 @@ package factfeed
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -293,5 +296,55 @@ func TestAFleetWithNoFactsAndADownEngineHoldNothing(t *testing.T) {
 	}
 	if _, ok, err := mk(downRows{}).Resume(t.Context(), acme); err != nil || ok {
 		t.Errorf("a resume with the engine down: held %v, %v; want nothing held and no error", ok, err)
+	}
+}
+
+// slowRows is a record that takes each put in, counted, and answers none
+// before its caller gives up.
+type slowRows struct {
+	*factfake.FactRows
+	puts atomic.Int32
+}
+
+func (r *slowRows) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
+	r.puts.Add(1)
+	<-ctx.Done()
+	return spec.FactRound{}, fmt.Errorf("the record gave no answer: %w", ctx.Err())
+}
+
+// A put that gets no answer in time is not sent again while the record may
+// still be writing it: its file's notes wait, with what is read after, for
+// PutHold, and then go in one put.
+//
+// What it costs when this fails: a busy Engine is sent the same history
+// each round, puts it again behind the first, and its queue only grows.
+func TestAPutWithNoAnswerIsNotSentAgainWhileItMayStillBeWritten(t *testing.T) {
+	t.Parallel()
+	rows := &slowRows{FactRows: &factfake.FactRows{}}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	f := New(t.Context(), Options{Rows: rows, Fleets: func() []string { return []string{"acme"} }, Read: read(), Machine: "box",
+		After: time.Hour, Now: func() time.Time { return now }, Resolve: func(s string) (string, string, bool) {
+			w, ok := sessions()[s]
+			return w[0], w[1], ok
+		}})
+	a := file("/h/.claude/projects/a/s1.jsonl")
+	flush := func() error {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		return f.Flush(ctx)
+	}
+	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("one"), said("s1", 0))
+	if err := flush(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a put with no answer flushed with %v", err)
+	}
+	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 100, 200, []byte("two"), said("s1", 100))
+	now = now.Add(PutHold / 2)
+	if err := flush(); err != nil || rows.puts.Load() != 1 {
+		t.Errorf("a flush within PutHold of a put with no answer: %v, and %d puts, want the notes held and 1 put", err, rows.puts.Load())
+	}
+	now = now.Add(PutHold)
+	_ = flush()
+	if rows.puts.Load() != 2 {
+		t.Errorf("past PutHold the held notes went in %d puts in all, want 2", rows.puts.Load())
 	}
 }

@@ -100,38 +100,49 @@ func sweeps() []ageOut {
 	}
 }
 
-// Sweep deletes, in one transaction, each detail table's rows dated before
-// cutoff whose session's total is written or that have no session, keeping
-// a row a kept row names, and counts the old rows kept for a session with
-// no total yet; then it checkpoints, so the file gives the space back. A
+// sweepChunk is the most rows one job of the sweep deletes: the writer is
+// held for one chunk, never a whole table.
+const sweepChunk = 10000
+
+// Sweep deletes each detail table's rows dated before cutoff whose
+// session's total is written or that have no session, keeping a row a kept
+// row names, and counts the old rows kept for a session with no total yet;
+// then it checkpoints when rows went, so the file gives the space back. A
 // table the database does not hold is not swept and not told.
+//
+// It is the intake's: each table goes in jobs of sweepChunk rows, each in
+// a transaction of its own and below every request (queueIntake), so no
+// request waits behind a table's delete. A table is swept in the order
+// sweeps() gives, so a stop between two chunks leaves what the next sweep
+// finishes.
 func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
 	cutoff = cutoff.UTC()
-	var out []spec.Swept
-	err := w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		out = nil
-		held, err := tables(ctx, tx)
-		if err != nil {
-			return err
-		}
-		has := func(t string) bool { return held[t] }
-		if !has("session_totals") {
-			return nil // no session is done, so no detail goes
-		}
-		for _, sw := range sweeps() {
-			if !has(sw.table) || !all(has, sw.needs) {
-				continue
-			}
-			s, err := sw.run(ctx, tx, has, cutoff)
-			if err != nil {
-				return fmt.Errorf("sweep %s: %w", sw.table, err)
-			}
-			out = append(out, s)
-		}
-		return nil
-	})
-	if err != nil {
+	var held map[string]bool
+	if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
+		held, err = tables(ctx, tx)
+		return err
+	}); err != nil {
 		return nil, err
+	}
+	if !held["session_totals"] {
+		return nil, nil // no session is done, so no detail goes
+	}
+	has := func(t string) bool { return held[t] }
+	var out []spec.Swept
+	var deleted int64
+	for _, sw := range sweeps() {
+		if !has(sw.table) || !all(has, sw.needs) {
+			continue
+		}
+		s, err := w.sweepTable(ctx, sw, has, cutoff)
+		if err != nil {
+			return nil, fmt.Errorf("sweep %s: %w", sw.table, err)
+		}
+		deleted += s.Deleted
+		out = append(out, s)
+	}
+	if deleted == 0 {
+		return out, nil
 	}
 	if _, err := w.s.db.ExecContext(ctx, `CHECKPOINT`); err != nil {
 		return out, fmt.Errorf("checkpoint after the sweep: %w", err)
@@ -139,30 +150,49 @@ func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, err
 	return out, nil
 }
 
-// run is sw's delete at cutoff, and its count of rows kept waiting.
-func (sw ageOut) run(ctx context.Context, tx *sql.Tx, has func(string) bool, cutoff time.Time) (spec.Swept, error) {
+// sweepTable is sw's table swept at cutoff, a job of the intake a chunk.
+func (w *Writer) sweepTable(ctx context.Context, sw ageOut, has func(string) bool, cutoff time.Time) (spec.Swept, error) {
 	s := spec.Swept{Table: sw.table, Cutoff: cutoff}
+	if sw.table != costLinesTable {
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
+			return tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s < $1 AND NOT %s`, sw.table, sw.at, done(sw.table)),
+				cutoff).Scan(&s.Waiting)
+		}); err != nil {
+			return s, err
+		}
+	}
+	for {
+		var n int64
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
+			n, err = sw.runChunk(ctx, tx, has, cutoff, sweepChunk)
+			return err
+		}); err != nil {
+			return s, err
+		}
+		s.Deleted += n
+		if n < sweepChunk {
+			return s, nil
+		}
+	}
+}
+
+// runChunk is sw's delete at cutoff of at most limit rows, and how many went.
+func (sw ageOut) runChunk(ctx context.Context, tx *sql.Tx, has func(string) bool, cutoff time.Time, limit int) (int64, error) {
+	var q string
 	if sw.table == costLinesTable {
 		// a step's cost lines go with it: they have no session or date of
 		// their own
-		res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM cost_lines WHERE step_id IN (SELECT s.id FROM steps s WHERE %s AND %s)`,
-			stepGoes(has), stepFree(has)), cutoff)
-		if err != nil {
-			return s, err
-		}
-		s.Deleted, err = res.RowsAffected()
-		return s, err
+		q = fmt.Sprintf(`DELETE FROM cost_lines WHERE rowid IN (SELECT c.rowid FROM cost_lines c WHERE c.step_id IN (SELECT s.id FROM steps s WHERE %s AND %s) LIMIT %d)`,
+			stepGoes(has), stepFree(has), limit)
+	} else {
+		q = fmt.Sprintf(`DELETE FROM %[1]s WHERE rowid IN (SELECT rowid FROM %[1]s WHERE %[2]s < $1 AND %[3]s AND %[4]s LIMIT %[5]d)`,
+			sw.table, sw.at, done(sw.table), sw.keeps(has), limit)
 	}
-	if err := tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT count(*) FROM %s WHERE %s < $1 AND NOT %s`, sw.table, sw.at, done(sw.table)),
-		cutoff).Scan(&s.Waiting); err != nil {
-		return s, err
-	}
-	res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE %s < $1 AND %s AND %s`, sw.table, sw.at, done(sw.table), sw.keeps(has)), cutoff)
+	res, err := tx.ExecContext(ctx, q, cutoff)
 	if err != nil {
-		return s, err
+		return 0, err
 	}
-	s.Deleted, err = res.RowsAffected()
-	return s, err
+	return res.RowsAffected()
 }
 
 // all is whether has holds every one of names.

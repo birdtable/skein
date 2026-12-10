@@ -13,6 +13,11 @@
 // Resume once read it, so a note the record refuses, one from past there,
 // is Refused once, and its feeder reads the file again from Resume;
 // refused again there, it is left there and not told again.
+//
+// A put that got no answer in time may still be being written: its files'
+// notes wait, merged with what is read after, for PutHold before they are
+// sent again, so a record that is slow is not sent the same notes each
+// round.
 package factfeed
 
 import (
@@ -47,6 +52,7 @@ type Options struct {
 	After   time.Duration // FlushAfter when zero
 	Cap     int64         // PutCap when zero
 	Warn    func(error)
+	Now     func() time.Time // time.Now when nil
 }
 
 // FlushAfter is how long a note waits for its put, and PutCap the most of
@@ -55,6 +61,10 @@ const (
 	FlushAfter = 500 * time.Millisecond
 	PutCap     = 24 << 20
 )
+
+// PutHold is how long the notes of a put that got no answer in time wait
+// before they are sent again.
+const PutHold = 30 * time.Second
 
 // A Feeder is the record as the view's transcript cache stores it:
 // spec.TranscriptStore, and the sweeps of its walks.
@@ -74,6 +84,9 @@ type Feeder struct {
 	// said so
 	refused map[key]int64
 	told    map[key]bool
+	// sent is when each file of a put that got no answer in time may be
+	// sent again
+	sent map[key]time.Time
 }
 
 var _ spec.TranscriptStore = (*Feeder)(nil)
@@ -106,7 +119,11 @@ type note struct {
 // and outlive its end.
 func New(ctx context.Context, o Options) *Feeder {
 	o.After, o.Cap = cmp.Or(o.After, FlushAfter), cmp.Or(o.Cap, PutCap)
-	return &Feeder{o: o, ctx: context.WithoutCancel(ctx), notes: map[key]*note{}, fleet: map[key]string{}, refused: map[key]int64{}, told: map[key]bool{}}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Feeder{o: o, ctx: context.WithoutCancel(ctx), notes: map[key]*note{}, fleet: map[key]string{}, refused: map[key]int64{}, told: map[key]bool{},
+		sent: map[key]time.Time{}}
 }
 
 // Resume is where a fleet's record stopped reading the file, the parser's
@@ -208,18 +225,10 @@ func (f *Feeder) flushLater() {
 func (f *Feeder) Flush(ctx context.Context) error {
 	f.flush.Lock()
 	defer f.flush.Unlock()
-	f.mu.Lock()
-	if f.closed {
-		f.mu.Unlock()
+	notes, sweeps, ok := f.take()
+	if !ok {
 		return nil
 	}
-	notes, sweeps := f.notes, f.sweeps
-	f.notes, f.sweeps = map[key]*note{}, nil
-	if f.timer != nil {
-		f.timer.Stop()
-		f.timer = nil
-	}
-	f.mu.Unlock()
 	byFleet := map[string][]*note{}
 	for _, n := range sortedNotes(notes) {
 		fleet, ok := f.fleetOf(n)
@@ -243,6 +252,9 @@ func (f *Feeder) Flush(ctx context.Context) error {
 		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts): // stored nowhere, as a file of no fleet
 		case err != nil:
 			failed = cmp.Or(failed, err)
+			if errors.Is(err, context.DeadlineExceeded) {
+				f.hold(byFleet[fleet])
+			}
 			f.requeue(byFleet[fleet], nil)
 		}
 	}
@@ -253,6 +265,36 @@ func (f *Feeder) Flush(ctx context.Context) error {
 	f.arm()
 	f.mu.Unlock()
 	return failed
+}
+
+// take is what is queued for a put, and stops the timer: the notes but
+// those of a file still held (hold), which wait queued; false once f is
+// closed.
+func (f *Feeder) take() (map[key]*note, []spec.FactSweep, bool) {
+	f.mu.Lock()
+	if f.closed {
+		f.mu.Unlock()
+		return nil, nil, false
+	}
+	notes, sweeps := f.notes, f.sweeps
+	f.notes, f.sweeps = map[key]*note{}, nil
+	if f.timer != nil {
+		f.timer.Stop()
+		f.timer = nil
+	}
+	now := f.o.Now()
+	var wait []*note
+	for k, n := range notes {
+		if until, ok := f.sent[k]; ok && now.Before(until) {
+			wait = append(wait, n) // its last put may still be being written
+			delete(notes, k)
+		} else {
+			delete(f.sent, k)
+		}
+	}
+	f.mu.Unlock()
+	f.requeue(wait, nil)
+	return notes, sweeps, true
 }
 
 // put sends notes to fleet's record in as few puts as fit the cap, the
@@ -281,6 +323,17 @@ func (f *Feeder) put(ctx context.Context, fleet string, notes []*note, sweeps []
 		}
 	}
 	return nil
+}
+
+// hold keeps notes' files from the next puts for PutHold: a put of them
+// got no answer in time, and the record may still be writing it.
+func (f *Feeder) hold(notes []*note) {
+	until := f.o.Now().Add(PutHold)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, n := range notes {
+		f.sent[keyOf(n.id)] = until
+	}
 }
 
 // fleetOf is the fleet n's file is stored in, from its session, false while
