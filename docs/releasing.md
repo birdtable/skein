@@ -93,10 +93,10 @@ script it names must exist, and every asset it lists must be one the release bui
    the proven drain landed as, on main; `git push origin vX.Y.Z` pushes it. Pushing a tag
    starts no build.
 5. **The release workflow builds and publishes it, on hosted runners.** A person starts
-   `release.yml` by hand (`workflow_dispatch`, naming the tag). It has two jobs: `release`, a call
-   of birdtable/ci's `go-release.yml` at a full commit sha, whose token only reads, and
-   `publish`, the one job whose token writes. The call's jobs (birdtable/ci `docs/go-release.md`
-   says what each does and every setting) are, in order:
+   `release.yml` by hand (`workflow_dispatch`, naming the tag). It has one job, `release`, a call
+   of birdtable/ci's `go-release.yml` at a full commit sha, with no steps of its own; it grants the
+   call `contents: write`, which only the call's `publish` job takes. The call's jobs
+   (birdtable/ci `docs/go-release.md` says what each does and every setting) are, in order:
    - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N` (a test tag adds `-ci-test`)
      or a lightweight tag, and a version with no `.changes/<version>.md`, with notes that are only
      a heading, or that is not the latest version `.changes` holds;
@@ -128,14 +128,13 @@ script it names must exist, and every asset it lists must be one the release bui
      shipped but not tested here; `long-runs.yml` tests it every night;
    - **check:** only when the two builds' `checksums.txt` are the same, it hands back build's
      archives and packages, `checksums.txt` and the version's notes, `.changes/<version>.md`
-     without its heading, as one artifact, with the commit it proved.
-
-   **publish** then runs only when the whole call is green. It checks out and builds nothing: it
-   takes the call's artifact, holds the tag to the commit the call proved and each asset to
-   `checksums.txt`, and `gh release create` publishes them with those notes. A real tag's
-   release is public; a test tag's is a draft. Publish then asks GitHub for the release it made:
-   named for the tag, a draft only for a test tag, and nine assets (the four archives, the four
-   packages and `checksums.txt`).
+     without its heading, as one artifact, with the commit it proved;
+   - **publish:** the one job whose token writes, and only when every job before it is green. It
+     checks out and builds nothing: it takes check's artifact, holds the tag to the commit verdict
+     proved and each asset to `checksums.txt`, and `gh release create` publishes them with those
+     notes. A real tag's release is public; a test tag's is a draft. It then asks GitHub for the
+     release it made: named for the tag, a draft only for a test tag, and nine assets (the four
+     archives, the four packages and `checksums.txt`).
 
    So before `gh release create` publishes, the tree must have its drain's proof, go test must
    pass on macOS, the two builds must be the same, the Linux archive's `skein version` must print
@@ -150,7 +149,7 @@ script it names must exist, and every asset it lists must be one the release bui
      empty home, `go install` fetches the tag through the proxy and the binary it builds
      reports that tag.
 
-A **test tag**, `vX.Y.Z-ci-test`, goes through all eight jobs and is published only as a
+A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.

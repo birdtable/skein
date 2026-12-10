@@ -35,36 +35,43 @@ func callInput(wf, key string) string {
 	return ""
 }
 
-// The release is birdtable/ci's go-release.yml, called at a full commit sha, and publish, the one
-// job whose token writes (#3574, birdtable/ci docs/go-release.md). The call runs no test again but
+// The release is birdtable/ci's go-release.yml, called at a full commit sha, and nothing else: no
+// job of release.yml has steps of its own, and the call alone is granted contents: write, which
+// go-release.yml gives its publish job alone (#3574, birdtable/ci docs/go-release.md). The call runs no test again but
 // on the systems a drain's proof leaves out, builds only a tree a drain proved, twice to the same
 // bytes, and installs it on Linux and macOS; its own fixture tests hold its jobs to that. What this
 // repo holds is what it gives the call: the drain's proof (test.yml, from a drain or the merge
-// queue alone), the four engines, the install runners and the smoke's PASS by name, os on macOS,
-// and a publish that builds nothing and checks the call's artifact against the commit it proved
-// before it publishes. .goreleaser.yaml builds with no path of the runner and the commit's time, in
+// queue alone), the four engines, the install runners and the smoke's PASS by name, and os on
+// macOS. .goreleaser.yaml builds with no path of the runner and the commit's time, in
 // the binary and in every file of the archive, so two builds can be the same.
 //
-// What it costs when this fails: a tag whose tree nothing proved is published, what is published
-// is not what the tag builds, or an archive that does not run on a Mac goes out.
-func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) {
+// What it costs when this fails: a tag whose tree nothing proved is built and handed on, what is
+// handed on is not what the tag builds, an archive that does not run on a Mac goes out, or a job
+// of this repository's own takes a token that writes.
+func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/release.yml")
 	jobs := ciJobs(wf)
-	if len(jobs) != 2 || jobs["release"] == nil || jobs["publish"] == nil {
-		t.Fatalf("release.yml's jobs are %d, want release, the call, and publish", len(jobs))
+	if len(jobs) != 1 || jobs["release"] == nil {
+		t.Fatalf("release.yml's jobs are %d, want release, the call, alone", len(jobs))
+	}
+	if strings.Contains(wf, "\n    steps:") || strings.Contains(wf, "\n    runs-on:") {
+		t.Error("release.yml has a job of its own, with steps or a runner: every job is a call")
 	}
 	if got := ciKey(jobs["release"], "uses"); !regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-release\.yml@[0-9a-f]{40} # `).MatchString(got) {
 		t.Errorf("release.yml's release job uses %q, want birdtable/ci's go-release.yml at a full commit sha", got)
 	}
-	if got := ciKey(jobs["publish"], "needs"); got != "release" {
-		t.Errorf("release.yml's publish needs %q, want release: it publishes only when the whole call is green", got)
-	}
 	if !strings.Contains(wf, "\npermissions:\n  contents: read\n  actions: read\n\n") {
-		t.Error("release.yml's token does not read contents alone: only publish writes")
+		t.Error("release.yml's token does not read contents and actions alone")
 	}
-	if strings.Count(wf, "contents: write") != 1 || !strings.Contains(strings.Join(jobs["publish"], "\n"), "      contents: write") {
-		t.Error("a job besides publish can write contents")
+	writes := 0
+	for _, l := range strings.Split(wf, "\n") {
+		if code := strings.TrimSpace(l); !strings.HasPrefix(code, "#") && strings.Contains(code, ": write") {
+			writes++
+		}
+	}
+	if writes != 1 || !strings.Contains(strings.Join(jobs["release"], "\n"), "    permissions:\n      contents: write\n      actions: read\n") {
+		t.Error("release.yml grants a write besides contents: write on the call, the one its publish job takes")
 	}
 	if strings.Contains(strings.Join(jobs["release"], "\n"), "secrets") {
 		t.Error("release.yml hands the call a secret: it builds with a token that only reads")
@@ -101,16 +108,6 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 	}
 	if osCmd := callInput(wf, "os-command"); !strings.Contains(osCmd, "go test -count=1 -timeout 45m ./...") {
 		t.Errorf("release.yml's os-command lacks go test: the systems a drain's proof leaves out are tested at the tag:\n%s", osCmd)
-	}
-	publish := strings.Join(jobs["publish"], "\n")
-	proved, sums, pub := strings.Index(publish, `[ "$now" = "$SHA" ]`), strings.Index(publish, "sha256sum -c checksums.txt"), strings.Index(publish, "gh release create")
-	if proved < 0 || sums < 0 || pub < 0 || proved > pub || sums > pub {
-		t.Error("release.yml's publish does not hold the tag to the commit the call proved, and the assets to checksums.txt, before it publishes")
-	}
-	for _, bad := range []string{"goreleaser", "setup-go", "actions/checkout", "go tool", "go test"} {
-		if strings.Contains(publish, bad) {
-			t.Errorf("release.yml's publish holds %q: the job that writes builds and runs nothing", bad)
-		}
 	}
 	g := readRepoFile(t, ".goreleaser.yaml")
 	for _, want := range []string{"      - -trimpath\n", "    mod_timestamp: '{{ .CommitTimestamp }}'\n", "    builds_info:\n      mtime: '{{ .CommitDate }}'\n"} {

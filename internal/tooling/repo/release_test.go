@@ -1,14 +1,11 @@
 package repo
 
 import (
-	"cmp"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -49,7 +46,7 @@ func TestTheReleaseWorkflowRunsOnATagAndHoldsOnlyItsCredentials(t *testing.T) {
 		}
 	}
 	if !strings.Contains(wf, "\npermissions:\n  contents: read\n") {
-		t.Error("the workflow's token is not contents: read: only publish writes")
+		t.Error("the workflow's token is not contents: read")
 	}
 	for _, c := range privateCredential(wf) {
 		t.Errorf("release.yml holds a private credential, and every module it needs is public: %s", c)
@@ -104,177 +101,26 @@ func privateCredential(text string) []string {
 	return out
 }
 
-// workflowRun is the `run:` script of the workflow's step called name, as the runner's bash
-// is given it.
-func workflowRun(t *testing.T, name string) string {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "release.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(string(b), "\n")
-	for i, l := range lines {
-		if strings.TrimSpace(l) != "- name: "+name {
-			continue
-		}
-		var run []string
-		in := false
-		for _, l := range lines[i+1:] {
-			trim := strings.TrimSpace(l)
-			switch {
-			case strings.HasPrefix(trim, "- "):
-				return strings.Join(run, "\n")
-			case trim == "run: |":
-				in = true
-			case in && (l == "" || strings.HasPrefix(l, "          ")):
-				run = append(run, strings.TrimPrefix(l, "          "))
-			case in:
-				return strings.Join(run, "\n")
-			}
-		}
-		return strings.Join(run, "\n")
-	}
-	t.Fatalf("no step %q", name)
-	return ""
-}
-
-// Nothing is published without a mode and a pre-release answer the call gave, nor without the
-// notes it handed back, and what is published carries those notes, the version's change notes
-// without their heading, as the call wrote them: the publish step's shell is run with a gh that
-// records what it was asked.
-//
-// What it costs when this fails: a tag the guard refused is published, or a release is published
-// with no notes, as v0.1.9 to v0.1.11 were (#3440).
-func TestAReleaseIsPublishedOnlyWithAModeAndItsChangeNotes(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	calls := filepath.Join(dir, "calls")
-	notes := filepath.Join(dir, "notes")
-	gh := "#!/bin/sh\necho \"$*\" >> " + calls + "\nwhile [ $# -gt 0 ]; do [ \"$1\" = --notes-file ] && cp \"$2\" " + notes + "; shift; done\n"
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "release", "assets"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "release", "assets", "checksums.txt"), []byte("x\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	step := workflowRun(t, "Publish")
-	run := func(mode string, pre ...string) (string, int) {
-		return isolate.Exec(t, dir, []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "TAG=v0.2.0-ci-test", "GITHUB_REPOSITORY=acme/skein", "MODE=" + mode, "PRERELEASE=" + cmp.Or(strings.Join(pre, ""), "false")}, "", "bash", "-e", "-c", step)
-	}
-	for _, mode := range []string{"", "refused", "TEST"} {
-		if out, code := run(mode); code == 0 || !strings.Contains(out, "no release mode from the call") {
-			t.Errorf("MODE=%q: exit %d\n%s", mode, code, out)
-		}
-	}
-	if out, code := run("test"); code == 0 || !strings.Contains(out, "handed back no notes") {
-		t.Errorf("no notes: exit %d\n%s", code, out)
-	}
-	if b, _ := os.ReadFile(calls); len(b) > 0 {
-		t.Errorf("publishing started without a mode or notes: %q", b)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "release", "notes.md"), []byte("A feature.\n\n- **One.** Words.\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if out, code := run("test"); code != 0 {
-		t.Fatalf("MODE=test: exit %d\n%s", code, out)
-	}
-	b, _ := os.ReadFile(calls)
-	if !strings.Contains(string(b), "release create v0.2.0-ci-test --repo acme/skein --verify-tag") || !strings.Contains(string(b), "--draft") || strings.Contains(string(b), "--prerelease") || !strings.Contains(string(b), "release/assets/checksums.txt") {
-		t.Errorf("a test tag was not published as a draft of its own tag, with the call's assets, and not a pre-release: %q", b)
-	}
-	// a release candidate is published as a pre-release, which GitHub never marks latest; with no
-	// word from the call nothing is published
-	_ = os.Remove(calls)
-	if out, code := run("test", "maybe"); code == 0 || !strings.Contains(out, "did not say whether") {
-		t.Errorf("PRERELEASE=maybe: exit %d\n%s", code, out)
-	}
-	if b, _ := os.ReadFile(calls); len(b) > 0 {
-		t.Errorf("publishing started with no pre-release answer: %q", b)
-	}
-	if out, code := run("test", "true"); code != 0 {
-		t.Fatalf("PRERELEASE=true: exit %d\n%s", code, out)
-	}
-	if b, _ := os.ReadFile(calls); !strings.Contains(string(b), "--prerelease") {
-		t.Errorf("a release candidate was not published as a pre-release: %q", b)
-	}
-	if got, _ := os.ReadFile(notes); string(got) != "A feature.\n\n- **One.** Words.\n" {
-		t.Errorf("the notes are %q, want the notes the call handed back", got)
-	}
-}
-
 // B-673: the call tells GoReleaser the tag it builds (go-release.yml sets GORELEASER_CURRENT_TAG
 // to its tag input, which is the run's tag), so a second tag on the same commit cannot rename
-// the release, and a last step fails the run unless the release is the one asked
-// for: named for the tag, a draft only for a test tag, with nine assets. The step's shell is
-// run here with a gh that answers with a made-up list of releases.
+// the release. go-release.yml's own publish reads the release back and holds it to the tag.
 //
-// What it costs when this fails: a real tag's build is published under a test tag's name, and
-// the run still passes (v0.1.8, run 40942820733).
-func TestTheReleaseWorkflowNamesTheTagItBuildsAndChecksWhatItPublished(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "release.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := callInput(string(b), "tag"); got != "${{ inputs.tag }}" || strings.Contains(string(b), "GORELEASER_CURRENT_TAG") {
+// What it costs when this fails: a real tag's build is handed on under a test tag's name
+// (v0.1.8, run 40942820733).
+func TestTheReleaseWorkflowNamesTheTagItBuilds(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/release.yml")
+	if got := callInput(wf, "tag"); got != "${{ inputs.tag }}" || strings.Contains(wf, "GORELEASER_CURRENT_TAG") {
 		t.Errorf("the call builds the tag %q, or release.yml sets GORELEASER_CURRENT_TAG over the call's: want the run's tag, inputs.tag", got)
-	}
-	for _, tool := range []string{"bash", "jq"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			t.Skip("no " + tool)
-		}
-	}
-	dir := t.TempDir()
-	list := filepath.Join(dir, "list.json")
-	gh := "#!/bin/sh\ncat " + list + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o755); err != nil { //nolint:gosec // a stub, to run
-		t.Fatal(err)
-	}
-	step := workflowRun(t, "The release is the one asked for")
-	assets := func(n int) string { return strings.TrimSuffix(strings.Repeat(`{"name":"a"},`, n), ",") }
-	rel := func(tag string, draft bool, n int, pre ...bool) string {
-		return `{"tag_name":"` + tag + `","draft":` + strconv.FormatBool(draft) + `,"prerelease":` + strconv.FormatBool(len(pre) > 0 && pre[0]) + `,"assets":[` + assets(n) + `]}`
-	}
-	for _, c := range []struct {
-		name, tag, mode, releases, want string
-	}{
-		{"a real tag, public, nine assets", "v0.2.0", "release", rel("v0.2.0", false, 9), ""},
-		{"a release candidate, a pre-release", "v0.3.0-rc.1", "release", rel("v0.3.0-rc.1", false, 9, true), ""},
-		{"a release candidate not marked a pre-release", "v0.3.0-rc.1", "release", rel("v0.3.0-rc.1", false, 9), "prerelease=false, want prerelease=true"},
-		{"a release marked a pre-release", "v0.2.0", "release", rel("v0.2.0", false, 9, true), "prerelease=true, want prerelease=false"},
-		{"a test tag, draft, nine assets", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", true, 9), ""},
-		{"the other tag's name was published", "v0.2.0", "release", rel("v0.2.0-ci-test", false, 9), "no release named v0.2.0"},
-		{"no release", "v0.2.0", "release", "", "no release named v0.2.0"},
-		{"a real tag as a draft", "v0.2.0", "release", rel("v0.2.0", true, 9), "draft=true, want draft=false"},
-		{"a test tag made public", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", false, 9), "draft=false, want draft=true"},
-		{"the archives alone", "v0.2.0", "release", rel("v0.2.0", false, 5), "has 5 assets, want 9"},
-	} {
-		if err := os.WriteFile(list, []byte("["+c.releases+"]"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command("bash", "-e", "-c", step)
-		cmd.Dir = dir
-		pre := strconv.FormatBool(strings.Contains(c.tag, "-rc."))
-		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "TAG=" + c.tag, "MODE=" + c.mode, "PRERELEASE=" + pre, "GITHUB_REPOSITORY=acme/skein"}
-		out, err := cmd.CombinedOutput()
-		switch {
-		case c.want == "" && err != nil:
-			t.Errorf("%s: failed: %v\n%s", c.name, err, out)
-		case c.want != "" && (err == nil || !strings.Contains(string(out), c.want)):
-			t.Errorf("%s: %v\n%s, want a failure naming %q", c.name, err, out, c.want)
-		}
 	}
 }
 
-// #913: the job that publishes has a token that can write releases, so it checks out nothing,
-// sets up no Go and fetches nothing: it runs no code of the tag. Every other job is the call's,
-// whose token reads, and go-release.yml's own rules hold its checkouts to persist-credentials:
-// false and its setup-go to cache: false. A failure names the workflow's line.
+// #913: release.yml checks out nothing, sets up no Go and fetches nothing: every job is the
+// call's, and go-release.yml's own rules hold its checkouts to persist-credentials: false and its
+// setup-go to cache: false. A failure names the workflow's line.
 //
-// What it costs when this fails: the contents: write token sits in .git/config while code from
-// the tag runs, or the job that publishes builds from a cache another run wrote.
+// What it costs when this fails: a token sits in .git/config while code from the tag runs, or a
+// build reads a cache another run wrote.
 func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/release.yml")
@@ -283,15 +129,11 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 			t.Errorf("release.yml:%d: %s: the workflow's own jobs check out, build and fetch nothing; the call does", i+1, code)
 		}
 	}
-	if !strings.Contains(strings.Join(ciJobs(wf)["publish"], "\n"), "actions/download-artifact@") {
-		t.Error("publish does not take the call's artifact")
-	}
 }
 
 // #3457: GoReleaser builds and publishes nothing itself (--skip=publish): the call holds the
-// archives to checksums.txt and runs one before publish has them. Every archive carries LICENSE,
-// NOTICE and THIRD_PARTY_NOTICES, which the licences member writes before the build, and every job
-// has a time limit: publish its own, the call's jobs theirs in go-release.yml.
+// archives to checksums.txt and runs one before anything is staged. Every archive carries
+// LICENSE, NOTICE and THIRD_PARTY_NOTICES, which the licences member writes before the build.
 //
 // What it costs when this fails: a release is published before its archives are checked, or an
 // archive ships without the licences of what it links, or a stuck job runs for six hours.
@@ -316,7 +158,7 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	}
 	// GoReleaser's nfpm block makes a .deb and an .rpm for each Linux arch and lists them in
 	// checksums.txt, so the check names each one (a line it does not name is red), holds any
-	// package in dist to a line, and the call stages them for publish
+	// package in dist to a line, and the call stages them
 	assets := strings.Fields(callInput(wf, "assets"))
 	for _, ext := range []string{"deb", "rpm"} {
 		for _, arch := range []string{"amd64", "arm64"} {
@@ -328,16 +170,13 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 			t.Errorf("the archive check does not hold every %s in dist to a line: no %s", ext, want)
 		}
 		if !slices.Contains(assets, "*."+ext) {
-			t.Errorf("the call does not stage *.%s for publish: assets are %v", ext, assets)
+			t.Errorf("the call does not stage *.%s: assets are %v", ext, assets)
 		}
 	}
 	// GoReleaser joins the engine jobs' skein-engine into the archives and packages, and the check
 	// holds each one to carrying it before anything is staged
 	if lines := strings.Split(check, "\n"); lines[len(lines)-1] != "go tool -modfile=tools/task.mod task release-carries" {
 		t.Error("the call's check-command does not hold every archive and package to carrying skein-engine (task release-carries)")
-	}
-	if got := ciKey(ciJobs(wf)["publish"], "timeout-minutes"); !regexp.MustCompile(`^\d+$`).MatchString(got) {
-		t.Errorf("publish has no time limit: timeout-minutes %q", got)
 	}
 }
 

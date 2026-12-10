@@ -1,9 +1,9 @@
-# The release (B-625): built by birdtable/ci's go-release.yml and published here, on a run a person
+# The release (B-625): built and published by birdtable/ci's go-release.yml, on a run a person
 # starts naming its tag, and on nothing else. No push to a branch, no pull request, no schedule.
 #
-# The call does everything but publish, with a token that only reads: its guard refuses a tag that
-# is not a release (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, with .changes/<version>.md the
-# latest notes; a test tag is vX.Y.Z-ci-test, published as a draft); verdict refuses a tag whose
+# The call's guard refuses a tag that is not a release (vX.Y.Z or vX.Y.Z-rc.N, annotated, on
+# main, with .changes/<version>.md the latest notes; a test tag is vX.Y.Z-ci-test, published as a
+# draft); verdict refuses a tag whose
 # tree no green drain proved (test.yml's proved-tree-<tree>, through validate-sha and tree-proof);
 # engine builds skein-engine, with cgo for DuckDB's library, on each system's own runner, twice,
 # once for build and once for rebuild; build and rebuild each have GoReleaser build skein, join
@@ -12,11 +12,13 @@
 # carrying skein-engine; install unpacks the archive for its runner, on Linux and on macOS, into a
 # home of its own and runs it; os runs go test on macOS on arm, the system a drain's Linux proof
 # leaves out (Intel is built but tested only by the nightly); and check holds the two builds to the
-# same bytes and hands back the assets and the version's notes as one artifact. What each job does
-# and every setting: birdtable/ci docs/go-release.md.
+# same bytes and hands back the assets and the version's notes as one artifact; publish, the call's
+# one job whose token writes, holds that artifact to the commit verdict proved, creates the release
+# with those notes (a draft for a test tag, a pre-release for a candidate) and reads it back. What
+# each job does and every setting: birdtable/ci docs/go-release.md.
 #
-# publish is the one job whose token writes, and it builds and runs nothing of the repository: it
-# takes the call's artifact, checks it against the commit the call proved, and publishes it.
+# This file has one job, the call, with no steps of its own. Its token reads, but contents: write on
+# the call alone, which go-release.yml gives its publish job and no other.
 #
 # Its only credential is its own GITHUB_TOKEN (R6: skein holds none): every module and tool it
 # fetches is public. The call is pinned to a full commit sha of birdtable/ci, and every action to
@@ -39,11 +41,11 @@ concurrency:
   group: release-${{ github.ref_name }}-${{ inputs.tag }}
   cancel-in-progress: false
 
-env:
-  TAG: ${{ inputs.tag }}
-
 jobs:
   release:
+    permissions:
+      contents: write
+      actions: read
     uses: birdtable/ci/.github/workflows/go-release.yml@da1e874428c3b16917661a5ef6d0c55a137e1c92 # main, 2026-12-10
     with:
       tag: ${{ inputs.tag }}
@@ -110,70 +112,3 @@ jobs:
         export SKEIN_TEST=all SKEIN_TEST_TIMEOUT=12m SKEIN_ACCEPT_TIMEOUT=12m
         go mod tidy -diff
         go test -count=1 -timeout 45m ./...
-
-  # The one job whose token writes: it checks out nothing and builds nothing, and publishes the
-  # call's artifact only when the whole call is green: the two builds the same byte for byte, both
-  # systems installed, os passed.
-  publish:
-    needs: release
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    env:
-      SHA: ${{ needs.release.outputs.sha }}
-      COUNT: ${{ needs.release.outputs.asset-count }}
-      MODE: ${{ needs.release.outputs.mode }}
-      PRERELEASE: ${{ needs.release.outputs.prerelease }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.release.outputs.artifact }}
-          path: release
-
-      # The tag still names the commit the call proved, and the assets are the ones it staged:
-      # the four archives, the four packages and checksums.txt, each held to checksums.txt.
-      - name: The assets are the ones the call proved
-        run: |
-          set -euo pipefail
-          now=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
-          [ "$now" = "$SHA" ] || { echo "::error::$TAG is at $now, not $SHA, the commit the call proved"; exit 1; }
-          got=$(find release/assets -type f | wc -l | tr -d ' ')
-          [ "$got" = "$COUNT" ] || { echo "::error::$got assets downloaded, not the $COUNT the call staged"; exit 1; }
-          [ "$got" = 9 ] || { echo "::error::$got assets, want 9: four archives, four packages and checksums.txt"; exit 1; }
-          (cd release/assets && sha256sum -c checksums.txt)
-
-      # The notes are the version's change notes, .changes/<version>.md, without its heading. A
-      # test tag is published as a draft, for a person to delete: the positive control. A real
-      # tag is never a draft.
-      - name: Publish
-        run: |
-          set -euo pipefail
-          case "$MODE" in release|test) ;; *) echo "::error::no release mode from the call"; exit 1 ;; esac
-          case "$PRERELEASE" in true|false) ;; *) echo "::error::the call did not say whether $TAG is a pre-release"; exit 1 ;; esac
-          [ -s release/notes.md ] || { echo "::error::the call handed back no notes for $TAG"; exit 1; }
-          flags=(--verify-tag --title "$TAG" --notes-file release/notes.md)
-          [ "$MODE" != test ] || flags+=(--draft)
-          [ "$PRERELEASE" != true ] || flags+=(--prerelease)
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" release/assets/*
-
-      # Publishing passing is not the release being right (B-673): ask GitHub for the release
-      # named $TAG, a draft for a test tag and not a draft for a real one, a pre-release for a
-      # release candidate and not for a release, with the four archives, the four packages and
-      # checksums.txt. Any other answer fails the run.
-      - name: The release is the one asked for
-        run: |
-          set -euo pipefail
-          want=false
-          [ "$MODE" != test ] || want=true
-          all=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases")
-          rel=$(printf '%s\n' "$all" | jq -s -c --arg t "$TAG" 'add | map(select(.tag_name == $t)) | .[0] // empty')
-          [ -n "$rel" ] || { echo "::error::no release named $TAG exists: something else was published"; exit 1; }
-          draft=$(jq -r '.draft' <<<"$rel")
-          [ "$draft" = "$want" ] || { echo "::error::release $TAG has draft=$draft, want draft=$want for a $MODE tag"; exit 1; }
-          pre=$(jq -r '.prerelease' <<<"$rel")
-          [ "$pre" = "$PRERELEASE" ] || { echo "::error::release $TAG has prerelease=$pre, want prerelease=$PRERELEASE"; exit 1; }
-          assets=$(jq -r '.assets | length' <<<"$rel")
-          [ "$assets" = 9 ] || { echo "::error::release $TAG has $assets assets, want 9"; exit 1; }
-          echo "release $TAG: draft=$draft, prerelease=$pre, $assets assets"

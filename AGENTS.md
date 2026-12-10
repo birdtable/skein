@@ -247,9 +247,9 @@ run on a ref cancels the one before it, never a drain's, main's or a tag's, and 
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
-share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is two jobs: `release`, a call of birdtable/ci's `go-release.yml` at a full commit
-sha (its page, `docs/go-release.md` there, says what each of its jobs does), whose token only reads, and
-`publish`, the one job whose token writes; it tests again only macOS (`os`). The call's guard refuses,
+share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
+sha (its page, `docs/go-release.md` there, says what each of its jobs does), with no steps of its own;
+the call's `publish` is its one job whose token writes; it tests again only macOS (`os`). The call's guard refuses,
 naming the reason, a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag, and a version with no
 `.changes/<version>.md` or that is not the latest `.changes` holds. verdict holds the tag's commit to main
 and refuses a tag whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine
@@ -264,9 +264,9 @@ version`. rebuild builds the tag again (`-trimpath` and the commit's time
 make the bytes the same), install runs the Linux and macOS archives each on its own system in a
 fresh home, and only when the two builds' `checksums.txt` are the same does check hand back build's
 archives and packages and the notes, `.changes/<version>.md` word for word without its heading, as one
-artifact. publish checks out and builds nothing: it holds the tag to the commit the call proved and
+artifact. publish checks out and builds nothing: it holds the tag to the commit verdict proved and
 each asset to `checksums.txt`, and `gh release create` publishes them. Its only credential is the
-workflow's own `GITHUB_TOKEN`, `contents: write` in publish alone: every module and tool the call fetches
+workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone: every module and tool the call fetches
 is public, hatch among them, and the run fails by name when hatch can't be fetched. The token is CI's,
 and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps what a runner cannot do: `task verify` and `task parity`
 (the pictures). `task release-snapshot` is a dry build into
