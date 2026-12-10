@@ -34,9 +34,10 @@ type Doctor struct {
 	EngineErr error
 	// ListErr is the list's, when Find could not read it.
 	ListErr error
-	// Project, the line that hands it over (Up), where its logs say why
-	// (Why), and the login service's own limit (Login).
-	Project, Up, Why, Login string
+	// Project, the folder of its roster (Folder), the line that has the
+	// Engine keep it (Up), where its logs say why (Why), and the login
+	// service's own limit (Login).
+	Project, Folder, Up, Why, Login string
 	// Program is the program the Engine's unit runs, "" when unread, and
 	// Installed the Engine's program beside the installed skein, Skein,
 	// named by From.
@@ -62,8 +63,8 @@ func (d Doctor) Warnings() []string {
 	case d.ListErr != nil:
 		return append(out, fmt.Sprintf("whether %s is handed to the Engine could not be read: %v", d.Project, d.ListErr))
 	case !d.Handed:
-		return append(out, fmt.Sprintf("%s is not handed to the Engine: it has agents and no watch, so nothing wakes or restarts them, and a reboot brings none back; %s hands it over",
-			d.Project, d.Up))
+		return append(out, fmt.Sprintf("the Engine isn't keeping %s: nothing restarts its agents or brings them back after a reboot. In %s, run: %s",
+			d.Project, d.Folder, d.Up))
 	case d.EngineErr != nil:
 		return append(out, fmt.Sprintf("whether the Engine is loaded could not be read: %v", d.EngineErr))
 	case !job.Installed:

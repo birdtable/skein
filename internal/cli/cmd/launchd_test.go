@@ -159,7 +159,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		return out
 	}
 
-	if w := watchWarnings(context.Background(), envDirs(t), p.file); len(w) != 1 || !strings.Contains(w[0], "acme is not handed to the Engine") {
+	if w := watchWarnings(context.Background(), envDirs(t), p.file); len(w) != 1 || !strings.Contains(w[0], "the Engine isn't keeping acme: ") || !strings.Contains(w[0], "In "+filepath.Dir(p.file)+", run: skein up --apply --watch") {
 		t.Errorf("doctor, nothing handed: %v", w)
 	}
 	up("hand acme to the Engine", "write", "load dev.skein.engine", "runs in the Engine's worker under launchd")

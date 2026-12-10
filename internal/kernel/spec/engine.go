@@ -121,6 +121,10 @@ var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
 // was up: its lock was held when the wait ended. Nothing needs starting.
 var ErrEngineSlow = errors.New("skein-engine is up but gave no answer in time")
 
+// ErrFleetNotSetUp is a hook's question for a fleet with no database on
+// this machine and never set up on it, which the engine keeps no rows for.
+var ErrFleetNotSetUp = errors.New("was never set up on this machine")
+
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
 var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 

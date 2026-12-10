@@ -18,13 +18,20 @@ import (
 )
 
 // waitKeeper is an Engine's keeper whose every fleet's waits are kept in
-// rows; nothing else of it is called.
+// rows. The machine's projects it keeps none of, and says so, so a command
+// that asks for them is refused and the door's served call does not panic on
+// the Keeper left nil.
 type waitKeeper struct {
 	door.Keeper
 	rows waitRows
 }
 
 func (k waitKeeper) Rows(string) (door.Rows, error) { return k.rows, nil }
+
+// ProjectRows is door.Keeper's: this keeper has no machine database.
+func (waitKeeper) ProjectRows() (spec.ProjectRows, error) {
+	return nil, errors.New("this keeper has no machine database")
+}
 
 // waitRows are a fleet's rows that keep its waits in kept.
 type waitRows struct {

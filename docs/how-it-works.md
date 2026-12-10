@@ -80,7 +80,24 @@ they need the Engine's counts. Its record is kept as an unsent file, marked
 `answered_alone_ms` with how long the Engine was waited for, and the Engine takes it in once.
 The gate and ask hooks never answer alone: they refuse, saying "skein's Engine is running but
 didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try
-the call again." Where the lock can't be read, the refusal says neither.
+the call again." Where the lock can't be read, the refusal says so and to try again.
+
+Each such refusal ends with one line in the form every failure takes, `reason: <token> ·
+retry: safe|no|after N s`, so a script can read it; who to tell is in the sentence, never in
+the retry. The tokens are one set, in `kernel/reasons`:
+
+| token | when | retry |
+|---|---|---|
+| `engine_down` | nothing holds the Engine's lock | no |
+| `engine_slow` | it is up and gave no answer in time, or the call to it failed | safe |
+| `engine_unread` | no answer, and its lock couldn't be read | safe |
+| `door_mismatch` | it and the hook are of two releases | no |
+| `not_set_up` | the fleet has no database on this machine and was never set up here | no |
+| `event_unread` | the tool call itself couldn't be read | no |
+
+Each tool call refused that way also keeps one unsent `guard.decision` line: guard `engine`,
+the deny, its token as `reason_code`, and the entry it came through. The Engine takes those
+lines in once it answers, so refusals while it was down can be counted.
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
