@@ -60,7 +60,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case m.world.Unread != "":
 		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		return append(rows, widgets.PanelRow{Text: "reading…", Dim: true})
+		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
 	case len(m.world.Fleets) == 0:
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}

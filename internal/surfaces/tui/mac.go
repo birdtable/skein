@@ -77,7 +77,7 @@ type macTickMsg struct{}
 // selected one marked. Until the first reading each row says it is being read.
 func (m *Model) macRows() []widgets.PanelRow {
 	if !m.macRead {
-		return []widgets.PanelRow{{Text: "reading…", Dim: true}}
+		return []widgets.PanelRow{{Text: reading, Dim: true}}
 	}
 	rows := []widgets.PanelRow{{Text: m.mac.Ready, Head: true}, {}}
 	name := 0

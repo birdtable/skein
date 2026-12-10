@@ -10,6 +10,12 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
+// The rows named more than once.
+const (
+	rowEngine = "Engine"
+	rowDisk   = "Disk"
+)
+
 // notReadYet is the rows whose reader is not in this build: said as unread,
 // never as nothing.
 const notReadYet = "this screen does not read it yet"
@@ -33,20 +39,20 @@ func (s *appSource) mac(ctx context.Context) tui.Mac {
 func (s *appSource) engineRow(ctx context.Context) tui.MacRow {
 	switch s.engine(ctx) {
 	case tui.EngineUp:
-		return tui.MacRow{Name: "Engine", Text: "keeps skein"}
+		return tui.MacRow{Name: rowEngine, Text: "keeps skein"}
 	case tui.EngineNeverRan, tui.EngineDown:
-		return tui.MacRow{Name: "Engine", Text: "isn't running · skein engine start"}
+		return tui.MacRow{Name: rowEngine, Text: "isn't running · skein engine start"}
 	case tui.EngineOther:
-		return tui.MacRow{Name: "Engine", Text: "is another release · restart it"}
+		return tui.MacRow{Name: rowEngine, Text: "is another release · restart it"}
 	case tui.EngineUnread:
 	}
-	return tui.MacRow{Name: "Engine", Unread: "it did not answer"}
+	return tui.MacRow{Name: rowEngine, Unread: "it did not answer"}
 }
 
 // diskRow is the free space of the volume skein's state is on.
 func (s *appSource) diskRow() tui.MacRow {
 	if s.d.State == "" {
-		return tui.MacRow{Name: "Disk", Unread: "skein's state folder is not known"}
+		return tui.MacRow{Name: rowDisk, Unread: "skein's state folder is not known"}
 	}
 	r := machineInfo(s.d.State).Disk
 	if r.Unread != "" || r.Free == nil {
@@ -54,7 +60,7 @@ func (s *appSource) diskRow() tui.MacRow {
 		if why == "" {
 			why = "the volume did not say"
 		}
-		return tui.MacRow{Name: "Disk", Unread: why}
+		return tui.MacRow{Name: rowDisk, Unread: why}
 	}
-	return tui.MacRow{Name: "Disk", Text: fmt.Sprintf("%.0f GiB free", float64(*r.Free)/(1<<30))}
+	return tui.MacRow{Name: rowDisk, Text: fmt.Sprintf("%.0f GiB free", float64(*r.Free)/(1<<30))}
 }
