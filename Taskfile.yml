@@ -43,6 +43,9 @@ vars:
   # The test members' timeouts: A's numbers, or SKEIN_TEST_TIMEOUT and SKEIN_ACCEPT_TIMEOUT from a
   # loaded machine's environment, never a commit; the release workflow sets 12m.
   TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
+  # The repo-checks member's own timeout, a hang's detector and a fixed number: its packages are a build and
+  # a run of tooling/repo's tests, 25 to 73 s a push under load, which the 60 s above cut off (SKEIN_REPO_TIMEOUT sets it).
+  REPO_TIMEOUT: '{{default "180s" .SKEIN_REPO_TIMEOUT}}'
   ACCEPT_TIMEOUT: '{{default "60s" .SKEIN_ACCEPT_TIMEOUT}}'
   # The race over every package (TESTALL: proof-go, release) takes the proof's timeout: on the
   # Linux box it took 141 to 166 s at low load (25q), past 120 s.
@@ -144,9 +147,10 @@ x-select: &select
   # A branch that changes lint's own config alone lints no package: the whole tree under the new
   # config is the hosted static job's, which lints every line on that change.
   GOLANGCI: '{{.TOOLS}}/golangci-lint{{exeExt}}'
-  # Where machine.toml declares a job named lint, each golangci-lint run takes a slot of it (the
+  # Where machine.toml declares a job named lint, each golangci-lint run of a full push takes a slot of it (the
   # linux and darwin runs, two slots), at that job's cores, outside the tests' queue; a caller
-  # that holds it already says so in SKEIN_LINT_HELD.
+  # that holds it already says so in SKEIN_LINT_HELD. A branch push's lint is quick (changed packages, 2 cores
+  # a run) and takes no slot: it waited minutes behind other seats' lint runs.
   SKEIN: '{{default "skein" .SKEIN_BIN}}'
   JOBS: {sh: 's=$(command -v {{shellQuote (default "skein" .SKEIN_BIN)}}) && "$s" job --json </dev/null 2>/dev/null || true'}
   LINTJOB: '{{if and (not .SKEIN_LINT_HELD) (contains "\"lint\": {" .JOBS)}}{{shellQuote .SKEIN}} job lint -- {{end}}'
@@ -488,7 +492,7 @@ tasks:
             r=$({{.GATE}} repotests gate/repotests.txt {{if .FULL}}go.mod {{end}}{{splitLines .KEPT | join " "}}) || exit 1;
             [ -n "$r" ] || { echo "repo-checks: no changed file"; exit 0; };
             printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
-            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
+            {{.HATCH}} tests --timeout {{.REPO_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.REPO_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
   new-tests:
     desc: The tests a branch adds or changes, each package's run ten times in a shuffled order (RACE=1 adds the race detector, as the drain's hosted run does)
     cmds:
@@ -534,8 +538,8 @@ tasks:
           ID: lint
           CMD: >-
             {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $l || a=$?; exit $a; } & p=$!;
-            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $d || b=$?;
+            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $l || a=$?; exit $a; } & p=$!;
+            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $d || b=$?;
             a=0; wait $p || a=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
