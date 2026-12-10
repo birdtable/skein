@@ -1,1 +1,0 @@
-The round's context read moves into readFleetUse, reading what it read before, and the full-auto case counts the Engine's rounds and adds a second climb and one past 16 MB: a person running skein notices nothing.

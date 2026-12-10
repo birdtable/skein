@@ -1,3 +1,0 @@
-body: |-
-  - A person's command typed in an agent's session (where SKEIN_AGENT is set) that skein refuses as the agent's now says why and what to do: it ran in that agent's session, so skein can't tell a person from the agent, and a person runs it from a terminal outside any agent session. The rule is the same.
-time: 2026-12-10T14:31:00.000000+01:00

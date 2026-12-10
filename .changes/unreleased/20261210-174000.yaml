@@ -1,3 +1,0 @@
-body: |-
-  - A restored fleet's changes reach the page again at once: the Engine wires a fleet's database to its stream each time it opens it. A fleet let go closes its database without holding up the other fleets' hooks and calls while the close runs.
-time: 2026-12-10T17:40:00.000000+01:00
