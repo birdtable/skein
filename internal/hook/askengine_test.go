@@ -197,3 +197,28 @@ func TestWhatIsNeverPutToTheEngine(t *testing.T) { //nolint:paralleltest // seri
 		t.Error("a state folder that is no full path has an engine")
 	}
 }
+
+// doorMismatchedByRelease is doorMismatched from an Engine that said its
+// release.
+type doorMismatchedByRelease struct{ doorMismatched }
+
+func (doorMismatchedByRelease) EngineRelease() string { return "v0.4.0" }
+
+// A tool call refused over another door names both releases, the Engine's
+// and the hook's, in one sentence that says nothing ran and what restarts it.
+//
+// What it costs when this fails: the refusal names door numbers, which a
+// person has no way to match to the skein they installed.
+func TestADoorMismatchNamesBothReleases(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
+	x.d.Engine = &asked{err: doorMismatchedByRelease{"another door"}}
+	x.d.Release = "v0.4.1"
+	x.run(EvPreToolUse, GuardGate, bash("ls"))
+	want := reasons.AnotherVersion("v0.4.0", "v0.4.1")
+	if !strings.Contains(want, "Retrying won't help until it's restarted: tell your lead.") {
+		t.Errorf("the sentence %q does not say retrying won't help and whom to tell", want)
+	}
+	if said := x.out.String() + x.err.String(); !strings.Contains(said, want) || !strings.Contains(want, "v0.4.0") || !strings.Contains(want, "v0.4.1") {
+		t.Errorf("said %q, want it to say %q", said, want)
+	}
+}

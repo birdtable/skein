@@ -123,7 +123,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+liveB+`", "file_path": "`+path+`"}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
-	if code := Hook("claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
+	if code := Hook("", "claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
 		t.Fatalf("B's wake: %d %q", code, errb.String())
 	}
 	t.Setenv("SKEIN_AGENT", "")

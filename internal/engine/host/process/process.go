@@ -92,6 +92,9 @@ type Config struct {
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
 	Machine string
+	// Release is the release version this Engine was built as, "" where it
+	// was built with none: the door's answers carry it.
+	Release string
 	State   string
 	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler

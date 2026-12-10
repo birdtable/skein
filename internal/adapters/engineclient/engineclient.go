@@ -385,11 +385,11 @@ func refusal(resp *http.Response, method, path string) error {
 		// refused, so not taken: no worker, a fleet not owned, another
 		// door, a Command it could not read
 		if mismatched(resp, r) {
-			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch(r.Error))
+			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch{text: r.Error, release: resp.Header.Get(spec.EngineReleaseHeader)})
 		}
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
 	case mismatched(resp, r):
-		return doorMismatch(r.Error)
+		return doorMismatch{text: r.Error, release: resp.Header.Get(spec.EngineReleaseHeader)}
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 }
@@ -424,7 +424,7 @@ func dialErr(addr string, err error) error {
 // the engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
 	if got != spec.DoorVersion {
-		return doorMismatch(reasons.DoorMismatch(strconv.Itoa(got), strconv.Itoa(spec.DoorVersion)))
+		return doorMismatch{text: reasons.DoorMismatch(strconv.Itoa(got), strconv.Itoa(spec.DoorVersion))}
 	}
 	return nil
 }
@@ -436,7 +436,10 @@ func mismatched(resp *http.Response, r spec.EngineRefusal) bool {
 
 // doorMismatch is spec.ErrDoorMismatch whose text is the refusal's sentence
 // alone, so that what says it says the sentence as it is.
-type doorMismatch string
+// It carries the Engine's release version where the Engine said it
+// (spec.EngineReleaseOf).
+type doorMismatch struct{ text, release string }
 
-func (m doorMismatch) Error() string      { return string(m) }
-func (doorMismatch) Is(target error) bool { return target == spec.ErrDoorMismatch }
+func (m doorMismatch) Error() string         { return m.text }
+func (doorMismatch) Is(target error) bool    { return target == spec.ErrDoorMismatch }
+func (m doorMismatch) EngineRelease() string { return m.release }

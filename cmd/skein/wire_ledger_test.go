@@ -128,7 +128,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		}
 		stdin, stdout, stderr := os.Stdin, os.Stdout, os.Stderr //nolint:forbidigo // as below
 		os.Stdin, os.Stdout, os.Stderr = fin, fout, fout        //nolint:forbidigo // the hook reads and answers on the process's own streams, as Claude hands them
-		code := cmd.Hook("claude", event, "")
+		code := cmd.Hook("", "claude", event, "")
 		os.Stdin, os.Stdout, os.Stderr = stdin, stdout, stderr //nolint:forbidigo // put back
 		_, _ = fin.Close(), fout.Close()
 		b, _ := os.ReadFile(out)

@@ -23,7 +23,7 @@ var (
 
 // Hook handles one event of one runtime; guard is the closed guard a
 // PreToolUse entry names, "" for the recording entry.
-func Hook(runtime, event, guard string) int {
+func Hook(release, runtime, event, guard string) int {
 	if Root() {
 		return hookAsRoot(guard)
 	}
@@ -31,7 +31,7 @@ func Hook(runtime, event, guard string) int {
 	// and the hook fails as it says (R9)
 	dirs, _ := FoldersOrUnread()
 	d := hook.Machine(dirs).Told(spec.Wired.Runtime(runtime).StandDown)
-	d.Now, d.Sends = hookNow, engineKept(dirs.State)
+	d.Now, d.Sends, d.Release = hookNow, engineKept(dirs.State), release
 	if hookIn != nil {
 		d.In = hookIn
 	}

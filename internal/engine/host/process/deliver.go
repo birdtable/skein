@@ -15,6 +15,7 @@ import (
 // its machine and the agents' inboxes. Every other call is the Fleets'.
 type hosted struct {
 	*Fleets
+	release string
 	machine string
 	state   string
 	inbox   func(held spec.InboxRows) spec.Inbox
@@ -22,6 +23,20 @@ type hosted struct {
 }
 
 var _ door.Deliverer = hosted{}
+
+// Release is the release version the Engine was built as, which the door's
+// answers carry.
+func (h hosted) Release() string { return h.release }
+
+// released is the Fleets, with the release the Engine was built as for the
+// door's answers to carry.
+type released struct {
+	*Fleets
+	release string
+}
+
+// Release is the release version the Engine was built as.
+func (r released) Release() string { return r.release }
 
 // Deliver is door.Deliverer's: m, for an agent of the owned fleet project,
 // delivered on this machine by the Host (engine/host/deliver), its row and
@@ -54,7 +69,7 @@ func hostsHere(c Config) bool { return c.Databases != nil && c.Machine != "" && 
 // hands it what it needs.
 func keeper(c Config, fl *Fleets, now func() time.Time) door.Keeper {
 	if !hostsHere(c) {
-		return fl
+		return released{Fleets: fl, release: c.Release}
 	}
-	return hosted{Fleets: fl, machine: c.Machine, state: c.State, inbox: c.Inbox, now: now}
+	return hosted{Fleets: fl, release: c.Release, machine: c.Machine, state: c.State, inbox: c.Inbox, now: now}
 }
