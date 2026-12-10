@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -265,5 +266,54 @@ func TestSumsAreSentWithoutAnotherCall(t *testing.T) {
 		}
 	case <-t.Context().Done():
 		t.Fatal(t.Context().Err())
+	}
+}
+
+// A Flush returns only after a flush already under way, the timer's, has
+// appended its sums, so the program's exit sends them before it ends.
+//
+// What it costs when this fails: a command that ends as its timer fires
+// (Every after its first counted call) exits while the timer still appends
+// its sums, and every ok call it made is in no record: drain 64's start lost
+// its new-session, its probe and its lists (TestEveryFakeCallIsAnEdge).
+func TestFlushWaitsForTheTimersSums(t *testing.T) {
+	t.Parallel()
+	entered, gate := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	var mu sync.Mutex
+	appended := 0
+	r := &Recorder{Every: 20 * time.Millisecond, Append: func(spec.SpoolEvent) error {
+		once.Do(func() { close(entered) })
+		<-gate // the timer's flush is held here, inside its first append
+		mu.Lock()
+		appended++
+		mu.Unlock()
+		return nil
+	}}
+	for _, op := range []string{"list", "start"} {
+		if err := r.Call("tmux", op, "", func() (Sent, error) { return Sent{}, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case <-entered:
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+	flushed := make(chan int, 1)
+	go func() {
+		r.Flush() // the program's exit
+		mu.Lock()
+		defer mu.Unlock()
+		flushed <- appended
+	}()
+	select {
+	case n := <-flushed:
+		t.Fatalf("Flush returned with %d of the timer's 2 sums appended, while it was still appending them", n)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(gate)
+	if n := <-flushed; n != 2 {
+		t.Errorf("Flush returned with %d of the timer's 2 sums appended, want both", n)
 	}
 }

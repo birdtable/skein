@@ -1,6 +1,9 @@
 package process
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // A fleet's database opens in one place, openOne, and a let-go closes it
 // outside the lock, in shut, so the other fleets' calls do not wait the
@@ -10,6 +13,15 @@ import "time"
 // database to a caller (Rows, Ledger), is its last use; the engine's own
 // loops (the clock, the sweep, the weighing) read databases() and are none,
 // so an idle close (idle.go) never closes a database a call holds.
+
+// Opens has each fleet's database opened by d, in ctx, and whether one was
+// ever made read there: the engine's own databases, as Run hands them in.
+func (f *Fleets) Opens(ctx context.Context, d Databases) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.open = func(name string) (FleetDatabase, error) { return d.Fleet(ctx, name) }
+	f.has = d.Has
+}
 
 // openOne is the fleet name's open database, or one opened now and wired as
 // take wires one, once a close of it still running has ended; f.mu is held,

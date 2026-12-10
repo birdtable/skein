@@ -110,7 +110,7 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 		t.Errorf("release.yml's os-command lacks go test: the systems a drain's proof leaves out are tested at the tag:\n%s", osCmd)
 	}
 	g := readRepoFile(t, ".goreleaser.yaml")
-	for _, want := range []string{"      - -trimpath\n", "    mod_timestamp: '{{ .CommitTimestamp }}'\n", "    builds_info:\n      mtime: '{{ .CommitDate }}'\n"} {
+	for _, want := range []string{"      - -trimpath\n", "    mod_timestamp: '{{ .CommitTimestamp }}'\n", "    builds_info:\n      mtime: '{{ .CommitDate }}'\n", "    rpm:\n      buildhost: localhost\n"} {
 		if !strings.Contains(g, want) {
 			t.Errorf(".goreleaser.yaml lacks %q: two builds of a tag would differ", strings.TrimSpace(want))
 		}

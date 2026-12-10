@@ -80,6 +80,8 @@ type Recorder struct {
 	flushed time.Time
 	timer   *time.Timer
 
+	flushing sync.Mutex // held while a Flush appends its sums
+
 	// failing is whether the last append failed: a failure is logged once,
 	// when its events stop being sent, and again only after they were.
 	failing atomic.Bool
@@ -268,8 +270,12 @@ func (r *Recorder) count(e spec.Edge) bool {
 // Flush appends one sum event for each kind and target counted since the
 // last flush: the kind of the calls, the fields of an edge with count, the
 // calls it sums, and its duration their total. A sum that cannot be
-// appended is logged and dropped, as an event is.
+// appended is logged and dropped, as an event is. It returns only after a
+// flush already under way, the timer's, has appended its sums, so a program
+// that sends its records after it sends those too.
 func (r *Recorder) Flush() {
+	r.flushing.Lock()
+	defer r.flushing.Unlock()
 	r.mu.Lock()
 	sums := r.sums
 	r.sums = nil
