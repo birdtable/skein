@@ -21,7 +21,7 @@ const ContractVersion = 2
 var DoorVersion = doorNumber(doorBuilt) //nolint:gochecknoglobals // doorPinned, or a test build's number, read once as the program starts
 
 // doorPinned is the door's number as door_numbers.txt's last line has it.
-const doorPinned = 17
+const doorPinned = 18
 
 // doorBuilt is empty in every build skein ships. A test that runs a skein
 // and a skein-engine of two door numbers links one of them with

@@ -98,6 +98,7 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 	for name, w := range workers {
 		select {
 		case <-w.done:
+			c.forget(name)
 			delete(workers, name)
 			continue
 		default:
@@ -109,6 +110,7 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		c.say("%s is off the list, or listed anew: its worker ends", name)
 		w.end()
 		<-w.done
+		c.forget(name)
 		delete(workers, name)
 	}
 	for _, f := range fleets {
@@ -131,6 +133,8 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 // ends: its fleet listed anew has a keep of its own.
 func (c pool) keep(ctx context.Context, f spec.Fleet) {
 	var ends []time.Time
+	since := time.Now()
+	c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingKept, Since: since})
 	for {
 		c.say("%s's worker starts", f.Name)
 		why, clean := c.once(ctx, f)
@@ -149,10 +153,13 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 		}
 		ends = c.recent(append(ends, time.Now()))
 		if c.Most > 0 && len(ends) >= c.Most {
-			c.say("%s's worker ended: %s; held: it ended %d times in %s, and runs again once its fleet is listed anew or the Engine starts again", f.Name, why, len(ends), c.Window)
+			k := spec.Keeping{Fleet: f.Name, State: spec.KeepingHeld, Since: ends[len(ends)-1], Ends: len(ends)}
+			c.keeping(k)
+			c.say("%s", k.Say(why, c.Window))
 			<-ctx.Done()
 			return
 		}
+		c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingKept, Since: since, Ends: len(ends)})
 		pause := c.Again << min(len(ends)-1, 20)
 		c.say("%s's worker ended: %s; it runs again in %s", f.Name, why, pause)
 		select {
@@ -164,6 +171,20 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 			c.say("%s is off the list: its worker does not run again", f.Name)
 			return
 		}
+	}
+}
+
+// forget drops name's state from the book, for a worker that is gone.
+func (c pool) forget(name string) {
+	if c.Keeping != nil {
+		c.Keeping.Forget(name)
+	}
+}
+
+// keeping tells the book, where there is one, f's keeping state.
+func (c pool) keeping(k spec.Keeping) {
+	if c.Keeping != nil {
+		c.Keeping.Put(k)
 	}
 }
 
