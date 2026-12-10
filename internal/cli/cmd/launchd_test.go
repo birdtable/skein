@@ -611,7 +611,7 @@ func TestUpWatchForANewFleetLeavesARunningEngineAlone(t *testing.T) {
 	}
 	runsAs(t, bin)
 	tools := func() string {
-		d := t.TempDir()
+		d := isolate.TempDir(t)
 		for _, name := range []string{"tmux", "claude", "git"} {
 			if err := os.WriteFile(filepath.Join(d, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 				t.Fatal(err)
@@ -673,7 +673,7 @@ func TestUpWatchFromAnAgentNeverMovesTheEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	runsAs(t, bin)
-	tools := t.TempDir()
+	tools := isolate.TempDir(t)
 	for _, name := range []string{"tmux", "claude", "git"} {
 		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 			t.Fatal(err)
