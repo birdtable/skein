@@ -37,7 +37,7 @@ func TestAnIdleFleetsDatabaseClosesAndOpensAgainAtItsNextCall(t *testing.T) {
 	step(time.Minute)
 	var said []string
 	say := func(format string, _ ...any) { said = append(said, format) }
-	if got := f.closeIdle(f.now(), 10*time.Minute, say); !slices.Equal(got, []string{"acme"}) {
+	if got := f.CloseIdle(f.now(), 10*time.Minute, say); !slices.Equal(got, []string{"acme"}) {
 		t.Errorf("closed %q after acme went 10 minutes unused and tidy 1, want acme alone", got)
 	}
 	if len(said) != 1 {
@@ -68,12 +68,12 @@ func TestNoIdleCloseWhileABackupReadsADatabase(t *testing.T) {
 	}
 	later := time.Now().Add(time.Hour)
 	f.copying.RLock()
-	got := f.closeIdle(later, time.Minute, func(string, ...any) {})
+	got := f.CloseIdle(later, time.Minute, func(string, ...any) {})
 	f.copying.RUnlock()
 	if len(got) != 0 || slices.Contains(dbs.said(), "close acme") {
 		t.Errorf("closed %q while a backup read, the databases %q", got, dbs.said())
 	}
-	if got := f.closeIdle(later, time.Minute, func(string, ...any) {}); !slices.Equal(got, []string{"acme"}) {
+	if got := f.CloseIdle(later, time.Minute, func(string, ...any) {}); !slices.Equal(got, []string{"acme"}) {
 		t.Errorf("closed %q once the backup ended, want acme", got)
 	}
 }
