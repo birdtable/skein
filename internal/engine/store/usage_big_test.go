@@ -77,10 +77,12 @@ func TestUsageOfOpenItemsIsTheWholeHistorys(t *testing.T) {
 	to := time.UnixMilli(1795141200000)
 	bigHistory(t, db, to.Add(-30*24*time.Hour), 200, 300)
 	// a subagent of s1 and the hub's own session in the data set already there
+	//nolint:gosec // a made-up number in a test's own fixture
 	if _, err := db.ExecContext(t.Context(), `INSERT INTO sessions (id, machine, kind, project, agent, parent_session_id, started_at, source_id)
 		VALUES ('sub1', 'box', 'subagent', 'acme', 'a1', 's1', epoch_ms(`+num(to.Add(-20*24*time.Hour).UnixMilli())+`), 1)`); err != nil {
 		t.Fatal(err)
 	}
+	//nolint:gosec // a made-up number in a test's own fixture
 	if _, err := db.ExecContext(t.Context(), `INSERT INTO api_calls (id, session_id, seq, "at", model, tokens_in, tokens_out, reasoning_out, cache_read, cache_write, native, machine, source_id, at_offset)
 		SELECT 'sc' || j, 'sub1', j, epoch_ms(`+num(to.Add(-20*24*time.Hour).UnixMilli())+` + j * 60000), 'm-a', 7, 3, 0, 0, 0, '{}', 'box', 1, 900000 + j FROM range(50) u(j)`); err != nil {
 		t.Fatal(err)
