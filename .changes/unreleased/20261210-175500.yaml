@@ -1,0 +1,3 @@
+body: |-
+  - `skein status` answers from the reading the fleet's Engine worker keeps while it is under 15 s old, saying how old it is on its first line, and `status --json` carries it as `reading`; an older reading is said so and the fleet is read live.
+time: 2026-12-10T17:55:00.000000+01:00

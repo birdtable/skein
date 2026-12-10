@@ -137,7 +137,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		return statusFormatted(o)
 	}
 	o.JSON = o.JSON || o.Format == FormatSkein
-	r, code := ReadStatus(context.Background(), d, o.File) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
+	r, line, code := readStatusKept(context.Background(), d, o.File) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	if code != 0 {
 		return code
 	}
@@ -147,6 +147,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		}
 		return ending.Code(ending.Failed)
 	}
+	printEach(con.Note, "", line)
 	if o.Tree { // the tree is the formation alone
 		printTree(r)
 	} else {
@@ -161,8 +162,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
 
-// ReadStatus is the report status prints, for status and the view: every
-// config home's sessions, Claude's own list first, under d.
+// ReadStatus is the report read live, every config home's sessions under d.
 func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, int) {
 	f, code := load(d, file)
 	if f == nil {

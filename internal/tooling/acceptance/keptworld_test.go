@@ -111,6 +111,12 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	if strings.Contains(r.Out(), "scratch and tmp: not read") || !strings.Contains(r.Out(), "weighed") {
 		t.Errorf("status did not say the agents' folders as the Engine weighed them:\n%s", r.Out())
 	}
+	if !strings.Contains(firstLine(r.Stdout), "the fleet, as the Engine read it") {
+		t.Errorf("status did not say first that it answered from the Engine's reading:\n%s", r.Out())
+	}
+	if r := run("status", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
+		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
+	}
 	w.Stop()
 
 	stale(t, kept, time.Minute)
@@ -169,4 +175,10 @@ func stale(t *testing.T, path string, ago time.Duration) {
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// firstLine is s up to its first newline.
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }

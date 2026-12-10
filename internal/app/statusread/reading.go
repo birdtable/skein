@@ -49,6 +49,14 @@ func KeptOf(ctx context.Context, r FleetReadings, project string, now time.Time)
 	return Kept{Reading: got, Line: line}
 }
 
+// ReadingAge is the Engine's reading a report was taken from: when it was
+// built, whether a newer one is building, and why the last build failed.
+type ReadingAge struct {
+	At         time.Time `json:"at"`
+	Rebuilding bool      `json:"rebuilding,omitempty"`
+	Failed     string    `json:"failed,omitempty"`
+}
+
 // age is how long before now at was, to a tenth of a second.
 func age(now, at time.Time) string {
 	return now.Sub(at).Round(100 * time.Millisecond).String()
