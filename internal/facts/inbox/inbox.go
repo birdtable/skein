@@ -266,6 +266,18 @@ func Pending(d paths.Dirs, project, agent string) (int, error) {
 	return pendingIn(store(), d, project, agent)
 }
 
+// PendingWithin is Pending that waits up to wait for the agent's inbox to
+// empty where the wired Store can hold the read (Rows, at the Engine), and
+// answers at once where it cannot.
+func PendingWithin(d paths.Dirs, project, agent string, wait time.Duration) (int, error) {
+	if s, ok := store().(interface {
+		PendingWithin(paths.Dirs, string, string, time.Duration) (int, error)
+	}); ok {
+		return s.PendingWithin(d, project, agent, wait)
+	}
+	return Pending(d, project, agent)
+}
+
 // pendingIn is Pending in s.
 func pendingIn(s Store, d paths.Dirs, project, agent string) (int, error) {
 	notes, _, err := s.Held(d, project, agent, 0)
