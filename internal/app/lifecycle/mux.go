@@ -114,8 +114,14 @@ func (m *Mux) Provide(ctx context.Context, w ws.Workspace) (ws.Provided, error) 
 	return Provide(ctx, l, w)
 }
 
-// Provide is l's own folder for w, spec.ErrNotSupported where its spec.LauncherCaps make none:
-// a Mux asks the agent's launcher.
+// Provide is l's own folder for w, the one way every launcher's folder is
+// asked for: a Mux asks the agent's launcher. w is resolved first
+// (workspace.Resolve), so every launcher is handed the same folder and
+// branch for one request, and an answer that names another is an error,
+// as a launcher that named the folder its own way would make an agent's
+// folder where a resume does not look. Where l's spec.LauncherCaps make no
+// folder, the answer is spec.ErrNotSupported with the folder and branch
+// skein's own worktree takes.
 func Provide(ctx context.Context, l spec.Launcher, w ws.Workspace) (ws.Provided, error) {
 	if r, ok := spec.RoleOf[spec.Router](l); ok {
 		one, err := r.For(w.Agent)
@@ -124,11 +130,20 @@ func Provide(ctx context.Context, l spec.Launcher, w ws.Workspace) (ws.Provided,
 		}
 		return Provide(ctx, one, w)
 	}
+	w = ws.Resolve(w, "")
 	p, ok := spec.RoleOf[spec.WorkspaceProvider](l)
 	if !ok || !l.Capabilities().Workspace {
-		return ws.Provided{}, spec.ErrNotSupported
+		return ws.Provided{Dir: w.Dir, Branch: w.Branch}, spec.ErrNotSupported
 	}
-	return p.Provide(ctx, w)
+	got, err := p.Provide(ctx, w)
+	if err != nil {
+		return got, err
+	}
+	if (w.Dir != "" && got.Dir != w.Dir) || got.Branch != w.Branch {
+		return got, fmt.Errorf("%s made %s's folder %s on %s, not %s on %s, the folder and branch every launcher makes for it",
+			l.Name(), w.Agent, got.Dir, got.Branch, w.Dir, w.Branch)
+	}
+	return got, nil
 }
 
 // Resume is the handle's launcher's.

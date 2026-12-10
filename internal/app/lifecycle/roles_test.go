@@ -26,7 +26,7 @@ func (r *roled) reach(role string) { r.reached = append(r.reached, role) }
 
 func (r *roled) Provide(context.Context, ws.Workspace) (ws.Provided, error) {
 	r.reach("workspace")
-	return ws.Provided{Dir: "/agents/builder-2"}, nil
+	return ws.Provided{Dir: "/agents/builder-2", Branch: "skein/builder-2"}, nil
 }
 
 func (r *roled) Layouts([]string) ([]spec.LayoutUse, error) {
