@@ -8,6 +8,7 @@ import (
 	"io"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -27,14 +28,23 @@ const maxBatch = 256
 // A write that fails fails alone (commit). Reads go to the database
 // directly and see what has committed.
 //
+// The intake, history taken in from the files (PutFacts), is a second queue
+// below the first: one short job of it runs, alone in its transaction, only
+// while no request waits, and after it the intake rests as long as the job
+// took, so a request waits behind one short job at most and the intake
+// keeps no more than half of one core.
+//
 // A Writer is a spec.Store, so whatever is handed the Store port writes
 // through it. A caller that stops waiting does not take its write back: one
 // already queued is committed with the rest.
 type Writer struct {
-	s    *Store
-	ctx  context.Context // the transactions' context: no caller's, so one caller's end ends no one else's write
-	in   chan job
-	done chan struct{}
+	s   *Store
+	ctx context.Context // the transactions' context: no caller's, so one caller's end ends no one else's write
+	in  chan job
+	// low is the intake's queue, and intake its one put at a time (PutFacts)
+	low    chan job
+	intake chan struct{}
+	done   chan struct{}
 	// mu holds Close out while a write is being queued: a closed queue is
 	// never sent to.
 	mu     sync.RWMutex
@@ -103,36 +113,82 @@ func start(ctx context.Context, s *Store) *Writer {
 
 // newWriter is a Writer on s whose goroutine is not started yet.
 func newWriter(ctx context.Context, s *Store) *Writer {
-	return &Writer{s: s, ctx: ctx, in: make(chan job, maxBatch), done: make(chan struct{})}
+	return &Writer{s: s, ctx: ctx, in: make(chan job, maxBatch), low: make(chan job), intake: make(chan struct{}, 1),
+		done: make(chan struct{})}
 }
 
-// run commits what the queue holds until it is closed and empty.
+// run commits what the queues hold until both are closed and empty: every
+// request waiting first, then one job of the intake, once it has rested.
 func (w *Writer) run() {
 	defer close(w.done)
-	for j := range w.in {
-		batch := []job{j}
-	more:
-		for len(batch) < maxBatch {
-			select {
-			case j, ok := <-w.in:
-				if !ok {
-					break more
-				}
-				batch = append(batch, j)
-			default:
-				break more
+	in, low := w.in, w.low
+	var rested <-chan time.Time // nil while the intake may go on
+	for in != nil || low != nil {
+		select {
+		case j, ok := <-in: // a request goes first whenever one waits
+			if !ok {
+				in = nil
+				continue
 			}
+			w.commitBatch(w.more(j, &in))
+			continue
+		default:
 		}
-		ws := make([]write, len(batch))
-		for i, j := range batch {
-			ws[i] = j.w
+		ready := low
+		if rested != nil {
+			ready = nil
 		}
-		w.commits.Add(1)
-		errs := w.s.commit(w.ctx, ws)
-		w.moved(batch, errs)
-		for i, err := range errs {
-			batch[i].err <- err
+		select {
+		case j, ok := <-in:
+			if !ok {
+				in = nil
+				continue
+			}
+			w.commitBatch(w.more(j, &in))
+		case <-rested:
+			rested = nil
+		case j, ok := <-ready:
+			if !ok {
+				low = nil
+				continue
+			}
+			began := time.Now()
+			w.commitBatch([]job{j})
+			rested = time.After(time.Since(began))
 		}
+	}
+}
+
+// more is j and every request waiting after it, up to maxBatch; a closed
+// queue is set to nil.
+func (w *Writer) more(j job, in *chan job) []job {
+	batch := []job{j}
+	for len(batch) < maxBatch {
+		select {
+		case j, ok := <-*in:
+			if !ok {
+				*in = nil
+				return batch
+			}
+			batch = append(batch, j)
+		default:
+			return batch
+		}
+	}
+	return batch
+}
+
+// commitBatch commits batch in one transaction and tells each job its error.
+func (w *Writer) commitBatch(batch []job) {
+	ws := make([]write, len(batch))
+	for i, j := range batch {
+		ws[i] = j.w
+	}
+	w.commits.Add(1)
+	errs := w.s.commit(w.ctx, ws)
+	w.moved(batch, errs)
+	for i, j := range batch {
+		j.err <- errs[i]
 	}
 }
 
@@ -143,6 +199,17 @@ func (w *Writer) queue(ctx context.Context, wr write) error { return w.queueTo(c
 // queueTo is queue for a write that moves table, which Announce's func is
 // told once it has committed; "" names none.
 func (w *Writer) queueTo(ctx context.Context, table string, wr write) error {
+	return w.queueOn(ctx, w.in, table, wr)
+}
+
+// queueIntake is queue for a job of the intake: it waits while any request
+// does, and runs alone in its transaction.
+func (w *Writer) queueIntake(ctx context.Context, wr write) error {
+	return w.queueOn(ctx, w.low, "", wr)
+}
+
+// queueOn hands wr to the writer's queue q and waits for its transaction.
+func (w *Writer) queueOn(ctx context.Context, q chan job, table string, wr write) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -153,7 +220,7 @@ func (w *Writer) queueTo(ctx context.Context, table string, wr write) error {
 		return ErrClosed
 	}
 	select {
-	case w.in <- j:
+	case q <- j:
 	case <-ctx.Done():
 		w.mu.RUnlock()
 		return ctx.Err()
@@ -177,6 +244,7 @@ func (w *Writer) Close() error {
 	}
 	w.closed = true
 	close(w.in)
+	close(w.low)
 	w.mu.Unlock()
 	<-w.done
 	return w.s.Close()

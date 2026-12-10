@@ -76,10 +76,15 @@ func (w *Writer) FactsHeld(ctx context.Context, project string, id transcriptfac
 	return held, true, nil
 }
 
-// PutFacts is spec.FactRows' PutFacts: the sweeps and then each note, in
-// one of the writer's transactions. A note from past where the record holds
-// its file is refused, and one that ends where it holds it, or short of
-// it, is written already.
+// PutFacts is spec.FactRows' PutFacts: the sweeps and then each note, as
+// the writer's intake (Writer.queueIntake), behind every request. A note
+// from past where the record holds its file is refused, and one that ends
+// where it holds it, or short of it, is written already.
+//
+// One put is taken in at a time: a second waits for the first, so a put
+// its caller sent again, the first still being written, finds its notes
+// written and writes nothing. A note begun is written whole, its caller
+// gone or not; the notes after it are left once the caller is gone.
 func (w *Writer) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
 	if project == "" {
 		return spec.FactRound{}, errNoProject
@@ -89,41 +94,65 @@ func (w *Writer) PutFacts(ctx context.Context, project string, notes []spec.Fact
 			return spec.FactRound{}, fmt.Errorf("%w: %s: %w", spec.ErrRefusedRow, n.Path, err)
 		}
 	}
+	select {
+	case w.intake <- struct{}{}:
+	case <-ctx.Done():
+		return spec.FactRound{}, ctx.Err()
+	}
+	defer func() { <-w.intake }()
+	if len(sweeps) > 0 {
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
+			for _, s := range sweeps {
+				if err := sweep(ctx, tx, s); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return spec.FactRound{}, err
+		}
+	}
 	var round spec.FactRound
-	err := w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		round = spec.FactRound{}
-		now := time.Now().UTC()
-		for _, s := range sweeps {
-			if err := sweep(ctx, tx, s); err != nil {
-				return err
-			}
+	for _, n := range notes {
+		if err := ctx.Err(); err != nil {
+			return spec.FactRound{}, err
 		}
-		for _, n := range notes {
-			at, err := advance(ctx, tx, n, now)
-			switch {
-			case errors.Is(err, errBehind):
-				round.Refused = append(round.Refused, spec.FactRefused{ID: n.ID, At: at})
-			case err != nil:
-				return fmt.Errorf("the facts of %s: %w", n.Path, err)
-			default:
-				round.Written = append(round.Written, n.ID)
-			}
+		at, err := w.advance(ctx, n)
+		switch {
+		case errors.Is(err, errBehind):
+			round.Refused = append(round.Refused, spec.FactRefused{ID: n.ID, At: at})
+		case err != nil:
+			return spec.FactRound{}, fmt.Errorf("the facts of %s: %w", n.Path, err)
+		default:
+			round.Written = append(round.Written, n.ID)
 		}
-		return nil
-	})
-	return round, err
+	}
+	return round, nil
 }
 
 // errBehind is a note from past where the record holds its file: what lies
 // between was never written.
 var errBehind = errors.New("a note starts past where the record holds its file")
 
+// intakeStmts is the most of a note's statements one job of the intake
+// runs: one statement of batchRows rows, so a request waits behind no more
+// than that.
+const intakeStmts = 1
+
 // advance moves n's file from where the record holds it to n.To, writing
 // its facts and its checkpoint, and is where the record held it. A note
-// the record holds as far is nothing to write.
-func advance(ctx context.Context, tx *sql.Tx, n spec.FactNote, now time.Time) (int64, error) {
-	src, err := source(ctx, tx, n, now)
-	if err != nil {
+// the record holds as far is nothing to write. Its rows go in jobs of
+// intakeStmts statements, and the file moves, with its checkpoint, in the
+// last: a note cut short leaves its file where it was, read again whole,
+// and its rows written again are the rows they were.
+func (w *Writer) advance(ctx context.Context, n spec.FactNote) (int64, error) {
+	ctx = context.WithoutCancel(ctx) // a note begun is written whole
+	now := time.Now().UTC()
+	var src heldSource
+	if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
+		src, err = source(ctx, tx, n, now)
+		return err
+	}); err != nil {
 		return 0, err
 	}
 	switch {
@@ -132,14 +161,27 @@ func advance(ctx context.Context, tx *sql.Tx, n spec.FactNote, now time.Time) (i
 	case src.offset >= n.To && src.offset > 0:
 		return src.offset, nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE sources SET "offset" = ?, size = ?, last_read_at = ? WHERE id = ?`,
-		n.To, n.ID.Size, now, src.id); err != nil {
+	ss, err := factStmts(n.Facts, src.id, n.ID.Machine)
+	if err != nil {
 		return src.offset, err
 	}
-	if err := (factWrite{ctx: ctx, tx: tx, source: src.id, machine: n.ID.Machine}).facts(n.Facts); err != nil {
-		return src.offset, err
+	for len(ss) > intakeStmts {
+		part := ss[:intakeStmts]
+		ss = ss[intakeStmts:]
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error { return execStmts(ctx, tx, part) }); err != nil {
+			return src.offset, err
+		}
 	}
-	return src.offset, checkpoint(ctx, tx, src.id, n)
+	return src.offset, w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE sources SET "offset" = ?, size = ?, last_read_at = ? WHERE id = ?`,
+			n.To, n.ID.Size, now, src.id); err != nil {
+			return err
+		}
+		if err := execStmts(ctx, tx, ss); err != nil {
+			return err
+		}
+		return checkpoint(ctx, tx, src.id, n)
+	})
 }
 
 // source is the live source row of n's file, made where there is none: a

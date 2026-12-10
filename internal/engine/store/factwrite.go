@@ -14,84 +14,111 @@ import (
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 )
 
-// factWrite writes one note's facts as rows of the record, each as the
-// index's statement for it did: a fact put again keeps its row, a call
-// keeps the largest output its lines gave, an action is ended by its
-// result, and a session another file names first is a row to fill.
+// factWrite is one note's facts as the statements that write them as rows
+// of the record, each as the index's statement for it did: a fact put
+// again keeps its row, a call keeps the largest output its lines gave, an
+// action is ended by its result, and a session another file names first is
+// a row to fill. A table's rows are one statement where its rows allow
+// (factbatch.go), and the statements run in the order a row at a time ran.
 type factWrite struct {
-	ctx      context.Context
-	tx       *sql.Tx
 	source   int64
 	machine  string // the machine that read the file
 	sessions map[string]bool
 	agents   map[[2]string]bool // project and agent whose now_work moves
+	out      []stmt
 }
 
-func (w factWrite) facts(f transcriptfact.Facts) error {
-	w.sessions, w.agents = map[string]bool{}, map[[2]string]bool{}
+// factStmts is the statements that write f's facts, read from source on
+// machine.
+func factStmts(f transcriptfact.Facts, source int64, machine string) ([]stmt, error) {
+	w := &factWrite{source: source, machine: machine, sessions: map[string]bool{}, agents: map[[2]string]bool{}}
 	for _, write := range []func(transcriptfact.Facts) error{ // sessions first, so a fact's session is its own row and not a stub
 		w.sessionsOf, w.promptsOf, w.callsOf, w.actionsOf, w.messagesOf, w.compactionsOf, w.failuresOf, w.totalsOf,
 		w.workOf, w.outcomesOf, w.artifactsOf, w.receivedOf, w.backgroundsOf, w.startsOf, w.nowLinesOf, w.jobTakesOf,
 	} {
 		if err := write(f); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return w.nowWork()
+	if err := w.nowWork(); err != nil {
+		return nil, err
+	}
+	return w.out, nil
 }
 
-func (w factWrite) exec(q string, args ...any) error {
-	_, err := w.tx.ExecContext(w.ctx, q, args...)
-	return refusedRow(err)
+// execStmts runs ss in tx, in their order.
+func execStmts(ctx context.Context, tx *sql.Tx, ss []stmt) error {
+	for _, s := range ss {
+		if _, err := tx.ExecContext(ctx, s.q, s.args...); err != nil {
+			return fmt.Errorf("%s: %w", s.what, refusedRow(err))
+		}
+	}
+	return nil
 }
 
-// stub makes sure session has a row, so a fact can name it before its own
-// file is read: the session's own fact fills it.
-func (w factWrite) stub(session string, at time.Time) error {
+// exec adds one statement, what naming it in its error.
+func (w *factWrite) exec(what, q string, args ...any) {
+	w.out = append(w.out, stmt{what: what, q: q, args: args})
+}
+
+// emit adds the batches' statements, in their order, what naming them.
+func (w *factWrite) emit(what string, bs ...*batch) {
+	for _, b := range bs {
+		for _, s := range b.stmts() {
+			s.what = what
+			w.out = append(w.out, s)
+		}
+	}
+}
+
+// stubs is a batch of the sessions facts name before their own file is
+// read: the session's own fact fills each.
+func stubs() *batch {
+	return newBatch(`INSERT INTO sessions (id, machine, kind, source_id, started_at) VALUES `, ` ON CONFLICT (id) DO NOTHING`, 5)
+}
+
+// stub adds session to b, where no fact of the note named it before.
+func (w *factWrite) stub(b *batch, session string, at time.Time) {
 	if session == "" || w.sessions[session] {
-		return nil
+		return
 	}
 	w.sessions[session] = true
-	return w.exec(`INSERT INTO sessions (id, machine, kind, source_id, started_at) VALUES (?, ?, 'main', ?, ?)
-		ON CONFLICT (id) DO NOTHING`, session, w.machine, w.source, at.UTC())
+	b.add([]any{session}, session, w.machine, "main", w.source, at.UTC())
 }
 
-func (w factWrite) sessionsOf(f transcriptfact.Facts) error {
+// sessionsOf writes a statement a session, as a row at a time did: a note
+// holds a session or two, and a parent's stub goes before its child's row.
+func (w *factWrite) sessionsOf(f transcriptfact.Facts) error {
 	for _, s := range f.Sessions {
-		if err := w.stub(s.Parent, s.StartedAt); err != nil {
-			return err
-		}
+		parent := stubs()
+		w.stub(parent, s.Parent, s.StartedAt)
+		w.emit("the stub of session "+s.Parent, parent)
 		w.sessions[s.ID] = true
 		if s.Project != "" && s.Agent != "" && s.Kind == transcriptfact.Main {
 			w.agents[[2]string{s.Project, s.Agent}] = true
 		}
-		if err := w.exec(`INSERT INTO sessions (id, machine, kind, source_id, project, agent, parent_session_id, started_at, ended_at, "end", exit)
+		w.exec("session "+s.ID, `INSERT INTO sessions (id, machine, kind, source_id, project, agent, parent_session_id, started_at, ended_at, "end", exit)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, parent_session_id = excluded.parent_session_id,
 				project = coalesce(excluded.project, project), agent = coalesce(excluded.agent, agent),
 				started_at = least(started_at, excluded.started_at), ended_at = coalesce(excluded.ended_at, ended_at),
 				"end" = coalesce(excluded."end", "end"), exit = coalesce(excluded.exit, exit)`,
 			s.ID, cmp.Or(s.Machine, w.machine), s.Kind, w.source, null(s.Project), null(s.Agent), null(s.Parent),
-			s.StartedAt.UTC(), nullTime(s.EndedAt), null(s.End), s.Exit); err != nil {
-			return fmt.Errorf("session %s: %w", s.ID, err)
-		}
+			s.StartedAt.UTC(), nullTime(s.EndedAt), null(s.End), s.Exit)
 	}
 	return nil
 }
 
 // promptsOf writes each prompt as a step: its order in its session is
 // where its line starts.
-func (w factWrite) promptsOf(f transcriptfact.Facts) error {
+func (w *factWrite) promptsOf(f transcriptfact.Facts) error {
+	st, rows := stubs(), newBatch(`INSERT INTO steps (id, session_id, seq, started_at, origin, from_action_id, permission_mode, source_id, at_offset)
+			VALUES `, ` ON CONFLICT (id) DO NOTHING`, 9)
 	for _, p := range f.Prompts {
-		if err := w.stub(p.Session, p.At); err != nil {
-			return err
-		}
-		if err := w.exec(`INSERT INTO steps (id, session_id, seq, started_at, origin, from_action_id, permission_mode, source_id, at_offset)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
-			p.ID, p.Session, p.Offset, p.At.UTC(), null(p.Origin), null(p.FromAction), null(p.PermissionMode), w.source, p.Offset); err != nil {
-			return fmt.Errorf("prompt %s: %w", p.ID, err)
-		}
+		w.stub(st, p.Session, p.At)
+		rows.add([]any{p.ID}, p.ID, p.Session, p.Offset, p.At.UTC(), null(p.Origin), null(p.FromAction), null(p.PermissionMode), w.source, p.Offset)
 	}
+	w.emit("the prompts", st, rows)
 	return nil
 }
 
@@ -108,11 +135,18 @@ type callNative struct {
 	Branch      string `json:"branch,omitempty"`
 }
 
-func (w factWrite) callsOf(f transcriptfact.Facts) error {
+func (w *factWrite) callsOf(f transcriptfact.Facts) error {
+	st, rows := stubs(), newBatch(`INSERT INTO api_calls (id, step_id, session_id, seq, "at", model, requested_model, effort, stop_reason,
+				duration_ms, tokens_in, tokens_out, reasoning_out, cache_read, cache_write, native, machine, endpoint, source_id, at_offset)
+			VALUES `, `
+			ON CONFLICT (id) DO UPDATE SET tokens_out = greatest(tokens_out, excluded.tokens_out),
+				reasoning_out = greatest(reasoning_out, excluded.reasoning_out),
+				stop_reason = coalesce(excluded.stop_reason, stop_reason),
+				native = json_merge_patch(native, json_object('web_searches', greatest(
+					coalesce(CAST(json_extract(native, '$.web_searches') AS BIGINT), 0),
+					coalesce(CAST(json_extract(excluded.native, '$.web_searches') AS BIGINT), 0))))`, 20)
 	for _, c := range f.Calls {
-		if err := w.stub(c.Session, c.At); err != nil {
-			return err
-		}
+		w.stub(st, c.Session, c.At)
 		native, err := json.Marshal(callNative{Cache5m: c.Cache5m, Cache1h: c.Cache1h, WebSearches: c.WebSearches,
 			ServiceTier: c.ServiceTier, Speed: c.Speed, Sidechain: c.Sidechain, Branch: c.Branch})
 		if err != nil {
@@ -122,21 +156,11 @@ func (w factWrite) callsOf(f transcriptfact.Facts) error {
 		if c.Duration != nil {
 			dur = c.Duration.Milliseconds()
 		}
-		if err := w.exec(`INSERT INTO api_calls (id, step_id, session_id, seq, "at", model, requested_model, effort, stop_reason,
-				duration_ms, tokens_in, tokens_out, reasoning_out, cache_read, cache_write, native, machine, endpoint, source_id, at_offset)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET tokens_out = greatest(tokens_out, excluded.tokens_out),
-				reasoning_out = greatest(reasoning_out, excluded.reasoning_out),
-				stop_reason = coalesce(excluded.stop_reason, stop_reason),
-				native = json_merge_patch(native, json_object('web_searches', greatest(
-					coalesce(CAST(json_extract(native, '$.web_searches') AS BIGINT), 0),
-					coalesce(CAST(json_extract(excluded.native, '$.web_searches') AS BIGINT), 0))))`,
-			c.ID, null(c.Prompt), c.Session, c.Seq, c.At.UTC(), null(c.Model), null(c.RequestedModel), null(c.Effort),
+		rows.add([]any{c.ID}, c.ID, null(c.Prompt), c.Session, c.Seq, c.At.UTC(), null(c.Model), null(c.RequestedModel), null(c.Effort),
 			null(c.StopReason), dur, c.In, c.Out, c.Thinking, c.CacheRead, c.Cache5m+c.Cache1h, string(native),
-			cmp.Or(c.Machine, w.machine), null(c.Endpoint), w.source, c.Offset); err != nil {
-			return fmt.Errorf("call %s: %w", c.ID, err)
-		}
+			cmp.Or(c.Machine, w.machine), null(c.Endpoint), w.source, c.Offset)
 	}
+	w.emit("the calls", st, rows)
 	return nil
 }
 
@@ -147,12 +171,17 @@ type actionNative struct {
 	ResultOffset *int64 `json:"result_offset,omitempty"`
 }
 
-func (w factWrite) actionsOf(f transcriptfact.Facts) error {
+func (w *factWrite) actionsOf(f transcriptfact.Facts) error {
+	st, rows := stubs(), newBatch(`INSERT INTO tool_calls (id, api_call_id, session_id, "at", tool, mcp_server, target, target_sum, ok, ended_at,
+				result_bytes, spawned_session_id, source_id, at_offset, native)
+			VALUES `, `
+			ON CONFLICT (id) DO UPDATE SET ok = coalesce(excluded.ok, ok), ended_at = coalesce(excluded.ended_at, ended_at),
+				result_bytes = coalesce(excluded.result_bytes, result_bytes),
+				spawned_session_id = coalesce(excluded.spawned_session_id, spawned_session_id),
+				native = json_merge_patch(native, excluded.native)`, 15)
 	for _, a := range f.Actions {
 		for _, s := range []string{a.Session, a.Spawned} {
-			if err := w.stub(s, a.At); err != nil {
-				return err
-			}
+			w.stub(st, s, a.At)
 		}
 		native, err := json.Marshal(actionNative{Async: a.Async, Task: a.Task, ResultOffset: a.ResultOffset})
 		if err != nil {
@@ -162,18 +191,10 @@ func (w factWrite) actionsOf(f transcriptfact.Facts) error {
 		if a.TargetSum != nil {
 			sum = hex.EncodeToString(a.TargetSum)
 		}
-		if err := w.exec(`INSERT INTO tool_calls (id, api_call_id, session_id, "at", tool, mcp_server, target, target_sum, ok, ended_at,
-				result_bytes, spawned_session_id, source_id, at_offset, native)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET ok = coalesce(excluded.ok, ok), ended_at = coalesce(excluded.ended_at, ended_at),
-				result_bytes = coalesce(excluded.result_bytes, result_bytes),
-				spawned_session_id = coalesce(excluded.spawned_session_id, spawned_session_id),
-				native = json_merge_patch(native, excluded.native)`,
-			a.ID, null(a.Call), a.Session, a.At.UTC(), a.Tool, null(a.MCPServer), null(a.Target), sum, a.OK, nullTime(a.EndedAt),
-			a.ResultBytes, null(a.Spawned), w.source, a.Offset, string(native)); err != nil {
-			return fmt.Errorf("action %s: %w", a.ID, err)
-		}
+		rows.add([]any{a.ID}, a.ID, null(a.Call), a.Session, a.At.UTC(), a.Tool, null(a.MCPServer), null(a.Target), sum, a.OK, nullTime(a.EndedAt),
+			a.ResultBytes, null(a.Spawned), w.source, a.Offset, string(native))
 	}
+	w.emit("the tool calls", st, rows)
 	return nil
 }
 
@@ -187,21 +208,18 @@ type sentNative struct {
 	LineBytes int64  `json:"line_bytes,omitempty"`
 }
 
-func (w factWrite) messagesOf(f transcriptfact.Facts) error {
+func (w *factWrite) messagesOf(f transcriptfact.Facts) error {
+	st, rows := stubs(), newBatch(`INSERT INTO messages (action_id, to_session_id, delivered_at, bytes, native) VALUES `, `
+			ON CONFLICT (action_id) DO UPDATE SET to_session_id = coalesce(excluded.to_session_id, to_session_id),
+				delivered_at = coalesce(excluded.delivered_at, delivered_at), native = json_merge_patch(native, excluded.native)`, 5)
 	for _, m := range f.Messages {
-		if err := w.stub(m.To, m.DeliveredAt); err != nil {
-			return err
-		}
+		w.stub(st, m.To, m.DeliveredAt)
 		native, err := json.Marshal(sentNative{ToName: m.ToName, Summary: m.Summary, TextSum: m.TextSum, MsgID: m.MsgID, OK: m.OK, LineBytes: m.LineBytes})
 		if err != nil {
 			return err
 		}
-		if err := w.exec(`INSERT INTO messages (action_id, to_session_id, delivered_at, bytes, native) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT (action_id) DO UPDATE SET to_session_id = coalesce(excluded.to_session_id, to_session_id),
-				delivered_at = coalesce(excluded.delivered_at, delivered_at), native = json_merge_patch(native, excluded.native)`,
-			m.Action, null(m.To), nullTime(m.DeliveredAt), m.Bytes, string(native)); err != nil {
-			return fmt.Errorf("message %s: %w", m.Action, err)
-		}
+		rows.add([]any{m.Action}, m.Action, null(m.To), nullTime(m.DeliveredAt), m.Bytes, string(native))
 	}
+	w.emit("the messages", st, rows)
 	return nil
 }
