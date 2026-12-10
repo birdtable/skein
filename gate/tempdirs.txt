@@ -296,7 +296,7 @@
 1 internal/tooling/repo/layers_test.go
 4 internal/tooling/repo/private_test.go
 1 internal/tooling/repo/ratchets_test.go
-5 internal/tooling/repo/release_test.go
+2 internal/tooling/repo/release_test.go
 1 internal/tooling/repo/runs_machine_test.go
 1 internal/tooling/repo/secrets_test.go
 1 internal/tooling/repo/surfacecalls_test.go

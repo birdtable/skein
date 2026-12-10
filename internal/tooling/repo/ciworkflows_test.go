@@ -113,7 +113,9 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 		holdCIJob(t, name, job, lines)
 	}
 	for _, m := range regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*(\S+)`).FindAllStringSubmatch(wf, -1) {
-		if !regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`).MatchString(m[1]) && !strings.HasPrefix(m[1], "./.github/actions/") {
+		// birdtable/ci's shared workflows are the one call taken at main, as its pages write them.
+		if !regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`).MatchString(m[1]) && !strings.HasPrefix(m[1], "./.github/actions/") &&
+			!regexp.MustCompile(`^birdtable/ci/\.github/workflows/[\w-]+\.yml@main$`).MatchString(m[1]) {
 			t.Errorf("%s: an action not pinned to a full sha: %s", name, m[1])
 		}
 	}
