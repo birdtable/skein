@@ -78,7 +78,7 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 	defer func() { w.compactions.end(time.Now(), time.Since(began), err) }()
 	c := &compaction{w: w, name: name, path: path, part: path + compactSuffix, rule: rule,
 		rec: &recorder{max: rule.MaxReplay}}
-	defer func() { err = errors.Join(err, c.cleanUp()) }()
+	defer func() { err = errors.Join(err, c.cleanUp(context.WithoutCancel(ctx))) }()
 	if err := c.begin(ctx); err != nil {
 		return out, fmt.Errorf("begin the copy: %w", err)
 	}
@@ -205,9 +205,9 @@ func (c *compaction) finish(ctx context.Context) (replayed int, err error) {
 			// the file's log is written into it as it closes: one left over
 			// would be run again on the copy at its open
 			if _, err := os.Stat(c.path + ".wal"); !errors.Is(err, fs.ErrNotExist) {
-				return fmt.Errorf("the database's log is still beside it after its close (%v)", err)
+				return fmt.Errorf("the database's log is still beside it after its close (%w)", err)
 			}
-			return os.Rename(c.part, c.path)
+			return os.Rename(c.part, c.path) //nolint:forbidigo // the copy is a whole database DuckDB wrote and closed: the swap is this rename, not a file written
 		})
 		if !swapped && err == nil {
 			err = errors.New("the copy was not put in the file's place")
@@ -229,7 +229,7 @@ func (c *compaction) detach(ctx context.Context) error {
 
 // cleanUp lets go of whatever the compaction still holds and removes the
 // copy where it was not put in the file's place.
-func (c *compaction) cleanUp() error {
+func (c *compaction) cleanUp(ctx context.Context) error {
 	c.w.s.hot.rec.CompareAndSwap(c.rec, nil)
 	var errs []error
 	if c.tx != nil {
@@ -238,7 +238,7 @@ func (c *compaction) cleanUp() error {
 		}
 	}
 	if c.conn != nil {
-		errs = append(errs, c.detach(context.Background()), c.conn.Close())
+		errs = append(errs, c.detach(ctx), c.conn.Close())
 	}
 	if c.fresh != nil {
 		errs = append(errs, closeOnce(c.fresh))
@@ -286,14 +286,9 @@ func blocks(ctx context.Context, db *sql.DB) (total, free int64, err error) {
 	return total, free, nil
 }
 
-// A querier reads: a database, or a transaction on one.
-type querier interface {
-	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
-}
-
 // sequences are the last values of database name's sequences that have
 // given one, by name.
-func sequences(ctx context.Context, q querier, name string) (out map[string]int64, err error) {
+func sequences(ctx context.Context, q rowsDB, name string) (out map[string]int64, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT sequence_name, last_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NOT NULL`, name)
 	if err != nil {
 		return nil, fmt.Errorf("read the sequences: %w", err)
@@ -334,7 +329,7 @@ func replay(ctx context.Context, db *sql.DB, stmts []recorded) (err error) {
 		if err != nil {
 			return err
 		}
-		for rows.Next() { //nolint:revive // a RETURNING write's rows are read to their end, and its values are the live file's already
+		for rows.Next() { // a RETURNING write's rows are read to their end; its values are the live file's already
 		}
 		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return err
@@ -397,12 +392,16 @@ func holdsTheSame(ctx context.Context, live, fresh *sql.DB, name string) error {
 }
 
 // countRows is each table of db's main schema and its count of rows.
-func countRows(ctx context.Context, db *sql.DB) (map[string]int64, error) {
+func countRows(ctx context.Context, db *sql.DB) (_ map[string]int64, err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() {
+		if rerr := tx.Rollback(); !errors.Is(rerr, sql.ErrTxDone) {
+			err = errors.Join(err, rerr)
+		}
+	}()
 	names, err := tableNames(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -410,7 +409,7 @@ func countRows(ctx context.Context, db *sql.DB) (map[string]int64, error) {
 	out := make(map[string]int64, len(names))
 	for _, t := range names {
 		var n int64
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM "`+strings.ReplaceAll(t, `"`, `""`)+`"`).Scan(&n); err != nil { //nolint:gosec // a table name the database gave, quoted
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM "`+strings.ReplaceAll(t, `"`, `""`)+`"`).Scan(&n); err != nil { // a table name the database gave, quoted
 			return nil, err
 		}
 		out[t] = n

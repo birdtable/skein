@@ -24,9 +24,12 @@ func CompactedReason(c spec.Compacted, err error) string {
 		c.Before, c.After, c.Free, c.Blocks, c.Replayed, c.Took.Round(time.Millisecond))
 }
 
+// byEngine is who writes the Engine's own lines.
+const byEngine = "engine"
+
 // CompactedLine is the line after head on machine's chain that says what a
 // compaction of project's database did at at, or why it did not.
 func CompactedLine(head spec.Head, machine, project string, at time.Time, c spec.Compacted, err error) ([]byte, error) {
-	return Next(head, Line{Machine: machine, At: at.UTC(), Project: project, Action: Compacted, By: "engine",
+	return Next(head, Line{Machine: machine, At: at.UTC(), Project: project, Action: Compacted, By: byEngine,
 		Reason: CompactedReason(c, err)})
 }

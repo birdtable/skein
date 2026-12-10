@@ -54,8 +54,8 @@ func TestASweepThatDeletedRowsCompactsTheFile(t *testing.T) {
 			dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
 			var cutoffs []time.Time
 			asked := 0
-			db := compactDB{sweptDB: sweptDB{all: dbs, name: "acme", cutoffs: &cutoffs,
-				swept: []spec.Swept{{Table: "events", Deleted: tc.deleted}}}, got: tc.got, err: tc.err, asked: &asked}
+			db := compactDB{all: dbs, name: "acme", cutoffs: &cutoffs,
+				swept: []spec.Swept{{Table: "events", Deleted: tc.deleted}}, got: tc.got, err: tc.err, asked: &asked}
 			var said []string
 			f := NewFleets(time.Now)
 			f.dbs["acme"] = db

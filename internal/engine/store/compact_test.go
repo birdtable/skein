@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,7 +23,9 @@ import (
 
 // compactRule is the rule the tests compact under: a quarter free, and a
 // hold long enough for a loaded machine, as the Engine's is not.
-var compactRule = spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: 2 * time.Second}
+func compactRule() spec.CompactRule {
+	return spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: 2 * time.Second}
+}
 
 // sweptDB is a writer over a made-up database of 400,000 old rows, 80% of
 // them deleted as a sweep deletes them, and checkpointed: its file is as
@@ -174,6 +177,7 @@ func (r *readsOn) end(t *testing.T) {
 }
 
 func TestTheSweepShrinksTheFile(t *testing.T) {
+	t.Parallel()
 	w, path := sweptDB(t)
 	wr := writeOn(t, w)
 	r := readOn(w)
@@ -181,18 +185,20 @@ func TestTheSweepShrinksTheFile(t *testing.T) {
 	w.copied = func() {
 		// the copy is made: the writer goes on while it waits for the replay
 		for at := wr.calls.Load(); wr.calls.Load() < at+20; {
-			time.Sleep(time.Millisecond)
+			runtime.Gosched()
 		}
 		during = wr.calls.Load()
 		if j := jobNamed(w, "compaction"); j.BusySince == nil || j.BusyWith != "copy the file" {
 			t.Errorf("while the copy waits, the writer's jobs say %+v", j)
 		}
 	}
-	got, err := w.Compact(t.Context(), compactRule)
+	got, err := w.Compact(t.Context(), compactRule())
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(50 * time.Millisecond) // reads and writes go on after the swap
+	for at := wr.calls.Load(); wr.calls.Load() < at+5; { // writes go on after the swap
+		runtime.Gosched()
+	}
 	wr.end(t)
 	r.end(t)
 	if got.Skipped != "" {
@@ -247,6 +253,7 @@ func TestTheSweepShrinksTheFile(t *testing.T) {
 }
 
 func TestACompactionThatFailsLeavesTheFileAsItWas(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		rule spec.CompactRule
@@ -256,6 +263,7 @@ func TestACompactionThatFailsLeavesTheFileAsItWas(t *testing.T) {
 		{"a hold too short for its replay", spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: time.Nanosecond}, "past its hold"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			w, path := sweptDB(t)
 			before := rowsIn(t, w, "calls")
 			w.copied = func() {
@@ -292,6 +300,7 @@ func TestACompactionThatFailsLeavesTheFileAsItWas(t *testing.T) {
 }
 
 func TestAFileWithFewFreeBlocksIsNotCompacted(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(isolate.TempDir(t), "record.duckdb")
 	w, err := OpenWriter(t.Context(), path)
 	if err != nil {
@@ -302,7 +311,7 @@ func TestAFileWithFewFreeBlocksIsNotCompacted(t *testing.T) {
 	if _, err := w.s.db.ExecContext(t.Context(), `CHECKPOINT`); err != nil {
 		t.Fatal(err)
 	}
-	got, err := w.Compact(t.Context(), compactRule)
+	got, err := w.Compact(t.Context(), compactRule())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,10 +322,11 @@ func TestAFileWithFewFreeBlocksIsNotCompacted(t *testing.T) {
 }
 
 func TestADiskWithoutRoomOrUnreadIsNotCompacted(t *testing.T) {
+	t.Parallel()
 	w, path := sweptDB(t)
 	little := int64(1 << 20)
 	for _, disk := range []spec.DiskReading{{Path: "/", Free: &little}, {Path: "/", Unread: "statfs: no such volume"}} {
-		rule := compactRule
+		rule := compactRule()
 		rule.Disk = func() spec.DiskReading { return disk }
 		got, err := w.Compact(t.Context(), rule)
 		if err != nil {
@@ -333,15 +343,16 @@ func TestADiskWithoutRoomOrUnreadIsNotCompacted(t *testing.T) {
 }
 
 func TestCloseStopsACompaction(t *testing.T) {
+	t.Parallel()
 	w, path := sweptDB(t)
 	closed := make(chan error, 1)
 	w.copied = func() {
 		go func() { closed <- w.Close() }()
 		for w.compacting.Load() != nil && !w.isClosed() {
-			time.Sleep(time.Millisecond)
+			runtime.Gosched()
 		}
 	}
-	_, err := w.Compact(t.Context(), compactRule)
+	_, err := w.Compact(t.Context(), compactRule())
 	if err == nil {
 		t.Fatal("a compaction went on through its writer's close")
 	}
