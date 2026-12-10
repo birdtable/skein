@@ -108,6 +108,7 @@ until `skein setup --apply` writes it again.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

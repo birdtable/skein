@@ -43,8 +43,14 @@ type Fleets struct {
 	// set as decide is.
 	registered func(fleet string) (bool, error)
 	jobKeep    func() time.Duration
-	keep       func(spec.Fleet) error
-	drop       func(name string) error
+	// taken is told, without waiting, each time a fleet's database is
+	// opened, so its agents' folders are weighed at once (weigh.go).
+	taken chan struct{}
+	// say, where set, is told what the engine logs of a fleet's database,
+	// such as a transaction that held its writer long.
+	say  func(format string, a ...any)
+	keep func(spec.Fleet) error
+	drop func(name string) error
 	// unread is whether the list could not be read when last followed, and
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool
@@ -73,6 +79,7 @@ func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		refused: map[string]string{}, onCall: map[string]called{}}
 	f.stream = newStream(f.ownedNames)
+	f.taken = make(chan struct{}, 1)
 	return f
 }
 
@@ -185,9 +192,16 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 			return fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", fl.Name, err)
 		}
 		f.dbs[fl.Name] = db
+		f.opened()
 		if a, ok := db.(announcer); ok {
 			name := fl.Name
 			a.Announce(func(tables []string) { f.stream.moved(name, tables) })
+		}
+		if t, ok := db.(slowTeller); ok && f.say != nil {
+			name, say := fl.Name, f.say
+			t.TellSlow(func(what string, took time.Duration) {
+				say("%s's writer was held %s by %s", name, took.Round(time.Millisecond), what)
+			})
 		}
 	}
 	if listing && f.keep != nil {
@@ -321,6 +335,9 @@ func (f *Fleets) closeOne(name string) error {
 	if a, ok := db.(announcer); ok {
 		a.Announce(nil)
 	}
+	if t, ok := db.(slowTeller); ok {
+		t.TellSlow(nil)
+	}
 	return db.Close()
 }
 
@@ -402,7 +419,18 @@ func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
 		return nil, fmt.Errorf("%s's database can't be opened: %w", name, err)
 	}
 	f.dbs[name] = db
+	f.opened()
 	return db, nil
+}
+
+// opened tells the weighing, without waiting, that a fleet's database was
+// opened, so its agents' folders are weighed now, not at the next tick
+// (weigh.go).
+func (f *Fleets) opened() {
+	select {
+	case f.taken <- struct{}{}:
+	default:
+	}
 }
 
 // Sends is the machine's count of sends, refused where the engine opened no
