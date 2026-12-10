@@ -13,6 +13,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -33,21 +35,106 @@ var errNoInbox = errors.New("this fleet's database keeps no inbox")
 func inboxRoutes(mux *http.ServeMux, k Keeper) {
 	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	byName := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, false) }
+	var wake inboxWake
 	writeInto(mux, into, InboxHoldPath, maxBody, noteHead, holdNote)
 	mux.HandleFunc("POST "+InboxHeldPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineInboxAsk
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		got, err := heldNotes(r.Context(), k, &m)
+		got, err := heldNotesWithin(r.Context(), k, &m, &wake, waitOf(r))
 		if err != nil {
 			refused(w, err)
 			return
 		}
 		answer(w, http.StatusOK, got)
 	})
-	writeInto(mux, byName, InboxHandPath, maxBody, inboxHead, handNotes)
-	writeInto(mux, byName, InboxDropPath, maxBody, inboxHead, dropNotes)
+	writeInto(mux, byName, InboxHandPath, maxBody, inboxHead, wake.after(handNotes))
+	writeInto(mux, byName, InboxDropPath, maxBody, inboxHead, wake.after(dropNotes))
+}
+
+// inboxWake wakes the reads held open on an inbox when a note is handed out
+// or let go: a channel closed and replaced by each.
+type inboxWake struct {
+	mu sync.Mutex
+	ch chan struct{}
+}
+
+// next is the channel the next wake closes.
+func (w *inboxWake) next() <-chan struct{} {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.ch == nil {
+		w.ch = make(chan struct{})
+	}
+	return w.ch
+}
+
+func (w *inboxWake) fire() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.ch != nil {
+		close(w.ch)
+		w.ch = nil
+	}
+}
+
+// after is write, then a wake where it wrote.
+func (w *inboxWake) after(write func(context.Context, Rows, *spec.EngineInboxAsk) error) func(context.Context, Rows, *spec.EngineInboxAsk) error {
+	return func(ctx context.Context, r Rows, m *spec.EngineInboxAsk) error {
+		err := write(ctx, r, m)
+		if err == nil {
+			w.fire()
+		}
+		return err
+	}
+}
+
+// inboxRecheck is how often a held read looks again with no write to wake
+// it, for a note let go by a path that does not come through the door.
+const inboxRecheck = time.Second
+
+// waitOf is r's ?wait, at most spec.EngineWaitMost; none where it is not a
+// duration.
+func waitOf(r *http.Request) time.Duration {
+	wait, err := time.ParseDuration(r.URL.Query().Get("wait"))
+	if err != nil || wait < 0 {
+		return 0
+	}
+	return min(wait, spec.EngineWaitMost)
+}
+
+// heldNotesWithin is heldNotes, held up to wait while the agent has an undelivered note, which is a
+// note that is not quiet.
+func heldNotesWithin(ctx context.Context, k Keeper, m *spec.EngineInboxAsk, w *inboxWake, wait time.Duration) (spec.EngineInbox, error) {
+	end := time.Now().Add(wait)
+	for {
+		woken := w.next()
+		got, err := heldNotes(ctx, k, m)
+		left := time.Until(end)
+		if err != nil || left <= 0 || !undelivered(got) {
+			return got, err
+		}
+		t := time.NewTimer(min(left, inboxRecheck))
+		select {
+		case <-woken:
+		case <-t.C:
+		case <-ctx.Done():
+			t.Stop()
+			return got, nil
+		}
+		t.Stop()
+	}
+}
+
+// undelivered is whether got holds a note that wakes its agent.
+func undelivered(got spec.EngineInbox) bool {
+	for _, n := range got.Notes {
+		if !n.Quiet {
+			return true
+		}
+	}
+	return false
 }
 
 // inbox is r's inbox, or why it has none.

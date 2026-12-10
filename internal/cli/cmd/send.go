@@ -352,7 +352,7 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		}
 		// the hook has not taken them: an idle session may not run it, and
 		// "delivers" said so with nothing held back (#239)
-		unloaded := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox (its hook is not loaded, its inbox is not watched, or its session is not bound yet)", name, notes, left)
+		unloaded := fmt.Sprintf("waiting in %[1]s's inbox (not read yet): %[1]s runs, and its hook has not delivered %[2]s: %[3]d still held in its inbox (its hook is not loaded, its inbox is not watched, or its session is not bound yet)", name, notes, left)
 		if done, ok := fl.ParkForNotes(ctx, name, fl.read, parkWithin); ok {
 			done = unloaded + "; " + done
 			told(enginecmd.Nudged(name, done))
@@ -362,7 +362,21 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		told(enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	done := notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
+	done := taken(fl.Dirs, fl.Roster.Project, name, notes) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
+}
+
+// taken is what came of a nudge stillHeld saw nothing left of, notes in
+// words: delivered where name's inbox is read empty (its hook took them),
+// waiting where it still holds them (send did not wait), and neither where
+// it could not be read.
+func taken(d paths.Dirs, project, name, notes string) string {
+	switch n, err := inbox.Pending(d, project, name); {
+	case err != nil:
+		return notes + " handed to its hook; whether its session took it is unread: " + err.Error()
+	case n == 0:
+		return "delivered to " + name + ": its hook took " + notes
+	}
+	return "waiting in " + name + "'s inbox (not read yet): " + notes + " handed to its hook"
 }

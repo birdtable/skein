@@ -28,6 +28,10 @@ type Reply struct {
 	Wake string
 	// StopBlock is why a stop is held until the session stands down.
 	StopBlock string
+	// StopContext is what a stop brings the session that does not hold it:
+	// the stop goes on, the session works with these words, and no error is
+	// named. It is for news; StopBlock is for what must be done first.
+	StopContext string
 	// Context is one line added to the agent's context beside the event.
 	Context string
 	// ToolOutput is a tool's output rewritten before the model reads it;
