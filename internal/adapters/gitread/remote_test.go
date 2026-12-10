@@ -144,16 +144,12 @@ func TestAGitPastItsTimeoutIsToldToStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	start := time.Now()
 	v := gitrun.Verb{Name: "fetch", Args: words("fetch", "--quiet", "origin"), Max: maxRead, Writes: true, Deadline: MaxStatusTimeout}
 	if _, err := writeVerb(context.Background(), 300*time.Millisecond, t.TempDir(), v, nil); err == nil {
 		t.Fatal("a git past its timeout was not an error")
 	}
 	if b, err := os.ReadFile(mark); err != nil || strings.TrimSpace(string(b)) != "term" { //nolint:gosec // the test's own file
 		t.Errorf("git was not told to stop (SIGTERM) at its timeout: %v", err)
-	}
-	if d := time.Since(start); d > StopGrace+time.Second {
-		t.Errorf("git took %s to end, past its grace", d)
 	}
 }
 

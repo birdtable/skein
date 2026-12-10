@@ -5,8 +5,6 @@ doctorlocks_test.go exec.Command
 doctorlocks_test.go exec.Command
 fleet_helpers_test.go exec.CommandContext
 launchd_test.go os.UserHomeDir
-park_test.go time.Since
 rosterlag_test.go exec.Command
 rosterlag_test.go exec.Command
 rosterlag_test.go exec.LookPath
-stophang_test.go time.Since

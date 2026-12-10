@@ -1,27 +1,8 @@
 # Tests that still compare a measured wall-clock time with a bar, as file:Test. The list only
 # shrinks: a test that no longer offends comes off it, and one not on it that offends is red.
-internal/adapters/engineclient/engineclient_test.go:TestNoEngineIsDown
-internal/adapters/git/fastforward_test.go:TestAFastForwardLeavesAnotherGitsLockAndNeverRemovesIt
-internal/adapters/gitread/remote_test.go:TestAGitPastItsTimeoutIsToldToStop
-internal/adapters/launcher/tmux/exec_test.go:TestATmuxThatDoesNotAnswerIsCutOffAtItsLimit
-internal/adapters/launcher/tmux/exec_unix_test.go:TestAHeldJobEndsWhenItsWholeGroupHas
-internal/adapters/launcher/tmux/job_test.go:TestALeftoverThatIgnoresTheTerminateIsKilledAfterLeft
-internal/adapters/machine/lock_test.go:busy
-internal/adapters/proc/table_windows_test.go:TestTheWindowsTableHoldsThisProcess
-internal/adapters/runtime/claude/exec_test.go:TestEveryWayClaudeFailsIsSaid
-internal/adapters/runtime/claude/transcript/bench_test.go:TestTranscriptBench
 internal/app/hooks/measure_test.go:TestStartTimeGate
-internal/cli/cmd/enginestart_test.go:TestEngineStart
-internal/cli/cmd/fleet_test.go:TestStopAllClosesALeadAfterItsReports
-internal/cli/cmd/park_test.go:parkedAfterExit
-internal/cli/cmd/stophang_test.go:TestAStopOnAnAgentThatNeverReadsItEndsWithinItsBoundNamingWhatItAsked
-internal/engine/host/process/decide_plain_test.go:TestAPlainAnswerDoesNotWaitOnTheWriter
-internal/engine/host/process/decide_plain_test.go:TestAPlainAnswersWaitForABindingEndsAtItsDeadline
 internal/engine/store/compact_test.go:readOn
-internal/engine/store/longrun_test.go:TestTheWriterHoldsOverALongRun
-internal/jobs/stop_test.go:TestStopKillsATreeThatIgnoresTheTerminateAfterStopWait
 internal/tooling/acceptance/fleet_test.go:TestTheJobSlotIsHeldForTheCommandsLife
 internal/tooling/acceptance/fullauto_context_test.go:fullAutoContext
 internal/tooling/acceptance/journey/firstrun_test.go:TestFirstRun
 internal/tooling/standin/standin_test.go:TestTheClaudeStandInAnswersAsTheScriptDid
-internal/view/read/budget_test.go:TestASlowTranscriptDoesNotHoldTheAnswerAndItsContextReadsUnread

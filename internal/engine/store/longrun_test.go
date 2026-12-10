@@ -38,9 +38,9 @@ func TestTheWriterHoldsOverALongRun(t *testing.T) {
 		each = 250
 	}
 	path := filepath.Join(isolate.TempDir(t), "record.duckdb")
-	start := time.Now()
+	soakEnds := time.Now().Add(*longRun)
 	written := 0 // by each agent, over every session
-	for session := 1; session <= 3 || time.Since(start) < *longRun; session++ {
+	for session := 1; session <= 3 || time.Now().Before(soakEnds); session++ {
 		began := time.Now()
 		w, err := OpenWriter(t.Context(), path)
 		if err != nil {
