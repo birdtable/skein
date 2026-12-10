@@ -252,7 +252,7 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 // of its own and is counted as no step.
 func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *testing.T) {
 	t.Parallel()
-	db := &bound{decided: {o: &opened{}, name: "acme"}, held: map[string]spec.Binding{}, easy: true}
+	db := &bound{decided: acmeDB(), held: map[string]spec.Binding{}, easy: true}
 	fl := NewFleets(time.Now)
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }

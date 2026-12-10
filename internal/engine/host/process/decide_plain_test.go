@@ -80,7 +80,7 @@ func plainFleet(t *testing.T, db *bound, read func(context.Context, spec.Binding
 // the writer, and the hook refuses it as skein not being up.
 func TestAPlainAnswerDoesNotWaitOnTheWriter(t *testing.T) {
 	t.Parallel()
-	db := &bound{decided: {o: &opened{}, name: "acme"}, held: map[string]spec.Binding{"hub": {Agent: "hub"}}, taken: make(chan struct{})}
+	db := &bound{decided: acmeDB(), held: map[string]spec.Binding{"hub": {Agent: "hub"}}, taken: make(chan struct{})}
 	fl := plainFleet(t, db, func(ctx context.Context, b spec.BindingRows) {
 		if _, err := b.Binding(ctx, "acme", "hub"); err != nil {
 			t.Errorf("binding: %v", err)
@@ -102,7 +102,7 @@ func TestAPlainAnswerDoesNotWaitOnTheWriter(t *testing.T) {
 // What it costs when this fails: an answer outlives the hook that asked it.
 func TestAPlainAnswersWaitForABindingEndsAtItsDeadline(t *testing.T) {
 	t.Parallel()
-	db := &bound{decided: {o: &opened{}, name: "acme"}, held: map[string]spec.Binding{}, taken: make(chan struct{})}
+	db := &bound{decided: acmeDB(), held: map[string]spec.Binding{}, taken: make(chan struct{})}
 	fl := plainFleet(t, db, func(ctx context.Context, b spec.BindingRows) {
 		if _, err := b.Binding(ctx, "acme", "hub"); err == nil {
 			t.Error("a binding no row holds was read")
@@ -117,3 +117,6 @@ func TestAPlainAnswersWaitForABindingEndsAtItsDeadline(t *testing.T) {
 		t.Errorf("the answer took %s, want it ended at its deadline, 300ms", took)
 	}
 }
+
+// acmeDB is acme's decisions with nothing in them yet.
+func acmeDB() decided { return decided{o: &opened{}, name: "acme"} }
