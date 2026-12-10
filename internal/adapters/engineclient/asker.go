@@ -2,7 +2,6 @@ package engineclient
 
 import (
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -56,6 +55,3 @@ func word(a string) bool {
 	}
 	return a != "" && len(a) <= 24 && a[0] != '-'
 }
-
-// who is this process's name to the Engine.
-var who = askerName(os.Args)

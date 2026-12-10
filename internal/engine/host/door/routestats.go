@@ -67,7 +67,7 @@ func (s *routeStats) middleware(next http.Handler) http.Handler {
 // holds anything else.
 func asker(name string) string {
 	var words []string
-	for _, w := range strings.Fields(name) {
+	for w := range strings.FieldsSeq(name) {
 		if len(words) == 4 || len(w) > 24 || !plain(w) {
 			return unnamed // text that is no command's words is not kept
 		}

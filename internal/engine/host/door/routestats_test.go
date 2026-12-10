@@ -14,9 +14,9 @@ import (
 )
 
 // asked sends one call as asker, with a body, to h.
-func asked(t *testing.T, h http.Handler, method, path, asker, body string) {
+func asked(t *testing.T, h http.Handler, path, asker, body string) {
 	t.Helper()
-	r := httptest.NewRequestWithContext(t.Context(), method, "http://engine"+path, strings.NewReader(body))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://engine"+path, strings.NewReader(body))
 	if asker != "" {
 		r.Header.Set(spec.EngineAskerHeader, asker)
 	}
@@ -35,12 +35,12 @@ func TestTheEngineRunSaysEachRoutesCallsByAsker(t *testing.T) {
 	t.Parallel()
 	door := handler(&keeper{}, nil)
 	for range 3 {
-		asked(t, door, http.MethodGet, spec.EngineUpPath, "skein status", "")
+		asked(t, door, spec.EngineUpPath, "skein status", "")
 	}
-	asked(t, door, http.MethodGet, spec.EngineUpPath, "skein hook claude pretooluse", "")
-	asked(t, door, http.MethodGet, spec.EngineUpPath, "", "")
-	asked(t, door, http.MethodGet, spec.EngineUpPath, "send hub \"a note\"", "")
-	asked(t, door, http.MethodGet, "/no-such-route", "skein status", "")
+	asked(t, door, spec.EngineUpPath, "skein hook claude pretooluse", "")
+	asked(t, door, spec.EngineUpPath, "", "")
+	asked(t, door, spec.EngineUpPath, "send hub \"a note\"", "")
+	asked(t, door, "/no-such-route", "skein status", "")
 	var run spec.EngineOwnRun
 	code, out := call(t, door, http.MethodGet, spec.EngineOwnRunPath, "")
 	if code != http.StatusOK {
