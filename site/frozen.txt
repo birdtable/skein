@@ -118,3 +118,5 @@ site/src/lib/own-needs.ts #384 the view lists the operator's own needs; a module
 site/src/lib/slots.ts #396 a held heavy-job slot whose holder is unread, as lines in the machine tile; a module apart from home-real.ts, which reads the page, so the node tests can import it
 site/test/reference/view.html 5e4dcea32387db8e023d7b3c46e19e6fe910686e3bbbaef9add449c66f67feaf #4718 the header and the overview draw skein's mark as three geese, in the logo's ground and ink
 site/test/reference/view.html 3050f236b9f5bbd95c8cfbd12b571d29aa0cf44be879c4aace5ccdece270990d #4718 the mark is an ink tile with white geese on light pages and a light tile on dark, from palette tokens
+site/src/lib/samples.ts #4722 the process samples' types apart from types.ts, which the line limit held to 503 lines
+site/src/styles/readstate.css #4722 the home's size-free rules apart from home.css, which the line limit held to 510 lines

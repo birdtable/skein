@@ -48,9 +48,9 @@ type crew struct {
 	loop.Crew
 	found account.Found
 	// report is the status the world was read from, with its runtime readings.
-	report StatusReport
-	// by is when the command's own --wait ends, zero where it has none:
-	// no hand-off to the Engine is waited on past it and enginecmd.Margin.
+	report  StatusReport
+	budgets budgetsKept
+	// by is when the command's own --wait ends, zero where it has none: no hand-off to the Engine is waited on past it and enginecmd.Margin.
 	by time.Time
 }
 

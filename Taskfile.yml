@@ -244,13 +244,15 @@ x-page: &page
   HEAVYJOB: '{{if and (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}'
   # The same for go build of the binary, in a job named build, which the page's vars carry.
   BUILDJOB: '{{if and (not .SKEIN_BUILD_HELD) (contains "\"build\": {" .JOBS)}}{{shellQuote .SKEIN}} job build -- {{end}}'
-  # build's stamp: the tag git describe finds, v0.0.0-<commit> where none reaches, -dirty for
-  # changed tracked files, read with no optional lock.
+  # build's stamp: VERSION on the command line, else the tag git describe finds (DESCRIBED),
+  # v0.0.0-<commit> where none reaches, -dirty for changed tracked files, read with no optional
+  # lock. A task's own sh: var would win over the command line, so VERSION is a template.
   COMMIT: {sh: 'git rev-parse --short=7 HEAD 2>/dev/null || echo none'}
-  VERSION:
+  DESCRIBED:
     sh: >-
       d=$(git --no-optional-locks status --porcelain --untracked-files=no 2>/dev/null) && [ -n "$d" ] && d=-dirty || d=;
       v=$(git describe --tags --match 'v*' --abbrev=7 2>/dev/null) || v=v0.0.0-$(git describe --always --abbrev=7 2>/dev/null || echo dev); echo "$v$d"
+  VERSION: '{{if .VERSION}}{{.VERSION}}{{else}}{{.DESCRIBED}}{{end}}'
 
 tasks:
   default:
@@ -1030,6 +1032,26 @@ tasks:
         go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
         -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
 
+  # A candidate: the two programs a release carries, built from this clone and stamped, into one
+  # folder (INTO), with no tier and no member, so a fresh clone on any branch builds them. VERSION
+  # on the command line is the stamp, else git describe's. Not a release: it publishes nothing,
+  # installs nothing and writes no folder outside the clone's .tools and INTO.
+  candidate:
+    desc: 'Build skein (with the page) and skein-engine (cgo), both stamped VERSION, into INTO: task candidate VERSION=vX.Y.Z-rc.N'
+    deps: [release-page]
+    dir: '{{.ROOT}}'
+    vars: *page
+    cmds:
+      - >-
+        CGO_ENABLED=0 {{.BUILDJOB}}go build -trimpath -overlay {{shellQuote .PAGE}} -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} ./cmd/skein
+      - >-
+        CGO_ENABLED=1 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} ./cmd/skein-engine
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} version'
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} --version'
+
+
   # GoReleaser's before hook: nfpm puts each file's own time from disk into the .rpm, whatever
   # .goreleaser.yaml's mtime says, so LICENSE as checked out and each skein-engine as downloaded are
   # set to the commit's time, and the build's and the rebuild's .rpm are the same bytes.
@@ -1319,14 +1341,18 @@ tasks:
           {{if .CI_PKGS}}d=$(GOOS={{.ITEM}} {{.GATE}} lintdirs {{.CI_PKGS}}) && { [ -z "$d" ] || GOOS={{.ITEM}} {{.GOLANGCI}} run
           --allow-parallel-runners{{if .CI_LINT_NEW_FROM_REV}} --new-from-rev={{.CI_LINT_NEW_FROM_REV}}{{end}} $d; }{{else}}echo "ci-lint: CI_PKGS is empty: nothing to lint"{{end}}
   ci-page-tests:
-    desc: test.yml's page leg (a go-lib extra-check) - page-tests when the change reaches the page from CI_BASE, or CI_FULL is true
+    desc: >-
+      test.yml's page leg (a go-lib extra-check) - the page's checks (page-unit, layers, format-web), which a drain would
+      otherwise land unseen and the tag's push hook then refuse, and page-tests when the change reaches the page from
+      CI_BASE, or CI_FULL is true
     vars:
       # The Chromium shell of e2e's Playwright, which a proof never installs in its middle (gate browsers).
       PLAYWRIGHT: {sh: '{{.NODE}} -p "require(''./e2e/package.json'').devDependencies[''@playwright/test'']"'}
+      PAGE_IDS: page-unit layers format-web page-tests
     cmds:
       - 'npx --yes playwright@{{.PLAYWRIGHT}} install --only-shell chromium'
-      - '{{.CHILD}} page-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1 TESTALL=1{{if eq (default "" .CI_FULL) "true"}} SKEIN_VERIFY=all{{end}}'
-      - '{{.G}} judge page-tests'
+      - '{{.CHILD}} {{.PAGE_IDS}} {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1 TESTALL=1{{if eq (default "" .CI_FULL) "true"}} SKEIN_VERIFY=all{{end}}'
+      - '{{.G}} judge {{.PAGE_IDS}}'
   ci-linked-tmp:
     desc: test.yml's linked-TMPDIR leg (a go-lib extra-check) - linked-tmp when CI_PKGS holds a package of LINKED_PKGS, or CI_FULL is true
     vars:

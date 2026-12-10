@@ -29,8 +29,9 @@ func TestTheVersionLeavesTheIndexAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// VERSION's sh, a folded block: its lines joined by a space, as YAML reads them
-	_, after, ok := strings.Cut(string(tf), "\n  VERSION:\n    sh: >-\n")
+	// git's stamp, DESCRIBED's sh (VERSION takes it where the command line
+	// names none), a folded block: its lines joined by a space, as YAML reads them
+	_, after, ok := strings.Cut(string(tf), "\n  DESCRIBED:\n    sh: >-\n")
 	var lines []string
 	for l := range strings.SplitSeq(after, "\n") {
 		if !ok || !strings.HasPrefix(l, "      ") {
@@ -39,7 +40,7 @@ func TestTheVersionLeavesTheIndexAlone(t *testing.T) {
 		lines = append(lines, strings.TrimSpace(l))
 	}
 	if len(lines) == 0 {
-		t.Fatal("the Taskfile's VERSION lines are not where this test reads them")
+		t.Fatal("the Taskfile's DESCRIBED lines, git's stamp, are not where this test reads them")
 	}
 	script := strings.Join(lines, " ")
 	if strings.Contains(script, "--dirty") {
