@@ -5,8 +5,8 @@
 # the drain's, so it is not run again.
 #
 # - A builder's pull request, a draft or not: nothing here, unless it carries the label ci:full (a
-#   person's or the hub's choice for a change to .github/, packaging or OS-only code, given once,
-#   at its final head). Its public text is public-text.yml's, on every pull request.
+#   person's or the hub's choice for a change to .github/, packaging or OS-only code, given once;
+#   each later push runs it again). Its public text is public-text.yml's, on every pull request.
 # - A drain's pull request (a drain-* branch of this repo), the merge queue and a pull request
 #   labelled ci:full: the shared changes action (birdtable/ci, the scope job) reads the change
 #   first, then a changes job reads the diff against the base (.github/scripts/changes.sh, over the
@@ -30,14 +30,15 @@
 #   Linux whole tree, never macOS. Neither is a required check. Windows, macOS, race on every package
 #   and the long runs are long-runs.yml's, every night.
 #
-# A pull request's run starts only when it is labelled or marked ready. Opening one, pushing to it
-# and reopening it start nothing, so a draft leaves no skipped run in the Actions list (GitHub
-# cannot filter drafts at the trigger). So a drain being put together runs nothing until it is
-# marked ready; a pull request labelled ci:full runs, a draft or not. The cost: after a push to a
-# ready drain, set it back to draft and ready again, or take a label off and give it again; on a
-# ci:full head, give the label again after the push; and a pull request opened ready runs nothing
-# until it is labelled. Until a run reports, the required checks wait and nothing can merge. Only
-# drains land, each merged at its proven head.
+# A pull request's run starts when it is labelled, marked ready or pushed to. Opening and reopening
+# one start nothing. A push runs jobs only on a pull request labelled ci:full, a draft or not: that
+# head's proof runs again with no new label. A push to any other pull request, a drain's included,
+# starts a run that skips every job, so each such push leaves a skipped run in the Actions list
+# (GitHub cannot filter labels or drafts at the trigger). A drain being put together runs nothing
+# until it is marked ready. The cost: after a push to a ready drain without ci:full, set it back to
+# draft and ready again, or take a label off and give it again; and a pull request opened ready runs
+# nothing until it is labelled. Until a run reports, the required checks wait and nothing can merge.
+# Only drains land, each merged at its proven head.
 #
 # It runs only once the repository is public: in a private one each job is skipped before it
 # takes a runner.
@@ -53,26 +54,26 @@ name: test
 
 on:
   pull_request:
-    types: [labeled, ready_for_review]
+    types: [labeled, ready_for_review, synchronize]
   merge_group:
   push:
     branches: [main]
     tags: ['v*']
 
-# A newer run on a drain cancels the one before it, so a label added to a running drain, whatever
-# the label, starts its proof again from the beginning. The other pull requests labelled ci:full
-# share the one group ci-full and run one at a time, none cancelled and up to 100 waiting
-# (`queue: max`, which GitHub refuses beside cancel-in-progress). A run takes its group before a
-# job's `if`, so a run that will skip every job has a group of its own, as have main, a tag and the
-# merge queue, which nothing cancels.
+# Each pull request that runs has a group of its own, and a newer run in it cancels the one before
+# it: a drain's is test-<ref>, any other labelled ci:full ci-full-<branch>. So a label added to a
+# running one, whatever the label, or a push to one labelled ci:full, starts its proof again from
+# the beginning, and two pull requests labelled ci:full run side by side. No `queue:`, which GitHub
+# refuses beside cancel-in-progress. A run takes its group before a job's `if`, so a run that will
+# skip every job, a push to a drain without ci:full among them, has a group of its own and cancels
+# nothing, as have main, a tag and the merge queue, which nothing cancels.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
-    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
-    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)
     || format('test-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
-  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 permissions:
   contents: read
@@ -92,7 +93,7 @@ jobs:
   # in the job's summary. changes honours its full, and runs everything when this job does not
   # succeed, so a scope that fails never leaves the legs to a narrower selection.
   scope:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     name: changes (shared)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -130,15 +131,15 @@ jobs:
           base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
 
   # Every other job here but scope, cache, verdict, proof and its parts, proved and race-all waits on this one, so a
-  # builder's pull request without ci:full, and a drain still a draft, run nothing: this job is
-  # skipped, and they with it.
+  # builder's pull request without ci:full, a drain still a draft, and a push to a drain without
+  # ci:full run nothing: this job is skipped, and they with it.
   # What the change needs run, read against the pull request's base (.github/scripts/changes.sh):
   # a pull request that touches only documents runs docs and public-text; one that touches Go runs
   # the selected packages and the ones that import them, with vet and lint on those. A drain, the
   # merge queue, a label of ci:full and a change to what every package builds from (go.mod, tools/,
   # gate/, Taskfile.yml, .github/) run the whole tree. A selection that cannot be read runs it too.
   changes:
-    if: ${{ !github.event.repository.private && !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     needs: [scope]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -204,7 +205,7 @@ jobs:
   # first here as the longest job: more jobs than the account runs at once wait their turn, roughly
   # in the order they stand.
   proof-linked:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.linked == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.linked == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     name: linked TMPDIR
     needs: [changes]
     runs-on: ubuntu-latest
@@ -383,13 +384,19 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=hook-gate
 
   # It runs, and is red, when changes failed or the run was cancelled: a skipped required check
-  # counts as passed.
+  # counts as passed. So too on a push to a ready drain without ci:full, where changes is skipped:
+  # that push proves nothing, and a skipped test there would pass a head no test ran on.
   test:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') }}
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, go-test, race, hook-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: a push to a ready drain without ci:full proves nothing
+        if: ${{ needs.changes.result == 'skipped' }}
+        run: |
+          echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
+          exit 1
       # A job may be skipped only where the change gave it nothing to run: never go test, never
       # race or the hook gate on a whole tree.
       - name: every domain, the race jobs and the hook gate
@@ -596,13 +603,19 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=licences
 
   # The one check that stands for the static checks: proved and the branch rules name it. It runs,
-  # and is red, when changes failed or the run was cancelled.
+  # and is red, when changes failed or the run was cancelled, and on a push to a ready drain without
+  # ci:full, as test is.
   static:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') }}
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && (needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, static-domain, static-modules]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: a push to a ready drain without ci:full proves nothing
+        if: ${{ needs.changes.result == 'skipped' }}
+        run: |
+          echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
+          exit 1
       - name: every domain, the modules and the workflows
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -621,7 +634,7 @@ jobs:
   # ci:full): what test and static leave out. Its parts run side by side, each when the change
   # reaches it (changes.sh: systems, page, linked; all on a whole tree), and proof stands for them.
   proof-build:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.systems == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.systems == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     needs: [changes]
     name: vet and build ${{ matrix.target }}
     runs-on: ubuntu-latest
@@ -658,7 +671,7 @@ jobs:
   # browser is restored from the cache job's save, and the install is then nothing to do; the
   # system libraries it loads are the runner image's own.
   proof-page:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.page == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.page == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')))) }}
     name: page tests
     needs: [changes]
     runs-on: ubuntu-latest
@@ -700,13 +713,19 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all
 
   # The one check that stands for the proof: red when changes was not read, when a part that was to
-  # run did not succeed, and when any part failed or was cancelled.
+  # run did not succeed, when any part failed or was cancelled, and on a push to a ready drain
+  # without ci:full, as test is.
   proof:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize'))) || github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.changes.result == 'skipped') }}
     needs: [changes, proof-build, proof-page, proof-linked]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: a push to a ready drain without ci:full proves nothing
+        if: ${{ needs.changes.result == 'skipped' }}
+        run: |
+          echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
+          exit 1
       - name: every part of the proof
         env:
           CHANGES: ${{ needs.changes.result }}
