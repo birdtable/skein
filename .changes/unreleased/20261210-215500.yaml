@@ -1,0 +1,3 @@
+body: |-
+  - `skein log now` no longer writes the time twice when the text already starts with an HH:MMZ time: that time is kept once.
+time: 2026-12-10T21:55:00.000000+01:00
