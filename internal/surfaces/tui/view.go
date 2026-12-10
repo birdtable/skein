@@ -116,6 +116,9 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if says[1] != "" {
 		rows = append(rows, widgets.PanelRow{Text: says[1], Dim: true})
 	}
+	if acts := actionRows(f, true); len(acts) > 0 {
+		rows = append(append(rows, widgets.PanelRow{}), acts...)
+	}
 	return rows
 }
 

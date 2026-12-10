@@ -74,3 +74,24 @@ func TestTabsMoveBetweenFleets(t *testing.T) {
 		t.Errorf("enter on docs, folded into +N, did not open it with its tab lit:\n%s", f)
 	}
 }
+
+// A fleet's overview offers its actions, one row an entry, the first
+// selected: Start when nothing runs, and none while something does. A fleet
+// with an agent down says so on its count line, never folded into nothing.
+//
+// What it costs when this fails: a person at a quiet fleet has to look for
+// how to start it, or a crashed agent reads as off.
+func TestTheOverviewOffersItsActions(t *testing.T) {
+	t.Parallel()
+	w := fourFleets()
+	w.Fleets[0].Down = 1
+	m := New(widgets.Look{Plain: true}).Showing(w)
+	f := uitest.Run(uitest.ModelScreen(m), 80, 24, "up", "enter").Frame
+	if !strings.Contains(f, "▌› Start tidy") || !strings.Contains(f, "nothing running · 1 down") {
+		t.Errorf("tidy's overview does not select Start or count its agent down:\n%s", f)
+	}
+	f = uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(fourFleets())), 80, 24).Frame
+	if strings.Contains(f, "Start acme") || strings.Contains(f, "Stop acme") {
+		t.Errorf("acme, running, offers Start, or the stubbed Stop shows:\n%s", f)
+	}
+}
