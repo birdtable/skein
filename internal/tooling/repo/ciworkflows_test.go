@@ -1001,7 +1001,7 @@ func TestTheShuffleTasksHoldEveryDomainOnce(t *testing.T) {
 		t.Errorf("Taskfile.yml holds %d ci-shuffle-<n> tasks over ci-shuffle, want the 5 long-runs.yml names", len(groups))
 	}
 	for _, g := range groups {
-		for _, d := range strings.Fields(g[1]) {
+		for d := range strings.FieldsSeq(g[1]) {
 			held[d]++
 		}
 	}
