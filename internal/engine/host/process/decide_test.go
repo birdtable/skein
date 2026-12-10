@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -242,36 +243,47 @@ func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
 	}
 }
 
-// A hook's question first takes in what its fleet's hooks kept unsent, a
-// session's start among them, into the fleet's database, so the answer
-// reads the binding that start made; the answer is given though the take-in
-// fails, which its own loop says.
+// A hook's question that finds no binding for its agent takes in what its
+// fleet's hooks kept unsent, a session's start among them, into the fleet's
+// database and reads again, so the answer reads the binding that start made;
+// the answer is given though the take-in fails, which its own loop says.
 //
 // What it costs when this fails: a session's first prompt, which comes
 // before the take-in's loop next runs, finds its agent bound to no session
 // of its own and is counted as no step.
-func TestAHooksQuestionTakesInItsFleetsUnsentEventsFirst(t *testing.T) {
+func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *testing.T) {
 	t.Parallel()
-	db := &decided{o: &opened{}, name: "acme"}
+	db := &bound{decided: acmeDB(), held: map[string]spec.Binding{}, easy: true}
 	fl := NewFleets(time.Now)
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }
+	var tookMu sync.Mutex // the background take-in after the answer also calls takeFleet
 	var took []string
 	fl.takeFleet = func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
+		tookMu.Lock()
 		took = append(took, fleet)
+		tookMu.Unlock()
 		if err := put(spec.SpoolEvent{ID: "start-1", Project: fleet}, nil); err != nil {
 			return err
 		}
 		return errors.New("a second file could not be read")
 	}
-	fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent, spec.BindingRows) (spec.HookAnswer, error) {
-		if !slices.Equal(db.events, []string{"start-1"}) {
-			t.Errorf("the question was answered with %v taken in, want the start first", db.events)
+	fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
+		_, _ = binds.Binding(ctx, "acme", "hub")
+		db.mu.Lock()
+		seen := slices.Clone(db.events)
+		db.mu.Unlock()
+		if !slices.Equal(seen, []string{"start-1"}) {
+			t.Errorf("the binding was read with %v taken in, want the start first", seen)
 		}
 		return spec.HookAnswer{Contract: spec.DoorVersion}, nil
 	}
 	ask := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Runtime: "claude", Event: "UserPromptSubmit", Caller: spec.HookCaller{Project: "acme", Agent: "hub"}}
-	if _, err := fl.Decide(t.Context(), ask); err != nil || !slices.Equal(took, []string{"acme"}) {
+	_, err := fl.Decide(t.Context(), ask)
+	fl.settle(t)
+	tookMu.Lock()
+	defer tookMu.Unlock()
+	if err != nil || !slices.Equal(slices.Compact(took), []string{"acme"}) {
 		t.Errorf("Decide: %v, took in %v, want an answer after acme's events", err, took)
 	}
 }

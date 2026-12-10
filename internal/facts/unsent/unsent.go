@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/birdtable/go-files/write"
 
@@ -113,6 +114,46 @@ func TakeIn(state string, put func(spec.SpoolEvent, []byte) error) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Waiting is how many events under state wait to be taken in, and when the
+// oldest was kept (its file's time), the zero time with none. A folder that
+// can't be read is an error: how many wait is then unread, never 0. A
+// refused event is kept aside, not waiting.
+func Waiting(state string) (n int, oldest time.Time, err error) {
+	projects, err := os.ReadDir(state)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, time.Time{}, nil
+	}
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	var errs []error
+	for _, p := range projects {
+		if !p.IsDir() || !paths.IsName(p.Name()) {
+			continue
+		}
+		dir := filepath.Join(state, p.Name(), folder)
+		names, herr := held(dir)
+		if herr != nil {
+			errs = append(errs, herr)
+			continue
+		}
+		for _, name := range names {
+			if !strings.HasSuffix(name, ending) {
+				continue
+			}
+			info, ierr := os.Stat(filepath.Join(dir, name))
+			if ierr != nil {
+				continue // taken in meanwhile
+			}
+			n++
+			if oldest.IsZero() || info.ModTime().Before(oldest) {
+				oldest = info.ModTime()
+			}
+		}
+	}
+	return n, oldest, errors.Join(errs...)
 }
 
 // TakeInProject is TakeIn of project's unsent events alone: nothing to do,

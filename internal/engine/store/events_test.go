@@ -263,3 +263,25 @@ func TestTheMachinesEventsAreSummedByTheKindAsked(t *testing.T) {
 		}
 	}
 }
+
+// An event put later is the same row as one put now, found by its id: put
+// both ways, it is still one row.
+//
+// What it costs when this fails: a take-in of kept events, which no answer
+// waits on, counts an event twice when a hook sent it too.
+func TestAnEventPutLaterIsTheSameRowAsOnePutNow(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	e := spec.SpoolEvent{ID: "e1", TS: at0(t), Project: "acme", Kind: "stop", Src: "hook"}
+	if err := w.PutEventLater(ctx, e, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.PutEvent(ctx, e, nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = 'e1'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("events holds %d rows of e1 (%v), want 1", n, err)
+	}
+}

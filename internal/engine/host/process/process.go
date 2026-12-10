@@ -99,6 +99,10 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// Waiting, when not nil, says how many unsent events wait and when the
+	// oldest was kept, for the line that says a delay is a delay
+	// (unsent.go).
+	Waiting func() (int, time.Time, error)
 	// TakeInFleet, when not nil, is TakeIn of one fleet's events alone,
 	// which a hook's question has taken in before it is answered: a
 	// session's start, kept unsent since it never asks the Engine, binds its
