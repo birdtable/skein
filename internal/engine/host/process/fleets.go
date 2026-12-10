@@ -73,6 +73,7 @@ type Fleets struct {
 	// database closes under either.
 	machine io.Closer
 	files   Filer // nil reads no database's files (footprint.go)
+	procs   func() []spec.EngineProcess
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex

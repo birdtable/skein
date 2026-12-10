@@ -1,0 +1,174 @@
+package door
+
+// What the door's callers ask of it: each route's calls by the command that
+// made them, over the last minute and since the Engine started, and the
+// Go memory its workers say of themselves. The engine-run answer carries
+// both (ownrun.go).
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// maxAskers bounds the askers one route is told apart by; the rest are
+// "other", so a caller that names itself afresh each call fills no memory.
+const maxAskers = 32
+
+// unnamed is the asker of a call that names none.
+const unnamed = "unnamed"
+
+// window is how far back CallsMinute counts.
+const window = time.Minute
+
+// stat is one route's calls by one asker: the counts of the last minute in
+// one bucket a second, and the totals since the start.
+type stat struct {
+	calls    int
+	total    time.Duration
+	max      time.Duration
+	recent   [60]int
+	recentAt [60]int64
+}
+
+// routeStats is every route's and asker's stat, and each worker's memory.
+type routeStats struct {
+	now     func() time.Time
+	mu      sync.Mutex
+	by      map[[2]string]*stat
+	askers  map[string]map[string]bool
+	workers map[int]spec.EngineWorkerMemory
+}
+
+func newRouteStats(now func() time.Time) *routeStats {
+	return &routeStats{now: now, by: map[[2]string]*stat{}, askers: map[string]map[string]bool{}, workers: map[int]spec.EngineWorkerMemory{}}
+}
+
+// middleware times each call of next and counts it under the route that
+// answered it and the asker's name.
+func (s *routeStats) middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := s.now()
+		next.ServeHTTP(w, r)
+		route := r.Pattern
+		if route == "" {
+			return // no route answered: the mux's own refusal is no route's
+		}
+		s.add(route, asker(r.Header.Get(spec.EngineAskerHeader)), s.now().Sub(start))
+	})
+}
+
+// asker is the name a call gives itself: a few short words of lower-case
+// letters, digits, hyphens and dots, "unnamed" where there is none or it
+// holds anything else.
+func asker(name string) string {
+	var words []string
+	for _, w := range strings.Fields(name) {
+		if len(words) == 4 || len(w) > 24 || !plain(w) {
+			return unnamed // text that is no command's words is not kept
+		}
+		words = append(words, w)
+	}
+	if len(words) == 0 {
+		return unnamed
+	}
+	return strings.Join(words, " ")
+}
+
+// plain is whether w is lower-case letters, digits, hyphens and dots.
+func plain(w string) bool {
+	for _, c := range w {
+		if c < 'a' || c > 'z' {
+			if c < '0' || c > '9' {
+				if c != '-' && c != '.' {
+					return false
+				}
+			}
+		}
+	}
+	return w != ""
+}
+
+// add counts one call.
+func (s *routeStats) add(route, who string, took time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	known := s.askers[route]
+	if known == nil {
+		known = map[string]bool{}
+		s.askers[route] = known
+	}
+	if !known[who] {
+		if len(known) >= maxAskers {
+			who = "other"
+		}
+		known[who] = true
+	}
+	k := [2]string{route, who}
+	st := s.by[k]
+	if st == nil {
+		st = &stat{}
+		s.by[k] = st
+	}
+	st.calls++
+	st.total += took
+	st.max = max(st.max, took)
+	sec := s.now().Unix()
+	i := int(sec % int64(len(st.recent)))
+	if st.recentAt[i] != sec {
+		st.recent[i], st.recentAt[i] = 0, sec
+	}
+	st.recent[i]++
+}
+
+// snapshot is every route's stat, the busiest of the last minute first.
+func (s *routeStats) snapshot() []spec.EngineRoute {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	since := s.now().Add(-window).Unix()
+	out := make([]spec.EngineRoute, 0, len(s.by))
+	for k, st := range s.by {
+		r := spec.EngineRoute{Route: k[0], Asker: k[1], Calls: st.calls,
+			MeanMS: ms(st.total) / float64(st.calls), MaxMS: ms(st.max)}
+		for i, at := range st.recentAt {
+			if at > since {
+				r.CallsMinute += st.recent[i]
+			}
+		}
+		out = append(out, r)
+	}
+	slices.SortFunc(out, func(a, b spec.EngineRoute) int {
+		switch {
+		case a.CallsMinute != b.CallsMinute:
+			return b.CallsMinute - a.CallsMinute
+		case a.Calls != b.Calls:
+			return b.Calls - a.Calls
+		case a.Route != b.Route:
+			return strings.Compare(a.Route, b.Route)
+		}
+		return strings.Compare(a.Asker, b.Asker)
+	})
+	return out
+}
+
+// ms is d in milliseconds.
+func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
+
+// tell keeps what a worker said of its memory, the newest for its pid.
+func (s *routeStats) tell(m spec.EngineWorkerMemory) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.workers[m.PID] = m
+}
+
+// told is what the process pid said of its Go memory, if it did.
+func (s *routeStats) told(pid int) (spec.EngineWorkerMemory, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.workers[pid]
+	return m, ok
+}

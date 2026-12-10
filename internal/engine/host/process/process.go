@@ -43,6 +43,9 @@ type Config struct {
 	// puts a fleet on it and LetGo takes it off. nil keeps them in the
 	// machine's database where Databases opens one (list.go), else none.
 	List spec.FleetList
+	// Processes reads the memory of the Engine and of each process it
+	// started, for the engine-run answer; nil reads none (footprint.go).
+	Processes func() []spec.EngineProcess
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
@@ -143,6 +146,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
+	fl.procs = c.Processes
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
 	fl.say = c.Say

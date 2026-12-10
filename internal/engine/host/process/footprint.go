@@ -92,3 +92,23 @@ func goMemory() spec.EngineGoMemory {
 	runtime.ReadMemStats(&ms)
 	return spec.EngineGoMemory{HeapInuse: int64(ms.HeapInuse), Sys: int64(ms.Sys)} //nolint:gosec // a process's memory is far below 2^63
 }
+
+// processes is the Engine and each process it started, as Config.Processes
+// reads them, with the Engine's own Go memory in its row. None read is an
+// empty list, never a missing key.
+func (f *Fleets) processes() []spec.EngineProcess {
+	if f.procs == nil {
+		return []spec.EngineProcess{}
+	}
+	out := f.procs()
+	g := goMemory()
+	for i := range out {
+		if out[i].Role == spec.ProcessEngine {
+			out[i].GoHeapInuse, out[i].GoSys = &g.HeapInuse, &g.Sys
+		}
+	}
+	if out == nil {
+		out = []spec.EngineProcess{}
+	}
+	return out
+}

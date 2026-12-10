@@ -95,7 +95,7 @@ func (c Client) client(limit time.Duration) (*http.Client, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return &http.Client{Transport: transportTo(addr, c.dial), Timeout: limit}, addr, nil
+	return &http.Client{Transport: asking{next: transportTo(addr, c.dial), who: who}, Timeout: limit}, addr, nil
 }
 
 // kept holds the transport of each socket the machine's own dial reached,

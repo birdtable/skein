@@ -37,5 +37,6 @@ func (f *Fleets) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
 	}
 	out.Databases = f.footprints(ctx)
 	out.GoMemory = goMemory()
+	out.Processes = f.processes()
 	return out, nil
 }

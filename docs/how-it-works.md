@@ -130,6 +130,12 @@ then each fleet's, read at the ask: what DuckDB holds of it in memory by DuckDB'
 write-ahead log on disk. The reads go through a connection of the pool, never the writer. A value
 not read is null with why in `unread`, never 0. `go_memory` is the Engine's own Go heap in use and
 all the Go runtime took from the system; DuckDB's memory, allocated in C, is in neither.
+`processes` is the Engine and each process it started, by footprint (the figure `footprint -p`
+gives, which counts what the process holds) beside RSS (which also counts memory freed and not
+taken back); a worker tells the door its Go heap every 15 seconds (`POST /engine-worker-memory`),
+and a worker that has not told says so. `routes` is the door's calls by route and by asker, the
+command that made them (its words alone, never a flag or an argument), with the last minute's calls,
+the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its worker started, or `held` since the time it was held after N ends
@@ -157,7 +163,7 @@ took), what waits for room, the hook's p99, `unread` where the Engine holds no t
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
-`hook_p99_ms`, `waiting`, `databases` and `go_memory`, null where unread. With the Engine down it prints one line,
+`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `processes` and `routes`, null where unread. With the Engine down it prints one line,
 `skein engine start --apply`, and ends not ready (4).
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to

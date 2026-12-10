@@ -19,3 +19,4 @@
 19 sha256:cbb2de803f4ed4f6818e7cbe762b06a377f91a0abb7a6af198cc79a4de5ce79e
 20 sha256:e323471c099409e43eb1e99b7cf6dd63e48825c4c0bd52b94d49fe7ce04f1973
 21 sha256:3a953495d8dd24e22069db6a1e2abb3e1579d101734ecd973ac63056433cc219
+>>>>>>> 940795817 (skein engine says each process's footprint, each worker's Go heap and the door's calls by asker)

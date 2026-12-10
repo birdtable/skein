@@ -38,6 +38,65 @@ type EngineOwnRun struct {
 	// GoMemory is the Engine's own Go memory as it read it for this answer:
 	// what DuckDB holds is outside it.
 	GoMemory EngineGoMemory `json:"go_memory"`
+	// Processes is the Engine and each process it started, each with the
+	// memory the system counts it (RSS, and the footprint D20 names), read
+	// for this answer.
+	Processes []EngineProcess `json:"processes"`
+	// Routes is each door route's calls, by the asker that made them, over
+	// the last minute and since the Engine started.
+	Routes []EngineRoute `json:"routes"`
+}
+
+// EngineProcess is the Engine, or a process of its own, as the system sees
+// it: RSS, which counts memory the allocator freed and the system has not
+// taken back, and Footprint, the figure each system sums (go-proc's
+// Footprint: physical footprint, PSS, private working set). GoHeapInuse
+// and GoSys are the process's own Go runtime's, where it said them. A value
+// not read is nil, with why in Unread, never 0 (R5).
+type EngineProcess struct {
+	Role        string   `json:"role"`
+	PID         int      `json:"pid"`
+	Name        string   `json:"name,omitempty"`
+	RSS         *int64   `json:"rss_bytes"`
+	Footprint   *int64   `json:"footprint_bytes"`
+	GoHeapInuse *int64   `json:"go_heap_inuse_bytes"`
+	GoSys       *int64   `json:"go_sys_bytes"`
+	Unread      []string `json:"unread,omitempty"`
+}
+
+// The roles of an EngineProcess.
+const (
+	ProcessEngine = "engine"
+	ProcessChild  = "child"
+)
+
+// EngineRoute is one door route's calls by one asker: Calls since the
+// Engine started, CallsMinute in the last 60 seconds, and the time they took.
+// Asker is the command that made them, as the client names it
+// (EngineAskerHeader), "unnamed" where a call named none.
+type EngineRoute struct {
+	Route       string  `json:"route"`
+	Asker       string  `json:"asker"`
+	Calls       int     `json:"calls"`
+	CallsMinute int     `json:"calls_minute"`
+	MeanMS      float64 `json:"mean_ms"`
+	MaxMS       float64 `json:"max_ms"`
+}
+
+// EngineAskerHeader is the request header that names the command asking.
+const EngineAskerHeader = "X-Skein-Asker"
+
+// EngineWorkerMemoryPath is where a worker tells the Engine its own Go
+// memory, a write.
+const EngineWorkerMemoryPath = "/engine-worker-memory"
+
+// EngineWorkerMemory is what a worker says of itself: its pid and its Go
+// runtime's memory.
+type EngineWorkerMemory struct {
+	Contract    int   `json:"contract"`
+	PID         int   `json:"pid"`
+	GoHeapInuse int64 `json:"go_heap_inuse_bytes"`
+	GoSys       int64 `json:"go_sys_bytes"`
 }
 
 // EngineGoMemory is the Engine process's Go runtime memory: HeapInuse, the

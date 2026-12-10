@@ -21,3 +21,19 @@ databases[].unread []string omitempty
 go_memory spec.EngineGoMemory
 go_memory.heap_inuse_bytes int64
 go_memory.sys_bytes int64
+processes []spec.EngineProcess
+processes[].role string
+processes[].pid int
+processes[].name string omitempty
+processes[].rss_bytes *int64
+processes[].footprint_bytes *int64
+processes[].go_heap_inuse_bytes *int64
+processes[].go_sys_bytes *int64
+processes[].unread []string omitempty
+routes []spec.EngineRoute
+routes[].route string
+routes[].asker string
+routes[].calls int
+routes[].calls_minute int
+routes[].mean_ms float64
+routes[].max_ms float64

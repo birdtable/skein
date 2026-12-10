@@ -119,3 +119,40 @@ func TestTheEngineRunSaysItsGoMemory(t *testing.T) {
 		t.Errorf("the Engine's Go memory read %+v, want a heap in use within what it took from the system", got.GoMemory)
 	}
 }
+
+// The engine-run answer carries the processes the Engine reads: its own
+// row takes the Engine's Go memory, and a worker's row is left as it was
+// read, since its Go memory is its own to tell.
+//
+// What it costs when this fails: the Engine's row says a worker's heap,
+// or none, and the Engine's resident size can't be put beside its
+// footprint.
+func TestTheEngineRunSaysTheProcessesItReads(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
+	f := NewFleets(func() time.Time { return now })
+	f.host = "box"
+	f.machine = &machineDB{}
+	f.recordsRun(t.Context(), Config{Machine: "box", StartedBy: spec.EngineStartedByHand}, func() time.Time { return now })
+	got, err := f.OwnRun(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Processes == nil || len(got.Processes) != 0 {
+		t.Errorf("with no reader the processes are %v, want an empty list", got.Processes)
+	}
+	f.procs = func() []spec.EngineProcess {
+		return []spec.EngineProcess{{Role: spec.ProcessEngine, PID: 1}, {Role: spec.ProcessChild, PID: 2}}
+	}
+	got, err = f.OwnRun(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, w := got.Processes[0], got.Processes[1]
+	if e.GoHeapInuse == nil || e.GoSys == nil || *e.GoHeapInuse <= 0 || *e.GoSys < *e.GoHeapInuse {
+		t.Errorf("the Engine's row has no Go memory: %+v", e)
+	}
+	if w.GoHeapInuse != nil || w.GoSys != nil {
+		t.Errorf("a worker's row takes the Engine's Go memory: %+v", w)
+	}
+}
