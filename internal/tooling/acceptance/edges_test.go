@@ -62,7 +62,8 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	posts := ntfyFake(t)
 	env["FAKE_CLAUDE_LOG"] = filepath.Join(t.TempDir(), "claude.log")
-	enginetest.Start(t, dir, env) // after the log, so its worker's claude calls are logged too
+	env["SKEIN_EDGE_SUM_EVERY"] = "2s" // sums are appended each two seconds, so the wait below sees them
+	enginetest.Start(t, dir, env)      // after the log, so its worker's claude calls are logged too
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}

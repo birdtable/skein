@@ -229,11 +229,12 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, clean bool) {
 	cmd := proc.Cmd{
 		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),
 		Stdout: out, Stderr: out, Stream: out != nil, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
+		Priority: proc.PriorityLow, // the worker's intake and sweeps are background: they run below the Engine's answers
 	}
 	if _, err := proc.Holds(cmd); err != nil && cmd.Grace > 0 {
 		cmd.Grace = 0 // a system that holds no grace ends the worker at once
 	}
-	r, err := proc.Run(ctx, cmd)
+	r, err := runAtLow(ctx, out, cmd, proc.Run)
 	var ended proc.Ended
 	switch {
 	case errors.As(err, &ended):
@@ -263,4 +264,19 @@ func appendTo(path string, err error) (io.WriteCloser, error) {
 		return nil, err
 	}
 	return os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // a log in skein's own state folder
+}
+
+// runAtLow runs cmd through run, and where the system refuses to start it
+// below this process, before anything ran, says so in the worker's log
+// (out, where it has one) and runs it at this process's own priority.
+func runAtLow(ctx context.Context, out io.Writer, cmd proc.Cmd, run func(context.Context, proc.Cmd) (proc.Result, error)) (proc.Result, error) {
+	r, err := run(ctx, cmd)
+	if errors.Is(err, proc.ErrNotHeld) && cmd.Priority != proc.PriorityNormal {
+		if out != nil {
+			_, _ = fmt.Fprintf(out, "skein: this system does not start the worker below the Engine's priority (%v), so it runs at the Engine's own\n", err) //nolint:errcheck // the worker's log; a write that fails has no one to tell
+		}
+		cmd.Priority = proc.PriorityNormal
+		return run(ctx, cmd)
+	}
+	return r, err
 }

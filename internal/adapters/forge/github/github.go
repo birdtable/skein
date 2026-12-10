@@ -1,9 +1,9 @@
 // Package github is the Forge over GitHub (spec.Forge), with gh, to read
 // (R8): whether an issue or a pull request is open and the milestone it is
 // on, a repo's default branch, its CI and its run logs. Its one write is a
-// run log's line, a contents PUT to the default branch inside the roster's
+// run log's line, a commit made through the git data API on the default branch inside the roster's
 // runs folder (runlog.go). Every gh it runs goes through gh, by
-// go-proc's proc.Run: run's reads, and putContents's one write. It
+// go-proc's proc.Run: run's reads, and putData's one write. It
 // is one of the places R8 lets run a program.
 package github
 
@@ -155,7 +155,7 @@ func run(ctx context.Context, what string, args ...string) ([]byte, error) {
 
 // gh is the one place gh runs, through go-proc's proc.Run, its tree ended
 // whole at ghTimeout or past ghMaxOutput, with what it was asked for named
-// in the error. Its callers are run, which reads, and putContents, the one
+// in the error. Its callers are run, which reads, and putData, the one
 // write; each checks args first.
 func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]byte, error) {
 	prog, fake, err := program()

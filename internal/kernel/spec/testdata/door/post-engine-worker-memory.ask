@@ -1,0 +1,5 @@
+spec.EngineWorkerMemory
+contract int
+pid int
+go_heap_inuse_bytes int64
+go_sys_bytes int64

@@ -84,8 +84,8 @@ gta cannot see:
 
 - a build input (`go.mod`, `go.sum`, `Taskfile.yml`, `gate/`, `tools/`, `hooks/`, the fixtures)
   selects every package;
-- `.golangci.yml` is lint's alone: no test is selected for it. A branch push lints the changed
-  folders, new lines only, as for any change; every package and every line is a full push's and
+- `.golangci.yml` is lint's alone: no test is selected for it. A branch push lints the packages
+  its Go files are in, whole, against the preset's pinned revision, so a config change alone lints none; every package and every line is a full push's and
   the hosted static job's;
 - a document or a change file (`docs/`, `.changes/`, any `.md`) adds the tests that read the
   tree: `tooling/register`, and every package whose tests run `git ls-files`;
@@ -93,6 +93,12 @@ gta cannot see:
   `tooling/clitest`;
 - any other file that is not Go adds every package whose tests name it: a change to
   `gate/exemptions.yaml` alone selects `tooling/repo`, whose test reads it.
+
+What a branch push runs of the tests is smaller than that selection: the repo's own checks
+(`repo-checks`) only where the push changes a path `gate/repotests.txt` names, so a push of Go code,
+docs or change files alone runs none, and a push to main, of a `v*` tag, `SKEIN_PREPUSH=full` and
+`task verify` run them all. The whole-tree rules (the layers, R7's words over every file, the
+register's rows) are then the drain's hosted run's, where a red is one re-cut.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's

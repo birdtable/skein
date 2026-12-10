@@ -285,3 +285,37 @@ func TestAnEventPutLaterIsTheSameRowAsOnePutNow(t *testing.T) {
 		t.Errorf("events holds %d rows of e1 (%v), want 1", n, err)
 	}
 }
+
+// A sum event, the calls a process counted in one row, is summed as the
+// calls it holds: its data's count, 1 where it names none, so a reader that
+// saw N rows sees N calls.
+//
+// What it costs when this fails: doctor counts a thousand calls as one.
+func TestASumEventCountsTheCallsItHolds(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, err := OpenMachineWriter(ctx, paths.Dirs{State: isolate.TempDir(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	at := at0(t)
+	data := func(n any) map[string]any {
+		d := map[string]any{"adapter": "engineclient", "op": "instance-read", "outcome": "ok"}
+		if n != nil {
+			d["count"] = n
+		}
+		return d
+	}
+	kind := spec.Kind("engineclient", "instance-read")
+	if err := w.PutMachineEvents(ctx, []spec.SpoolEvent{
+		{ID: "s1", TS: at, Kind: kind, Src: "edges", Machine: "box", Data: data(int64(1000))},
+		{ID: "s2", TS: at.Add(time.Second), Kind: kind, Src: "edges", Machine: "box", Data: data(nil)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.MachineEventSums(ctx, spec.EdgeKindPrefix, at.Add(-time.Hour), at.Add(time.Hour))
+	if err != nil || len(got) != 1 || got[0].Count != 1001 {
+		t.Errorf("MachineEventSums = %+v, %v; want the 1000 calls of the sum row and the one of the row without a count", got, err)
+	}
+}

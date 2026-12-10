@@ -1179,10 +1179,9 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 func engineCmd(version, commit string) *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
-		Use:     names.Engine,
-		Short:   "The Engine: one per user, a worker for each fleet handed to it",
-		Args:    cobra.NoArgs,
-		PreRunE: personsOnly("the Engine's state was not read"),
+		Use:   names.Engine,
+		Short: "The Engine: one per user, a worker for each fleet handed to it",
+		Args:  cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineLookRun(run.Context(), d, asJSON) })
 		},

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -198,5 +199,121 @@ func TestANotSupportedCallHasItsOwnReason(t *testing.T) {
 		if out, reason := Outcome(c.err); out != spec.OutcomeFailed || reason != c.reason {
 			t.Errorf("%s: %s, %q, want failed, %q", c.name, out, reason, c.reason)
 		}
+	}
+}
+
+// With Every set, the ok calls that return fast are counted in memory and
+// become one sum event a kind at Flush, its data's count their number; an
+// error and a slow call are each their own event.
+//
+// What it costs when this fails: a fleet's worker writes a machine event
+// for each read it asks the Engine, about a gigabyte of rows a day.
+func TestOkCallsAreCountedAndOnlyTheOddOnesAreEvents(t *testing.T) {
+	t.Parallel()
+	var got []event.Event
+	clock := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	r := &Recorder{Every: time.Hour, Now: func() time.Time { return clock },
+		Append: func(e event.Event) error { got = append(got, e); return nil }}
+	ok := func() (Sent, error) { clock = clock.Add(time.Millisecond); return Sent{}, nil }
+	for range 1000 {
+		if err := r.Call("engineclient", "instance-read", "acme", ok); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = r.Call("engineclient", "instance-read", "acme", func() (Sent, error) { return Sent{}, errors.New("down") })
+	_ = r.Call("engineclient", "instance-read", "acme", func() (Sent, error) { clock = clock.Add(5 * time.Second); return Sent{}, nil })
+	if len(got) != 2 {
+		t.Fatalf("%d events before the flush, want the failed call's and the slow call's", len(got))
+	}
+	r.Flush()
+	if len(got) != 3 {
+		t.Fatalf("%d events after the flush, want one sum more", len(got))
+	}
+	sum := got[2]
+	if sum.Kind != spec.Kind("engineclient", "instance-read") || sum.Data["count"] != int64(1000) || edgeOf(t, sum).Outcome != spec.OutcomeOK {
+		t.Errorf("the sum event is %s %v, want the 1000 ok calls", sum.Kind, sum.Data)
+	}
+	if d := edgeOf(t, sum).Duration; d != time.Second {
+		t.Errorf("the sum's duration is %v, want the calls' total, 1s", d)
+	}
+	r.Flush()
+	if len(got) != 3 {
+		t.Errorf("a second flush appended %d events, want none", len(got)-3)
+	}
+}
+
+// A process that counts calls and then makes none still sends its sums
+// within Every, not at a next call or its exit.
+//
+// What it costs when this fails: the Engine's last minute of edges is not
+// in its database until a call that may never come.
+func TestSumsAreSentWithoutAnotherCall(t *testing.T) {
+	t.Parallel()
+	sent := make(chan spec.SpoolEvent, 4)
+	r := &Recorder{Every: 20 * time.Millisecond, Append: func(e spec.SpoolEvent) error {
+		sent <- e
+		return nil
+	}}
+	for range 3 {
+		if err := r.Call("tmux", "list", "", func() (Sent, error) { return Sent{}, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case e := <-sent:
+		if fmt.Sprint(e.Data["count"]) != "3" {
+			t.Errorf("the timer's sum is %+v, want a count of 3", e.Data)
+		}
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+}
+
+// A Flush returns only after a flush already under way, the timer's, has
+// appended its sums, so the program's exit sends them before it ends.
+//
+// What it costs when this fails: a command that ends as its timer fires
+// (Every after its first counted call) exits while the timer still appends
+// its sums, and every ok call it made is in no record: drain 64's start lost
+// its new-session, its probe and its lists (TestEveryFakeCallIsAnEdge).
+func TestFlushWaitsForTheTimersSums(t *testing.T) {
+	t.Parallel()
+	entered, gate := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	var mu sync.Mutex
+	appended := 0
+	r := &Recorder{Every: 20 * time.Millisecond, Append: func(spec.SpoolEvent) error {
+		once.Do(func() { close(entered) })
+		<-gate // the timer's flush is held here, inside its first append
+		mu.Lock()
+		appended++
+		mu.Unlock()
+		return nil
+	}}
+	for _, op := range []string{"list", "start"} {
+		if err := r.Call("tmux", op, "", func() (Sent, error) { return Sent{}, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case <-entered:
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+	flushed := make(chan int, 1)
+	go func() {
+		r.Flush() // the program's exit
+		mu.Lock()
+		defer mu.Unlock()
+		flushed <- appended
+	}()
+	select {
+	case n := <-flushed:
+		t.Fatalf("Flush returned with %d of the timer's 2 sums appended, while it was still appending them", n)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(gate)
+	if n := <-flushed; n != 2 {
+		t.Errorf("Flush returned with %d of the timer's 2 sums appended, want both", n)
 	}
 }

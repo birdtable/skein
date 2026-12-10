@@ -53,7 +53,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if ask.ID == "" {
 		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
 	}
-	rows, err := f.hookRows(ask.Caller.Project)
+	rows, err := f.hookRows(ctx, ask.Caller.Project)
 	if err != nil {
 		return none, err
 	}
@@ -112,8 +112,8 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 // hookRows is the database a hook's question of the fleet name is answered
 // and recorded in: the one it has, or one made for a fleet this machine has
 // set up. A fleet with neither is refused, naming the command that sets it up.
-func (f *Fleets) hookRows(name string) (door.Rows, error) {
-	rows, err := f.Ledger(name, false)
+func (f *Fleets) hookRows(ctx context.Context, name string) (door.Rows, error) {
+	rows, err := f.Ledger(ctx, name, false)
 	if err != nil || rows != nil {
 		return rows, err
 	}
@@ -126,7 +126,7 @@ func (f *Fleets) hookRows(name string) (door.Rows, error) {
 	if !known {
 		return nil, fmt.Errorf("%s %w. A person sets it up with: skein setup --apply", name, spec.ErrFleetNotSetUp)
 	}
-	return f.Ledger(name, true)
+	return f.Ledger(ctx, name, true)
 }
 
 // fleet is the fleet name, with the roster and the environment it was listed

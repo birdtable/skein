@@ -6,3 +6,34 @@ at_login bool
 gap *spec.EngineGap omitempty
 gap.from time.Time
 gap.to time.Time
+databases []spec.EngineDatabase
+databases[].name string
+databases[].memory []spec.MemoryTag
+databases[].memory[].tag string
+databases[].memory[].bytes int64
+databases[].memory[].temp_bytes int64
+databases[].memory_bytes *int64
+databases[].temp_files *int
+databases[].temp_bytes *int64
+databases[].file_bytes *int64
+databases[].wal_bytes *int64
+databases[].unread []string omitempty
+go_memory spec.EngineGoMemory
+go_memory.heap_inuse_bytes int64
+go_memory.sys_bytes int64
+processes []spec.EngineProcess
+processes[].role string
+processes[].pid int
+processes[].name string omitempty
+processes[].rss_bytes *int64
+processes[].footprint_bytes *int64
+processes[].go_heap_inuse_bytes *int64
+processes[].go_sys_bytes *int64
+processes[].unread []string omitempty
+routes []spec.EngineRoute
+routes[].route string
+routes[].asker string
+routes[].calls int
+routes[].calls_minute int
+routes[].mean_ms float64
+routes[].max_ms float64

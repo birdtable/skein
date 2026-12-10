@@ -11,7 +11,9 @@ import (
 )
 
 // configs are the configs the tests' program keeps, a fleet's tables each
-// state folder.
+// state folder, for the life of the process: each test names a state folder
+// of its own run (isolate.TempDir), so a test run again under -count, or
+// after another, reads nothing another left.
 //
 //nolint:gochecknoglobals // the program's store, as the binary's is the Engine's
 var configs configfake.ByState

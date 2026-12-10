@@ -66,6 +66,14 @@ type Writer struct {
 	// requests and below are what each queue holds and does, for the Engine's
 	// account of its jobs (Jobs).
 	requests, below *lane
+	// compacting, while a compaction runs, stops it (compact.go).
+	compacting atomic.Pointer[context.CancelFunc]
+	// compactions is what the last compaction did and what one under way
+	// is doing, for Jobs.
+	compactions compactions
+	// copied, where set, runs once a compaction's copy is made and before
+	// its replay: the tests write there.
+	copied func()
 }
 
 var _ spec.Store = (*Writer)(nil)
@@ -73,7 +81,10 @@ var _ spec.Store = (*Writer)(nil)
 // A job is one write waiting in a Writer's queue, the table it moves where
 // it names one, and where its error goes.
 type job struct {
-	w     write
+	w write
+	// do, where set, is a job run alone by the writer's goroutine, in no
+	// transaction: a compaction's two ends (compact.go).
+	do    func(ctx context.Context) error
 	table string
 	what  string // who queued it (caller), for a slow write line
 	err   chan error
@@ -189,15 +200,59 @@ func (w *Writer) more(j job, in *chan job) []job {
 
 // commitBatch commits batch in one transaction and tells each job its error.
 func (w *Writer) commitBatch(l *lane, batch []job) {
-	l.begin(batch, time.Now())
-	defer func() { l.end(time.Now()) }()
+	for len(batch) > 0 {
+		n := 1
+		for n < len(batch) && (batch[n].do == nil) == (batch[0].do == nil) {
+			n++
+		}
+		l.begin(batch[:n], time.Now())
+		if batch[0].do != nil {
+			w.runAlone(batch[:n])
+		} else {
+			w.commitWrites(batch[:n])
+		}
+		l.end(time.Now())
+		batch = batch[n:]
+	}
+}
+
+// runAlone runs each job of its own (do) in turn, in no transaction.
+func (w *Writer) runAlone(batch []job) {
+	for _, j := range batch {
+		began := time.Now()
+		err := j.do(w.ctx)
+		w.slowWrite([]job{j}, began)
+		j.err <- err
+	}
+}
+
+// commitWrites commits batch, writes only, in one transaction and tells each
+// job its error. While a compaction records, each committed write's
+// statements are kept in the order they committed.
+func (w *Writer) commitWrites(batch []job) {
 	ws := make([]write, len(batch))
 	for i, j := range batch {
 		ws[i] = j.w
 	}
+	var rec *recorder
+	var logs []txLog
+	if w.s.hot != nil {
+		rec = w.s.hot.rec.Load()
+	}
+	if rec != nil {
+		logs = make([]txLog, len(ws))
+		ws = recording(ws, logs)
+	}
 	w.commits.Add(1)
 	began := time.Now()
 	errs := w.s.commit(w.ctx, ws)
+	if rec != nil {
+		for i := range logs {
+			if errs[i] == nil {
+				rec.add(&logs[i])
+			}
+		}
+	}
 	w.slowWrite(batch, began)
 	w.moved(batch, errs)
 	for i, j := range batch {
@@ -223,10 +278,23 @@ func (w *Writer) queueIntake(ctx context.Context, wr write) error {
 
 // queueOn hands wr to the writer's queue q and waits for its transaction.
 func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string, wr write) error {
+	return w.send(ctx, q, l, job{w: wr, table: table, what: caller(), err: make(chan error, 1)})
+}
+
+// alone hands do to the writer's queue of requests, to run alone and in no
+// transaction once the writes before it have committed, and waits for its
+// end; what names it in the Engine's account of the writer's jobs.
+func (w *Writer) alone(ctx context.Context, what string, do func(ctx context.Context) error) error {
+	return w.send(ctx, w.in, w.requests, job{do: do, what: what, err: make(chan error, 1)})
+}
+
+// send hands j to the writer's queue q, counted in l, and waits for its
+// error.
+func (w *Writer) send(ctx context.Context, q chan job, l *lane, j job) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	j := job{w: wr, table: table, what: caller(), err: make(chan error, 1), id: l.enter(time.Now())}
+	j.id = l.enter(time.Now())
 	w.mu.RLock()
 	if w.closed {
 		w.mu.RUnlock()
@@ -252,6 +320,9 @@ func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string,
 // Close commits what the queue holds, stops the writer and closes the
 // database. A write after it is ErrClosed.
 func (w *Writer) Close() error {
+	if stop := w.compacting.Load(); stop != nil {
+		(*stop)() // a compaction under way gives up, its file left as it was
+	}
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()

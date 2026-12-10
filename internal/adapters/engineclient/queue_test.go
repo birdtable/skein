@@ -17,7 +17,7 @@ import (
 // queueKeeper owns acme and tidy, their queues and timers one fake's.
 type queueKeeper struct{ rowsKeeper }
 
-func (k *queueKeeper) Rows(fleet string) (door.Rows, error) {
+func (k *queueKeeper) Rows(_ context.Context, fleet string) (door.Rows, error) {
 	if fleet != "acme" && fleet != "tidy" {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
 	}

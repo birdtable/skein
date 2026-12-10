@@ -286,3 +286,24 @@ func (a Ask) row(name string) *Row {
 func Resources(context.Context) error {
 	return &NotBuiltError{Command: names.Usage + " --resources"}
 }
+
+// Leads is items with each Lead the roster names none for filled from
+// parent, an instance's the agent that ran it. parent is asked once an agent
+// and only of a throwaway's name (instanceName): every other ask is a call to
+// the Engine that answers nothing, and an edge row in the machine's record.
+func Leads(items []Item, parent func(agent string) (string, bool)) []Item {
+	out := slices.Clone(items)
+	asked := map[string]string{}
+	for i, it := range out {
+		if it.Lead != "" || !instanceName.MatchString(it.Agent) {
+			continue
+		}
+		p, ok := asked[it.Agent]
+		if !ok {
+			p, _ = parent(it.Agent)
+			asked[it.Agent] = p
+		}
+		out[i].Lead = p
+	}
+	return out
+}

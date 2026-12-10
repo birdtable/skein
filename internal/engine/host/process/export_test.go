@@ -88,7 +88,7 @@ func TestALetGoWaitsForAnExportAndWritesDoNot(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { _, err := f.Export(t.Context(), "acme", "first"); done <- err }()
 	<-e.begun
-	if _, err := f.Rows("acme"); err != nil {
+	if _, err := f.Rows(context.Background(), "acme"); err != nil {
 		t.Fatalf("a fleet's rows during an export: %v", err)
 	}
 	gone := make(chan error, 1)

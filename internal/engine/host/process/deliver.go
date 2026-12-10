@@ -28,7 +28,7 @@ var _ door.Deliverer = hosted{}
 // any retry written through the fleet's one writer, and a message for an
 // agent on another machine held in the fleet's outbox until the link is back.
 func (h hosted) Deliver(ctx context.Context, project string, m spec.HostMessage) (spec.HostMessage, error) {
-	db, err := h.Rows(project)
+	db, err := h.Rows(ctx, project)
 	if err != nil {
 		return m, err
 	}

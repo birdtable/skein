@@ -90,14 +90,14 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 		if strings.Contains(err.Error(), "(HTTP 404)") {
 			return spec.RunLogFile{Commit: commit}, nil
 		}
-		return spec.RunLogFile{}, err
+		return spec.RunLogFile{}, transient(err)
 	}
 	var v struct {
 		Type, Encoding, Content, SHA string
 		Size                         int
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
-		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no file: %w", file, repo, err)
+		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no file: %w", file, repo, errors.Join(spec.ErrRunLogTransient, err))
 	}
 	switch {
 	case v.Type != "file":
@@ -120,21 +120,24 @@ func (r Reader) head(ctx context.Context, repo string) (string, error) {
 	}
 	out, err := run(ctx, repo+" "+branch, "api", "repos/"+repo+"/git/ref/heads/"+url.PathEscape(branch))
 	if err != nil {
-		return "", err
+		return "", transient(err)
 	}
 	var v struct {
 		Object struct{ SHA string } `json:"object"`
 	}
 	if err := json.Unmarshal(out, &v); err != nil || !commitSHA.MatchString(v.Object.SHA) {
-		return "", fmt.Errorf("gh answered for %s's %s with no commit", repo, branch)
+		return "", fmt.Errorf("gh answered for %s's %s with no commit: %w", repo, branch, spec.ErrRunLogTransient)
 	}
 	return v.Object.SHA, nil
 }
 
-// PutRunLog writes p.Text as p.File on its repo's default branch, over the
-// version p.Over names, and is the commit GitHub made. The path is fenced
-// to the runs folder before anything is sent, the branch is the one GitHub
-// names the default, and the contents API has no force.
+// PutRunLog writes p.Text as p.File on its repo's default branch, as one
+// commit on top of p.Parent, and is the commit GitHub made. It goes through
+// the git data API (a blob, a tree, a commit, then the branch moved to it),
+// since the contents API answers HTTP 500 to a file past about 136 KB. The
+// path is fenced to the runs folder before anything is sent, the branch is
+// the one GitHub names the default, and the move is never forced: a branch
+// that has gone on from p.Parent is spec.ErrRunLogMoved.
 func (r Reader) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error) {
 	switch err := InRuns(p.Runs, p.File); {
 	case err != nil:
@@ -143,8 +146,8 @@ func (r Reader) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error)
 		return "", fmt.Errorf("%q is not a repo like owner/name", p.Repo)
 	case len(p.Text) > spec.RunLogMost:
 		return "", fmt.Errorf("%s would be %d bytes, past the %d the forge writes whole: start another log", p.File, len(p.Text), spec.RunLogMost)
-	case p.Over != "" && !commitSHA.MatchString(p.Over):
-		return "", fmt.Errorf("%q is not the version of %s the line was added to", p.Over, p.File)
+	case !commitSHA.MatchString(p.Parent):
+		return "", fmt.Errorf("%q is not the commit %s was read at", p.Parent, p.File)
 	case strings.TrimSpace(p.Message) == "":
 		return "", errors.New("a run log's commit needs a message naming whose line it is")
 	}
@@ -152,62 +155,135 @@ func (r Reader) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error)
 	if err != nil {
 		return "", err
 	}
-	body := map[string]string{"message": p.Message, "content": base64.StdEncoding.EncodeToString([]byte(p.Text)), "branch": branch}
-	if p.Over != "" {
-		body["sha"] = p.Over
+	base := "repos/" + p.Repo + "/git/"
+	tree, err := baseTree(ctx, p.Repo, p.Parent)
+	if err != nil {
+		return "", err
 	}
+	blob, err := sendData(ctx, p, base+"blobs", map[string]any{"content": base64.StdEncoding.EncodeToString([]byte(p.Text)), "encoding": "base64"})
+	if err != nil {
+		return "", err
+	}
+	made, err := sendData(ctx, p, base+"trees", map[string]any{"base_tree": tree,
+		"tree": []map[string]string{{"path": p.File, "mode": "100644", "type": "blob", "sha": blob}}})
+	if err != nil {
+		return "", err
+	}
+	commit, err := sendData(ctx, p, base+"commits", map[string]any{"message": p.Message, "tree": made, "parents": []string{p.Parent}})
+	if err != nil {
+		return "", err
+	}
+	if _, err := sendData(ctx, p, base+"refs/heads/"+url.PathEscape(branch), map[string]any{"sha": commit, "force": false}); err != nil {
+		return "", err
+	}
+	return commit, nil
+}
+
+// baseTree is the tree of commit in repo, which the new commit's tree is
+// the old one changed in one file.
+func baseTree(ctx context.Context, repo, commit string) (string, error) {
+	out, err := run(ctx, repo+" "+commit, "api", "repos/"+repo+"/git/commits/"+commit)
+	if err != nil {
+		return "", transient(err)
+	}
+	var v struct {
+		Tree struct{ SHA string } `json:"tree"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil || !commitSHA.MatchString(v.Tree.SHA) {
+		return "", fmt.Errorf("gh answered for commit %s in %s with no tree: %w", commit, repo, spec.ErrRunLogTransient)
+	}
+	return v.Tree.SHA, nil
+}
+
+// sendData is one step of the write, body sent to route, and the sha GitHub
+// names in its answer: a blob's, a tree's, a commit's, or the ref's object.
+func sendData(ctx context.Context, p spec.RunLogPut, route string, body map[string]any) (string, error) {
 	in, err := json.Marshal(body)
 	if err != nil {
 		return "", err
 	}
-	out, err := putContents(ctx, p.Repo+" "+p.File, contentsURL(p.Repo, p.File), in)
+	out, err := putData(ctx, p.Repo+" "+p.File, route, in)
 	if err != nil {
-		return "", putRefused(err, p.Repo, branch, p.File)
+		return "", putRefused(err, p.Repo, p.File)
 	}
 	var v struct {
-		Commit struct{ SHA string } `json:"commit"`
+		SHA    string
+		Object struct{ SHA string }
 	}
-	if err := json.Unmarshal(out, &v); err != nil || !commitSHA.MatchString(v.Commit.SHA) {
-		return "", fmt.Errorf("GitHub took the write to %s in %s and named no commit", p.File, p.Repo)
+	if err := json.Unmarshal(out, &v); err != nil {
+		return "", fmt.Errorf("GitHub took a step of the write to %s in %s and named no sha: %w", p.File, p.Repo, errors.Join(spec.ErrRunLogTransient, err))
 	}
-	return v.Commit.SHA, nil
+	if v.SHA == "" {
+		v.SHA = v.Object.SHA
+	}
+	if !commitSHA.MatchString(v.SHA) {
+		return "", fmt.Errorf("GitHub took a step of the write to %s in %s and named no sha: %w", p.File, p.Repo, spec.ErrRunLogTransient)
+	}
+	return v.SHA, nil
 }
 
-// putContents is the forge's one write: gh api -X PUT of one contents path,
-// its body on stdin. Anything else is refused before gh runs.
-func putContents(ctx context.Context, what, path string, body []byte) ([]byte, error) {
-	args := []string{"api", "-X", "PUT", path, "--input", "-"} //nolint:goconst // written out: the repo's forge guard reads the write's words as literals here alone
-	if why := contentsPut(args); why != "" {
+// putData is the forge's one write: gh api of one git data path, POST for a
+// blob, a tree or a commit and PATCH for the branch's ref, its body on
+// stdin. Anything else is refused before gh runs.
+func putData(ctx context.Context, what, path string, body []byte) ([]byte, error) {
+	method := "POST"
+	if strings.Contains(path, "/git/refs/") {
+		method = "PATCH"
+	}
+	args := []string{"api", "-X", method, path, "--input", "-"} //nolint:goconst // written out: the repo's forge guard reads the write's words as literals here alone
+	if why := dataWrite(args); why != "" {
 		return nil, errors.New(why)
 	}
 	return gh(ctx, "write", what, body, args)
 }
 
-// contentsPut is what is wrong with args as the run log's write, "" for it:
-// exactly gh api -X PUT repos/<owner>/<name>/contents/<a clean path> --input -.
-func contentsPut(args []string) string {
-	if len(args) != 6 || args[0] != "api" || args[1] != "-X" || args[2] != "PUT" || args[4] != "--input" || args[5] != "-" {
-		return fmt.Sprintf("gh %s is not the run log's contents write", strings.Join(args, " "))
+// dataPath is a git data path the forge writes: blobs, trees, commits or
+// one branch's ref, below repos/<owner>/<name>/git/.
+var dataPath = regexp.MustCompile(`^repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/git/(blobs|trees|commits|refs/heads/[A-Za-z0-9_.%-]+)$`)
+
+// dataWrite is what is wrong with args as the run log's write, "" for it:
+// exactly gh api -X POST (blobs, trees, commits) or -X PATCH (a branch's
+// ref) repos/<owner>/<name>/git/<that> --input -.
+func dataWrite(args []string) string {
+	if len(args) != 6 || args[0] != "api" || args[1] != "-X" || args[4] != "--input" || args[5] != "-" {
+		return fmt.Sprintf("gh %s is not the run log's data write", strings.Join(args, " "))
 	}
-	rest, ok := strings.CutPrefix(args[3], "repos/")
-	parts := strings.SplitN(rest, "/", 4)
-	if !ok || len(parts) != 4 || parts[2] != "contents" || !repoRef.MatchString(parts[0]+"/"+parts[1]) || !cleanPath(parts[3]) {
-		return fmt.Sprintf("gh api -X PUT %s is not a contents path the forge writes", args[3])
+	m := dataPath.FindStringSubmatch(args[3])
+	method := "POST"
+	if m != nil && strings.HasPrefix(m[2], "refs/") {
+		method = "PATCH"
+	}
+	if m == nil || !repoRef.MatchString(m[1]) || args[2] != method {
+		return fmt.Sprintf("gh api -X %s %s is not a git data path the forge writes", args[2], args[3])
 	}
 	return ""
 }
 
-// moved is GitHub's words for a write over a version that is not the
-// file's: a sha that does not match, or none where the file is there now.
-var moved = regexp.MustCompile(`does not match|wasn't supplied|is at [0-9a-f]{7,}`)
+// notFastForward is GitHub's words for a ref move over a branch that has
+// gone on from the commit the new one stands on.
+var notFastForward = regexp.MustCompile(`(?i)not a fast.forward`)
 
-// putRefused is err, the write's failure, as the writer acts on it: a 409
-// or 422 on a moved file is spec.ErrRunLogMoved; any other, a branch's
-// rule among them, is named with GitHub's words, never skipped.
-func putRefused(err error, repo, branch, file string) error {
+// putRefused is err, a step's failure, as the writer acts on it: a 409 or
+// 422 that says the branch is not a fast-forward is spec.ErrRunLogMoved; any
+// other, a branch's rule among them, is named with GitHub's words, never
+// skipped.
+func putRefused(err error, repo, file string) error {
 	msg := err.Error()
-	if (strings.Contains(msg, "(HTTP 409)") || strings.Contains(msg, "(HTTP 422)")) && moved.MatchString(msg) {
+	if (strings.Contains(msg, "(HTTP 409)") || strings.Contains(msg, "(HTTP 422)")) && notFastForward.MatchString(msg) {
 		return fmt.Errorf("%s in %s: %w", file, repo, spec.ErrRunLogMoved)
 	}
-	return fmt.Errorf("GitHub refused the run log's write to %s on %s's %s: %w", file, repo, branch, err)
+	return fmt.Errorf("GitHub refused the run log's write to %s in %s: %w", file, repo, transient(err))
+}
+
+// passes is what a failure that goes away says: no answer in time, a 5xx,
+// an answer cut short.
+var passes = regexp.MustCompile(`\(HTTP 5[0-9][0-9]\)|no answer in|unexpected end of JSON input|unexpected EOF|connection (reset|refused)|i/o timeout|TLS handshake timeout`)
+
+// transient is err marked spec.ErrRunLogTransient where its words are one
+// that passes, and err as it was otherwise.
+func transient(err error) error {
+	if err != nil && passes.MatchString(err.Error()) {
+		return errors.Join(spec.ErrRunLogTransient, err)
+	}
+	return err
 }

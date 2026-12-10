@@ -75,6 +75,10 @@ nfpms:
     license: Apache-2.0
     bindir: /usr/bin
     mtime: '{{ .CommitDate }}'
+    # the rpm header's build host is the machine's name unless set, and the release's two builds
+    # run on two runners
+    rpm:
+      buildhost: localhost
     contents:
       - {src: 'dist/skein_linux_{{ .Arch }}*/skein', dst: /usr/bin/skein-hook, file_info: {mode: 0755}}
       - {src: '.tools/engine/linux_{{ .Arch }}/skein-engine', dst: /usr/bin/skein-engine, file_info: {mode: 0755}}
