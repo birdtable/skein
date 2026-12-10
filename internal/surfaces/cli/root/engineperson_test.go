@@ -13,7 +13,9 @@ import (
 )
 
 // Every command under `engine`, as the tree registers them, refuses an
-// agent: a new one is walked with the rest.
+// agent: a new one is walked with the rest. The bare `engine` and its --json
+// are skipped by name: the Engine's reading is open to an agent, and every
+// command under it that changes the Engine stays a person's.
 //
 // What it costs when this fails: an agent runs a second worker on a fleet,
 // or serves Skein Web, or stops the Engine that holds every agent's guards.
@@ -41,6 +43,9 @@ func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 		t.Fatal("no command is registered under engine")
 	}
 	for _, line := range lines {
+		if len(line) == 1 {
+			continue // the Engine's reading, open to an agent: TestAnAgentReadsTheEnginesStateAndCannotRestartIt holds it
+		}
 		tree := newRoot("", "")
 		tree.SetArgs(line)
 		tree.SetOut(new(strings.Builder))

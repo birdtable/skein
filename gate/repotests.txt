@@ -15,8 +15,11 @@ runs	./internal/tooling/gate	Taskfile.yml gate/ hooks/ tools/ internal/tooling/g
 # The register checker reads the register rows.
 runs	./internal/tooling/register	docs/register/ internal/tooling/register/
 #
-# The licences: the release's licence member, run through go-task over the module graph (16 s).
-slow	./internal/tooling/repo	TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds|TestALicenceOffTheListStopsTheRelease	go.mod go.sum tools/ Taskfile.yml gate/ .goreleaser.yaml .github/ internal/tooling/gate/ internal/tooling/repo/
+# The licences: the release's licence member, run through go-task over the module graph (24 s).
+# They read the module graph (go.mod, go.sum, tools/ for go-licenses and the notices' templates),
+# GoReleaser's target list, the Taskfile's member and the gate's code and its two tables a member
+# is run by; a change of the tests' own folder or of the workflows leaves them to the drain's proof.
+slow	./internal/tooling/repo	TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds|TestALicenceOffTheListStopsTheRelease	go.mod go.sum tools/ Taskfile.yml gate/members.yaml gate/budgets.yaml .goreleaser.yaml internal/tooling/gate/
 # The gate's tests that drive go-task, git or npm over a made-up tree (a second to 24 s each):
 # they run when the gate's own code changes; on a change of the Taskfile or the gate's tables
 # alone the drain's proof runs them, and the push runs the gate's other tests, which read those.

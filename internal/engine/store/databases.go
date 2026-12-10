@@ -47,7 +47,7 @@ func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) 
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of %s's database: %w", fleet, err)
 	}
-	db, hot, err := connectHot(ctx, p)
+	db, hot, err := connectHot(ctx, p, fleetMemory)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the machine's database: %w", err)
 	}
-	db, hot, err := connectHot(ctx, p)
+	db, hot, err := connectHot(ctx, p, machineMemory)
 	if err != nil {
 		return nil, err
 	}
