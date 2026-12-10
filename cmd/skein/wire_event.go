@@ -26,6 +26,11 @@ import (
 // engine; main flushes it as the program ends.
 var machineRecord = &event.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
 
+// sumEvery is how often a process appends the sum of its ok, fast calls
+// instead of an event each: a fleet's worker asked the Engine a hundred
+// times a second, a row a call.
+const sumEvery = time.Minute
+
 // hookWait is the longest a hook waits for the Engine's event rows.
 const hookWait = 100 * time.Millisecond
 
@@ -34,6 +39,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// wire_gitread.go reads its home.
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	machineRecord.To = machineEvents(d.State)
+	recorder.Every = sumEvery
 	recorder.Append = onApply(func(e event.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	event.Register()
 	agentrows.LocalMachine = event.LocalMachine
