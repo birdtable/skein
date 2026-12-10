@@ -278,7 +278,7 @@ func wake(fl *crew, name string, more int) int {
 	if held == 0 {
 		return ui.End(ui.Done("nothing is held for " + name))
 	}
-	fl.read(ctx)
+	fl.readKept(ctx)
 	only(fl, name)
 	if fl.withYou(name) != "" {
 		if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, name); err == nil && talk.Withholds(fl.Dirs, fl.Roster.Project, name, notes, fleetNow()) {

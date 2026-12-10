@@ -1,0 +1,3 @@
+body: |-
+  - `skein send` and `skein start` plan from what the Engine's worker read of the fleet a moment before, instead of reading every session on the machine again, and say how old that reading is ("what runs, as the Engine's worker read it 1.2s ago"). A reading older than 15 seconds, one made before a start, stop or park since, or one that left anything unread is never used: the command then reads everything itself, as before. A start still checks again, live, as it launches. `skein stop` always reads live.
+time: 2026-12-10T14:10:00.000000+01:00

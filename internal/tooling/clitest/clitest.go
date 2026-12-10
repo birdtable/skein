@@ -240,6 +240,9 @@ func confined(t testing.TB) map[string]string {
 		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
 		"XDG_CONFIG_HOME": t.TempDir(),
 		"XDG_STATE_HOME":  t.TempDir(),
+		// what skein measures again (facts/derived) is the case's own, the
+		// same for each of its runs: the test binary's is the whole package's
+		"XDG_CACHE_HOME": filepath.Join(home, ".cache"),
 		// skein's plugin and agents land under XDG_DATA_HOME: the harness's
 		// own would be shared by every parallel case
 		"XDG_DATA_HOME": t.TempDir(),

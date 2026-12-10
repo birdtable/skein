@@ -12,7 +12,7 @@ import (
 // agent marked as a start that names it is, and the plan's action for it.
 // Start makes it once, and once more after the parks made for it land. code is nonzero, and said, when nothing could be planned.
 func startPlan(ctx context.Context, fl *crew, o StartOptions, parked bool) (plan.Plan, plan.Action, int) {
-	fl.read(ctx)
+	fl.readKept(ctx)
 	only(fl, o.Name)
 	// start names its agent: a stop's hold is the watch's to honour, not this
 	for i := range fl.Agents {

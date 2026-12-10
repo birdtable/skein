@@ -9,6 +9,7 @@ package loop
 // unread is never kept (R5).
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"slices"
@@ -54,10 +55,7 @@ func (c *Crew) Snapshot(at time.Time, mark plan.Mark) (Snapshot, bool) {
 		return Snapshot{}, false
 	}
 	s := Snapshot{At: at.UTC(), Lines: lines, Bad: bad, Observed: w.Observed, Fleet: w.Fleet, Boot: w.Boot, Unbooted: w.BootUnread}
-	s.Sessions = map[string]string{}
-	for _, a := range c.listed.Agents {
-		s.Sessions[a.Name] = a.Session
-	}
+	s.Sessions = c.Sessions()
 	roster := map[string]bool{}
 	for _, a := range c.Roster.Agents {
 		roster[a.Name] = true
@@ -114,9 +112,44 @@ func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, 
 		}
 		c.Reads = append(c.Reads, r)
 	}
+	c.listed = Listing{}
+	for name, session := range s.Sessions {
+		c.listed.Agents = append(c.listed.Agents, Seen{Name: name, Session: session})
+	}
 	c.finish(&w, h)
 	c.World.Context = h.LastContext
 	return true
+}
+
+// KeptYoung is how old a world a watch kept may be for a command to plan
+// from it: a round runs every few seconds.
+const KeptYoung = 15 * time.Second
+
+// ReadKept is Read for send and start: what costs most is taken from the
+// world the fleet's watch last kept (ReadFrom) while it is no older than
+// KeptYoung and the ledger has not moved since, and its age is the line it
+// returns; otherwise everything is read live, and it returns none. A kept
+// world is one read whole, so it only ever makes a state older, never idle
+// (R5). A start's launch reads again live, whichever this was (R4).
+func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
+	if s, err := Kept(c.Dirs, c.Roster.Project); err == nil {
+		now := c.Now()
+		if c.ReadFrom(h, s, now, KeptYoung, plan.LedgerOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
+			return []string{"what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"}
+		}
+	}
+	c.Read(ctx, h)
+	return nil
+}
+
+// Sessions is, by agent, the session the last read's status named:
+// whose transcripts are the others' when one agent's context is read.
+func (c *Crew) Sessions() map[string]string {
+	out := make(map[string]string, len(c.listed.Agents))
+	for _, a := range c.listed.Agents {
+		out[a.Name] = a.Session
+	}
+	return out
 }
 
 // counts is m, a fleet's count, as its own map: never nil.
