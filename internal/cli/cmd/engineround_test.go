@@ -149,7 +149,7 @@ func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	says(t, "release", out, "nudged builder:", "not yet confirmed as read", "the Engine's worker applied it")
+	says(t, "release", out, "nudged builder:", "waiting in builder's inbox (not read yet)", "the Engine's worker applied it")
 }
 
 // An up the Engine took and never answered starts nothing of its own.

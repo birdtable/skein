@@ -1,0 +1,3 @@
+body: |-
+  `skein send --apply` now ends by saying whether the note was delivered (the receiver's hook took it) or is waiting in the receiver's inbox, not read yet. `skein status` shows how many notes wait unread for each agent, as `waiting` in `--json`.
+time: 2026-12-10T21:10:00.000000Z

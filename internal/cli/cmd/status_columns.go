@@ -1,6 +1,9 @@
 package cmd
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // agentRun is what an agent's start passes the runtime that status says:
 // its context limit, model and effort, the roster's with every level
@@ -21,7 +24,24 @@ func (a AgentStatus) columns() string {
 			out = append(out, ", "+c[0]+" "+c[1])
 		}
 	}
+	if w := a.waiting(); w != "" {
+		out = append(out, ", "+w)
+	}
 	return strings.Join(out, "")
+}
+
+// waiting is the notes in an agent's inbox not read yet, in words: none
+// is "", and an inbox that could not be read says so.
+func (a AgentStatus) waiting() string {
+	switch {
+	case a.WaitingUnread != "":
+		return "inbox unread"
+	case a.Waiting == 1:
+		return "1 note waiting (not read yet)"
+	case a.Waiting > 1:
+		return strconv.Itoa(a.Waiting) + " notes waiting (not read yet)"
+	}
+	return ""
 }
 
 // holding is the limit that holds a queued agent, from its why, which
