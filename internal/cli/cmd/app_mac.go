@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/account"
@@ -19,6 +20,9 @@ import (
 const (
 	rowEngine = "Engine"
 	rowDisk   = "Disk"
+
+	// unreadWord is what a share nothing read says.
+	unreadWord = "unread"
 )
 
 // notReadYet is the rows whose reader is not in this build: said as unread,
@@ -114,10 +118,9 @@ func (s *appSource) accountsRow() tui.MacRow {
 		return tui.MacRow{Name: name, Unread: r.Unread[0]}
 	}
 	text := fmt.Sprintf("%d accounts", len(r.Accounts))
-	for _, a := range r.Accounts {
-		if a.Active {
-			text += fmt.Sprintf(" · %s: session %s, week %s", a.Name, share(a.SessionPct), share(a.WeekPct))
-		}
+	if i := slices.IndexFunc(r.Accounts, func(a account.Account) bool { return a.Active }); i >= 0 {
+		a := r.Accounts[i]
+		text = fmt.Sprintf("%s · %s: session %s, week %s", text, a.Name, share(a.SessionPct), share(a.WeekPct))
 	}
 	return tui.MacRow{Name: name, Text: text}
 }
@@ -125,7 +128,7 @@ func (s *appSource) accountsRow() tui.MacRow {
 // share is a usage share as a whole percent, and unread where it was not read.
 func share(p *float64) string {
 	if p == nil {
-		return "unread"
+		return unreadWord
 	}
 	return fmt.Sprintf("%.0f%%", *p)
 }
