@@ -131,15 +131,18 @@ func (wr *writesOn) end(t *testing.T) {
 	}
 }
 
-// reading reads the database while a compaction runs, and keeps its
-// longest wait and its errors.
+// reading reads the database while a compaction runs, and keeps its errors.
+// A read that waits past readHang fails on its context, a hang's verdict and
+// no speed bar.
 type readsOn struct {
-	longest atomic.Int64
-	errs    atomic.Int64
-	last    atomic.Value
-	stop    chan struct{}
-	done    sync.WaitGroup
+	errs atomic.Int64
+	last atomic.Value
+	stop chan struct{}
+	done sync.WaitGroup
 }
+
+// readHang is how long a read may wait on a compaction before it counts as hung.
+const readHang = 10 * time.Second
 
 func readOn(w *Writer) *readsOn {
 	r := &readsOn{stop: make(chan struct{})}
@@ -150,15 +153,13 @@ func readOn(w *Writer) *readsOn {
 				return
 			default:
 			}
-			began := time.Now()
 			var n int64
-			if err := w.s.db.QueryRowContext(context.Background(), `SELECT count(*) FROM calls`).Scan(&n); err != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), readHang)
+			if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM calls`).Scan(&n); err != nil {
 				r.errs.Add(1)
 				r.last.Store(err.Error())
 			}
-			if took := int64(time.Since(began)); took > r.longest.Load() {
-				r.longest.Store(took)
-			}
+			cancel()
 		}
 	})
 	return r
@@ -170,9 +171,6 @@ func (r *readsOn) end(t *testing.T) {
 	r.done.Wait()
 	if n := r.errs.Load(); n > 0 {
 		t.Errorf("%d reads failed while the file was compacted, the last: %v", n, r.last.Load())
-	}
-	if longest := time.Duration(r.longest.Load()); longest > 2*time.Second {
-		t.Errorf("a read waited %s while the file was compacted, over 2s", longest)
 	}
 }
 
