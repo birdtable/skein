@@ -15,8 +15,10 @@ import (
 // An agent whose context has stood over its warning's floor for more of its
 // transcript than a read back holds (MaxTail) keeps one crossing date while
 // the file grows: the reply where the climb crossed the floor, the same
-// round after round. The watch keys the warning to its lead by that date
-// (watch.Agent.ContextPast), so the date is the warning's episode.
+// round after round. The Engine keys the warning to its lead by that date
+// (watch.Agent.ContextPast), so the date is the warning's episode. It reads
+// as skein-engine's door does, through a reader that keeps its memo
+// between rounds (Rises).
 //
 // What it costs when this fails: the date is the oldest reply the bounded
 // read reached, which moves forward with every reply the agent writes, so
@@ -36,8 +38,9 @@ func TestACrossingPastTheReadBoundStaysPutAsTheFileGrows(t *testing.T) {
 	// every reply over the floor from the first, with no compaction
 	end := writeOverFloor(t, path, start, 0, MaxTail+MaxTail/16, 170_000)
 	q := spec.ContextAsk{Agent: "builder-2", Dir: dir, Session: "s-1", Limit: limit, Share: share, Window: 30 * time.Minute}
+	rd := Reader{Rises: &Rises{}}
 
-	first := ContextOf([]string{home}, q, end)
+	first := rd.ContextOf([]string{home}, q, end)
 	if first.Rise == nil || first.Rise.Since.IsZero() {
 		t.Fatalf("a context over its floor has no crossing date: %+v", first)
 	}
@@ -48,7 +51,7 @@ func TestACrossingPastTheReadBoundStaysPutAsTheFileGrows(t *testing.T) {
 
 	// a round later the agent has written a few more replies
 	next := writeOverFloor(t, path, end.Add(time.Second), 1, 64<<10, 171_000)
-	second := ContextOf([]string{home}, q, next)
+	second := rd.ContextOf([]string{home}, q, next)
 	if second.Rise == nil || !second.Rise.Since.Equal(first.Rise.Since) {
 		var got time.Time
 		if second.Rise != nil {
