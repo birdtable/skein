@@ -138,3 +138,49 @@ func TestOnlyTheEnginesSocketIsKept(t *testing.T) {
 		})
 	}
 }
+
+// A process that dials the engine's socket again proves its folder, the
+// socket and the lock once, and asks who answers at every connection; a
+// socket made again, as an engine started again makes it, is proved again.
+//
+// What it costs when this fails: every call a hook makes walks the folder
+// and probes the lock again, and the hook's 1.4 s goes on proofs.
+func TestASocketIsProvedOnceAndAskedWhoAnswersEachTime(t *testing.T) {
+	t.Parallel()
+	state, _ := planted(t, 0o700)
+	held(t, state)
+	addr, err := HookAt(state).where()
+	if err != nil {
+		t.Fatal(err)
+	}
+	probes, asks := 0, 0
+	p := Proven{
+		Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName),
+		peerOf: func(c net.Conn) (peer.Peer, error) { asks++; return peer.PeerOf(c) },
+		probe:  func(path, note string) (lock.Held, bool, error) { probes++; return lock.Probe(path, note) },
+	}
+	dial := func() {
+		t.Helper()
+		c, err := p.Local(t.Context(), addr)
+		if errors.Is(err, errors.ErrUnsupported) {
+			t.Skip("this system can't say who answers") //nolint:forbidigo // Windows names no peer of a Unix socket
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.Close()
+	}
+	dial()
+	dial()
+	if probes != 1 || asks != 2 {
+		t.Errorf("two dials of one socket: the lock probed %d times, who answers asked %d times; want 1 and 2", probes, asks)
+	}
+	if err := os.Remove(addr); err != nil {
+		t.Fatal(err)
+	}
+	listening(t, addr)
+	dial()
+	if probes != 2 {
+		t.Errorf("a socket made again was not proved again: the lock probed %d times, want 2", probes)
+	}
+}

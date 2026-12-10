@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/birdtable/go-files/lock"
@@ -39,6 +41,8 @@ type Proven struct {
 	Lock string
 	// peerOf is go-socket's peer.PeerOf, handed in by tests.
 	peerOf func(net.Conn) (peer.Peer, error)
+	// probe is go-files' lock.Probe, handed in by tests.
+	probe func(path, note string) (lock.Held, bool, error)
 }
 
 var _ LocalDialer = Proven{}
@@ -77,14 +81,10 @@ func (p Proven) keep(c net.Conn, addr string, err error) (net.Conn, error) {
 
 // prove is nil where c, dialled at addr, is shown to be the engine's. The
 // lock is looked at only after a call was taken, so a look never meets an
-// engine that is still starting.
+// engine that is still starting. Who answers is asked of each connection;
+// the folder, the socket and the lock are proved once for the socket file
+// this process sees (proofs).
 func (p Proven) prove(c net.Conn, addr string) error {
-	if _, err := trust.Path(filepath.Dir(addr), trust.PrivateFolder, trust.Who{}); err != nil {
-		return err
-	}
-	if _, err := trust.Path(addr, trust.Socket, trust.Who{}); err != nil {
-		return err
-	}
 	me, err := trust.Account()
 	if err != nil {
 		return err
@@ -100,14 +100,72 @@ func (p Proven) prove(c net.Conn, addr string) error {
 	if q.User != me {
 		return fmt.Errorf("%s is answered by account %q, not this one, %q", addr, q.User, me)
 	}
-	h, held, err := lock.Probe(p.Lock, p.Lock+".note")
-	switch {
-	case err != nil:
+	by, err := p.proved(addr)
+	if err != nil {
 		return err
-	case !held:
-		return fmt.Errorf("nothing holds the engine's lock %s", p.Lock)
-	case q.PIDKnown && q.PID != h.By:
-		return fmt.Errorf("%s is answered by process %d, and the engine's lock is noted as process %d's", addr, q.PID, h.By)
+	}
+	if q.PIDKnown && q.PID != by {
+		return fmt.Errorf("%s is answered by process %d, and the engine's lock is noted as process %d's", addr, q.PID, by)
 	}
 	return nil
+}
+
+// proofs is what this process has proved of each socket, by its path and
+// the engine's lock: the files as they were when proved, and the process the
+// lock's note named. A hook asks a socket several times in one run, and each
+// proof walks the folder and the socket and probes the lock.
+var proofs sync.Map //nolint:gochecknoglobals // one proof per socket for the process, as every dial of it shares it
+
+// proofKey is a socket's path and the engine's lock that proves it.
+type proofKey struct{ lock, addr string }
+
+// proof is one socket's proof: its folder and the socket as Lstat saw them
+// before they were proved, and the lock's noted process.
+type proof struct {
+	folder, socket os.FileInfo
+	by             int
+}
+
+// proved is the process the engine's lock is noted as, where addr's folder
+// is this account's alone, the socket is this account's and the lock is
+// held. It proves them again whenever the folder or the socket is not the
+// file proved, or its mode or time has moved: an engine started again
+// listens on a new socket file.
+func (p Proven) proved(addr string) (int, error) {
+	key := proofKey{lock: p.Lock, addr: addr}
+	folder, ferr := os.Lstat(filepath.Dir(addr))
+	socket, serr := os.Lstat(addr)
+	if ferr == nil && serr == nil {
+		if v, ok := proofs.Load(key); ok {
+			if was, ok := v.(proof); ok && same(was.folder, folder) && same(was.socket, socket) {
+				return was.by, nil
+			}
+		}
+	}
+	if _, err := trust.Path(filepath.Dir(addr), trust.PrivateFolder, trust.Who{}); err != nil {
+		return 0, err
+	}
+	if _, err := trust.Path(addr, trust.Socket, trust.Who{}); err != nil {
+		return 0, err
+	}
+	probe := p.probe
+	if probe == nil {
+		probe = lock.Probe
+	}
+	h, held, err := probe(p.Lock, p.Lock+".note")
+	switch {
+	case err != nil:
+		return 0, err
+	case !held:
+		return 0, fmt.Errorf("nothing holds the engine's lock %s", p.Lock)
+	}
+	if ferr == nil && serr == nil {
+		proofs.Store(key, proof{folder: folder, socket: socket, by: h.By})
+	}
+	return h.By, nil
+}
+
+// same is whether b is the file a was, unchanged in mode and time.
+func same(a, b os.FileInfo) bool {
+	return os.SameFile(a, b) && a.Mode() == b.Mode() && a.ModTime().Equal(b.ModTime())
 }

@@ -1,0 +1,2 @@
+body: A command that asks skein-engine several things in one run checks that the socket is the Engine's once, not before every request. Who answers is still checked on every connection. A socket made again, as an Engine started again makes it, is checked again.
+time: 2026-12-10T13:48:24.85481+01:00
