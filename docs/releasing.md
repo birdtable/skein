@@ -93,9 +93,14 @@ script it names must exist, and every asset it lists must be one the release bui
      second commit, so the batch is no longer the drain's last one. The drain is then proven at
      that commit instead, and the release's parity runs on that tree.
 
-4. **A person tags main and pushes the tag.** The annotated tag `vX.Y.Z` goes on the commit
-   the proven drain landed as, on main; `git push origin vX.Y.Z` pushes it. Pushing a tag
-   starts no build.
+4. **`tag.yml` makes the tag on the commit the drain landed as.** A person starts it by hand,
+   naming the tag and the full sha (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`).
+   It makes the annotated tag object and then the ref through the GitHub API, which `guard`'s
+   `hatch tag --tagged` needs (a ref alone is a lightweight tag), and refuses a run not on main,
+   a sha main does not hold, a tag that exists and a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`
+   (with `-ci-test` or without). It never moves a tag, reads no notes and no proof (the release's
+   `guard` and `verdict` do), and a tag made with the workflow's token starts no workflow: not
+   `test.yml`'s tag-push `verdict` and no build. No tag is pushed from a Mac.
 5. **The release workflow builds and publishes it, on hosted runners.** A person starts
    `release.yml` by hand (`gh workflow run release.yml --ref <tag> -f tag=<tag>`, so the run is the tag's own).
    It has one job, `release`, a call
@@ -155,7 +160,10 @@ script it names must exist, and every asset it lists must be one the release bui
      reports that tag.
 
 A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published only as a
-draft. A person deletes the draft. This is the control for a change to the workflow.
+draft. A person deletes the draft. This is the control for a change to the workflow, and the
+gate after a switch: after a change to `release.yml`, to `tag.yml`, or to the sha of the call
+`release.yml` takes, make `vX.Y.Z-ci-test` with `tag.yml` on the commit of a green drain, start
+`release.yml` for it, and expect nine jobs green and a draft, before the real tag is made.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.
 

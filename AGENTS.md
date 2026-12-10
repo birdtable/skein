@@ -213,9 +213,9 @@ beside it, refuses, naming both trees, and so does a proof line with no `fuzz-lo
 **How a release is made.** A drain's pull request is proven by its hosted `test.yml` run, and
 that run is the tag's proof: `proof` and `proved`, which keeps the `proved-tree-<tree>`
 artifact. With that run green and the drain landed on main with its tree, a person makes the
-annotated tag on main (`git tag -a vX.Y.Z`, or `task release` for the Mac's tiers first) and
-pushes it, which starts no build. Then they start three workflows by hand, each naming the
-tag: `release.yml`, which builds and publishes; `module.yml`, the first fetch of the version
+annotated tag on main with `tag.yml` (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`,
+through the GitHub API; `task release` runs the Mac's tiers first, and no tag is pushed from a Mac), which starts no
+build. Then they start three workflows by hand, each naming the tag: `release.yml`, which builds and publishes; `module.yml`, the first fetch of the version
 through the Go module proxy and its page on pkg.go.dev (the proxy keeps what it first sees of a
 version for good, so only a tag meant to be public); and `go-live.yml`, `go install` of the tag
 on a clean ubuntu and macOS runner. Hosted runners build and publish: no local machine does,
@@ -282,7 +282,7 @@ is public, hatch among them, and the run fails by name when hatch can't be fetch
 and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps what a runner cannot do: `task verify` and `task parity`
 (the pictures). `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
-step, is only a draft, which a person deletes: that is the control for a change to the workflow.
+step, is only a draft, which a person deletes: that is the control for a change to the workflow, and the gate after a switch (`tag.yml` makes it as it makes the real tag).
 Publish then asks GitHub for the release it made, with nine assets.
 
 **The release drain.** The changelog batch

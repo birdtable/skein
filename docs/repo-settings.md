@@ -120,8 +120,8 @@ Read back: `gh api repos/birdtable/skein/rulesets`, then
 
 Named `tags`, on `refs/tags/v*` and `refs/tags/**/v*`, active. A published Go version can never be
 withdrawn, so a version tag is never moved or deleted (`deletion`, `non_fast_forward`, `update`),
-and only the release makes one (`creation`, with the repository's admin role the one bypass: the
-hub pushes the tag `task release` made, docs/releasing.md). A tag's push runs `verdict` alone.
+and only the release makes one (`creation`, with two bypasses: the repository's admin role, and the
+GitHub Actions app, which `tag.yml` makes the tag as, through the API, docs/releasing.md). A tag's push runs `verdict` alone.
 
 ## Security
 
