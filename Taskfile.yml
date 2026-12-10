@@ -1412,7 +1412,26 @@ tasks:
       - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge hook-gate'
   ci-licences:
-    desc: test.yml's licences (a go-lib extra-check) - every module skein and skein-engine link, on each target
+    desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:
-      - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      # go-nightly sets no CI_BASE: the night reads at HEAD, as ci-secrets-history does.
+      - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote (default "HEAD" .CI_BASE)}} FULL=1'
       - '{{.G}} judge licences'
+
+  # long-runs.yml's own checks, which birdtable/ci's go-nightly runs (extra-checks) on every night,
+  # the whole tree, each job at most 10 minutes (go-nightly's limit for a check). The suite three
+  # times shuffled is go-nightly's own (count 3), in its test jobs.
+  ci-store-long-run:
+    desc: long-runs.yml's store writer (a go-nightly extra-check) - session after session on one database file for five minutes
+    cmds:
+      # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
+      # test's own PASS line.
+      - >-
+        log=$(mktemp) && go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
+        grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" ||
+        { echo "ci-store-long-run: the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
+  ci-secrets-history:
+    desc: long-runs.yml's secrets (a go-nightly extra-check, fetch-depth 0) - gitleaks over every commit and every tracked file
+    cmds:
+      - '{{.CHILD}} secrets-history {{.PASS}} BASE=HEAD FULL=1'
+      - '{{.G}} judge secrets-history'

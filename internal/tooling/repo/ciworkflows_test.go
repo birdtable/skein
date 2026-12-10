@@ -419,11 +419,13 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	}
 }
 
-// long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
-// macOS, arm and Intel, race on every package, the store's writer for five minutes,
-// the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, the vulnerabilities,
-// the licences, every commit's secrets and the release dry run, skein-engine built on each
-// system's runner and joined, twice, and the two passes compared, reported on the standing issue.
+// long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha.
+// birdtable/ci's go-nightly runs go test on Linux and macOS (Intel report-only), race on every
+// package, fuzz and the vulnerabilities for each system, every night in full, each test three times
+// shuffled (count 3); skein's own checks are tasks it runs: the store's writer for five minutes, the
+// licences read at HEAD (go-nightly sets no CI_BASE) and every commit's secrets. Beside the call, the journeys in WebKit and Chromium, whose red run
+// keeps its traces, and the release dry run, skein-engine built on each system's runner and joined,
+// twice, and the two passes compared; all of it reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
 // everywhere, and a macOS break waits for a user to find it.
@@ -432,28 +434,69 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	wf := readRepoFile(t, ".github/workflows/long-runs.yml")
 	for _, want := range []string{
 		"schedule:", "workflow_dispatch:",
-		"os: [macos-latest, macos-26-intel]",
-		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long",
-		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
+		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
+		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
+		"needs: [nightly, journeys, engine-dry-run, release-dry-run, release-dry-run-compare]",
+		"vuln: ${{ needs.nightly.outputs.vuln }}",
 		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
 		"task e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
 		// a red journey leaves its trace behind
 		"path: e2e/test-results",
-		"govulncheck", "IDS=licences", "IDS=secrets-history",
-		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
-		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
-		"needs: [os, race, store-long-run, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)
 		}
 	}
+	call := strings.Join(ciJobs(wf)["nightly"], "\n")
+	for _, want := range []string{
+		"uses: birdtable/ci/.github/workflows/go-nightly.yml@",
+		"domains-file: gate/domains.txt", "race-file: gate/race.txt",
+		`os-pr: '["ubuntu-latest"]'`, `os-extra: '["macos-latest", "macos-26-intel"]'`,
+		"race: linux", "fuzztime: 1m", "only-if-moved: false",
+		// the suite three times shuffled: go-nightly's test jobs run go test -shuffle=on -count=3
+		"count: 3",
+		`vuln-goos: '["linux", "darwin", "windows"]'`,
+		// secrets-history reads every commit
+		"fetch-depth: 0",
+		"prepare: .github/ci/prepare.sh",
+	} {
+		if !strings.Contains(call, want) {
+			t.Errorf("long-runs.yml's nightly job lacks %q", want)
+		}
+	}
+	// go-nightly holds a package with no passing test, and a skip, red as go-lib does: the night
+	// names the same packages and skips as the pull request's call.
+	pr := readRepoFile(t, ".github/workflows/test.yml")
+	for _, key := range []string{"no-test-packages", "allowed-skips"} {
+		if got, want := ciList(wf, key), ciList(pr, key); got == "" || got != want {
+			t.Errorf("long-runs.yml's %s is not test.yml's", key)
+		}
+	}
+	tasks := readRepoFile(t, "Taskfile.yml")
+	for _, task := range []string{"ci-store-long-run", "ci-licences", "ci-secrets-history"} {
+		if !strings.Contains(call, `{"task": "`+task+`"}`) {
+			t.Errorf("long-runs.yml's nightly job does not name the task %s", task)
+		}
+		if !strings.Contains(tasks, "\n  "+task+":\n") {
+			t.Errorf("Taskfile.yml has no task %s, which long-runs.yml's nightly job runs", task)
+		}
+	}
+	for _, want := range []string{
+		"{{.CHILD}} licences {{.PASS}} BASE={{shellQuote (default \"HEAD\" .CI_BASE)}} FULL=1",
+		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
+		"{{.CHILD}} secrets-history {{.PASS}}",
+	} {
+		if !strings.Contains(tasks, want) {
+			t.Errorf("Taskfile.yml's long-runs tasks lack %q", want)
+		}
+	}
 }
 
-// Every job of long-runs.yml that runs every package's tests fills the module cache first:
-// TestRootModuleIsTidy runs go mod tidy offline, and a runner's cache holds only what a build asked
-// for. A -run '^$' only compiles. test.yml's tests are go-lib's, which fetches only what a build asks
-// for: its prepare, .github/ci/prepare.sh, fills the cache the same way before every test job.
+// Every job that runs every package's tests fills the module cache first: TestRootModuleIsTidy runs
+// go mod tidy offline, and a runner's cache holds only what a build asked for. test.yml's tests are
+// go-lib's and long-runs.yml's are go-nightly's, which fetch only what a build asks for: their
+// prepare, .github/ci/prepare.sh, fills the cache before every test job, and no job of long-runs.yml
+// runs every package itself.
 //
 // What it costs when this fails: that test is red every night, or on every drain, and a real
 // failure beside it is read as the same red.
@@ -465,20 +508,13 @@ func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
 	if prepare := readRepoFile(t, ".github/ci/prepare.sh"); !strings.Contains(prepare, "if ! go mod tidy -diff >/dev/null; then") {
 		t.Error(".github/ci/prepare.sh does not fill the module cache with go mod tidy -diff")
 	}
-	all := 0
-	for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml")) {
-		job := strings.Join(lines, "\n")
-		run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
-		if run == nil || strings.Contains(job[run[0]:run[1]], "-run '^$'") {
-			continue
-		}
-		all++
-		if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
-			t.Errorf("long-runs.yml's %s runs every package without filling the module cache first", name)
-		}
+	if !strings.Contains(strings.Join(ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml"))["nightly"], "\n"), "prepare: .github/ci/prepare.sh") {
+		t.Error("long-runs.yml's nightly job runs no prepare: nothing fills the module cache before go-nightly's tests")
 	}
-	if all == 0 {
-		t.Error("long-runs.yml has no job that runs every package")
+	for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml")) {
+		if job := strings.Join(lines, "\n"); regexp.MustCompile(`go test [^\n]*\./\.\.\.`).MatchString(job) {
+			t.Errorf("long-runs.yml's %s runs every package itself: go-nightly runs them, after prepare", name)
+		}
 	}
 }
 
@@ -941,73 +977,6 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 	}
 	if listed == 0 {
 		t.Error("gate/race.txt names no package")
-	}
-}
-
-// Race over every package, in long-runs.yml each night, is a job a domain, and between them the
-// jobs run every package of the map, cli's two by test name. (test.yml's ci:race-all is go-lib's
-// label now: one race job a reached domain, whatever the race list says.)
-//
-// What it costs when this fails: a domain's packages are never raced and the night is green, or
-// race over the whole tree is one job again and takes as long as all of them.
-func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
-	t.Parallel()
-	var parts, domains, all, under []string
-	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
-		f := strings.Fields(line)
-		if len(f) != 2 || strings.HasPrefix(line, "#") {
-			continue
-		}
-		// one package a row stands for the row
-		pkg := strings.TrimSuffix(f[1], "/...")
-		under, all = append(under, pkg), append(all, "./"+pkg)
-		if !slices.Contains(domains, f[0]) {
-			domains = append(domains, f[0])
-		}
-	}
-	for _, d := range domains {
-		if d == "cli" {
-			parts = append(parts, "cli fleet", "cli other")
-			continue
-		}
-		parts = append(parts, d)
-	}
-	for file, id := range map[string]string{".github/workflows/long-runs.yml": "race"} {
-		job := strings.Join(ciJobs(readRepoFile(t, file))[id], "\n")
-		if want := "part: [" + strings.Join(parts, ", ") + "]"; !strings.Contains(job, want) {
-			t.Errorf("%s: job %s does not run %q", file, id, want)
-		}
-		_, script, found := strings.Cut(job, "        run: |\n          list=$(DOMAIN=")
-		if !found {
-			_, script, found = strings.Cut(job, "        run: |\n          count=")
-			script = "count=" + script
-		} else {
-			script = "list=$(DOMAIN=" + script
-		}
-		pattern := regexp.MustCompile(`CLI_FLEET: '([^'/]+)'`).FindStringSubmatch(job)
-		if !found || pattern == nil {
-			t.Fatalf("%s: job %s has no script over its part, or no CLI_FLEET pattern", file, id)
-		}
-		var got []string
-		for _, part := range parts {
-			out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "DOMAIN_ALL=" + strings.Join(under, "\n"), "CLI_FLEET=" + pattern[1]}, "",
-				"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' \"$@\"; }\n"+script)
-			if code != 0 {
-				t.Fatalf("%s: %s %s: exit %d:\n%s", file, id, part, code, out)
-			}
-			words := strings.Fields(out)
-			flag := map[string]string{"cli fleet": "-run", "cli other": "-skip"}[part]
-			if i := slices.Index(words, flag); flag != "" && (i < 0 || i+1 >= len(words) || words[i+1] != pattern[1]) {
-				t.Errorf("%s: %s %s does not give go test %s %s: %q", file, id, part, flag, pattern[1], words)
-			}
-			if part != "cli other" { // the same packages as cli fleet, its other tests
-				got = append(got, slices.DeleteFunc(words, func(w string) bool { return !strings.HasPrefix(w, "./") })...)
-			}
-		}
-		slices.Sort(got)
-		if want := slices.Sorted(slices.Values(all)); !slices.Equal(got, want) {
-			t.Errorf("%s: job %s runs %q, want %q", file, id, got, want)
-		}
 	}
 }
 
