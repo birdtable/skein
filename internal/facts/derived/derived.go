@@ -15,6 +15,7 @@ import (
 
 	filewrite "github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // ErrNoCache is a Dirs that names no cache folder.
@@ -73,4 +74,24 @@ func Drop(d paths.Dirs, fleet, name string) error {
 		return err
 	}
 	return nil
+}
+
+// Port is the measures under Dirs' cache folder as the spec.Measures port:
+// the Orchestrator's code reaches them there and imports no facts/derived.
+type Port struct{ Dirs paths.Dirs }
+
+var _ spec.Measures = Port{}
+
+// KeepMeasure is Keep.
+func (p Port) KeepMeasure(fleet, name string, v any) error { return Keep(p.Dirs, fleet, name, v) }
+
+// ReadMeasure is Read.
+func (p Port) ReadMeasure(fleet, name string, v any) error { return Read(p.Dirs, fleet, name, v) }
+
+// DropMeasure is Drop.
+func (p Port) DropMeasure(fleet, name string) error { return Drop(p.Dirs, fleet, name) }
+
+// Register wires the measures under each cache folder as the build's.
+func Register() func() {
+	return spec.RegisterMeasures(func(cache string) spec.Measures { return Port{Dirs: paths.Dirs{Cache: cache}} })
 }

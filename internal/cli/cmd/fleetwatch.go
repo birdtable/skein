@@ -48,13 +48,13 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
 			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
-			mark := plan.MarkNow(book)
 			fl = reread(fl)
+			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
 			p, code := planFor(ctx, fl)
 			// The round's line is written in its turn, so a Command that
 			// takes the turn after reading the line takes it after the round.
 			release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
-			if code == 0 && mark.Moved() {
+			if code == 0 && fl.Mark.Moved() {
 				fl = reread(fl)
 				p, code = planFor(ctx, fl)
 			}
@@ -125,6 +125,6 @@ func reread(fl *crew) *crew {
 		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
-	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By
+	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark
 	return nfl
 }

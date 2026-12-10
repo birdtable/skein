@@ -236,10 +236,10 @@ type Observed struct {
 	// on at its start, "" when unread: what account_dialog compares with
 	// the account a start would run on.
 	Account string
-	InHome  func(home string) spec.Tri
+	InHome  func(home string) spec.Tri `json:"-"`
 	// BoundSize is the transcript's size in bytes, 0 when it was not found
 	// or not looked for: a move says it when it is known.
-	BoundSize func() int64
+	BoundSize func() int64 `json:"-"`
 	// RanAt is when the log last started, resumed or adopted it, zero when
 	// its last line is anything else (a close, a park, a sleep): a run that
 	// no line of skein's ended. EndSeen is whether the spool holds a
