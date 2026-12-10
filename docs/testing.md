@@ -94,6 +94,12 @@ gta cannot see:
 - any other file that is not Go adds every package whose tests name it: a change to
   `gate/exemptions.yaml` alone selects `tooling/repo`, whose test reads it.
 
+What a branch push runs of the tests is smaller than that selection: the repo's own checks
+(`repo-checks`) only where the push changes a path `gate/repotests.txt` names, so a push of Go code,
+docs or change files alone runs none, and a push to main, of a `v*` tag, `SKEIN_PREPUSH=full` and
+`task verify` run them all. The whole-tree rules (the layers, R7's words over every file, the
+register's rows) are then the drain's hosted run's, where a red is one re-cut.
+
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.

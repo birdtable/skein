@@ -129,6 +129,18 @@ func TestTheRepoChecksTableNamesRealTestsAndRunsTheDrainsReds(t *testing.T) {
 		t.Errorf("a push of %s does not run %s's %s", path, pkg, test)
 	}
 	runs("Taskfile.yml", "./internal/tooling/gate", "TestTheGateCallsNoScriptAndNoPOSIXTool")
-	runs(".changes/unreleased/20261210-000000.yaml", "./internal/tooling/repo", "TestEveryChangeFileIsAListItem")
-	runs("docs/a-path-no-row-names.md", "./internal/tooling/repo", "TestEveryHardRuleHasACheckAndAPlantedViolation")
+	none := func(path string) {
+		t.Helper()
+		for _, r := range repoRuns(rows, []string{path}) {
+			if r[0] == "./internal/tooling/repo" {
+				t.Errorf("a push of %s runs tooling/repo's checks, which only a change of what the gate is built from does", path)
+			}
+		}
+	}
+	for _, path := range []string{"gate/members.yaml", ".github/workflows/test.yml", "go.mod", "tools/task.mod", "hooks/pre-push", "internal/tooling/repo/layers_test.go"} {
+		runs(path, "./internal/tooling/repo", "TestEveryHardRuleHasACheckAndAPlantedViolation")
+	}
+	for _, path := range []string{"internal/cli/cmd/start.go", "internal/adapters/forge/github/runlog.go", "docs/commands.md", ".changes/unreleased/20261210-000000.yaml", "README.md"} {
+		none(path)
+	}
 }
