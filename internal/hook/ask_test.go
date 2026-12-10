@@ -20,6 +20,7 @@ func TestAnAnswerIsWhatTheHookItselfSays(t *testing.T) { //nolint:paralleltest /
 		phase, event, guard, payload, contract string
 		door                                   int
 		want                                   spec.HookDecision
+		says                                   string // the expansion's added line, for a focus
 	}{
 		"a command the gate lets through": {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), want: spec.HookAllow},
 		"a push in a paused phase":        {phase: "paused", event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD"), want: spec.HookRefuse},
@@ -27,6 +28,10 @@ func TestAnAnswerIsWhatTheHookItselfSays(t *testing.T) { //nolint:paralleltest /
 		"an event that is only recorded":  {phase: "building", event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, want: spec.HookAllow},
 		"a session launched before the door moved": {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"),
 			contract: strconv.Itoa(spec.ContractVersion), door: spec.DoorVersion + 1, want: spec.HookAllow},
+		"a focus typed": {phase: "building", event: EvUserPromptExpansion, payload: expanded("/skein:focus 1h", "skein:focus", "1h", "plugin"),
+			want: spec.HookAllow, says: "Focused on you until 03:14Z\n"},
+		"an unfocus typed": {phase: "building", event: EvUserPromptExpansion, payload: expanded("/skein:unfocus", "skein:unfocus", "", "plugin"),
+			want: spec.HookAllow, says: "Focus released\n"},
 	} {
 		own := newFixture(t, "builder-2", c.phase)
 		own.d.Env.Contract = c.contract
@@ -48,6 +53,9 @@ func TestAnAnswerIsWhatTheHookItselfSays(t *testing.T) { //nolint:paralleltest /
 		}
 		if string(got.Stdout) != own.out.String() || string(got.Stderr) != own.err.String() || got.Exit != code {
 			t.Errorf("%s: answered %q, %q, %d; the hook says %q, %q, %d", name, got.Stdout, got.Stderr, got.Exit, own.out.String(), own.err.String(), code)
+		}
+		if c.says != "" && said(t, string(got.Stdout)) != c.says {
+			t.Errorf("%s: added %q to the agent's context, want %q", name, got.Stdout, c.says)
 		}
 		if got.Decision != c.want || got.Check() != nil {
 			t.Errorf("%s: decided %q with %q (%v), want %q", name, got.Decision, got.Reason, got.Check(), c.want)
