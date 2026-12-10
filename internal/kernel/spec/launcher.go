@@ -2,8 +2,7 @@ package spec
 
 // The launcher's slot: the interface
 // every launcher implements, the values that cross it, and the helpers
-// every launcher shares. Copied from internal/launcher/launcher.go, which
-// aliases them.
+// every launcher shares.
 
 import (
 	"context"

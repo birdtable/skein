@@ -344,7 +344,7 @@ and a runtime says what the process is. Nothing else calls tmux, Superset or
 `claude`, and nothing but a runtime names an agent's program or its flags. `gate/runs.txt`
 says, program by program, which package starts each, and `hatch runs` (`TestHatchRunsHoldsTheTreeToGateRuns`, in make
 check's tests) holds the tree to it, with the sites where it cannot see the program named; a repo test holds `os/exec` to the packages it names. Today they are
-`internal/launcher`,
+`internal/adapters/launcher/tmux` and `internal/adapters/launcher/superset` (each its own program, and tmux a heavy job's host),
 `internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
@@ -510,8 +510,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            orphans, never unsaved work nor a live agent's
     internal/adapters/gitread/  a worktree's git status, read-only (R3, the view)
     internal/machine/      machine.toml, and the OS reader's names, forwarded
-    internal/launcher/     the one interface to tmux and Superset, and a fake (R8);
-                           exec.go is the one place tmux runs, job.go hosts a heavy job's command
+    kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in
+                           adapters/launcher/tmux and superset, a fake in fake/, and
+                           tmux's job.go hosts a heavy job's command
     kernel/spec's Runtime  the one interface to an agent CLI; its runtime #1 is
                            adapters/runtime/claude, whose transcript/ reads
                            Claude's transcripts; the claude --bg

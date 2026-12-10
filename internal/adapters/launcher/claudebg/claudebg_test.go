@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/kernel/seam"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/launcher"
 )
 
 var _ spec.Launcher = (*Launcher)(nil)
@@ -43,18 +43,19 @@ func TestABackgroundStartIsArgvAndIsRefused(t *testing.T) {
 	if got := argvLine(argv); got != want {
 		t.Errorf("\n%s\nwant\n%s", got, want)
 	}
-	reg := launcher.Builtins()
+	reg := new(seam.Registry[spec.LauncherFactory])
 	if err := Register(reg); err != nil {
 		t.Fatal(err)
 	}
 	if err := Register(reg); err == nil {
 		t.Error("a second claude launcher was registered")
 	}
-	l, err := launcher.From(reg, Name, launcher.Options{})
-	if err != nil {
-		t.Fatal(err)
+	f, ok := reg.Get(Name)
+	if !ok {
+		t.Fatal("the claude launcher was not registered")
 	}
-	var refused *launcher.Refusal
+	l := f(spec.LauncherOptions{})
+	var refused *spec.Refusal
 	if _, err := l.Start(context.Background(), "acme", "builder-2", c); !errors.As(err, &refused) || argvLine(refused.Argv) != want {
 		t.Errorf("the start was not refused with its argv: %v", err)
 	}
@@ -73,22 +74,22 @@ func TestTheRestWaitsForTheLauncherToRun(t *testing.T) {
 	var ran [][]string
 	l := &Launcher{Run: func(_ context.Context, argv []string) ([]byte, error) { ran = append(ran, argv); return nil, nil }}
 	c, _ := (&claude.Claude{}).Resume(spec.SessionRef{ID: sid}, spec.StartSpec{Agent: "hub"})
-	if _, err := l.Resume(context.Background(), launcher.Handle{}, c); !errors.Is(err, launcher.ErrNotBuilt) || len(ran) != 1 || argvLine(ran[0]) != "claude --bg --resume "+sid {
+	if _, err := l.Resume(context.Background(), spec.Handle{}, c); !errors.Is(err, spec.ErrNotBuilt) || len(ran) != 1 || argvLine(ran[0]) != "claude --bg --resume "+sid {
 		t.Errorf("%v %v", ran, err)
 	}
-	if _, err := l.Resume(context.Background(), launcher.Handle{}, spec.Command{Argv: []string{"claude"}}); err == nil {
+	if _, err := l.Resume(context.Background(), spec.Handle{}, spec.Command{Argv: []string{"claude"}}); err == nil {
 		t.Error("a resume with no --resume ran")
 	}
-	if err := l.Close(context.Background(), launcher.Handle{}, 0); !errors.Is(err, launcher.ErrNotBuilt) {
+	if err := l.Close(context.Background(), spec.Handle{}, 0); !errors.Is(err, spec.ErrNotBuilt) {
 		t.Error(err)
 	}
-	if err := l.Send(context.Background(), launcher.Handle{}, "x"); !errors.Is(err, launcher.ErrNotSupported) {
+	if err := l.Send(context.Background(), spec.Handle{}, "x"); !errors.Is(err, spec.ErrNotSupported) {
 		t.Error(err)
 	}
-	if _, err := l.List(context.Background(), "acme"); !errors.Is(err, launcher.ErrNotBuilt) {
+	if _, err := l.List(context.Background(), "acme"); !errors.Is(err, spec.ErrNotBuilt) {
 		t.Error(err)
 	}
-	if h, _, err := l.State(context.Background(), launcher.Handle{}); !errors.Is(err, launcher.ErrNotBuilt) || h.Is != launcher.Unread {
+	if h, _, err := l.State(context.Background(), spec.Handle{}); !errors.Is(err, spec.ErrNotBuilt) || h.Is != spec.HoldUnread {
 		t.Error(h, err)
 	}
 }

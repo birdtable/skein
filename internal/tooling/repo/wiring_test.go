@@ -22,8 +22,8 @@ var skeinDir = filepath.Join("..", "..", "..", "cmd", "skein")
 // other file is a wire_<adapter>.go, and each wires one adapter, the one it
 // is named for: one package below internal/adapters/, or a package not
 // moved there (testdata/legacy) that is its namesake. A package not moved into its layer that a wiring only
-// names a type of, as launcher and machine are for the remote door, is no
-// second adapter.
+// names a type of, as machine is for the remote door, is no second
+// adapter.
 //
 // What it costs when this fails: every ticket that wires an adapter edits
 // main.go's one import block and its one wire(), and any two in one train
@@ -123,8 +123,8 @@ func TestTheWiringRuleFindsWhatIsWiredWhere(t *testing.T) {
 		{"wire_inbox.go", src(m + "/internal/facts/inbox"), false},
 		{"wire_inbox.go", src(m + "/internal/facts/event"), true},
 		{"main.go", src("os", m+"/internal/facts/inbox"), true},
-		{"wire_launcher.go", src(m+"/internal/launcher", m+"/internal/cli/cmd"), false},
-		{"wire_remote.go", src(m+"/internal/adapters/remote", m+"/internal/launcher", m+"/internal/machine"), false},
+		{"wire_tmux.go", src(m+"/internal/adapters/launcher/tmux", m+"/internal/cli/cmd"), false},
+		{"wire_remote.go", src(m+"/internal/adapters/remote", m+"/internal/kernel/spec", m+"/internal/machine"), false},
 		{"setup.go", src("os"), true},
 	} {
 		if got := wiringFaults(m, c.name, c.src); (len(got) > 0) != c.faulted || slices.ContainsFunc(got, func(f string) bool { return !strings.Contains(f, c.name) }) {
