@@ -271,12 +271,14 @@ outside calls go first, oldest first and to the hour, with no day's rollup of wh
 already rolled up stay); in a fleet's database its oldest detail follows only where the calls were
 not enough, under the same rules as the age limit, a `swept` line per table naming "the size
 limit". The compaction after the sweep gives the file's space back, whatever share of the file
-the size limit freed, where a sweep of the age limit alone waits for a quarter. Rows a sweep may not delete,
+is free, where a sweep of the age limit alone waits for a quarter. A file past its limit whose
+rows are already under it, its free blocks all that keeps it past, is compacted the same way at
+the sweep, though the sweep deleted nothing. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
 or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
 and prints each database's limits as it read them, `unlimited` where one is off.
 
-A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
+A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in
 the machine's database and in each fleet's. A
 fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
 the disk holds the copy twice over. The copy is made while the database goes on taking writes: the
