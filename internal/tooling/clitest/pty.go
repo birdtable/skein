@@ -1,6 +1,7 @@
 package clitest
 
 import (
+	"maps"
 	"os/exec"
 	"testing"
 
@@ -15,9 +16,7 @@ import (
 func Pty(t *testing.T, dir string, env map[string]string, cols, rows int, args ...string) *uitest.Pty {
 	t.Helper()
 	at := map[string]string{"TERM": "xterm-256color", "CI": ""}
-	for k, v := range env {
-		at[k] = v
-	}
+	maps.Copy(at, env)
 	cmd := exec.CommandContext(t.Context(), Binary(t), args...) //nolint:gosec // the binary this package built
 	cmd.Dir = dir
 	cmd.Env = runEnv(t, at)
