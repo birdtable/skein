@@ -104,6 +104,17 @@ func (w *Writer) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent)
 	})
 }
 
+// eventRow is an event's row, left as it is where its id is held: hot, as
+// every hook and every skein run puts some.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var eventRow = hot(`INSERT INTO events
+		(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
+		config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
+		pid, pid_start, data_digest, data_bytes)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO NOTHING`)
+
 // insertEvent puts e's row in tx, its data fields. A row with e's id is
 // left as it is.
 func insertEvent(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) error {
@@ -116,12 +127,7 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.
 		pid, pidStart = sql.NullInt64{Int64: int64(e.Proc.PID), Valid: e.Proc.PID > 0}, e.Proc.Start
 	}
 	size := sql.NullInt64{Int64: int64(e.DataBytes), Valid: e.DataBlob != ""}
-	_, err := tx.ExecContext(ctx, `INSERT INTO events
-		(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
-		config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
-		pid, pid_start, data_digest, data_bytes)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO NOTHING`,
+	_, err := tx.ExecContext(ctx, eventRow,
 		e.ID, e.TS.UTC(), null(e.Session), null(e.Step), null(e.RunID), null(e.Project), null(e.Agent),
 		e.Kind, null(e.Native), e.Src, fields, null(e.ConfigVer), null(e.Machine), null(e.Cwd),
 		null(e.StartID), null(e.InstanceOf), null(runtime), null(version), pid, null(pidStart),

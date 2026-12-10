@@ -47,14 +47,14 @@ func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) 
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of %s's database: %w", fleet, err)
 	}
-	db, err := connect(ctx, p)
+	db, hot, err := connectHot(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	if err := makeLive(ctx, db, fleetScope); err != nil {
 		return nil, errors.Join(fmt.Errorf("open %s's database at %s: %w", fleet, p, err), db.Close())
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, hot: hot}, nil
 }
 
 // A scope is whose a live table is: a fleet's, or the machine's.
@@ -161,6 +161,7 @@ func seedToolKinds(ctx context.Context, tx *sql.Tx) error {
 type Machine struct {
 	path string
 	db   *sql.DB
+	hot  *preparing
 }
 
 // OpenMachine opens the machine's database, making it, its folder and its
@@ -174,14 +175,14 @@ func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the machine's database: %w", err)
 	}
-	db, err := connect(ctx, p)
+	db, hot, err := connectHot(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	if err := makeLive(ctx, db, machineScope); err != nil {
 		return nil, errors.Join(fmt.Errorf("open the machine's database at %s: %w", p, err), db.Close())
 	}
-	return &Machine{path: p, db: db}, nil
+	return &Machine{path: p, db: db, hot: hot}, nil
 }
 
 // Path is where the machine's database sits.
