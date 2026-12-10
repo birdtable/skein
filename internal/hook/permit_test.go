@@ -72,3 +72,22 @@ func TestAnUnattendedPhaseDeniesAPermissionDialog(t *testing.T) { //nolint:paral
 		t.Error("a session skein did not start had its dialog answered (R2)")
 	}
 }
+
+// A permission dialog left to its person is recorded with the call it asks
+// for, redacted and on one line, so the lead told of the wait can see what
+// the agent waits on and send it another route.
+//
+// What it costs when this fails: the lead reads only "permission prompt for
+// Bash", and nobody but the person at the session knows what it asked.
+func TestAPermissionDialogIsRecordedWithItsCall(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
+	x.run(EvPermissionRequest, "", permissionAsk)
+	if len(x.events) != 1 || x.events[0].Kind != "attention" || x.events[0].Str("call") != "Bash: git add -A" || x.events[0].Str("tool") != "Bash" {
+		t.Errorf("the attention line: %+v", x.events)
+	}
+	y := newFixture(t, "builder-2", "building")
+	y.run(EvPermissionRequest, "", `{"session_id":"s1","hook_event_name":"PermissionRequest","tool_name":"WebFetch","tool_input":{}}`)
+	if len(y.events) != 1 || y.events[0].Str("call") != "" {
+		t.Errorf("a call with nothing to name: %+v", y.events)
+	}
+}

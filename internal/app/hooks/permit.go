@@ -18,6 +18,9 @@ import (
 // GuardPermit is the permission guard's name on its guard.decision line.
 const GuardPermit = "permit"
 
+// KeyCall is the call a permission dialog asks for, on its attention line.
+const KeyCall = "call"
+
 // CallLen is how much of the call a permission's record and refusal keep.
 const CallLen = 200
 

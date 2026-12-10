@@ -299,8 +299,11 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		}
 		since := lastOf(mine, spec.SpoolAttention)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
-		if a.Note == dialogOpen {
+		switch {
+		case a.Note == dialogOpen:
 			f.Detail = dialogDetail(since) + kindOf(a)
+		case kind == WaitingPermission && since != nil && since.Str("call") != "":
+			f.Detail += " for " + since.Str("call") // what it asks, so the lead can send it another route
 		}
 		switch {
 		case since != nil:
@@ -443,6 +446,9 @@ func dialogDetail(attn *spec.SpoolEvent) string {
 	case "idle":
 		return "idle at its prompt" + with + ", not at a dialog"
 	case "permission":
+		if c := attn.Str("call"); c != "" {
+			return "permission prompt for " + c + with
+		}
 		if t := attn.Str("tool"); t != "" {
 			return "permission prompt for " + t + with
 		}
