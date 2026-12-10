@@ -1,0 +1,79 @@
+# The tag, made through the GitHub API on the commit a proven drain landed as, on a run a person
+# starts naming the tag and that commit, and on nothing else. No push to a branch, no pull
+# request, no schedule, and no tag pushed from a Mac.
+#
+# release.yml's guard wants an annotated tag, so this makes the tag object (POST git/tags) and
+# then the ref that names it (POST git/refs): a ref made alone would be a lightweight tag. It
+# refuses a tag that is not vX.Y.Z, vX.Y.Z-rc.N or either with -ci-test; a commit that is not on
+# main; a run from a ref other than main; and a tag that exists, which it never moves. It reads
+# no notes and no proof: release.yml's guard and verdict do, and refuse a tag that fails either.
+#
+# A tag made with the workflow's own token starts no workflow, so this starts no build and no
+# test.yml run; a person starts release.yml (and module.yml, go-live.yml) by hand, naming the tag.
+# A test tag, vX.Y.Z-ci-test, goes through this the same way and is the gate after a change to
+# release.yml or the call it takes (docs/releasing.md).
+#
+# Its one job holds contents: write, to create the ref. It checks nothing out and takes no action,
+# so no code from the tree runs under it. Its only credential is its own GITHUB_TOKEN. The tags
+# ruleset has no creation rule and no bypass, so this needs no setting (docs/repo-settings.md).
+name: tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to make, vX.Y.Z or vX.Y.Z-rc.N (a test tag adds -ci-test)
+        required: true
+      sha:
+        description: The full commit sha the proven drain landed as, on main
+        required: true
+
+permissions:
+  contents: read
+
+# A run for one tag waits for the one before it, never cancelling it: it makes a version for good.
+concurrency:
+  group: tag-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: make the annotated tag on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_REF: ${{ github.ref }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$RUN_REF" == refs/heads/main ]] || fail "start this run on main, not $RUN_REF"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?(-ci-test)?$ ]] || fail "not vX.Y.Z or vX.Y.Z-rc.N, with -ci-test or without: $TAG"
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail "not a full commit sha: $SHA"
+
+          # The commit is main's tip or one main contains: compare says main is identical to it or ahead.
+          status=$(gh api "repos/$REPO/compare/$SHA...main" --jq .status) || fail "GitHub does not know $SHA"
+          [[ "$status" == identical || "$status" == ahead ]] || fail "$SHA is not on main (main is $status of it)"
+
+          if gh api "repos/$REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            fail "$TAG exists: a version tag is never moved"
+          fi
+
+          obj=$(gh api -X POST "repos/$REPO/git/tags" \
+            -f tag="$TAG" -f message="skein $TAG" -f object="$SHA" -f type=commit --jq .sha)
+          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$obj" > /dev/null
+
+          # Read it back: the ref names a tag object (annotated), and that object names the commit.
+          read -r kind ref_obj < <(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '[.object.type, .object.sha] | @tsv')
+          [[ "$kind" == tag && "$ref_obj" == "$obj" ]] || fail "$TAG is a $kind at $ref_obj, not the annotated tag $obj"
+          [[ "$(gh api "repos/$REPO/git/tags/$obj" --jq .object.sha)" == "$SHA" ]] || fail "$TAG does not name $SHA"
+          echo "$TAG is an annotated tag on $SHA. Start release.yml for it by hand: it starts no build." | tee -a "$GITHUB_STEP_SUMMARY"
