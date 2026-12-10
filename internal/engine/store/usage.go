@@ -131,65 +131,104 @@ func cacheUse(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.FleetUs
 }
 
 // overWeek is the WITH that makes the record's view name, and each view it
-// reads, over the calls from a first bound time to a second alone.
-func overWeek(name string) (string, error) { return withViews(true, name) }
-
-// withViews is the WITH that makes the record's views names, and each view
-// they read: the fleet's database keeps no view, so each is rendered for
-// DuckDB as a CTE. narrowed puts api_calls first, narrowed to the calls from
-// a first bound time to a second.
-func withViews(narrowed bool, names ...string) (string, error) {
-	views := record.Views()
-	var ctes []string
-	if narrowed {
-		ctes = append(ctes, `api_calls AS (SELECT * FROM main.api_calls WHERE "at" >= ? AND "at" <= ?)`)
+// reads, over the calls from a first bound time to a second alone, and the
+// tool calls of those calls alone: action_cost_v windows over tool_calls by
+// call, so a tool_calls left whole is the fleet's history held in a hash
+// table, where the week's calls drop all but the week's at their join.
+func overWeek(name string) (string, error) {
+	var w with
+	w.raw(`api_calls AS (SELECT * FROM main.api_calls WHERE "at" >= ? AND "at" <= ?)`)
+	w.raw(`tool_calls AS (SELECT * FROM main.tool_calls WHERE api_call_id IN (SELECT id FROM api_calls))`)
+	if err := w.views(name); err != nil {
+		return "", err
 	}
-	seen := map[string]bool{}
+	return w.String(), nil
+}
+
+// with is a WITH built in order: the fleet's database keeps no view, so
+// each of the record's views is rendered for DuckDB as a CTE, after the
+// views it reads, and a raw CTE named for a table stands in for the table
+// in every view rendered after it.
+type with struct {
+	ctes []string
+	seen map[string]bool
+}
+
+// raw adds a CTE as written.
+func (w *with) raw(cte string) { w.ctes = append(w.ctes, cte) }
+
+// views adds the record's views names, and each view they read that is not
+// added yet.
+func (w *with) views(names ...string) error {
+	if w.seen == nil {
+		w.seen = map[string]bool{}
+	}
+	all := record.Views()
 	var add func(string) error
 	add = func(n string) error {
-		i := slices.IndexFunc(views, func(v record.View) bool { return v.Name == n })
-		if i < 0 || seen[n] {
+		i := slices.IndexFunc(all, func(v record.View) bool { return v.Name == n })
+		if i < 0 || w.seen[n] {
 			return nil // a table, or a view already made
 		}
-		seen[n] = true
-		for _, r := range views[i].Reads {
+		w.seen[n] = true
+		for _, r := range all[i].Reads {
 			if err := add(r); err != nil {
 				return err
 			}
 		}
-		body, err := ddl.RenderJSON(ddl.DuckDB, views[i].SQL)
+		body, err := ddl.RenderJSON(ddl.DuckDB, all[i].SQL)
 		if err != nil {
 			return fmt.Errorf("render %s: %w", n, err)
 		}
-		ctes = append(ctes, n+" AS ("+body+")")
+		w.ctes = append(w.ctes, n+" AS ("+body+")")
 		return nil
 	}
 	for _, name := range names {
 		if err := add(name); err != nil {
-			return "", err
+			return err
 		}
-		if !seen[name] {
-			return "", fmt.Errorf("the record holds no view %s", name)
+		if !w.seen[name] {
+			return fmt.Errorf("the record holds no view %s", name)
 		}
 	}
-	return "WITH " + strings.Join(ctes, ",\n"), nil
+	return nil
 }
+
+func (w *with) String() string { return "WITH " + strings.Join(w.ctes, ",\n") }
+
+// openCalls stands in for api_calls in the item read: the calls up to the
+// ask's end of the project's claimed sessions that can give an open item
+// a call, a session with a work row or NOW line on an item not merged or
+// closed, and a subagent, whose item is its parent's. call_ticket_v picks a
+// call's item from its own session's rows alone, so a call of any other
+// session gives no open item, and leaving it out changes no total: it
+// keeps call_ticket_v's range joins to the open work, not the history.
+const openCalls = `api_calls AS (SELECT c.* FROM main.api_calls c JOIN sessions s ON s.id = c.session_id
+  WHERE s.project = ? AND s.agent IS NOT NULL AND c."at" <= ?
+    AND (s.parent_session_id IS NOT NULL
+      OR s.id IN (SELECT session_id FROM work WHERE ticket NOT IN (SELECT ticket FROM ended))
+      OR s.id IN (SELECT session_id FROM now_work WHERE ticket NOT IN (SELECT ticket FROM ended))))`
 
 // itemTokens are each agent's tokens on each open item, every call
 // call_ticket_v gives the item up to the ask's end: an item with a merged or
 // closed outcome is not open.
 func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.FleetUsage) (err error) {
-	src, err := withViews(false, "call_ticket_v", "ticket_outcome_v")
-	if err != nil {
+	var w with
+	if err := w.views("ticket_outcome_v"); err != nil {
 		return err
 	}
-	rows, err := db.QueryContext(ctx, src+` SELECT s.agent, t.ticket,
+	w.raw(`ended AS (SELECT ticket FROM ticket_outcome_v WHERE ended IN ('merged', 'closed_unmerged'))`)
+	w.raw(openCalls)
+	if err := w.views("call_ticket_v"); err != nil {
+		return err
+	}
+	rows, err := db.QueryContext(ctx, w.String()+` SELECT s.agent, t.ticket,
 		sum(CASE WHEN `+readCall+` THEN c.tokens_in + c.tokens_out + c.cache_write ELSE 0 END),
 		sum(CASE WHEN NOT `+readCall+` THEN 1 ELSE 0 END)
 		FROM call_ticket_v t JOIN api_calls c ON c.id = t.call_id JOIN sessions s ON s.id = c.session_id
 		WHERE s.project = ? AND s.agent IS NOT NULL AND c."at" <= ?
-		  AND NOT EXISTS (SELECT 1 FROM ticket_outcome_v o WHERE o.ticket = t.ticket AND o.ended IN ('merged', 'closed_unmerged'))
-		GROUP BY s.agent, t.ticket ORDER BY s.agent, t.ticket`, q.Project, q.To.UTC())
+		  AND t.ticket NOT IN (SELECT ticket FROM ended)
+		GROUP BY s.agent, t.ticket ORDER BY s.agent, t.ticket`, q.Project, q.To.UTC(), q.Project, q.To.UTC())
 	if err != nil {
 		return err
 	}
