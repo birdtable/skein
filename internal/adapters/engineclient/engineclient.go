@@ -177,7 +177,7 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 
 // OwnRun is the Engine's own run: since when it runs, who started it and
 // its last downtime.
-func (c Client) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
+func (c Client) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) { //nolint:dupl // one Read per route, each its own answer's type
 	var out spec.EngineOwnRun
 	if err := c.call(ctx, http.MethodGet, spec.EngineOwnRunPath, nil, &out); err != nil {
 		return spec.EngineOwnRun{}, err
