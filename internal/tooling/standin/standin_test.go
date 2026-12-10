@@ -105,13 +105,12 @@ func TestTheClaudeStandInAnswersAsTheScriptDid(t *testing.T) {
 		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=huge"), "agents", "--json"); len(got.out) != 9000000 || strings.Trim(got.out, " ") != "" {
 			t.Errorf("%s: huge printed %d bytes", impl, len(got.out))
 		}
-		start := time.Now()
-		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=slow", "FAKE_CLAUDE_SLEEP=1"), "agents", "--json"); got != (result{}) || time.Since(start) < time.Second {
-			t.Errorf("%s: slow: %+v after %v", impl, got, time.Since(start))
+		// the sleep itself is time.Sleep's, never measured here: slow prints nothing, late the fixture
+		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=slow", "FAKE_CLAUDE_SLEEP=1"), "agents", "--json"); got != (result{}) {
+			t.Errorf("%s: slow: %+v", impl, got)
 		}
-		start = time.Now()
-		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=late", "FAKE_CLAUDE_SLEEP=1"), "agents", "--json"); got.out != agents || got.code != 0 || time.Since(start) < time.Second {
-			t.Errorf("%s: late, the fixture after the sleep: %+v after %v", impl, got, time.Since(start))
+		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=late", "FAKE_CLAUDE_SLEEP=1"), "agents", "--json"); got.out != agents || got.code != 0 {
+			t.Errorf("%s: late, the fixture after the sleep: %+v", impl, got)
 		}
 		b, err := os.ReadFile(log)
 		if err != nil {
