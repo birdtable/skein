@@ -39,6 +39,10 @@ type Fleets struct {
 	host   string
 	// takeFleet is Config's TakeInFleet, set as decide is.
 	takeFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// soon is each fleet with a background take-in running (takeSoon), true
+	// where one more pass is wanted.
+	soonMu sync.Mutex
+	soon   map[string]bool
 	// registered is Config's Registered, and jobKeep its JobHistoryKeep,
 	// set as decide is.
 	registered func(fleet string) (bool, error)

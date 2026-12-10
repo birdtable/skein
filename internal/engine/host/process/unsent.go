@@ -64,7 +64,44 @@ func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byt
 	if !ok {
 		return fmt.Errorf("%s's database keeps no events", e.Project)
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unsentEvery)
+	ctx, cancel := context.WithTimeout(ctx, unsentEvery)
 	defer cancel()
+	if later, ok := rows.(eventsLater); ok {
+		return later.PutEventLater(ctx, e, payload)
+	}
 	return record.PutEvent(ctx, e, payload)
+}
+
+// eventsLater is a database that writes an event below every request, as the
+// intake does: a take-in is nobody's answer, and waits for none.
+type eventsLater interface {
+	PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error
+}
+
+// takeSoon takes in fleet's unsent events in the background, one pass at a
+// time for a fleet: a call while a pass runs asks for one more after it.
+func (f *Fleets) takeSoon(fleet string) {
+	f.soonMu.Lock()
+	if f.soon == nil {
+		f.soon = map[string]bool{}
+	}
+	_, running := f.soon[fleet]
+	f.soon[fleet] = true // one more pass is wanted
+	f.soonMu.Unlock()
+	if running {
+		return
+	}
+	go func() {
+		for {
+			f.soonMu.Lock()
+			if !f.soon[fleet] {
+				delete(f.soon, fleet)
+				f.soonMu.Unlock()
+				return
+			}
+			f.soon[fleet] = false
+			f.soonMu.Unlock()
+			f.TakeIn(context.Background(), fleet)
+		}
+	}()
 }

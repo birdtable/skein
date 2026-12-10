@@ -49,6 +49,11 @@ func decide(getenv func(string) string, skein string) process.Decide {
 		m = hook.FromRegistry(m, d) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		m.Jobs = hook.JobsAs(d, skein)
 		m.Bind, m.Bound = hook.BindingsIn(ctx, binds)
+		if ask.Guard == "" {
+			// The plain entry's answer waits on no row: its events are kept
+			// unsent, which the Engine takes in below every request.
+			put = func(context.Context, spec.SpoolEvent, []byte) error { return hook.ErrLater }
+		}
 		a, err := hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, m.RecordsInto(ctx, put), nil)
 		if errors.Is(err, hook.ErrHooksOwn) {
 			return spec.HookAnswer{}, door.ErrHooksOwn

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -261,5 +262,47 @@ func TestTheMachinesEventsAreSummedByTheKindAsked(t *testing.T) {
 		if err != nil || !slices.Equal(sums, c.want) {
 			t.Errorf("MachineEventSums(%q) = %v\n%q; want\n%q", c.kind, err, sums, c.want)
 		}
+	}
+}
+
+// An event put later is the same row as one put now, found by its id, but
+// waits below every request: one that arrives after it is committed first.
+//
+// What it costs when this fails: a take-in of kept events, which no answer
+// waits on, holds up the answers that do, or a row put later is a second one.
+func TestAnEventPutLaterIsTheSameRowAndWaitsBehindRequests(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	hold, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = w.queue(ctx, func(context.Context, *sql.Tx) error { //nolint:errcheck // the test reads the rows
+			close(hold)
+			<-release
+			return nil
+		})
+	}()
+	<-hold
+	var order []string
+	var mu sync.Mutex
+	say := func(s string) { mu.Lock(); order = append(order, s); mu.Unlock() }
+	later := spec.SpoolEvent{ID: "late", TS: at0(t), Project: "acme", Kind: "stop", Src: "hook"}
+	now := spec.SpoolEvent{ID: "now", TS: at0(t), Project: "acme", Kind: "stop", Src: "hook"}
+	var wg sync.WaitGroup
+	wg.Go(func() { _ = w.PutEventLater(ctx, later, nil); say("later") }) //nolint:errcheck // read back below
+	time.Sleep(100 * time.Millisecond)
+	wg.Go(func() { _ = w.PutEvent(ctx, now, nil); say("now") }) //nolint:errcheck // read back below
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if !slices.Equal(order, []string{"now", "later"}) {
+		t.Errorf("committed in the order %v, want the request first", order)
+	}
+	if err := w.PutEventLater(ctx, later, nil); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM events`).Scan(&n); err != nil || n != 2 {
+		t.Errorf("events holds %d rows (%v), want 2", n, err)
 	}
 }

@@ -66,12 +66,21 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		asked = f.now()
 	}
 	until := ctx
-	if !ask.By.IsZero() && ask.Guard != "" {
+	if !ask.By.IsZero() {
+		by := ask.By
+		if ask.Guard != "" {
+			by = by.Add(-inTime)
+		}
 		var cancel context.CancelFunc
-		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
+		until, cancel = context.WithDeadline(ctx, by)
 		defer cancel()
 	}
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ctx, ask.Caller.Project, rows))
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(until, ask.Caller.Project, rows))
+	if ask.Guard == "" {
+		// Its events were kept unsent, not written: they go in below every
+		// request now, and no answer waits on them.
+		f.takeSoon(ask.Caller.Project)
+	}
 	if err != nil || ask.Guard == "" {
 		return a, err
 	}
@@ -137,15 +146,34 @@ func (f *Fleets) fleet(name string) spec.Fleet {
 }
 
 // bindingsFor is the bindings of project's rows, nil for a database that
-// keeps none, which reads every binding as unread. What the fleet's hooks
-// kept unsent, its sessions' starts among them, is taken in first, so the
-// answer reads the binding a start made; one that can't be taken in is
-// said by the take-in's own loop.
+// keeps none, which reads every binding as unread. A binding the rows do not
+// hold may be one a session's start kept unsent, so a read that finds none
+// takes in what the fleet's hooks kept unsent, bounded by ctx, and reads
+// again; an answer that finds its binding takes in nothing. One that can't
+// be taken in is said by the take-in's own loop.
 func (f *Fleets) bindingsFor(ctx context.Context, project string, rows door.Rows) spec.BindingRows {
-	f.TakeIn(ctx, project)
 	b, ok := rows.(spec.BindingRows)
 	if !ok {
 		return nil
 	}
-	return b
+	return takesIn{BindingRows: b, f: f, project: project}
+}
+
+// takesIn is BindingRows that takes in the fleet's unsent events before it
+// says an agent has no binding.
+type takesIn struct {
+	spec.BindingRows
+	f       *Fleets
+	project string
+}
+
+// Binding is the agent's binding, read again after a take-in where it was
+// not there.
+func (t takesIn) Binding(ctx context.Context, project, agent string) (spec.Binding, error) {
+	b, err := t.BindingRows.Binding(ctx, project, agent)
+	if !errors.Is(err, spec.ErrNoBinding) {
+		return b, err
+	}
+	t.f.TakeIn(ctx, t.project)
+	return t.BindingRows.Binding(ctx, project, agent)
 }
