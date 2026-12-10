@@ -1,16 +1,18 @@
 package hook
 
 // The hook's question to skein-engine: an answer is written out as it is,
-// and the hook itself then reads and writes nothing. With no answer, an
-// engine that says the question is not its own included, a tool call is
-// refused and any other event is let pass (R9), with one exception. While the
-// engine is up but slow, the plain PreToolUse entry answers alone: its guards
-// all fail open, so it decides from local files what it can (the kill guard,
-// the GUI guard, the heavy-job slot), lets through what needs the engine's
-// counts (the messages' rate and held guards), and keeps its records as
-// unsent files under the question's ids, which the engine takes in later.
-// The gate and ask entries never answer alone: a push or an answer past them
-// cannot be taken back.
+// and the hook itself then reads and writes nothing. A slow Engine is not a
+// down one. With no answer in time, an engine that says the question is not
+// its own or speaks another door's number included, the plain PreToolUse
+// entry answers alone: its guards all fail open, so it decides from local
+// files what it can (the kill guard, the GUI guard, the heavy-job slot),
+// lets through what needs the engine's counts (the messages' rate and held
+// guards), and keeps its records as unsent files under the question's ids,
+// marked with why, which the engine takes in later. Only the entries that
+// need the Engine (needsTheEngine: the closed guards, gate and ask) refuse
+// then, since a push or an answer past them cannot be taken back; any other
+// event passes (R9). An Engine that is down, a fleet it keeps no database
+// for and an event that can't be read refuse every tool call.
 
 import (
 	"bytes"
@@ -81,11 +83,22 @@ var aloneReserve = 500 * time.Millisecond //nolint:gochecknoglobals // a test mo
 
 // keyAlone is the data key each record of a question answered alone carries:
 // how long, in milliseconds, the engine was waited for.
-const keyAlone = "answered_alone_ms"
+const keyAlone = spec.KeyAnsweredAlone
 
 // alone is whether the entry for event and guard answers alone when the
-// engine is up and slow: the plain PreToolUse entry only.
-func alone(event, guard string) bool { return event == EvPreToolUse && guard == "" }
+// engine is up but gives no answer in time: every tool call's entry that
+// does not need the Engine.
+func alone(event, guard string) bool { return event == EvPreToolUse && !needsTheEngine(event, guard) }
+
+// needsTheEngine is the named list of the entries that refuse a tool call
+// the Engine did not answer in time: the closed guards (Closed, the Closed
+// kind of guard.Tools: gate and ask), past which a push or an answer cannot
+// be taken back. A guard added to that list refuses too; one not on it
+// passes.
+func needsTheEngine(event, guard string) bool {
+	_, closed := Closed[guard]
+	return event == EvPreToolUse && closed
+}
 
 // asks is whether the event is put to the engine: one is wired, skein
 // started the session, and the event is not the hook's own.
@@ -124,10 +137,11 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
 		return unanswered(event, guard, reasons.CauseEngineDown, reasons.NotUp(), payload, d) // the command is a person's to type: the hook starts nothing
+	case errors.Is(err, spec.ErrFleetNotSetUp):
+		return unanswered(event, guard, reasons.CauseNotSetUp, notSetUp, payload, d)
+	case err != nil && alone(event, guard):
+		return answerAlone(runtime, event, payload, unasked{id, time.Since(began), causeOf(err)}, d)
 	case errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, context.DeadlineExceeded):
-		if alone(event, guard) {
-			return answerAlone(runtime, event, payload, id, time.Since(began), d)
-		}
 		if errors.Is(err, spec.ErrEngineSlow) {
 			return unanswered(event, guard, reasons.CauseEngineSlow, fmt.Sprintf(upButSlow, budgetOf(event, guard)), payload, d)
 		}
@@ -136,8 +150,6 @@ func askEngine(runtime, event, guard string, d Deps) int {
 		return unanswered(event, guard, reasons.CauseDoorMismatch, err.Error()+", so this tool call is refused", payload, d)
 	case errors.Is(err, spec.ErrEngineNotAsked):
 		return unanswered(event, guard, reasons.CauseDoorMismatch, fmt.Sprintf(hooksNotAnswered, reasons.RestartEngine()), payload, d)
-	case errors.Is(err, spec.ErrFleetNotSetUp):
-		return unanswered(event, guard, reasons.CauseNotSetUp, notSetUp, payload, d)
 	case err != nil:
 		return unanswered(event, guard, reasons.CauseEngineSlow, noAnswer, payload, d)
 	}
@@ -146,34 +158,57 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	return a.Exit
 }
 
-// answerAlone is the plain PreToolUse entry's answer, given by the hook's own
-// process once the engine, up but slow, gave none after waited: the guards it
-// can decide from local files, and the step's record kept as unsent files
-// under the question's ids, each marked with how long the engine was waited
-// for, which the engine takes in once.
-func answerAlone(runtime, event string, payload []byte, question string, waited time.Duration, d Deps) int {
+// unasked is a question the engine gave no answer: its id, how long it was
+// waited for, and the token of why.
+type unasked struct {
+	question string
+	waited   time.Duration
+	code     reasons.Token
+}
+
+// answerAlone is the plain PreToolUse entry's answer to q, given by the
+// hook's own process once the engine gave none: the guards it can decide
+// from local files, and the step's record kept as unsent files under the
+// question's ids, each marked with how long the engine was waited for and
+// why, which the engine takes in once. No line says the engine allowed it
+// (R5).
+func answerAlone(runtime, event string, payload []byte, q unasked, d Deps) int {
 	d.In = bytes.NewReader(payload)
 	d.Engine = nil
 	d.alone = true
-	d.answers(question)
-	d.Record = markedAlone(d.Record, waited)
+	d.answers(q.question)
+	d.Record = markedAlone(d.Record, q.waited, q.code)
 	return run(runtime, event, "", d)
 }
 
 // markedAlone is record with each event's data carrying keyAlone, waited in
-// milliseconds; nil where record is.
-func markedAlone(record func(paths.Dirs, spec.SpoolEvent) error, waited time.Duration) func(paths.Dirs, spec.SpoolEvent) error {
+// milliseconds, and keyCode, code; nil where record is.
+func markedAlone(record func(paths.Dirs, spec.SpoolEvent) error, waited time.Duration, code reasons.Token) func(paths.Dirs, spec.SpoolEvent) error {
 	if record == nil {
 		return nil
 	}
 	ms := waited.Milliseconds()
 	return func(dirs paths.Dirs, e spec.SpoolEvent) error {
-		data := make(map[string]any, len(e.Data)+1)
+		data := make(map[string]any, len(e.Data)+2)
 		maps.Copy(data, e.Data)
-		data[keyAlone] = ms
+		data[keyAlone], data[keyCode] = ms, string(code)
 		e.Data = data
 		return record(dirs, e)
 	}
+}
+
+// causeOf is the token of why the engine gave no answer, for a question the
+// plain entry answered alone.
+func causeOf(err error) reasons.Token {
+	switch {
+	case errors.Is(err, spec.ErrEngineSlow):
+		return reasons.CauseEngineSlow
+	case errors.Is(err, spec.ErrDoorMismatch), errors.Is(err, spec.ErrEngineNotAsked):
+		return reasons.CauseDoorMismatch
+	case errors.Is(err, context.DeadlineExceeded):
+		return reasons.CauseEngineUnread
+	}
+	return reasons.CauseEngineSlow
 }
 
 // answers has every line d records from here take its id from the question's,
@@ -205,9 +240,9 @@ func (d *Deps) answers(question string) {
 // (kernel/reasons) under keyCode, so refusals while it was down or slow can
 // be counted. The tokens stand outside the guards' closed list.
 const (
-	guardEngine = "engine"
-	keyCode     = "reason_code"
-	keyEntry    = "entry"
+	guardEngine = spec.GuardEngine
+	keyCode     = spec.KeyReasonCode
+	keyEntry    = spec.KeyEntry
 )
 
 // unanswered is the hook with no answer: a tool call is refused with why
