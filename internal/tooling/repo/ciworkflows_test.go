@@ -381,6 +381,18 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	if !strings.Contains(wf, group) {
 		t.Error("test.yml gives a push to a drain without ci:full the drain's group, where its skipped run cancels the proof")
 	}
+}
+
+// Every job of test.yml but cache waits on changes, itself or through a job it needs, or holds the
+// drain, ci:full or the merge queue in its own if; one that runs past a skipped changes by a status
+// function also asks that changes ran, or runs past it only on a push to a ready drain, to fail in
+// its first step.
+//
+// What it costs when this fails: a job runs for a builder's pull request without ci:full, on the
+// org's runners, or a required job runs over a changes that never ran and passes with nothing proved.
+func TestEveryTestJobWaitsOnChangesOrHoldsTheGate(t *testing.T) {
+	t.Parallel()
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
 	// waits reports whether job waits on changes, itself or through a job it needs
 	var waits func(job string, seen map[string]bool) bool
 	waits = func(job string, seen map[string]bool) bool {
@@ -945,13 +957,31 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
 	t.Parallel()
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	// Each step runs in turn, as GitHub runs them; the red first step only where changes was skipped.
 	run := func(job string, env ...string) bool {
-		_, script, found := strings.Cut(strings.Join(jobs[job], "\n"), "        run: |\n")
-		if !found {
-			t.Fatalf("test.yml's job %s has no script", job)
+		changes := ""
+		for _, e := range env {
+			if v, ok := strings.CutPrefix(e, "CHANGES="); ok {
+				changes = v
+			}
 		}
-		_, code := isolate.Exec(t, root(t), append([]string{"PATH=" + os.Getenv("PATH")}, env...), "", "bash", "-c", "set -eo pipefail\n"+script)
-		return code == 0
+		steps := strings.Split(strings.Join(jobs[job], "\n"), "\n      - name: ")[1:]
+		if len(steps) == 0 {
+			t.Fatalf("test.yml's job %s has no step", job)
+		}
+		for _, step := range steps {
+			_, script, found := strings.Cut(step, "        run: |\n")
+			if !found {
+				t.Fatalf("test.yml's job %s has a step with no script: %q", job, step)
+			}
+			if strings.Contains(step, "        if: ${{ needs.changes.result == 'skipped' }}\n") && changes != "skipped" {
+				continue
+			}
+			if _, code := isolate.Exec(t, root(t), append([]string{"PATH=" + os.Getenv("PATH")}, env...), "", "bash", "-c", "set -eo pipefail\n"+script); code != 0 {
+				return false
+			}
+		}
+		return true
 	}
 	// the environment of a whole tree where everything passed, then each case's changes to it
 	whole := map[string][]string{
@@ -967,6 +997,7 @@ func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
 	}{
 		{"test", nil, true},
 		{"test", []string{"CHANGES=failure"}, false},
+		{"test", []string{"CHANGES=skipped"}, false},
 		{"test", []string{"GOTEST=skipped"}, false},
 		{"test", []string{"GOTEST=cancelled"}, false},
 		{"test", []string{"RACE=skipped"}, false},
@@ -975,12 +1006,14 @@ func TestTheGatheringJobsPassOnlyWhatWasToRun(t *testing.T) {
 		{"test", []string{"FULL=false", "RACE=failure", "RACE_PARTS=[]"}, false},
 		{"static", nil, true},
 		{"static", []string{"CHANGES=failure"}, false},
+		{"static", []string{"CHANGES=skipped"}, false},
 		{"static", []string{"DOMAIN=skipped"}, false},
 		{"static", []string{"MODULES=skipped"}, false},
 		{"static", []string{"DOMAIN=failure"}, false},
 		{"static", []string{"FULL=false", "DOMAINS=[]", "DOMAIN=skipped", "MODULES=skipped"}, true},
 		{"proof", nil, true},
 		{"proof", []string{"CHANGES=failure"}, false},
+		{"proof", []string{"CHANGES=skipped"}, false},
 		{"proof", []string{"BUILD_RESULT=skipped"}, false},
 		{"proof", []string{"PAGE_RESULT=failure"}, false},
 		{"proof", []string{"LINKED_RESULT=cancelled"}, false},
