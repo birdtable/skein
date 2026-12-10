@@ -23,6 +23,7 @@ const (
 	BindingPutPath  = spec.EngineBindingPutPath
 	BindingReadPath = spec.EngineBindingReadPath
 	BindingMovePath = spec.EngineBindingMovePath
+	BindingListPath = spec.EngineBindingListPath
 )
 
 // errNoBindings is a fleet whose rows keep no bindings.
@@ -34,6 +35,7 @@ func bindingRoutes(mux *http.ServeMux, k Keeper) {
 	writeInto(mux, into, BindingPutPath, maxBody, bindingHead, takenFirst(k, bindingHead, putBinding))
 	writeInto(mux, into, BindingMovePath, maxBody, moveHead, takenFirst(k, moveHead, moveBinding))
 	readRoute(mux, k, BindingReadPath, bindingRead)
+	readRoute(mux, k, BindingListPath, bindingList)
 }
 
 // takenFirst is do, called once k has taken in its fleet's unsent events.
@@ -97,4 +99,25 @@ func bindingRead(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.En
 		return none, err
 	}
 	return spec.BindingOf(got), nil
+}
+
+// bindingList is every binding of the fleet m names, none where it has no
+// database.
+func bindingList(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.EngineBindings, error) {
+	none := spec.EngineBindings{Contract: spec.DoorVersion, Bindings: []spec.Binding{}}
+	k.TakeIn(ctx, m.Project)
+	rows, err := k.Ledger(m.Project, false)
+	if err != nil || rows == nil {
+		return none, err
+	}
+	l, ok := rows.(spec.BindingLister)
+	if !ok {
+		return none, errNoBindings
+	}
+	got, err := l.Bindings(ctx, m.Project)
+	if err != nil {
+		return none, err
+	}
+	none.Bindings = append(none.Bindings, got...)
+	return none, nil
 }

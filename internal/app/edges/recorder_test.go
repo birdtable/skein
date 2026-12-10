@@ -200,3 +200,70 @@ func TestANotSupportedCallHasItsOwnReason(t *testing.T) {
 		}
 	}
 }
+
+// With Every set, the ok calls that return fast are counted in memory and
+// become one sum event a kind at Flush, its data's count their number; an
+// error and a slow call are each their own event.
+//
+// What it costs when this fails: a fleet's worker writes a machine event
+// for each read it asks the Engine, about a gigabyte of rows a day.
+func TestOkCallsAreCountedAndOnlyTheOddOnesAreEvents(t *testing.T) {
+	t.Parallel()
+	var got []event.Event
+	clock := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	r := &Recorder{Every: time.Hour, Now: func() time.Time { return clock },
+		Append: func(e event.Event) error { got = append(got, e); return nil }}
+	ok := func() (Sent, error) { clock = clock.Add(time.Millisecond); return Sent{}, nil }
+	for range 1000 {
+		if err := r.Call("engineclient", "instance-read", "acme", ok); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = r.Call("engineclient", "instance-read", "acme", func() (Sent, error) { return Sent{}, errors.New("down") })
+	_ = r.Call("engineclient", "instance-read", "acme", func() (Sent, error) { clock = clock.Add(5 * time.Second); return Sent{}, nil })
+	if len(got) != 2 {
+		t.Fatalf("%d events before the flush, want the failed call's and the slow call's", len(got))
+	}
+	r.Flush()
+	if len(got) != 3 {
+		t.Fatalf("%d events after the flush, want one sum more", len(got))
+	}
+	sum := got[2]
+	if sum.Kind != spec.Kind("engineclient", "instance-read") || sum.Data["count"] != int64(1000) || edgeOf(t, sum).Outcome != spec.OutcomeOK {
+		t.Errorf("the sum event is %s %v, want the 1000 ok calls", sum.Kind, sum.Data)
+	}
+	if d := edgeOf(t, sum).Duration; d != time.Second {
+		t.Errorf("the sum's duration is %v, want the calls' total, 1s", d)
+	}
+	r.Flush()
+	if len(got) != 3 {
+		t.Errorf("a second flush appended %d events, want none", len(got)-3)
+	}
+}
+
+// A process that counts calls and then makes none still sends its sums
+// within Every, not at a next call or its exit.
+//
+// What it costs when this fails: the Engine's last minute of edges is not
+// in its database until a call that may never come.
+func TestSumsAreSentWithoutAnotherCall(t *testing.T) {
+	t.Parallel()
+	sent := make(chan spec.SpoolEvent, 4)
+	r := &Recorder{Every: 20 * time.Millisecond, Append: func(e spec.SpoolEvent) error {
+		sent <- e
+		return nil
+	}}
+	for range 3 {
+		if err := r.Call("tmux", "list", "", func() (Sent, error) { return Sent{}, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case e := <-sent:
+		if fmt.Sprint(e.Data["count"]) != "3" {
+			t.Errorf("the timer's sum is %+v, want a count of 3", e.Data)
+		}
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+}

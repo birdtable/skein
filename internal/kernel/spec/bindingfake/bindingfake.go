@@ -4,6 +4,7 @@ package bindingfake
 import (
 	"context"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -133,4 +134,23 @@ func (f *Bindings) Within() (time.Duration, bool) {
 		return 0, false
 	}
 	return *f.within, true
+}
+
+var _ spec.BindingLister = (*Bindings)(nil)
+
+// Bindings is every binding of project, by agent.
+func (f *Bindings) Bindings(_ context.Context, project string) ([]spec.Binding, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
+	var out []spec.Binding
+	for k, b := range f.rows {
+		if k[0] == project {
+			out = append(out, b)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Agent < out[j].Agent })
+	return out, nil
 }

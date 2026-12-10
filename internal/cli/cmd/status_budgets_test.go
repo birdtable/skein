@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/usage"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -105,5 +106,44 @@ func TestARoundAsksForUsageOnceAMinuteAndOnlyForABudget(t *testing.T) { //nolint
 		if asked != c.asked {
 			t.Errorf("%s: four rounds in 61 s asked the Engine %d times, want %d", name, asked, c.asked)
 		}
+	}
+}
+
+// countedLaunches is the test's launches, counting the instance rows asked.
+type countedLaunches struct {
+	spec.LaunchRows
+	asked map[string]int
+}
+
+func (c countedLaunches) Instance(ctx context.Context, project, name string) (spec.Instance, bool, error) {
+	c.asked[name]++
+	return c.LaunchRows.Instance(ctx, project, name)
+}
+
+// A round's budget findings ask the Engine for an instance's row once an
+// agent, and only for a throwaway's name the roster names no lead for: a
+// roster agent's items, however many, ask nothing.
+//
+// What it costs when this fails: every open item of every agent, each round of
+// each fleet, is a call to the Engine and an edge row in the machine's
+// database, about 465,000 an hour on a fleet of fifty.
+func TestBudgetFindingsAskForAnInstanceOnceAndOnlyForAThrowaway(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLaunches
+	d := envDirs(t)
+	rows := countedLaunches{LaunchRows: EngineLaunches(d.State), asked: map[string]int{}}
+	if err := rows.PutInstance(t.Context(), spec.Instance{Project: "acme", Name: "builder-1a2b", Kind: "builder", Parent: "hub", At: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}); err != nil {
+		t.Fatal(err)
+	}
+	swap(t, &EngineLaunches, func(string) spec.LaunchRows { return rows })
+	var st StatusReport
+	st.dirs, st.Project = d, "acme"
+	for _, it := range []struct{ agent, lead string }{
+		{"hub", ""}, {"hub", ""}, {"builder-2", "hub"}, {"builder-2", "hub"},
+		{"builder-1a2b", ""}, {"builder-1a2b", ""}, {"builder-1a2b", ""},
+	} {
+		st.usage.Items = append(st.usage.Items, usage.Item{Agent: it.agent, Lead: it.lead, Item: "me/acme#4"})
+	}
+	budgetFindings(t.Context(), st)
+	if want := map[string]int{"builder-1a2b": 1}; fmt.Sprint(rows.asked) != fmt.Sprint(want) {
+		t.Errorf("one round asked the Engine for instances %v, want %v", rows.asked, want)
 	}
 }

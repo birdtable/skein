@@ -1,0 +1,3 @@
+body: |-
+  - The Engine writes a session's work pieces as one statement of many rows and one that closes each kind's chain, not two statements a piece, and a hook event's insert no longer counts the rows first, so the intake holds the database's one writer for less time.
+time: 2026-12-10T16:05:01.000000+01:00
