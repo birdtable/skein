@@ -24,6 +24,8 @@ type engineLogsEdge struct {
 }
 
 // Log is spec.EngineLogs' Log, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineLogsEdge) Log(ctx context.Context) (spec.EngineLog, error) {
 	var out spec.EngineLog
 	err := w.r.CallContext(ctx, w.adapter, "log", "", func() (Sent, error) {
