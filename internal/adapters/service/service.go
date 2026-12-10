@@ -34,6 +34,8 @@ import (
 type Host struct {
 	Run  gp.Runner
 	Kind spec.ServiceManager
+	// Pause waits d between a bootstrap's tries; nil waits on the clock.
+	Pause func(ctx context.Context, d time.Duration) error
 }
 
 var _ spec.Service = Host{}
@@ -257,7 +259,7 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 			return err
 		}
 	}
-	return gp.Install(ctx, p, h.Run)
+	return gp.Install(ctx, p, h.runner(u.Label))
 }
 
 // ownersLog makes the regular file at log the owner's alone, as an older
@@ -289,7 +291,7 @@ func (h Host) Remove(ctx context.Context, label string) error {
 	if err != nil {
 		return err
 	}
-	return gp.Remove(ctx, p, h.Run)
+	return gp.Remove(ctx, p, h.runner(label))
 }
 
 // Restart ends label's process and runs it again. On macOS go-proc/service
@@ -300,7 +302,7 @@ func (h Host) Restart(ctx context.Context, label string) error {
 	if err != nil {
 		return err
 	}
-	return gp.Restart(ctx, p, h.Run)
+	return gp.Restart(ctx, p, h.runner(label))
 }
 
 // Start runs label when nothing runs.
@@ -309,7 +311,7 @@ func (h Host) Start(ctx context.Context, label string) error {
 	if err != nil {
 		return err
 	}
-	return gp.Start(ctx, p, h.Run)
+	return gp.Start(ctx, p, h.runner(label))
 }
 
 // phase is go-proc/service's phase in doctor's words.
