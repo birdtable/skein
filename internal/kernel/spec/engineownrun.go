@@ -36,6 +36,6 @@ type EngineOwnRun struct {
 
 // OwnRunRead is the Engine's read of its own run from the machine's
 // database. A socket that does not answer is ErrEngineDown.
-type OwnRunRead interface { //nolint:iface // port: the Host implements it and the engine's client does, outside this package
+type OwnRunRead interface {
 	OwnRun(ctx context.Context) (EngineOwnRun, error)
 }
