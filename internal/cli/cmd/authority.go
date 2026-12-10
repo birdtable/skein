@@ -83,7 +83,7 @@ func authority(fl *crew, project, caller, verb string, targets []string) string 
 	}
 	parent := parents(fl)
 	if project != "" && project != fl.Roster.Project {
-		return fmt.Sprintf("%s is an agent of %s, not of %s: a top agent of %s (one with no reports_to) or a person may %s here", caller, project, fl.Roster.Project, fl.Roster.Project, verb)
+		return fmt.Sprintf("%s is %s's agent, not %s's. Here only %s's top agent (one with no reports_to) or a person may %s.\nThis ran in %s's session (SKEIN_AGENT=%s), so skein can't tell a person from %s: run it from a terminal outside any agent session.", caller, project, fl.Roster.Project, fl.Roster.Project, verb, caller, caller, caller)
 	}
 	if top(parent, caller) {
 		return ""

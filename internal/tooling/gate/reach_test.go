@@ -135,7 +135,7 @@ func TestABranchPushRunsOnlyTheFastGates(t *testing.T) {
 	}
 	fast := fastMembers(ms)
 	want := []string{"markers", "fmt", "secrets-staged", "armed", "names", "merge-subjects", "register-placeholder", "golden-ticket", "budget-rise",
-		"tempdirs", "os-files", "secrets", "lint", "actionlint"}
+		"repo-checks", "new-tests", "tempdirs", "os-files", "secrets", "lint", "actionlint"}
 	if !slices.Equal(fast, want) {
 		t.Errorf("a branch push runs %v, want %v", fast, want)
 	}
@@ -200,10 +200,14 @@ func testsOnABranchPush(ms []gatefile.Member, taskfile string) []string {
 }
 
 // Test (the operator's ruling of 5 Dec, after the test-cycle study): commit and push
-// run only static checks that take seconds, never a test; the tests run once, in the drain
-// proof. A branch push runs no member that runs a test or builds the program, and every
-// member it leaves to the full push is in the verify tier, which e2e's proof runs. The drive
-// takes full off the tests member, and a branch push runs it again.
+// run only static checks that take seconds; the tests run once, in the drain proof. The one
+// test members a branch push runs are repo-checks, the repo's own checks of its files, which
+// take seconds and were the drains' reds on 10 Dec (B-721), and new-tests, the tests the branch
+// itself adds or changes, ten shuffled runs each, so a test's first trial is not the drain's.
+// A branch push runs no other member
+// that runs a test or builds the program, and every member it leaves to the full push is in
+// the verify tier, which e2e's proof runs. The drive takes full off the tests member, and a
+// branch push runs it again.
 //
 // What it costs when this fails: a branch push runs tests again, minutes at load on a machine
 // of fifty sessions, for a tree the drain proof tests once anyway.
@@ -219,7 +223,7 @@ func TestABranchPushRunsNoTest(t *testing.T) {
 		return ms
 	}
 	ms := members(text)
-	if got := testsOnABranchPush(ms, taskfile); len(got) > 0 {
+	if got := slices.DeleteFunc(testsOnABranchPush(ms, taskfile), func(id string) bool { return id == "repo-checks" || id == "new-tests" }); len(got) > 0 {
 		t.Errorf("a branch push runs %v, each a test or a build: mark it full: true", got)
 	}
 	verify := taskBlock(taskfile, "tier-verify")

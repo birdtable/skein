@@ -135,7 +135,6 @@ func fullAutoContext(t *testing.T) {
 
 	// compacted to 20%, then past the warning again: a second climb, told again
 	climbOf(t, env, "tidy", "builder", cwd, limit*6/10, limit*75/100, limit*9/10, limit*2/10, limit*9/10)
-	second := time.Now()
 	toldTimes(t, env, status, words, 2)
 
 	// compacted, then past the warning for more of the file than a read back holds, written
@@ -149,9 +148,7 @@ func fullAutoContext(t *testing.T) {
 	over[0] = limit * 2 / 10
 	const step = 200 * time.Microsecond
 	// its crossing two seconds or more after the second climb's: the warning's key is to the second
-	if wait := time.Duration(len(over))*step + 2*time.Second - time.Since(second); wait > 0 {
-		pauseFor(t, wait)
-	}
+	pauseFor(t, time.Duration(len(over))*step+2*time.Second)
 	long := repliesOf(t, env, "tidy", "builder", cwd)
 	long.step = step
 	long.write(t, over...)

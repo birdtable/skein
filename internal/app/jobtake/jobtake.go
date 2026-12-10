@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/jobspool"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -50,7 +51,7 @@ func (t *Timer) Keeping(h History) *Timer {
 }
 
 // Taken marks slot as held, keeps the run so far in the job history, and
-// says how long the wait was.
+// says how long the wait was when it was more than a second.
 func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) time.Duration {
 	t.taken = time.Now()
 	t.run = spec.JobRun{Machine: t.h.Machine, Job: t.job, Slot: slot, QueuedAt: instant(t.asked), StartedAt: instant(t.taken),
@@ -59,7 +60,11 @@ func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) 
 		t.run.LoadStart, t.run.PressureStart = t.h.Pulse()
 	}
 	t.keep(ctx, tell)
-	return t.taken.Sub(t.asked)
+	waited := t.taken.Sub(t.asked)
+	if waited > time.Second {
+		tell("skein: %s slot %d, after %s\n", t.job, slot, waited.Round(time.Second))
+	}
+	return waited
 }
 
 // Release frees the slot, then writes the take and the run's end with the
@@ -87,12 +92,24 @@ func (t *Timer) keep(ctx context.Context, tell func(string, ...any)) {
 	if t.h.Runs == nil || t.h.Machine == "" {
 		return
 	}
+	err := t.keepOne(ctx, t.run)
+	if err != nil {
+		jobspool.Put(t.d, t.run)
+		if !t.told {
+			t.told = true
+			tell("skein: this %s run was not kept in the job history now, and is sent again at the next: %v\n", t.job, err)
+		}
+		return
+	}
+	jobspool.Drop(t.d, t.run)
+	t.resend(ctx)
+}
+
+// keepOne writes r to the history, within writeWait.
+func (t *Timer) keepOne(ctx context.Context, r spec.JobRun) error {
 	ctx, cancel := context.WithTimeout(ctx, writeWait)
 	defer cancel()
-	if err := t.h.Runs.KeepJobRun(ctx, t.run, time.Time{}); err != nil && !t.told {
-		t.told = true
-		tell("skein: this %s run was not kept in the job history: %v\n", t.job, err)
-	}
+	return t.h.Runs.KeepJobRun(ctx, r, time.Time{})
 }
 
 // instant is t as the job history keeps it: UTC, to the microsecond, so the

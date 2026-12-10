@@ -19,6 +19,8 @@
 //	golden-ticket <changes> <path>...    a command_parity golden that names no ticket
 //	tempdirs <baseline> <path>...        a test file with more bare temp folder calls than its row, or fewer
 //	tempdirs -write <baseline> <path>... the baseline counted again from the tree's test files
+//	repotests <table> <path>...   the repo checks a push of those paths reads, a package and its -run pattern a line
+//	new-tests [-race] -timeout <d> <diff>  the tests a branch's git diff -U0 adds or changes, each package's run shuffled ten times
 //	r7list <roster>               write R7's list outside the tree and print its path
 //	linktmp                       a folder reached through a link, outside the tree; print the link
 //	linkdone <link>               remove the folder linktmp made for link, and nothing else
@@ -102,7 +104,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|new-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -177,6 +179,7 @@ func commands() map[string]command {
 			}
 			return tempdirs(".", r[0], r[1:], o, e)
 		}},
+		"repotests":     {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return repotests(r[0], r[1:], o, e) }},
 		"r7list":        {n(1), func(_ cfg, r []string, o, e *lines) int { return r7list(r[0], o, e) }},
 		"linktmp":       {n(0), func(_ cfg, _ []string, o, e *lines) int { return linktmp(o, e) }},
 		"linkdone":      {n(1), func(_ cfg, r []string, _, e *lines) int { return linkdone(r[0], e) }},
@@ -252,6 +255,9 @@ func more(args []string, o, e *lines) int {
 	ctx := context.Background() //nolint:forbidigo // the command's own root: nothing above it holds a context
 	if len(args) > 1 && args[0] == "go" {
 		return goTest(ctx, args[1:], o, e)
+	}
+	if len(args) > 0 && args[0] == "new-tests" {
+		return newTests(ctx, args[1:], o, e)
 	}
 	if len(args) == 4 && args[0] == "baseline" && args[2] == "--results" {
 		return baseline(args[1], args[3], o, e)

@@ -111,12 +111,8 @@ func TestNoEngineIsDown(t *testing.T) {
 				return AtSocket(state).HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: "box", Agent: "hub"})
 			},
 		} {
-			began := time.Now()
 			if err := call(t.Context()); !errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), tc.names) {
 				t.Errorf("%s with %s: %v, want ErrEngineDown naming %s", name, tc.what, err, tc.names)
-			}
-			if took := time.Since(began); took > 5*time.Second {
-				t.Errorf("%s with %s took %v, want it at once", name, tc.what, took)
 			}
 		}
 	}

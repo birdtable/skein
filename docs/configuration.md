@@ -226,12 +226,18 @@ machine.toml:
 ```
 # skein.toml
 [record]
-keep_days = 400
+keep_days        = 400
+edge_ok_days     = 2    # skein's successful outside calls, row by row
+edge_failed_days = 30   # its failed ones
 
 # machine.toml
 [store]
-keep_days   = 400    # each fleet whose skein.toml sets none
-sweep_every = "24h"  # a duration of 1h or more
+keep_days        = 400    # each fleet whose skein.toml sets none
+sweep_every      = "24h"  # a duration of 1h or more
+edge_ok_days     = 2      # the machine's database, and each fleet whose skein.toml sets none
+edge_failed_days = 30
+max_size         = "256M"  # each fleet's database; "unlimited" (or "0") sets no limit
+machine_max_size = "512M"  # the machine's database
 
 [inbox]
 note_keep_days = 7   # a long note's file, after its delivery
@@ -241,9 +247,47 @@ note_keep_days = 7   # a long note's file, after its delivery
 deletes the detail older than `keep_days` of each session whose total Claude has written, and of
 none, keeps a row a kept decision or message points at, and writes one ledger line, `swept`, per
 table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
-and its file's version that set the rule. Then it checkpoints, so the file gives the space back. A
-long note's file goes `note_keep_days` after the last note naming it was taken. `check` refuses a
-`keep_days` or `note_keep_days` under 1 and a `sweep_every` under an hour, naming the key.
+and its file's version that set the rule. Then it checkpoints, which frees the deleted rows' blocks
+inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
+the last note naming it was taken.
+
+skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
+when they succeeded and `edge_failed_days` when they failed, in the machine's database and in each
+fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outcome and reason,
+with the count of calls, the failures and the median and 99th percentile of a call's time, kept for
+good, so an old day reads as its calls, never as none. A parser's checkpoint is kept only for a
+file read in the last `edge_ok_days`; a file that grows after its checkpoint went is read again
+from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`.
+`keep_days`, `edge_ok_days` or `edge_failed_days` = 0 keeps those rows for good, an age limit of
+none; `check` refuses any of them under 0, a `note_keep_days` under 1 and a `sweep_every` under an
+hour, naming the key.
+
+A database also has a size limit, whichever comes first: `max_size` for each fleet's, 256M when
+unset, and `machine_max_size` for the machine's, 512M when unset, each a size like `256M` or
+`1G`. A sweep that finds a database's file past its limit deletes its oldest rows, a step at a
+time, each step keeping half as far back as the one before, until the rows it holds (DuckDB's
+used blocks, which fall as soon as a delete is checkpointed) are under the limit. skein's own
+outside calls go first, oldest first and to the hour, with no day's rollup of what goes (the days
+already rolled up stay); in a fleet's database its oldest detail follows only where the calls were
+not enough, under the same rules as the age limit, a `swept` line per table naming "the size
+limit". The compaction after the sweep gives the file's space back, whatever share of the file
+the size limit freed, where a sweep of the age limit alone waits for a quarter. Rows a sweep may not delete,
+a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
+or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
+and prints each database's limits as it read them, `unlimited` where one is off.
+
+A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
+the machine's database and in each fleet's. A
+fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
+the disk holds the copy twice over. The copy is made while the database goes on taking writes: the
+database writes what it holds to a folder beside its file, and a second DuckDB reads it into the copy
+with up to 1 GiB of memory of its own, only while the copy is made, so a primary key's index, which
+DuckDB builds in memory, never takes the database's own memory limit. A backup is made the same way. Then,
+for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the
+two are checked table by table, and the copy is put in the file's place. A compaction that would take
+longer, or that fails anywhere before the swap, removes its copy and leaves the file as it was. The
+fleet's ledger gets one line, `compacted`, with the file's bytes before and after, or why it did not
+run. `skein engine` shows a compaction under way as a job, with what it is doing and since when.
 
 `anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
 skein cannot rewrite it:

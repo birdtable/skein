@@ -107,11 +107,12 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, err := statusread.Wired(st.dirs, f.Project, since, now)
+	ev, err := statusread.WiredKept(st.dirs, f.Project, since, now) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
-	g.events, g.unread = ev, append(g.unread, ev.Behind...)
+	g.events, g.unread = ev, append(append(g.unread, ev.Behind...), ev.Unread...) // each Unread line names the event rows
+	eventsUnread := err != nil || len(ev.Unread) > 0
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
@@ -136,14 +137,12 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
-		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
-			wa.Inbox = &n
-		}
+		wa := watch.Agent{EventsUnread: eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
+		wa.Inbox = &w.N
 		wa.Jobs, wa.JobsUnread, wa.DiskWait = held[a.Name], len(jobsUnread) > 0, onDisk[a.Name]
 		member := watch.Member{Name: a.Name}
 		member.Standing, member.Since = watch.Standing(s.Note, contract.State(s.State), s.idleSince, put[a.Name])
-		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name)
 		member.Held, member.HeldUnread, member.HeldSince = w.N, werr != nil, w.Since
 		if werr != nil {
 			member.Held, wa.Inbox = 0, nil // unread: neither none nor a count

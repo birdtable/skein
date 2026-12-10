@@ -43,6 +43,9 @@ type Config struct {
 	// puts a fleet on it and LetGo takes it off. nil keeps them in the
 	// machine's database where Databases opens one (list.go), else none.
 	List spec.FleetList
+	// Processes reads the memory of the Engine and of each process it
+	// started, for the engine-run answer; nil reads none (footprint.go).
+	Processes func() []spec.EngineProcess
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
@@ -65,6 +68,15 @@ type Config struct {
 	// nothing.
 	Sweep func(fleet string) (spec.SweepRule, error)
 	Swept SweptLine
+	// Compact is when a database whose sweep deleted rows is compacted, and
+	// Compacted the ledger line that says what it did or why it did not;
+	// nil Compacted compacts nothing.
+	Compact   spec.CompactRule
+	Compacted CompactedLine
+	// IdleClose is how long a fleet's database goes unused before it is
+	// closed, checked each Tick; the fleet stays owned and its next call
+	// opens it again (idle.go). 0 closes none.
+	IdleClose time.Duration
 	// Weigh, when not nil, weighs an owned fleet's agents' scratch and tmp
 	// and keeps it for status (weigh.go); nil weighs nothing.
 	Weigh func(fleet string) error
@@ -143,6 +155,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
+	fl.procs = c.Processes
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
 	fl.say = c.Say
@@ -183,6 +196,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
+	idled := make(chan struct{})
+	go func() { defer close(idled); fl.idling(wctx, c, now) }() // idle.go
 	weighed := make(chan struct{})
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
@@ -195,6 +210,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-swept
 	<-measured
 	<-weighed
+	<-idled
 	<-taken
 	return errors.Join(err, <-ended, <-served)
 }
@@ -246,8 +262,8 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.machine = m
 	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
-	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
-	fl.has = c.Databases.Has
+	fl.files, _ = c.Databases.(Filer)   //nolint:errcheck // not one is none: each database's files say unread
+	fl.Opens(ctx, c.Databases)
 	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
 }
 

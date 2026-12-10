@@ -140,8 +140,48 @@ func TestAStartIsBoundAsItIsTakenIn(t *testing.T) {
 	if run, step, config, _ := row("e-wake"); run != "run-of-s-b" || step != "s-b:5" || config != "c0ffee" {
 		t.Errorf("the hook's own event is stamped run %q step %q config %q, want its binding's", run, step, config)
 	}
+	turned.Step = 9
+	if err := w.PutBinding(ctx, turned); err != nil {
+		t.Fatal(err)
+	}
+	put(ev("e-wake", "s-b", spec.SpoolNative, at.Add(time.Minute)))
+	if _, step, _, _ := row("e-wake"); step != "s-b:5" {
+		t.Errorf("the hook's event taken in again is of step %q, want its first row's s-b:5 kept", step)
+	}
 	put(ev("e-other", "s-x", spec.SpoolNative, at.Add(time.Minute)))
 	if run, step, config, _ := row("e-other"); run != "" || step != "" || config != "" {
 		t.Errorf("another session's event is stamped run %q step %q config %q, want none", run, step, config)
+	}
+}
+
+// A fleet lists its bindings and its instances in one read each, by agent
+// and by name, and no other fleet's.
+//
+// What it costs when this fails: a fleet's read asks the Engine once an
+// agent again, or lists another fleet's agent as its own.
+func TestAFleetListsItsBindingsAndInstancesInOneRead(t *testing.T) {
+	t.Parallel()
+	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
+	for _, b := range []spec.Binding{
+		{Project: "acme", Agent: "hub", SessionID: "s-1", At: at},
+		{Project: "acme", Agent: "builder", SessionID: "s-2", At: at},
+		{Project: "other", Agent: "hub", SessionID: "s-3", At: at},
+	} {
+		if err := w.PutBinding(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, in := range []spec.Instance{{Project: "acme", Name: "builder-x1", Kind: "builder", At: at}, {Project: "other", Name: "builder-y1", Kind: "builder", At: at}} {
+		if err := w.PutInstance(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := w.Bindings(ctx, "acme")
+	if err != nil || len(got) != 2 || got[0].Agent != "builder" || got[1].SessionID != "s-1" {
+		t.Errorf("bindings: %+v, %v, want builder and hub of acme", got, err)
+	}
+	ins, err := w.Instances(ctx, "acme")
+	if err != nil || len(ins) != 1 || ins[0].Name != "builder-x1" {
+		t.Errorf("instances: %+v, %v, want builder-x1 of acme", ins, err)
 	}
 }

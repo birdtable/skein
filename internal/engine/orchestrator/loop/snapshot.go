@@ -10,6 +10,7 @@ package loop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -132,7 +133,7 @@ const KeptYoung = 15 * time.Second
 // world is one read whole, so it only ever makes a state older, never idle
 // (R5). A start's launch reads again live, whichever this was (R4).
 func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
-	if s, err := Kept(c.Dirs, c.Roster.Project); err == nil {
+	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
 		now := c.Now()
 		if c.ReadFrom(h, s, now, KeptYoung, plan.LedgerOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
 			return []string{"what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"}
@@ -180,6 +181,24 @@ func (c *Crew) keepWorld() {
 		return
 	}
 	_ = m.DropMeasure(project, observed) //nolint:errcheck // a world the cache keeps is refused by its age, as above
+}
+
+// readingWithin bounds sendWorld's ask of the Engine: a send never waits on it.
+const readingWithin = 2 * time.Second
+
+// sendWorld is the world a send plans from: the Engine's reading's, where the
+// Engine holds one not stale, else Kept's.
+func sendWorld(ctx context.Context, d paths.Dirs, project string) (Snapshot, error) {
+	if r, err := spec.WiredReadings(d.State); err == nil {
+		ctx, cancel := context.WithTimeout(ctx, readingWithin)
+		got, err := r.Reading(ctx, project)
+		cancel()
+		var s Snapshot
+		if err == nil && !got.None && !got.Stale && len(got.World) > 0 && json.Unmarshal(got.World, &s) == nil {
+			return s, nil
+		}
+	}
+	return Kept(d, project)
 }
 
 // Kept is the world project's watch last kept in d's cache folder; one never

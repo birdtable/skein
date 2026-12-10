@@ -23,6 +23,19 @@ const (
 	// DefaultNoteKeepDays is how many days a long note's file is kept after
 	// its delivery where [inbox] note_keep_days is unset.
 	DefaultNoteKeepDays = 7
+	// DefaultEdgeOKDays is how many days a database keeps the rows of
+	// skein's successful outside calls, and DefaultEdgeFailedDays its failed
+	// ones', before a day of them is rolled up into its sums and deleted;
+	// the sums are kept for good.
+	DefaultEdgeOKDays     = 2
+	DefaultEdgeFailedDays = 30
+	// DefaultFleetMaxBytes and DefaultMachineMaxBytes are how big a fleet's
+	// database and the machine's may grow before the sweep deletes their
+	// oldest rows, where [store] max_size and machine_max_size are unset:
+	// a fleet's holds about a week of a 30-agent fleet's detail, and the
+	// machine's a few days of skein's outside calls at their summed rate.
+	DefaultFleetMaxBytes   = 256 << 20
+	DefaultMachineMaxBytes = 512 << 20
 )
 
 // CheckDays is what is wrong with a count of days a setting names: nil for 1
@@ -33,6 +46,19 @@ func CheckDays(key string, n int) error {
 	}
 	return nil
 }
+
+// CheckKeep is what is wrong with how many days a database keeps a kind of
+// row: nil for 1 or more, and for Forever, which keeps them for good.
+func CheckKeep(key string, n int) error {
+	if n < Forever {
+		return fmt.Errorf("%s is %d: a day or more is kept, or %d for good", key, n, Forever)
+	}
+	return nil
+}
+
+// Forever is the count of days that keeps rows for good: an age limit of
+// none.
+const Forever = 0
 
 // Days is n, or def where n is unset.
 func Days(n *int, def int) int {

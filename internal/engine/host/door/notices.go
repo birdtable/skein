@@ -30,7 +30,7 @@ func noticeRoutes(mux *http.ServeMux, k Keeper) {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		rows, err := k.Rows(m.Project)
+		rows, err := k.Rows(r.Context(), m.Project)
 		var open []spec.Notice
 		if err == nil {
 			open, err = rows.OpenNotices(r.Context(), m.Project)

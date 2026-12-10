@@ -52,3 +52,16 @@ const (
 	KeyQuestion  = "question"
 	KeyUseID     = "use_id"
 )
+
+// The hook's records of a tool call the Engine did not answer in time.
+// GuardEngine is the guard.decision line of one refused for want of it, its
+// token (kernel/reasons) under KeyReasonCode and the hook's entry under
+// KeyEntry. KeyAnsweredAlone marks every line of one the plain entry
+// answered alone: how long the Engine was waited for, in milliseconds, with
+// the token of why under KeyReasonCode. doctor counts both.
+const (
+	GuardEngine      = "engine"
+	KeyReasonCode    = "reason_code"
+	KeyEntry         = "entry"
+	KeyAnsweredAlone = "answered_alone_ms"
+)

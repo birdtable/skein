@@ -22,6 +22,8 @@ type FleetLook struct {
 	BusyWith   string `json:"busy_with,omitempty"`
 	Since      string `json:"since,omitempty"`
 	Ends       int    `json:"ends,omitempty"`
+	LastUseS   *int   `json:"last_use_s"`
+	UsedBy     string `json:"used_by,omitempty"`
 }
 
 // JobLook is one background job in `skein engine --json`: seconds and
@@ -54,7 +56,16 @@ type Looked struct {
 	Jobs     []JobLook   `json:"jobs"`
 	HookP99  *int        `json:"hook_p99_ms"`
 	Waiting  []WaitLook  `json:"waiting"`
-	Unread   []string    `json:"unread,omitempty"`
+	// Databases is each database the Engine holds open, as it read them:
+	// memory by DuckDB's tag, temporary files, file and write-ahead log.
+	Databases []spec.EngineDatabase `json:"databases"`
+	// GoMemory is the Engine's own Go memory, outside every database's.
+	GoMemory spec.EngineGoMemory `json:"go_memory"`
+	// Processes is the Engine and each process it started, by footprint and
+	// RSS; Routes is the door's calls by route and asker.
+	Processes []spec.EngineProcess `json:"processes"`
+	Routes    []spec.EngineRoute   `json:"routes"`
+	Unread    []string             `json:"unread,omitempty"`
 
 	run  spec.EngineOwnRun
 	keep []spec.Keeping
@@ -74,7 +85,16 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 	if err != nil {
 		return Looked{}, err
 	}
-	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, run: run}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Processes: run.Processes, Routes: run.Routes, run: run}
+	if out.Databases == nil {
+		out.Databases = []spec.EngineDatabase{}
+	}
+	if out.Processes == nil {
+		out.Processes = []spec.EngineProcess{}
+	}
+	if out.Routes == nil {
+		out.Routes = []spec.EngineRoute{}
+	}
 	out.keep, out.kerr = l.Keeping(ctx)
 	if out.kerr != nil {
 		out.Unread = append(out.Unread, "fleets: "+out.kerr.Error())
@@ -97,6 +117,10 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 			s := int(out.now.Sub(*k.LastRound).Seconds())
 			f.LastRoundS = &s
 		}
+		if k.LastUse != nil {
+			s := int(out.now.Sub(*k.LastUse).Seconds())
+			f.LastUseS, f.UsedBy = &s, k.UsedBy
+		}
 		out.Fleets = append(out.Fleets, f)
 	}
 	return out, nil
@@ -117,7 +141,10 @@ func (o Looked) Lines() []string {
 	for _, k := range o.keep {
 		ls = append(ls, fmt.Sprintf("  %-8s %s", k.Fleet, o.fleetWords(k)))
 	}
-	return append(ls, o.jobLines()...)
+	ls = append(ls, o.jobLines()...)
+	ls = append(ls, processLines(o.Processes)...)
+	ls = append(ls, databaseLines(o.Databases, o.GoMemory)...)
+	return append(ls, routeLines(o.Routes)...)
 }
 
 // jobLook is j in the JSON's shape.
@@ -159,7 +186,7 @@ func (o Looked) jobLines() []string {
 	for _, w := range o.jobs.Waiting {
 		ls = append(ls, fmt.Sprintf("  %d %s since %s", w.Count, w.What, w.Since.Local().Format("15:04")))
 	}
-	p99 := "p99 unread: the Engine holds no hook timings"
+	p99 := "p99 unread: the Engine has answered no hook call yet"
 	if o.HookP99 != nil {
 		p99 = fmt.Sprintf("p99 %d ms", *o.HookP99)
 	}
@@ -196,9 +223,18 @@ func (o Looked) fleetWords(k spec.Keeping) string {
 	case k.State == spec.KeepingHeld:
 		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log)", k.Since.Local().Format("15:04"), k.Ends)
 	case k.LastRound == nil:
-		return "last round unread"
+		return "last round unread" + o.useWords(k)
 	}
-	return "last round " + age(o.now.Sub(*k.LastRound)) + " ago"
+	return "last round " + age(o.now.Sub(*k.LastRound)) + " ago" + o.useWords(k)
+}
+
+// useWords is where k's fleet was last used and by whom, or that no caller
+// has since the Engine started.
+func (o Looked) useWords(k spec.Keeping) string {
+	if k.LastUse == nil {
+		return ", not used since the Engine started"
+	}
+	return ", last used " + age(o.now.Sub(*k.LastUse)) + " ago by " + k.UsedBy
 }
 
 // age is d in whole seconds under two minutes, else in whole minutes.
