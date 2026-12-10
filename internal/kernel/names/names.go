@@ -40,7 +40,7 @@ var (
 	Adopt    = "adopt"    // an ad-hoc session into the roster, its conversation kept (D30, decision 50)
 	Remove   = "remove"   // downsize: an agent out of the roster, after its stand-down (D30, decision 50)
 	Rename   = "rename"   // an agent under another name, after its stand-down (#289)
-	Prune    = "prune"    // the agents' folders that may go: old scratch and orphans
+	Prune    = "prune"    //nolint:gochecknoglobals // the agents' folders that may go: old scratch and orphans
 	Doctor   = "doctor"   // what is missing, and the line to paste
 	Projects = "projects" // the projects skein knows: list, add, forget (#185)
 	Hook     = "hook"     // the hook entrypoint a runtime runs. Was brief

@@ -104,7 +104,7 @@ func TestNoTrackerIDInAnyTextFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, l := range strings.Split(string(list), "\n") {
+	for l := range strings.SplitSeq(string(list), "\n") {
 		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
 			held[l] = true
 		}
