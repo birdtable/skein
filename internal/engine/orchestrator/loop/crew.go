@@ -23,7 +23,9 @@ type Crew struct {
 	Roster *formation.Formation
 	// Launcher is the project's launchers as one.
 	Launcher spec.Launcher
-	// SweepOnly is a send's agent: a read sweeps only its notes.
+	// SweepOnly is a send's agent: a read counts and kicks no agent's
+	// notes, since the send sweeps and counts its agent's once (SweepFor)
+	// and nudges it, and the others' are the Engine's worker's.
 	SweepOnly string
 	// Homes is the machine's config homes of the runtime, and Switcher the
 	// folder where the account switcher keeps its files.

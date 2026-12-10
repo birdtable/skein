@@ -1,0 +1,2 @@
+body: '- skein send reads the inbox of the seat it sends to once, and no other seat''s: it read every seat''s inbox each time it read the fleet, about 120 calls on the Engine for one note on a fleet of 40, and now two.'
+time: 2026-12-11T00:19:28.000000+01:00
