@@ -105,7 +105,7 @@ func OpenMachineWriter(ctx context.Context, d paths.Dirs) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return start(ctx, &Store{db: m.db}), nil
+	return start(ctx, &Store{db: m.db, hot: m.hot}), nil
 }
 
 // start is the one writer of s, its goroutine running.

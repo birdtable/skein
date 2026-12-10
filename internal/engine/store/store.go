@@ -110,7 +110,8 @@ func viewOf(name string) (view, bool) {
 
 // Store is a spec.Store on one DuckDB database.
 type Store struct {
-	db *sql.DB
+	db  *sql.DB
+	hot *preparing // the connector, which keeps the hot statements prepared (hot.go)
 }
 
 var _ spec.Store = (*Store)(nil)
@@ -118,7 +119,7 @@ var _ spec.Store = (*Store)(nil)
 // Open opens the database at path, making it and its tables where they are
 // missing; "" is a database in memory, gone at Close.
 func Open(ctx context.Context, path string) (*Store, error) {
-	db, err := connect(ctx, path)
+	db, hot, err := connectHot(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +132,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 			return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
 		}
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, hot: hot}, nil
 }
 
 // Close closes the database, once no read holds it (closeOnce).
@@ -164,16 +165,23 @@ const (
 // a connection's: the first connection sets it and locks it, and each one
 // after finds it locked and leaves it as it is.
 func connect(ctx context.Context, path string) (*sql.DB, error) {
+	db, _, err := connectHot(ctx, path)
+	return db, err
+}
+
+// connectHot is connect, and the connector its connections come from, which
+// keeps the hot statements prepared (hot.go).
+func connectHot(ctx context.Context, path string) (*sql.DB, *preparing, error) {
 	// The driver reads a configuration from after a ? in the path, as a URL's
 	// query: this one is set by SET alone.
 	if strings.ContainsAny(path, "?#") {
-		return nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
+		return nil, nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
 	}
 	var folders []string
 	if path != "" {
 		abs, err := filepath.Abs(path)
 		if err != nil {
-			return nil, fmt.Errorf("open the database at %q: %w", path, err)
+			return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
 		}
 		// DuckDB checks the folders before it resolves a relative path, so
 		// they are absolute.
@@ -197,9 +205,10 @@ func connect(ctx context.Context, path string) (*sql.DB, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("open the database at %q: %w", path, err)
+		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
-	return sql.OpenDB(c), nil
+	hot := &preparing{Connector: c}
+	return sql.OpenDB(hot), hot, nil
 }
 
 // Put writes facts and source's cursor in one transaction: a fact with no
