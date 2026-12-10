@@ -40,8 +40,9 @@ func hot(q string) string {
 type preparing struct {
 	driver.Connector
 	// prepared and reused count, over every connection, the hot statements
-	// prepared and the runs that reused one: the tests read them.
-	prepared, reused atomic.Int64
+	// prepared and the runs that reused one, and ran every statement run
+	// without rows: the tests read them.
+	prepared, reused, ran atomic.Int64
 }
 
 // Connect opens a connection of the connector it wraps, its hot statements
@@ -88,6 +89,7 @@ type hotConn struct {
 
 // ExecContext runs q, from its prepared statement where q is hot.
 func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	c.by.ran.Add(1)
 	if !hotTexts[q] {
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
