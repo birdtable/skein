@@ -17,11 +17,12 @@ import (
 // waits for its ctx, as a writer held by a long job does.
 type bound struct {
 	decided
-	mu    sync.Mutex
-	held  map[string]spec.Binding
-	taken chan struct{} // closed once the take-in's put is reached
-	once  sync.Once
-	easy  bool // a put is written, not held
+	mu      sync.Mutex
+	held    map[string]spec.Binding
+	taken   chan struct{} // closed once the take-in's put is reached
+	release chan struct{} // the take-in starts when it is closed; nil lets it start
+	once    sync.Once
+	easy    bool // a put is written, not held
 }
 
 func (b *bound) Binding(_ context.Context, _, agent string) (spec.Binding, error) {
@@ -57,6 +58,9 @@ func plainFleet(t *testing.T, db *bound, read func(context.Context, spec.Binding
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }
 	fl.takeFleet = func(_ string, put func(spec.SpoolEvent, []byte) error) error {
+		if db.release != nil {
+			<-db.release
+		}
 		return put(spec.SpoolEvent{ID: "e1", Project: "acme"}, nil)
 	}
 	fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
@@ -81,22 +85,28 @@ func plainFleet(t *testing.T, db *bound, read func(context.Context, spec.Binding
 // the writer, and the hook refuses it as skein not being up.
 func TestAPlainAnswerDoesNotWaitOnTheWriter(t *testing.T) {
 	t.Parallel()
-	db := &bound{decided: acmeDB(), held: map[string]spec.Binding{"hub": {Agent: "hub"}}, taken: make(chan struct{})}
+	db := &bound{decided: acmeDB(), held: map[string]spec.Binding{"hub": {Agent: "hub"}}, taken: make(chan struct{}), release: make(chan struct{})}
 	fl := plainFleet(t, db, func(ctx context.Context, b spec.BindingRows) {
 		if _, err := b.Binding(ctx, "acme", "hub"); err != nil {
 			t.Errorf("binding: %v", err)
 		}
 	})
-	// A held writer would block the answer until the test's own timeout.
-	_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Caller: spec.HookCaller{Project: "acme"}, By: time.Now().Add(time.Minute)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The take-in is held at its start until the answer is back: an answer that
+	// took in the unsent events itself would wait here, and never return.
+	answered := make(chan error, 1)
+	go func() {
+		_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Caller: spec.HookCaller{Project: "acme"}, By: time.Now().Add(time.Minute)})
+		answered <- err
+	}()
 	select {
-	case <-db.taken:
-		t.Error("the answer took in the unsent events, which waits on the writer")
-	default:
+	case err := <-answered:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("the answer waited on the take-in of the unsent events, which waits on the writer")
 	}
+	close(db.release)
 }
 
 // A binding the rows do not hold is looked for in what is unsent, and that

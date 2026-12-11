@@ -40,6 +40,7 @@ func Answer(ctx context.Context, ask spec.HookAsk, d Deps, says spec.StandDownSa
 	if encode := d.Encode; encode != nil {
 		d.Encode = func(event string, r spec.Reply, w io.Writer) error {
 			why.say(r.StopBlock)
+			why.say(r.Deny) // a permission dialog refused
 			return encode(event, r, w)
 		}
 	}

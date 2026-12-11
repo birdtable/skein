@@ -271,12 +271,14 @@ outside calls go first, oldest first and to the hour, with no day's rollup of wh
 already rolled up stay); in a fleet's database its oldest detail follows only where the calls were
 not enough, under the same rules as the age limit, a `swept` line per table naming "the size
 limit". The compaction after the sweep gives the file's space back, whatever share of the file
-the size limit freed, where a sweep of the age limit alone waits for a quarter. Rows a sweep may not delete,
+is free, where a sweep of the age limit alone waits for a quarter. A file past its limit whose
+rows are already under it, its free blocks all that keeps it past, is compacted the same way at
+the sweep, though the sweep deleted nothing. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
 or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
 and prints each database's limits as it read them, `unlimited` where one is off.
 
-A sweep that deleted rows is followed by a compaction, which gives that space back to the disk, in
+A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in
 the machine's database and in each fleet's. A
 fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
 the disk holds the copy twice over. The copy is made while the database goes on taking writes: the
@@ -354,8 +356,16 @@ the key is refused.
 
 An agent runs in the permission mode its files set (`permission_mode`), and the allow rules
 they set (`allow = [...]`) are what runs without asking. A command no rule allows is a
-permission prompt, and an unattended agent has nobody to answer it. `skein config show
-<agent>` prints the rules an agent gets, and the file and line each came from.
+permission prompt. In an unattended state that prompt is refused before it shows, through
+Claude's own `PermissionRequest` hook: the agent is told which call nobody is here to approve
+and to take another route or tell its lead with `skein send`, and the refusal is recorded with
+the call. A state that can't be read refuses it too, since it may be unattended. In an
+attended state, or with no phases, the prompt waits for its person as Claude shows it, and
+the agent's lead is told what it waits on: the call itself, `permission prompt for Bash: git
+add -A`, not the tool alone. `skein status` names it too: `waiting on you, permission prompt;
+it asks for Bash: git add -A`.
+`skein config show <agent>` prints the rules an agent gets, and the file and line each came
+from.
 
 In `bypassPermissions` nothing prompts and the allow rules have no effect. Deny rules and
 skein's own `PreToolUse` guards still hold, and `skein plan` and `skein doctor` name each
