@@ -112,11 +112,8 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 		}
 	})
 	mux.HandleFunc("GET "+PendingPath, func(w http.ResponseWriter, r *http.Request) {
-		fleet, strays := r.URL.Query().Get(spec.EngineFleetQuery), ""
-		if owned, _ := owns(k, fleet, ""); owned {
-			strays = spec.OnCallQueue(fleet) // taken before the fleet was owned, its worker on call now ended
-		}
-		cmd, ok := c.next(r, fleet, strays)
+		fleet := r.URL.Query().Get(spec.EngineFleetQuery)
+		cmd, ok := c.next(r, fleet, strays(k, fleet))
 		if !ok {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -199,6 +196,16 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 		delete(c.wake, queue)
 	}
 	return m.ID, nil
+}
+
+// strays is the queue of fleet's worker on call where k owns fleet, whose
+// Commands, taken before the fleet was owned, its own worker takes now
+// that the worker on call is ended; "" where k owns it not.
+func strays(k Keeper, fleet string) string {
+	if owned, _ := owns(k, fleet, ""); owned {
+		return spec.OnCallQueue(fleet)
+	}
+	return ""
 }
 
 // latest is the later of a and b.
