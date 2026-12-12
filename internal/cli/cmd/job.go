@@ -61,7 +61,11 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	}
-	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok { // one wrapper holds one job's slots: a heavy-test run never rides in a check slot
+	if len(o.Argv) == 0 {
+		return ending.As(ending.Usage, ui.Die("give the command after --: skein job %s -- ./run-tests", o.Name))
+	}
+	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
+		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
 	}
 	dir, shell, err := jobs.Prepared(d, o.Name, j, o.Shell, os.Getenv) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
