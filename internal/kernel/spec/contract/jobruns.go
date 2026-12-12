@@ -13,19 +13,20 @@ import (
 // JobHistory checks spec.JobHistory: a run kept at its take has no end, and
 // kept again at its release is one row with its end, exit and the load and
 // pressure there, while what it said at its take stays; the runs come back
-// the oldest first, each machine's alone, from Since and of Agent where
+// in their key's order (the start, the job, the slot), each machine's
+// alone, from Since, of Agent, after After and at most Limit of them where
 // asked; a keep with a before drops that machine's older runs and no other
 // machine's; and a run the record would not keep is ErrRefusedRow.
 func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 	t.Helper()
-	const box, check, away = "box", "check", "other"
+	const box, check, away, checkCommand = "box", "check", "other", "task check"
 	h, ctx := factory(t), t.Context()
 	at := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
 	f := func(v float64) *float64 { return &v }
 	taken := spec.JobRun{Machine: box, Job: check, Slot: 1, QueuedAt: at.Add(-time.Minute), StartedAt: at, Project: fleet,
-		Agent: builder, Kind: "builder", Priority: 1, Command: "task check", LoadStart: f(3.5), PressureStart: "normal"}
+		Agent: builder, Kind: "builder", Priority: 1, Command: checkCommand, LoadStart: f(3.5), PressureStart: "normal"}
 	other := spec.JobRun{Machine: box, Job: "heavy-test", QueuedAt: at.Add(time.Hour), StartedAt: at.Add(time.Hour), Command: "task verify"}
-	elsewhere := spec.JobRun{Machine: away, Job: check, QueuedAt: at, StartedAt: at, Agent: builder, Command: "task check"}
+	elsewhere := spec.JobRun{Machine: away, Job: check, QueuedAt: at, StartedAt: at, Agent: builder, Command: checkCommand}
 	runs := func(ask spec.JobRunsAsk, want ...spec.JobRun) {
 		t.Helper()
 		got, err := h.JobRuns(ctx, ask)
@@ -54,6 +55,13 @@ func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 	runs(spec.JobRunsAsk{Machine: box, Agent: builder}, released)
 	runs(spec.JobRunsAsk{Machine: box, Since: at.Add(time.Minute)}, other)
 	runs(spec.JobRunsAsk{Machine: away}, elsewhere)
+	beside := spec.JobRun{Machine: box, Job: check, Slot: 2, QueuedAt: at, StartedAt: at, Command: checkCommand}
+	keep(beside, time.Time{})
+	runs(spec.JobRunsAsk{Machine: box, Limit: 2}, released, beside)
+	runs(spec.JobRunsAsk{Machine: box, After: new(released.Key())}, beside, other)
+	runs(spec.JobRunsAsk{Machine: box, After: new(beside.Key()), Limit: 1}, other)
+	runs(spec.JobRunsAsk{Machine: box, After: new(other.Key())})
+	runs(spec.JobRunsAsk{Machine: box, Agent: builder, After: new(released.Key())})
 	keep(other, at.Add(time.Minute))
 	runs(spec.JobRunsAsk{Machine: box}, other)
 	runs(spec.JobRunsAsk{Machine: away}, elsewhere)
@@ -113,9 +121,10 @@ func (k *Kept) JobRuns(_ context.Context, ask spec.JobRunsAsk) ([]spec.JobRun, e
 	if k.Down != nil {
 		return nil, k.Down
 	}
-	out := slices.DeleteFunc(slices.Clone(k.jobRuns), func(r spec.JobRun) bool {
-		return r.Machine != ask.Machine || r.StartedAt.Before(ask.Since) || (ask.Agent != "" && r.Agent != ask.Agent)
-	})
-	slices.SortStableFunc(out, func(a, b spec.JobRun) int { return a.StartedAt.Compare(b.StartedAt) })
+	out := slices.DeleteFunc(slices.Clone(k.jobRuns), func(r spec.JobRun) bool { return !ask.Asks(r) })
+	slices.SortFunc(out, func(a, b spec.JobRun) int { return a.Key().Compare(b.Key()) })
+	if ask.Limit > 0 && len(out) > ask.Limit {
+		out = out[:ask.Limit]
+	}
 	return out, nil
 }

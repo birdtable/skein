@@ -26,3 +26,4 @@ agents[].kinds[].out_tokens float64
 agents[].kinds[].in_tokens float64
 agents[].kinds[].in_unread int64
 agents[].notes int64
+more bool omitempty
