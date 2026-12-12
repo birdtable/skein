@@ -2,18 +2,25 @@
 // the line as the log keeps it, and its write through the forge's one write
 // to a run log, retried within the roster's [runlog] push_retries.
 // The fleet's worker under the Engine runs it, in the door's order; the
-// command a seat types only hands the line up.
+// command a seat types only hands the line up. The worker holds each line
+// and its writer (Writing) writes the lines of a minute together, one commit
+// a file, where each line was a commit of its own, 6 to 8 of the forge's
+// calls, on a budget every fleet of the login shares.
 package nowline
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"regexp"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -35,7 +42,14 @@ type Runs struct {
 	// Pause is the wait between tries of a write that failed in a way
 	// that passes: nil is a timer.
 	Pause func(context.Context, time.Duration) error
+	// Every is how often a writer (Writing) writes the lines held: 0 is
+	// Every's own, the floor of a worker's rounds.
+	Every time.Duration
 }
+
+// Every is how often a worker's writer writes the lines its Commands held,
+// where Runs sets none: a minute, the floor of its rounds.
+const Every = time.Minute
 
 // Keeping is r with the folder under state where project's lines the forge
 // would not take are kept; a state folder not read keeps none.
@@ -63,6 +77,21 @@ type Ask struct {
 	At              time.Time
 }
 
+// Digest is what a worker holds a line handed to it to: who and the text.
+func Digest(who, text string) string {
+	h := sha256.Sum256([]byte(names.Log + " now\x00" + who + "\x00" + text))
+	return hex.EncodeToString(h[:8])
+}
+
+// Said is l as its command says it: the file and the commit that holds it,
+// or, commit "", held for the fleet's writer.
+func (l Line) Said(commit string) string {
+	if commit == "" {
+		return "held for " + l.Repo + "'s run log, written with the fleet's other lines within " + Every.String() + ": " + l.Text
+	}
+	return fmt.Sprintf("%s in %s at %s: %s", l.File, l.Repo, commit[:min(len(commit), 12)], l.Text)
+}
+
 // Write puts a's line on the day's log of a's team's folder under r where
 // the team's log for the day is there already, r's own otherwise, as one
 // commit on the default branch, and is the line and that commit.
@@ -72,7 +101,7 @@ func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, 
 	r.catchUp(ctx, forge)
 	l := Line{Repo: r.Repo, File: teamLog(ctx, forge, r, a.Team, a.At), Text: lineText(a.Who, a.Text, a.At)}
 	e := runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text,
-		Message: "Run log: " + a.Who + "'s NOW line", Pause: r.Pause}
+		Message: message(a.Who), Pause: r.Pause}
 	commit, err := runlog.Append(ctx, forge, e, r.Retries)
 	if err != nil && (errors.Is(err, spec.ErrRunLogTransient) || errors.Is(err, context.DeadlineExceeded)) {
 		if kerr := r.Kept.Keep(e); kerr != nil {
@@ -116,11 +145,18 @@ func dayLog(folder string, at time.Time) string {
 // teamLog is the day's log in team's folder under r, where the team's log
 // for the day is there already; the folder's own otherwise.
 func teamLog(ctx context.Context, forge spec.Forge, r Runs, team string, at time.Time) string {
+	return teamFile(ctx, forge, r.Repo, dayLog(r.Folder, at), team)
+}
+
+// teamFile is own, a day's log in repo's runs folder, in team's folder
+// under it where the team's log for that day is there already; own
+// otherwise.
+func teamFile(ctx context.Context, forge spec.Forge, repo, own, team string) string {
 	if team != "" {
-		file := dayLog(r.Folder+"/"+team, at)
-		if got, err := forge.RunLog(ctx, r.Repo, file, ""); err == nil && got.Version != "" {
+		file := path.Join(path.Dir(own), team, path.Base(own))
+		if got, err := forge.RunLog(ctx, repo, file, ""); err == nil && got.Version != "" {
 			return file
 		}
 	}
-	return dayLog(r.Folder, at)
+	return own
 }

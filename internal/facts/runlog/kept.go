@@ -1,10 +1,10 @@
 package runlog
 
-// The lines the forge would not take: a NOW line whose write met failures
-// that pass past its tries is kept on the machine, a file to a line, and
-// the next `skein log now` of the project writes it before its own. A line
-// kept is a hand-over not lost; R9: keeping fails open, so a folder that
-// can't be written says the line is lost, never that it is kept.
+// The lines that wait for the forge: a NOW line a worker's writer holds
+// for its next write, and one whose write met failures that pass past its
+// tries, each kept on the machine, a file to a line, until a write takes it.
+// A line kept is a hand-over not lost; R9: keeping fails open, so a folder
+// that can't be written says the line is lost, never that it is kept.
 
 import (
 	"crypto/sha256"
@@ -32,6 +32,8 @@ type keptLine struct {
 	File    string `json:"file"`
 	Text    string `json:"text"`
 	Message string `json:"message"`
+	Team    string `json:"team,omitempty"`
+	Who     string `json:"who,omitempty"`
 }
 
 // name is the file a line is kept in: the same line is kept once.
@@ -48,7 +50,7 @@ func (k Kept) Keep(l Entry) error {
 	if err := os.MkdirAll(k.Dir, 0o700); err != nil {
 		return err
 	}
-	b, err := json.Marshal(keptLine{Repo: l.Repo, Runs: l.Runs, File: l.File, Text: l.Text, Message: l.Message})
+	b, err := json.Marshal(keptLine{Repo: l.Repo, Runs: l.Runs, File: l.File, Text: l.Text, Message: l.Message, Team: l.Team, Who: l.Who})
 	if err != nil {
 		return err
 	}
@@ -85,7 +87,7 @@ func (k Kept) Waiting() ([]Entry, error) {
 		if fi, err := f.Info(); err == nil {
 			at = fi.ModTime()
 		}
-		out = append(out, held{at, Entry{Repo: v.Repo, Runs: v.Runs, File: v.File, Text: v.Text, Message: v.Message}})
+		out = append(out, held{at, Entry{Repo: v.Repo, Runs: v.Runs, File: v.File, Text: v.Text, Message: v.Message, Team: v.Team, Who: v.Who}})
 	}
 	slices.SortStableFunc(out, func(a, b held) int { return a.at.Compare(b.at) })
 	lines := make([]Entry, len(out))

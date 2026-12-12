@@ -20,6 +20,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
 // StopGrace is how long git has, told to stop at its timeout, to take its
@@ -251,11 +252,21 @@ func Show(ctx context.Context, clone, ref, file string) ([]byte, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, errors.New("git show: there is no clone to read yet") // not fs.ErrNotExist: a missing clone is unread, never a clone without the file
 	case err != nil:
-		return nil, err
+		return nil, flippedBare(ctx, clone, err)
 	case len(out) > MaxShow:
 		return nil, ErrTooLarge
 	}
 	return out, nil
+}
+
+// flippedBare says what err's cause is where clone has a work tree and
+// core.bare=true: git then answers "not the top of its git repository" to
+// every read, which names nothing. Any other err comes back as it was.
+func flippedBare(ctx context.Context, clone string, err error) error {
+	if !BareWithWorkTree(ctx, clone) {
+		return err
+	}
+	return fmt.Errorf("%s: %w", workspace.BareLine(clone), err)
 }
 
 // lacks is whether err is gitrun's answer for a path the tree's listing

@@ -47,9 +47,19 @@ type Listing struct {
 	Reads  []spec.SessionRead
 	// NoList is why the runtime's own session list could not be read.
 	NoList []string
-	// Partial is a listing whose hook events or status sources were read
-	// only in part: a world read from it is never kept (R5).
-	Partial bool
+	// Partial is what a listing read only in part, its hook events or a
+	// status source, "" where it read them whole: a world read from one
+	// read in part is never kept (R5).
+	Partial string
+}
+
+// PartOf is a listing's Partial: what of its hook events (hooks) and its
+// status sources (unread) was left unread, "" where neither was.
+func PartOf(hooks string, unread []string) string {
+	if hooks != "" {
+		unread = append([]string{hooks}, unread...)
+	}
+	return strings.Join(unread, "; ")
 }
 
 // A Log is the log of past actions, read once.
