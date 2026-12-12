@@ -7,7 +7,6 @@ package cmd
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"time"
 
@@ -18,10 +17,10 @@ import (
 )
 
 // readDisk is what doctor says of the disk under d into r: the free space,
-// project's scratch and the shared caches, then every folder skein
+// project's scratch and the folders [disk] watch lists, then every folder skein
 // made, with its owner, what file claims and what was not read.
 func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
-	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project, false), project, os.Getenv, d.Home, os.UserCacheDir), readBackups(context.Background(), d, r), doctorSizes(d, r)) //nolint:forbidigo // cli.config.3 and .5: other tools' variables and cache folders, which no skein helper holds
+	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project, false), project), readBackups(context.Background(), d, r), doctorSizes(d, r))
 	got, missed := prune.Folders(doctor.Registry{}, d)
 	r.Dirs = make([]doctor.Folder, 0, len(got))
 	for _, f := range slices.Concat(got, prune.Claims(doctor.Registry{}, d, file, project)) {
@@ -70,18 +69,18 @@ func readSizes(d paths.Dirs, now time.Time) ([]spec.DatabaseSize, error) {
 	return EngineSizes(d.State)(ctx, now.AddDate(0, 0, -doctor.GrowthDays))
 }
 
-// doctorSizes is doctor's line for each database, and its warnings into r
+// doctorSizes is doctor's line for each folder [disk] watch lists, then each database, and its warnings into r
 // for each growing past [disk] store_growth. Sizes that could not be read
 // are said so on the line: an Engine that is not up is not doctor's failure.
 func doctorSizes(d paths.Dirs, r *DoctorReport) []string {
+	c, _ := thisMachineConfig(d) //nolint:errcheck // doctor says machine.toml's error already; an unread file leaves the default limit and lists no folder
 	rows, err := readSizes(d, time.Now())
 	if err != nil {
-		return []string{sizesUnread(err)}
+		return append(prune.WatchLines(c.Watch()), sizesUnread(err))
 	}
-	c, _ := thisMachineConfig(d) //nolint:errcheck // doctor says machine.toml's error already; an unread file leaves the default limit
 	lines, warnings := doctor.SizeLines(rows, c.StoreGrowth())
 	r.Warnings = append(r.Warnings, warnings...)
-	return lines
+	return append(prune.WatchLines(c.Watch()), lines...)
 }
 
 // reportSizes is the report's growth line, or what kept it unread.
