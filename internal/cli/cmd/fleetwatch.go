@@ -47,7 +47,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
-			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
+			applied, line, unread := roundRepairs(ctx, fl)
 			fl = reread(fl)
 			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
 			p, code := planFor(ctx, fl)

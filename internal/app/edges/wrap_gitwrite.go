@@ -69,9 +69,21 @@ func (w *gitWriteEdge) FastForward(ctx context.Context, clone, branch, lock stri
 	})
 }
 
+// UnflipBare is workspace.GitWrite's UnflipBare, recorded.
+func (w *gitWriteEdge) UnflipBare(ctx context.Context, clone, lock string) error {
+	return w.r.CallContext(ctx, w.adapter, "unflip bare", clone, func() (Sent, error) {
+		return Sent{}, w.g.UnflipBare(ctx, clone, lock)
+	})
+}
+
 // WorktreeRemove is workspace.GitWrite's WorktreeRemove, recorded.
 func (w *gitWriteEdge) WorktreeRemove(ctx context.Context, main, dir string) error {
 	return w.r.CallContext(ctx, w.adapter, "worktree remove", dir, func() (Sent, error) {
 		return Sent{}, w.g.WorktreeRemove(ctx, main, dir)
 	})
+}
+
+// Flipped is workspace.GitWrite's Flipped: a read, passed through.
+func (w *gitWriteEdge) Flipped(ctx context.Context, clone string) bool {
+	return w.g.Flipped(ctx, clone)
 }
