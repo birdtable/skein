@@ -5,7 +5,6 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -24,5 +23,5 @@ func nowWritten(r nowline.Runs, l nowline.Line, commit string, err error) int {
 	case err != nil:
 		return ending.As(ending.Failed, closed(ui.Refused("the line was not written: "+err.Error())))
 	}
-	return closed(ui.Done(fmt.Sprintf("%s in %s at %s: %s", l.File, l.Repo, commit[:min(len(commit), 12)], l.Text)))
+	return closed(ui.Done(l.Said(commit)))
 }

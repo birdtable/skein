@@ -1,6 +1,6 @@
 module github.com/birdtable/skein
 
-go 1.27.4
+go 1.27.5
 
 // The page's and the journeys' folders hold no Go. npm ci rewrites their node_modules, and
 // the page's build its dist, while go walks ./... in the same fan-out: go build, vet, test,
@@ -135,7 +135,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/telemetry v0.0.0-20261116191925-e77a43154acb // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect

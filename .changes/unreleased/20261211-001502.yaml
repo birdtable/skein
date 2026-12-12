@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - `skein up --apply --watch` for a fleet the running Engine does not keep hands the fleet over and leaves the Engine as it is. Before, a shell whose PATH or git differed from the one that wrote the Engine's unit unloaded and loaded the Engine every fleet shares, and a failed load left every fleet down. It says the unit differs and that `skein engine restart` loads the new one. An agent's session is refused any load, unload or run-again of the Engine, naming that command.
+time: 2026-12-11T00:15:02.000000+01:00

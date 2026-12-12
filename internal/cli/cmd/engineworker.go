@@ -8,6 +8,8 @@ package cmd
 import (
 	"context"
 
+	"github.com/birdtable/skein/internal/app/nowline"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -29,5 +31,5 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 		return code
 	}
 	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl)
-	return watchFleet(withCommands(ctx, fl, o.Fleet), fl)
+	return watchFleet(withCommands(nowline.Writing(ctx, logNowForge(), nowRuns(fl, "", ""), warned), fl, o.Fleet), fl)
 }
