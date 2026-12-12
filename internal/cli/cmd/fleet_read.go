@@ -57,7 +57,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	blind(&rep, l.NoList)
 	readFleetUse(ctx, r.fl, &rep)
 	r.fl.report = rep
-	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: rep.hooksUnread != "" || len(rep.Unread) > 0}
+	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: loop.PartOf(rep.hooksUnread, rep.Unread)}
 	for _, a := range rep.Agents {
 		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
