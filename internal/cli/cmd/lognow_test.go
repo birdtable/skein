@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -47,7 +48,7 @@ func logNowWorker(t *testing.T, file string, forge spec.Forge, who, text string)
 	var got spec.EngineApplied
 	capture(t, func() int {
 		got = doCommand(t.Context(), file, spec.EngineCommand{Fleet: "acme", Command: logNowCommand, Caller: who,
-			Plan: logNowDigest(who, text), Args: map[string]string{argText: text}})
+			Plan: nowline.Digest(who, text), Args: map[string]string{argText: text}})
 		return 0
 	})
 	return got
@@ -96,7 +97,7 @@ func TestANowLineLandsThroughTheWorkerInTheDoorsOrder(t *testing.T) { //nolint:p
 	var got spec.EngineApplied
 	capture(t, func() int {
 		got = doCommand(t.Context(), p.file, spec.EngineCommand{Fleet: "acme", Command: logNowCommand, Caller: "builder",
-			Plan: logNowDigest("builder", "asked"), Args: map[string]string{argText: "another"}})
+			Plan: nowline.Digest("builder", "asked"), Args: map[string]string{argText: "another"}})
 		return 0
 	})
 	if got.Code == 0 || f.Puts != 0 {

@@ -5,7 +5,6 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -14,15 +13,15 @@ import (
 )
 
 // nowWritten is the exit code of l's write to r's repo, which made commit
-// or failed with err.
-func nowWritten(r nowline.Runs, l nowline.Line, commit string, err error) int {
+// or failed with err, its words told to w.
+func nowWritten(w *acting, r nowline.Runs, l nowline.Line, commit string, err error) int {
 	switch {
 	case errors.Is(err, spec.ErrNotBuilt):
-		return ending.As(ending.Failed, closed(ui.Refused("the forge "+r.Repo+" is on does not write a run log: not supported, and nothing was written")))
+		return ending.As(ending.Failed, closedTo(w, ui.Refused("the forge "+r.Repo+" is on does not write a run log: not supported, and nothing was written")))
 	case errors.Is(err, nowline.ErrKept):
-		return closed(ui.NeedsYou("kept, not lost: "+r.Repo+" would not take the line, and the next skein log now writes it first", ""))
+		return closedTo(w, ui.NeedsYou("kept, not lost: "+r.Repo+" would not take the line, and the next skein log now writes it first", ""))
 	case err != nil:
-		return ending.As(ending.Failed, closed(ui.Refused("the line was not written: "+err.Error())))
+		return ending.As(ending.Failed, closedTo(w, ui.Refused("the line was not written: "+err.Error())))
 	}
-	return closed(ui.Done(fmt.Sprintf("%s in %s at %s: %s", l.File, l.Repo, commit[:min(len(commit), 12)], l.Text)))
+	return closedTo(w, ui.Done(l.Said(commit)))
 }

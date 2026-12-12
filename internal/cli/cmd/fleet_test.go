@@ -97,7 +97,8 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 	}
 	sd, _ := agentState(envDirs(t), "acme", "hub")
 	b, err := os.ReadFile(filepath.Join(sd, "settings.json"))
-	if err != nil || !strings.Contains(string(b), `"SKEIN_CONFIG": "`+e.Hash+`"`) || !strings.Contains(string(b), `"SKEIN_KIND": "lead"`) {
+	if err != nil || !strings.Contains(string(b), `"SKEIN_CONFIG": "`+e.Hash+`"`) || !strings.Contains(string(b), `"SKEIN_KIND": "lead"`) ||
+		!strings.Contains(string(b), `"SKEIN_CORES": "2"`) {
 		t.Errorf("settings: %v\n%s", err, b)
 	}
 	if s, err := readLaunched(envDirs(t), "acme", "hub"); err != nil || len(s) != 36 {

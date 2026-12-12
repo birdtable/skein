@@ -12,30 +12,39 @@ const EngineLastHooksPath = "/last-hooks"
 
 // LastHooksAsk asks for the last event of Kinds of each session of the fleet
 // Project, from From to To, inclusive, and whether one of After's kinds came
-// later in the session by To. Sessions narrows it, every session when empty.
+// later in the session by To. Turns are the kinds that start or end a turn:
+// each row says the last of them too, so a turn's end stays read after a
+// later event of Kinds that ends no turn. Sessions narrows it, every
+// session when empty.
 type LastHooksAsk struct {
 	Contract int       `json:"contract"`
 	Project  string    `json:"project"`
 	Sessions []string  `json:"sessions,omitempty"`
 	Kinds    []string  `json:"kinds"`
 	After    []string  `json:"after"`
+	Turns    []string  `json:"turns,omitempty"`
 	From     time.Time `json:"from"`
 	To       time.Time `json:"to"`
 }
 
 // A LastHook is a session's last hook event: Why is an attention's, and Call
-// what a permission prompt asks for, where its line kept it. Tool is
-// when its last tool event came, zero for none; a row with only that has no
-// Kind and no At.
+// what a permission prompt asks for, where its line kept it. Turn is the
+// kind of the session's last event of the ask's Turns, TurnAt when it came
+// and Background the background tasks it said still run, the runtime's own
+// count, 0 where it said none. Tool is when its last tool event came, zero
+// for none; a row with only that has no Kind and no At.
 type LastHook struct {
-	Session string    `json:"session"`
-	Agent   string    `json:"agent"`
-	Kind    string    `json:"kind"`
-	Why     string    `json:"why,omitempty"`
-	Call    string    `json:"call,omitempty"`
-	At      time.Time `json:"at"`
-	After   bool      `json:"after,omitempty"`
-	Tool    time.Time `json:"tool,omitzero"`
+	Session    string    `json:"session"`
+	Agent      string    `json:"agent"`
+	Kind       string    `json:"kind"`
+	Why        string    `json:"why,omitempty"`
+	Call       string    `json:"call,omitempty"`
+	At         time.Time `json:"at"`
+	After      bool      `json:"after,omitempty"`
+	Tool       time.Time `json:"tool,omitzero"`
+	Turn       string    `json:"turn,omitempty"`
+	TurnAt     time.Time `json:"turn_at,omitzero"`
+	Background int       `json:"background,omitempty"`
 }
 
 // EngineLastHookRows answers it, a session's row each.

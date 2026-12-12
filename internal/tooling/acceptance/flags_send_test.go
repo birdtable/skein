@@ -16,11 +16,14 @@ import (
 )
 
 // sendFlagRows are send's refusals that need no fleet: a note over inbox.MaxText (1000
-// characters) is refused before any roster is read, a usage error, naming --body-file as the way past
+// bytes) is refused before any roster is read, a usage error, naming --body-file as the way past
 // it; a flag with no agent named is refused by its argument rule, a usage error.
 var sendFlagRows = []flagRow{
-	{name: "a note of 1001 characters names --body-file", args: []string{"send", "builder", strings.Repeat("x", 1001), "--apply"}, flags: []string{"--apply"},
-		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 characters, and one note holds 1000", "skein send builder --body-file <file> --apply"}},
+	{name: "a note of 1001 bytes names --body-file", args: []string{"send", "builder", strings.Repeat("x", 1001), "--apply"}, flags: []string{"--apply"},
+		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 bytes, and one note holds 1000", "skein send builder --body-file <file> --apply"}},
+	{name: "a note of 990 characters, 20 of them two bytes, is refused at the 1010 bytes the limit compared",
+		args: []string{"send", "builder", strings.Repeat("x", 970) + strings.Repeat("é", 20), "--apply"}, flags: []string{"--apply"},
+		code: ending.Code(ending.Usage), stderr: []string{"the note is 1010 bytes, and one note holds 1000"}},
 	{name: "send --held names no agent", args: []string{"send", "--held"}, flags: []string{"--held"},
 		code: ending.Code(ending.Usage), stderr: []string{"accepts 1 arg(s), received 0"}},
 }

@@ -8,12 +8,15 @@ package store
 // own, src edges-day, one a kind, adapter, op, target, outcome and reason,
 // whose count is the calls it holds: what reads the edges' sums
 // (MachineEventSums) reads an old day from it as it read the rows, never as
-// none (R5). A rollup is kept for good.
+// none (R5) and never twice: a day's rows still held beside its rollup, a
+// sweep between its roll-up and its deletes, are read as the rollup alone.
+// A rollup is kept for good.
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -42,6 +45,30 @@ func edgeClasses() (ok, failed edgeClass) {
 // on a day before cut-off $1.
 func edgeRow(c edgeClass) string {
 	return `e.src = '` + edgeSrc + `' AND starts_with(e.kind, '` + spec.EdgeKindPrefix + `') AND e."at" < $1 AND ` + c.cond
+}
+
+// edgeDay is the UTC day of an events row e's time, as its rollup names it.
+const edgeDay = `date_trunc('day', e."at" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`
+
+// rollupID is the id of a day's rollup, each part an SQL expression: the
+// day, the class's name, and the group it sums (its project, kind, adapter,
+// op, target, outcome and reason, in that order). The sweep writes it and
+// the sums read it, so the two name a rollup alike.
+func rollupID(day, class string, group []string) string {
+	return `'` + edgeDaySrc + `:' || strftime(` + day + `, '%Y-%m-%d') || ':' || ` + class + ` || ':' || md5(concat_ws(':', ` +
+		strings.Join(group, ", ") + `))`
+}
+
+// rolledUp is true of an events row e that is one of skein's outside calls
+// whose day's rollup is written: the rollup counts it, so a read of the sums
+// leaves the row out while the sweep has yet to delete it.
+func rolledUp() string {
+	ok, failed := edgeClasses()
+	class := `CASE WHEN ` + ok.cond + ` THEN '` + ok.name + `' ELSE '` + failed.name + `' END`
+	return `(e.src = '` + edgeSrc + `' AND starts_with(e.kind, '` + spec.EdgeKindPrefix + `') AND ` +
+		rollupID(edgeDay, class, []string{"e.project", "e.kind", `coalesce(e.fields->>'adapter', '')`, `coalesce(e.fields->>'op', '')`,
+			`coalesce(e.fields->>'target', '')`, `coalesce(e.fields->>'outcome', '')`, `coalesce(e.fields->>'reason', '')`}) +
+		` IN (SELECT id FROM events WHERE src = '` + edgeDaySrc + `'))`
 }
 
 // SweepEdges rolls up each whole day before okBefore of successful calls, and
@@ -163,23 +190,24 @@ func (w *Writer) sweepEdgeClass(ctx context.Context, c edgeClass, cutoff time.Ti
 
 // rollUp is the insert of c's rollups of every day before cut-off $1 that has
 // none yet: one row a day, kind, adapter, op, target, outcome and reason, its
-// count the calls (a sum row's count, else 1), its failures, and the median
-// and 99th percentile of a call's time, a sum row weighing as one call of its
-// mean. The id names the day, the class and the group, so the insert is the
-// same row however often it runs.
+// count the calls (a sum row's count, else 1), its failures, the latest
+// call's time in microseconds, and the median and 99th percentile of a
+// call's time, a sum row weighing as one call of its mean. The id names the
+// day, the class and the group (rollupID), so the insert is the same row
+// however often it runs.
 func rollUp(c edgeClass) string {
 	return `INSERT INTO events (id, "at", project, kind, src, machine, fields)
-SELECT 'edges-day:' || strftime(day, '%Y-%m-%d') || ':` + c.name + `:' || md5(concat_ws(':', project, kind, adapter, op, target, outcome, reason)),
+SELECT ` + rollupID("day", "'"+c.name+"'", strings.Fields("project kind adapter op target outcome reason")) + `,
 	day, project, kind, '` + edgeDaySrc + `', machine,
 	json_object('adapter', adapter, 'op', op, 'target', target, 'outcome', outcome, 'reason', reason,
 		'day', strftime(day, '%Y-%m-%d'), 'count', calls, 'failures', CASE WHEN outcome = 'ok' THEN 0 ELSE calls END,
-		'p50_ns', p50, 'p99_ns', p99)
+		'latest_us', latest_us, 'p50_ns', p50, 'p99_ns', p99)
 FROM (
-	SELECT date_trunc('day', e."at" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS day, e.project, e.kind, any_value(e.machine) AS machine,
+	SELECT ` + edgeDay + ` AS day, e.project, e.kind, any_value(e.machine) AS machine,
 		coalesce(e.fields->>'adapter', '') AS adapter, coalesce(e.fields->>'op', '') AS op,
 		coalesce(e.fields->>'target', '') AS target, coalesce(e.fields->>'outcome', '') AS outcome,
 		coalesce(e.fields->>'reason', '') AS reason,
-		sum(coalesce(try_cast(e.fields->>'count' AS BIGINT), 1)) AS calls,
+		sum(coalesce(try_cast(e.fields->>'count' AS BIGINT), 1)) AS calls, epoch_us(max(e."at")) AS latest_us,
 		CAST(quantile_cont(try_cast(e.fields->>'duration_ns' AS DOUBLE) / coalesce(try_cast(e.fields->>'count' AS BIGINT), 1), 0.5) AS BIGINT) AS p50,
 		CAST(quantile_cont(try_cast(e.fields->>'duration_ns' AS DOUBLE) / coalesce(try_cast(e.fields->>'count' AS BIGINT), 1), 0.99) AS BIGINT) AS p99
 	FROM events e WHERE ` + edgeRow(c) + `

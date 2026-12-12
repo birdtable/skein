@@ -137,7 +137,7 @@ func digestFor(in spec.Event, s spec.Send, d Deps) (string, error) {
 	why := "held for " + agent + ": you are past message_max to it in the window, so this joins the notes waiting in its inbox, which skein delivers together as one at its next delivery. Nothing is lost; still, batch what comes next into one message at your next checkpoint. It is " +
 		id + ": " + names.Expand(names.Tool+" {send} "+agent+" --withdraw "+id+" --apply") + " takes it back while it is held"
 	if kept != "" {
-		why += fmt.Sprintf(". The message is over a note's %d characters: it was kept whole in %s, and the agent is sent a pointer to it", inbox.MaxText, kept)
+		why += fmt.Sprintf(". The message is over a note's %d bytes: it was kept whole in %s, and the agent is sent a pointer to it", inbox.MaxText, kept)
 	}
 	return why, nil
 }
