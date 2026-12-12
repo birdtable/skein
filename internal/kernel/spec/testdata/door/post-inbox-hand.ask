@@ -6,3 +6,4 @@ agent string
 ids []string omitempty
 at time.Time omitzero
 why string omitempty
+after *int64 omitempty

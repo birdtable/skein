@@ -4,3 +4,8 @@ ask spec.JobRunsAsk
 ask.machine string
 ask.since time.Time
 ask.agent string omitempty
+ask.after *spec.JobRunKey omitempty
+ask.after.started_at time.Time
+ask.after.job string
+ask.after.slot int
+ask.limit int omitempty

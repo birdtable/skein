@@ -1,0 +1,3 @@
+body: |-
+  - `skein job history`, the morning report and an agent's held notes read whole, however long. Each came from the Engine in one answer, which skein reads at most 1 MiB of: job history over more than about a day of runs, the report of a busy night and an inbox of several hundred notes ended with "unexpected EOF". Each now comes a page at a time.
+time: 2026-12-12T19:41:59.000000+00:00

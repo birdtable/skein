@@ -20,6 +20,12 @@ type DoorLines struct {
 	First, Each any
 }
 
+// DoorPageBytes is the most the rows of one page of a list hold as the
+// door answers them, unless its one row is larger: under the most a client
+// reads of one answer, so a list longer than that comes back a page at a
+// time, each page read after the last row of the one before.
+const DoorPageBytes = 768 << 10
+
 // DoorAppliedOne is the path of one Command's answer, by its id.
 const DoorAppliedOne = EngineAppliedPath + "/{id}"
 
