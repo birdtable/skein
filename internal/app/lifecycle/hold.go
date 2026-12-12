@@ -70,15 +70,21 @@ func LiveHolds(f *formation.Formation, dirs paths.Dirs, now time.Time, source fu
 	}
 }
 
-// NewHold is the hold of scope (the project, or a repo as owner/name) and
-// branch, a pattern or "", by owner until a condition for a reason, begun
-// at now: its id is the first six hex characters of a digest of what it
-// holds, who and when, after an h.
-func NewHold(f *formation.Formation, scope, branch, owner, until, reason string, now time.Time) (phase.Hold, error) {
-	h := phase.Hold{Scope: strings.TrimSpace(scope), Branch: strings.TrimSpace(branch), Owner: strings.TrimSpace(owner),
-		Until: strings.TrimSpace(until), Reason: strings.TrimSpace(reason), Since: now.UTC().Format(holdSince)}
+// A HoldAsk is a new hold as a person gives it: its scope (the project, or
+// a repo as owner/name), a branch pattern or none, its owner, condition
+// and reason.
+type HoldAsk struct {
+	Scope, Branch, Owner, Until, Reason string
+}
+
+// NewHold is the hold a asks for, begun at now: its id is the first six hex
+// characters of a digest of what it holds, who and when, after an h.
+func NewHold(f *formation.Formation, a HoldAsk, now time.Time) (phase.Hold, error) {
+	given := a.Scope
+	h := phase.Hold{Scope: strings.TrimSpace(a.Scope), Branch: strings.TrimSpace(a.Branch), Owner: strings.TrimSpace(a.Owner),
+		Until: strings.TrimSpace(a.Until), Reason: strings.TrimSpace(a.Reason), Since: now.UTC().Format(holdSince)}
 	if h.Scope != f.Project && strings.Count(h.Scope, "/") != 1 {
-		return phase.Hold{}, fmt.Errorf("%q is no scope: give the project, %s, or a repo as owner/name", scope, f.Project)
+		return phase.Hold{}, fmt.Errorf("%q is no scope: give the project, %s, or a repo as owner/name", given, f.Project)
 	}
 	sum := sha256.Sum256([]byte(strings.Join([]string{h.Scope, h.Branch, h.Owner, h.Since}, "|")))
 	h.ID = "h" + hex.EncodeToString(sum[:])[:6]

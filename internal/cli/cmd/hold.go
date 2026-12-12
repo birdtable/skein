@@ -19,9 +19,9 @@ import (
 // HoldOptions are hold's arguments: a new hold's scope, branch pattern,
 // owner, condition and reason, or the id of the hold to lift.
 type HoldOptions struct {
-	File                                string
-	Scope, Branch, Owner, Until, Reason string
-	Lift                                string
+	File string
+	lifecycle.HoldAsk
+	Lift string
 }
 
 // Hold lists the push holds, prints a new one's entry, or says which to lift.
@@ -32,7 +32,7 @@ func Hold(d paths.Dirs, o HoldOptions) int {
 	}
 	now := fleetNow()
 	if o.Scope != "" {
-		h, err := lifecycle.NewHold(f, o.Scope, o.Branch, o.Owner, o.Until, o.Reason, now)
+		h, err := lifecycle.NewHold(f, o.HoldAsk, now)
 		if err != nil {
 			return ending.As(ending.Usage, ui.Die("%v", err))
 		}

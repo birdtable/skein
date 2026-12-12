@@ -16,6 +16,7 @@ import (
 // What it costs when this fails: a frozen repo takes a push mid-train, or
 // a hold on one repo stops the whole fleet and its agents ask when it lifts.
 func TestAPushInsideAHoldIsRefusedNamingItsOwnerConditionAndReason(t *testing.T) {
+	t.Parallel()
 	building := HookPhase{Configured: true, Name: "building", Decision: "AC-11", Repos: []string{"*"}}
 	hold := func(scope, branch string) Hold {
 		return Hold{ID: "h1a2b3c", Scope: scope, Branch: branch, Owner: "hub", Until: "v0.5.0 ships", Reason: "the push hook changes"}
@@ -65,6 +66,7 @@ func TestAPushInsideAHoldIsRefusedNamingItsOwnerConditionAndReason(t *testing.T)
 // The first hold a line is inside is the one that refuses it, and a line
 // the gate does not hold is no hold's business.
 func TestTheFirstHoldRefusesAndAnUngatedLineIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	g := push("git push")
 	g.Project = "acme"
 	g.Phase.Holds = []Hold{

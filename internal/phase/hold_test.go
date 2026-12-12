@@ -13,6 +13,7 @@ import (
 // What it costs when this fails: a hold with a typo lifts every hold in
 // silence, or a hold with no reason refuses pushes with nothing to read.
 func TestAPhaseFileReadsItsHoldsAndABadHoldIsUnread(t *testing.T) {
+	t.Parallel()
 	const head = `{"phase":"building","decision":"AC-11","holds":[`
 	ok := head + `{"id":"h1a2b3c","scope":"acme/shop","branch":"release/*","owner":"hub","until":"0.5.0 ships","reason":"the hook changes","since":"2026-12-12T19:40Z"}]}`
 	f, err := Parse([]byte(ok))

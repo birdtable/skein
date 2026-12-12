@@ -38,17 +38,17 @@ func TestANewHoldIsAnEntryThePhaseFileReads(t *testing.T) {
 	t.Parallel()
 	f := holdRoster(t)
 	at := time.Date(2026, 12, 12, 19, 40, 31, 0, time.UTC)
-	h, err := NewHold(f, "acme/shop", "release/*", "hub", "v0.5.0 ships", "the push hook changes", at)
+	h, err := NewHold(f, HoldAsk{Scope: "acme/shop", Branch: "release/*", Owner: "hub", Until: "v0.5.0 ships", Reason: "the push hook changes"}, at)
 	if err != nil || !strings.HasPrefix(h.ID, "h") || len(h.ID) != 7 || h.Since != "2026-12-12T19:40Z" {
 		t.Fatalf("%+v %v", h, err)
 	}
-	if again, _ := NewHold(f, "acme/shop", "release/*", "hub", "v0.5.0 ships", "other words", at.Add(20*time.Second)); again.ID != h.ID {
+	if again, _ := NewHold(f, HoldAsk{Scope: "acme/shop", Branch: "release/*", Owner: "hub", Until: "v0.5.0 ships", Reason: "other words"}, at.Add(20*time.Second)); again.ID != h.ID {
 		t.Errorf("the same hold at the same minute: %s and %s", h.ID, again.ID)
 	}
 	if p, err := phase.Parse([]byte(`{"phase":"building","decision":"AC-11","holds":[` + h.Entry() + `]}`)); err != nil || p.Holds[0] != h {
 		t.Errorf("the entry does not read: %+v %v", p, err)
 	}
-	if h, err := NewHold(f, "acme", "", "hub", "noon", "r", at); err != nil || h.Scope != "acme" {
+	if h, err := NewHold(f, HoldAsk{Scope: "acme", Branch: "", Owner: "hub", Until: "noon", Reason: "r"}, at); err != nil || h.Scope != "acme" {
 		t.Errorf("the project: %+v %v", h, err)
 	}
 	for name, c := range map[string]struct{ scope, branch, owner, until, reason, says string }{
@@ -57,7 +57,7 @@ func TestANewHoldIsAnEntryThePhaseFileReads(t *testing.T) {
 		"a path":           {"acme/shop/x", "", "hub", "noon", "r", "is no scope"},
 		"a broken pattern": {"acme/shop", "release/[", "hub", "noon", "r", "no pattern"},
 	} {
-		if _, err := NewHold(f, c.scope, c.branch, c.owner, c.until, c.reason, at); err == nil || !strings.Contains(err.Error(), c.says) {
+		if _, err := NewHold(f, HoldAsk{Scope: c.scope, Branch: c.branch, Owner: c.owner, Until: c.until, Reason: c.reason}, at); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want %q", name, err, c.says)
 		}
 	}
