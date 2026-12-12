@@ -929,16 +929,16 @@ func (c Config) checkJobs() []error {
 				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
 			}
 		}
-		for _, e := range j.Examples {
-			if strings.TrimSpace(e) == "" || strings.ContainsAny(e, "\n\r") {
-				errs = append(errs, fmt.Errorf("jobs.%s.examples: %q is not one command line", name, e))
-			}
-		}
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {
 					errs = append(errs, fmt.Errorf("jobs.%s.%s: %w", name, key, err))
 				}
+			}
+		}
+		for _, e := range j.Examples {
+			if strings.TrimSpace(e) == "" || strings.ContainsAny(e, "\n\r") {
+				errs = append(errs, fmt.Errorf("jobs.%s.examples: %q is not one command line", name, e))
 			}
 		}
 	}
