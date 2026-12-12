@@ -46,15 +46,14 @@ type keptRead struct {
 }
 
 // Snapshot is what c's last Read observed, at at, with the ledger as mark
-// found it; ok is false where the read or the mark left something unread,
-// which no command takes from a snapshot.
+// found it; ok is false where the read or the mark left something unread
+// (NotWhole says what), which no command takes from a snapshot.
 func (c *Crew) Snapshot(at time.Time, mark plan.Mark) (Snapshot, bool) {
-	w := c.World
-	lines, bad, read := mark.Lines()
-	if !read || w.Unread != "" || w.NoList != "" || w.NoLedger != "" || w.LedgerLater ||
-		w.Fleet.Unread != "" || w.Fleet.MachineUnread != "" || w.Fleet.Reserved != 0 || c.listed.Partial {
+	if c.NotWhole(mark) != "" {
 		return Snapshot{}, false
 	}
+	w := c.World
+	lines, bad, _ := mark.Lines()
 	s := Snapshot{At: at.UTC(), Lines: lines, Bad: bad, Observed: w.Observed, Fleet: w.Fleet, Boot: w.Boot, Unbooted: w.BootUnread}
 	s.Sessions = c.Sessions()
 	roster := map[string]bool{}
@@ -74,6 +73,32 @@ func (c *Crew) Snapshot(at time.Time, mark plan.Mark) (Snapshot, bool) {
 		s.Reads = append(s.Reads, k)
 	}
 	return s, true
+}
+
+// NotWhole is what c's last Read, or the ledger as mark found it, left
+// unread, the first of them; "" where the read was whole.
+func (c *Crew) NotWhole(mark plan.Mark) string {
+	w := c.World
+	_, _, read := mark.Lines()
+	for _, why := range []struct {
+		is   bool
+		what string
+	}{
+		{!read, "the ledger was not read"},
+		{w.Unread != "", w.Unread},
+		{w.NoList != "", "claude's session list: " + w.NoList},
+		{w.NoLedger != "", "the ledger: " + w.NoLedger},
+		{w.LedgerLater, "the ledger waits for the Engine to start"},
+		{w.Fleet.Unread != "", "the fleet's sessions: " + w.Fleet.Unread},
+		{w.Fleet.MachineUnread != "", "the machine's sessions: " + w.Fleet.MachineUnread},
+		{w.Fleet.Reserved != 0, "a start admitted this round is not yet settled"},
+		{c.listed.Partial != "", c.listed.Partial},
+	} {
+		if why.is {
+			return why.what
+		}
+	}
+	return ""
 }
 
 // ReadFrom is Read with what costs most taken from s, at now: the

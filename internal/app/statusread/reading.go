@@ -29,15 +29,20 @@ type Kept struct {
 }
 
 // KeptOf is project's reading from r at now: young and whole, it is taken
-// and its age said; stale, it is said so and read live; none or no Engine,
-// read live, the stale line the only one a person is told.
+// and its age said; stale, it is said so, with why its last build failed,
+// and read live; none or no Engine, read live, the stale line the only one a
+// person is told.
 func KeptOf(ctx context.Context, r FleetReadings, project string, now time.Time) Kept {
 	got, err := r.Reading(ctx, project)
 	switch {
 	case err != nil || got.None || len(got.Report) == 0:
 		return Kept{Live: true}
 	case got.Stale || now.Sub(got.At) > spec.ReadingStaleAfter:
-		return Kept{Live: true, Line: "the Engine's reading is " + age(now, got.At) + " old, past " + spec.ReadingStaleAfter.String() + ": read live"}
+		line := "the Engine's reading is " + age(now, got.At) + " old, past " + spec.ReadingStaleAfter.String() + ": read live"
+		if got.Failed != "" {
+			line += "; its last build failed: " + got.Failed
+		}
+		return Kept{Live: true, Line: line}
 	}
 	line := "the fleet, as the Engine read it " + age(now, got.At) + " ago"
 	if got.Rebuilding {
