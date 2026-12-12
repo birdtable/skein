@@ -81,17 +81,18 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 
 	replay := func(t *testing.T, events []hookEvent, from, to time.Time) []string {
 		t.Helper()
-		file := idleLeadFleet(t, time.Now(), "busy", "")
+		start := time.Now()
+		file := idleLeadFleet(t, start, "busy", "")
 		_ = os.MkdirAll(filepath.Join(filepath.Dir(file), "agents"), 0o700)
 		if err := os.WriteFile(filepath.Join(filepath.Dir(file), "agents", "builder-2.toml"), []byte("idle_notice_after = \"15m\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		var told []string
-		// every time moves by one shift, so the replay starts now and the
+		// every time moves by one shift, so the replay starts at start and the
 		// rounds five minutes apart run ahead of the clock: the Engine's reading
 		// is still asked at the clock's now, so BackgroundReach is the state
 		// test's to hold, not this one's
-		shift := time.Since(from)
+		shift := start.Sub(from)
 		for v := from; !v.After(to); v = v.Add(5 * time.Minute) {
 			now := v.Add(shift)
 			row := rowAt(events, v)
