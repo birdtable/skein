@@ -22,11 +22,9 @@ var errProbeUnread = errors.New("the run read nothing")
 // It changes no argument and no result; a run that read nothing is a failed
 // edge, a command that exited non-zero is not (that is its answer).
 func WrapProbe(run spec.ProbeRun, r *Recorder) spec.ProbeRun {
-	if err := Register(probeLink); err != nil {
-		panic(err) // the same Link every time, so it cannot be refused
-	}
+	_ = Register(probeLink) //nolint:errcheck // the same Link every time, so it cannot be refused
 	return func(ctx context.Context, c spec.ProbeCmd) (res spec.ProbeResult) {
-		_ = r.Call("probe", "run", c.Name, func() (Sent, error) {
+		_ = r.Call("probe", "run", c.Name, func() (Sent, error) { //nolint:errcheck // the result is the run's, the error only the edge's
 			res = run(ctx, c)
 			if res.Outcome == spec.ProbeUnread {
 				return Sent{}, errProbeUnread
