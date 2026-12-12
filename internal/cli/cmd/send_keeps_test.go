@@ -189,9 +189,10 @@ func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) {
 //
 // What it costs when this fails: the command is the way round the note
 // limit, and every note an agent in a loop sends wakes its receiver.
-func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_AGENT and swaps EngineKept and the dry run, the package's own
+func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) { //nolint:paralleltest // serial: it sets the acting caller and swaps EngineKept and the dry run, the package's own
 	p := landed(t)
-	t.Setenv("SKEIN_AGENT", "hub")
+	act.Store(&acting{agent: "hub", project: "acme"}) // the caller, as a Command's in the worker: an agent, not the operator
+	t.Cleanup(func() { act.Store(nil) })
 	kept := &contract.Kept{}
 	swap(t, &EngineKept, func(string) spec.EngineKept { return kept })
 	count := func(n int) {

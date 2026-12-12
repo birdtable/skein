@@ -82,7 +82,7 @@ func (s SendRate) KeptHeld(ctx context.Context, d paths.Dirs, v RateVerdict, tex
 	if !v.Held {
 		return false
 	}
-	_ = ledger.AppendContext(ctx, d, ledger.Line{At: s.At, Project: s.Project, Agent: s.To, Action: ledger.Sent,
-		Reason: fmt.Sprintf("a note from %s, %d characters, %s", s.From, utf8.RuneCountInString(text), heldBySend), By: s.From, Ticket: ticket}) //nolint:errcheck // the note is posted; a round reads the inbox
+	_ = ledger.AppendContext(ctx, d, ledger.Line{At: s.At, Project: s.Project, Agent: s.To, Action: ledger.Sent, //nolint:errcheck // the note is posted; a round reads the inbox
+		Reason: fmt.Sprintf("a note from %s, %d characters, %s", s.From, utf8.RuneCountInString(text), heldBySend), By: s.From, Ticket: ticket})
 	return true
 }
