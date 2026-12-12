@@ -1,0 +1,3 @@
+body: |-
+  - `skein status` now shows the CPU seconds each agent's processes used over the last 12 hours, and how many of them ran outside a `skein job`, as the Engine's watch read them; an agent it has not read shows none. A new `[watch] cpu_outside_job = { cores = 3, minutes = 2 }` in machine.toml tells an agent's lead once when its processes outside a job hold more cores than that for that long, naming the program and the cores used.
+time: 2026-12-12T20:25:00.000000Z

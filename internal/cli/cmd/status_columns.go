@@ -16,7 +16,7 @@ type agentRun struct {
 // queued. "" when none is known.
 func (a AgentStatus) columns() string {
 	var out []string
-	for _, c := range [][2]string{{"model", a.Model}, {"effort", a.Effort}, {"account", a.Account}, {"held by", a.holding()}} {
+	for _, c := range [][2]string{{"model", a.Model}, {"effort", a.Effort}, {"account", a.Account}, {"held by", a.holding()}, {"cpu", a.cpuWords()}} {
 		if c[1] != "" {
 			out = append(out, ", "+c[0]+" "+c[1])
 		}

@@ -58,3 +58,29 @@ func diskWaits(d paths.Dirs, project string) (map[string]bool, error) {
 	}
 	return on, nil
 }
+
+// HolderPIDs are the pids of the `skein job` processes that hold a slot of
+// project's, by agent: the roots of the trees whose CPU is a job's. The
+// second result is why a slot could not be read, in which case the pids of
+// the others are still given and the caller reads that agent's outside-job
+// CPU as unread.
+func HolderPIDs(d paths.Dirs, project string, slots map[string]int) (map[string][]int, []string) {
+	pids, unread := map[string][]int{}, []string(nil)
+	for name, k := range slots {
+		dir, err := Dir(d, name)
+		if err == nil {
+			var st Status
+			if st, err = Read(dir, k); err == nil {
+				for _, h := range st.Holders {
+					if h.Project == project && h.Agent != "" && h.PID > 0 && h.Slot >= 0 {
+						pids[h.Agent] = append(pids[h.Agent], h.PID)
+					}
+				}
+				continue
+			}
+		}
+		unread = append(unread, "job "+name+"'s slots: "+err.Error())
+	}
+	slices.Sort(unread)
+	return pids, unread
+}
