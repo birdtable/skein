@@ -80,7 +80,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     permissions:
       contents: read
-    uses: birdtable/ci/.github/workflows/go-lib.yml@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+    uses: birdtable/ci/.github/workflows/go-lib.yml@46538d1c3fef6dff8d751e6c4fc31781c37ca9fe # main, 2026-12-12
     with:
       select: domain
       # skein's selection, gta and its policy, read from the head against the base: every file it
@@ -99,6 +99,7 @@ jobs:
       os-pr: '["ubuntu-latest"]'
       os-label: '["macos-latest"]'
       macos: label
+      split: '{"macos": {"by": "size", "parts": 4}}'
       prepare: .github/ci/prepare.sh
       test-timeout: 20m
       # ci-page-tests' members diff CI_BASE...HEAD, so every checkout holds the history.
@@ -254,7 +255,7 @@ jobs:
         run: |
           echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
           exit 1
-      - uses: birdtable/ci/actions/verdict@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+      - uses: birdtable/ci/actions/verdict@46538d1c3fef6dff8d751e6c4fc31781c37ca9fe # main, 2026-12-12
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
@@ -269,14 +270,14 @@ jobs:
       actions: read
     steps:
       # The tag's commit, on main: validate-sha checks it out, and refuses one main does not hold.
-      - uses: birdtable/ci/actions/validate-sha@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+      - uses: birdtable/ci/actions/validate-sha@46538d1c3fef6dff8d751e6c4fc31781c37ca9fe # main, 2026-12-12
         with:
           sha: ${{ github.sha }}
 
       # A green drain or merge-queue run of this file, in this repo and from its own code, whose
       # head has the tag's tree, which holds proved-tree-<tree> and whose every job is green or
       # skipped. Red without one.
-      - uses: birdtable/ci/actions/tree-proof@c3b65bb48aaa1e8a9e441b3a78a8b0e3b27e5761 # main, 2026-12-10
+      - uses: birdtable/ci/actions/tree-proof@46538d1c3fef6dff8d751e6c4fc31781c37ca9fe # main, 2026-12-12
         with:
           workflow-paths: '[".github/workflows/test.yml"]'
           proof-sources: batch,merge_group
