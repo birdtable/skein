@@ -30,6 +30,8 @@ type File struct {
 	Decision string `json:"decision"`
 	Why      string `json:"why,omitempty"`
 	Rule     string `json:"rule,omitempty"`
+	// Holds are the push holds in force (hold.go).
+	Holds []Hold `json:"holds,omitempty"`
 }
 
 // MaxFile is the most of a phase file read: a few lines.
@@ -50,6 +52,9 @@ func Parse(b []byte) (File, error) {
 		return File{}, errors.New("the phase file has no phase")
 	case f.Decision == "":
 		return File{}, errors.New("the phase file has no decision")
+	}
+	if err := checkHolds(f.Holds); err != nil {
+		return File{}, err
 	}
 	return f, nil
 }

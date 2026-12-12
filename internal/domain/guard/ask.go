@@ -33,6 +33,8 @@ type HookPhase struct {
 	// Ask are the agents and kinds the phase lets ask a person, and Repos
 	// the repos it lets a gated command reach; "*" is any.
 	Ask, Repos []string
+	// Holds are the phase file's push holds (hold.go).
+	Holds []Hold
 }
 
 // allows is whether list lets v: a "*" lets anything, and an empty v
@@ -88,6 +90,8 @@ type Decision struct {
 	// is held in the receiver's inbox instead, with the others past the limit.
 	Digest bool
 	Reason string
+	// Hold is the push hold that refused, by its id: the gate's.
+	Hold string
 }
 
 // Ask is the ask guard's decision on in, from the state. It
