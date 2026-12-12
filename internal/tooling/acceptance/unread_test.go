@@ -14,7 +14,8 @@ import (
 )
 
 // heldAndDeclared is a fleet whose builder runs in the fake tmux and whose
-// hub is declared, cap 3, both folders ready.
+// hub is declared, cap 3, both folders ready, and which the Engine keeps
+// none of.
 func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
@@ -31,6 +32,12 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	// up left tidy kept by the Engine, whose rounds would start the hub
+	// added next: each case's own command keeps it again, in its own
+	// environment
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())

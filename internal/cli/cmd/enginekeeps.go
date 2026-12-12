@@ -42,9 +42,12 @@ var keptFor = func() string { return os.Getenv(roundsVar) } //nolint:gochecknogl
 // to hand over once its Command is taken, or nil where it keeps fl so
 // already: by name and roster, so another caller's environment hands
 // nothing again, and an up hands a fleet kept for another command again
-// without roundsVar. err where the Engine's list can't be read, or keeps
-// fl's name with another roster.
+// without roundsVar, and nil for a crew with no roster. err where the
+// Engine's list can't be read, or keeps fl's name with another roster.
 func unkept(ctx context.Context, fl *crew, up bool) (*spec.Fleet, error) {
+	if fl.Roster == nil { // a Command for no roster's fleet: nothing to keep
+		return nil, nil
+	}
 	list, err := fleets(fl.Dirs)
 	if err != nil {
 		return nil, err

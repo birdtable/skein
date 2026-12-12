@@ -126,7 +126,7 @@ func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if o, ok := f.owned[name]; ok {
-		if o.File != file {
+		if !sameFile(o.File, file) {
 			return fmt.Errorf("%s is %w, %s", name, door.ErrHeld, o.File)
 		}
 		return nil
@@ -163,13 +163,14 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 	defer f.mu.Unlock()
 	held, ok := f.owned[fl.Name]
 	switch {
-	case ok && held.File != fl.File:
+	case ok && !sameFile(held.File, fl.File):
 		return nil, fmt.Errorf("%s is %w, %s: let it go first", fl.Name, door.ErrHeld, held.File)
 	case !ok:
 		if err := f.take(fl, listing); err != nil {
 			return nil, err
 		}
 	case listing && !maps.Equal(f.env[fl.Name], fl.Env):
+		fl.File = held.File // one file, listed as it is held
 		if f.keep != nil {
 			if err := f.keep(fl); err != nil {
 				return nil, fmt.Errorf("%s's new environment can't be put on the list of fleets this engine owns, so its worker keeps the one it had: %w", fl.Name, err)
@@ -178,6 +179,18 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 		f.env[fl.Name] = maps.Clone(fl.Env)
 	}
 	return f.list(), nil
+}
+
+// sameFile is whether the roster paths a and b name one file: the same
+// path, or the same once their links are followed, as a roster reached
+// through a linked folder (macOS's /var) is.
+func sameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ra, aerr := filepath.EvalSymlinks(a)
+	rb, berr := filepath.EvalSymlinks(b)
+	return aerr == nil && berr == nil && ra == rb
 }
 
 // ownable is why the fleet name, its roster file, can't be owned: a name
@@ -270,7 +283,7 @@ func (f *Fleets) letGoUnlisted(byName map[string]spec.Fleet, say func(format str
 		defer f.copying.Unlock()
 	}
 	for name, o := range f.owned {
-		if l, ok := byName[name]; ok && l.File == o.File {
+		if l, ok := byName[name]; ok && sameFile(l.File, o.File) {
 			f.env[name] = l.Env
 			continue
 		}

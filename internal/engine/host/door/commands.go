@@ -144,14 +144,15 @@ func (c *commands) hold(m spec.EngineCommand, k Keeper) (string, error) {
 	return c.take(m, k)
 }
 
-// owns is whether k owns fleet, with the roster file, where one is named.
-func owns(k Keeper, fleet, file string) bool {
+// owns is whether k owns fleet, with the roster file, where one is named,
+// and since when: a worker owned since is on its way, as if it asked then.
+func owns(k Keeper, fleet, file string) (bool, time.Time) {
 	for _, f := range k.Owned() {
 		if f.Name == fleet && (file == "" || f.File == file) {
-			return true
+			return true, f.Since
 		}
 	}
-	return false
+	return false, time.Time{}
 }
 
 // take holds m for its fleet's worker and answers its id. A fleet k does
@@ -161,7 +162,8 @@ func owns(k Keeper, fleet, file string) bool {
 // takes it. Refused, as spec.ErrEngineNoWorker, where the fleet
 // can't be put on call, or an owned fleet's worker does not ask for it.
 func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
-	owned, called := owns(k, m.Fleet, m.File), false
+	owned, since := owns(k, m.Fleet, m.File)
+	called := false
 	if !owned && m.File != "" {
 		if err := k.OnCall(m.Fleet, m.File, m.Env); err != nil {
 			return "", fmt.Errorf("%w: it does not own %s, and can't put it on call: %w", spec.ErrEngineNoWorker, m.Fleet, err)
@@ -177,7 +179,7 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	switch {
 	case !owned:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
-	case !called && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
+	case !called && c.asking[m.Fleet] == 0 && now.Sub(latest(c.asked[m.Fleet], since)) > workerGone:
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
@@ -193,6 +195,14 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 		delete(c.wake, queue)
 	}
 	return m.ID, nil
+}
+
+// latest is the later of a and b.
+func latest(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // next is the next Command for fleet's worker, waiting for one as r's

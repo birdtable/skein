@@ -203,15 +203,15 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 	})
 }
 
-// A plain up --apply makes one round and hands the Engine no fleet: no own
-// request and no line of the Engine's list, though it finds the Engine up.
-// Only up --apply --watch hands the fleet over, onto the Engine's list.
+// up --apply hands its fleet to the Engine for rounds once its round's
+// Command is done, onto the Engine's list, kept for up, so its rounds start
+// the roster; up --apply --watch finds it kept and hands nothing again.
 // stop --all tells the Engine to let the fleet go, and its dry run sends
 // nothing.
 //
-// What it costs when this fails: a person's one round leaves the fleet to
-// the Engine, which goes on starting agents that person meant to run once.
-func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
+// What it costs when this fails: a person's up leaves agents running that
+// no round wakes, stands down or starts again, with no notice to anyone.
+func TestUpHandsTheFleetToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
 	p := newAsleepProject(t)
 	service := launchd
 	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
@@ -229,8 +229,8 @@ func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:parallelte
 	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true } // the round's own Command, done
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	door.applied = nil
-	if code != 0 || len(door.own) != 0 || len(handed(t)) != 0 || strings.Contains(out, "the Engine owns") {
-		t.Fatalf("up --apply, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)
+	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) || got[0].Env[roundsVar] != "" {
+		t.Fatalf("up --apply, exit %d, listed %v: want acme handed over, kept for up:\n%s", code, got, out)
 	}
 	swap(t, &launchd, service) // --watch reads the unit's path for the fleet's environment, which the fake unit has none of
 	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
