@@ -164,12 +164,20 @@ func upArgs(o PlanOptions) map[string]string {
 }
 
 // withCommands starts the worker's Commands for fl beside its rounds, with the
-// roster at file, and is ctx: nothing where the binary has no socket.
-func withCommands(ctx context.Context, fl *crew, file string) context.Context {
-	if EngineCommands != nil {
-		go enginecmd.Serve(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
+// roster at file, and is ctx and the end of them: they stop asking and a
+// Command in hand is answered (enginecmd.Serve) before it returns, so the
+// worker exits after. Nothing runs where the binary has no socket.
+func withCommands(ctx context.Context, fl *crew, file string) (context.Context, func()) {
+	if EngineCommands == nil {
+		return ctx, func() {}
 	}
-	return ctx
+	asking, stop := context.WithCancel(ctx)
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		enginecmd.Serve(asking, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
+	}()
+	return ctx, func() { stop(); <-served }
 }
 
 // doCommand runs c in the worker as its caller, and is what it did.

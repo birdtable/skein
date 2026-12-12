@@ -189,7 +189,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
-	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
+	ended, served := runWorkers(wctx, c, fl, d.Ended), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	swept := make(chan struct{})
@@ -286,11 +286,19 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 }
 
 // runWorkers runs c's worker over fl's fleets until ctx ends, following
-// the list as it changes where c has one; the channel gets its end, nil
+// the list as it changes where c has one, and tells answer each worker's
+// end by the queue it asked by (Door.Ended); the channel gets its end, nil
 // at once where c runs no worker.
-func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
+func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(queue, why string)) <-chan error {
 	w := c.Workers
 	fl.keeping = w.Keeping
+	w.Ended = func(f spec.Fleet, why string) {
+		if f.OnCall {
+			answer(spec.OnCallQueue(f.Name), why)
+			return
+		}
+		answer(f.Name, why)
+	}
 	w.Fleets = fl.Workers
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }

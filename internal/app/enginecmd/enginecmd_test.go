@@ -259,3 +259,52 @@ func TestAWorkerOnCallEndsOnceNoCommandWaits(t *testing.T) {
 		t.Errorf("%d of its asks left, the test's end %v: want it to return of itself before c8", len(c.answers), ctx.Err())
 	}
 }
+
+// endsInHand is a worker's Commands that hand it one Command, then end
+// the worker's context as the Engine's stop does, with that Command in
+// hand, and note the context its answer was told back on.
+type endsInHand struct {
+	commands
+	doneCtx error
+}
+
+func (c *endsInHand) Done(ctx context.Context, a spec.EngineApplied) error {
+	c.doneCtx = ctx.Err()
+	return c.commands.Done(ctx, a)
+}
+
+// A worker told to end while it does a Command finishes it and tells its
+// answer back, neither on the ended context, and then asks for no other.
+//
+// What it costs when this fails: an Engine stop, a down or an up with a new
+// environment ends a fleet's worker mid-Command, and the command that handed
+// it waits its whole bound, five minutes, for an answer nobody sends, with
+// the Command maybe applied.
+func TestACommandInHandIsAnsweredPastTheWorkersEnd(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := &endsInHand{commands: commands{end: cancel, answers: []func() (spec.EngineCommand, bool, error){
+		func() (spec.EngineCommand, bool, error) {
+			return spec.EngineCommand{ID: "c7", Command: "stop"}, true, nil
+		},
+		func() (spec.EngineCommand, bool, error) {
+			return spec.EngineCommand{ID: "c8", Command: "park"}, true, nil
+		},
+	}}}
+	var doCtx error
+	Serve(ctx, c, "acme", func(inHand context.Context, _ spec.EngineCommand) spec.EngineApplied {
+		cancel() // the Engine ends the worker now
+		doCtx = inHand.Err()
+		return spec.EngineApplied{Code: 0}
+	}, time.Millisecond, func(string, ...any) {})
+	if doCtx != nil || c.doneCtx != nil {
+		t.Errorf("the Command in hand was done on %v and answered on %v, want neither ended", doCtx, c.doneCtx)
+	}
+	if len(c.done) != 1 || c.done[0].ID != "c7" {
+		t.Errorf("answered %+v, want c7's alone", c.done)
+	}
+	if len(c.answers) != 1 {
+		t.Errorf("%d of its asks left, want c8 never asked for once the worker was ended", len(c.answers))
+	}
+}

@@ -31,5 +31,8 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 		return code
 	}
 	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl)
-	return watchFleet(withCommands(nowline.Writing(ctx, logNowForge(), nowRuns(fl, "", ""), warned), fl, o.Fleet), fl)
+	ctx, served := withCommands(nowline.Writing(ctx, logNowForge(), nowRuns(fl, "", ""), warned), fl, o.Fleet)
+	code = watchFleet(ctx, fl)
+	served() // the rounds ended: a Command in hand answered before the process exits
+	return code
 }
