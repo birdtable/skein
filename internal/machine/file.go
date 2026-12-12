@@ -456,6 +456,11 @@ type Job struct {
 	// reaches the tree (./...), -race, -fuzz and -bench are never quick.
 	// Unset (0) leaves every run in the queue.
 	QuickPackages int `toml:"quick_packages"`
+	// Shell runs every command of this job through the caller's $SHELL,
+	// interactive, so the functions and aliases its startup files define
+	// apply, as they do where the command is typed (skein job --shell
+	// does it for one run). Unset, the command's program runs itself.
+	Shell bool `toml:"shell"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
