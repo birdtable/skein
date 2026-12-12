@@ -55,6 +55,9 @@ type held struct {
 	done    chan struct{}
 	applied spec.EngineApplied
 	ends    bool // the engine ends once this Command's answer is taken
+	// by is the queue whose worker took it, "" while none has: that
+	// worker answers it, or the door does once that worker ended (Ended).
+	by string
 }
 
 // commands is the Commands the engine holds, by id and by fleet in the
@@ -117,7 +120,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 	})
 	mux.HandleFunc("GET "+PendingPath, func(w http.ResponseWriter, r *http.Request) {
 		fleet := r.URL.Query().Get(spec.EngineFleetQuery)
-		cmd, ok := c.next(r, fleet, strays(k, fleet))
+		cmd, ok := c.next(r, fleet, func() string { return strays(k, fleet) })
 		if !ok {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -195,11 +198,29 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 		queue = spec.OnCallQueue(m.Fleet) // its worker on call's alone
 	}
 	c.queue[queue] = append(c.queue[queue], h)
+	// Either of the fleet's workers alive may be the one to take it: the
+	// worker on call of a fleet owned since takes the fleet's own queue too
+	// (strays), so both waits end, not only the one of the queue written.
+	c.wakeUp(m.Fleet)
+	c.wakeUp(spec.OnCallQueue(m.Fleet))
+	return m.ID, nil
+}
+
+// wakeUp ends every wait of queue's worker for a Command, so it looks
+// again; c.mu is held.
+func (c *commands) wakeUp(queue string) {
 	if ch, ok := c.wake[queue]; ok {
 		close(ch)
 		delete(c.wake, queue)
 	}
-	return m.ID, nil
+}
+
+// owned is told that fleet is owned now: its worker on call, waiting for a
+// Command, looks again, and with none waiting for it ends (next).
+func (c *commands) owned(fleet string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.wakeUp(spec.OnCallQueue(fleet))
 }
 
 // strays is the other queue of an owned fleet whose worker asks for
@@ -229,11 +250,15 @@ func latest(a, b time.Time) time.Time {
 }
 
 // next is the next Command for fleet's worker, waiting for one as r's
-// wait says: false where none came. Where strays names a queue, the
-// worker on call's of a fleet now owned, its Commands are the worker's
-// too: owning the fleet ends the worker on call, which would never take
-// them.
-func (c *commands) next(r *http.Request, fleet, strays string) (spec.EngineCommand, bool) {
+// wait says: false where none came. Where strays, read again at each look,
+// names a queue, the other queue of a fleet now owned, its Commands are
+// the worker's too: owning the fleet ends the worker on call, which would
+// never take them. A worker on call of a fleet owned is answered none at
+// once where neither queue holds one, so it ends and the owned fleet's
+// worker, which can't start before, starts. The Command handed out is the
+// asker's to answer (held.by).
+func (c *commands) next(r *http.Request, fleet string, strays func() string) (spec.EngineCommand, bool) {
+	onCall := strings.HasSuffix(fleet, spec.OnCallQueue(""))
 	c.mu.Lock()
 	c.asking[fleet]++
 	c.mu.Unlock()
@@ -244,15 +269,25 @@ func (c *commands) next(r *http.Request, fleet, strays string) (spec.EngineComma
 		c.mu.Unlock()
 	}()
 	for {
+		other := strays()
 		c.mu.Lock()
 		c.expire(c.now())
-		for _, name := range []string{fleet, strays} {
+		for _, name := range []string{fleet, other} {
 			if q := c.queue[name]; name != "" && len(q) > 0 {
+				if r.Context().Err() != nil {
+					c.mu.Unlock()
+					return spec.EngineCommand{}, false // the asker is gone: the Command waits for the next
+				}
 				h := q[0]
 				c.queue[name] = q[1:]
+				h.by = fleet
 				c.mu.Unlock()
 				return h.cmd, true
 			}
+		}
+		if onCall && other != "" {
+			c.mu.Unlock()
+			return spec.EngineCommand{}, false
 		}
 		ch, ok := c.wake[fleet]
 		if !ok {
@@ -293,6 +328,26 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	}
 	close(h.done)
 	return nil
+}
+
+// ended answers each Command queue's worker took and did not answer, that
+// worker ended (why): not ready, each "not answered", since it may be
+// partly applied and nobody applies it again.
+func (c *commands) ended(queue, why string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, h := range c.byID {
+		if h.by != queue || h.applied.ID != "" {
+			continue
+		}
+		h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
+			Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotAnswered,
+				Reason: fmt.Sprintf("its worker ended (%s) before it said it is done, so it may be partly applied", why)}}}
+		if c.applied != nil && h.cmd.Fleet != "" {
+			c.applied(h.cmd.Fleet)
+		}
+		close(h.done)
+	}
 }
 
 // expire answers each Command no worker took within
