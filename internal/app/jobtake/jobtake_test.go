@@ -56,3 +56,49 @@ func TestATakeKeepsItsRunAtTheTakeAndTheRelease(t *testing.T) {
 		t.Errorf("a down Engine was said %d times (want 1), freed %v: %q", n, freed, said)
 	}
 }
+
+// A red run whose mean load went above the machine's cores is kept as
+// load-suspect and says so to its caller; a green one, or a red one under a
+// load within the cores, is neither.
+func TestARedRunUnderALoadAboveTheCoresIsLoadSuspect(t *testing.T) {
+	t.Parallel()
+	one := func(v float64) *float64 { return &v }
+	for _, c := range []struct {
+		name    string
+		exit    int
+		mean    *float64
+		suspect bool
+	}{
+		{"red above the cores", 1, one(62), true},
+		{"red within the cores", 1, one(8), false},
+		{"green above the cores", 0, one(62), false},
+		{"red with the load unread", 1, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			kept := &contract.Kept{}
+			var said []string
+			tell := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+			cpu, rss := 12.5, int64(3<<30)
+			h := History{Runs: kept, Machine: "box", Measure: func() func() Measured {
+				return func() Measured {
+					return Measured{CPUS: &cpu, RSSPeak: &rss, LoadMax: c.mean, LoadMean: c.mean, Cores: 15}
+				}
+			}}
+			tk := Ask(paths.Dirs{}, "acme", "builder-2", "check", "task check").Keeping(h)
+			tk.Taken(t.Context(), 1, tell)
+			tk.Release(t.Context(), func() error { return nil }, c.exit, tell)
+			runs, err := kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+			if err != nil || len(runs) != 1 {
+				t.Fatalf("runs %+v (%v)", runs, err)
+			}
+			r := runs[0]
+			if r.LoadSuspect != c.suspect || *r.CPUS != cpu || *r.RSSPeak != rss {
+				t.Errorf("kept %+v, suspect want %v", r, c.suspect)
+			}
+			if got := strings.Contains(strings.Join(said, ""), "rerun alone before you diagnose"); got != c.suspect {
+				t.Errorf("said %q, want the line %v", said, c.suspect)
+			}
+		})
+	}
+}

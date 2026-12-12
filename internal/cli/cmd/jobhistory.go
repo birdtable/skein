@@ -17,6 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/jobtake"
+	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -91,6 +92,18 @@ func spent(r spec.JobRun) string {
 		parts = append(parts, "no end")
 	}
 	parts = append(parts, "load "+loadWord(r.LoadStart)+"→"+loadWord(r.LoadEnd))
+	if r.CPUS != nil {
+		parts = append(parts, fmt.Sprintf("cpu %.0fs", *r.CPUS))
+	}
+	if r.RSSPeak != nil {
+		parts = append(parts, fmt.Sprintf("peak %d MB", *r.RSSPeak>>20))
+	}
+	if r.LoadMax != nil {
+		parts = append(parts, "load max "+loadWord(r.LoadMax)+" mean "+loadWord(r.LoadMean))
+	}
+	if r.LoadSuspect {
+		parts = append(parts, "load-suspect")
+	}
 	return strings.Join(parts, ", ")
 }
 
@@ -122,6 +135,13 @@ func jobHistoryOf(d paths.Dirs, kind string, priority int) jobtake.History {
 		i := machineInfo(d.State)
 		return i.Load, i.Pressure
 	}}
+	h.Measure = func() func() jobtake.Measured {
+		stop := jobs.Sample(jobs.MachineReads(), jobs.SampleEvery)
+		return func() jobtake.Measured {
+			u := stop()
+			return jobtake.Measured{CPUS: u.CPUS, RSSPeak: u.RSSPeak, LoadMax: u.LoadMax, LoadMean: u.LoadMean, Cores: u.Cores}
+		}
+	}
 	if EngineJobHistory != nil {
 		h.Runs = EngineJobHistory(d.State)
 	}
