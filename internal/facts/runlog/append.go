@@ -21,6 +21,9 @@ import (
 // day's log in it, the line, and its commit's message.
 type Entry struct {
 	Repo, Runs, File, Text, Message string
+	// Team and Who are the team whose folder the line goes to where its
+	// day's log is there, and the agent whose line it is: a held line's.
+	Team, Who string
 	// Once is a kept line, met in passing: not tried again after a
 	// failure that passes, which must not spend the new line's time, and
 	// not written where its file already holds it, since the try that kept
@@ -41,11 +44,15 @@ func Pauses() []time.Duration {
 // the commit that holds it. A file that moved is tried again up to retries
 // more times; past that, and on any other refusal, the error says so.
 func Append(ctx context.Context, forge spec.Forge, l Entry, retries int) (string, error) {
-	switch {
-	case strings.ContainsAny(l.Text, "\r\n"):
-		return "", errors.New("a run-log line is one line: it holds a line break")
-	case strings.TrimSpace(l.Text) == "":
-		return "", errors.New("a run-log line says something: it is empty")
+	return AppendAll(ctx, forge, l, []string{l.Text}, retries)
+}
+
+// AppendAll is Append of each of texts, in order, as the last lines of
+// l.File in one commit; where l is Once, a text the file holds already is
+// not written again.
+func AppendAll(ctx context.Context, forge spec.Forge, l Entry, texts []string, retries int) (string, error) {
+	if err := oneLineEach(texts); err != nil {
+		return "", err
 	}
 	pauses := Pauses()
 	if l.Once {
@@ -57,14 +64,17 @@ func Append(ctx context.Context, forge spec.Forge, l Entry, retries int) (string
 			return "", ended(l, err, passed)
 		}
 		at, err := forge.RunLog(ctx, l.Repo, l.File, "")
-		if err == nil && sent && hasLine(at.Text, l.Text) {
-			return at.Commit, nil
+		missing := texts
+		if err == nil && sent {
+			if missing = notIn(at.Text, texts); len(missing) == 0 {
+				return at.Commit, nil
+			}
 		}
 		var commit string
 		if err == nil {
 			sent = true
 			commit, err = forge.PutRunLog(ctx, spec.RunLogPut{Repo: l.Repo, Runs: l.Runs, File: l.File,
-				Text: withLine(at.Text, l.Text), Parent: at.Commit, Message: l.Message})
+				Text: withLines(at.Text, missing), Parent: at.Commit, Message: l.Message})
 		}
 		switch {
 		case errors.Is(err, spec.ErrRunLogTransient) && wait < len(pauses):
@@ -82,8 +92,22 @@ func Append(ctx context.Context, forge spec.Forge, l Entry, retries int) (string
 		case err != nil:
 			return "", err
 		}
-		return commit, readBack(ctx, forge, l, commit)
+		return commit, readBack(ctx, forge, l, texts, commit)
 	}
+}
+
+// oneLineEach is why one of texts can't be a run log's line, nil where
+// each can.
+func oneLineEach(texts []string) error {
+	for _, text := range texts {
+		switch {
+		case strings.ContainsAny(text, "\r\n"):
+			return errors.New("a run-log line is one line: it holds a line break")
+		case strings.TrimSpace(text) == "":
+			return errors.New("a run-log line says something: it is empty")
+		}
+	}
+	return nil
 }
 
 // pause waits d, or less where ctx ends first.
@@ -120,23 +144,39 @@ func hasLine(text, line string) bool {
 	return false
 }
 
+// notIn is each of texts that text does not hold as a line, in order.
+func notIn(text string, texts []string) []string {
+	var out []string
+	for _, t := range texts {
+		if !hasLine(text, t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // withLine is text with line added as its last line.
 func withLine(text, line string) string {
+	return withLines(text, []string{line})
+}
+
+// withLines is text with lines added as its last lines, in order.
+func withLines(text string, lines []string) string {
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	return text + line + "\n"
+	return text + strings.Join(lines, "\n") + "\n"
 }
 
-// readBack is nil where l's line is in its file at commit, the commit the
-// write made: read there, never at the branch, which can be served old.
-func readBack(ctx context.Context, forge spec.Forge, l Entry, commit string) error {
+// readBack is nil where each of texts is in l's file at commit, the commit
+// the write made: read there, never at the branch, which can be served old.
+func readBack(ctx context.Context, forge spec.Forge, l Entry, texts []string, commit string) error {
 	back, err := forge.RunLog(ctx, l.Repo, l.File, commit)
 	if err != nil {
 		return fmt.Errorf("%s in %s was written at %s and could not be read back: %w", l.File, l.Repo, commit, err)
 	}
-	if hasLine(back.Text, l.Text) {
-		return nil
+	if missing := notIn(back.Text, texts); len(missing) > 0 {
+		return fmt.Errorf("%s in %s was written at %s, and %d of its %d lines are not in it as read back", l.File, l.Repo, commit, len(missing), len(texts))
 	}
-	return fmt.Errorf("%s in %s was written at %s, and the line is not in it as read back", l.File, l.Repo, commit)
+	return nil
 }

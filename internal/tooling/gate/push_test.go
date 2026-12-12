@@ -141,7 +141,7 @@ func TestAFullPushOfAProvenTreeSkipsEveryMember(t *testing.T) {
 func TestAFullPushRefusesARegisterRowStillHoldingItsPlaceholder(t *testing.T) {
 	t.Parallel()
 	p := newPlant(t, spec{
-		members: member("register-placeholder", "pre-push", 1, ", full: true"),
+		members: member("register-placeholder", "pre-push", 1, ""),
 		budgets: limit("register-placeholder", 30),
 		files: map[string]string{
 			"docs/register/README.md": "a row's link is PR_LINK until its pull request exists\n",
@@ -158,6 +158,22 @@ func TestAFullPushRefusesARegisterRowStillHoldingItsPlaceholder(t *testing.T) {
 	ls := strings.Split(strings.TrimSpace(out), "\n")
 	if last := ls[len(ls)-1]; !strings.Contains(last, "register-placeholder is red: exit 1") || !strings.HasSuffix(last, "task run IDS=register-placeholder judges it") {
 		t.Errorf("a red member run by itself does not end saying so, with its exit and its judge\n%s", out)
+	}
+	// A branch push cannot hold the pull request's link yet: the same row passes.
+	out, _ = p.run(t, nil, "register-placeholder")
+	if rc := strings.TrimSpace(p.result("register-placeholder.rc")); rc != "0" {
+		t.Errorf("a branch push with PR_LINK: exit %q, want 0\n%s", rc, out)
+	}
+	// A branch's own link stands in until the pull request exists, and main refuses it too.
+	write(t, p.dir, "docs/register/B-1.md", "link: https://github.com/acme/skein/tree/some-branch\n")
+	commitAll(t, p.dir, "the row names its branch")
+	out, _ = p.run(t, nil, "register-placeholder")
+	if rc := strings.TrimSpace(p.result("register-placeholder.rc")); rc != "0" {
+		t.Errorf("a branch push with a branch name: exit %q, want 0\n%s", rc, out)
+	}
+	out, _ = p.run(t, nil, "register-placeholder", "FULL=1")
+	if rc := strings.TrimSpace(p.result("register-placeholder.rc")); rc != "1" || !strings.Contains(out, "B-1.md") {
+		t.Errorf("a main push with a branch name: exit %q, want 1 naming B-1.md\n%s", rc, out)
 	}
 	write(t, p.dir, "docs/register/B-1.md", "link: https://example.com/pull/1\n")
 	commitAll(t, p.dir, "the row's link")

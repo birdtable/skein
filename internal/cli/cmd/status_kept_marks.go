@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"context"
+	"slices"
 
+	"github.com/birdtable/skein/internal/app/bareclone"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -15,7 +17,7 @@ import (
 func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
 	sr := statusRead{dirs: d}
 	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
-	r.Sync = fetchFailuresOf(cloneDirs(d, f))
+	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))
 	var lag string
 	if r.Roster, lag = rosterBehind(ctx, f.Path(), false); lag != "" {
 		r.Unread = append(r.Unread, rosterUnread(lag))

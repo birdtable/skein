@@ -4,5 +4,6 @@ project string
 sessions []string omitempty
 kinds []string
 after []string
+turns []string omitempty
 from time.Time
 to time.Time

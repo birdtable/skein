@@ -1,0 +1,145 @@
+package nowline_test
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/nowline"
+	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// heldRuns is acme/hq's run folder with a folder of its own for held lines,
+// and a writer that does not write during the test unless every says.
+func heldRuns(t *testing.T, every time.Duration) nowline.Runs {
+	t.Helper()
+	return nowline.Runs{Repo: "acme/hq", Folder: "docs/runs", Retries: 2, Budget: time.Minute, Every: every,
+		Kept:  runlog.Kept{Dir: isolate.TempDir(t)},
+		Pause: func(context.Context, time.Duration) error { return nil }}
+}
+
+// Twenty NOW lines handed to a worker inside a minute are one commit on the
+// day's log, in the order they came, and none is written before the
+// writer's turn; a team whose day log is in its own folder gets its lines
+// there, in a commit of its own.
+//
+// What it costs when this fails: every NOW line is a commit of its own, 6
+// to 8 of the forge's calls each, about 7,000 calls a day on a budget every
+// fleet of the login shares; or the lines of a minute land out of order.
+func TestTwentyNowLinesInsideAMinuteAreOneCommit(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
+	r := heldRuns(t, time.Hour)
+	forge := &runlog.FakeForge{Files: map[string]string{"docs/runs/shop/2026-12-09.md": "NOW (hub): first\n"}}
+	ctx := nowline.Writing(t.Context(), forge, r, t.Logf)
+	var want strings.Builder
+	for i := range 20 {
+		who := fmt.Sprintf("builder-%d", i%4)
+		l, commit, err := nowline.Send(ctx, forge, r, nowline.Ask{Who: who, Text: fmt.Sprintf("step %d", i), At: at.Add(time.Duration(i) * time.Second)})
+		if err != nil || commit != "" || !strings.HasPrefix(l.Said(commit), "held for acme/hq") {
+			t.Fatalf("line %d: %q, %v, said %q; want it held", i, commit, err, l.Said(commit))
+		}
+		fmt.Fprintf(&want, "NOW (%s): 03:07Z step %d\n", who, i)
+	}
+	if _, _, err := nowline.Send(ctx, forge, r, nowline.Ask{Team: "shop", Who: "lead", Text: "shop's", At: at}); err != nil {
+		t.Fatal(err)
+	}
+	if forge.Puts != 0 {
+		t.Fatalf("%d writes before the writer's turn, want none", forge.Puts)
+	}
+	n, err := nowline.Flush(t.Context(), forge, r)
+	if err != nil || n != 21 {
+		t.Fatalf("the writer wrote %d lines, %v; want 21", n, err)
+	}
+	if forge.Puts != 2 {
+		t.Errorf("%d commits for the minute's lines in two files, want 2", forge.Puts)
+	}
+	if got := forge.Files["docs/runs/2026-12-09.md"]; got != want.String() {
+		t.Errorf("the day's log reads\n%s\nwant\n%s", got, want.String())
+	}
+	if got := forge.Files["docs/runs/shop/2026-12-09.md"]; got != "NOW (hub): first\nNOW (lead): 03:07Z shop's\n" {
+		t.Errorf("the team's log reads %q", got)
+	}
+	if left, _ := r.Kept.Waiting(); len(left) != 0 {
+		t.Errorf("%d lines still held after they were written", len(left))
+	}
+}
+
+// A file the forge fails on keeps its held lines, and the next write puts
+// them on the log once, in order, though the failed write had landed.
+//
+// What it costs when this fails: a minute's NOW lines vanish with one bad
+// answer from GitHub, or land twice.
+func TestHeldLinesTheForgeFailsOnAreWrittenOnceByTheNextWrite(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
+	r := heldRuns(t, time.Hour)
+	forge := &runlog.FakeForge{Flaky: 1, Landed: true}
+	ctx := nowline.Writing(t.Context(), forge, r, t.Logf)
+	for _, text := range []string{"one", "two"} {
+		if _, _, err := nowline.Send(ctx, forge, r, nowline.Ask{Who: "hub", Text: text, At: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := nowline.Flush(t.Context(), forge, r); err == nil || n != 0 {
+		t.Fatalf("a write that failed: %d written, %v; want none, and why", n, err)
+	}
+	if left, _ := r.Kept.Waiting(); len(left) != 2 {
+		t.Fatalf("%d lines held after a failed write, want 2", len(left))
+	}
+	if n, err := nowline.Flush(t.Context(), forge, r); err != nil || n != 2 {
+		t.Fatalf("the next write: %d, %v", n, err)
+	}
+	if got, want := forge.Files["docs/runs/2026-12-09.md"], "NOW (hub): 03:07Z one\nNOW (hub): 03:07Z two\n"; got != want {
+		t.Errorf("the log reads %q, want %q", got, want)
+	}
+}
+
+// putSignal is a run repo that says on put each write it took.
+type putSignal struct {
+	*runlog.FakeForge
+	put chan struct{}
+}
+
+func (f putSignal) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, error) {
+	commit, err := f.FakeForge.PutRunLog(ctx, p)
+	select {
+	case f.put <- struct{}{}:
+	default:
+	}
+	return commit, err
+}
+
+// A worker's writer writes what it holds on its own, within its period;
+// with no writer running, a line is written at once, as before.
+//
+// What it costs when this fails: a held line waits until the next NOW line
+// of the fleet, or forever on a quiet one; or a worker on call, which has no
+// writer, holds a line nobody writes.
+func TestAWorkersWriterWritesTheHeldLinesWithinItsPeriod(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
+	forge := putSignal{&runlog.FakeForge{}, make(chan struct{}, 1)}
+	r := heldRuns(t, 0)
+	if _, commit, err := nowline.Send(t.Context(), forge, r, nowline.Ask{Who: "hub", Text: "at once", At: at}); err != nil || commit == "" || forge.Puts != 1 {
+		t.Fatalf("no writer: %q, %v after %d writes; want written at once", commit, err, forge.Puts)
+	}
+	<-forge.put
+	r.Every = 20 * time.Millisecond
+	ctx := nowline.Writing(t.Context(), forge, r, t.Logf)
+	if _, commit, err := nowline.Send(ctx, forge, r, nowline.Ask{Who: "hub", Text: "held", At: at}); err != nil || commit != "" {
+		t.Fatalf("a writer: %q, %v; want it held", commit, err)
+	}
+	select {
+	case <-forge.put:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the writer did not write the held line within 10s")
+	}
+	if got, want := forge.Text("docs/runs/2026-12-09.md"), "NOW (hub): 03:07Z at once\nNOW (hub): 03:07Z held\n"; got != want {
+		t.Errorf("the log reads %q, want %q", got, want)
+	}
+}

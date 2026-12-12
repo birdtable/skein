@@ -445,9 +445,10 @@ type Job struct {
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
 	// Cores is how many cores one run of this job may use: skein job hands
-	// it to the run as GOMAXPROCS and go's -p, so a slot is a count of cores
-	// and not a count of runs that each take the whole machine. Unset (0)
-	// leaves the run its own choice. CoreErrors holds slots x cores under
+	// it to the run as GOMAXPROCS, go's -p and SKEIN_CORES (spec.EnvCores),
+	// so a slot is a count of cores and not a count of runs that each take
+	// the whole machine. Unset (0) leaves the run its own choice, with no
+	// SKEIN_CORES. CoreErrors holds slots x cores under
 	// the machine's cores less JobCoreReserve.
 	Cores int `toml:"cores"`
 	// QuickPackages is the most packages a go test run may name and still
@@ -456,6 +457,11 @@ type Job struct {
 	// reaches the tree (./...), -race, -fuzz and -bench are never quick.
 	// Unset (0) leaves every run in the queue.
 	QuickPackages int `toml:"quick_packages"`
+	// Shell runs every command of this job through the caller's $SHELL,
+	// interactive, so the functions and aliases its startup files define
+	// apply, as they do where the command is typed (skein job --shell
+	// does it for one run). Unset, the command's program runs itself.
+	Shell bool `toml:"shell"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.

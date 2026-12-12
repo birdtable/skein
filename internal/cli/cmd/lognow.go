@@ -9,8 +9,6 @@ package cmd
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"strconv"
 	"strings"
 	"time"
@@ -45,38 +43,38 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	if fl == nil {
 		return code
 	}
-	who := logNowAgent()
+	who, w := logNowCaller(ctx)
 	if who == "" {
-		return ending.As(ending.Refused, closed(ui.Refused("a NOW line is an agent's, and this is not run by one: skein sets SKEIN_AGENT in every session it starts")))
+		return ending.As(ending.Refused, closedTo(w, ui.Refused("a NOW line is an agent's, and this is not run by one: skein sets SKEIN_AGENT in every session it starts")))
 	}
 	a, ok := fl.Roster.Agent(who)
 	if !ok {
-		return ending.As(ending.Refused, closed(ui.Refused(who+" is not in the roster, so it has no run log")))
+		return ending.As(ending.Refused, closedTo(w, ui.Refused(who+" is not in the roster, so it has no run log")))
 	}
 	r, at, ok := fl.Roster.RunsFor(a.Team)
 	if !ok {
-		return ending.As(ending.Refused, closed(ui.Refused("the roster sets no [runs], so "+who+" has no run log to write to")))
+		return ending.As(ending.Refused, closedTo(w, ui.Refused("the roster sets no [runs], so "+who+" has no run log to write to")))
 	}
 	text := strings.TrimSpace(o.Text)
 	if text == "" || strings.ContainsAny(text, "\r\n") {
-		return ending.As(ending.Refused, closed(ui.Refused("a NOW line is one line of text: give what you are doing, citing a ticket, a sha or a decision")))
+		return ending.As(ending.Refused, closedTo(w, ui.Refused("a NOW line is one line of text: give what you are doing, citing a ticket, a sha or a decision")))
 	}
-	keep := logNowDigest(who, text)
+	keep := nowline.Digest(who, text)
 	if con.DryRun() {
 		l := nowline.Plan(nowline.Runs{Repo: r.Repo, Folder: r.Folder()}, nowline.Ask{Who: who, Text: text, At: logNowClock()})
 		con.Change("write to %s, %s (%s, or its team's folder where the team's log for the day is there): %s", l.Repo, l.File, at, l.Text)
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {log} now "+strconv.Quote(text)+" --apply"))))
 	}
-	if w := act.Load(); w != nil {
+	if w != nil {
 		if keep != w.digest {
 			w.moved = true
-			return ending.As(ending.NotReady, closed(ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again")))
+			return ending.As(ending.NotReady, closedTo(w, ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again")))
 		}
-		return writeNow(ctx, nowline.Keeping(nowline.Runs{Repo: r.Repo, Folder: r.Folder(), Retries: fl.Roster.PushRetries(), Budget: fl.Roster.RunLogBudget()}, fl.Dirs.State, fl.Roster.Project), a.Team, who, text)
+		return writeNow(ctx, w, nowRuns(fl, r.Repo, r.Folder()), a.Team, who, text)
 	}
 	door := commandDoor(fl)
 	if door == nil {
-		return ending.As(ending.NotReady, closed(ui.Refused("the run log is written by the fleet's worker under the Engine, and this fleet has none: "+names.Expand(names.Tool+" {engine} start"))))
+		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the run log is written by the fleet's worker under the Engine, and this fleet has none: "+names.Expand(names.Tool+" {engine} start"))))
 	}
 	c := spec.EngineCommand{Command: logNowCommand, Caller: who, Plan: keep, Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argText: text, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
@@ -90,7 +88,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		return ending.As(ending.NotReady, closed(ui.Refused("the Engine took this and has not said it is done: read "+r.Repo+"'s run log to see whether the line landed")))
+		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the Engine took this and has not said it is done: read "+r.Repo+"'s run log to see whether the line landed")))
 	case enginecmd.Done:
 	}
 	return applied(done)
@@ -104,18 +102,18 @@ func logNowFromArgs(ctx context.Context, file string, args map[string]string) in
 	return LogNow(ctx, LogNowOptions{File: file, Text: args[argText]})
 }
 
-// logNowDigest is what the worker holds a handed line to: who and the text.
-func logNowDigest(who, text string) string {
-	h := sha256.Sum256([]byte(names.Log + " now\x00" + who + "\x00" + text))
-	return hex.EncodeToString(h[:8])
+// nowRuns is fl's run logs in folder of repo, as its worker writes them.
+func nowRuns(fl *crew, repo, folder string) nowline.Runs {
+	return nowline.Keeping(nowline.Runs{Repo: repo, Folder: folder, Retries: fl.Roster.PushRetries(), Budget: fl.Roster.RunLogBudget()}, fl.Dirs.State, fl.Roster.Project)
 }
 
-// writeNow is the worker's write of who's line, through the forge.
-func writeNow(ctx context.Context, r nowline.Runs, team, who, text string) int {
+// writeNow is the worker's write of who's line for w, through the forge: held for
+// the worker's writer, where it runs one (nowline.Writing).
+func writeNow(ctx context.Context, w *acting, r nowline.Runs, team, who, text string) int {
 	forge := logNowForge()
 	if forge == nil {
-		return ending.As(ending.Failed, closed(ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
+		return ending.As(ending.Failed, closedTo(w, ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
 	}
-	l, commit, err := nowline.Write(ctx, forge, r, nowline.Ask{Team: team, Who: who, Text: text, At: logNowClock()})
-	return nowWritten(r, l, commit, err)
+	l, commit, err := nowline.Send(ctx, forge, r, nowline.Ask{Team: team, Who: who, Text: text, At: logNowClock()})
+	return nowWritten(w, r, l, commit, err)
 }
