@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -21,9 +20,8 @@ import (
 // function that gives it the registry's token, and the registry answers 401;
 // or a word of the command is split or run by the shell.
 func TestARunThroughTheShellHandsTheHostTheShellAndArgvAsGiven(t *testing.T) {
-	t.Setenv("TMPDIR", isolate.TempDir(t))
 	t.Setenv("PATH", "/callers/bin:/usr/bin")
-	dirs := paths.Dirs{State: isolate.TempDir(t)}
+	root := isolate.TempDir(t)
 	argv := []string{"npm", "view", "@acme/kit", "a b", "$(nope)"}
 	var got [][]string
 	host := func(_ context.Context, _ io.Writer, a []string, _ ...func(string) error) (int, error) {
@@ -31,7 +29,7 @@ func TestARunThroughTheShellHandsTheHostTheShellAndArgvAsGiven(t *testing.T) {
 		return 0, nil
 	}
 	for _, shell := range []string{"/bin/zsh", ""} {
-		if _, err := Hold(context.Background(), host, Run{Job: "build", Dirs: dirs, Argv: argv, Out: io.Discard, Shell: shell}); err != nil {
+		if _, err := Hold(context.Background(), host, Run{Job: "build", Root: root, Argv: argv, Out: io.Discard, Shell: shell}); err != nil {
 			t.Fatalf("shell %q: %v", shell, err)
 		}
 	}

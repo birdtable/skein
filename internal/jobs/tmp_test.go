@@ -8,11 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// A heavy run gets a TMPDIR of its own under the agent's scratch, and
+// A heavy run gets a TMPDIR of its own, made under the short root, and
 // once the run ends, killed mid-test among them, that folder is gone with
 // the go-build and testkit folders the run left in it, a read-only one
 // too; the TMPDIR skein job was given is untouched and set back.
@@ -21,9 +20,9 @@ import (
 // folders in the user temp folder, 14 GB of them on 25 Nov, and the disk
 // fills.
 func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
-	outer := t.TempDir()
+	outer := isolate.TempDir(t)
 	t.Setenv("TMPDIR", outer)
-	dirs := paths.Dirs{State: t.TempDir()}
+	root := isolate.TempDir(t)
 	var seen string
 	killed := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
 		seen = os.Getenv("TMPDIR")
@@ -40,36 +39,62 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) {
 		}
 		return 128 + 9, nil // a kill -9 mid-test
 	}
-	code, err := Hold(context.Background(), killed, Run{Job: "heavy-test", Project: "acme", Agent: "builder-2", Dirs: dirs, Argv: []string{"make", "test"}})
+	code, err := Hold(context.Background(), killed, Run{Job: "heavy-test", Argv: []string{"make", "test"}, Root: root})
 	if code != 137 || err != nil {
 		t.Fatalf("exit %d, %v", code, err)
 	}
-	scratch, err := dirs.Scratch("acme", "builder-2")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(seen, filepath.Join(scratch, "jobs", "heavy-test-")) {
-		t.Errorf("the run's TMPDIR was %s, not under %s", seen, scratch)
+	if !strings.HasPrefix(seen, filepath.Join(root, "skj-")) {
+		t.Errorf("the run's TMPDIR was %s, not under %s", seen, root)
 	}
 	if _, err := os.Stat(seen); !os.IsNotExist(err) {
 		t.Errorf("the run's TMPDIR is still there: %v", err)
 	}
-	if left, _ := os.ReadDir(outer); len(left) != 0 {
-		t.Errorf("the user temp folder holds %v", left)
+	for _, d := range []string{outer, root} {
+		if left, _ := os.ReadDir(d); len(left) != 0 {
+			t.Errorf("%s holds %v", d, left)
+		}
 	}
 	if got := os.Getenv("TMPDIR"); got != outer {
 		t.Errorf("TMPDIR is %s after the run, want %s", got, outer)
 	}
 
-	// no agent named: the run's own folder is under the TMPDIR given, and goes
-	if _, err := Hold(context.Background(), killed, Run{Job: "heavy-test", Argv: []string{"make"}}); err != nil {
+	// no short root on this machine: the run's own folder is under the
+	// TMPDIR given, and goes
+	if _, err := Hold(context.Background(), killed, Run{Job: "heavy-test", Argv: []string{"make"}, Root: filepath.Join(root, "none")}); err != nil {
 		t.Fatal(err)
 	}
 	if filepath.Dir(seen) != outer {
-		t.Errorf("with no agent the run's TMPDIR was %s", seen)
+		t.Errorf("with no short root the run's TMPDIR was %s", seen)
 	}
 	if left, _ := os.ReadDir(outer); len(left) != 0 {
 		t.Errorf("the user temp folder holds %v", left)
+	}
+}
+
+// A run's TMPDIR is short enough that a tool's socket in it fits: tsx
+// makes its IPC socket at <TMPDIR>/tsx-<uid>/<pid>.pipe, and a unix
+// socket's path holds 103 bytes on macOS, where a longer one fails to bind
+// with EINVAL. The TMPDIR skein job was given is left long, as an agent's
+// scratch is, so only the run's own folder can make it fit.
+//
+// What it costs when this fails: tsx stops with EINVAL under skein job, and
+// a fleet runs its Node gates outside the slot, past the load cap.
+func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) {
+	long := filepath.Join(isolate.TempDir(t), strings.Repeat("d", 60))
+	if err := os.MkdirAll(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", long)
+	var socket string
+	tsx := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
+		socket = filepath.Join(os.Getenv("TMPDIR"), "tsx-4294967294", "4194304.pipe")
+		return 0, nil
+	}
+	if _, err := Hold(context.Background(), tsx, Run{Job: "heavy-test", Argv: []string{"npx", "tsx", "gate.ts"}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(socket) > 103 {
+		t.Errorf("a tool's socket in the run's TMPDIR is %d bytes, past the 103 a socket's path holds: %s", len(socket), socket)
 	}
 }
 
