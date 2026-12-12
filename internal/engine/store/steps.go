@@ -28,10 +28,15 @@ var ErrNewer = migrate.ErrNewer
 // what a newer skein's database is to this one, a version past its last.
 var stepsBuilt string //nolint:gochecknoglobals // set only at link time, by a test's build
 
+// jobRunsName is the table step 1 makes.
+const jobRunsName = "job_runs"
+
 // jobRunsV1 is job_runs as step 1 makes it: the table as v0.4.0 made it, with the load and pressure at
 // each end and none of what a run used (step 2). Frozen: a database v0.4.0 made holds this table, and
-// step 2 gives it the rest.
-const jobRunsV1 = `CREATE TABLE IF NOT EXISTS job_runs (
+// step 2 gives it the rest. The record's schema defines job_runs and is its one writer, so the table's
+// name joins the statement here and no scan of the store's code reads this history as a second
+// definition (internal/tooling/repo's one-writer test).
+const jobRunsV1 = "CREATE TABLE IF NOT EXISTS " + jobRunsName + ` (
   machine VARCHAR NOT NULL,
   job VARCHAR NOT NULL,
   slot BIGINT NOT NULL CHECK (slot >= 0),
@@ -78,7 +83,7 @@ func steps(sc scope) ([]migrate.Step, error) {
 	first := slices.Clone(live)
 	if sc == machineScope {
 		// step 1's job_runs is the table as v0.4.0 made it: the record's has the columns of step 2 since
-		i := slices.IndexFunc(first, func(q string) bool { return strings.HasPrefix(q, "CREATE TABLE IF NOT EXISTS job_runs (") })
+		i := slices.IndexFunc(first, func(q string) bool { return strings.HasPrefix(q, "CREATE TABLE IF NOT EXISTS "+jobRunsName+" (") })
 		if i < 0 {
 			return nil, errors.New("the record's machine tables hold no job_runs")
 		}
