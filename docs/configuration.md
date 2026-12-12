@@ -122,6 +122,26 @@ scrub the hooks' environment, which git runs from a copy it does not wrap, and a
 read, `status` and `doctor` name the clone, `plan` shows the repair, and each round sets the key
 back to false, never while another git holds the clone's `config.lock`.
 
+## A repo's setup step
+
+A repo whose worktrees each need the same ignored folders made (an install) says how in
+`skein.toml`, and skein makes them once per hash of the files they come from:
+
+```
+# skein.toml
+[repos."acme/shop".setup]
+run     = ["make", "deps"]          # the command, the project's own
+inputs  = ["deps.lock"]             # the files hashed, relative to the repo, in order
+outputs = ["vendor"]                # the folders run makes, kept once per hash
+job     = "build"                   # the machine.toml job whose slot run takes; optional
+refuse  = ["Bash(make deps*)"]      # the commands that remake outputs by hand
+why     = "vendor is the warm install's clone"
+```
+
+`check` refuses a step whose `run`, `inputs` or `outputs` is empty, a path that is not inside the
+repo (relative, clean, no `..`), and a `refuse` entry that is not a `Bash(...)` rule, each naming
+its line. Every program word is the roster's: skein names none.
+
 ## Notices
 
 An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,

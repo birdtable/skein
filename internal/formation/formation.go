@@ -1249,6 +1249,9 @@ type RepoSettings struct {
 	// branch reads unarmed to every push until then. Unset is true; false
 	// arms the clone only ahead of a start, as before.
 	Rearm *bool `toml:"rearm"`
+	// Setup is the repo's setup step: one warm install per hash of its
+	// inputs, cloned into each worktree (setup.go). Unset, none.
+	Setup *Setup `toml:"setup"`
 }
 
 // RepoRearms is repo's rearm setting: true unless set false.
@@ -1295,6 +1298,7 @@ func (f *Formation) checkRepos() []error {
 		if r := f.Repos[repo].Rearm; r != nil && *r && (h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h)) {
 			errs = append(errs, f.errAt(line, "[repos.%q] rearm = true arms nothing: hooks %q is not a folder skein arms", repo, h))
 		}
+		errs = append(errs, f.checkSetup(repo)...)
 		if h == "" || h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h) {
 			continue
 		}
