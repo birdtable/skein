@@ -46,7 +46,7 @@ func (fl *crew) readAndPut(ctx context.Context) {
 	at := fl.Now()
 	world, ok := fl.Snapshot(at, fl.Mark)
 	if !ok {
-		putReading(ctx, fl, readings.Failed(project, "the round's world was not read whole"))
+		putReading(ctx, fl, readings.Failed(project, "the round's world was not read whole: "+fl.NotWhole(fl.Mark)))
 		return
 	}
 	putReading(ctx, fl, readings.Whole(project, at, fl.report, world))

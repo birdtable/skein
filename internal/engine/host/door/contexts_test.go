@@ -208,3 +208,43 @@ func post(ctx context.Context, addr, path, body string) (int, string, error) {
 	b, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(b), err
 }
+
+// A fleet's ask of its contexts is answered at any size a roster makes:
+// each agent names the sessions every other holds, so fifty agents ask with
+// more than maxBody, and each is read.
+//
+// What it costs when this fails: every round's status of a large fleet has
+// its contexts unread, its world is never kept, and the Engine's reading of
+// it stays as old as the day the fleet grew past forty.
+func TestALargeFleetsContextsAreRead(t *testing.T) { //nolint:paralleltest // serial: it wires the build's transcript reader
+	h := Handler(&keeper{})
+	t.Cleanup(spec.RegisterTranscripts(&askedReader{}))
+	const agents = 50
+	sessions := make([]string, agents)
+	for i := range sessions {
+		sessions[i] = fmt.Sprintf("%08d-0000-4000-8000-000000000000", i)
+	}
+	ask := spec.ContextsAsk{Contract: spec.DoorVersion, Project: "acme", Homes: []string{"/home/a/.claude"}}
+	for i, s := range sessions {
+		others := append(append([]string{}, sessions[:i]...), sessions[i+1:]...)
+		ask.Agents = append(ask.Agents, spec.ContextAsk{Agent: fmt.Sprintf("builder-%d", i), Dir: "/acme/builder", Session: s, Others: others})
+	}
+	b, err := json.Marshal(ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) <= maxBody {
+		t.Fatalf("the ask is %d bytes, not past maxBody's %d: the test proves nothing", len(b), maxBody)
+	}
+	code, body := call(t, h, http.MethodPost, spec.EngineContextsPath, string(b))
+	if code != http.StatusOK {
+		t.Fatalf("an ask of %d bytes: %d %s", len(b), code, body)
+	}
+	var got spec.EngineContextRows
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Contexts) != agents {
+		t.Errorf("%d contexts read, want %d", len(got.Contexts), agents)
+	}
+}
