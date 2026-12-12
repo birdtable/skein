@@ -132,7 +132,7 @@ func reasonOf(out []byte, ok bool) (string, bool) {
 // A job whose commands name git push holds an agent's push however the
 // line is spelled, a VAR=value or a cd before it, so the push, and the
 // pre-push gate it starts, run through skein job with the job's cores
-// (GOMAXPROCS, go's -p and SKEIN_CORES, which the hook's gate inherits);
+// (SKEIN_CORES and the job's env table, which the hook's gate inherits);
 // a push already wrapped in skein job, or a fetch, needs nothing more.
 //
 // What it costs when this fails: two agents push at once, each push hook
