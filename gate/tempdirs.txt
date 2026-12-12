@@ -194,7 +194,6 @@
 1 internal/jobs/pool_unix_test.go
 9 internal/jobs/stop_test.go
 1 internal/jobs/stopcmd_test.go
-2 internal/jobs/tmp_test.go
 2 internal/jobs/where_test.go
 3 internal/kernel/paths/home_test.go link
 1 internal/kernel/spec/floor/floor_test.go

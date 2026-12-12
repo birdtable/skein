@@ -19,6 +19,15 @@ func MakeTemp(parent, prefix string) (string, error) {
 	return os.MkdirTemp(parent, prefix)
 }
 
+// MakeTempUnder is MakeTemp under root where root is a folder, and under
+// the TMPDIR this process was given where it is not.
+func MakeTempUnder(root, prefix string) (string, error) {
+	if fi, err := os.Stat(root); err == nil && fi.IsDir() {
+		return os.MkdirTemp(root, prefix)
+	}
+	return MakeTemp(os.TempDir(), prefix)
+}
+
 // RemoveTemp is os.RemoveAll of dir, and again once every folder under it
 // may be written: a run can leave a folder it made read-only, as Go's
 // module downloads are, which RemoveAll alone cannot empty.
