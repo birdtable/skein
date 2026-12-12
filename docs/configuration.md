@@ -524,3 +524,24 @@ when nothing stands open and nothing is unread, 1 when something stands open
 notice, a stall, a start still queued) and 4 when something could not be read,
 even beside an open item. An unread count is never 0. The report lists each
 reason; `--json` prints the verdict.
+
+## Probes
+
+A check that needs no model turn is a `[[probe]]` in machine.toml: a command the Engine runs on a
+timer, which tells its agent only when it fails. A probe that passes costs no token.
+
+```toml
+# machine.toml
+[[probe]]
+name    = "disk"                    # told apart by its name; each is used once
+command = ["df", "-h", "/"]         # the program and its arguments, never a shell line
+every   = "10m"                     # at least 1m
+agent   = "hub"                     # the roster agent told when the command exits non-zero
+timeout = "30s"                     # optional, 30s unset, never past every
+```
+
+The command runs with a bare environment, a folder of skein's own and its timeout; skein does not
+sandbox what it does. `skein check`
+refuses an empty command, an unnamed agent, an `every` under a minute or not a time, a `timeout`
+past `every` and a name used twice, and warns of a probe whose agent this roster does not name:
+machine.toml is the whole machine's, so another project's roster may.

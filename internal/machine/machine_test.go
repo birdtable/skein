@@ -141,6 +141,7 @@ func FuzzParseConfig(f *testing.F) {
 	f.Add([]byte("[guards]\naccount = 1\n"))
 	f.Add([]byte("cap = 1e999\n[[accounts.homes]]\n"))
 	f.Add([]byte("[floor]\nwrite = true\n"))
+	f.Add([]byte("[[probe]]\nname = \"x\"\ncommand = [\"df\"]\nevery = \"2m\"\nagent = \"hub\"\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		c, err := ParseConfig("machine.toml", b)
 		if err != nil {
