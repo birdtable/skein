@@ -23,9 +23,12 @@ const (
 	HookAttention    = "attention"
 )
 
-// HookKinds are the kinds a session's last hook event is read from, and
-// HookAfter the tool events read after it.
+// HookKinds are the kinds a session's last hook event is read from,
+// HookAfter the tool events read after it, and HookTurns the kinds that
+// start or end a turn, the last of which says when the session came to its
+// prompt and what it left running.
 var (
+	HookTurns = []string{HookSessionStart, HookTurnStart, HookTurnEnd, HookTurnError}                                //nolint:gochecknoglobals // a table, read only
 	HookKinds = []string{HookSessionStart, HookSessionEnd, HookTurnStart, HookTurnEnd, HookTurnError, HookAttention} //nolint:gochecknoglobals // a table, read only
 	HookAfter = []string{"tool.before", "tool.after", "tool.failed"}                                                 //nolint:gochecknoglobals // a table, read only
 )
@@ -57,6 +60,8 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 	case HookSessionStart, HookTurnEnd, HookTurnError:
 		d.State = Idle
 		switch {
+		case h.Kind == HookTurnEnd && h.backgroundWorks():
+			d.State, d.Note = Working, BackgroundNote(h.Background)
 		case hasTurn == spec.No:
 			d.State = Starting
 		case h.Kind == HookTurnError && h.Detail == TurnLimit:
@@ -73,6 +78,9 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 			// the turn goes on, a why skein does not know too (an account's
 			// dialog): the list's wait from before it says nothing now
 			d.State = Working
+		case h.Detail == "idle" && h.backgroundWorks():
+			// the nudge comes while background tasks run too
+			d.State, d.Note = Working, BackgroundNote(h.Background)
 		case h.Detail == "idle":
 			// the runtime's own nudge that the session sat at its prompt
 			d.State = Idle
@@ -102,6 +110,45 @@ type HookReading struct {
 	At        time.Time
 	ToolAfter bool
 	Tool      time.Time
+	// Turn is the kind of the session's last event of HookTurns, TurnAt
+	// when it came, and Background how many background tasks it said still
+	// run. Asked is the moment the reading speaks for: the read's now, or a
+	// past snapshot's moment.
+	Turn       string
+	TurnAt     time.Time
+	Background int
+	Asked      time.Time
+}
+
+// BackgroundReach is how long after a session's last event a turn's end
+// with background tasks still reads as work: a shell running a gate or a
+// subagent writing its records. Past it the session reads idle from that
+// event, so a watcher or a server left running in the background does not
+// keep a seat working for good.
+const BackgroundReach = 30 * time.Minute
+
+// Prompted is when a session the reading says is idle came to its prompt:
+// its last turn's end, or its start, and a tool event after that, a
+// subagent's among them, moves it on. Claude's later nudge that the session
+// sits idle moves nothing, and where no turn's end was read it is the last
+// event's time.
+func (h *HookReading) Prompted() time.Time {
+	t := h.At
+	if h.Turn != "" && h.Turn != HookTurnStart {
+		t = h.TurnAt
+	}
+	if h.Tool.After(t) {
+		t = h.Tool
+	}
+	return t
+}
+
+// backgroundWorks is whether a session at its prompt still works: its last
+// turn ended on background tasks Claude still runs, a shell or a subagent
+// whose end wakes the session with its result, and it last did something
+// within BackgroundReach of the moment asked about.
+func (h *HookReading) backgroundWorks() bool {
+	return h.Turn == HookTurnEnd && h.Background > 0 && !h.Asked.IsZero() && h.Asked.Sub(h.Prompted()) < BackgroundReach
 }
 
 // A Derived is a state and, for Unknown, what could not be read.

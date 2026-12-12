@@ -9,3 +9,6 @@ hooks[].call string omitempty
 hooks[].at time.Time
 hooks[].after bool omitempty
 hooks[].tool time.Time omitzero
+hooks[].turn string omitempty
+hooks[].turn_at time.Time omitzero
+hooks[].background int omitempty

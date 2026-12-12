@@ -1,0 +1,3 @@
+body: |-
+  - An agent whose turn ended while Claude still runs a background task, a shell running a gate or a subagent writing, now reads `working` in `skein status`, with a note giving Claude's own count, and its lead is no longer told it idles. It stays working while the agent or its subagents did something in the last 30 minutes. An idle agent's idle time now runs from its last turn's end as its hook events say, not from Claude's session record, which could stand still for an hour of turns and made a lead read "idle for 1h06m" of an agent that had just stopped.
+time: 2026-12-12T20:15:00.000000+00:00

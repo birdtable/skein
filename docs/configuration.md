@@ -146,6 +146,14 @@ channels = ["push"]
 content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
 ```
 
+A turn that ended while Claude still runs background tasks, a shell running a gate or a subagent
+writing its records, reads `working`, with the note `its background task runs` or `3 background
+tasks run`: Claude's own count at the turn's end. It stays `working` while the session or its
+subagents did something in the last 30 minutes; past that it reads `idle` from that last event, so
+a watcher or a server left running in the background does not keep an agent working for good. An
+idle agent's idle time, which the idle stand-down and what its lead is told count, runs from its
+last turn's end, or a tool event after it, as its hook events say.
+
 A turn the account's usage limit ended reads `idle`, with the note `limit, until 14:40Z`: the
 latest reset of the account's full windows, as the switcher read it, or `limit, reset unread`
 where it read no full window. Until then skein tells no one of it as stalled and the idle
