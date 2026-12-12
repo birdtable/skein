@@ -64,3 +64,34 @@ func TestACommandWaitingOnCallGoesToTheWorkerOfTheFleetOwnedSince(t *testing.T) 
 		t.Errorf("the owned fleet's worker asked: %d %+v, want the Command taken on call, %s", got, cmd, q.ID)
 	}
 }
+
+// The worker on call of a fleet owned since takes the fleet's own Commands
+// while it runs: the Engine lets it end of itself, and the owned fleet's
+// worker starts only then.
+//
+// What it costs when this fails: a send after the hand-over waits for a
+// worker that has not started, past its [send] wait.
+func TestTheWorkerOnCallOfAFleetOwnedSinceTakesItsCommands(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 12, 23, 30, 0, 0, time.UTC)
+	k := &keeper{owned: []spec.EngineFleet{{Name: "acme", File: "/box/acme/skein.toml", Since: now}}}
+	mux := http.NewServeMux()
+	commandRoutes(mux, k, newCommands(func() time.Time { return now }))
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	var q spec.EngineQueued
+	if got := served(t, s, http.MethodPost, ApplyPath, startCmd("d"), &q); got != http.StatusOK {
+		t.Fatalf("a Command for acme, owned: %d", got)
+	}
+	var cmd spec.EngineCommand
+	if got := served(t, s, http.MethodGet, PendingPath+"?fleet="+spec.OnCallQueue("acme"), nil, &cmd); got != http.StatusOK || cmd.ID != q.ID {
+		t.Errorf("acme's worker on call asked: %d %+v, want the Command %s", got, cmd, q.ID)
+	}
+	k.owned = nil
+	if got := served(t, s, http.MethodPost, ApplyPath, startCmd("d"), nil); got != http.StatusOK {
+		t.Fatalf("a Command for acme, on call: %d", got)
+	}
+	if got := served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); got != http.StatusNoContent {
+		t.Errorf("acme's own worker, let go, asked: %d, want 204: what is put on call is the worker on call's alone", got)
+	}
+}

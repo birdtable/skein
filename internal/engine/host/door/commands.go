@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -183,7 +184,7 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	switch {
 	case !owned:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
-	case !called && c.asking[m.Fleet] == 0 && now.Sub(latest(c.asked[m.Fleet], since)) > workerGone:
+	case !called && c.asking[m.Fleet]+c.asking[spec.OnCallQueue(m.Fleet)] == 0 && now.Sub(latest(latest(c.asked[m.Fleet], c.asked[spec.OnCallQueue(m.Fleet)]), since)) > workerGone:
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
@@ -201,14 +202,22 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	return m.ID, nil
 }
 
-// strays is the queue of fleet's worker on call where k owns fleet, whose
-// Commands, taken before the fleet was owned, its own worker takes now
-// that the worker on call is ended; "" where k owns it not.
-func strays(k Keeper, fleet string) string {
-	if owned, _ := owns(k, fleet, ""); owned {
-		return spec.OnCallQueue(fleet)
+// strays is the other queue of an owned fleet whose worker asks for
+// queue: the worker on call's for the fleet's own worker, and the fleet's
+// own for its worker on call, which runs until it ends of itself (the
+// Engine ends no worker on call mid-apply) and holds the owned worker's
+// start until then. Either worker alive takes what the fleet's callers
+// handed, whichever queue took it. "" where k owns the fleet not: a
+// fleet's worker let go and ending takes nothing put on call.
+func strays(k Keeper, queue string) string {
+	fleet, onCall := strings.CutSuffix(queue, spec.OnCallQueue(""))
+	if owned, _ := owns(k, fleet, ""); !owned {
+		return ""
 	}
-	return ""
+	if onCall {
+		return fleet
+	}
+	return spec.OnCallQueue(fleet)
 }
 
 // latest is the later of a and b.
