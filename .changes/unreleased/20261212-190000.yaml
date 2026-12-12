@@ -1,0 +1,3 @@
+body: |-
+  - A fleet clone that flipped to `core.bare = true` with a work tree now says so where the phase read fails, naming the clone and the `git config core.bare false` that repairs it, in place of git's "not the top of its git repository".
+time: 2026-12-12T19:00:00.000000+01:00
