@@ -141,6 +141,7 @@ func FuzzParseConfig(f *testing.F) {
 	f.Add([]byte("[guards]\naccount = 1\n"))
 	f.Add([]byte("cap = 1e999\n[[accounts.homes]]\n"))
 	f.Add([]byte("[floor]\nwrite = true\n"))
+	f.Add([]byte("[jobs.t]\nslots = 1\nexamples = [\"make race\", \"\"]\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		c, err := ParseConfig("machine.toml", b)
 		if err != nil {
@@ -223,6 +224,25 @@ func TestAJobsExceptKeyReadsAndChecks(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := ReadConfig(p); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", body, err, want)
+		}
+	}
+}
+
+// A [jobs.<name>] takes an examples list, the command lines check and
+// doctor test its rules on, read as written; a blank or multi-line one is
+// no line a person types and is refused, naming the job.
+func TestAJobsExamplesKeyReadsAndChecks(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", []byte("[jobs.heavy-test]\nslots = 1\nexamples = [\"npm run gates\", \"make race\"]\n"))
+	if j := c.Jobs["heavy-test"]; err != nil || len(j.Examples) != 2 || j.Examples[1] != "make race" {
+		t.Fatalf("examples were not read: %+v %v", c.Jobs, err)
+	}
+	for body, want := range map[string]string{
+		"[jobs.t]\nslots = 1\nexamples = [\"  \"]\n":              `jobs.t.examples: "  " is not one command line`,
+		"[jobs.t]\nslots = 1\nexamples = [\"make a\\nmake b\"]\n": `jobs.t.examples: "make a\nmake b" is not one command line`,
+	} {
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want %q", body, err, want)
 		}
 	}

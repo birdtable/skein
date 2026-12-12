@@ -142,6 +142,22 @@ push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of
 skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
 person's shell passes no Bash hook and takes no slot.
 
+A job's rules are glob patterns, and one can catch more than its author meant: `Bash(npm run
+gates*)` also holds `gates:fast`. To see what each rule catches, name the lines your agents run
+as a job's `examples`:
+
+```
+[jobs.heavy-test]
+slots = 1
+commands = ["Bash(npm run gates*)"]
+examples = ["npm run gates", "npm run gates:fast", "make race"]
+```
+
+`check` and `doctor` then list, per job, which of every job's examples its commands catch, and
+warn of a rule that catches more than one, of an example two jobs catch and of one that looks
+like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
+package.json or a Makefile, to find them. With no examples, nothing is listed.
+
 ## A repo's setup step
 
 A repo whose worktrees each need a command run before work starts (an install) says so in
