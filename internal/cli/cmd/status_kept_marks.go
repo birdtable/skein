@@ -2,10 +2,10 @@ package cmd
 
 import (
 	"context"
-	"github.com/birdtable/skein/internal/app/lifecycle"
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/bareclone"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"

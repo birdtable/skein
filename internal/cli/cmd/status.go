@@ -5,10 +5,10 @@ package cmd
 
 import (
 	"context"
-	"github.com/birdtable/skein/internal/app/lifecycle"
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
