@@ -465,14 +465,14 @@ tasks:
     # main is not refused for them.
     cmds: [{task: member, vars: {ID: merge-subjects, CMD: 'git log --merges --format="%h %s" HEAD --not --remotes=origin | {{.GATE}} merge-subjects'}}]
   register-placeholder:
-    desc: No register row still holds the PR_LINK placeholder on main (G-620)
+    desc: No register row still holds the PR_LINK placeholder or a branch's link on main; a branch push, whose pull request cannot exist yet, is not held to it (G-620)
     cmds:
       - task: member
         vars:
           ID: register-placeholder
           CMD: >-
-            rows=$(git grep -l -F PR_LINK HEAD -- 'docs/register/*.md' ':!docs/register/README.md' || true);
-            [ -z "$rows" ] || { echo "register-placeholder: these rows still hold PR_LINK; put the pull request's link in its place before it lands on main:"; echo "$rows"; false; }
+            {{if .FULL}}rows=$(git grep -l -E 'PR_LINK|github\.com/[^/ )]+/[^/ )]+/(tree|compare)/' HEAD -- 'docs/register/*.md' ':!docs/register/README.md' || true);
+            [ -z "$rows" ] || { echo "register-placeholder: these rows still hold PR_LINK or a branch's link; put the pull request's link in its place before it lands on main:"; echo "$rows"; false; }{{else}}echo "register-placeholder: a branch push may hold PR_LINK or a branch name until its pull request exists; main's push holds it"{{end}}
   golden-ticket:
     desc: A command parity golden that changed names its ticket in the change file
     vars: *select
