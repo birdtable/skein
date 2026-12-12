@@ -47,11 +47,31 @@ type JobOptions struct {
 	Name string
 	Argv []string
 	JSON bool
+	// Detach starts the run in a session of its own and returns its id at
+	// once; skein job wait reads its verdict.
+	Detach bool
 }
 
 // Job runs o.Argv holding one of o.Name's slots, or with no name lists
 // every job's slots.
 func Job(d paths.Dirs, o JobOptions) int {
+	if o.Detach {
+		return jobDetach(d, o)
+	}
+	id := os.Getenv(jobs.DetachedEnv) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment; --detach set it on this process
+	if id == "" || o.Name == "" {
+		return runJob(d, o)
+	}
+	code := runJob(d, o)
+	if err := jobs.WriteDetachedEnd(d, id, jobs.DetachedEnd{Code: code, Ended: time.Now()}); err != nil {
+		_, errOut := Console().Passthrough()
+		_, _ = fmt.Fprintf(errOut, "skein: the run's exit %d was not kept: %v\n", code, err) //nolint:errcheck // a stderr that fails has no one to tell
+	}
+	return code
+}
+
+// runJob is Job's run in the foreground.
+func runJob(d paths.Dirs, o JobOptions) int {
 	all, err := jobs.Machine(d)
 	if err != nil {
 		return ending.As(ending.NotReady, ui.Die("%v", err))
@@ -108,26 +128,6 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %v\n", err)
 	}
 	return code
-}
-
-// JobStop stops the caller's runs of name's job, or every job's (jobs.StopRuns).
-func JobStop(d paths.Dirs, name string, apply bool) int {
-	who := jobs.Caller(os.Getenv)                                          //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-	lines, err := jobs.StopRuns(context.Background(), d, name, who, apply) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
-	for _, l := range lines {
-		con.Info("%s", l)
-	}
-	switch {
-	case errors.Is(err, jobs.ErrMachine):
-		return ending.As(ending.NotReady, ui.Die("%v", err))
-	case errors.Is(err, jobs.ErrSessionID), errors.Is(err, jobs.ErrNoJob):
-		return ending.As(ending.Usage, ui.Die("%v", err))
-	case err != nil:
-		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
-	case who.Agent == "" && !apply:
-		return ui.End(ui.NeedsYou("dry run, nothing stopped", applyLine(strings.TrimSpace("skein job stop "+name)+" --apply")))
-	}
-	return ui.End(ui.Done(plural(len(lines), "run", "runs") + " stopped"))
 }
 
 // jobList prints every job's slots and its queue, read now: a pool's once,

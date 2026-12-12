@@ -1,0 +1,2 @@
+body: '- `skein job <name> --detach -- <command>` starts a run in a session of its own, holding its slot, and prints its id at once, and `skein job wait <id>` prints how it ended with the tail of its log and exits with the command''s own status, so a gate longer than a tool call''s time limit is read from a later call and not run again. A run''s exit and log are kept in skein''s state folder for a week; `wait --timeout` gives up after a time and says the run still runs.'
+time: 2026-12-12T19:45:00.000000+01:00

@@ -140,6 +140,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	read.Machine = event.LocalMachine
+	wireJobRuns()
 }
 
 // ledgerRecords sends the ledger's lines, each one recorded.

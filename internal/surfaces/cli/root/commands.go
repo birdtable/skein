@@ -736,7 +736,7 @@ Without --apply it says the line and the file and writes nothing.
 }
 
 func jobCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, detach bool
 	c := &cobra.Command{
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command holding one of the machine's job slots, list who holds them, or stop one",
@@ -763,10 +763,18 @@ that runs unattended.
   skein {job}
   skein {job} heavy-test -- npm test
   skein {job} stop [<name>]
-  skein {job} history [--since 24h] [--agent builder-2] [--json]`),
+  skein {job} history [--since 24h] [--agent builder-2] [--json]
+
+A run that must outlast the call that starts it, such as a gate longer than a
+tool's own time limit, takes --detach: it starts in a session of its own, holds
+its slot there, prints its id at once and keeps its exit and its log in skein's
+state folder for a week. skein {job} wait <id> reads them from any later call.
+
+  skein {job} heavy-test --detach -- npm test
+  skein {job} wait <id> [--timeout 9m]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.JobOptions{JSON: asJSON}
+			o := cmd.JobOptions{JSON: asJSON, Detach: detach}
 			dash := c.ArgsLenAtDash()
 			switch {
 			case len(a) == 0:
@@ -781,7 +789,33 @@ that runs unattended.
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
-	c.AddCommand(jobStopCmd(), jobHistoryCmd())
+	c.Flags().BoolVar(&detach, "detach", false, "Start the run in a session of its own and print its id; skein job wait <id> reads its verdict")
+	c.AddCommand(jobStopCmd(), jobHistoryCmd(), jobWaitCmd())
+	return c
+}
+
+// jobWaitCmd is skein job wait: the verdict of a detached run.
+func jobWaitCmd() *cobra.Command {
+	var o cmd.JobWaitOptions
+	c := &cobra.Command{
+		Use:   "wait <id>",
+		Short: "Wait for a detached run to end and exit with its code, after the tail of its log",
+		Long: names.Expand(`Waits for the run skein {job} <name> --detach printed an id for, then prints
+how it ended and the last lines of its log, and exits with the command's own
+status. A run that ended earlier is read at once, its verdict kept for a week.
+--timeout bounds one wait, for a caller with a limit of its own: the wait then
+says the run still runs, exits busy, and the same id is asked again. A run
+whose process died before it wrote an exit has no verdict, and says so.
+
+  skein {job} wait 20261212T193000Z-1a2b3c4d
+  skein {job} wait 20261212T193000Z-1a2b3c4d --timeout 9m`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, a []string) error {
+			o.ID = a[0]
+			return withDirs(func(d paths.Dirs) int { return cmd.JobWait(d, o) })
+		},
+	}
+	c.Flags().DurationVar(&o.Timeout, "timeout", 0, "Stop waiting after this long, such as 9m; 0 waits for as long as the run takes")
 	return c
 }
 
