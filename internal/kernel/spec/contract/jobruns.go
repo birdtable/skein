@@ -12,7 +12,8 @@ import (
 
 // JobHistory checks spec.JobHistory: a run kept at its take has no end, and
 // kept again at its release is one row with its end, exit and the load and
-// pressure there, while what it said at its take stays; the runs come back
+// pressure there, and its tree as the release read it again, while what it
+// said at its take stays, its tier among it; the runs come back
 // the oldest first, each machine's alone, from Since and of Agent where
 // asked; a keep with a before drops that machine's older runs and no other
 // machine's; and a run the record would not keep is ErrRefusedRow.
@@ -23,7 +24,7 @@ func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 	at := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
 	f := func(v float64) *float64 { return &v }
 	taken := spec.JobRun{Machine: box, Job: check, Slot: 1, QueuedAt: at.Add(-time.Minute), StartedAt: at, Project: fleet,
-		Agent: builder, Kind: "builder", Priority: 1, Command: "task check", LoadStart: f(3.5), PressureStart: "normal"}
+		Agent: builder, Kind: "builder", Priority: 1, Command: "task check", LoadStart: f(3.5), PressureStart: "normal", Tree: "d94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9", Proves: "full"}
 	other := spec.JobRun{Machine: box, Job: "heavy-test", QueuedAt: at.Add(time.Hour), StartedAt: at.Add(time.Hour), Command: "task verify"}
 	elsewhere := spec.JobRun{Machine: away, Job: check, QueuedAt: at, StartedAt: at, Agent: builder, Command: "task check"}
 	runs := func(ask spec.JobRunsAsk, want ...spec.JobRun) {
@@ -46,11 +47,11 @@ func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 	runs(spec.JobRunsAsk{Machine: box}, taken, other)
 	released := taken
 	end, exit := at.Add(10*time.Minute), 1
-	released.EndedAt, released.Exit, released.LoadEnd, released.PressureEnd = &end, &exit, f(7), "elevated"
+	released.EndedAt, released.Exit, released.LoadEnd, released.PressureEnd, released.Tree = &end, &exit, f(7), "elevated", ""
 	rss := int64(1 << 30)
 	released.CPUS, released.RSSPeak, released.LoadMax, released.LoadMean, released.LoadSuspect = f(42.5), &rss, f(30), f(20), true
 	said := released
-	said.Command, said.LoadStart = "something else", f(99) // what a take said stays
+	said.Command, said.LoadStart, said.Proves = "something else", f(99), "fast" // what a take said stays
 	keep(said, time.Time{})
 	runs(spec.JobRunsAsk{Machine: box}, released, other)
 	runs(spec.JobRunsAsk{Machine: box, Agent: builder}, released)
@@ -86,8 +87,12 @@ func sameJobRun(a, b spec.JobRun) bool {
 		sameFloat(a.LoadStart, b.LoadStart) && sameFloat(a.LoadEnd, b.LoadEnd) &&
 		a.PressureStart == b.PressureStart && a.PressureEnd == b.PressureEnd &&
 		sameFloat(a.CPUS, b.CPUS) && sameFloat(a.LoadMax, b.LoadMax) && sameFloat(a.LoadMean, b.LoadMean) &&
-		(a.RSSPeak == nil) == (b.RSSPeak == nil) && (a.RSSPeak == nil || *a.RSSPeak == *b.RSSPeak) && a.LoadSuspect == b.LoadSuspect
+		(a.RSSPeak == nil) == (b.RSSPeak == nil) && (a.RSSPeak == nil || *a.RSSPeak == *b.RSSPeak) && a.LoadSuspect == b.LoadSuspect &&
+		sameProof(a, b)
 }
+
+// sameProof is whether a and b ran on the same tree and prove the same tier.
+func sameProof(a, b spec.JobRun) bool { return a.Tree == b.Tree && a.Proves == b.Proves }
 
 // KeepJobRun is spec.JobHistory's.
 func (k *Kept) KeepJobRun(_ context.Context, r spec.JobRun, before time.Time) error {
@@ -104,7 +109,7 @@ func (k *Kept) KeepJobRun(_ context.Context, r spec.JobRun, before time.Time) er
 		k.jobRuns = append(k.jobRuns, r)
 	} else {
 		o := &k.jobRuns[i]
-		o.EndedAt, o.Exit, o.LoadEnd, o.PressureEnd = r.EndedAt, r.Exit, r.LoadEnd, r.PressureEnd
+		o.EndedAt, o.Exit, o.LoadEnd, o.PressureEnd, o.Tree = r.EndedAt, r.Exit, r.LoadEnd, r.PressureEnd, r.Tree
 		o.CPUS, o.RSSPeak, o.LoadMax, o.LoadMean, o.LoadSuspect = r.CPUS, r.RSSPeak, r.LoadMax, r.LoadMean, r.LoadSuspect
 	}
 	if !before.IsZero() {

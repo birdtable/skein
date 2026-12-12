@@ -33,16 +33,17 @@ func (w *Writer) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO job_runs (machine, job, slot, started_at, queued_at, ended_at, "exit",
 			project, agent, kind, priority, command, load_start, load_end, pressure_start, pressure_end,
-			cpu_s, rss_peak, load_max, load_mean, load_suspect)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			cpu_s, rss_peak, load_max, load_mean, load_suspect, tree, proves)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (machine, job, slot, started_at) DO UPDATE SET
 			ended_at = excluded.ended_at, "exit" = excluded."exit", load_end = excluded.load_end, pressure_end = excluded.pressure_end,
 			cpu_s = excluded.cpu_s, rss_peak = excluded.rss_peak, load_max = excluded.load_max, load_mean = excluded.load_mean,
-			load_suspect = excluded.load_suspect`,
+			load_suspect = excluded.load_suspect, tree = excluded.tree`,
 			r.Machine, r.Job, r.Slot, r.StartedAt.UTC(), r.QueuedAt.UTC(), ended, exit,
 			null(r.Project), null(r.Agent), null(r.Kind), r.Priority, r.Command,
 			nullFloat(r.LoadStart), nullFloat(r.LoadEnd), null(r.PressureStart), null(r.PressureEnd),
-			nullFloat(r.CPUS), nullInt(r.RSSPeak), nullFloat(r.LoadMax), nullFloat(r.LoadMean), r.LoadSuspect)
+			nullFloat(r.CPUS), nullInt(r.RSSPeak), nullFloat(r.LoadMax), nullFloat(r.LoadMean), r.LoadSuspect,
+			null(r.Tree), null(r.Proves))
 		if err != nil {
 			return fmt.Errorf("record the %s run on %s from %s: %w", r.Job, r.Machine, r.StartedAt.UTC().Format(time.RFC3339), refusedRow(err))
 		}
@@ -61,7 +62,7 @@ func (w *Writer) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time
 func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.JobRun, err error) {
 	rows, err := w.s.db.QueryContext(ctx, `SELECT job, slot, started_at, queued_at, ended_at, "exit", project, agent, kind,
 		priority, command, load_start, load_end, pressure_start, pressure_end,
-		cpu_s, rss_peak, load_max, load_mean, load_suspect FROM job_runs
+		cpu_s, rss_peak, load_max, load_mean, load_suspect, tree, proves FROM job_runs
 		WHERE machine = ? AND started_at >= ? AND (? = '' OR agent = ?) ORDER BY started_at, job, slot`,
 		ask.Machine, ask.Since.UTC(), ask.Agent, ask.Agent)
 	if err != nil {
@@ -72,12 +73,12 @@ func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.J
 		r := spec.JobRun{Machine: ask.Machine}
 		var ended sql.NullTime
 		var exit sql.NullInt64
-		var project, agent, kind, pStart, pEnd sql.NullString
+		var project, agent, kind, pStart, pEnd, tree, proves sql.NullString
 		var lStart, lEnd, cpu, lMax, lMean sql.NullFloat64
 		var rss sql.NullInt64
 		var suspect sql.NullBool
 		if err := rows.Scan(&r.Job, &r.Slot, &r.StartedAt, &r.QueuedAt, &ended, &exit, &project, &agent, &kind,
-			&r.Priority, &r.Command, &lStart, &lEnd, &pStart, &pEnd, &cpu, &rss, &lMax, &lMean, &suspect); err != nil {
+			&r.Priority, &r.Command, &lStart, &lEnd, &pStart, &pEnd, &cpu, &rss, &lMax, &lMean, &suspect, &tree, &proves); err != nil {
 			return nil, fmt.Errorf("read the job runs on %s: %w", ask.Machine, err)
 		}
 		r.StartedAt, r.QueuedAt = r.StartedAt.UTC(), r.QueuedAt.UTC()
@@ -96,6 +97,7 @@ func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.J
 		if rss.Valid {
 			r.RSSPeak = &rss.Int64
 		}
+		r.Tree, r.Proves = tree.String, proves.String
 		out = append(out, r)
 	}
 	return out, rows.Err()

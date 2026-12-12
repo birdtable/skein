@@ -24,9 +24,10 @@ var goTestValueFlags = map[string]bool{ //nolint:gochecknoglobals // a read-only
 // (./...), no -race, no -fuzz and no -bench. A quick run takes no slot: a few
 // packages' tests are seconds of CPU, and a queue behind a heavy run costs a
 // seat minutes (the operator's rule is that quick checks take no slot). Unset
-// (0) is no quick run, as before.
+// (0) is no quick run, as before. A run that proves a tier (Proves) is never
+// quick: it is kept as its tree's proof, and a proven tree's is not made.
 func Quick(j machine.Job, argv []string) bool {
-	if j.QuickPackages < 1 {
+	if j.QuickPackages < 1 || Proves(j, argv) != "" {
 		return false
 	}
 	words := argv

@@ -136,3 +136,37 @@ func TestARunTheEngineMissedIsSentAtTheNextTake(t *testing.T) {
 		t.Errorf("%d runs ended in the history, want the missed run's end kept: %+v", ended, runs)
 	}
 }
+
+// A run of a proving command keeps its tier and its tree at the take, and at
+// the release keeps the tree only where it is read again unchanged: a tree
+// the command changed, or left unclean, proves nothing.
+//
+// What it costs when this fails: a run that wrote into its worktree (a
+// golden, a generated file) is recorded as a proof of the tree it started on,
+// and the push of that tree skips its check.
+func TestAProvingRunKeepsItsTreeOnlyWhereItIsUnchanged(t *testing.T) {
+	t.Parallel()
+	const tree = "d94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9"
+	tell := func(string, ...any) {}
+	for _, c := range []struct {
+		name, now, want string
+	}{
+		{"unchanged", tree, tree},
+		{"changed", "e94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9", ""},
+		{"left unclean", "", ""},
+	} {
+		kept := &contract.Kept{}
+		tk := Ask(paths.Dirs{}, "acme", "builder-2", "tiers", "npm run gates -- --tier=stop").Keeping(History{Runs: kept, Machine: "box"})
+		tk.proving("stop", tree, func() string { return c.now })
+		tk.Taken(t.Context(), 0, tell)
+		runs, err := kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+		if err != nil || len(runs) != 1 || runs[0].Tree != tree || runs[0].Proves != "stop" {
+			t.Fatalf("%s, after the take: %+v (%v)", c.name, runs, err)
+		}
+		tk.Release(t.Context(), func() error { return nil }, 0, tell)
+		runs, err = kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+		if err != nil || len(runs) != 1 || runs[0].Tree != c.want || runs[0].Proves != "stop" {
+			t.Errorf("%s, after the release: tree %q tier %q (%v), want tree %q", c.name, runs[0].Tree, runs[0].Proves, err, c.want)
+		}
+	}
+}

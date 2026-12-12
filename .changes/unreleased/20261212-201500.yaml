@@ -1,0 +1,3 @@
+body: |-
+  - A job in machine.toml can name the tiers its runs prove, with `[jobs.<name>.proves]` mapping each tier to the commands that count. A run of one that exits 0 on a clean worktree, and leaves the tree as it found it, is kept in the job history as that tier's proof of the tree. `skein proven --tier <tier> <tree>` reads it, and a second run of the same command on a proven tree is not made: `skein job` says when and by whom the tree was proven and exits 0, unless `--again`. One night saw 88 repeats of the same command on the same tree.
+time: 2026-12-12T20:15:00.000000Z

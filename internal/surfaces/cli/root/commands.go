@@ -736,7 +736,7 @@ Without --apply it says the line and the file and writes nothing.
 }
 
 func jobCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, again bool
 	c := &cobra.Command{
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command holding one of the machine's job slots, list who holds them, or stop one",
@@ -760,13 +760,19 @@ through skein. The group is not the terminal's, so a command that reads the
 terminal (a prompt, a test runner's watch mode) stops: a job is a command
 that runs unattended.
 
+A command a job's [jobs.<name>.proves] names for a tier proves that tier of
+the tree it runs on, where its worktree is clean: a run that exits 0 and
+leaves the tree as it found it is kept as the proof (skein {proven} --tier).
+A second run of the same command on a proven tree is not made: skein {job}
+says when and by whom it was proven and exits 0. --again runs it anyway.
+
   skein {job}
   skein {job} heavy-test -- npm test
   skein {job} stop [<name>]
   skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.JobOptions{JSON: asJSON}
+			o := cmd.JobOptions{JSON: asJSON, Again: again}
 			dash := c.ArgsLenAtDash()
 			switch {
 			case len(a) == 0:
@@ -781,6 +787,7 @@ that runs unattended.
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
+	c.Flags().BoolVar(&again, "again", false, "Run a command that proves a tier even on a tree the job history holds its proof of")
 	c.AddCommand(jobStopCmd(), jobHistoryCmd())
 	return c
 }
@@ -1257,6 +1264,7 @@ by hand and read its log.
 
 func provenCmd() *cobra.Command {
 	var o cmd.ProvenOptions
+	var tier string
 	c := &cobra.Command{
 		Use:   names.Proven + " <tree>",
 		Short: "Whether the run logs hold a proof of a tree, so its push can skip the full check",
@@ -1274,15 +1282,27 @@ test workflow, from a drain's pull request or the merge queue, that uploaded the
 proved-tree artifact. The tree is then the full forty characters. A tag's push asks it, since
 the hosted proof is the tag's proof. No roster is read, and a forge that cannot be read is no proof.
 
-  skein {proven} --hosted $(git rev-parse HEAD^{tree})`),
+  skein {proven} --hosted $(git rev-parse HEAD^{tree})
+
+With --tier it reads this machine's job history instead: whether a run of a command that
+machine.toml's [jobs.<name>.proves] names for the tier exited 0 on the tree, in a clean
+worktree that the run left as it found it, in the last three days. No roster is read, and a
+job history that cannot be read is no proof.
+
+  skein {proven} --tier stop $(git rev-parse HEAD^{tree})`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			o.File = file(c)
 			o.Tree = args[0]
+			if tier != "" {
+				return withDirs(func(d paths.Dirs) int { return cmd.ProvenTier(d, o.Tree, tier) })
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Proven(d, o) })
 		},
 	}
 	c.Flags().BoolVar(&o.Hosted, "hosted", false, "read the forge's hosted proof of the tree, in the repo this clone's origin names")
+	c.Flags().StringVar(&tier, "tier", "", "read this machine's job history for a green run that proves the tier on the tree")
+	c.MarkFlagsMutuallyExclusive("hosted", "tier")
 	return c
 }
 

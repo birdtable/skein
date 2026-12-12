@@ -22,3 +22,5 @@ runs[].rss_peak *int64 omitempty
 runs[].load_max *float64 omitempty
 runs[].load_mean *float64 omitempty
 runs[].load_suspect bool omitempty
+runs[].tree string omitempty
+runs[].proves string omitempty

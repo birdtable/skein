@@ -3,6 +3,7 @@ package spec
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -42,6 +43,21 @@ type JobRun struct {
 	LoadMax       *float64   `json:"load_max,omitempty"`
 	LoadMean      *float64   `json:"load_mean,omitempty"`
 	LoadSuspect   bool       `json:"load_suspect,omitempty"`
+	// Tree is the tree of the worktree the run ran in, where nothing in it
+	// was changed, staged or untracked at its take and still at its release;
+	// "" where it was not clean, not a repo, or changed while it ran.
+	Tree string `json:"tree,omitempty"`
+	// Proves is the tier its job's proves names for its command
+	// ([jobs.<name>.proves] in machine.toml), "" for none.
+	Proves string `json:"proves,omitempty"`
+}
+
+// Proof is whether r proves tier of tree: a run of a command tier names that
+// ended 0 on the clean tree. tree is the hash or its first seven characters
+// or more.
+func (r JobRun) Proof(tier, tree string) bool {
+	return tier != "" && r.Proves == tier && r.Exit != nil && *r.Exit == 0 &&
+		len(tree) >= 7 && r.Tree != "" && strings.HasPrefix(r.Tree, tree)
 }
 
 // Check is r as the record would keep it, or ErrRefusedRow saying why not.
