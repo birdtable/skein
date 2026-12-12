@@ -133,12 +133,12 @@ A repo whose worktrees each need the same ignored folders made (an install) says
 run     = ["make", "deps"]          # the command, the project's own
 inputs  = ["deps.lock"]             # the files hashed, relative to the repo, in order
 outputs = ["vendor"]                # the folders run makes, kept once per hash
-job     = "build"                   # the machine.toml job whose slot run takes; optional
+job     = "build"                   # the machine.toml job whose slot run takes
 refuse  = ["Bash(make deps*)"]      # the commands that remake outputs by hand
 why     = "vendor is the warm install's clone"
 ```
 
-`check` refuses a step whose `run`, `inputs` or `outputs` is empty, a path that is not inside the
+`check` refuses a step whose `run`, `inputs`, `outputs` or `job` is empty, a path that is not inside the
 repo (relative, clean, no `..`), and a `refuse` entry that is not a `Bash(...)` rule, each naming
 its line. Every program word is the roster's: skein names none.
 

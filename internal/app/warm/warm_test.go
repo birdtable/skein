@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/clone/fake"
 	"github.com/birdtable/skein/internal/app/warm"
+	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -139,7 +140,7 @@ func TestOneWarmInstallPerHashIsClonedIntoEachWorktree(t *testing.T) {
 	if _, err := warm.Apply(t.Context(), plan(f), c, failing.run, now); err == nil || !strings.Contains(err.Error(), "make deps ended 1") {
 		t.Errorf("f's failing step: %v", err)
 	}
-	if _, ok, _ := warm.ReadRecord(filepath.Join(state, "f.json")); ok {
+	if _, ok, _ := warmed.Read(filepath.Join(state, "f.json")); ok {
 		t.Error("a failed step left a record")
 	}
 }

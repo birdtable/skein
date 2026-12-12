@@ -19,3 +19,14 @@ type Cloner interface {
 // ErrNoClone is a Clone the disk can't make: the caller makes the folder
 // another way (it runs the setup step itself).
 var ErrNoClone = errors.New("this disk makes no copy-on-write clone")
+
+// SetCloner wires c as the build's cloner and returns a function that puts
+// back what was wired before, for a test's cleanup.
+func (l *Launchers) SetCloner(c Cloner) (restore func()) { return wire(l, &l.cloner, c) }
+
+// Cloner is the build's cloner, nil where it wired none.
+func (l *Launchers) Cloner() Cloner {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.cloner
+}

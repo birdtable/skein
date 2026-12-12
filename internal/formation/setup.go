@@ -20,8 +20,8 @@ type Setup struct {
 	// kept once per hash and cloned into each worktree. Each must be one
 	// git ignores, so a clone leaves the tree clean (R3).
 	Outputs []string `toml:"outputs"`
-	// Job is the machine.toml job whose slot Run takes; "" runs it in no
-	// slot.
+	// Job is the machine.toml job whose slot Run takes: a build is
+	// budgeted like any heavy run.
 	Job string `toml:"job"`
 	// Refuse are Bash(...) rules for the commands that remake Outputs by
 	// hand: the hook refuses one while the outputs match the inputs, and
@@ -50,9 +50,9 @@ func (f *Formation) checkSetup(repo string) []error {
 	for _, k := range []struct {
 		key string
 		n   int
-	}{{"run", len(s.Run)}, {"inputs", len(s.Inputs)}, {"outputs", len(s.Outputs)}} {
+	}{{"run", len(s.Run)}, {"inputs", len(s.Inputs)}, {"outputs", len(s.Outputs)}, {"job", len(s.Job)}} {
 		if k.n == 0 {
-			bad("%s is empty: a setup step runs a command, hashes the files it reads and keeps the folders it makes", k.key)
+			bad("%s is empty: a setup step runs a command in a job's slot, hashes the files it reads and keeps the folders it makes", k.key)
 		}
 	}
 	for _, p := range append(append([]string{}, s.Inputs...), s.Outputs...) {

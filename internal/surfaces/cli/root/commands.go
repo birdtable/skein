@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), warmCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -732,6 +732,29 @@ Without --apply it says the line and the file and writes nothing.
 			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " ")}))
 		},
 	}, "Write it (default: say what would be written)"))
+	return c
+}
+
+func warmCmd() *cobra.Command {
+	var again bool
+	c := withApply(&cobra.Command{
+		Use:   names.Warm,
+		Short: "Make this worktree's setup outputs again from their inputs",
+		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) makes its
+ignored folders, an install, from the files it names as inputs. {warm} reads
+whether this worktree's are current for those files' hash. Where they are not,
+it clones the warm install kept for that hash, or runs the step under its job and
+keeps what it made for the next worktree.
+
+  skein {warm}
+  skein {warm} --apply
+  skein {warm} --again --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, again) })
+		},
+	}, "Make them (default: say what would happen)")
+	c.Flags().BoolVar(&again, "again", false, "Run the step and keep its outputs again, current or not")
 	return c
 }
 

@@ -31,14 +31,15 @@ func TestARepoDeclaresItsSetupStep(t *testing.T) {
 		t.Error("a repo with no setup step has one")
 	}
 	for bad, says := range map[string]string{
-		"run = []\ninputs = [\"a\"]\noutputs = [\"b\"]":                                "run is empty",
-		"run = [\"x\"]\noutputs = [\"b\"]":                                             "inputs is empty",
-		"run = [\"x\"]\ninputs = [\"a\"]":                                              "outputs is empty",
+		"run = []\ninputs = [\"a\"]\noutputs = [\"b\"]\njob = \"j\"":                   "run is empty",
+		"run = [\"x\"]\noutputs = [\"b\"]\njob = \"j\"":                                "inputs is empty",
+		"run = [\"x\"]\ninputs = [\"a\"]\njob = \"j\"":                                 "outputs is empty",
 		"run = [\"x\"]\ninputs = [\"../a\"]\noutputs = [\"b\"]":                        `"../a" is not a path inside the repo`,
 		"run = [\"x\"]\ninputs = [\"a\"]\noutputs = [\"/b\"]":                          `"/b" is not a path inside the repo`,
 		"run = [\"x\"]\ninputs = [\"./a\"]\noutputs = [\"b\"]":                         `"./a" is not a path inside the repo`,
 		"run = [\"x\"]\ninputs = [\"a\"]\noutputs = [\"b\"]\nrefuse = [\"make deps\"]": `refuse "make deps" is not a Bash(...) rule`,
 		"run = [\"x\"]\ninputs = [\"a\"]\noutputs = [\"b\"]\nrefuse = [\"Bash( )\"]":   `refuse "Bash( )" is not a Bash(...) rule`,
+		"run = [\"x\"]\ninputs = [\"a\"]\noutputs = [\"b\"]":                           "job is empty",
 	} {
 		_, err := Parse("skein.toml", []byte(top+"\n[repos.\"acme/hq\".setup]\n"+bad+"\n"+roster))
 		if err == nil || !strings.Contains(err.Error(), says) || !strings.Contains(err.Error(), "skein.toml:") {
