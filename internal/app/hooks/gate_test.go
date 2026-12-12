@@ -212,3 +212,46 @@ func TestGuardDecisionLines(t *testing.T) {
 		t.Errorf("a session skein did not start was guarded: %q %v", r.Deny, outside.events)
 	}
 }
+
+// A push inside a hold of the phase file is refused with the hold's words
+// and its guard.decision line carries the hold's id, which the watch reads
+// to wake the agent once the hold lifts. A hold on a branch reads the
+// branch the push names, HEAD as the worktree's, and holds a push whose
+// branch can't be read; a push to a branch outside it is the phase's.
+//
+// What it costs when this fails: a frozen branch takes a push, or a refused
+// agent is never woken when the hold lifts and asks about it all night.
+func TestAPushInsideAHoldIsRefusedAndItsLineNamesTheHold(t *testing.T) {
+	t.Parallel()
+	const held = `{"phase":"building","decision":"acme-11","holds":[{"id":"h1a2b3c","scope":"acme/shop","branch":"release/*","owner":"hub","until":"0.5.0 ships","reason":"the hook changes"}]}`
+	for _, c := range []struct {
+		line, branch string
+		refused      bool
+	}{
+		{"git push origin release/v1", "", true},
+		{"git push origin HEAD:refs/heads/release/v2", "", true},
+		{"git push -u origin HEAD", "release/v3", true},
+		{"git push", "release/v3", true},
+		{"git push", "", true},
+		{"git push --all", "main", true},
+		{"git push origin main", "", false},
+		{"git push -u origin HEAD", "push-hold", false},
+	} {
+		w := newGuardWorld(t, "builder-2", held)
+		w.d.Branch = func(context.Context, string) string { return c.branch }
+		r := Guard(GuardGate, bashEvent(c.line), nil, w.d)
+		if len(w.events) != 1 {
+			t.Fatalf("%q: lines %v", c.line, w.events)
+		}
+		data := w.events[0].Data
+		if !c.refused {
+			if r.Deny != "" || data[spec.KeyHold] != nil {
+				t.Errorf("%q on %q: refused %q, line %v", c.line, c.branch, r.Deny, data)
+			}
+			continue
+		}
+		if !strings.Contains(r.Deny, "held by hub until 0.5.0 ships: the hook changes (hold h1a2b3c)") || data[spec.KeyHold] != "h1a2b3c" || data["decision"] != "deny" {
+			t.Errorf("%q on %q: refused %q, line %v", c.line, c.branch, r.Deny, data)
+		}
+	}
+}

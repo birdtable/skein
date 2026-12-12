@@ -148,7 +148,7 @@ func ask(f Finding, now time.Time) notice.Ask {
 	if f.Operator {
 		kind = formation.NoticeAsk
 	}
-	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget}
+	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget || f.Kind == HoldLifted}
 	if f.Kind == TurnContinue || f.Kind == TurnResumed {
 		// the agent's own continue: its text is the prompt, and no person
 		// is routed it
@@ -227,6 +227,9 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 
 // then is what skein does about f, said after its line to an agent.
 func then(f Finding) string {
+	if f.Kind == HoldLifted {
+		return ". Push again: the gate lets it through now, unless another hold or the phase holds it."
+	}
 	if isCI(f.Kind) {
 		return ". skein tells you and acts on nothing: read the run and carry on."
 	}

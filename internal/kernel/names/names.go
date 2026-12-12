@@ -26,6 +26,8 @@ var (
 	Open     = "open"     // open an agent's session through the first opener that holds it
 	Release  = "release"  // deliver the notes held for an agent, waking it if it sleeps
 	Send     = "send"     // a note to an agent through skein, waking it if it sleeps
+	Hold     = "hold"     //nolint:gochecknoglobals // the phase file's push holds: listed, and an entry printed to add or remove
+	Lift     = "lift"     //nolint:gochecknoglobals // hold lift: which entry to take out of the phase file
 	Wait     = "wait"     //nolint:gochecknoglobals // be told once when a CI run ends: a run, a tag or a branch, a command's name, here with the rest
 	Assign   = "assign"   // record what an agent is assigned
 	Status   = "status"   // every agent and its state
@@ -69,7 +71,7 @@ var (
 func byKey() map[string]string {
 	return map[string]string{
 		"init": Init, "setup": Setup, "up": Up, "down": Down, "plan": Plan, "start": Start,
-		"run": Run, "stop": Stop, "restart": Restart, "park": Park, "open": Open, "release": Release, "send": Send, "wait": Wait, "assign": Assign,
+		"run": Run, "stop": Stop, "restart": Restart, "park": Park, "open": Open, "release": Release, "send": Send, "hold": Hold, "wait": Wait, "assign": Assign,
 		"status": Status, "ps": PS, "usage": Usage, "view": View, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
 		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "forge": Forge,

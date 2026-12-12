@@ -29,27 +29,35 @@ type Hold struct {
 }
 
 // checkHolds is why holds can't be read as the file's holds, nil where
-// each names its id, scope, owner, condition and reason, no id twice, and
-// each branch is a pattern.
+// each is whole (CheckHold) and no id is named twice.
 func checkHolds(holds []Hold) error {
 	seen := map[string]bool{}
 	for i, h := range holds {
-		missing := []string{}
-		for _, f := range []struct{ key, v string }{{"id", h.ID}, {"scope", h.Scope}, {"owner", h.Owner}, {"until", h.Until}, {"reason", h.Reason}} {
-			if strings.TrimSpace(f.v) == "" {
-				missing = append(missing, f.key)
-			}
+		if err := CheckHold(h); err != nil {
+			return fmt.Errorf("the phase file's hold %d: %w", i+1, err)
 		}
-		switch {
-		case len(missing) > 0:
-			return fmt.Errorf("the phase file's hold %d has no %s", i+1, strings.Join(missing, ", "))
-		case seen[h.ID]:
+		if seen[h.ID] {
 			return fmt.Errorf("the phase file names hold %s twice", h.ID)
 		}
-		if _, err := path.Match(h.Branch, ""); h.Branch != "" && err != nil {
-			return fmt.Errorf("the phase file's hold %s has branch %q, which is no pattern: %w", h.ID, h.Branch, err)
-		}
 		seen[h.ID] = true
+	}
+	return nil
+}
+
+// CheckHold is why h is no hold, nil where it names its id, scope, owner,
+// condition and reason, and its branch, if any, is a pattern.
+func CheckHold(h Hold) error {
+	var missing []string
+	for _, f := range []struct{ key, v string }{{"id", h.ID}, {"scope", h.Scope}, {"owner", h.Owner}, {"until", h.Until}, {"reason", h.Reason}} {
+		if strings.TrimSpace(f.v) == "" {
+			missing = append(missing, f.key)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("the hold has no %s", strings.Join(missing, ", "))
+	}
+	if _, err := path.Match(h.Branch, ""); h.Branch != "" && err != nil {
+		return fmt.Errorf("hold %s has branch %q, which is no pattern: %w", h.ID, h.Branch, err)
 	}
 	return nil
 }

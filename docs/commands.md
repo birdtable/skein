@@ -35,6 +35,7 @@ does nothing until you add `--apply`.
 | `skein park NAME` | close an idle agent now, keeping its worktree and conversation |
 | `skein send NAME TEXT` | a note to an agent, waking it if it sleeps |
 | `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
+| `skein hold [SCOPE]` | the phase file's push holds, each with its owner, condition and reason; given a project or repo with `--owner`, `--until` and `--reason`, the entry that adds a hold, and `hold lift ID` the entry to take out; writes nothing |
 | `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs the project on the Engine (`skein up --apply --watch`), whose rounds read it |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's GOMAXPROCS and go's `-p`, and `skein check` warns where slots x cores pass the machine's cores less 2; the run's TMPDIR is a folder of its own, `/tmp/skj-<random>`, short so a tool's socket in it fits the system's limit on a socket's path, and removed when the run ends |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |

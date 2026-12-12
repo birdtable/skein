@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"path"
 	"strings"
+
+	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // A Hold is one push hold: its id, its scope (the project or a repo), the
@@ -65,6 +67,6 @@ func (h Hold) refuses(repo string) Decision {
 		what += " (branches " + h.Branch + ")"
 	}
 	return Decision{Deny: true, Held: true, Hold: h.ID, Reason: fmt.Sprintf(
-		"skein gate: pushes to %s are held by %s until %s: %s (hold %s). This command, to %s, is refused and nothing ran. Don't retry it, and don't ask when the hold lifts: skein wakes you once it leaves the phase file, and skein hold lists the holds.",
-		what, h.Owner, h.Until, h.Reason, h.ID, orUnread(repo))}
+		"skein gate: pushes to %s are held by %s until %s: %s (hold %s). This command, to %s, is refused and nothing ran. Don't retry it, and don't ask when the hold lifts: skein wakes you once it leaves the phase file, and %s lists the holds.",
+		what, h.Owner, h.Until, h.Reason, h.ID, orUnread(repo), names.Expand(names.Tool+" {hold}"))}
 }

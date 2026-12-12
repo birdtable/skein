@@ -195,8 +195,9 @@ func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow [
 }
 
 // readBranches fills in the branches a held git push reaches, read only
-// where one of the phase's holds names a branch: unread where the line
-// names what it sends in a way the gate does not read.
+// where one of the phase's holds names a branch: HEAD, or no refspec, is
+// the worktree's branch, and the branches are unread where the line names
+// what it sends in a way the gate does not read or the branch can't be.
 func readBranches(g *guard.GateInput, in spec.Event, d Deps) {
 	if !slices.ContainsFunc(g.Phase.Holds, func(h guard.Hold) bool { return h.Branch != "" }) ||
 		!isGitPush(g.Words) {
@@ -207,18 +208,28 @@ func readBranches(g *guard.GateInput, in spec.Event, d Deps) {
 		g.BranchesUnread = true
 		return
 	}
-	if len(pushes) == 0 && d.Branch != nil {
-		pushes = []gate.Push{{Dst: d.Branch(d.ctx(), in.Cwd)}}
+	if len(pushes) == 0 {
+		pushes = []gate.Push{{Dst: headRef}}
 	}
 	for _, p := range pushes {
-		if p.Dst == "" {
+		dst := p.Dst
+		if isHead(dst) && d.Branch != nil {
+			dst = d.Branch(d.ctx(), in.Cwd)
+		}
+		if dst == "" || isHead(dst) {
 			g.BranchesUnread = true
 			continue
 		}
-		g.Branches = append(g.Branches, p.Dst)
+		g.Branches = append(g.Branches, dst)
 	}
 	g.BranchesUnread = g.BranchesUnread || len(g.Branches) == 0
 }
+
+// headRef is the worktree's own branch, as a refspec names it.
+const headRef = "HEAD"
+
+// isHead is whether ref, a push's destination, is the worktree's own branch.
+func isHead(ref string) bool { return ref == headRef || ref == "@" }
 
 // gitProgram is git, as a line names the program.
 const gitProgram = "git"
