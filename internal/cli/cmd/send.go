@@ -98,6 +98,7 @@ func Send(o SendOptions) int {
 	if fl == nil {
 		return code
 	}
+	fl.SweepOnly = o.Name // a send reads no agent's notes but its own, once (wake's SweepFor)
 	if code := wakeable(fl, o.Name); code != 0 {
 		return code
 	}
@@ -266,13 +267,9 @@ func wake(fl *crew, name string, more int) int {
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}
-	gone, _, _ := fl.SweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
-	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
-	if code := pendingRead(err, name, more, &held, &gone); code != 0 {
+	_, held, err := fl.SweepFor(name) // the send's one read of name's notes
+	if code := pendingRead(err, name, more, &held); code != 0 {
 		return code
-	}
-	if con.DryRun() {
-		held = max(0, held-gone)
 	}
 	held += more
 	if held == 0 {
@@ -345,7 +342,8 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		told(enginecmd.NudgeFailed(name, err.Error()))
 		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
 	}
-	if left := stillHeld(fl.Dirs, fl.Roster.Project, name); left > 0 {
+	left, waited, err := stillHeld(fl.Dirs, fl.Roster.Project, name)
+	if waited && err == nil && left > 0 {
 		if w := lifecycle.UntilBind(state, "", func() (int, error) { return left, nil }); w != "" {
 			told(enginecmd.Nudged(name, "it is starting: "+w))
 			return ui.End(ui.Done(name + " is starting: " + w))
@@ -362,7 +360,7 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		told(enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	done := lifecycle.Taken(fl.Dirs, fl.Roster.Project, name, notes) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
+	done := lifecycle.Taken(name, notes, left, err) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
 }
