@@ -58,7 +58,7 @@ func Clear(o ClearOptions) int {
 			deps.Worktree = dir
 		}
 	}
-	ctx := context.TODO() // the command has no context of its own, as prune's read
+	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as prune's read
 	p, err := removal.PlanFor(ctx, deps, o.Paths)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v: skein %s <path>... --apply", err, names.Clear))
@@ -94,7 +94,7 @@ func clearDeps(d paths.Dirs, project, home, agent, cwd string) removal.Deps {
 }
 
 // errNoGitReader is a build with no git reader wired.
-var errNoGitReader = errors.New("no git reader is wired") //nolint:gochecknoglobals // a sentinel
+var errNoGitReader = errors.New("no git reader is wired")
 
 // planClear says each path that goes, and is how many are there.
 func planClear(p removal.Plan) int {
