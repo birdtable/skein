@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/birdtable/go-files/write"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -112,11 +113,7 @@ func writeJSON(d paths.Dirs, id, name string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(f, name+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(f, name))
+	return write.File(filepath.Join(f, name), b, write.Mode(0o600))
 }
 
 // ReadDetached is run id as it started, and its exit where it has ended (nil

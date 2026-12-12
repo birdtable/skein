@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -19,8 +20,15 @@ import (
 //
 // What it costs when this fails: a 15-minute gate started from one tool call
 // is not read from the next, and runs again.
-func TestJobWaitReadsTheVerdictOfADetachedRun(t *testing.T) {
-	t.Parallel()
+func TestJobWaitReadsTheVerdictOfADetachedRun(t *testing.T) { //nolint:paralleltest // serial: it sets the wired liveness read
+	was := JobRunAlive
+	t.Cleanup(func() { JobRunAlive = was })
+	JobRunAlive = func(pid int, _ string) spec.Tri {
+		if pid == os.Getpid() {
+			return spec.Yes
+		}
+		return spec.No
+	}
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	now := time.Now()
 	mk := func(pid int, exit *int) string {

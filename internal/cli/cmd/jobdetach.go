@@ -56,7 +56,10 @@ func jobDetach(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find skein's own program: %v", err))
 	}
-	dir, _ := os.Getwd() //nolint:forbidigo // cli.config.3: the run starts where its caller is
+	dir, err := os.Getwd() //nolint:forbidigo // cli.config.3: the run starts where its caller is
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read the folder to run in: %v", err))
+	}
 	now := time.Now()
 	id, err := jobs.NewDetached(d, now)
 	if err != nil {
