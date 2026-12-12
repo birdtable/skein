@@ -15,7 +15,7 @@ import (
 //
 // What it costs when this fails: a send starts a superset process for each
 // workspace at once, 139% of a core on a machine with none to spare.
-func TestStatesAskedTogetherReadOneSnapshotNotAListEach(t *testing.T) {
+func TestStatesAskedTogetherReadOneSnapshotNotAListEach(t *testing.T) { //nolint:paralleltest // serial: fakeSuperset sets SKEIN_SUPERSET in the environment
 	dir := fakeSuperset(t)
 	ctx := context.Background()
 	s := &Launcher{Run: Exec, Records: isolate.TempDir(t), Env: func(string) string { return "" }}
