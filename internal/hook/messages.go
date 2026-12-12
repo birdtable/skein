@@ -14,7 +14,7 @@ import (
 const MessageText = hooks.MessageText
 
 // preToolUse records the step and asks the guards and the job slot
-// through hooks.ToolBefore: the kill guard, then a call that drives the
+// through hooks.ToolBefore: the kill guard, the setup step's guard, then a call that drives the
 // screen while nobody may use it (the GUI guard), then the slot.
 // For a SendMessage it holds the rate, and
 // holds a message to a teammate that is down for skein to wake it.
@@ -24,6 +24,11 @@ func preToolUse(in spec.Event, d Deps) {
 			if why := killDenied(in.Command, d); why != "" {
 				d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: "kill", keyDecision: deny, keyReason: why, keyTool: in.Tool})
 				_ = d.reply(EvPreToolUse, spec.Reply{Deny: why}) //nolint:errcheck // fails open: the roster's own rule still denies it
+				return true
+			}
+			if why := setupDenied(in, d); why != "" {
+				d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: "setup", keyDecision: deny, keyReason: why, keyTool: in.Tool})
+				_ = d.reply(EvPreToolUse, spec.Reply{Deny: why}) //nolint:errcheck // fails open: the command goes through
 				return true
 			}
 		}

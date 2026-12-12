@@ -142,6 +142,20 @@ why     = "vendor is the warm install's clone"
 repo (relative, clean, no `..`), and a `refuse` entry that is not a `Bash(...)` rule, each naming
 its line. Every program word is the roster's: skein names none.
 
+`skein warm`, in an agent's worktree, hashes the inputs (each one's path, size and bytes, in the
+order listed) and reads the worktree's record, kept in the agent's folder in skein's state. While
+the record holds that hash and no output was made again since, the outputs are current. Where they
+are not, `skein warm --apply` clones the warm install kept for the hash, under skein's state, into
+the worktree; where none is kept, it runs `run` there under `skein job <job>` and keeps the outputs
+as the hash's warm install for the next worktree. `--again` runs the step whatever the record says.
+The clone is copy-on-write, through a cloner skein does not carry yet: until it does, each worktree
+runs the step itself, and `skein warm` says so.
+
+Once an agent has run `skein warm`, the hook holds a command a `refuse` rule matches, in that
+agent's worktree, to the hash: while the outputs are current it is refused with the roster's `why`
+and when they were made, and once the inputs changed it is refused naming `skein warm --apply`. An
+input or a record that can't be read lets the command through.
+
 ## Notices
 
 An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,

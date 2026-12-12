@@ -204,3 +204,10 @@ func Top(dir string) (string, bool) {
 		d = up
 	}
 }
+
+// Seen is whether agentDir holds a record of any repo's step: one stat, so
+// a hook can ask it of every shell call.
+func Seen(agentDir string) bool {
+	_, err := os.Stat(filepath.Join(agentDir, "setup"))
+	return err == nil
+}
