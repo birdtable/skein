@@ -3,9 +3,11 @@ package hook
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -35,8 +37,12 @@ var configs configfake.ByState
 
 // TestMain keeps the run's environment out of the tests: no SKEIN_ or GIT_
 // variable of the agent or lander that started them, and a HOME of their
-// own.
+// own. A short git read past three seconds is the machine, not the code: a
+// hosted macOS runner's first reads of a test ran past it, and the roster
+// gate, which takes a repo it can't read for some other repo's, said not
+// fleet.
 func TestMain(m *testing.M) {
+	gitread.SetTimeout(2 * time.Minute)
 	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
 	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	book.Register()
