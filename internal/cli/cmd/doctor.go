@@ -197,7 +197,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 		r.Unread = append(r.Unread, "skein's plugin: "+r.Plugin.Unread)
 	}
 	r.Locks = readLocks(ctx, now(), lockDirs(dirs, file))
-	r.Warnings = slices.Concat(r.Warnings, lockWarnings(r.Locks), fetchFailures(dirs, file))
+	r.Warnings = slices.Concat(r.Warnings, lockWarnings(r.Locks), fetchFailures(dirs, file), bareWarnings(ctx, dirs, file))
 	switch line, unread := rosterBehind(ctx, file, false); {
 	case unread != "":
 		r.Unread = append(r.Unread, rosterUnread(unread))

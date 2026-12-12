@@ -115,6 +115,13 @@ the clone's `tools/hatch.mod` pins it (`go tool`), or hatch on PATH where the re
 hooks; `status` says the same from git's config alone. A machine without hatch is a warning
 and a red line in `doctor`, never a refused start.
 
+A hook or test of a repo that runs `git init` under the `GIT_DIR` a push hands its hooks can write
+`core.bare = true` into the repo's main clone, which then fails every phase read. skein does not
+scrub the hooks' environment, which git runs from a copy it does not wrap, and a hook that needs
+`GIT_DIR` would break: a repo's own gate tests drop `GIT_*`. skein detects it instead: the phase
+read, `status` and `doctor` name the clone, `plan` shows the repair, and each round sets the key
+back to false, never while another git holds the clone's `config.lock`.
+
 ## Notices
 
 An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
