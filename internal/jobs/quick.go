@@ -72,6 +72,8 @@ type QuickRun struct {
 	Out  io.Writer
 	Dirs paths.Dirs
 	Host kspec.JobHost
+	// Shell is the shell the run goes through, "" for none (Run.Shell).
+	Shell string
 }
 
 // RunQuick runs argv, a quick run of the job named name (Quick), at once and
@@ -84,7 +86,7 @@ func RunQuick(ctx context.Context, stop func(), q QuickRun) int {
 	say("skein: %s runs at once, no slot: a quick run of at most %d packages\n", name, j.QuickPackages)
 	stop()
 	project, agent, _ := Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // the run's identity is read where the run starts, as skein job reads it
-	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Project: project, Agent: agent, Dirs: d, Argv: argv, Out: out, Cores: j.Cores})
+	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Project: project, Agent: agent, Dirs: d, Argv: argv, Out: out, Cores: j.Cores, Shell: q.Shell})
 	if err != nil {
 		say("skein: %v\n", err)
 	}

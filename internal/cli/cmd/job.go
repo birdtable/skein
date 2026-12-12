@@ -44,9 +44,9 @@ import (
 
 // JobOptions are job's arguments.
 type JobOptions struct {
-	Name string
-	Argv []string
-	JSON bool
+	Name        string
+	Argv        []string
+	JSON, Shell bool
 }
 
 // Job runs o.Argv holding one of o.Name's slots, or with no name lists
@@ -71,7 +71,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
 	}
-	dir, err := jobs.DirOf(d, o.Name, j)
+	dir, shell, err := jobs.Prepared(d, o.Name, j, o.Shell, os.Getenv) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	}
@@ -81,7 +81,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	// a slot file is read by every agent on the machine, so it holds the command masked
 	command, masked := jobs.MaskedCommand(o.Argv)
 	s := jobs.Spec{Dir: dir, Slots: j.Slots, Holder: jobs.Holder{Job: o.Name, Project: project, Agent: agent, Kind: kind,
-		Priority: jobs.Priority(j, agent, kind), PID: os.Getpid(), Command: command}}
+		Priority: jobs.Priority(j, agent, kind), PID: os.Getpid(), Command: command, Shell: shell}}
 	// job's own lines go where its command's stderr goes
 	_, errOut := Console().Passthrough()
 	tellf := func(format string, a ...any) { _, _ = fmt.Fprintf(errOut, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
@@ -89,7 +89,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Dirs: d, Host: spec.Wired.HoldJob})
+		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Dirs: d, Host: spec.Wired.HoldJob, Shell: shell})
 	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
@@ -102,7 +102,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	}
 	take.Taken(ctx, h.Slot, tellf)
 	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores}, h.RecordTree)
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Shell: shell}, h.RecordTree)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)
@@ -153,7 +153,7 @@ func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
 		st := q.Status
 		con.Log("%s", con.Bold(q.Title())+con.Note(fmt.Sprintf(": %d of %d slots free, %d waiting; in turn: %s", st.Free, q.Rule.Slots, len(st.Waiting), jobs.Order(q.Rule))))
 		for _, h := range st.Holders {
-			con.Info("%s%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Bold(q.StallNote(h, time.Now())), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command))
+			con.Info("%s%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Bold(q.StallNote(h, time.Now())), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command+jobs.ShellMark(h)))
 		}
 		for i, h := range st.Waiting {
 			con.Info("%s%s%s", con.Column(ordinal(i+1), 10), con.Column(h.Who(), 24), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+", "+q.Why(h)+": "+q.Asked(h)+h.Command))
