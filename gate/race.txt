@@ -35,6 +35,7 @@ internal/facts/ledger
 internal/facts/runlog
 internal/hook
 internal/jobs
+internal/kernel/clock
 internal/kernel/spec
 internal/kernel/spec/bindingfake
 internal/kernel/spec/configfake

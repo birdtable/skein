@@ -80,6 +80,9 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 			return Derived{}, false
 		default:
 			d.State, d.Note = WaitingOnYou, note
+			if note == string(NeedPermission) {
+				d.Asks = h.Call
+			}
 		}
 	default:
 		return Derived{}, false
@@ -94,9 +97,11 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 // for none; a reading with only that has no Kind.
 type HookReading struct {
 	Session, Kind, Detail string
-	At                    time.Time
-	ToolAfter             bool
-	Tool                  time.Time
+	// Call is what a permission prompt asks for, "" where its line kept none.
+	Call      string
+	At        time.Time
+	ToolAfter bool
+	Tool      time.Time
 }
 
 // A Derived is a state and, for Unknown, what could not be read.
@@ -107,6 +112,9 @@ type Derived struct {
 	// (the list's waitingFor), or parked, a background session whose
 	// process the supervisor stopped and whose conversation it keeps.
 	Note string
+	// Asks is what a permission prompt asks for, where the hook said it: the
+	// call, which a lead can send the agent another route around.
+	Asks string
 	// Source is the runtime's reader that said a session's state: the hook
 	// events, spec.SourceList or spec.SourceRecord. "" where no session
 	// spoke: the ledger's word, a hold, or Unknown.

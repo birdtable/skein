@@ -26,20 +26,24 @@ func (w *Writer) Usage(ctx context.Context, q spec.UsageAsk) (spec.FleetUsage, e
 }
 
 // usageOf is q's answer from db: each agent's tokens over the day and the
-// week, then kind_tokens_v and cache_efficiency_v over the week's calls,
-// then each agent's tokens on each open item.
+// week, then its tokens by kind and the cache's share over the week's
+// calls, then its tokens on each open item. The kinds, the cache and the
+// items are kind_tokens_v's, cache_efficiency_v's and call_ticket_v's
+// answers, read as ordered scans into totals in Go (usage_kinds.go,
+// usage_items.go), not through the views.
 func usageOf(ctx context.Context, db rowsDB, q spec.UsageAsk) (spec.FleetUsage, error) {
 	out := spec.FleetUsage{Agents: []spec.AgentTokens{}, Kinds: []spec.KindTokens{}, Cache: []spec.CacheUse{}, Items: []spec.ItemTokens{}}
 	if err := agentTokens(ctx, db, q, &out); err != nil {
 		return spec.FleetUsage{}, fmt.Errorf("read %s's tokens: %w", q.Project, err)
 	}
-	if err := kindTokens(ctx, db, q, &out); err != nil {
+	d, err := readItemData(ctx, db)
+	if err != nil {
+		return spec.FleetUsage{}, fmt.Errorf("read %s's sessions and work: %w", q.Project, err)
+	}
+	if err := kindsAndCache(ctx, db, q, d.agentsOf(q.Project), &out); err != nil {
 		return spec.FleetUsage{}, fmt.Errorf("read %s's tokens by kind: %w", q.Project, err)
 	}
-	if err := cacheUse(ctx, db, q, &out); err != nil {
-		return spec.FleetUsage{}, fmt.Errorf("read %s's cache use: %w", q.Project, err)
-	}
-	if err := itemTokens(ctx, db, q, &out); err != nil {
+	if err := itemTokens(ctx, db, q, d, &out); err != nil {
 		return spec.FleetUsage{}, fmt.Errorf("read %s's tokens by item: %w", q.Project, err)
 	}
 	return out, nil
@@ -67,65 +71,6 @@ func agentTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.Flee
 			return err
 		}
 		out.Agents = append(out.Agents, a)
-	}
-	return rows.Err()
-}
-
-func kindTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.FleetUsage) (err error) {
-	src, err := overWeek("kind_tokens_v")
-	if err != nil {
-		return err
-	}
-	rows, err := db.QueryContext(ctx, src+` SELECT agent, kind, tool, sum(actions), sum(out_tokens), sum(in_tokens), sum(in_unread)
-		FROM kind_tokens_v WHERE project = ? AND agent IS NOT NULL
-		GROUP BY agent, kind, tool ORDER BY agent, kind, coalesce(tool, '')`,
-		q.Week.UTC(), q.To.UTC(), q.Project)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		var k spec.KindTokens
-		var tool sql.NullString
-		var outT, inT sql.NullFloat64
-		if err := rows.Scan(&k.Agent, &k.Kind, &tool, &k.Actions, &outT, &inT, &k.InUnread); err != nil {
-			return err
-		}
-		k.Tool, k.Out, k.In = tool.String, outT.Float64, inT.Float64
-		out.Kinds = append(out.Kinds, k)
-	}
-	return rows.Err()
-}
-
-func cacheUse(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.FleetUsage) (err error) {
-	src, err := overWeek("cache_efficiency_v")
-	if err != nil {
-		return err
-	}
-	rows, err := db.QueryContext(ctx, src+` SELECT agent, model, calls, unread_calls, efficiency, model_differs
-		FROM cache_efficiency_v WHERE project = ? AND agent IS NOT NULL ORDER BY agent, coalesce(model, '')`,
-		q.Week.UTC(), q.To.UTC(), q.Project)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		var c spec.CacheUse
-		var model sql.NullString
-		var eff sql.NullFloat64
-		var differs sql.NullInt64
-		if err := rows.Scan(&c.Agent, &model, &c.Calls, &c.UnreadCalls, &eff, &differs); err != nil {
-			return err
-		}
-		c.Model = model.String
-		if eff.Valid {
-			c.Efficiency = &eff.Float64
-		}
-		if differs.Valid {
-			d := differs.Int64 == 1
-			c.ModelDiffers = &d
-		}
-		out.Cache = append(out.Cache, c)
 	}
 	return rows.Err()
 }
@@ -195,50 +140,3 @@ func (w *with) views(names ...string) error {
 }
 
 func (w *with) String() string { return "WITH " + strings.Join(w.ctes, ",\n") }
-
-// openCalls stands in for api_calls in the item read: the calls up to the
-// ask's end of the project's claimed sessions that can give an open item
-// a call, a session with a work row or NOW line on an item not merged or
-// closed, and a subagent, whose item is its parent's. call_ticket_v picks a
-// call's item from its own session's rows alone, so a call of any other
-// session gives no open item, and leaving it out changes no total: it
-// keeps call_ticket_v's range joins to the open work, not the history.
-const openCalls = `api_calls AS (SELECT c.* FROM main.api_calls c JOIN sessions s ON s.id = c.session_id
-  WHERE s.project = ? AND s.agent IS NOT NULL AND c."at" <= ?
-    AND (s.parent_session_id IS NOT NULL
-      OR s.id IN (SELECT session_id FROM work WHERE ticket NOT IN (SELECT ticket FROM ended))
-      OR s.id IN (SELECT session_id FROM now_work WHERE ticket NOT IN (SELECT ticket FROM ended))))`
-
-// itemTokens are each agent's tokens on each open item, every call
-// call_ticket_v gives the item up to the ask's end: an item with a merged or
-// closed outcome is not open.
-func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.FleetUsage) (err error) {
-	var w with
-	if err := w.views("ticket_outcome_v"); err != nil {
-		return err
-	}
-	w.raw(`ended AS (SELECT ticket FROM ticket_outcome_v WHERE ended IN ('merged', 'closed_unmerged'))`)
-	w.raw(openCalls)
-	if err := w.views("call_ticket_v"); err != nil {
-		return err
-	}
-	rows, err := db.QueryContext(ctx, w.String()+` SELECT s.agent, t.ticket,
-		sum(CASE WHEN `+readCall+` THEN c.tokens_in + c.tokens_out + c.cache_write ELSE 0 END),
-		sum(CASE WHEN NOT `+readCall+` THEN 1 ELSE 0 END)
-		FROM call_ticket_v t JOIN api_calls c ON c.id = t.call_id JOIN sessions s ON s.id = c.session_id
-		WHERE s.project = ? AND s.agent IS NOT NULL AND c."at" <= ?
-		  AND t.ticket NOT IN (SELECT ticket FROM ended)
-		GROUP BY s.agent, t.ticket ORDER BY s.agent, t.ticket`, q.Project, q.To.UTC(), q.Project, q.To.UTC())
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		var it spec.ItemTokens
-		if err := rows.Scan(&it.Agent, &it.Item, &it.Tokens, &it.UnreadCalls); err != nil {
-			return err
-		}
-		out.Items = append(out.Items, it)
-	}
-	return rows.Err()
-}

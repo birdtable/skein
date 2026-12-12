@@ -6,23 +6,20 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// Run is one skein job's run: the job's name, the project and agent it runs
-// for ("" where none is named), and the command.
+// Run is one skein job's run: the job's name and the command.
 type Run struct {
-	Job, Project, Agent string
-	// Dirs is skein's folders: the agent's scratch in its state folder.
-	Dirs paths.Dirs
+	Job  string
 	Argv []string
+	// Root is where the run's TMPDIR is made; "" is ShortRoot.
+	Root string
 	// Out is where the host's own lines go: skein job's, beside the
 	// command's stderr
 	Out io.Writer
@@ -33,26 +30,35 @@ type Run struct {
 	// its build, tests and linter keep to the cores the job's slot is
 	// worth. 0 leaves them as they are.
 	Cores int
+	// Shell is the shell the command runs through, interactive (Shell,
+	// ShellArgv), "" for none: the command's program runs itself.
+	Shell string
 }
 
+// ShortRoot is where a run's TMPDIR is made: a short path, so a socket a
+// tool makes under it stays inside the system's limit on a socket's path
+// (104 bytes on macOS). A folder in an agent's scratch is about 80 bytes
+// before the tool's own name, and tsx's IPC socket failed with EINVAL
+// there. Where it is not a folder, the run's is made under the
+// TMPDIR skein job was given.
+const ShortRoot = "/tmp"
+
 // Hold runs run.Argv through host with a TMPDIR of the run's own: a
-// folder made for this run under the agent's scratch (its jobs folder), or
-// under the TMPDIR skein job was given where no agent is named. It is handed
-// to the command's tree as TMPDIR, and removed once host returns, which it
-// does only once that tree has ended (launcher.HoldJob), whether the run
-// passed, failed or was killed. The go-build and testkit folders of a run
-// killed mid-test go with it: the killed run cannot remove them, and the
-// test library cannot either. A folder that cannot be made runs nothing; one
-// that cannot be removed is said, beside the run's own error. While host
-// runs, run.Held's slot says when the run last used CPU time.
+// folder made for this run under run.Root, named skj- and a random tail,
+// whoever the run is for. It is handed to the command's tree as TMPDIR, and
+// removed once host returns, which it does only once that tree has ended
+// (launcher.HoldJob), whether the run passed, failed or was killed. The
+// go-build and testkit folders of a run killed mid-test go with it: the
+// killed run cannot remove them, and the test library cannot either. A
+// folder that cannot be made runs nothing; one that cannot be removed is
+// said, beside the run's own error. While host runs, run.Held's slot says
+// when the run last used CPU time.
 func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree string) error) (int, error) {
-	parent := os.TempDir()
-	if run.Project != "" && run.Agent != "" {
-		if s, err := run.Dirs.Scratch(run.Project, run.Agent); err == nil {
-			parent = filepath.Join(s, "jobs")
-		}
+	root := run.Root
+	if root == "" {
+		root = ShortRoot
 	}
-	dir, err := machine.MakeTemp(parent, run.Job+"-")
+	dir, err := machine.MakeTempUnder(root, "skj-")
 	if err != nil {
 		return 1, fmt.Errorf("the run's TMPDIR: %w", err)
 	}
@@ -70,7 +76,14 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if run.Held != nil {
 		unwatch = run.Held.Watch()
 	}
-	code, err := host(ctx, run.Out, run.Argv, record...)
+	argv := run.Argv
+	if run.Shell != "" {
+		if run.Out != nil {
+			_, _ = fmt.Fprintf(run.Out, "skein: %s\n", ShellNote(run.Shell)) //nolint:errcheck // a stderr that fails has no one to tell
+		}
+		argv = ShellArgv(run.Shell, os.Getenv("PATH"), run.Argv) //nolint:forbidigo // the caller's PATH, set again after the shell's startup files
+	}
+	code, err := host(ctx, run.Out, argv, record...)
 	unwatch()
 	err = errors.Join(err, restoreCores())
 	restore := os.Unsetenv("TMPDIR")

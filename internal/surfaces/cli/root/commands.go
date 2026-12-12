@@ -353,16 +353,19 @@ the watch goes to skein's Engine, one per user on the machine: up
 lists the fleet in the Engine's list, with this shell's PATH, HOME and the
 launcher's and runtime's settings (a login service sources no profile),
 writes the Engine's own unit, which runs skein-engine from this skein's
-folder, never from PATH, loads it and returns; where skein-engine is not
-there, as after go install, it says so and changes nothing. The Engine runs at every login and again if it dies, and
+folder, never from PATH, loads it and returns, where none is loaded; where
+skein-engine is not there, as after go install, it says so and changes nothing.
+An Engine that runs is never unloaded or run again by it, whatever this shell's
+PATH or git: a changed unit or a newer binary is said, and {engine} restart,
+a person's, loads it. An agent's session is refused any load, unload or run
+again of the Engine. The Engine runs at every login and again if it dies, and
 runs each listed fleet's watch as a worker of its own, so a fault in one
 fleet's watch ends no other's, and a worker that ends runs again within ten
 seconds. The watch writes its lines to watch.log in the project's state
 folder, a new file at midnight and seven kept, and its process's own output,
 a crash trace, goes to watch.crash.log beside it. Run again, it hands the
-fleet over again when its file or settings changed, runs the Engine again
-when the binary is newer than the watch (installing a new skein, then {up}
---apply --watch, is an upgrade), and leaves the rest alone. A project's own watch
+fleet over again when its file or settings changed, and leaves the rest
+alone (installing a new skein is then a person's {engine} restart). A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
 {down} --apply takes the fleet off the Engine.
 
@@ -733,7 +736,7 @@ Without --apply it says the line and the file and writes nothing.
 }
 
 func jobCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, shell bool
 	c := &cobra.Command{
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command holding one of the machine's job slots, list who holds them, or stop one",
@@ -757,13 +760,20 @@ through skein. The group is not the terminal's, so a command that reads the
 terminal (a prompt, a test runner's watch mode) stops: a job is a command
 that runs unattended.
 
+The command's program runs itself, so a shell function or alias of the
+caller's (an npm that sets a registry's token for npm alone) does not.
+--shell, or shell = true on the job in machine.toml, runs it through the
+caller's $SHELL, interactive: its startup files run first, then the
+command, with the caller's PATH. Each run pays the shell's start.
+
   skein {job}
   skein {job} heavy-test -- npm test
+  skein {job} build --shell -- npm ci
   skein {job} stop [<name>]
   skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.JobOptions{JSON: asJSON}
+			o := cmd.JobOptions{JSON: asJSON, Shell: shell}
 			dash := c.ArgsLenAtDash()
 			switch {
 			case len(a) == 0:
@@ -774,10 +784,14 @@ that runs unattended.
 			default:
 				return errors.New("give the job's name, then -- and the command: skein job heavy-test -- npm test")
 			}
+			if shell && o.Name == "" {
+				return errors.New("--shell runs a command: skein job build --shell -- npm ci")
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Job(d, o) })
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
+	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
 	c.AddCommand(jobStopCmd(), jobHistoryCmd())
 	return c
 }
@@ -929,7 +943,7 @@ a name only another registered project declares, is refused, naming its
 lead there and the lead to ask instead: a note across projects is the
 scope rule's, not send's.
 
-A note holds 1000 characters: it is a pointer, not a report. A longer text
+A note holds 1000 bytes: it is a pointer, not a report. A longer text
 goes in a file, sent with --body-file (- for stdin): skein keeps it beside
 the agent's inbox and sends a note of its first line and where the rest is.
 

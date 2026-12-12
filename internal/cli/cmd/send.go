@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/outchain"
 	"github.com/birdtable/skein/internal/app/owners"
@@ -25,7 +26,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -85,9 +85,9 @@ func Send(o SendOptions) int {
 	long := o.BodyFile != "" && inbox.Long(text)
 	if inbox.Long(text) && !long {
 		// The limit stays, and the way past it is in the refusal (#158).
-		return ending.As(ending.Usage, ui.Die("the note is %d characters, and one note holds %d: a note is a pointer, not a report. "+
+		return ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
 			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
-			utf8.RuneCountInString(text), inbox.MaxText,
+			len(text), inbox.MaxText,
 			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
@@ -98,6 +98,7 @@ func Send(o SendOptions) int {
 	if fl == nil {
 		return code
 	}
+	fl.SweepOnly = o.Name // a send reads no agent's notes but its own, once (wake's SweepFor)
 	if code := wakeable(fl, o.Name); code != 0 {
 		return code
 	}
@@ -106,6 +107,11 @@ func Send(o SendOptions) int {
 	n := inbox.Note{ID: "send-" + hex4() + hex4(), At: fleetNow().UTC(), From: from, Text: text, Ticket: ticket, Decides: o.Decides, Opinion: o.Opinion}
 	if bad {
 		return ending.As(ending.Usage, ui.Die("%q is not a ticket: give its url, https://github.com/<owner>/<repo>/issues/<number>, or owner/repo#<number>", o.Ticket))
+	}
+	rate := hooks.SendRate{Project: fl.Roster.Project, From: from, To: o.Name, Tree: fl.Tree, At: fleetNow(), Sends: engineKept(fl.Dirs.State), DryRun: con.DryRun()}
+	v := rate.Count(context.Background()) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	if v.Refused != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(v.Refused)))
 	}
 	with, win := fl.holdFor(o.Name, from)
 	if with.With {
@@ -147,6 +153,12 @@ func Send(o SendOptions) int {
 		con.Info("%s", heldWords(o.Name, with))
 		return 0
 	}
+	if v.Said != "" {
+		con.Info("%s", v.Said)
+	}
+	if rate.KeptHeld(context.Background(), fl.Dirs, v, text, n.Ticket) { //nolint:forbidigo // as the count's
+		return 0
+	}
 	return wake(fl, o.Name, 0)
 }
 
@@ -185,54 +197,6 @@ func replaceHeld(d paths.Dirs, project, agent string, n *inbox.Note) int {
 	return 0
 }
 
-// withdraw lists the notes the caller has held for o.Name, or takes one back.
-// Only the sender, skein's notes in its name too, and the operator any.
-func withdraw(d paths.Dirs, o SendOptions) int {
-	fl, code := openFleet(d, o.File)
-	if fl == nil {
-		return code
-	}
-	if code := declared(fl, o.Name); code != 0 {
-		return code
-	}
-	from := caller()
-	all, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, o.Name)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", o.Name, err))
-	}
-	mine := all[:0:0]
-	for _, n := range all {
-		if n.From == from || from == formation.Operator {
-			mine = append(mine, n)
-		}
-	}
-	if o.Withdraw == "" {
-		for _, n := range mine {
-			first, _, _ := strings.Cut(n.Text, "\n")
-			con.Info("%s  %s  from %s  %s", n.ID, n.At.UTC().Format("Jan 2 15:04Z"), n.From, first)
-		}
-		return ui.End(ui.Done(fmt.Sprintf("%d note(s) held for %s that %s may withdraw", len(mine), o.Name, from)))
-	}
-	i := slices.IndexFunc(mine, func(n inbox.Note) bool { return n.ID == o.Withdraw })
-	if i < 0 {
-		if j := slices.IndexFunc(all, func(n inbox.Note) bool { return n.ID == o.Withdraw }); j >= 0 {
-			return ending.As(ending.Refused, ui.Die("the note %s was sent by %s, and only its sender withdraws it", o.Withdraw, all[j].From))
-		}
-		return ending.As(ending.Usage, ui.Die("no note %s is held for %s: it was delivered already, withdrawn, or never posted. %s lists what is held", o.Withdraw, o.Name,
-			names.Expand(names.Tool+" {send} "+o.Name+" --held")))
-	}
-	if con.DryRun() {
-		return ui.End(ui.NeedsYou(fmt.Sprintf("would withdraw the note %s held for %s", o.Withdraw, o.Name),
-			applyLine(names.Expand(names.Tool+" {send} "+o.Name+" --withdraw "+o.Withdraw+" --apply"))))
-	}
-	n, at, why := mine[i], fleetNow(), "withdrawn by "+from
-	if err := inbox.Drop(fl.Dirs, fl.Roster.Project, o.Name, n.ID, why, at); err != nil {
-		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
-	}
-	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
-	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
-}
-
 // declared refuses a name the roster does not declare.
 func declared(fl *crew, name string) int {
 	if _, ok := fl.Roster.Agent(name); ok {
@@ -266,13 +230,9 @@ func wake(fl *crew, name string, more int) int {
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}
-	gone, _, _ := fl.SweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
-	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
-	if code := pendingRead(err, name, more, &held, &gone); code != 0 {
+	_, held, err := fl.SweepFor(name) // the send's one read of name's notes
+	if code := pendingRead(err, name, more, &held); code != 0 {
 		return code
-	}
-	if con.DryRun() {
-		held = max(0, held-gone)
 	}
 	held += more
 	if held == 0 {
@@ -345,7 +305,8 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		told(enginecmd.NudgeFailed(name, err.Error()))
 		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
 	}
-	if left := stillHeld(fl.Dirs, fl.Roster.Project, name); left > 0 {
+	left, waited, err := stillHeld(fl.Dirs, fl.Roster.Project, name)
+	if waited && err == nil && left > 0 {
 		if w := lifecycle.UntilBind(state, "", func() (int, error) { return left, nil }); w != "" {
 			told(enginecmd.Nudged(name, "it is starting: "+w))
 			return ui.End(ui.Done(name + " is starting: " + w))
@@ -362,7 +323,7 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		told(enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	done := lifecycle.Taken(fl.Dirs, fl.Roster.Project, name, notes) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
+	done := lifecycle.Taken(name, notes, left, err) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
 }
