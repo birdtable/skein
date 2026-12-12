@@ -39,8 +39,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	// the roster's standing against its origin, said when it changes
 	lag := ""
 	// its CI runs' reads, the held notes each agent was nudged for, and what its rounds could not tell
-	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
-	cpu := &cpuWatch{}
+	ci, cpu, nudged, untold := newCIWatch(), &cpuWatch{}, map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },

@@ -64,7 +64,7 @@ type Config struct {
 	// Notify is [notify]: where the operator is told what only the fleet
 	// knows, and when an agent counts as stalled. nil is nobody told beyond the lead.
 	Notify *Notify `toml:"notify"`
-	// Watch is [watch]: what the watch tells a lead of its agents' CPU.
+	// Watch is [watch]: what skein tells a lead of its agents' CPU.
 	Watch *Watch `toml:"watch"`
 	// Git is [git]: how long skein waits on a worktree's git status.
 	Git Git `toml:"git"`

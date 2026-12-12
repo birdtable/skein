@@ -497,7 +497,7 @@ cpu_outside_job = { cores = 3, minutes = 2 }
 | `cpu_outside_job.cores` | unset | The cores above which a seat's processes outside a job count as heavy. Unset tells nobody. |
 | `cpu_outside_job.minutes` | unset | How long they must stay above it. `skein check` refuses a value below 1. |
 
-Whether or not the notice is set, the watch records each seat's CPU seconds, and
+Whether or not the notice is set, skein records each seat's CPU seconds, and
 `skein status` shows them over the last 12 hours, with how much ran outside a job
 (`cpu 1h30m0s, 1m30s outside a job in 12h`; `cpu` in `--json`). The seconds are a
 floor: a process that starts and ends between two reads is not in them. A seat the

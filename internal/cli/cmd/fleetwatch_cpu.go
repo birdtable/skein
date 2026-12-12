@@ -1,6 +1,6 @@
 package cmd
 
-// The watch's read of what each running agent's processes use of the CPU:
+// skein's read of what each running agent's processes use of the CPU:
 // the lead is told once when a seat's processes outside a `skein job` hold
 // more cores than [watch] cpu_outside_job allows, and each seat's CPU seconds
 // are put in the fleet's record as a sample event, which status reads back.
@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -68,17 +67,7 @@ func (c *cpuWatch) round(ctx context.Context, fl *crew) []watch.Finding {
 		limit = watch.CPULimit{Cores: cores, Minutes: minutes}
 	}
 	now := fl.Now()
-	found := c.w.Observe(now, seats, limit, func(agent string) (string, string, bool, bool) {
-		a, ok := fl.Roster.Agent(agent)
-		if !ok {
-			return "", "", false, false
-		}
-		lead := a.Parent()
-		if lead == formation.Operator {
-			return a.Name, "", true, true
-		}
-		return a.Name, lead, false, true
-	})
+	found := c.w.Observe(now, seats, limit, watch.LeadOf(fl.Roster.Agent))
 	c.record(ctx, fl, now)
 	return found
 }
@@ -104,7 +93,7 @@ func (c *cpuWatch) record(ctx context.Context, fl *crew, now time.Time) {
 	sort.Strings(names)
 	for _, n := range names {
 		e := spec.SpoolEvent{TS: now.UTC(), Project: fl.Roster.Project, Agent: n, Kind: spec.SpoolSample, Src: "engine",
-			Data: map[string]any{engine.KeyCPU: spent[n].Total, engine.KeyCPUOutside: spent[n].Outside}}
+			Data: map[string]any{spec.SampleCPU: spent[n].Total, spec.SampleCPUOutside: spent[n].Outside}}
 		_ = spec.SpoolAppend(ctx, state, engineEvents(state), e) //nolint:errcheck // a lost sample is a gap in the ledger, and the next one is written
 	}
 }

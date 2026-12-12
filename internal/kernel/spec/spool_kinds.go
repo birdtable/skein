@@ -65,3 +65,10 @@ const (
 	KeyEntry         = "entry"
 	KeyAnsweredAlone = "answered_alone_ms"
 )
+
+// The data keys of a sample's CPU seconds since the one before: all the
+// agent's processes, and those outside a `skein job`.
+const (
+	SampleCPU        = "cpu_s"
+	SampleCPUOutside = "cpu_outside_s"
+)

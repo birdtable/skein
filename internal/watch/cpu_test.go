@@ -36,7 +36,7 @@ func TestCPUOutsideJobIgnoresAJobsProcessesAndTheFirstRead(t *testing.T) {
 	var w CPUWatch
 	lim := CPULimit{Cores: 1, Minutes: 1}
 	t0 := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
-	// the first read holds hours of CPU from before the watch looked
+	// the first read holds hours of CPU from before skein looked
 	if got := w.Observe(t0, []Seat{{Agent: "b", Procs: busy(5*time.Hour, false)}}, lim, leadOf); len(got) != 0 {
 		t.Fatalf("first read told: %v", got)
 	}

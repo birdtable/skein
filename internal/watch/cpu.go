@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/birdtable/skein/internal/formation"
 )
 
 // CPUOutsideJob is the kind of a finding that a seat's processes outside a
@@ -63,7 +65,7 @@ type seatState struct {
 }
 
 // CPUWatch keeps what each seat used between rounds. A seat's first read
-// only baselines: a process that ran before the watch looked is never
+// only baselines: a process that ran before skein looked is never
 // counted as used in this round. The zero value is ready.
 type CPUWatch struct {
 	seats map[string]*seatState
@@ -104,7 +106,7 @@ func (w *CPUWatch) Observe(now time.Time, seats []Seat, limit CPULimit, lead fun
 			d := p.Used - prev
 			if !known {
 				if first || st.last.IsZero() {
-					continue // read before the watch looked
+					continue // read before skein looked
 				}
 				d = p.Used
 			}
@@ -166,4 +168,20 @@ func (w *CPUWatch) Take() map[string]Spent {
 		}
 	}
 	return out
+}
+
+// LeadOf is the lead each finding is told to, from the roster's agent lookup:
+// the agent's parent, the operator where that is who it reports to, and ok
+// false for a name the roster does not hold.
+func LeadOf(agent func(name string) (formation.Agent, bool)) func(string) (string, string, bool, bool) {
+	return func(name string) (string, string, bool, bool) {
+		a, ok := agent(name)
+		if !ok {
+			return "", "", false, false
+		}
+		if lead := a.Parent(); lead != formation.Operator {
+			return a.Name, lead, false, true
+		}
+		return a.Name, "", true, true
+	}
 }

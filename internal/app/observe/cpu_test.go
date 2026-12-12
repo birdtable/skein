@@ -3,7 +3,6 @@ package observe
 import (
 	"testing"
 
-	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -14,7 +13,7 @@ import (
 func TestCPUSecondsAreSummedAndAnUnreadAgentHasNone(t *testing.T) {
 	t.Parallel()
 	sample := func(all, outside float64) spec.SpoolEvent {
-		return spec.SpoolEvent{Kind: spec.SpoolSample, Data: map[string]any{engine.KeyCPU: all, engine.KeyCPUOutside: outside}}
+		return spec.SpoolEvent{Kind: spec.SpoolSample, Data: map[string]any{spec.SampleCPU: all, spec.SampleCPUOutside: outside}}
 	}
 	footprintOnly := spec.SpoolEvent{Kind: spec.SpoolSample, Data: map[string]any{"footprint": 5.0}}
 	got := cpuOf([]spec.SpoolEvent{sample(30, 10), footprintOnly, sample(12, 0)})

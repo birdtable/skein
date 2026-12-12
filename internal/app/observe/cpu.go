@@ -3,7 +3,6 @@ package observe
 import (
 	"time"
 
-	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -13,7 +12,7 @@ const CPUWindow = 12 * time.Hour
 
 // CPUUsed is the CPU seconds an agent's processes used over Window, as the
 // Engine's watch recorded them, and how many of them ran outside a `skein
-// job`. Seconds the watch did not see, a process that began and ended between
+// job`. Seconds skein did not see, a process that began and ended between
 // two reads, are not in it: it is a floor.
 type CPUUsed struct {
 	Seconds float64       `json:"seconds"`
@@ -52,13 +51,13 @@ func cpuOf(events []spec.SpoolEvent) *CPUUsed {
 	var u CPUUsed
 	seen := false
 	for _, e := range events {
-		all, ok := e.Data[engine.KeyCPU].(float64)
+		all, ok := e.Data[spec.SampleCPU].(float64)
 		if e.Kind != spec.SpoolSample || !ok {
 			continue
 		}
 		seen = true
 		u.Seconds += all
-		if o, ok := e.Data[engine.KeyCPUOutside].(float64); ok {
+		if o, ok := e.Data[spec.SampleCPUOutside].(float64); ok {
 			u.Outside += o
 		}
 	}
