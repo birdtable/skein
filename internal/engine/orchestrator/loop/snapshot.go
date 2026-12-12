@@ -86,7 +86,7 @@ func (c *Crew) NotWhole(mark plan.Mark) string {
 	}{
 		{!read, "the ledger was not read"},
 		{w.Unread != "", w.Unread},
-		{w.NoList != "", "claude's session list: " + w.NoList},
+		{w.NoList != "", "the runtime's session list: " + w.NoList},
 		{w.NoLedger != "", "the ledger: " + w.NoLedger},
 		{w.LedgerLater, "the ledger waits for the Engine to start"},
 		{w.Fleet.Unread != "", "the fleet's sessions: " + w.Fleet.Unread},
