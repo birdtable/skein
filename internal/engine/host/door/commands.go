@@ -112,7 +112,11 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 		}
 	})
 	mux.HandleFunc("GET "+PendingPath, func(w http.ResponseWriter, r *http.Request) {
-		cmd, ok := c.next(r, r.URL.Query().Get(spec.EngineFleetQuery))
+		fleet, strays := r.URL.Query().Get(spec.EngineFleetQuery), ""
+		if owned, _ := owns(k, fleet, ""); owned {
+			strays = spec.OnCallQueue(fleet) // taken before the fleet was owned, its worker on call now ended
+		}
+		cmd, ok := c.next(r, fleet, strays)
 		if !ok {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -206,8 +210,11 @@ func latest(a, b time.Time) time.Time {
 }
 
 // next is the next Command for fleet's worker, waiting for one as r's
-// wait says: false where none came.
-func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool) {
+// wait says: false where none came. Where strays names a queue, the
+// worker on call's of a fleet now owned, its Commands are the worker's
+// too: owning the fleet ends the worker on call, which would never take
+// them.
+func (c *commands) next(r *http.Request, fleet, strays string) (spec.EngineCommand, bool) {
 	c.mu.Lock()
 	c.asking[fleet]++
 	c.mu.Unlock()
@@ -220,11 +227,13 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 	for {
 		c.mu.Lock()
 		c.expire(c.now())
-		if q := c.queue[fleet]; len(q) > 0 {
-			h := q[0]
-			c.queue[fleet] = q[1:]
-			c.mu.Unlock()
-			return h.cmd, true
+		for _, name := range []string{fleet, strays} {
+			if q := c.queue[name]; name != "" && len(q) > 0 {
+				h := q[0]
+				c.queue[name] = q[1:]
+				c.mu.Unlock()
+				return h.cmd, true
+			}
 		}
 		ch, ok := c.wake[fleet]
 		if !ok {
