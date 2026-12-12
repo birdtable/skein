@@ -53,6 +53,15 @@ type Listing struct {
 	Partial string
 }
 
+// PartOf is a listing's Partial: what of its hook events (hooks) and its
+// status sources (unread) was left unread, "" where neither was.
+func PartOf(hooks string, unread []string) string {
+	if hooks != "" {
+		unread = append([]string{hooks}, unread...)
+	}
+	return strings.Join(unread, "; ")
+}
+
 // A Log is the log of past actions, read once.
 type Log interface {
 	Asked
