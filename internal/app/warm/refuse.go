@@ -23,16 +23,16 @@ func Made(d paths.Dirs, project, agent string) bool {
 // skein warm, which clones or runs the step under its job. It is "" where
 // a reading fails (an input, the record), and the command goes through:
 // the hook fails open (R9).
-func Refusal(d paths.Dirs, project, agent, cwd, repo string, step Step, matched string) string {
+func Refusal(s Seat, cwd string, step Step, matched string) string {
 	root, ok := warmed.Top(cwd)
 	if !ok {
 		return ""
 	}
-	dir, err := d.Agent(project, agent)
+	file, err := s.record()
 	if err != nil {
 		return ""
 	}
-	p, err := Decide(d.State, root, repo, warmed.RecordFile(dir, repo), step, false)
+	p, err := Decide(s.Dirs.State, root, s.Repo, file, step, false)
 	if err != nil {
 		return ""
 	}
@@ -56,12 +56,12 @@ func Refusal(d paths.Dirs, project, agent, cwd, repo string, step Step, matched 
 // Need is the brief's setup line for the worktree at root: what skein warm
 // would do there, while its outputs are not current, and "" while they are
 // or a reading fails.
-func Need(d paths.Dirs, project, agent, root, repo string, step Step) string {
-	dir, err := d.Agent(project, agent)
+func Need(s Seat, root string, step Step) string {
+	file, err := s.record()
 	if err != nil {
 		return ""
 	}
-	p, err := Decide(d.State, root, repo, warmed.RecordFile(dir, repo), step, false)
+	p, err := Decide(s.Dirs.State, root, s.Repo, file, step, false)
 	if err != nil || p.What == Current {
 		return ""
 	}

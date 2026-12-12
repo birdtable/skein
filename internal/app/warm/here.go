@@ -10,22 +10,37 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Here is the plan for the worktree holding cwd, project's agent's, for
-// repo's step: its record in the agent's state folder, and its template
-// under skein's state.
-func Here(d paths.Dirs, project, agent, cwd, repo string, step Step, again bool) (Plan, error) {
-	if agent == "" {
+// A Seat is an agent of a project on this machine, and the repo its
+// worktree holds.
+type Seat struct {
+	Dirs                 paths.Dirs
+	Project, Agent, Repo string
+}
+
+// record is where the seat's record of its repo's step is kept.
+func (s Seat) record() (string, error) {
+	dir, err := s.Dirs.Agent(s.Project, s.Agent)
+	if err != nil {
+		return "", err
+	}
+	return warmed.RecordFile(dir, s.Repo), nil
+}
+
+// Here is the plan for the seat's worktree holding cwd: its record in the
+// agent's state folder, and its template under skein's state.
+func Here(s Seat, cwd string, step Step, again bool) (Plan, error) {
+	if s.Agent == "" {
 		return Plan{}, errors.New("no agent is named here (SKEIN_AGENT), and this folder is no agent's: run it in an agent's worktree")
 	}
 	root, ok := warmed.Top(cwd)
 	if !ok {
 		return Plan{}, fmt.Errorf("%s is in no git checkout", cwd)
 	}
-	dir, err := d.Agent(project, agent)
+	rec, err := s.record()
 	if err != nil {
 		return Plan{}, err
 	}
-	return Decide(d.State, root, repo, warmed.RecordFile(dir, repo), step, again)
+	return Decide(s.Dirs.State, root, s.Repo, rec, step, again)
 }
 
 // Built is the build's cloner, as cmd/skein wires it: one that clones

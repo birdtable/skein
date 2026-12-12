@@ -142,7 +142,8 @@ func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
 	base := isolate.TempDir(t)
 	d := paths.Dirs{State: filepath.Join(base, "state")}
 	root := worktree(t, base, "wt", "v1")
-	need := warm.Need(d, "acme", "builder-2", root, "acme/hq", aStep())
+	seat := warm.Seat{Dirs: d, Project: "acme", Agent: "builder-2", Repo: "acme/hq"}
+	need := warm.Need(seat, root, aStep())
 	if !strings.Contains(need, "vendor is not current for its inputs (deps.lock)") || !strings.Contains(need, "run skein warm --apply: it will run make deps in "+root+" under skein job build") {
 		t.Errorf("before warm: %q", need)
 	}
@@ -158,10 +159,10 @@ func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
 	if _, err := warm.Apply(t.Context(), p, &fake.Cloner{}, in.run, time.Now); err != nil {
 		t.Fatal(err)
 	}
-	if need := warm.Need(d, "acme", "builder-2", root, "acme/hq", aStep()); need != "" {
+	if need := warm.Need(seat, root, aStep()); need != "" {
 		t.Errorf("after warm: %q", need)
 	}
-	if need := warm.Need(d, "acme", "builder-2", filepath.Join(base, "none"), "acme/hq", aStep()); need != "" {
+	if need := warm.Need(seat, filepath.Join(base, "none"), aStep()); need != "" {
 		t.Errorf("with no inputs: %q", need)
 	}
 }

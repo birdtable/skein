@@ -74,7 +74,7 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 			in.Branch = d.Branch(ctx, dir)
 		}
 		if step := f.RepoSetup(a.Repo); step != nil {
-			in.Setup = warm.Need(d.Dirs, f.Project, a.Name, dir, a.Repo, warm.Step(*step))
+			in.Setup = warm.Need(warm.Seat{Dirs: d.Dirs, Project: f.Project, Agent: a.Name, Repo: a.Repo}, dir, warm.Step(*step))
 		}
 	}
 	runLog(ctx, f, a, d, &in)
