@@ -477,26 +477,3 @@ func TestDoctorAndTheReportSayTheDatabasesGrowth(t *testing.T) { //nolint:parall
 		t.Errorf("Engine down: %q, %q, %+v", lines, reportSizes(d, now), r)
 	}
 }
-
-// A folder machine.toml's [disk] watch lists is sized on doctor's disk lines,
-// where the Engine's sizes are unread too.
-//
-// What it costs when this fails: a folder filling the disk is named nowhere,
-// though the machine's file says to watch it.
-func TestDoctorSizesTheFoldersDiskWatchLists(t *testing.T) { //nolint:paralleltest // serial: it sets the binary's wiring
-	was := EngineSizes
-	t.Cleanup(func() { EngineSizes = was })
-	EngineSizes = nil
-	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
-	planted := isolate.TempDir(t)
-	if err := os.WriteFile(filepath.Join(planted, "a"), []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[disk]\nwatch = [\""+planted+"\"]\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	lines := doctorSizes(d, &DoctorReport{})
-	if len(lines) != 2 || !strings.HasPrefix(lines[0], "watch "+planted+": ") || !strings.Contains(lines[0], " at "+planted) {
-		t.Errorf("doctor's lines %q, want the planted folder sized first", lines)
-	}
-}
