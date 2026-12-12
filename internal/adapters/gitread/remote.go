@@ -20,6 +20,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
 // StopGrace is how long git has, told to stop at its timeout, to take its
@@ -265,7 +266,7 @@ func flippedBare(ctx context.Context, clone string, err error) error {
 	if !BareWithWorkTree(ctx, clone) {
 		return err
 	}
-	return fmt.Errorf("%s: %w", BareLine(clone), err)
+	return fmt.Errorf("%s: %w", workspace.BareLine(clone), err)
 }
 
 // lacks is whether err is gitrun's answer for a path the tree's listing

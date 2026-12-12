@@ -42,6 +42,8 @@ func (s stubGitWrite) FastForward(_ context.Context, clone, branch, lock string)
 	return s.err
 }
 
+func (stubGitWrite) Flipped(context.Context, string) bool { return false }
+
 func (s stubGitWrite) UnflipBare(_ context.Context, clone, lock string) error {
 	*s.asked = append(*s.asked, "unflip "+clone+" "+lock)
 	return s.err

@@ -7,6 +7,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 )
@@ -124,6 +125,10 @@ type GitWrite interface {
 	// never removes. A fleet clone with a work tree that was written bare,
 	// read so just before, and nothing else of its config.
 	UnflipBare(ctx context.Context, clone, lock string) error
+	// Flipped is whether clone has a work tree and git reads it bare:
+	// core.bare=true, which UnflipBare repairs. A read, false where the
+	// clone can't be read.
+	Flipped(ctx context.Context, clone string) bool
 	// WorktreeRemove takes away dir, a worktree of main, as git worktree
 	// remove does, never forced: git refuses a tree with a changed or
 	// untracked file, a locked one and the main clone, and leaves it as it
@@ -138,3 +143,13 @@ var ErrLocked = errors.New("another git holds its lock")
 // A Runner runs one git command line and returns what it printed: the
 // adapter's own, or a test's that records and runs nothing.
 type Runner func(ctx context.Context, argv []string) ([]byte, error)
+
+// BareLine is the finding for a flipped clone (GitWrite.Flipped), as one
+// line: the clone, what wrote it and the command that repairs it.
+func BareLine(clone string) string {
+	return fmt.Sprintf("clone %s has core.bare=true but a work tree, which a hook or test running git init under the push's GIT_DIR writes; `git -C %s config core.bare false` repairs it", clone, clone)
+}
+
+// BareLock is the lock a write of the clone's config takes: config.lock in
+// its .git folder, which a repair never removes and never writes over.
+func BareLock(clone string) string { return filepath.Join(clone, ".git", "config.lock") }

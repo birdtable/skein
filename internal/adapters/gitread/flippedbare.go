@@ -2,7 +2,6 @@ package gitread
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,13 +21,3 @@ func BareWithWorkTree(ctx context.Context, clone string) bool {
 	out, err := read(ctx, ShortTimeout(), clone, "rev-parse", "--is-bare-repository")
 	return err == nil && strings.TrimSpace(string(out)) == "true"
 }
-
-// BareLine is BareWithWorkTree's finding, as one line: the clone, what
-// wrote it and the command that repairs it.
-func BareLine(clone string) string {
-	return fmt.Sprintf("clone %s has core.bare=true but a work tree, which a hook or test running git init under the push's GIT_DIR writes; `git -C %s config core.bare false` repairs it", clone, clone)
-}
-
-// BareLock is the lock a write of the clone's config takes: config.lock in
-// its .git folder, which a repair never removes and never writes over.
-func BareLock(clone string) string { return filepath.Join(clone, ".git", "config.lock") }

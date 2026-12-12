@@ -3,6 +3,8 @@ package git
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/birdtable/go-gitrun/gitrun"
@@ -55,4 +57,32 @@ func unflipBare(ctx context.Context, clone string) error {
 	// NoAccount: the write is one key of the clone's own config
 	v := gitrun.Verb{Name: "config-bare", Args: words("config", "--local", "core.bare", "false"), NoAccount: true}
 	return write(ctx, "config core.bare", c.String(), v, nil)
+}
+
+// Flipped is workspace.GitWrite's Flipped: a clone with a .git folder of
+// its own, so a work tree, whose own config says core.bare = true. It reads
+// the file and runs no git: a bare mirror has no .git folder, and a
+// worktree's .git is a file, so neither is read as one.
+func (Writer) Flipped(_ context.Context, clone string) bool {
+	if st, err := os.Stat(filepath.Join(clone, ".git")); err != nil || !st.IsDir() {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(clone, ".git/config")) //nolint:gosec // the clone's own config
+	if err != nil {
+		return false
+	}
+	core := false
+	for l := range strings.SplitSeq(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(l, "["):
+			core = strings.EqualFold(strings.ReplaceAll(l, " ", ""), "[core]")
+		case core:
+			k, v, ok := strings.Cut(l, "=")
+			if ok && strings.EqualFold(strings.TrimSpace(k), "bare") && strings.EqualFold(strings.TrimSpace(v), "true") {
+				return true
+			}
+		}
+	}
+	return false
 }

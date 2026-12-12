@@ -20,6 +20,7 @@ import (
 // What it costs when this fails: a flipped clone stays bare and blocks every
 // lane's push, or the repair writes over a config another git is writing.
 func TestUnflipBareSetsOneKeyAndYieldsToAHeldLock(t *testing.T) {
+	t.Parallel()
 	root := isolate.TempDir(t)
 	clone := filepath.Join(root, "fleet")
 	gitIn(t, root, "init", "-q", "-b", "main", clone)
@@ -34,7 +35,7 @@ func TestUnflipBareSetsOneKeyAndYieldsToAHeldLock(t *testing.T) {
 	if err := (Writer{}).UnflipBare(held, clone, lock); !errors.Is(err, workspace.ErrLocked) || !strings.Contains(err.Error(), "another git holds "+lock) {
 		t.Errorf("a held lock: %v", err)
 	}
-	if b, err := os.ReadFile(lock); err != nil || string(b) != "another git's" { //nolint:gosec // the test's own lock
+	if b, err := os.ReadFile(lock); err != nil || string(b) != "another git's" {
 		t.Errorf("the lock was touched: %q %v", b, err)
 	}
 	if got := gitIn(t, clone, "config", "--local", "core.bare"); got != "true" {

@@ -35,7 +35,7 @@ const (
 	// branch by the watch, the commits it applied its reason.
 	FastForwarded = "fast-forwarded"
 	// BareRepaired is a fleet clone with a work tree whose core.bare a
-	// repo's own hook or test wrote true, set back to false by the watch,
+	// repo's own hook or test wrote true, set back to false by the round,
 	// the clone its reason.
 	BareRepaired = "bare-repaired"
 	// Gap is the Engine's line for what its record is missing: the time it

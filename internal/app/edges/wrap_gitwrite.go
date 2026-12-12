@@ -82,3 +82,8 @@ func (w *gitWriteEdge) WorktreeRemove(ctx context.Context, main, dir string) err
 		return Sent{}, w.g.WorktreeRemove(ctx, main, dir)
 	})
 }
+
+// Flipped is workspace.GitWrite's Flipped: a read, passed through.
+func (w *gitWriteEdge) Flipped(ctx context.Context, clone string) bool {
+	return w.g.Flipped(ctx, clone)
+}
