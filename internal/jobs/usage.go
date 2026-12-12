@@ -41,7 +41,7 @@ func MachineReads() Reads {
 			r, err := load.Read()
 			return r.One, r.CPUs, err == nil
 		},
-		RSS: func() (int64, bool) { return descendantsResident(os.Getpid()) }, //nolint:forbidigo // the run's own pid, as Holder's PID is
+		RSS: func() (int64, bool) { return descendantsResident(os.Getpid()) },
 		CPU: func() (time.Duration, bool) {
 			now, err := proc.ChildrenCPU()
 			if err != nil || beforeErr != nil || now < before {
@@ -82,41 +82,63 @@ func descendantsResident(self int) (int64, bool) {
 	return sum, true
 }
 
+// sampler is what Sample has read so far.
+type sampler struct {
+	mu sync.Mutex
+	r  Reads
+	u  Used
+}
+
+// take reads each figure once and keeps the largest, and the load for the mean.
+func (s *sampler) take() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.r.Load != nil {
+		if one, cores, ok := s.r.Load(); ok {
+			s.u.Cores = cores
+			if s.u.LoadMax == nil || one > *s.u.LoadMax {
+				s.u.LoadMax = &one
+			}
+			s.u.loadSum += one
+			s.u.loadCount++
+		}
+	}
+	if s.r.RSS != nil {
+		if b, ok := s.r.RSS(); ok && (s.u.RSSPeak == nil || b > *s.u.RSSPeak) {
+			s.u.RSSPeak = &b
+		}
+	}
+}
+
+// used is what was read, with the mean load and the CPU time now.
+func (s *sampler) used() Used {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := s.u
+	if u.loadCount > 0 {
+		m := u.loadSum / float64(u.loadCount)
+		u.LoadMean = &m
+	}
+	if s.r.CPU != nil {
+		if d, ok := s.r.CPU(); ok {
+			secs := d.Seconds()
+			u.CPUS = &secs
+		}
+	}
+	return u
+}
+
 // Sample reads r at once and every each until the returned stop is called,
 // which returns what was used. Reads that fail leave their figure nil.
 func Sample(r Reads, each time.Duration) (stop func() Used) {
-	var (
-		mu   sync.Mutex
-		u    Used
-		quit = make(chan struct{})
-		done = make(chan struct{})
-	)
-	take := func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if r.Load != nil {
-			if one, cores, ok := r.Load(); ok {
-				u.Cores = cores
-				if u.LoadMax == nil || one > *u.LoadMax {
-					m := one
-					u.LoadMax = &m
-				}
-				u.loadSum += one
-				u.loadCount++
-			}
-		}
-		if r.RSS != nil {
-			if b, ok := r.RSS(); ok && (u.RSSPeak == nil || b > *u.RSSPeak) {
-				u.RSSPeak = &b
-			}
-		}
-	}
+	s := &sampler{r: r}
+	quit, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
 		t := time.NewTicker(each)
 		defer t.Stop()
 		for {
-			take()
+			s.take()
 			select {
 			case <-quit:
 				return
@@ -127,19 +149,6 @@ func Sample(r Reads, each time.Duration) (stop func() Used) {
 	return func() Used {
 		close(quit)
 		<-done
-		mu.Lock()
-		defer mu.Unlock()
-		take1 := u
-		if u.loadCount > 0 {
-			m := u.loadSum / float64(u.loadCount)
-			take1.LoadMean = &m
-		}
-		if r.CPU != nil {
-			if d, ok := r.CPU(); ok {
-				s := d.Seconds()
-				take1.CPUS = &s
-			}
-		}
-		return take1
+		return s.used()
 	}
 }

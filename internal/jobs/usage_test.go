@@ -13,21 +13,25 @@ func TestASamplerKeepsMaxMeanAndPeakAndLeavesUnreadNil(t *testing.T) {
 	for _, l := range []float64{10, 30, 20} {
 		loads <- l
 	}
+	drained := make(chan struct{})
 	stop := Sample(Reads{
 		Load: func() (float64, int, bool) {
 			select {
 			case l := <-loads:
 				return l, 15, true
 			default:
+				select {
+				case <-drained:
+				default:
+					close(drained)
+				}
 				return 0, 0, false
 			}
 		},
 		RSS: func() (int64, bool) { return 0, false },
 		CPU: func() (time.Duration, bool) { return 90 * time.Second, true },
 	}, time.Millisecond)
-	for len(loads) > 0 {
-		time.Sleep(time.Millisecond)
-	}
+	<-drained
 	u := stop()
 	if u.LoadMax == nil || *u.LoadMax != 30 || u.LoadMean == nil || *u.LoadMean != 20 || u.Cores != 15 {
 		t.Errorf("load %v mean %v cores %d, want 30, 20, 15", u.LoadMax, u.LoadMean, u.Cores)
