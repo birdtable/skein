@@ -92,7 +92,7 @@ func TestTheStepRunsOnCreateAndOnChangeAndRecordsEachRun(t *testing.T) {
 		t.Errorf("a step run on create alone is due on a change: %q", p.Why)
 	}
 	r.code = 2
-	if _, err := warm.Apply(t.Context(), plan(a, aStep()), r.run, now, false); err == nil || !strings.Contains(err.Error(), "make deps ended 2: recorded, and due again") {
+	if _, err := warm.Apply(t.Context(), plan(a, aStep()), r.run, now, false); err == nil || !strings.Contains(err.Error(), "setup failed: make deps ended 2 in skein job build, run build@2026-12-12T21:00:00Z") {
 		t.Errorf("a's failing run: %v", err)
 	}
 	if rec, ok, _ := warmed.Read(filepath.Join(state, "a.json")); !ok || rec.Code != 2 {
