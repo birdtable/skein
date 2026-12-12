@@ -141,6 +141,7 @@ func FuzzParseConfig(f *testing.F) {
 	f.Add([]byte("[guards]\naccount = 1\n"))
 	f.Add([]byte("cap = 1e999\n[[accounts.homes]]\n"))
 	f.Add([]byte("[floor]\nwrite = true\n"))
+	f.Add([]byte("[disk]\nwatch = [\"/var/cache\", \"\", 3]\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		c, err := ParseConfig("machine.toml", b)
 		if err != nil {
@@ -185,6 +186,7 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		"[disk]\navailable = \"lots\"\n":            `disk.available: "lots" is not a size`,
 		"[disk]\nscratch_days = 0\n":                "disk.scratch_days is 0, and scratch is kept at least 1 day",
 		"[disk]\nstore_growth = \"lots\"\n":         `disk.store_growth: "lots" is not a size`,
+		"[disk]\nwatch = [\"cache\"]\n":             `disk.watch "cache" is not an absolute path`,
 		"[disk]\nprune_every = \"daily\"\n":         `disk.prune_every "daily" is not a time like 24h`,
 		"[disk]\nprune_floor_every = \"0s\"\n":      `disk.prune_floor_every "0s" is not a time like 24h`,
 		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
@@ -422,7 +424,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 	for _, n := range []string{
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
-		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth",
+		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth", "Config.Watch",
 		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Config.JobCores", "Config.CoreErrors", "JobCoreReserve", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
@@ -767,5 +769,20 @@ func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
 	}
 	if _, err := ParseConfig("machine.toml", []byte("[jobs.t]\nslots = 1\ncores = -1\n")); err == nil || !strings.Contains(err.Error(), "jobs.t: cores is -1") {
 		t.Errorf("a negative cores: %v", err)
+	}
+}
+
+// [disk] watch reads as the folders doctor measures; none where it is unset.
+func TestDiskWatchReads(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", []byte("[disk]\nwatch = [\"/var/cache/a\", \"/var/cache/b\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Watch(); len(got) != 2 || got[0] != "/var/cache/a" || got[1] != "/var/cache/b" {
+		t.Errorf("watch %q", got)
+	}
+	if got := (Config{}).Watch(); got != nil {
+		t.Errorf("unset watch %q", got)
 	}
 }
