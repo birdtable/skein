@@ -134,11 +134,12 @@ func handler(k Keeper, stop func()) http.Handler {
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	readingRoutes(mux, time.Now)
+	rd := readingRoutes(mux, time.Now)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
+	c.applied = rd.applied
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
 	keepingRoute(mux, k)

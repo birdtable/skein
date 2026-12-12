@@ -70,6 +70,9 @@ type commands struct {
 	// exitIn is how long after one it waits for the answer to be taken.
 	stop   func()
 	exitIn time.Duration
+	// applied, where set, is told the fleet of each Command answered, before
+	// its caller is: the Engine's reading of it is behind from then.
+	applied func(fleet string)
 }
 
 func newCommands(now func() time.Time) *commands {
@@ -276,6 +279,9 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	}
 	m.Contract = spec.DoorVersion
 	h.applied = m
+	if c.applied != nil && h.cmd.Fleet != "" {
+		c.applied(h.cmd.Fleet)
+	}
 	close(h.done)
 	return nil
 }

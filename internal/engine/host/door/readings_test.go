@@ -82,3 +82,57 @@ func TestABuildBeginningOrFailingKeepsTheReadingBefore(t *testing.T) {
 		t.Errorf("a whole build read %+v, want the new reading and no failure", got)
 	}
 }
+
+// A reading built before a Command of its fleet was applied is handed out
+// stale, however young, so status reads live; one built after it is
+// current again, and another fleet's reading is left as it was.
+//
+// What it costs when this fails: a status run just after a person's own
+// stop, send or start shows the fleet as it was before it.
+func TestAReadingBuiltBeforeTheLastCommandIsStale(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
+	now := at
+	h := newReadings(&now)
+	h.put(spec.EngineReadingPut{Project: "acme", At: at, Report: []byte(`{"n":1}`)})
+	h.put(spec.EngineReadingPut{Project: "tidy", At: at, Report: []byte(`{"n":1}`)})
+	now = at.Add(time.Second)
+	h.applied("acme")
+	now = at.Add(2 * time.Second)
+	if got := h.read("acme"); !got.Stale || got.None {
+		t.Errorf("a reading built before acme's last command read %+v, want Stale", got)
+	}
+	if got := h.read("tidy"); got.Stale {
+		t.Errorf("acme's command made tidy's reading stale: %+v", got)
+	}
+	h.put(spec.EngineReadingPut{Project: "acme", Building: true})
+	if got := h.read("acme"); !got.Stale {
+		t.Errorf("a build begun made the reading before the command current: %+v", got)
+	}
+	h.put(spec.EngineReadingPut{Project: "acme", At: now, Report: []byte(`{"n":2}`)})
+	if got := h.read("acme"); got.Stale || string(got.Report) != `{"n":2}` {
+		t.Errorf("a reading built after the command read %+v, want it current", got)
+	}
+}
+
+// Each Command answered tells the readings its fleet before its caller can
+// read the answer; the machine's Command, fleet "", tells nothing.
+//
+// What it costs when this fails: a command's caller runs status before the
+// reading is marked behind, and is shown the fleet as it was.
+func TestAnAnsweredCommandMarksItsFleetsReadingBehind(t *testing.T) {
+	t.Parallel()
+	c := newCommands(time.Now)
+	var told []string
+	c.applied = func(fleet string) { told = append(told, fleet) }
+	for _, fleet := range []string{"acme", ""} {
+		h := &held{cmd: spec.EngineCommand{ID: "id-" + fleet, Fleet: fleet}, done: make(chan struct{})}
+		c.byID[h.cmd.ID] = h
+		if err := c.answer(spec.EngineApplied{ID: h.cmd.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(told) != 1 || told[0] != "acme" {
+		t.Errorf("told %q, want acme alone", told)
+	}
+}
