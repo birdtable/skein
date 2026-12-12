@@ -89,7 +89,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(ctx, fl.Roster, &st)
-			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
+			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl), probeRound(ctx, fl)))
 			untold.Say(err, ui.Warn, con.Info)
 			return p, nil
 		}}

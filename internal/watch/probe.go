@@ -1,0 +1,136 @@
+package watch
+
+// The machine's probes: a command run on a timer by the Engine's round,
+// which tells its agent only when it fails (docs/configuration.md, Probes).
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ProbeFailed is a probe's command that exited non-zero, told to its agent
+// once for each failure episode: the runs from the first that failed to the
+// first that passed.
+const ProbeFailed = "probe failed"
+
+// ProbeUnreadWarnAfter is how many runs in a row may read nothing before
+// doctor says so.
+const ProbeUnreadWarnAfter = 3
+
+// A ProbeSpec is one probe as the round runs it: machine.toml's [[probe]]
+// read, so this package never imports the machine's file.
+type ProbeSpec struct {
+	Name    string
+	Argv    []string
+	Every   time.Duration
+	Timeout time.Duration
+	Agent   string
+	Dir     string
+}
+
+// A ProbeNote is one ledger line a round owes: the probe's name, the line's
+// action and its reason.
+type ProbeNote struct {
+	Agent, Action, Reason string
+}
+
+// ProbeRound runs each probe that is due, as the fleet's record says, and
+// returns the findings to tell and the ledger lines to write. It runs only
+// where the round applies: a dry run runs nothing.
+//
+// A probe is due Every after its last run, whatever came of it, or at once
+// with no state. A pass tells nobody and clears the episode. A failure
+// begins an episode where none is on, and the finding is produced each
+// round the episode lasts, so notice.Round remembers who was told and tells
+// nobody twice; the next pass re-arms it. A changed exit code is not a new
+// episode. A run that reads nothing (a program missing, a timeout, a refused
+// run) fails open (R9): it wakes nobody, leaves the episode as it was and
+// counts toward doctor's warning. A record that cannot be read or written
+// runs nothing it cannot keep, so it neither repeats a run each round nor
+// tells twice.
+func ProbeRound(ctx context.Context, project string, specs []ProbeSpec, known func(agent string) bool, rec spec.ProbeRecord, run spec.ProbeRun, now time.Time) ([]Finding, []ProbeNote) {
+	if len(specs) == 0 || rec == nil || run == nil {
+		return nil, nil
+	}
+	rows, err := rec.Probes(ctx, project)
+	if err != nil {
+		return nil, []ProbeNote{{Action: spec.LedgerProbeUnread, Reason: "the fleet's probe record could not be read, so no probe ran: " + err.Error()}}
+	}
+	var found []Finding
+	var notes []ProbeNote
+	for _, p := range specs {
+		if !known(p.Agent) {
+			continue // the roster check warns of it; nobody is told for it
+		}
+		st := spec.ProbeState{Name: p.Name}
+		if i := slices.IndexFunc(rows, func(r spec.ProbeState) bool { return r.Name == p.Name }); i >= 0 {
+			st = rows[i]
+		}
+		if st.LastRun.IsZero() || !now.Before(st.LastRun.Add(p.Every)) {
+			next, note := probeRun(ctx, p, st, run, now)
+			if err := rec.PutProbe(ctx, project, next); err != nil {
+				notes = append(notes, ProbeNote{Agent: p.Agent, Action: spec.LedgerProbeUnread, Reason: fmt.Sprintf("probe %s ran and its state could not be kept: %v", p.Name, err)})
+				continue // not kept, so nothing told: the next round runs it again
+			}
+			st = next
+			if note != nil {
+				notes = append(notes, *note)
+			}
+		}
+		if !st.FailingSince.IsZero() {
+			found = append(found, Finding{Agent: p.Agent, Kind: ProbeFailed, Since: st.FailingSince, Senders: []string{p.Agent}, Run: p.Name,
+				Detail: fmt.Sprintf("probe %s (%s) exited %d at %s%s", p.Name, strings.Join(p.Argv, " "), st.Code, st.FailingSince.UTC().Format("15:04Z"), probeOutput(st.Output))})
+		}
+	}
+	return found, notes
+}
+
+// probeRun runs p once and returns the state after it, and the ledger line
+// the run owes, if any.
+func probeRun(ctx context.Context, p ProbeSpec, st spec.ProbeState, run spec.ProbeRun, now time.Time) (spec.ProbeState, *ProbeNote) {
+	res := run(ctx, spec.ProbeCmd{Name: p.Name, Argv: p.Argv, Dir: p.Dir, Timeout: p.Timeout})
+	next := spec.ProbeState{Name: p.Name, LastRun: now}
+	switch res.Outcome {
+	case spec.ProbePassed:
+		return next, nil
+	case spec.ProbeFailed:
+		next.FailingSince, next.Code, next.Output = st.FailingSince, res.Code, res.Output
+		if next.FailingSince.IsZero() {
+			next.FailingSince = now
+			return next, &ProbeNote{Agent: p.Agent, Action: spec.LedgerProbeFailed, Reason: fmt.Sprintf("probe %s exited %d", p.Name, res.Code)}
+		}
+		return next, nil
+	}
+	// Unread, and any outcome this build does not know: nothing was read.
+	next.FailingSince, next.Code, next.Output = st.FailingSince, st.Code, st.Output
+	next.Unread, next.Why = st.Unread+1, res.Why
+	if next.Why == "" {
+		next.Why = "the run said nothing of the check"
+	}
+	return next, &ProbeNote{Agent: p.Agent, Action: spec.LedgerProbeUnread, Reason: fmt.Sprintf("probe %s read nothing (%d in a row): %s", p.Name, next.Unread, next.Why)}
+}
+
+// probeOutput is a failed run's words, set after the finding's first line.
+func probeOutput(out string) string {
+	if out = strings.TrimSpace(out); out == "" {
+		return ", no output"
+	}
+	return ", output:\n" + out
+}
+
+// ProbesUnread are the probes whose last runs in a row, ProbeUnreadWarnAfter
+// or more, read nothing, each as "name (n in a row): why", for doctor.
+func ProbesUnread(rows []spec.ProbeState) []string {
+	var out []string
+	for _, s := range rows {
+		if s.Unread >= ProbeUnreadWarnAfter {
+			out = append(out, fmt.Sprintf("%s (%d runs in a row): %s", s.Name, s.Unread, s.Why))
+		}
+	}
+	return out
+}
