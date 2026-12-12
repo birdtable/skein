@@ -128,3 +128,32 @@ func reasonOf(out []byte, ok bool) (string, bool) {
 	}
 	return raw["hookSpecificOutput"]["permissionDecisionReason"], true
 }
+
+// A job whose commands name git push holds an agent's push however the
+// line is spelled, a VAR=value or a cd before it, so the push, and the
+// pre-push gate it starts, run through skein job with the job's cores
+// (GOMAXPROCS, go's -p and SKEIN_CORES, which the hook's gate inherits);
+// a push already wrapped in skein job, or a fetch, needs nothing more.
+//
+// What it costs when this fails: two agents push at once, each push hook
+// runs its gate at every core, and the machine's load passes 80 with no
+// slot held, as on 10 Dec.
+func TestAPushIsHeldByAJobThatNamesIt(t *testing.T) {
+	t.Parallel()
+	jobs := map[string]machine.Job{"push": {Slots: 1, Cores: 4, Commands: []string{"Bash(git push)", "Bash(git push *)"}}}
+	for _, cmd := range []string{
+		"git push origin skein/x",
+		"GOMAXPROCS=4 git push -u origin HEAD:refs/heads/skein/x",
+		"cd /srv/acme && git push",
+		"git add -A && git commit -m x && git push origin x",
+	} {
+		if name, part, ok := Matched(jobs, cmd); !ok || name != "push" || !strings.HasPrefix(part, "git push") {
+			t.Errorf("%q: matched %q at %q (%v), want the push job at its git push", cmd, name, part, ok)
+		}
+	}
+	for _, cmd := range []string{"skein job push -- git push origin x", "git fetch origin", "git pushd", `echo "git push"`} {
+		if name, part, ok := Matched(jobs, cmd); ok {
+			t.Errorf("%q needs no slot, and matched the %s job at %q", cmd, name, part)
+		}
+	}
+}

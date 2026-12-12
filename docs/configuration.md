@@ -122,6 +122,26 @@ scrub the hooks' environment, which git runs from a copy it does not wrap, and a
 read, `status` and `doctor` name the clone, `plan` shows the repair, and each round sets the key
 back to false, never while another git holds the clone's `config.lock`.
 
+A push's pre-push gate runs in the pushing process, so the Bash hook sees only `git push`, and
+the gate takes no slot of its own. A machine that wants pushes held to its cores names them in a
+job of machine.toml:
+
+```
+# ~/.config/skein/machine.toml
+[jobs.push]
+slots = 2
+cores = 4
+commands = ["Bash(git push)", "Bash(git push *)"]
+```
+
+An agent's `git push`, after a `cd` or a `VAR=value` too, is then refused with the line to run
+it as, `skein job push -- git push …`, which waits its turn, says what it waits for, and hands
+the push its `cores` as GOMAXPROCS, go's `-p` and `SKEIN_CORES`. The gate inherits them, so a
+gate that sizes its workers from `SKEIN_CORES` runs at most `slots` x `cores` workers across every
+push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
+skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
+person's shell passes no Bash hook and takes no slot.
+
 ## Notices
 
 An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
