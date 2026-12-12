@@ -254,14 +254,20 @@ func TestAMovedHooksPathIsArmedBackAndARepoWithNoPrePushIsNamed(t *testing.T) {
 
 	bare := clonesRead{there: map[string]bool{"/box/acme": true}}
 	cs := clones([4]string{"builder-1", "acme/shop", "/box/acme", ""})
-	if red := Unarmed(ctx, bare, a, cs); len(red) != 1 || !strings.Contains(red[0], "builder-1: acme/shop's default branch holds none of hooks, .githooks") || !strings.HasSuffix(red[0], "its pushes run no pre-push") {
-		t.Errorf("no pre-push: %q", red)
+	if red := Unarmed(ctx, bare, a, cs); len(red) != 0 {
+		t.Errorf("no pre-push is said, never red: %q", red)
 	}
-	if red := Unarmed(ctx, bare, a, clones([4]string{"builder-1", "acme/shop", "/box/acme", "none"})); len(red) != 0 {
-		t.Errorf("the roster says none: %q", red)
+	if said := NoPrePush(ctx, bare, cs); len(said) != 1 || !strings.Contains(said[0], "builder-1: acme/shop's default branch holds none of hooks, .githooks") || !strings.HasSuffix(said[0], "its pushes run no pre-push") {
+		t.Errorf("no pre-push: %q", said)
+	}
+	if said := NoPrePush(ctx, bare, clones([4]string{"builder-1", "acme/shop", "/box/acme", "none"})); len(said) != 0 {
+		t.Errorf("the roster says none: %q", said)
+	}
+	if said := NoPrePush(ctx, r, cs); len(said) != 0 {
+		t.Errorf("a branch with hooks: %q", said)
 	}
 	bare.managers = []string{"lefthook"}
-	if red := Unarmed(ctx, bare, a, cs); len(red) != 0 {
-		t.Errorf("a manager's shim: %q", red)
+	if said := NoPrePush(ctx, bare, cs); len(said) != 0 {
+		t.Errorf("a manager's shim: %q", said)
 	}
 }

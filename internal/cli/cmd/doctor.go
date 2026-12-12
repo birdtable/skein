@@ -249,6 +249,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 		r.Homes = append(r.Homes, d)
 	}
 	r.Warnings, r.Unarmed = append(r.Warnings, placeRoster(ctx, dirs, file, found, r.Homes)...), armedIn(ctx, dirs, file)
+	r.Warnings = append(r.Warnings, noPrePushIn(ctx, dirs, file)...)
 	remote, acts := reachRoster(ctx, dirs, file)
 	r.Warnings, r.ActsAs = append(r.Warnings, remote...), append(r.ActsAs, acts...)
 	readWorktrees(ctx, dirs, file, &r)

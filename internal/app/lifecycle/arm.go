@@ -197,9 +197,6 @@ func unarmedLine(ctx context.Context, r spec.HookReads, armer spec.HookArmer, re
 		return toolUnset(ctx, r, main, hooks), false
 	}
 	a, err := ArmOf(ctx, r, repo, main, hooks)
-	if a == nil && err == nil && hooks == "" {
-		return noHookLine(ctx, r, repo, main), false
-	}
 	if a == nil {
 		return unreadLine("hooks not read: ", err), false
 	}
@@ -223,11 +220,26 @@ func unreadLine(prefix string, err error) string {
 	return prefix + err.Error()
 }
 
-// noHookLine is the report for a repo whose roster sets no hooks, whose
-// default branch holds none of the folders skein arms, and whose clone has no
-// hook manager's shim: its pushes run no pre-push at all, and whether it
-// should is its owner's rule, so skein only says so. "" where a manager's
-// shim is there or the clone could not be read (doctor's other lines say so).
+// NoPrePush is, for doctor and check, each clone of clones whose repo's
+// roster sets no hooks, whose default branch holds none of the folders skein
+// arms, and whose clone has no hook manager's shim: its pushes run no
+// pre-push at all, naming its agents. Whether a repo should be gated is its
+// owner's rule, so these are said and never red. A clone that could not be
+// read is Unarmed's to say.
+func NoPrePush(ctx context.Context, r spec.HookReads, clones func(func(agent, repo, main, hooks string) bool)) []string {
+	var out []string
+	for _, c := range cloned(r, clones) {
+		if a, err := ArmOf(ctx, r, c.repo, c.main, c.hooks); a != nil || err != nil || c.hooks != "" {
+			continue
+		}
+		if line := noHookLine(ctx, r, c.repo, c.main); line != "" {
+			out = append(out, c.who+": "+line)
+		}
+	}
+	return out
+}
+
+// noHookLine is the report for one such clone, "" where a manager's shim is there.
 func noHookLine(ctx context.Context, r spec.HookReads, repo, main string) string {
 	_, managers, err := r.Managers(ctx, main)
 	if err != nil || len(managers) > 0 {

@@ -62,9 +62,27 @@ func armedIn(ctx context.Context, d paths.Dirs, file string) []string {
 	return nil
 }
 
+// noPrePushOf is each clone of clones whose pushes run no pre-push at all:
+// said by doctor and check as warnings, never red.
+func noPrePushOf(ctx context.Context, clones func(func(agent, repo, main, hooks string) bool)) []string {
+	if reads, _ := spec.Wired.Arming(); reads != nil {
+		return lifecycle.NoPrePush(ctx, reads, clones)
+	}
+	return nil
+}
+
+// noPrePushIn is doctor's warnings for the roster at file; none where no roster loads.
+func noPrePushIn(ctx context.Context, d paths.Dirs, file string) []string {
+	if t := loadedRoster(d, file); t != nil {
+		return noPrePushOf(ctx, t.Formation.ClonesIn(d))
+	}
+	return nil
+}
+
 // checkArmed is check's red for clones: each printed, and failed for
-// any.
+// any. A clone with no pre-push at all is printed as a warning.
 func checkArmed(ctx context.Context, clones func(func(agent, repo, main, hooks string) bool)) int {
+	printEach(con.Attn, "hooks: ", noPrePushOf(ctx, clones))
 	red := unarmedOf(ctx, clones)
 	printEach(con.Bad, "hooks: ", red)
 	return min(len(red), ending.Code(ending.Failed))
