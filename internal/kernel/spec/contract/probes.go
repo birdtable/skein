@@ -11,6 +11,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// The probe names the contract puts and reads.
+const (
+	probeDisk   = "disk"
+	probeBackup = "backup"
+)
+
 // ProbeRecord checks spec.ProbeRecord: a probe's state is held until put
 // again, one a name and each project's alone, the failure episode's start
 // reads back as put and clears when put without it, and a state with no name
@@ -19,7 +25,7 @@ func ProbeRecord(t *testing.T, factory func(*testing.T) spec.ProbeRecord) {
 	t.Helper()
 	r, ctx := factory(t), t.Context()
 	at := time.Date(2026, 12, 12, 19, 50, 0, 0, time.UTC)
-	disk := spec.ProbeState{Name: "disk", LastRun: at}
+	disk := spec.ProbeState{Name: probeDisk, LastRun: at}
 	held := func(project string, want ...spec.ProbeState) {
 		t.Helper()
 		got, err := r.Probes(ctx, project)
@@ -28,19 +34,19 @@ func ProbeRecord(t *testing.T, factory func(*testing.T) spec.ProbeRecord) {
 		}
 	}
 	held("acme")
-	failing := spec.ProbeState{Name: "disk", LastRun: at.Add(10 * time.Minute), FailingSince: at.Add(10 * time.Minute), Code: 2, Output: "disk full", Unread: 1, Why: "timed out"}
-	for _, s := range []spec.ProbeState{{Name: "backup", LastRun: at}, disk, failing} {
+	failing := spec.ProbeState{Name: probeDisk, LastRun: at.Add(10 * time.Minute), FailingSince: at.Add(10 * time.Minute), Code: 2, Output: "disk full", Unread: 1, Why: "timed out"}
+	for _, s := range []spec.ProbeState{{Name: probeBackup, LastRun: at}, disk, failing} {
 		if err := r.PutProbe(ctx, "acme", s); err != nil {
 			t.Fatalf("put %+v: %v", s, err)
 		}
 	}
-	held("acme", spec.ProbeState{Name: "backup", LastRun: at}, failing)
+	held("acme", spec.ProbeState{Name: probeBackup, LastRun: at}, failing)
 	held("tidy")
 	if err := r.PutProbe(ctx, "acme", disk); err != nil {
 		t.Fatal(err)
 	}
-	held("acme", spec.ProbeState{Name: "backup", LastRun: at}, disk)
-	for _, bad := range []spec.ProbeState{{LastRun: at}, {Name: "disk"}, {Name: "disk", LastRun: at, Unread: -1}} {
+	held("acme", spec.ProbeState{Name: probeBackup, LastRun: at}, disk)
+	for _, bad := range []spec.ProbeState{{LastRun: at}, {Name: probeDisk}, {Name: probeDisk, LastRun: at, Unread: -1}} {
 		if err := r.PutProbe(ctx, "acme", bad); err == nil {
 			t.Errorf("the state %+v was recorded", bad)
 		}
