@@ -400,7 +400,8 @@ tasks:
     vars: *tools
     cmds:
       - '{{.G}} start {{.ID}}'
-      - 'rc=0; ( {{.CMD}} ) || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
+      # The member's output goes on to the screen and into <id>.log, which the summary reads its first failing line from.
+      - 'set -o pipefail; rc=0; ( {{.CMD}} ) 2>&1 | tee {{.OUT}}/{{.ID}}.log || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
       - >-
         rc=0; {{.HATCH}} budget --budgets {{.BUDGETS}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
         --window 1 --limit {{.LOAD}} --loaded-when either --noun {{.ID}} --excused {{shellQuote .EXCUSED}}

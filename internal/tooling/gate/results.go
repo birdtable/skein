@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -202,6 +203,10 @@ func summary(c cfg, tier string, o, e *lines) int {
 		o.f("red, cheapest first:\n")
 		for _, l := range red {
 			o.f("  %s (cost %d): %s\n", l.m.ID, l.m.Cost, l.said)
+			if f := firstFailing(c.out, l.m.ID); f != "" {
+				o.f("    %s\n", f)
+			}
+			o.f("    task run IDS=%s judges it\n", l.m.ID)
 		}
 	}
 	if len(skipped) > 0 {
@@ -210,11 +215,60 @@ func summary(c cfg, tier string, o, e *lines) int {
 			o.f("  %s: %s\n", l.m.ID, l.said)
 		}
 	}
-	o.f("%s: %d members, %d red, %d skipped\n", tier, len(ms), len(red), len(skipped))
+	named := ""
+	if len(red) > 0 {
+		ids := make([]string, len(red))
+		for i, l := range red {
+			ids[i] = l.m.ID
+		}
+		named = "; red: " + strings.Join(ids, ", ")
+	}
+	o.f("%s: %d members, %d red, %d skipped%s\n", tier, len(ms), len(red), len(skipped), named)
 	if len(red) > 0 {
 		return 1
 	}
 	return 0
+}
+
+// failing is what a member's output says of what failed: go test's FAIL,
+// a linter's or compiler's error, a refusal, a check's red.
+var failing = regexp.MustCompile(`(?i)(^|[^a-z])(fail|failed|error|refused|red|would change|still hold)([^a-z]|$)`)
+
+// maxFailing is the longest first failing line the summary prints.
+const maxFailing = 160
+
+// firstFailing is the first line of member id's output that says what failed,
+// else the first line it printed, cut to maxFailing; "" where it printed none
+// or left no log. A line is what a person finds the member by, not a verdict:
+// the member's exit code is.
+func firstFailing(out, id string) string {
+	text, ok := readIn(out, id+".log")
+	if !ok {
+		return ""
+	}
+	first := ""
+	for _, l := range strings.Split(text, "\n") {
+		l = strings.TrimSpace(l)
+		switch {
+		case l == "":
+		case failing.MatchString(l):
+			return "first failing line: " + cut(l)
+		case first == "":
+			first = l
+		}
+	}
+	if first == "" {
+		return ""
+	}
+	return "first line: " + cut(first)
+}
+
+// cut is l, shortened to maxFailing runes with an ellipsis.
+func cut(l string) string {
+	if r := []rune(l); len(r) > maxFailing {
+		return string(r[:maxFailing]) + "…"
+	}
+	return l
 }
 
 // overrun says, where a tier's members took longer than its row in budgets allows, how long
