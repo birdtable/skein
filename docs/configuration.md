@@ -132,15 +132,36 @@ job of machine.toml:
 slots = 2
 cores = 4
 commands = ["Bash(git push)", "Bash(git push *)"]
+env = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }
 ```
 
 An agent's `git push`, after a `cd` or a `VAR=value` too, is then refused with the line to run
 it as, `skein job push -- git push …`, which waits its turn, says what it waits for, and hands
-the push its `cores` as GOMAXPROCS, go's `-p` and `SKEIN_CORES`. The gate inherits them, so a
-gate that sizes its workers from `SKEIN_CORES` runs at most `slots` x `cores` workers across every
-push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
+the push its `cores` as `SKEIN_CORES`, and nothing else of skein's own. The job's `env` table sets
+what else the run's environment holds, each `${NAME}` in a value read from the environment the run
+is given, `SKEIN_CORES` the job's: above, go's GOMAXPROCS and `-p` are the job's cores, after
+whatever GOFLAGS the caller had. skein names no tool's variable itself, so a job's tools take the
+cores only as its `env` tells them; `SKEIN_CORES` and `TMPDIR` are skein job's and the table cannot
+set them. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
+most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
 skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
 person's shell passes no Bash hook and takes no slot.
+
+A job's rules are glob patterns, and one can catch more than its author meant: `Bash(npm run
+gates*)` also holds `gates:fast`. To see what each rule catches, name the lines your agents run
+as a job's `examples`:
+
+```
+[jobs.heavy-test]
+slots = 1
+commands = ["Bash(npm run gates*)"]
+examples = ["npm run gates", "npm run gates:fast", "make race"]
+```
+
+`check` and `doctor` then list, per job, which of every job's examples its commands catch, and
+warn of a rule that catches more than one, of an example two jobs catch and of one that looks
+like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
+package.json or a Makefile, to find them. With no examples, nothing is listed.
 
 ## Notices
 

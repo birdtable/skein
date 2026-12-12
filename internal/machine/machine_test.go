@@ -141,6 +141,8 @@ func FuzzParseConfig(f *testing.F) {
 	f.Add([]byte("[guards]\naccount = 1\n"))
 	f.Add([]byte("cap = 1e999\n[[accounts.homes]]\n"))
 	f.Add([]byte("[floor]\nwrite = true\n"))
+	f.Add([]byte("[disk]\nwatch = [\"/var/cache\", \"\", 3]\n"))
+	f.Add([]byte("[jobs.t]\nslots = 1\nexamples = [\"make race\", \"\"]\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		c, err := ParseConfig("machine.toml", b)
 		if err != nil {
@@ -185,6 +187,7 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		"[disk]\navailable = \"lots\"\n":            `disk.available: "lots" is not a size`,
 		"[disk]\nscratch_days = 0\n":                "disk.scratch_days is 0, and scratch is kept at least 1 day",
 		"[disk]\nstore_growth = \"lots\"\n":         `disk.store_growth: "lots" is not a size`,
+		"[disk]\nwatch = [\"cache\"]\n":             `disk.watch "cache" is not an absolute path`,
 		"[disk]\nprune_every = \"daily\"\n":         `disk.prune_every "daily" is not a time like 24h`,
 		"[disk]\nprune_floor_every = \"0s\"\n":      `disk.prune_floor_every "0s" is not a time like 24h`,
 		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
@@ -223,6 +226,25 @@ func TestAJobsExceptKeyReadsAndChecks(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := ReadConfig(p); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", body, err, want)
+		}
+	}
+}
+
+// A [jobs.<name>] takes an examples list, the command lines check and
+// doctor test its rules on, read as written; a blank or multi-line one is
+// no line a person types and is refused, naming the job.
+func TestAJobsExamplesKeyReadsAndChecks(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", []byte("[jobs.heavy-test]\nslots = 1\nexamples = [\"npm run gates\", \"make race\"]\n"))
+	if j := c.Jobs["heavy-test"]; err != nil || len(j.Examples) != 2 || j.Examples[1] != "make race" {
+		t.Fatalf("examples were not read: %+v %v", c.Jobs, err)
+	}
+	for body, want := range map[string]string{
+		"[jobs.t]\nslots = 1\nexamples = [\"  \"]\n":              `jobs.t.examples: "  " is not one command line`,
+		"[jobs.t]\nslots = 1\nexamples = [\"make a\\nmake b\"]\n": `jobs.t.examples: "make a\nmake b" is not one command line`,
+	} {
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want %q", body, err, want)
 		}
 	}
@@ -422,7 +444,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 	for _, n := range []string{
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
-		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth",
+		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth", "Config.Watch",
 		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Config.JobCores", "Config.CoreErrors", "JobCoreReserve", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
@@ -767,5 +789,20 @@ func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
 	}
 	if _, err := ParseConfig("machine.toml", []byte("[jobs.t]\nslots = 1\ncores = -1\n")); err == nil || !strings.Contains(err.Error(), "jobs.t: cores is -1") {
 		t.Errorf("a negative cores: %v", err)
+	}
+}
+
+// [disk] watch reads as the folders doctor measures; none where it is unset.
+func TestDiskWatchReads(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", []byte("[disk]\nwatch = [\"/var/cache/a\", \"/var/cache/b\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Watch(); len(got) != 2 || got[0] != "/var/cache/a" || got[1] != "/var/cache/b" {
+		t.Errorf("watch %q", got)
+	}
+	if got := (Config{}).Watch(); got != nil {
+		t.Errorf("unset watch %q", got)
 	}
 }

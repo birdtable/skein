@@ -1,7 +1,8 @@
 package prune
 
-// The build caches every fleet on the machine shares: skein measures
-// them and never cleans them (the operator, 30 Nov).
+// The folders machine.toml's [disk] watch lists, which every fleet on the
+// machine may share: skein measures them and never cleans them (the
+// operator, 30 Nov).
 
 import (
 	"errors"
@@ -15,41 +16,23 @@ import (
 const shared = "shared by every fleet, never cleaned by skein: leave it while a fleet runs"
 
 // DoctorDisk is doctor's disk lines: disk, what Said says of project, its
-// first line alone where there is no project, then each shared cache. A
-// cache's folder is its variable's in getenv, else its usual place under
-// home or the folder cacheDir answers, the user's cache folder; what `go
-// env -w` set is not read.
-func DoctorDisk(disk []string, project string, getenv func(string) string, home string, cacheDir func() (string, error)) []string {
+// first line alone where there is no project.
+func DoctorDisk(disk []string, project string) []string {
 	if project == "" {
 		disk = disk[:min(len(disk), 1)]
 	}
-	userCache, err := cacheDir()
-	if err != nil {
-		userCache = "" // each cache under it says it is not read
-	}
-	under := func(base string, parts ...string) string {
-		if base == "" {
-			return ""
-		}
-		return filepath.Join(append([]string{base}, parts...)...)
-	}
-	gopath := under(home, "go")
-	if list := filepath.SplitList(getenv("GOPATH")); len(list) > 0 {
-		gopath = list[0]
-	}
-	for _, c := range []struct{ name, variable, usual string }{
-		{"GOCACHE", "GOCACHE", under(userCache, "go-build")},
-		{"Go module cache", "GOMODCACHE", under(gopath, "pkg", "mod")},
-		{"golangci-lint cache", "GOLANGCI_LINT_CACHE", under(userCache, "golangci-lint")},
-		{"Playwright browsers", "PLAYWRIGHT_BROWSERS_PATH", under(userCache, "ms-playwright")},
-	} {
-		dir := c.usual
-		if set := getenv(c.variable); set != "" {
-			dir = set
-		}
-		disk = append(disk, c.name+": "+cacheSize(dir, diskEntries))
-	}
 	return disk
+}
+
+// WatchLines is a line for each folder of watch, the folders machine.toml's
+// [disk] watch lists, sized. skein names no tool's cache: which ones fill
+// the disk is the machine's to say.
+func WatchLines(watch []string) []string {
+	lines := make([]string, 0, len(watch))
+	for _, dir := range watch {
+		lines = append(lines, "watch "+dir+": "+cacheSize(dir, diskEntries))
+	}
+	return lines
 }
 
 // cacheSize is what dir holds, walking at most maxEntries; a folder not
