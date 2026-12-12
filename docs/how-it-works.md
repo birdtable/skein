@@ -55,8 +55,16 @@ to the Engine, and starts the Engine where it does not answer: through its unit 
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so in one line, and `skein doctor` says it while it runs that
 way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's is
-the one Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
-not ready (exit 4), saying what failed and `skein engine start --apply`. Command by command:
+the one Engine. Where an Engine runs under a unit, `up --apply --watch` hands its fleet over and
+leaves the Engine as it is, saying so where this shell's unit differs; `skein engine restart`, a
+person's, loads the new one, and an agent's session is refused any load, unload or run again of
+the Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
+not ready (exit 4), saying what failed and `skein engine start --apply`. On macOS a reload
+that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
+is tried again after a wait, five times over about 15 seconds, and one that still fails says
+whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restarts an Engine
+that was loaded and ended; one that was never loaded has nothing to restart it until your next
+login or `skein engine start --apply`. Command by command:
 
 | Command | With the Engine down |
 |---|---|

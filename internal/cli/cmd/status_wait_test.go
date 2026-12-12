@@ -134,3 +134,50 @@ func TestStatusReadsAnAgentInItsStopWaitAsIdleFromItsHookEvents(t *testing.T) { 
 		}
 	}
 }
+
+// status names what a permission prompt asks for, from the hook's attention
+// line, in the note of the agent waiting at it, the text's and --json's; a
+// wait with no call recorded says the prompt alone, as before.
+//
+// What it costs when this fails: a lead reads "waiting on you, permission
+// prompt" and can't tell the agent which route to take instead, and the
+// agent sits until a person opens its session.
+func TestStatusNamesTheCallAPermissionPromptAsksFor(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	agents := filepath.Join(p.home, "agents")
+	if err := os.MkdirAll(filepath.Join(agents, "hub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(p.claude, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.claude, "fake-agents.json"), []byte(`[{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"busy","startedAt":1}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.claude, "sessions", "101.json"), []byte(`{"pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","sessionId":"s-hub","status":"busy","procStart":"x"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
+	at := time.Now().Add(-time.Minute)
+	for _, c := range []struct{ name, call, want string }{
+		{"a call recorded", "Bash: git add -A", "permission prompt; it asks for Bash: git add -A"},
+		{"none recorded", "", "permission prompt"},
+	} {
+		swap(t, &EngineReads, func(string) spec.EngineReads {
+			return engineReads{hooks: []spec.LastHook{{Session: "s-hub", Agent: "hub", Kind: "attention", Why: "permission", Call: c.call, At: at}}}
+		})
+		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
+		if code != 0 {
+			t.Fatalf("%s: status ended %d", c.name, code)
+		}
+		var hub AgentStatus
+		for _, a := range r.Agents {
+			if a.Name == "hub" {
+				hub = a
+			}
+		}
+		if hub.State != "waiting on you" || hub.Note != c.want {
+			t.Errorf("%s: %+v", c.name, hub)
+		}
+	}
+}

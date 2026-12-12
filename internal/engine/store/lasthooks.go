@@ -66,12 +66,13 @@ func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec
 		h.Agent, h.At, h.Tool = agent.String, last.Time, tool.Time
 		if fields.Valid {
 			var data struct {
-				Why string `json:"why"`
+				Why  string `json:"why"`
+				Call string `json:"call"`
 			}
 			if err := json.Unmarshal([]byte(fields.String), &data); err != nil {
 				return nil, fmt.Errorf("the data of %s's last %s: %w", h.Session, h.Kind, err)
 			}
-			h.Why = data.Why
+			h.Why, h.Call = data.Why, data.Call
 		}
 		out = append(out, h)
 	}

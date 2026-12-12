@@ -142,7 +142,7 @@ internal/standdown/standdown.go	the watch	1
 internal/standdown/standdown_test.go	the watch	1
 internal/surfaces/api/socket/listen.go	the watch	1
 internal/surfaces/cli/root/ask_test.go	the watch	2
-internal/surfaces/cli/root/commands.go	the watch	9
+internal/surfaces/cli/root/commands.go	the watch	8
 internal/tooling/acceptance/edges_test.go	the watch	1
 internal/tooling/acceptance/flags_down_test.go	the watch	3
 internal/tooling/acceptance/flags_machine_test.go	the watch	1

@@ -64,7 +64,7 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", project, err))
 	}
-	if code := ensureEngine(ctx, fl.Dirs, project); code != 0 {
+	if code := ensureEngine(ctx, fl.Dirs, project, true); code != 0 {
 		return code
 	}
 	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { return engine.Answers(ctx, EngineDoor, fl.Dirs.State, con.DryRun()) }); code != 0 {
