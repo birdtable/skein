@@ -35,7 +35,6 @@ type ProbeResult struct {
 	Why     string
 }
 
-// A ProbeRunner runs a probe once and never panics or blocks past its timeout.
-type ProbeRunner interface {
-	RunProbe(ctx context.Context, c ProbeCmd) ProbeResult
-}
+// A ProbeRun runs a probe once and never blocks past its timeout: the
+// adapter's RunProbe, or a test's recording fake.
+type ProbeRun func(ctx context.Context, c ProbeCmd) ProbeResult

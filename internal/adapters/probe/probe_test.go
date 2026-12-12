@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // TestHelperProbe is the program the tests run: this test binary, told by
@@ -32,7 +33,7 @@ func TestHelperProbe(t *testing.T) {
 func run(t *testing.T, timeout time.Duration, what ...string) spec.ProbeResult {
 	t.Helper()
 	argv := append([]string{os.Args[0], "-test.run=^TestHelperProbe$", "--"}, what...)
-	return Runner{}.RunProbe(context.Background(), spec.ProbeCmd{Name: "x", Argv: argv, Dir: t.TempDir(), Timeout: timeout})
+	return Runner{}.RunProbe(context.Background(), spec.ProbeCmd{Name: "x", Argv: argv, Dir: isolate.TempDir(t), Timeout: timeout})
 }
 
 // Test: how a probe's run ends is its outcome: exit 0 passed, any other exit

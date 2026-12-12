@@ -26,7 +26,7 @@ import (
 // most go-proc reads of each stream before it ends the run.
 const MaxOutput = 4 << 10
 
-// Runner is spec.ProbeRunner over go-proc.
+// Runner is spec.ProbeRun over go-proc, as its RunProbe method.
 type Runner struct{}
 
 // RunProbe runs c.
