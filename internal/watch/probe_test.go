@@ -48,6 +48,14 @@ func (s *probeScript) run(context.Context, spec.ProbeCmd) spec.ProbeResult {
 
 var probeStart = time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // a read-only time
 
+// probeLedger records the lines a round writes.
+type probeLedger struct{ lines []spec.LedgerEntry }
+
+func (l *probeLedger) AppendLedger(_ context.Context, _ string, e spec.LedgerEntry) error {
+	l.lines = append(l.lines, e)
+	return nil
+}
+
 func probeDisk(agent string) ProbeSpec {
 	return ProbeSpec{Name: "disk", Argv: []string{"df", "-h"}, Every: 10 * time.Minute, Timeout: time.Second, Agent: agent}
 }
@@ -55,9 +63,11 @@ func probeDisk(agent string) ProbeSpec {
 func probeKnown(agent string) bool { return agent == "hub" }
 
 // probePass runs one round, mins minutes after probeStart.
-func probePass(t *testing.T, rec *memProbes, s *probeScript, mins int) ([]Finding, []ProbeNote) {
+func probePass(t *testing.T, rec *memProbes, s *probeScript, mins int) ([]Finding, []spec.LedgerEntry) {
 	t.Helper()
-	return ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("hub")}, probeKnown, rec, s.run, probeStart.Add(time.Duration(mins)*time.Minute))
+	led := &probeLedger{}
+	found := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("hub")}, probeKnown, rec, s.run, led, probeStart.Add(time.Duration(mins)*time.Minute))
+	return found, led.lines
 }
 
 func TestAPassingProbeTellsNobodyAndWritesNothing(t *testing.T) {
@@ -149,7 +159,7 @@ func TestAnUnreadRecordRunsNothing(t *testing.T) {
 func TestAProbeOfAnAgentTheRosterLacksIsLeftAlone(t *testing.T) {
 	t.Parallel()
 	s := &probeScript{results: []spec.ProbeResult{{Outcome: spec.ProbeFailed, Code: 1}}}
-	found, _ := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("builder-2")}, probeKnown, newMemProbes(), s.run, probeStart)
+	found := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("builder-2")}, probeKnown, newMemProbes(), s.run, nil, probeStart)
 	if s.runs != 0 || len(found) != 0 {
 		t.Fatalf("runs %d found %v", s.runs, found)
 	}

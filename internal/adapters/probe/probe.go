@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -33,6 +34,11 @@ type Runner struct{}
 func (Runner) RunProbe(ctx context.Context, c spec.ProbeCmd) spec.ProbeResult {
 	if len(c.Argv) == 0 || c.Timeout <= 0 {
 		return unread("it has no command or no time to run in")
+	}
+	if c.Dir != "" {
+		if err := os.MkdirAll(c.Dir, 0o700); err != nil {
+			return unread("its folder cannot be made: " + err.Error())
+		}
 	}
 	path, err := exec.LookPath(c.Argv[0])
 	if err != nil {
