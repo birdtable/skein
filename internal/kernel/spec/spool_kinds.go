@@ -54,7 +54,7 @@ const (
 )
 
 // KeyHold is the push hold a gate's guard.decision line refused under, by
-// its id: the watch wakes each agent a hold refused once it lifts.
+// its id: the Engine's worker wakes each agent a hold refused once it lifts.
 const KeyHold = "hold"
 
 // The hook's records of a tool call the Engine did not answer in time.

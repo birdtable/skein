@@ -4,8 +4,8 @@ package phase
 // the whole project, held by an owner until a condition, for a reason. The
 // gate refuses a push inside one at the push itself, naming all three, so
 // an agent learns of a hold when it pushes and is never woken to be told
-// of it; the hold leaves when its entry leaves the file, and the watch's
-// next round wakes each agent it refused.
+// of it; the hold leaves when its entry leaves the file, and the next
+// round of the Engine's worker wakes each agent it refused.
 
 import (
 	"encoding/json"

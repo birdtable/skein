@@ -214,8 +214,8 @@ func TestGuardDecisionLines(t *testing.T) {
 }
 
 // A push inside a hold of the phase file is refused with the hold's words
-// and its guard.decision line carries the hold's id, which the watch reads
-// to wake the agent once the hold lifts. A hold on a branch reads the
+// and its guard.decision line carries the hold's id, which the Engine's
+// worker reads to wake the agent once the hold lifts. A hold on a branch reads the
 // branch the push names, HEAD as the worktree's, and holds a push whose
 // branch can't be read; a push to a branch outside it is the phase's.
 //

@@ -1,7 +1,7 @@
 package lifecycle
 
-// The phase file's push holds, as skein hold says them and the watch reads
-// them. skein writes no phase file: a person or the hub adds a hold's entry
+// The phase file's push holds, as skein hold says them and the Engine's
+// worker reads them. skein writes no phase file: a person or the hub adds a hold's entry
 // to it and takes it out, so a new hold here is the entry to add, and a
 // lift the one to remove.
 

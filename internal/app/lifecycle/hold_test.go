@@ -67,7 +67,7 @@ func TestANewHoldIsAnEntryThePhaseFileReads(t *testing.T) {
 // in force only from a read it trusts: an unread phase is no lift.
 //
 // What it costs when this fails: a fetch that failed reads as every hold
-// lifted, and the watch wakes every refused agent into another refusal.
+// lifted, and the Engine's worker wakes every refused agent into another refusal.
 func TestTheHoldsAreReadAndAnUnreadPhaseLiftsNone(t *testing.T) {
 	t.Parallel()
 	f := holdRoster(t)

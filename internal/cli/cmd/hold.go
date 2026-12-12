@@ -54,7 +54,7 @@ func Hold(d paths.Dirs, o HoldOptions) int {
 		}
 		con.Info("take this entry out of the holds of %s:", lifecycle.PhaseFileOf(f))
 		con.Info("%s", h.Entry())
-		return ui.End(ui.Done("printed, nothing written: once it is out, the watch wakes each agent " + h.ID + " refused"))
+		return ui.End(ui.Done("printed, nothing written: once it is out, the Engine's worker wakes each agent " + h.ID + " refused"))
 	}
 	for _, h := range holds {
 		con.Info("%s", h.Line())

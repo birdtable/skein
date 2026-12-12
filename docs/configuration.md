@@ -233,8 +233,9 @@ unread, which holds every push.
 
 `skein hold` lists the holds, read from the phase file. skein writes no phase file: `skein hold
 acme/shop --owner hub --until "v0.5.0 ships" --reason "..."` prints a new hold's entry to add,
-and `skein hold lift h1a2b3c` the entry to take out. Once an entry is out, the watch's next
-round tells each agent whose last push it refused, and nobody else, that it may push again.
+and `skein hold lift h1a2b3c` the entry to take out. Once an entry is out, the next round of
+the Engine's worker tells each agent whose last push it refused, and nobody else, that it may
+push again.
 
 ## What the record keeps
 

@@ -892,7 +892,7 @@ func holdCmd() *cobra.Command {
 of the project, held by an owner until a condition, for a reason, and with
 --branch only to the branches its pattern matches. The push gate refuses a
 push inside one and says all three, so a held agent need not ask when it lifts.
-When the entry leaves the file, the watch wakes each agent it refused.
+When the entry leaves the file, the Engine's worker wakes each agent it refused.
 
 Bare, it reads the phase file and lists the holds. Given a scope, the project
 or a repo as owner/name, it prints a new hold's entry to add to the file's
