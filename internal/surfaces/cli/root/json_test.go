@@ -17,6 +17,7 @@ func withoutJSON() []string {
 		"adopt",
 		"backup",
 		"check",
+		"clear",
 		"config",
 		"down",
 		"engine log",

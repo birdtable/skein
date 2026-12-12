@@ -18,6 +18,8 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -263,6 +265,27 @@ func Apply(p Plan, remove func(path string) error) []error {
 	return errs
 }
 
+// RecordRefused keeps p's refusals for the agent's lead: a ledger line,
+// and the guard.decision line the watch tells the lead from. The refusal
+// stands whether or not they are kept, so each error is handed back for
+// the caller to say.
+func RecordRefused(ctx context.Context, d paths.Dirs, events spec.EngineEvents, project, agent, by string, p Plan, at time.Time) []error {
+	var errs []error
+	if err := ledger.Append(d, ledger.Line{At: at, Project: project, Agent: agent, Action: ledger.ClearRefused, Reason: p.Why(), By: by}); err != nil { //nolint:contextcheck // ledger.Append bounds its own wait
+		errs = append(errs, fmt.Errorf("the ledger's line: %w", err))
+	}
+	if err := event.Send(ctx, events, d, RefusedEvent(project, agent, p, at)); err != nil {
+		errs = append(errs, fmt.Errorf("the lead's note: %w", err))
+	}
+	return errs
+}
+
+// RecordCleared is the ledger line of a removal: what went, and what
+// could not be removed.
+func RecordCleared(d paths.Dirs, project, agent, by, reason string, at time.Time) error {
+	return ledger.Append(d, ledger.Line{At: at, Project: project, Agent: agent, Action: ledger.Cleared, Reason: reason, By: by})
+}
+
 // RefusedEvent is p's refusals as the guard.decision line the watch tells
 // the agent's lead from.
 func RefusedEvent(project, agent string, p Plan, at time.Time) spec.SpoolEvent {
@@ -281,12 +304,16 @@ func (p Plan) Why() string {
 
 // worktreeRefusal is why rel, a path of the worktree dir, may not go, and
 // what to do instead: git's own folder, or a path git tracks. A path that
-// is gone is not asked of git.
+// is gone is not asked of git, and nor is a folder with no .git of its
+// own, an instance's, which skein made and git tracks nothing in.
 func worktreeRefusal(ctx context.Context, d Deps, dir, rel string, gone bool) (why, instead string) {
 	if slices.Contains(strings.Split(rel, string(filepath.Separator)), gitFolder) {
 		return "git's own folder", insteadLead
 	}
 	if gone {
+		return "", ""
+	}
+	if k, err := d.Kind(filepath.Join(dir, gitFolder)); err == nil && k == Missing {
 		return "", ""
 	}
 	tracked, err := d.Tracked(ctx, dir, rel)

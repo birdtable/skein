@@ -16,9 +16,9 @@ import (
 )
 
 // firstHalfCommands are the commands whose every flag a row names: the ones that
-// change what runs, and the root's own flags beside them, and prune, which deletes, and tui
+// change what runs, and the root's own flags beside them, prune and clear, which delete, and tui
 // and verify and log, which came after the pending list closed and so are owed their rows.
-var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "wait", "assign", "open", "prune", "tui", "verify", "log"} //nolint:gochecknoglobals // a fixed list the tests read
+var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "wait", "assign", "open", "prune", "clear", "tui", "verify", "log"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
@@ -123,6 +123,7 @@ var heldBy = map[string]map[string]string{
 	"down":    {"--apply": "TestDownAppliedLeavesTheEngineAndStopsNoAgent"},
 	"stop":    {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
 	"prune":   {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"clear":   {"--apply": "TestClearRemovesAnAgentsOwnFilesOnlyOnApplyAndRefusesATrackedOne"},
 	"send":    {"--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
 }
 

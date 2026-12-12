@@ -15,8 +15,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/removal"
-	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -118,8 +116,9 @@ func refuseClear(ctx context.Context, d paths.Dirs, project, agent string, p rem
 		con.Info("%s", con.Attn("refused "+r.Error()))
 	}
 	if !con.DryRun() {
-		_ = ledger.Append(d, ledger.Line{At: fleetNow(), Project: project, Agent: agent, Action: ledger.ClearRefused, Reason: p.Why(), By: caller()}) //nolint:errcheck,contextcheck // the refusal stands whether or not its line is kept; ledger.Append is the surface's baselined call
-		_ = event.Send(ctx, engineEvents(d.State), d, removal.RefusedEvent(project, agent, p, fleetNow()))                                            //nolint:errcheck // the refusal stands; a lost line costs the lead's note
+		for _, err := range removal.RecordRefused(ctx, d, engineEvents(d.State), project, agent, caller(), p, fleetNow()) {
+			con.Info("%s", con.Attn("not kept: "+err.Error()))
+		}
 	}
 	return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("nothing removed: %s refused", plural(len(p.Refused), "path", "paths")))))
 }
@@ -141,7 +140,9 @@ func applyClear(d paths.Dirs, project, agent string, p removal.Plan) int {
 	for _, err := range errs {
 		reason.WriteString("; not removed: " + err.Error())
 	}
-	_ = ledger.Append(d, ledger.Line{At: fleetNow(), Project: project, Agent: agent, Action: ledger.Cleared, Reason: reason.String(), By: caller()}) //nolint:errcheck // the files are gone either way; ledger.Append is the surface's baselined call
+	if err := removal.RecordCleared(d, project, agent, caller(), reason.String(), fleetNow()); err != nil {
+		con.Info("%s", con.Attn("the ledger's line was not kept: "+err.Error()))
+	}
 	if len(errs) > 0 {
 		for _, err := range errs {
 			con.Info("%s", con.Attn("not removed: "+err.Error()))

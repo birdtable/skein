@@ -102,7 +102,7 @@ func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
 		}
 	}
 	wantMain := []string{names.Init, names.Add, names.Team, names.Adopt, names.Remove, names.Rename, names.Check, names.Status, names.Report, names.Plan, names.Up, names.Down, names.Start, names.Stop, names.Park, names.Run, names.Send, names.View, names.TUI}
-	wantMore := []string{names.Config, names.Setup, names.Job, names.Prune, names.Proven, names.Log, names.Verify, names.Open, names.Release, names.Wait, names.Assign, names.Usage, names.Projects, names.Doctor, names.Hook, names.Version, names.Engine, names.Export, names.Backup, names.Restore}
+	wantMore := []string{names.Config, names.Setup, names.Job, names.Prune, names.Clear, names.Proven, names.Log, names.Verify, names.Open, names.Release, names.Wait, names.Assign, names.Usage, names.Projects, names.Doctor, names.Hook, names.Version, names.Engine, names.Export, names.Backup, names.Restore}
 	if !sameSet(main, wantMain) || !sameSet(more, wantMore) {
 		t.Errorf("help lists %v, then %v", main, more)
 	}

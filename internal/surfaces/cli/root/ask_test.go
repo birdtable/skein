@@ -158,6 +158,7 @@ var reach = map[string]reachLine{
 	"assign":          {why: "not built"},
 	"wait":            {why: "a dry run records nothing and asks only a person, and only an agent waits: TestAWaitIsRecordedOnlyOnApply"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
+	"clear":           {why: "only an agent clears its own files: with no agent it is refused and asks nothing: TestClearRemovesAnAgentsOwnFilesOnlyOnApplyAndRefusesATrackedOne"},
 	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
 	"engine stop":     {door: fakeEngine{}},
 	"engine restart":  {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},

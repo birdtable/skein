@@ -148,7 +148,7 @@ func ask(f Finding, now time.Time) notice.Ask {
 	if f.Operator {
 		kind = formation.NoticeAsk
 	}
-	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget}
+	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget || f.Kind == ClearRefused}
 	if f.Kind == TurnContinue || f.Kind == TurnResumed {
 		// the agent's own continue: its text is the prompt, and no person
 		// is routed it

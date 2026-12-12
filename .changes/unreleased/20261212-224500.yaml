@@ -1,0 +1,3 @@
+body: |-
+  - `skein clear <path>... --apply` removes an agent's own files, in its scratch or among its worktree's untracked and ignored paths, in place of `rm -rf` with a glob or a variable, which Claude Code holds for a person. An empty path, `/`, the home folder, the agent's folders themselves, git's own folder, a tracked file and a path through a link out of the agent's folders are refused, and one refusal removes nothing. A refusal is written to the ledger and told to the agent's lead. The session brief names the command.
+time: 2026-12-12T22:45:00.000000Z

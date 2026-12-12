@@ -73,7 +73,7 @@ func byKey() map[string]string {
 		"run": Run, "stop": Stop, "restart": Restart, "park": Park, "open": Open, "release": Release, "send": Send, "wait": Wait, "assign": Assign,
 		"status": Status, "ps": PS, "usage": Usage, "view": View, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
-		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "forge": Forge,
+		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "clear": Clear, "job": Job, "forge": Forge,
 		"engine": Engine, "log": Log, "verify": Verify, "backup": Backup, "export": Export,
 		"restore": Restore,
 	}
