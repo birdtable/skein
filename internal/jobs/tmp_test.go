@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -98,34 +99,42 @@ func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) {
 	}
 }
 
-// A job's cores key reaches the run as GOMAXPROCS and go's -p, after any
-// GOFLAGS the run was given, and both are set back once it ends; a job with
-// no cores key leaves the environment as it was.
+// A job's cores key reaches the run as GOMAXPROCS, go's -p, after any
+// GOFLAGS the run was given, and SKEIN_CORES, and each is set back once it
+// ends; a job with no cores key leaves GOMAXPROCS and GOFLAGS as they were
+// and takes the session's SKEIN_CORES away from the run, so the run chooses.
 //
 // What it costs when this fails: every slot's run takes all the machine's
 // cores, four go test runs together make a load of 60 on 15 cores, and the
-// Engine's hooks miss their answer (a load of 60 on 15 cores).
+// Engine's hooks miss their answer (a load of 60 on 15 cores); or a Node
+// gate, which reads no GOMAXPROCS, runs its default workers in a slot.
 func TestAJobsCoresReachItsRunAndAreSetBack(t *testing.T) {
 	t.Setenv("GOFLAGS", "-mod=mod")
 	t.Setenv("TMPDIR", isolate.TempDir(t))
-	var procs, flags string
+	t.Setenv(kspec.EnvCores, "2") // the session's, as a start sets it
+	var procs, flags, cores string
+	var hasCores bool
 	look := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
 		procs, flags = os.Getenv("GOMAXPROCS"), os.Getenv("GOFLAGS")
+		cores, hasCores = os.LookupEnv(kspec.EnvCores)
 		return 0, nil
 	}
 	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}, Cores: 4}); err != nil {
 		t.Fatal(err)
 	}
-	if procs != "4" || flags != "-mod=mod -p=4" {
-		t.Errorf("the run saw GOMAXPROCS=%q GOFLAGS=%q", procs, flags)
+	if procs != "4" || flags != "-mod=mod -p=4" || cores != "4" {
+		t.Errorf("the run saw GOMAXPROCS=%q GOFLAGS=%q SKEIN_CORES=%q", procs, flags, cores)
 	}
-	if _, set := os.LookupEnv("GOMAXPROCS"); set || os.Getenv("GOFLAGS") != "-mod=mod" {
-		t.Errorf("after the run GOMAXPROCS is set: %v, GOFLAGS %q", set, os.Getenv("GOFLAGS"))
+	if _, set := os.LookupEnv("GOMAXPROCS"); set || os.Getenv("GOFLAGS") != "-mod=mod" || os.Getenv(kspec.EnvCores) != "2" {
+		t.Errorf("after the run GOMAXPROCS is set: %v, GOFLAGS %q, SKEIN_CORES %q", set, os.Getenv("GOFLAGS"), os.Getenv(kspec.EnvCores))
 	}
 	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}}); err != nil {
 		t.Fatal(err)
 	}
-	if procs != "" || flags != "-mod=mod" {
-		t.Errorf("a job with no cores changed the run's environment: %q %q", procs, flags)
+	if procs != "" || flags != "-mod=mod" || hasCores {
+		t.Errorf("a job with no cores: the run saw GOMAXPROCS=%q GOFLAGS=%q, and SKEIN_CORES %q (set: %v), want none: the run's own choice", procs, flags, cores, hasCores)
+	}
+	if os.Getenv(kspec.EnvCores) != "2" {
+		t.Errorf("after a job with no cores SKEIN_CORES is %q, want the session's 2 back", os.Getenv(kspec.EnvCores))
 	}
 }

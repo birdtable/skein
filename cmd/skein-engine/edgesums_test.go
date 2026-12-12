@@ -24,7 +24,10 @@ import (
 // doctor --edges reads a week of outside calls the Engine holds through its
 // socket, more than one answer could hold as rows: 1,000 calls in the
 // machine's database, a tenth of them failed. Each call is counted once,
-// and nothing is said unread.
+// and nothing is said unread. The calls are older than the two days an ok
+// call's row is kept, so the Engine's sweep at its start rolls them up
+// beside the read: before it, between its roll-up and its deletes, or after
+// it, the read is the same.
 //
 // What it costs when this fails: on a machine that has made more calls than
 // one answer holds, doctor --edges says skein-engine unread and exits

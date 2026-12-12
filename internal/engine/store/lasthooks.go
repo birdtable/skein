@@ -18,7 +18,8 @@ import (
 // one time are ordered by id. Each row also holds when the session's last
 // tool event (q.After's kinds) came, and a session with tool events but none
 // of q.Kinds has a row with no kind, so a wait the list still holds can be set
-// against the work done since.
+// against the work done since. It holds the session's last event of q.Turns
+// too, and the background tasks that event said still run.
 func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec.LastHook, err error) {
 	if len(q.Kinds) == 0 {
 		return nil, nil
@@ -40,6 +41,7 @@ func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec
 	}
 	kinds := in("kind", q.Kinds)
 	tools := in("kind", q.After)
+	turns := in("kind", q.Turns)
 	after := in("a.kind", q.After)
 	//nolint:gosec // only placeholders and fixed column names are joined in; every value is bound
 	rows, err := w.s.db.QueryContext(ctx, `WITH h AS (
@@ -47,23 +49,27 @@ func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec
 			WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND "at" <= ? AND `+narrowed+`),
 		l AS (SELECT * FROM h WHERE `+kinds+`
 			QUALIFY row_number() OVER (PARTITION BY session_id ORDER BY "at" DESC, id DESC) = 1),
-		t AS (SELECT session_id, arg_max(agent, "at") AS agent, max("at") AS "at" FROM h WHERE `+tools+` GROUP BY session_id)
+		t AS (SELECT session_id, arg_max(agent, "at") AS agent, max("at") AS "at" FROM h WHERE `+tools+` GROUP BY session_id),
+		u AS (SELECT session_id, kind, "at", fields FROM h WHERE `+turns+`
+			QUALIFY row_number() OVER (PARTITION BY session_id ORDER BY "at" DESC, id DESC) = 1)
 		SELECT coalesce(l.session_id, t.session_id) AS session_id, coalesce(l.agent, t.agent), coalesce(l.kind, ''), l.fields, l."at",
 			l.session_id IS NOT NULL AND EXISTS (SELECT 1 FROM h a
-			WHERE a.session_id = l.session_id AND `+after+` AND (a."at" > l."at" OR (a."at" = l."at" AND a.id > l.id))), t."at"
-		FROM l FULL OUTER JOIN t ON t.session_id = l.session_id ORDER BY session_id`, args...)
+			WHERE a.session_id = l.session_id AND `+after+` AND (a."at" > l."at" OR (a."at" = l."at" AND a.id > l.id))), t."at",
+			u.kind, u."at", u.fields
+		FROM l FULL OUTER JOIN t ON t.session_id = l.session_id
+		LEFT JOIN u ON u.session_id = coalesce(l.session_id, t.session_id) ORDER BY session_id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's last hook events: %w", q.Project, err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var h spec.LastHook
-		var agent, fields sql.NullString
-		var last, tool sql.NullTime
-		if err := rows.Scan(&h.Session, &agent, &h.Kind, &fields, &last, &h.After, &tool); err != nil {
+		var agent, fields, turn, turnFields sql.NullString
+		var last, tool, turnAt sql.NullTime
+		if err := rows.Scan(&h.Session, &agent, &h.Kind, &fields, &last, &h.After, &tool, &turn, &turnAt, &turnFields); err != nil {
 			return nil, fmt.Errorf("read %s's last hook events: %w", q.Project, err)
 		}
-		h.Agent, h.At, h.Tool = agent.String, last.Time, tool.Time
+		h.Agent, h.At, h.Tool, h.Turn, h.TurnAt = agent.String, last.Time, tool.Time, turn.String, turnAt.Time
 		if fields.Valid {
 			var data struct {
 				Why  string `json:"why"`
@@ -73,6 +79,15 @@ func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec
 				return nil, fmt.Errorf("the data of %s's last %s: %w", h.Session, h.Kind, err)
 			}
 			h.Why, h.Call = data.Why, data.Call
+		}
+		if turnFields.Valid {
+			var data struct {
+				Background int `json:"background_tasks"`
+			}
+			if err := json.Unmarshal([]byte(turnFields.String), &data); err != nil {
+				return nil, fmt.Errorf("the data of %s's last %s: %w", h.Session, h.Turn, err)
+			}
+			h.Background = data.Background
 		}
 		out = append(out, h)
 	}

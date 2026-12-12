@@ -115,6 +115,33 @@ the clone's `tools/hatch.mod` pins it (`go tool`), or hatch on PATH where the re
 hooks; `status` says the same from git's config alone. A machine without hatch is a warning
 and a red line in `doctor`, never a refused start.
 
+A hook or test of a repo that runs `git init` under the `GIT_DIR` a push hands its hooks can write
+`core.bare = true` into the repo's main clone, which then fails every phase read. skein does not
+scrub the hooks' environment, which git runs from a copy it does not wrap, and a hook that needs
+`GIT_DIR` would break: a repo's own gate tests drop `GIT_*`. skein detects it instead: the phase
+read, `status` and `doctor` name the clone, `plan` shows the repair, and each round sets the key
+back to false, never while another git holds the clone's `config.lock`.
+
+A push's pre-push gate runs in the pushing process, so the Bash hook sees only `git push`, and
+the gate takes no slot of its own. A machine that wants pushes held to its cores names them in a
+job of machine.toml:
+
+```
+# ~/.config/skein/machine.toml
+[jobs.push]
+slots = 2
+cores = 4
+commands = ["Bash(git push)", "Bash(git push *)"]
+```
+
+An agent's `git push`, after a `cd` or a `VAR=value` too, is then refused with the line to run
+it as, `skein job push -- git push …`, which waits its turn, says what it waits for, and hands
+the push its `cores` as GOMAXPROCS, go's `-p` and `SKEIN_CORES`. The gate inherits them, so a
+gate that sizes its workers from `SKEIN_CORES` runs at most `slots` x `cores` workers across every
+push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
+skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
+person's shell passes no Bash hook and takes no slot.
+
 ## Notices
 
 An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
@@ -145,6 +172,14 @@ channels = ["push"]
 [notify.channel.push]
 content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
 ```
+
+A turn that ended while Claude still runs background tasks, a shell running a gate or a subagent
+writing its records, reads `working`, with the note `its background task runs` or `3 background
+tasks run`: Claude's own count at the turn's end. It stays `working` while the session or its
+subagents did something in the last 30 minutes; past that it reads `idle` from that last event, so
+a watcher or a server left running in the background does not keep an agent working for good. An
+idle agent's idle time, which the idle stand-down and what its lead is told count, runs from its
+last turn's end, or a tool event after it, as its hook events say.
 
 A turn the account's usage limit ended reads `idle`, with the note `limit, until 14:40Z`: the
 latest reset of the account's full windows, as the switcher read it, or `limit, reset unread`

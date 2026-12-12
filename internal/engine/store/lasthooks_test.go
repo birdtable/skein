@@ -74,3 +74,57 @@ func TestEachSessionsLastHookEventIsReadUpToATime(t *testing.T) {
 		}
 	}
 }
+
+// Each row says the session's last turn's start or end too, asked as Turns,
+// with the background tasks a turn's end said still run: the runtime's nudge that
+// the session sits idle comes after a turn's end with background tasks as
+// after one without, and leaves that end read. A turn started since says
+// no background, and a read that asks no Turns has none.
+//
+// What it costs when this fails: a seat whose shell runs a gate, or whose
+// subagent writes, reads idle at its prompt once the runtime nudges, and its lead
+// is told it idles.
+func TestTheLastTurnsEndAndItsBackgroundAreRead(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	at := at0(t)
+	put := func(id, kind string, mins int, data map[string]any) {
+		t.Helper()
+		e := spec.SpoolEvent{ID: id, TS: at.Add(time.Duration(mins) * time.Minute), Project: "acme", Agent: "hub",
+			Session: "s1", Kind: kind, Src: "hook", Data: data}
+		if err := w.PutEvent(t.Context(), e, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("a", "turn.start", 1, nil)
+	put("b", "turn.end", 2, map[string]any{"background_tasks": 2, "usage": map[string]any{"output": 9}})
+	put("c", "attention", 3, map[string]any{"why": "idle"})
+	put("d", "tool.after", 4, nil)
+	put("e", "turn.start", 6, nil)
+	minute := func(mins int) time.Time { return at.Add(time.Duration(mins) * time.Minute).UTC() }
+	read := func(mins int, turns ...string) spec.LastHook {
+		t.Helper()
+		got, err := w.LastHooks(t.Context(), spec.LastHooksAsk{Project: "acme", From: at, To: minute(mins),
+			Kinds: []string{"turn.start", "turn.end", "attention"}, After: []string{"tool.after"}, Turns: turns})
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%+v, %v", got, err)
+		}
+		got[0].At, got[0].Tool, got[0].TurnAt = got[0].At.UTC(), got[0].Tool.UTC(), got[0].TurnAt.UTC()
+		return got[0]
+	}
+	turns := []string{"session.start", "turn.start", "turn.end", "turn.error"}
+	for _, c := range []struct {
+		name string
+		got  spec.LastHook
+		want spec.LastHook
+	}{
+		{"the turn's end", read(2, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "turn.end", At: minute(2), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
+		{"the runtime's nudge after it", read(5, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
+		{"a turn started since", read(7, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "turn.start", At: minute(6), Tool: minute(4), Turn: "turn.start", TurnAt: minute(6)}},
+		{"no Turns asked", read(5), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4)}},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, c.got, c.want)
+		}
+	}
+}
