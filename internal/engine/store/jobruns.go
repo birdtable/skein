@@ -57,13 +57,22 @@ func (w *Writer) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time
 }
 
 // JobRuns is spec.JobHistory's, read from the database directly: what has
-// committed.
+// committed. The order is the table's key past its machine, so a page read
+// after the last run of the one before starts at the next.
 func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.JobRun, err error) {
+	var after spec.JobRunKey
+	if ask.After != nil {
+		after = *ask.After
+	}
+	limit := sql.NullInt64{Int64: int64(ask.Limit), Valid: ask.Limit > 0}
 	rows, err := w.s.db.QueryContext(ctx, `SELECT job, slot, started_at, queued_at, ended_at, "exit", project, agent, kind,
 		priority, command, load_start, load_end, pressure_start, pressure_end,
 		cpu_s, rss_peak, load_max, load_mean, load_suspect FROM job_runs
-		WHERE machine = ? AND started_at >= ? AND (? = '' OR agent = ?) ORDER BY started_at, job, slot`,
-		ask.Machine, ask.Since.UTC(), ask.Agent, ask.Agent)
+		WHERE machine = ? AND started_at >= ? AND (? = '' OR agent = ?)
+			AND (? OR started_at > ? OR (started_at = ? AND (job > ? OR (job = ? AND slot > ?))))
+		ORDER BY started_at, job, slot LIMIT ?`,
+		ask.Machine, ask.Since.UTC(), ask.Agent, ask.Agent,
+		ask.After == nil, after.StartedAt.UTC(), after.StartedAt.UTC(), after.Job, after.Job, after.Slot, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read the job runs on %s: %w", ask.Machine, err)
 	}

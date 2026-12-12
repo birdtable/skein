@@ -2,6 +2,8 @@ package engineclient
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,5 +41,46 @@ func TestTheClientKeepsTheJobHistoryContract(t *testing.T) {
 		if !errors.Is(err, spec.ErrEngineDown) {
 			t.Errorf("%s with nothing listening: %v, want ErrEngineDown", call, err)
 		}
+	}
+}
+
+// A machine's job history longer than one answer may hold comes back whole,
+// the oldest first, a page at a time, and a read of every run at one start
+// time, told apart by job and slot alone, loses none at a page's edge.
+//
+// What it costs when this fails: skein job history over more than a day of
+// runs ends with "unexpected EOF", and the run history that no install
+// wipes cannot be read.
+func TestTheClientReadsAJobHistoryPastOneAnswer(t *testing.T) {
+	t.Parallel()
+	c := keptClient(t)
+	at := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	command := strings.Repeat("go test ./internal/... ", 20)
+	var want []spec.JobRun
+	for i := range 3000 {
+		start := at.Add(time.Duration(i/4) * time.Minute) // four runs a start: two jobs, two slots
+		r := spec.JobRun{Machine: "box", Job: []string{"check", "heavy-test"}[i%2], Slot: i / 2 % 2,
+			QueuedAt: start, StartedAt: start, Command: command}
+		if err := c.KeepJobRun(t.Context(), r, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, r)
+	}
+	slices.SortStableFunc(want, func(a, b spec.JobRun) int { return a.Key().Compare(b.Key()) })
+	got, err := c.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+	if err != nil {
+		t.Fatalf("read %d runs: %v", len(want), err)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("read %d runs, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i].Key() != want[i].Key() {
+			t.Fatalf("run %d is %+v, want %+v", i, got[i].Key(), want[i].Key())
+		}
+	}
+	some, err := c.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box", Limit: 5, After: new(want[9].Key())})
+	if err != nil || len(some) != 5 || some[0].Key() != want[10].Key() || some[4].Key() != want[14].Key() {
+		t.Errorf("five runs after the tenth: %+v (%v), want the 11th to the 15th", some, err)
 	}
 }

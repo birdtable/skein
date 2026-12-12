@@ -3,6 +3,7 @@ package engineclient
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -55,5 +56,29 @@ func TestTheClientReadsAFleetsSpan(t *testing.T) {
 	q.Project = "other"
 	if _, err := c.Report(t.Context(), q); !errors.Is(err, spec.ErrEngineNotOwned) {
 		t.Errorf("Report of a fleet not owned: %v, want ErrEngineNotOwned", err)
+	}
+}
+
+// A fleet's span longer than one answer may hold comes back whole, every
+// agent once and by name, a page at a time.
+//
+// What it costs when this fails: the morning report after a busy night
+// fails with "unexpected EOF" and says nothing of the night.
+func TestTheClientReadsASpanPastOneAnswer(t *testing.T) {
+	t.Parallel()
+	const agents = 60
+	c := servedQueue(t, &rowsKeeper{rows: map[string]spec.AgentState{}, spanned: agents})
+	to := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	got, err := c.Report(t.Context(), spec.ReportAsk{Project: "acme", From: to.Add(-12 * time.Hour), To: to})
+	if err != nil {
+		t.Fatalf("Report of %d agents: %v", agents, err)
+	}
+	if len(got) != agents {
+		t.Fatalf("Report: %d agents, want %d", len(got), agents)
+	}
+	for i, a := range got {
+		if want := fmt.Sprintf("builder-%03d", i); a.Agent != want || len(a.Sessions) != spanSessions || a.Sessions[0].SentUnread == "" {
+			t.Fatalf("agent %d: %s with %d sessions, want %s with %d, each read or said unread", i, a.Agent, len(a.Sessions), want, spanSessions)
+		}
 	}
 }

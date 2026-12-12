@@ -22,3 +22,4 @@ runs[].rss_peak *int64 omitempty
 runs[].load_max *float64 omitempty
 runs[].load_mean *float64 omitempty
 runs[].load_suspect bool omitempty
+more bool omitempty
