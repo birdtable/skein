@@ -60,13 +60,17 @@ func probeDisk(agent string) ProbeSpec {
 	return ProbeSpec{Name: "disk", Argv: []string{"df", "-h"}, Every: 10 * time.Minute, Timeout: time.Second, Agent: agent}
 }
 
+func probeWiring(rec *memProbes, s *probeScript, led spec.LedgerAppender) ProbeWiring {
+	return ProbeWiring{Known: probeKnown, Record: rec, Run: s.run, Ledger: led}
+}
+
 func probeKnown(agent string) bool { return agent == "hub" }
 
 // probePass runs one round, mins minutes after probeStart.
 func probePass(t *testing.T, rec *memProbes, s *probeScript, mins int) ([]Finding, []spec.LedgerEntry) {
 	t.Helper()
 	led := &probeLedger{}
-	found := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("hub")}, probeKnown, rec, s.run, led, probeStart.Add(time.Duration(mins)*time.Minute))
+	found := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("hub")}, probeWiring(rec, s, led), probeStart.Add(time.Duration(mins)*time.Minute))
 	return found, led.lines
 }
 
@@ -130,7 +134,7 @@ func TestAnUnreadRunWakesNobodyAndCountsForDoctor(t *testing.T) {
 }
 
 func mapRows(m *memProbes) []spec.ProbeState {
-	out, _ := m.Probes(context.Background(), "") //nolint:errcheck // the fake reads
+	out, _ := m.Probes(context.Background(), "")
 	return out
 }
 
@@ -159,7 +163,7 @@ func TestAnUnreadRecordRunsNothing(t *testing.T) {
 func TestAProbeOfAnAgentTheRosterLacksIsLeftAlone(t *testing.T) {
 	t.Parallel()
 	s := &probeScript{results: []spec.ProbeResult{{Outcome: spec.ProbeFailed, Code: 1}}}
-	found := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("builder-2")}, probeKnown, newMemProbes(), s.run, nil, probeStart)
+	found := ProbeRound(t.Context(), "acme", []ProbeSpec{probeDisk("builder-2")}, probeWiring(newMemProbes(), s, nil), probeStart)
 	if s.runs != 0 || len(found) != 0 {
 		t.Fatalf("runs %d found %v", s.runs, found)
 	}

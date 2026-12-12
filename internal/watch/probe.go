@@ -33,6 +33,16 @@ type ProbeSpec struct {
 	Dir     string
 }
 
+// ProbeWiring is what a round of probes reads and writes: whether the roster
+// names an agent, the fleet's record, the runner and the ledger (nil: no
+// lines).
+type ProbeWiring struct {
+	Known  func(agent string) bool
+	Record spec.ProbeRecord
+	Run    spec.ProbeRun
+	Ledger spec.LedgerAppender
+}
+
 // A ProbeNote is one ledger line a round owes: the probe's name, the line's
 // action and its reason.
 type ProbeNote struct {
@@ -53,7 +63,8 @@ type ProbeNote struct {
 // counts toward doctor's warning. A record that cannot be read or written
 // runs nothing it cannot keep, so it neither repeats a run each round nor
 // tells twice.
-func ProbeRound(ctx context.Context, project string, specs []ProbeSpec, known func(agent string) bool, rec spec.ProbeRecord, run spec.ProbeRun, led spec.LedgerAppender, now time.Time) []Finding {
+func ProbeRound(ctx context.Context, project string, specs []ProbeSpec, w ProbeWiring, now time.Time) []Finding {
+	known, rec, run, led := w.Known, w.Record, w.Run, w.Ledger
 	if len(specs) == 0 || rec == nil || run == nil {
 		return nil
 	}
@@ -105,6 +116,8 @@ func probeRun(ctx context.Context, p ProbeSpec, st spec.ProbeState, run spec.Pro
 	switch res.Outcome {
 	case spec.ProbePassed:
 		return next, nil
+	case spec.ProbeUnread:
+		// read below with every outcome this build does not know
 	case spec.ProbeFailed:
 		next.FailingSince, next.Code, next.Output = st.FailingSince, res.Code, res.Output
 		if next.FailingSince.IsZero() {

@@ -28,5 +28,5 @@ func probeSpecs(fl *crew) []watch.ProbeSpec {
 func probeRound(ctx context.Context, fl *crew) []watch.Finding {
 	led, _ := spec.WiredLedger(fl.Dirs.State) //nolint:errcheck // no ledger is no line, never no run
 	known := func(agent string) bool { _, ok := fl.Roster.Agent(agent); return ok }
-	return watch.ProbeRound(ctx, fl.Roster.Project, probeSpecs(fl), known, engineKept(fl.Dirs.State), ProbeRun, led, fl.Now())
+	return watch.ProbeRound(ctx, fl.Roster.Project, probeSpecs(fl), watch.ProbeWiring{Known: known, Record: engineKept(fl.Dirs.State), Run: ProbeRun, Ledger: led}, fl.Now())
 }
