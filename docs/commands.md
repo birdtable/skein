@@ -25,9 +25,9 @@ does nothing until you add `--apply`.
 |---|---|
 | `skein setup` | install skein's Claude Code plugin and register the project |
 | `skein plan` | the roster against what runs, and each guard's verdict |
-| `skein up` | start what the roster names and isn't running; `--watch` hands the fleet to the Engine, which goes on doing it |
+| `skein up` | start what the roster names and isn't running, and leave the fleet with the Engine, whose rounds go on doing it; `--watch` hands it over without a round of its own |
 | `skein down` | take the fleet off the Engine, so it does not come back at login; the Engine runs on; stops no agent |
-| `skein start NAME` | start one agent, or say why it is queued |
+| `skein start NAME` | start one agent, or say why it is queued. A fleet the Engine doesn't keep is left with it, and its rounds start no other agent until `skein up`. Every command that hands the Engine work for a fleet leaves the fleet with it the same way, and one the Engine keeps with another roster is refused with nothing started |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
 | `skein stop A B C` | stand several agents down, each checked on its own |
@@ -48,7 +48,7 @@ under it; a top agent and a person act on anyone.
 
 | Command | What it does |
 |---|---|
-| `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
+| `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree. A fleet whose agents run while the Engine doesn't keep it gets a line of its own naming `skein up --apply` |
 | `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein view` | where the read-only live view of every project answers, which the Engine serves ([the view](view.md)) |
 | `skein doctor` | what this machine gives skein, read-only |
