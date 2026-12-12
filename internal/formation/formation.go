@@ -1249,8 +1249,8 @@ type RepoSettings struct {
 	// branch reads unarmed to every push until then. Unset is true; false
 	// arms the clone only ahead of a start, as before.
 	Rearm *bool `toml:"rearm"`
-	// Setup is the repo's setup step: run in a worktree only when the hash
-	// of its inputs changed (setup.go). Unset, none.
+	// Setup is the repo's setup step: a command run in a new worktree and,
+	// where it says so, when files it names change (setup.go). Unset, none.
 	Setup *Setup `toml:"setup"`
 }
 

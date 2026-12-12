@@ -1,7 +1,7 @@
-// Package warmed is the store of what a repo's setup step made: the hash
-// of a worktree's inputs and each worktree's record of what its outputs
-// were made from (in the agent's folder in skein's state), each read and
-// written here, and the excluded paths set aside while the step runs.
+// Package warmed is the store of a repo's setup step's runs: the hash of a
+// worktree's inputs and each worktree's record of its last run (in the
+// agent's folder in skein's state), each read and written here. It keeps
+// nothing the step made.
 // What to do with them is internal/app/warm's.
 package warmed
 
@@ -89,13 +89,13 @@ func hashOne(r *os.Root, in string, h io.Writer) error {
 	return err
 }
 
-// A Record is what a worktree's outputs were last made from: the inputs'
-// hash, when, and each output's modification time once made. An install
-// by hand moves an output's time, and the record no longer holds.
+// A Record is a worktree's last run of its repo's setup step: the inputs'
+// hash it ran for ("" for a step with none), when it ended and its exit
+// code.
 type Record struct {
-	Hash    string               `json:"hash"`
-	Made    time.Time            `json:"made"`
-	Outputs map[string]time.Time `json:"outputs"`
+	Hash string    `json:"hash"`
+	Ran  time.Time `json:"ran"`
+	Code int       `json:"code"`
 }
 
 // RecordFile is where agent's record of repo's step is kept, in its
@@ -120,32 +120,40 @@ func Read(path string) (Record, bool, error) {
 	return rec, true, nil
 }
 
-// Holds is whether rec says root's outputs were made from hash and none
-// was made again since.
-func Holds(rec Record, root, hash string, outputs []string) bool {
-	if rec.Hash != hash {
-		return false
+// running is the mark beside a worktree's record, at record, of a run
+// under way: when it began.
+func running(record string) string { return strings.TrimSuffix(record, ".json") + ".running" }
+
+// MarkRunning marks a run under way since at, beside the record at record.
+func MarkRunning(record string, at time.Time) error {
+	if err := os.MkdirAll(filepath.Dir(record), 0o750); err != nil {
+		return err
 	}
-	for _, out := range outputs {
-		info, err := os.Stat(filepath.Join(root, out))
-		if err != nil || !info.ModTime().Equal(rec.Outputs[out]) {
-			return false
-		}
-	}
-	return true
+	return write.File(running(record), []byte(at.UTC().Format(time.RFC3339)+"\n"), write.Mode(0o600))
 }
 
-// Write records that root's outputs were made from hash at made, with
-// each output's time now. An output not there is an error naming it.
-func Write(path, hash string, made time.Time, root string, outputs []string) error {
-	rec := Record{Hash: hash, Made: made.UTC(), Outputs: map[string]time.Time{}}
-	for _, out := range outputs {
-		info, err := os.Stat(filepath.Join(root, out))
-		if err != nil {
-			return fmt.Errorf("no %s was made: %w", out, err)
-		}
-		rec.Outputs[out] = info.ModTime()
+// Running is when the run under way beside record began, and false where
+// none is marked or the mark can't be read.
+func Running(record string) (time.Time, bool) {
+	b, err := os.ReadFile(running(record)) //nolint:gosec // the path is skein's own, under its state folder
+	if err != nil {
+		return time.Time{}, false
 	}
+	at, err := time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
+	return at, err == nil
+}
+
+// DoneRunning removes the mark of a run under way beside record.
+func DoneRunning(record string) error {
+	if err := os.Remove(running(record)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Write records rec at path.
+func Write(path string, rec Record) error {
+	rec.Ran = rec.Ran.UTC()
 	b, err := json.Marshal(rec)
 	if err != nil {
 		return err
@@ -154,47 +162,6 @@ func Write(path, hash string, made time.Time, root string, outputs []string) err
 		return err
 	}
 	return write.File(path, b, write.Mode(0o600))
-}
-
-// SetAside moves each path of exclude that root holds into a folder beside
-// root, so a step that makes its outputs again (an install that empties
-// node_modules) never removes or overwrites one; the restore it returns
-// removes whatever the step made at those paths and moves each back. One
-// that can't be set aside is an error, with the ones before it moved back,
-// and the step should not run.
-func SetAside(root string, exclude []string) (restore func() error, err error) {
-	aside := filepath.Join(filepath.Dir(root), fmt.Sprintf(".%s.warm-aside-%d", filepath.Base(root), os.Getpid()))
-	var held []string
-	back := func(made bool) error {
-		var errs []error
-		for _, x := range exclude {
-			if made {
-				errs = append(errs, os.RemoveAll(filepath.Join(root, x)))
-			}
-		}
-		for _, x := range held {
-			to := filepath.Join(root, x)
-			errs = append(errs, os.MkdirAll(filepath.Dir(to), 0o750))
-			errs = append(errs, os.Rename(filepath.Join(aside, x), to)) //nolint:forbidigo // a folder moves back whole: go-files/write replaces a file, not a folder
-		}
-		return errors.Join(append(errs, os.RemoveAll(aside))...)
-	}
-	for _, x := range exclude {
-		from := filepath.Join(root, x)
-		if _, err := os.Lstat(from); errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		to := filepath.Join(aside, x)
-		err := os.MkdirAll(filepath.Dir(to), 0o750)
-		if err == nil {
-			err = os.Rename(from, to) //nolint:forbidigo // a folder moves aside whole: go-files/write replaces a file, not a folder
-		}
-		if err != nil {
-			return nil, errors.Join(fmt.Errorf("%s can't be set aside: %w", x, err), back(false))
-		}
-		held = append(held, x)
-	}
-	return func() error { return back(true) }, nil
 }
 
 // Top is the checkout holding dir: the nearest folder up from it with a
@@ -210,11 +177,4 @@ func Top(dir string) (string, bool) {
 		}
 		d = up
 	}
-}
-
-// Seen is whether agentDir holds a record of any repo's step: one stat, so
-// a hook can ask it of every shell call.
-func Seen(agentDir string) bool {
-	_, err := os.Stat(filepath.Join(agentDir, "setup"))
-	return err == nil
 }

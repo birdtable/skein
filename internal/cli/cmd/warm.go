@@ -1,7 +1,7 @@
 package cmd
 
-// warm, a worktree's setup outputs made again from their inputs: the step
-// run under its job, skipped while the inputs' hash is unchanged.
+// warm, a repo's setup step run in an agent's worktree under its job, when
+// it is due.
 
 import (
 	"context"
@@ -16,8 +16,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Warm plans, and with --apply makes, the setup outputs of the worktree
-// it runs in, as file's roster declares its agent's repo's step.
+// Warm plans, and with --apply runs, the setup step of the worktree it runs
+// in, as file's roster declares its agent's repo's step.
 func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 	f, code := load(d, file) //nolint:contextcheck // the roster's load bounds its own registry read, as every command's does
 	if code != 0 {
@@ -43,12 +43,12 @@ func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 		con.Info("%s", p.Line())
 		return ui.End(ui.NeedsYou("dry run, nothing made", applyLine("skein warm --apply")))
 	}
-	said, err := warm.Apply(ctx, p, func(_ context.Context, dir, job string, argv []string) (int, error) {
-		if err := os.Chdir(dir); err != nil {
+	said, err := warm.Apply(ctx, p, func(_ context.Context, dir, job string, argv []string, env map[string]string) (int, error) {
+		if err := warm.Enter(dir, env, os.Chdir, os.Setenv); err != nil { //nolint:forbidigo // cli.config.3: the step's folder and env reach its command through this process's own
 			return 0, err
 		}
 		return Job(d, JobOptions{Name: job, Argv: argv}), nil //nolint:contextcheck // skein job's run is its own root, with its own signals, as on the command line
-	}, time.Now)
+	}, time.Now, again)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%v", err))
 	}

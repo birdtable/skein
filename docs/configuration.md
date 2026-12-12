@@ -144,49 +144,47 @@ person's shell passes no Bash hook and takes no slot.
 
 ## A repo's setup step
 
-A repo whose worktrees each need ignored folders made (an install) says how in `skein.toml`, and
-skein runs it only when the files they come from changed:
+A repo whose worktrees each need a command run before work starts (an install) says so in
+`skein.toml`:
 
 ```
 # skein.toml
 [repos."acme/shop".setup]
-run     = ["make", "deps"]          # the command, the project's own
-inputs  = ["deps.lock"]             # the files hashed, relative to the repo, in order
-outputs = ["vendor"]                # the folders run makes
-exclude = ["vendor/.cache"]         # paths inside outputs that are no part of the install
-job     = "build"                   # the machine.toml job whose slot run takes
-refuse  = ["Bash(make deps*)"]      # the commands that remake outputs by hand
-why     = "vendor is made by skein warm"
+run    = ["make", "deps"]            # the command, the project's own
+job    = "build"                     # the machine.toml job whose slot it takes
+when   = ["create", "change"]        # in a new worktree, and when inputs change
+inputs = ["deps.lock"]               # the files whose change runs it again
+env    = { DEPS_STORE = "/srv/deps" } # set for the command
 ```
 
-`check` refuses a step whose `run`, `inputs`, `outputs` or `job` is empty, a path in `inputs`,
-`outputs` or `exclude` that is not inside the repo (relative, clean, no `..`), an `exclude` inside
-no output, and a `refuse` entry that is not a `Bash(...)` rule, each naming its line. Every program
-word is the roster's: skein names none.
+`check` refuses a step whose `run`, `job` or `when` is empty, a `when` other than `create` and
+`change`, `change` with no `inputs`, an input that is not inside the repo (relative, clean, no
+`..`), and an `env` name a shell would not take, each naming its line. Every program word is the
+roster's: skein names none.
 
-`skein warm`, in an agent's worktree, hashes the system and processor skein was built for (an
-install can hold native code) and the inputs (each one's path, size and bytes, in the order
-listed), and reads the worktree's record, kept in the agent's folder in skein's state. While the
-record holds that hash and no output was made again since, the outputs are current and nothing
-runs. Where they are not, `skein warm --apply` runs `run` there under `skein job <job>` and records
-the hash. `--again` runs the step whatever the record says. Each worktree runs its own step: skein
-copies no install from one worktree to another. For a Node repo, the way to share an install's
-files across worktrees is the package manager's own store (pnpm's), not a copy of the install.
+The step is due in a worktree it has never run in, after a run that failed, and, with `change`, once
+the hash of the system and processor skein was built for and the inputs (each one's path, size and
+bytes, in the order listed) differs from its last run's. That hash, when the run ended and its exit
+code are all skein records, in the agent's folder in skein's state. `skein warm`, in an agent's
+worktree, says whether the step is due and why; `skein warm --apply` runs it there under
+`skein job <job>`, with `env` set, and records the run. `--again` runs it whether it is due or not.
+While it is due, the agent's brief says so in a `setup` line, with what `skein warm --apply` would
+run.
 
-While the step runs, each `exclude` path the worktree holds (a tool's cache, `node_modules/.cache`)
-is moved aside, beside the worktree, and put back after, over whatever the step made there: an
-install that empties its output never removes or overwrites one.
+With `create`, the start that makes an agent's worktree runs the step itself: the plan says so on
+the start's line, and once the session is started the step runs beside it, as `skein warm --apply`
+in a tmux window of the session's own, so the session never waits on the job's slot or the step.
+Until the run ends, the brief's `setup` line says it is running and since when, and `skein warm
+--apply` refuses a second run (`--again` runs one anyway, should the first have died). A launcher
+that runs nothing beside a session (Superset) says so on the start's line, and the brief says the
+step is due.
 
-Once an agent has run `skein warm`, the hook holds a command a `refuse` rule matches, in that
-agent's worktree, to the hash: while the outputs are current it is refused with the roster's `why`
-and when they were made, and once the inputs changed it is refused naming `skein warm --apply`. An
-input or a record that can't be read lets the command through. While a worktree's outputs are not
-current, its agent's brief says so in a `setup` line, with what `skein warm --apply` would do.
-
-A tool's cache that lives in an output (a linter's in `node_modules/.cache`, say) is kept through
-a warm by `exclude`, but not through an install by hand. Every session skein starts carries `SKEIN_CACHE_DIR`, a folder of the agent's own in
-skein's state, beside its scratch, made at the start and cleared by nothing: point the cache there
-(`--cache-location "$SKEIN_CACHE_DIR/lint"`), and the layout inside it is the repo's.
+skein keeps no cache, install or store of its own, and copies nothing between worktrees. A repo
+that wants one shared across them names it in `env`: a package manager's store (pnpm's
+`store-dir`), or `GOCACHE`. Every session skein starts also carries `SKEIN_CACHE_DIR`,
+a folder of the agent's own in skein's state, beside its scratch, made at the start and cleared by
+nothing, for a tool's cache (`--cache-location "$SKEIN_CACHE_DIR/lint"`); the layout inside it is
+the repo's.
 
 ## Notices
 

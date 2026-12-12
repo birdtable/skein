@@ -739,12 +739,11 @@ func warmCmd() *cobra.Command {
 	var again bool
 	c := withApply(&cobra.Command{
 		Use:   names.Warm,
-		Short: "Make this worktree's setup outputs again from their inputs",
-		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) makes its
-ignored folders, an install, from the files it names as inputs. {warm} reads
-whether this worktree's are current for those files' hash, the system and the
-processor. Where they are not, it runs the step under its job, with the paths
-the step excludes (a tool's cache) kept as they are.
+		Short: "Run this worktree's setup step where it is due",
+		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) is a
+command run in a worktree under a job: in a worktree it has never run in,
+and, where it says so, when files it names change. {warm} reads whether it is
+due here, and why; with --apply it runs it and records the run.
 
   skein {warm}
   skein {warm} --apply
@@ -755,7 +754,7 @@ the step excludes (a tool's cache) kept as they are.
 			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
 		},
 	}, "Make them (default: say what would happen)")
-	c.Flags().BoolVar(&again, "again", false, "Run the step again, current or not")
+	c.Flags().BoolVar(&again, "again", false, "Run the step whether it is due or not")
 	return c
 }
 

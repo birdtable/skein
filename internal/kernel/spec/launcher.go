@@ -388,3 +388,11 @@ func CheckHandle(name string, h Handle) error {
 	}
 	return nil
 }
+
+// A Besider is a launcher that runs a command beside an agent's session h,
+// in a window of the session's own that nothing waits on and no listing
+// counts as a session: a repo's setup step, at the start that made the
+// agent's worktree, while the agent starts at once.
+type Besider interface {
+	Beside(ctx context.Context, h Handle, dir string, env map[string]string, argv []string) error
+}

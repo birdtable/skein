@@ -45,7 +45,7 @@ var (
 	Projects = "projects" // the projects skein knows: list, add, forget (#185)
 	Hook     = "hook"     // the hook entrypoint a runtime runs. Was brief
 	Job      = "job"      // hold a machine-wide heavy-job slot for a command (D28)
-	Warm     = "warm"     //nolint:gochecknoglobals // a command's name, here with the rest: a worktree's setup outputs, made again from the warm install for their inputs
+	Warm     = "warm"     //nolint:gochecknoglobals // a command's name, here with the rest: a repo's setup step, run in a worktree where it is due
 	List     = "list"     // hook list: what is passed where
 	Floor    = "floor"    //nolint:gochecknoglobals // hook floor: an agent's start context, by part
 	Show     = "show"     // config show: the effective config and each value's source

@@ -68,7 +68,7 @@ type Input struct {
 	Worktree, Branch string
 	AddDirs          []string
 	Scratch          string // the agent's scratch folder, outside the worktree
-	Setup            string // what the worktree's setup step needs before a gate; "" while its outputs are current
+	Setup            string // that the worktree's setup step is due, and what runs it; "" while it is not
 	// SaveRef is the ref the agent's stand-down pushes its work to, the
 	// project's save_ref for it, "" for none.
 	SaveRef string

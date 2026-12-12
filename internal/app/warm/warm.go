@@ -1,14 +1,16 @@
-// Package warm is a repo's setup step in an agent's worktree: whether the
-// folders it makes (an install) still match the files they come from, and
-// how they are made again when they do not: the step run under its job,
-// with the paths it excludes (a tool's cache) set aside and put back. Every
-// program word is the roster's (Step); the files are internal/facts/warmed's.
+// Package warm is a repo's setup step in an agent's worktree: whether it
+// is due, by the worktree's record of its last run and the hash of the
+// files it names, and its run under its job, recorded. skein keeps nothing
+// the step makes. Every program word is the roster's (Step); the record is
+// internal/facts/warmed's.
 package warm
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,16 +19,18 @@ import (
 
 // A Step is a repo's setup step as the roster declares it
 // (formation.Setup, field for field, so one converts to the other): the
-// command, the files hashed, the folders kept, its job, the commands the
-// hook holds to the hash, the roster's reason, and the paths inside the
-// folders that are no part of the install.
+// command, its job, when it runs, the files whose change runs it again and
+// the environment it is given.
 type Step struct {
-	Run, Inputs, Outputs []string
-	Job                  string
-	Refuse               []string
-	Why                  string
-	Exclude              []string
+	Run    []string
+	Job    string
+	When   []string
+	Inputs []string
+	Env    map[string]string
 }
+
+// on is whether the step runs at w, "create" or "change".
+func (s Step) on(w string) bool { return slices.Contains(s.When, w) }
 
 // What a plan does.
 type What int
@@ -43,29 +47,48 @@ type Plan struct {
 	// Root is the worktree, Repo its owner/name and Hash its inputs' key.
 	Root, Repo, Hash string
 	Step             Step
-	// Record is where the worktree's record is written.
+	// Record is where the worktree's record is written, and Last its last
+	// run, nil where it has none.
 	Record string
-	// Again is a run asked for whatever the record says.
-	Again bool
+	Last   *warmed.Record
+	// Since is when a run under way here began, zero where none is.
+	Since time.Time
+	// Why is why the step runs: never in this worktree, its last run
+	// failed, its inputs changed, or asked again.
+	Why string
 }
 
-// Decide is the plan for the worktree at root: Current while the record
-// holds the inputs' hash and each output's time, and Run otherwise, or
-// with again.
+// Decide is the plan for the worktree at root. The step runs with again;
+// in a worktree it has never run in; after a run that failed; and, where
+// it runs on change, once the inputs' hash differs from its last run's.
+// A step that runs only on change, in a worktree with no run, runs too: it
+// has nothing to compare with.
 func Decide(root, repo, recordFile string, step Step, again bool) (Plan, error) {
 	hash, err := warmed.Hash(root, step.Inputs)
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{What: Run, Root: root, Repo: repo, Hash: hash, Step: step, Record: recordFile, Again: again}
-	if again {
-		return p, nil
-	}
+	p := Plan{What: Run, Root: root, Repo: repo, Hash: hash, Step: step, Record: recordFile}
 	rec, ok, err := warmed.Read(recordFile)
 	if err != nil {
 		return Plan{}, err
 	}
-	if ok && warmed.Holds(rec, root, hash, step.Outputs) {
+	if ok {
+		p.Last = &rec
+	}
+	if at, on := warmed.Running(recordFile); on {
+		p.Since = at
+	}
+	switch {
+	case again:
+		p.Why = "asked again"
+	case !ok:
+		p.Why = "it has not run in this worktree"
+	case rec.Code != 0:
+		p.Why = fmt.Sprintf("its last run ended %d", rec.Code)
+	case step.on("change") && rec.Hash != hash:
+		p.Why = "its inputs changed (" + strings.Join(step.Inputs, ", ") + ")"
+	default:
 		p.What = Current
 	}
 	return p, nil
@@ -76,40 +99,69 @@ func Short(hash string) string { return hash[:min(12, len(hash))] }
 
 // Line is what the plan does, in a line.
 func (p Plan) Line() string {
-	outs := strings.Join(p.Step.Outputs, ", ")
+	run := strings.Join(p.Step.Run, " ")
 	if p.What == Current {
-		return fmt.Sprintf("%s is current: made from inputs %s (%s)", outs, Short(p.Hash), strings.Join(p.Step.Inputs, ", "))
+		return fmt.Sprintf("%s is not due: it ran at %s and ended 0%s", run, p.Last.Ran.Format(time.RFC3339), p.inputs())
 	}
-	kept := ""
-	if len(p.Step.Exclude) > 0 {
-		kept = ", keeping " + strings.Join(p.Step.Exclude, ", ") + " as they are"
+	env := ""
+	if len(p.Step.Env) > 0 {
+		env = " with " + strings.Join(slices.Sorted(maps.Keys(p.Step.Env)), ", ") + " set"
 	}
-	return fmt.Sprintf("run %s in %s under skein job %s, for inputs %s, to make %s%s", strings.Join(p.Step.Run, " "), p.Root, p.Step.Job, Short(p.Hash), outs, kept)
+	return fmt.Sprintf("run %s in %s under skein job %s%s: %s", run, p.Root, p.Step.Job, env, p.Why)
 }
 
-// A Runner runs argv in dir under job's slot, and is its exit code.
-type Runner func(ctx context.Context, dir, job string, argv []string) (int, error)
+// inputs is the inputs' hash as a line says it, "" for a step with none.
+func (p Plan) inputs() string {
+	if len(p.Step.Inputs) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(", for inputs %s (%s)", Short(p.Hash), strings.Join(p.Step.Inputs, ", "))
+}
 
-// Apply does p: the step runs with the excluded paths set aside and put
-// back, so it never removes or overwrites one. The record is written last,
-// so a step that fails leaves none.
-func Apply(ctx context.Context, p Plan, run Runner, now func() time.Time) (string, error) {
+// A Runner runs argv in dir under job's slot with env set, and is its exit
+// code.
+type Runner func(ctx context.Context, dir, job string, argv []string, env map[string]string) (int, error)
+
+// Apply does p and records the run, whatever its exit code: a run that
+// failed is due again. A Runner's error records nothing. The run is marked
+// under way while it runs, and a run marked under way already is not
+// started again unless again was asked.
+func Apply(ctx context.Context, p Plan, run Runner, now func() time.Time, again bool) (string, error) {
 	if p.What == Current {
 		return p.Line(), nil
 	}
-	restore, err := warmed.SetAside(p.Root, p.Step.Exclude)
-	if err != nil {
-		return "", fmt.Errorf("%w, so %s did not run", err, strings.Join(p.Step.Run, " "))
+	if !p.Since.IsZero() && !again {
+		return "", fmt.Errorf("%s is running in this worktree since %s, started beside its session: wait for it, or run skein warm --again --apply should it have died", strings.Join(p.Step.Run, " "), p.Since.Format(time.RFC3339))
 	}
-	code, err := run(ctx, p.Root, p.Step.Job, p.Step.Run)
-	if err = errors.Join(err, restore()); err != nil {
+	if err := warmed.MarkRunning(p.Record, now()); err != nil {
+		return "", err
+	}
+	code, err := run(ctx, p.Root, p.Step.Job, p.Step.Run, p.Step.Env)
+	err = errors.Join(err, warmed.DoneRunning(p.Record))
+	if err != nil {
+		return "", err
+	}
+	if err := warmed.Write(p.Record, warmed.Record{Hash: p.Hash, Ran: now(), Code: code}); err != nil {
 		return "", err
 	}
 	if code != 0 {
-		return "", fmt.Errorf("%s ended %d: the outputs are as it left them, and no record is written", strings.Join(p.Step.Run, " "), code)
-	}
-	if err := warmed.Write(p.Record, p.Hash, now(), p.Root, p.Step.Outputs); err != nil {
-		return "", fmt.Errorf("%s: %w", strings.Join(p.Step.Run, " "), err)
+		return "", fmt.Errorf("%s ended %d: recorded, and due again", strings.Join(p.Step.Run, " "), code)
 	}
 	return p.Line(), nil
+}
+
+// Enter moves into dir with chdir and sets env with setenv, in sorted
+// order: the held command takes its process's folder and environment
+// whole, so skein warm sets the step's in its own process, which runs
+// nothing after the step.
+func Enter(dir string, env map[string]string, chdir func(string) error, setenv func(key, value string) error) error {
+	if err := chdir(dir); err != nil {
+		return err
+	}
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		if err := setenv(k, env[k]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
