@@ -1,0 +1,2 @@
+body: '- machine.toml reads a [[probe]] table: a command, how often it runs and the agent it tells. The table is read and checked, and skein check warns of a probe whose agent the roster does not name; nothing runs it yet.'
+time: 2026-12-12T21:55:00.000000+01:00
