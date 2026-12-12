@@ -1,0 +1,3 @@
+body: |-
+  - `skein job history` reads every run the Engine keeps, however long the window. A window of more than about a day of runs ended with "unexpected EOF", since the Engine sent the whole history in one answer and skein reads at most 1 MiB of one; it now sends it a page at a time.
+time: 2026-12-12T19:41:59.000000+00:00

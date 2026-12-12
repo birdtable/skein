@@ -35,10 +35,9 @@ type EventCursor struct {
 	ID string    `json:"id"`
 }
 
-// EventPageBytes is the most the rows of one page hold as they are
-// answered, unless its one row is larger: under what a client reads of an
-// answer.
-const EventPageBytes = 768 << 10
+// EventPageBytes is the most the rows of one page of events hold: the
+// door's DoorPageBytes.
+const EventPageBytes = DoorPageBytes
 
 // EngineEventRows answers it: the rows as they have committed, oldest
 // first, empty where there are none. A row whose data was too large for it
