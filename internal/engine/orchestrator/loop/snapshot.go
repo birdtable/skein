@@ -85,6 +85,7 @@ func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, 
 	if age := now.Sub(s.At); age < 0 || age > young || plan.MovedSince(read, s.Lines, s.Bad) {
 		return false
 	}
+	defer c.readNotesOnce()()
 	w, _ := c.begin(h)
 	for _, name := range s.Instances {
 		in, ok := h.Instance(name)

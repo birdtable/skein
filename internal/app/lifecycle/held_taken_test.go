@@ -15,18 +15,15 @@ import (
 //
 // What it costs when this fails: a sender reads "handed to its hook" either
 // way and cannot tell a note the receiver has from one it never took.
-func TestTakenSaysDeliveredOrWaiting(t *testing.T) { //nolint:paralleltest // serial: it registers the process's inbox
-	f := &fakeInbox{n: 1}
-	t.Cleanup(spec.RegisterInbox(f))
-	if got := Taken(paths.Dirs{}, "acme", "builder", "the note held for it"); !strings.HasPrefix(got, "waiting in builder's inbox (not read yet): ") {
+func TestTakenSaysDeliveredOrWaiting(t *testing.T) {
+	t.Parallel()
+	if got := Taken("builder", "the note held for it", 1, nil); !strings.HasPrefix(got, "waiting in builder's inbox (not read yet): ") {
 		t.Errorf("a note still held: %q", got)
 	}
-	f.n = 0
-	if got := Taken(paths.Dirs{}, "acme", "builder", "the note held for it"); got != "delivered to builder: its hook took the note held for it" {
+	if got := Taken("builder", "the note held for it", 0, nil); got != "delivered to builder: its hook took the note held for it" {
 		t.Errorf("a note the hook took: %q", got)
 	}
-	f.err = errors.New("engine down")
-	if got := Taken(paths.Dirs{}, "acme", "builder", "the note held for it"); strings.Contains(got, "delivered") || !strings.Contains(got, "unread") {
+	if got := Taken("builder", "the note held for it", 0, errors.New("engine down")); strings.Contains(got, "delivered") || !strings.Contains(got, "unread") {
 		t.Errorf("an unread inbox: %q, want it said unread", got)
 	}
 }

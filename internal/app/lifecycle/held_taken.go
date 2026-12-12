@@ -7,11 +7,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// Taken is what came of a nudge once send's wait is over, notes in words:
-// delivered where agent's inbox reads empty (its hook took them), waiting
-// where it still holds them, and neither where it could not be read.
-func Taken(dirs paths.Dirs, project, agent, notes string) string {
-	switch n, err := Held(dirs, project, agent); {
+// Taken is what came of a nudge once send's wait is over, notes in words,
+// from n and err, send's read of agent's inbox then: delivered where it
+// reads empty (its hook took them), waiting where it still holds them, and
+// neither where it could not be read.
+func Taken(agent, notes string, n int, err error) string {
+	switch {
 	case err != nil:
 		return notes + " handed to its hook; whether its session took it is unread: " + err.Error()
 	case n == 0:

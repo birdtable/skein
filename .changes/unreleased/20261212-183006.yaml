@@ -1,0 +1,3 @@
+body: |-
+  - A `skein job` run's TMPDIR is now `/tmp/skj-<random>`, a short path, where it was a folder in the agent's scratch. A tool that makes a socket in its TMPDIR, as tsx does for its IPC, failed there with EINVAL because the path passed macOS's 104-byte limit on a socket's path, so Node gates could not run in a slot.
+time: 2026-12-12T18:30:06.000000Z

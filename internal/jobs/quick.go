@@ -4,10 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -64,13 +62,12 @@ func Quick(j machine.Job, argv []string) bool {
 }
 
 // QuickRun is what RunQuick runs: the job's name and rule, the command, where
-// its lines go, skein's folders and the host that runs the command.
+// its lines go and the host that runs the command.
 type QuickRun struct {
 	Name string
 	Job  machine.Job
 	Argv []string
 	Out  io.Writer
-	Dirs paths.Dirs
 	Host kspec.JobHost
 }
 
@@ -79,12 +76,11 @@ type QuickRun struct {
 // queue. Its TMPDIR and cores are the job's, as a held run's are. stop hands
 // the command the signals.
 func RunQuick(ctx context.Context, stop func(), q QuickRun) int {
-	name, j, argv, out, d, host := q.Name, q.Job, q.Argv, q.Out, q.Dirs, q.Host
+	name, j, argv, out, host := q.Name, q.Job, q.Argv, q.Out, q.Host
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(out, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
 	say("skein: %s runs at once, no slot: a quick run of at most %d packages\n", name, j.QuickPackages)
 	stop()
-	project, agent, _ := Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // the run's identity is read where the run starts, as skein job reads it
-	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Project: project, Agent: agent, Dirs: d, Argv: argv, Out: out, Cores: j.Cores})
+	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Argv: argv, Out: out, Cores: j.Cores})
 	if err != nil {
 		say("skein: %v\n", err)
 	}
