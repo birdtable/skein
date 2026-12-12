@@ -6,7 +6,6 @@ import (
 
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // checkMachine says what check reads of the machine file m: each database's
@@ -17,7 +16,7 @@ func checkMachine(ctx context.Context, m spec.MachineFile, clones func(func(agen
 	con.Log("%s", mc.KeepingRule())
 	said, warn := jobs.Catching(ctx, GitRead, mc.Jobs, clones)
 	printEach(con.Note, "jobs  ", said)
-	printEach(con.Attn, "warning: ", append(append(warn, jobs.CoreWarnings(mc)...), plan.ProbeWarnings(m, named)...))
+	printEach(con.Attn, "warning: ", append(append(warn, jobs.CoreWarnings(mc)...), jobs.ProbeWarnings(mc, named)...))
 	// machine.toml is the whole machine's: another project's roster may name
 	// the agent, so a probe this roster does not name is a warning, never a refusal.
 	var lonely []string
