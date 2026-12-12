@@ -28,13 +28,18 @@ type rosterOf struct{ project, file string }
 
 // pushedRoster is whether dir is a clone of the repo that holds project's
 // roster, and, when it is, why the roster at src there does not load.
-// Anything that can't say the repo is the roster's is not fleet. Only a push
+// Anything that says the repo is not the roster's is not fleet; a read that
+// gave no answer, past its limit or the hook's, is hooks.ErrRosterUnread,
+// which the gate refuses (R9). Only a push
 // that changes a roster file is judged: one that leaves the roster as its
 // base holds it, a run log on a stale base among them, is not refused for a
 // roster it did not write. A push whose changes can't be read is judged.
 func pushedRoster(ctx context.Context, d paths.Dirs, r rosterOf, dir, src string, commits bool) (fleet bool, err error) {
 	project, file := r.project, r.file
-	sub, ok := rosterIn(ctx, file, dir)
+	sub, ok, err := rosterIn(ctx, file, dir)
+	if err != nil {
+		return true, err
+	}
 	if !ok {
 		return false, nil
 	}
@@ -65,23 +70,30 @@ func changesRoster(ctx context.Context, dir, sub, src string) bool {
 }
 
 // rosterIn is the folder, from the repo's root, that holds project's roster,
-// when dir is a clone of that repo.
-func rosterIn(ctx context.Context, file, dir string) (string, bool) {
+// when dir is a clone of that repo. A git that answered, a folder that is no
+// repo or has no origin among them, says it is not; a read that gave no
+// answer, its time run out or its caller's ended, is hooks.ErrRosterUnread.
+func rosterIn(ctx context.Context, file, dir string) (string, bool, error) {
 	if file == "" {
-		return "", false
+		return "", false, nil
 	}
 	home := filepath.Dir(file)
 	want, err1 := gitread.Remote(ctx, home)
 	got, err2 := gitread.Remote(ctx, dir)
 	root, err3 := gitread.Root(ctx, home)
+	for _, err := range []error{err1, err2, err3} {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			return "", false, fmt.Errorf("%w: %w", hooks.ErrRosterUnread, err)
+		}
+	}
 	if err1 != nil || err2 != nil || err3 != nil || want != got {
-		return "", false
+		return "", false, nil //nolint:nilerr // git answered: a folder with no repo or no origin is not the roster's
 	}
 	sub, err := filepath.Rel(resolvedPath(root), resolvedPath(home))
 	if err != nil || !filepath.IsLocal(sub) {
-		return "", false
+		return "", false, nil //nolint:nilerr // a roster outside its repo's root is not one a push carries
 	}
-	return filepath.ToSlash(sub), true
+	return filepath.ToSlash(sub), true, nil
 }
 
 // loadsAt is why the roster in sub at src, in the clone at dir, does not

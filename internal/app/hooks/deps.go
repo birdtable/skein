@@ -64,7 +64,8 @@ type Deps struct {
 	Redaction func(f *formation.Formation) (Redaction, error)
 	// PushedRoster is whether dir is a clone of the repo holding project's
 	// roster, and then why the roster at src does not load; commits is that
-	// the line commits before it pushes.
+	// the line commits before it pushes. A read that gave no answer is
+	// ErrRosterUnread, which the gate refuses (R9).
 	PushedRoster func(ctx context.Context, project, dir, src string, commits bool) (bool, error)
 	// Phase is the project's phase file, and Runs the run logs at r, the
 	// agent's team's or the project's (formation.RunsFor).
@@ -133,3 +134,8 @@ var errNoLoad = errors.New("no reader of the project's config")
 
 // errNoSends is a hook handed no count of the messages sent.
 var errNoSends = errors.New("no count of the messages sent")
+
+// ErrRosterUnread is a push whose repo could not be read in time to say
+// whether it holds the fleet's roster: the gate refuses it, as a gate that
+// can't run does (R9), where a read that answered "another repo" passes.
+var ErrRosterUnread = errors.New("whether this push carries the fleet's roster was not read")

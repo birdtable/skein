@@ -1,0 +1,2 @@
+body: '- The push gate refuses a push to the default branch when it could not read in time whether the push is of the roster''s repo, naming the read, where it let the push through as another repo''s. A repo it read in time as another''s still passes.'
+time: 2026-12-12T22:15:00.000000+01:00

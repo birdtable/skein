@@ -8,6 +8,7 @@ package hooks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -311,6 +312,8 @@ func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) strin
 			continue
 		}
 		switch fleet, err := d.PushedRoster(d.ctx(), d.Env.Project, at, p.Src, t.commits); {
+		case errors.Is(err, ErrRosterUnread):
+			return fmt.Sprintf("skein gate: this push to %s is refused: %v", def, err)
 		case !fleet:
 			t.other++
 		case err != nil:
