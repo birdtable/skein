@@ -43,7 +43,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	if fl == nil {
 		return code
 	}
-	who := logNowAgent()
+	who, w := logNowCaller(ctx)
 	if who == "" {
 		return ending.As(ending.Refused, closed(ui.Refused("a NOW line is an agent's, and this is not run by one: skein sets SKEIN_AGENT in every session it starts")))
 	}
@@ -65,7 +65,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		con.Change("write to %s, %s (%s, or its team's folder where the team's log for the day is there): %s", l.Repo, l.File, at, l.Text)
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {log} now "+strconv.Quote(text)+" --apply"))))
 	}
-	if w := act.Load(); w != nil {
+	if w != nil {
 		if keep != w.digest {
 			w.moved = true
 			return ending.As(ending.NotReady, closed(ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again")))
