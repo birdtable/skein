@@ -85,9 +85,9 @@ func Send(o SendOptions) int {
 	long := o.BodyFile != "" && inbox.Long(text)
 	if inbox.Long(text) && !long {
 		// The limit stays, and the way past it is in the refusal (#158).
-		return ending.As(ending.Usage, ui.Die("the note is %d characters, and one note holds %d: a note is a pointer, not a report. "+
+		return ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
 			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
-			utf8.RuneCountInString(text), inbox.MaxText,
+			len(text), inbox.MaxText,
 			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
