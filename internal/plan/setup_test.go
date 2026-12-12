@@ -20,6 +20,7 @@ import (
 // install never runs in a fresh worktree, or a failed one is nowhere in
 // the log.
 func TestAStartsSetupStepStartsBesideItsSession(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	x := &applied{l: fakelauncher.New()}
 	agents := []Agent{agent("b1", "builder", "", "", 0, 0), agent("b2", "builder", "", "", 1, 0)}

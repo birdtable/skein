@@ -135,7 +135,7 @@ func MarkRunning(record string, at time.Time) error {
 // Running is when the run under way beside record began, and false where
 // none is marked or the mark can't be read.
 func Running(record string) (time.Time, bool) {
-	b, err := os.ReadFile(running(record)) //nolint:gosec // the path is skein's own, under its state folder
+	b, err := os.ReadFile(running(record))
 	if err != nil {
 		return time.Time{}, false
 	}

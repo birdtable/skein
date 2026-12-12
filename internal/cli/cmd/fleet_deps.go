@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/lifecycle/hooknotice"
+	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -30,7 +31,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead), NoTrust: !fl.Roster.Trusts(),
 		Provide: fl.Provide, Running: fl.launchCheck,
-		Clone: fl.CloneRepo, Include: fl.Include, Arm: armClone, Setup: lifecycle.SetupBeside(fl.Launcher, fl.Dirs, fleetNow),
+		Clone: fl.CloneRepo, Include: fl.Include, Arm: armClone, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
 		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
 		Launched: func(a plan.Agent, s string) error {

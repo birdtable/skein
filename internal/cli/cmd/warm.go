@@ -44,7 +44,7 @@ func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 		return ui.End(ui.NeedsYou("dry run, nothing made", applyLine("skein warm --apply")))
 	}
 	said, err := warm.Apply(ctx, p, func(_ context.Context, dir, job string, argv []string, env map[string]string) (int, error) {
-		if err := warm.Enter(dir, env, os.Chdir, os.Setenv); err != nil { //nolint:forbidigo // cli.config.3: the step's folder and env reach its command through this process's own
+		if err := warm.Enter(dir, env, os.Chdir, os.Setenv); err != nil {
 			return 0, err
 		}
 		return Job(d, JobOptions{Name: job, Argv: argv}), nil //nolint:contextcheck // skein job's run is its own root, with its own signals, as on the command line

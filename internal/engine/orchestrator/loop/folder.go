@@ -80,13 +80,10 @@ func (c *Crew) Folders(ctx context.Context, p *plan.Plan) {
 			clone(act, cl)
 		}
 		out = append(out, c.folderSteps(act, n)...)
-		if s, said := setupAt(c.Roster, n.Make); s != nil && act.Starts() {
-			act.Setup, act.Reason = s, act.Reason+"; "+said
-		}
 		if n.Unread != "" {
 			p.Warnings = append(p.Warnings, n.Unread)
 		}
-		out = append(out, act)
+		out = append(out, c.withSetup(act, n.Make))
 	}
 	p.Actions = c.arms(ctx, out, p)
 }

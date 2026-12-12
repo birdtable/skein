@@ -10,21 +10,19 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"time"
 
-	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
 // SetupBeside is a start's setup run: skein warm --apply, this skein, in
 // the worktree, beside the agent's session h on its launcher, which l is or
-// routes to. The run is marked under way first, so the agent's brief says
-// it runs; a launcher that runs nothing beside a session refuses, and the
-// mark is taken back.
-func SetupBeside(l spec.Launcher, d paths.Dirs, now func() time.Time) func(ctx context.Context, h spec.Handle, s workspace.Setup) error {
+// routes to. The run is marked under way first, through mark, which hands
+// back the mark's undo, so the agent's brief says it runs; a launcher that
+// runs nothing beside a session refuses, and a Beside that fails takes the
+// mark back.
+func SetupBeside(l spec.Launcher, mark func(workspace.Setup) (undo func() error, err error)) func(ctx context.Context, h spec.Handle, s workspace.Setup) error {
 	return func(ctx context.Context, h spec.Handle, s workspace.Setup) error {
 		exe, err := os.Executable()
 		if err != nil {
@@ -42,17 +40,13 @@ func SetupBeside(l spec.Launcher, d paths.Dirs, now func() time.Time) func(ctx c
 		if !ok {
 			return fmt.Errorf("%s runs nothing beside a session: run skein %s --apply in %s", on.Name(), names.Warm, s.Dir)
 		}
-		agentDir, err := d.Agent(s.Project, s.Agent)
+		undo, err := mark(s)
 		if err != nil {
-			return err
-		}
-		record := warmed.RecordFile(agentDir, s.Repo)
-		if err := warmed.MarkRunning(record, now()); err != nil {
 			return err
 		}
 		env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
 		if err := b.Beside(ctx, h, s.Dir, env, []string{exe, names.Warm, "--apply", "--again"}); err != nil {
-			return errors.Join(err, warmed.DoneRunning(record))
+			return errors.Join(err, undo())
 		}
 		return nil
 	}

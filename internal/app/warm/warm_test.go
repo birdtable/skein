@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -170,7 +171,18 @@ func TestARunUnderWayIsSaidAndNotRunTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := warmed.RecordFile(agentDir, "acme/hq")
-	if err := warmed.MarkRunning(record, time.Date(2026, 12, 12, 22, 0, 0, 0, time.UTC)); err != nil {
+	at := func() time.Time { return time.Date(2026, 12, 12, 22, 0, 0, 0, time.UTC) }
+	undo, err := warm.Marker(d, at)(workspace.Setup{Project: "acme", Agent: "builder-2", Repo: "acme/hq", Dir: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if _, on := warmed.Running(record); on {
+		t.Fatal("an undone mark stands")
+	}
+	if _, err := warm.Marker(d, at)(workspace.Setup{Project: "acme", Agent: "builder-2", Repo: "acme/hq", Dir: root}); err != nil {
 		t.Fatal(err)
 	}
 	if need := warm.Need(seat, root, aStep()); !strings.Contains(need, "the repo's setup step (make) is running in this worktree since 2026-12-12T22:00:00Z, under skein job build") {
