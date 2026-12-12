@@ -247,7 +247,7 @@ func firstFailing(out, id string) string {
 		return ""
 	}
 	first := ""
-	for _, l := range strings.Split(text, "\n") {
+	for l := range strings.SplitSeq(text, "\n") {
 		l = strings.TrimSpace(l)
 		switch {
 		case l == "":
