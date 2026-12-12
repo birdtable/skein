@@ -421,16 +421,6 @@ linters:
             - github.com/birdtable/skein/internal/adapters/anchor
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
-        adapter-clone:
-          list-mode: lax
-          files: ["**/internal/adapters/clone/**", "!$test"]
-          deny:
-            - pkg: github.com/birdtable/skein
-              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
-          allow:
-            - github.com/birdtable/skein/internal/adapters/clone
-            - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/schema
         adapter-daylog:
           list-mode: lax
           files: ["**/internal/adapters/daylog/**", "!$test"]

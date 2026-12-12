@@ -33,7 +33,7 @@ func TestAReinstallOfUnchangedInputsIsRefusedWithTheRostersWhy(t *testing.T) { /
 	if err != nil {
 		t.Fatal(err)
 	}
-	step := "\n[repos.\"acme/shop\".setup]\nrun = [\"make\", \"deps\"]\ninputs = [\"deps.lock\"]\noutputs = [\"vendor\"]\njob = \"build\"\nrefuse = [\"Bash(make deps*)\"]\nwhy = \"vendor is the warm install's clone\"\n"
+	step := "\n[repos.\"acme/shop\".setup]\nrun = [\"make\", \"deps\"]\ninputs = [\"deps.lock\"]\noutputs = [\"vendor\"]\njob = \"build\"\nrefuse = [\"Bash(make deps*)\"]\nwhy = \"vendor is made by skein warm\"\n"
 	if err := os.WriteFile(roster, append(b, step...), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestAReinstallOfUnchangedInputsIsRefusedWithTheRostersWhy(t *testing.T) { /
 	}
 	for _, line := range []string{"make deps", "cd sub && make deps -j4"} {
 		got := said(line)
-		for _, want := range []string{"vendor is the warm install's clone. vendor is current: made at 2026-12-12T21:30:00Z", "would make it again for nothing", "skein warm --again --apply"} {
+		for _, want := range []string{"vendor is made by skein warm. vendor is current: made at 2026-12-12T21:30:00Z", "would make it again for nothing", "skein warm --again --apply"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%q: refusal %q does not say %q", line, got, want)
 			}

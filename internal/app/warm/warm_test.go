@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/clone/fake"
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -51,82 +50,80 @@ func (i *installer) run(_ context.Context, dir, job string, argv []string) (int,
 	return i.code, os.WriteFile(filepath.Join(dir, "vendor", "pkg"), []byte("installed from "+dir), 0o600)
 }
 
-// The first worktree on a hash runs the step under its job and keeps its
-// outputs as the warm install; a second worktree on the same inputs gets
-// a clone of it and runs nothing; each is then current until its inputs
-// change or an output is made again by hand. A disk that can't clone runs
-// the step in each worktree.
+// A worktree's step runs under its job once per hash of its inputs: it is
+// then current, and skein warm runs nothing, until the inputs change or an
+// output is made again by hand. Each worktree runs its own step: none is
+// copied from another. The step runs with the excluded paths set aside, so
+// the worktree's cache in an output survives a step that empties it, and
+// nothing the step made there replaces it.
 //
-// What it costs when this fails: every worktree installs cold, a worktree
-// keeps an install from other inputs, or a reinstall by hand is refused
-// as current.
-func TestOneWarmInstallPerHashIsClonedIntoEachWorktree(t *testing.T) {
+// What it costs when this fails: every warm installs again for nothing, a
+// worktree keeps an install from other inputs, or each install wipes the
+// linter's cache in node_modules/.cache, as it did in a real gate.
+func TestTheStepRunsOncePerHashAndKeepsTheExcludedCache(t *testing.T) {
 	t.Parallel()
 	base := isolate.TempDir(t)
 	state := filepath.Join(base, "state")
 	now := func() time.Time { return time.Date(2026, 12, 12, 21, 0, 0, 0, time.UTC) }
-	c, in := &fake.Cloner{}, &installer{}
+	step := aStep()
+	step.Exclude = []string{"vendor/.cache"}
+	in := &installer{}
 	plan := func(root string) warm.Plan {
 		t.Helper()
-		p, err := warm.Decide(state, root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), aStep(), false)
+		p, err := warm.Decide(root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), step, false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return p
 	}
 	a := worktree(t, base, "a", "v1")
-	if p := plan(a); p.What != warm.Run || !strings.Contains(p.Line(), "run make deps in "+a+" under skein job build") {
+	cache := filepath.Join(a, "vendor", ".cache", "lint")
+	if err := os.MkdirAll(filepath.Dir(cache), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cache, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p := plan(a); p.What != warm.Run || !strings.Contains(p.Line(), "run make deps in "+a+" under skein job build") || !strings.Contains(p.Line(), "keeping vendor/.cache as they are") {
 		t.Fatalf("a's first plan: %v %q", p.What, p.Line())
 	}
-	said, err := warm.Apply(t.Context(), plan(a), c, in.run, now)
-	if err != nil || !strings.Contains(said, "kept as the warm install") || len(in.runs) != 1 || in.runs[0] != a+" build make deps" {
-		t.Fatalf("a's run: %q %v, runs %q", said, err, in.runs)
+	if _, err := warm.Apply(t.Context(), plan(a), in.run, now); err != nil || len(in.runs) != 1 || in.runs[0] != a+" build make deps" {
+		t.Fatalf("a's run: %v, runs %q", err, in.runs)
+	}
+	if got, err := os.ReadFile(cache); err != nil || string(got) != "mine" {
+		t.Errorf("a's cache after the step emptied vendor: %q %v", got, err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(a, "vendor", "pkg")); string(got) != "installed from "+a {
+		t.Errorf("a's vendor holds %q, want its own install", got)
 	}
 	if p := plan(a); p.What != warm.Current {
 		t.Errorf("a after its run: %v, want current", p.What)
 	}
+	if _, err := warm.Apply(t.Context(), plan(a), in.run, now); err != nil || len(in.runs) != 1 {
+		t.Errorf("a current ran its step again: %v, runs %q", err, in.runs)
+	}
+	if left, _ := filepath.Glob(filepath.Join(base, "*warm-aside*")); len(left) != 0 {
+		t.Errorf("the aside folder is left: %v", left)
+	}
+	// a second worktree on the same inputs runs its own step
 	b := worktree(t, base, "b", "v1")
-	if p := plan(b); p.What != warm.Clone {
-		t.Fatalf("b on a's inputs: %v, want a clone", p.What)
-	}
-	if _, err := warm.Apply(t.Context(), plan(b), c, in.run, now); err != nil || len(in.runs) != 1 {
-		t.Fatalf("b's clone: %v, runs %q", err, in.runs)
-	}
-	if got, _ := os.ReadFile(filepath.Join(b, "vendor", "pkg")); string(got) != "installed from "+a {
-		t.Errorf("b's vendor holds %q, want a's install", got)
-	}
-	if p := plan(b); p.What != warm.Current {
-		t.Errorf("b after its clone: %v, want current", p.What)
+	if p := plan(b); p.What != warm.Run {
+		t.Fatalf("b on a's inputs: %v, want its own run", p.What)
 	}
 	// an install by hand makes vendor again: the record no longer holds
 	later := time.Now().Add(time.Hour)
-	if err := os.Chtimes(filepath.Join(b, "vendor"), later, later); err != nil {
+	if err := os.Chtimes(filepath.Join(a, "vendor"), later, later); err != nil {
 		t.Fatal(err)
 	}
-	if p := plan(b); p.What == warm.Current {
-		t.Error("b's vendor made again by hand still reads current")
+	if p := plan(a); p.What == warm.Current {
+		t.Error("a's vendor made again by hand still reads current")
 	}
-	// new inputs are a new hash, with no warm install yet
+	// new inputs are a new hash
 	if err := os.WriteFile(filepath.Join(a, "deps.lock"), []byte("v2"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if p := plan(a); p.What != warm.Run {
 		t.Errorf("a on new inputs: %v, want a run", p.What)
-	}
-	// a disk that can't clone runs the step in each worktree, and keeps none
-	no := &fake.Cloner{No: true}
-	d := worktree(t, base, "d", "v9")
-	said, err = warm.Apply(t.Context(), plan(d), no, in.run, now)
-	if err != nil || len(in.runs) != 2 || !strings.Contains(said, "this disk makes no copy-on-write clone") {
-		t.Errorf("d with no clone: %q %v, runs %q", said, err, in.runs)
-	}
-	// a clone the disk can't make runs the step instead
-	g := worktree(t, base, "g", "v1")
-	if p := plan(g); p.What != warm.Clone {
-		t.Fatalf("g on a's inputs: %v, want a clone", p.What)
-	}
-	if _, err := warm.Apply(t.Context(), plan(g), no, in.run, now); err != nil || len(in.runs) != 3 || plan(g).What != warm.Current {
-		t.Errorf("g's clone with no clone: %v, runs %q", err, in.runs)
 	}
 }
 
@@ -151,12 +148,12 @@ func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := warm.Decide(d.State, root, "acme/hq", warmed.RecordFile(agentDir, "acme/hq"), aStep(), false)
+	p, err := warm.Decide(root, "acme/hq", warmed.RecordFile(agentDir, "acme/hq"), aStep(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	in := &installer{}
-	if _, err := warm.Apply(t.Context(), p, &fake.Cloner{}, in.run, time.Now); err != nil {
+	if _, err := warm.Apply(t.Context(), p, in.run, time.Now); err != nil {
 		t.Fatal(err)
 	}
 	if need := warm.Need(seat, root, aStep()); need != "" {
@@ -176,10 +173,9 @@ func TestAMissingInputIsNamedAndAFailedStepKeepsNoRecord(t *testing.T) {
 	base := isolate.TempDir(t)
 	state := filepath.Join(base, "state")
 	now := func() time.Time { return time.Date(2026, 12, 12, 21, 0, 0, 0, time.UTC) }
-	c := &fake.Cloner{}
 	plan := func(root string) warm.Plan {
 		t.Helper()
-		p, err := warm.Decide(state, root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), aStep(), false)
+		p, err := warm.Decide(root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), aStep(), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,12 +185,12 @@ func TestAMissingInputIsNamedAndAFailedStepKeepsNoRecord(t *testing.T) {
 	if err := os.MkdirAll(e, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := warm.Decide(state, e, "acme/hq", filepath.Join(state, "e.json"), aStep(), false); err == nil || !strings.Contains(err.Error(), "input deps.lock") {
+	if _, err := warm.Decide(e, "acme/hq", filepath.Join(state, "e.json"), aStep(), false); err == nil || !strings.Contains(err.Error(), "input deps.lock") {
 		t.Errorf("e with no deps.lock: %v", err)
 	}
 	f := worktree(t, base, "f", "v3")
 	failing := &installer{code: 1}
-	if _, err := warm.Apply(t.Context(), plan(f), c, failing.run, now); err == nil || !strings.Contains(err.Error(), "make deps ended 1") {
+	if _, err := warm.Apply(t.Context(), plan(f), failing.run, now); err == nil || !strings.Contains(err.Error(), "make deps ended 1") {
 		t.Errorf("f's failing step: %v", err)
 	}
 	if _, ok, _ := warmed.Read(filepath.Join(state, "f.json")); ok {

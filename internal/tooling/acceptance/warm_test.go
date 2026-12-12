@@ -13,8 +13,7 @@ import (
 
 // Through the binary: in an agent's worktree, skein warm's dry run says
 // it would run the repo's setup step under its job and makes nothing;
-// --apply runs it there, says no warm install is kept on a disk that
-// can't clone, and records the inputs' hash; warm then reads current,
+// --apply runs it there and records the inputs' hash; warm then reads current,
 // and a change to an input reads a run again.
 //
 // What it costs when this fails: a worktree's install is made without a
@@ -50,7 +49,7 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 		t.Fatal("the dry run made vendor")
 	}
 	made := clitest.RunIn(t, wt, caller, "warm", "--apply")
-	if made.Code != 0 || !strings.Contains(made.Out(), "this disk makes no copy-on-write clone") {
+	if made.Code != 0 || !strings.Contains(made.Out(), "to make vendor") {
 		t.Errorf("warm --apply: exit %d\n%s", made.Code, made.Out())
 	}
 	if info, err := os.Stat(filepath.Join(wt, "vendor")); err != nil || !info.IsDir() {

@@ -12,8 +12,6 @@ internal/adapters/anchor/fake	HOST-11
 internal/adapters/anchor/file	HOST-11
 internal/adapters/anchor/receipts	HOST-11
 internal/adapters/anchor/tsa	HOST-11
-internal/adapters/clone	HOST-11
-internal/adapters/clone/fake	HOST-11
 internal/adapters/daylog	HOST-11
 internal/adapters/dirs	HOST-11
 internal/adapters/disk	HOST-11

@@ -37,7 +37,6 @@ type Launchers struct {
 	armer     HookArmer              // hooks.go
 	hookReads HookReads              // hooks.go
 	forgeCLI  ForgeCLI               // forgecall.go
-	cloner    Cloner                 // clone.go
 }
 
 // Wired is the build's own, which cmd/skein's wire() fills.

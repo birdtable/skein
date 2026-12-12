@@ -20,7 +20,7 @@ func Made(d paths.Dirs, project, agent string) bool {
 // Refusal is the hook's deny reason for matched, a command step's refuse
 // rules name, run in the worktree holding cwd: while its outputs are
 // current, the roster's why and when they were made; while they are not,
-// skein warm, which clones or runs the step under its job. It is "" where
+// skein warm, which runs the step under its job. It is "" where
 // a reading fails (an input, the record), and the command goes through:
 // the hook fails open (R9).
 func Refusal(s Seat, cwd string, step Step, matched string) string {
@@ -32,7 +32,7 @@ func Refusal(s Seat, cwd string, step Step, matched string) string {
 	if err != nil {
 		return ""
 	}
-	p, err := Decide(s.Dirs.State, root, s.Repo, file, step, false)
+	p, err := Decide(root, s.Repo, file, step, false)
 	if err != nil {
 		return ""
 	}
@@ -61,7 +61,7 @@ func Need(s Seat, root string, step Step) string {
 	if err != nil {
 		return ""
 	}
-	p, err := Decide(s.Dirs.State, root, s.Repo, file, step, false)
+	p, err := Decide(root, s.Repo, file, step, false)
 	if err != nil || p.What == Current {
 		return ""
 	}

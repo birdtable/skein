@@ -742,9 +742,9 @@ func warmCmd() *cobra.Command {
 		Short: "Make this worktree's setup outputs again from their inputs",
 		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) makes its
 ignored folders, an install, from the files it names as inputs. {warm} reads
-whether this worktree's are current for those files' hash. Where they are not,
-it clones the warm install kept for that hash, or runs the step under its job and
-keeps what it made for the next worktree.
+whether this worktree's are current for those files' hash, the system and the
+processor. Where they are not, it runs the step under its job, with the paths
+the step excludes (a tool's cache) kept as they are.
 
   skein {warm}
   skein {warm} --apply
@@ -755,7 +755,7 @@ keeps what it made for the next worktree.
 			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
 		},
 	}, "Make them (default: say what would happen)")
-	c.Flags().BoolVar(&again, "again", false, "Run the step and keep its outputs again, current or not")
+	c.Flags().BoolVar(&again, "again", false, "Run the step again, current or not")
 	return c
 }
 

@@ -4,7 +4,6 @@
 # TestTheRaceListHoldsEveryConcurrentPackage holds this list to the tree: a package that starts
 # such code is added here, and one that no longer holds any leaves.
 internal/adapters/anchor/fake
-internal/adapters/clone/fake
 internal/adapters/daylog
 internal/adapters/engineclient
 internal/adapters/forge/github

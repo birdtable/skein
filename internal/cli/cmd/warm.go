@@ -1,7 +1,7 @@
 package cmd
 
-// warm, a worktree's setup outputs made again from their inputs: a clone of
-// the warm install kept for the inputs' hash, or the step run under its job.
+// warm, a worktree's setup outputs made again from their inputs: the step
+// run under its job, skipped while the inputs' hash is unchanged.
 
 import (
 	"context"
@@ -43,7 +43,7 @@ func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 		con.Info("%s", p.Line())
 		return ui.End(ui.NeedsYou("dry run, nothing made", applyLine("skein warm --apply")))
 	}
-	said, err := warm.Apply(ctx, p, warm.Built(), func(_ context.Context, dir, job string, argv []string) (int, error) {
+	said, err := warm.Apply(ctx, p, func(_ context.Context, dir, job string, argv []string) (int, error) {
 		if err := os.Chdir(dir); err != nil {
 			return 0, err
 		}

@@ -1,12 +1,11 @@
 // Package warmed is the store of what a repo's setup step made: the hash
-// of a worktree's inputs, each worktree's record of what its outputs were
-// made from (in the agent's folder in skein's state), and the warm install
-// kept once per hash (under skein's state), each read and written here.
+// of a worktree's inputs and each worktree's record of what its outputs
+// were made from (in the agent's folder in skein's state), each read and
+// written here, and the excluded paths set aside while the step runs.
 // What to do with them is internal/app/warm's.
 package warmed
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,31 +14,60 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/write"
-
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Hash is a step's key: sha256 over each input, in the order the roster
-// lists them, as its path, its size and its bytes, read inside root. A
-// missing or unreadable input is an error naming it.
-func Hash(root string, inputs []string) (string, error) {
+// Hash is a step's key: sha256 over the system and processor skein was
+// built for (an install can hold native code, made for one of each), then
+// each input, in the order the roster lists them, as its path, its size and
+// its bytes, read inside root. A missing or unreadable input is an error
+// naming it.
+func Hash(root string, inputs []string) (string, error) { return hashOn(Platform(), root, inputs) }
+
+// hashOn is Hash for a binary built for platform.
+func hashOn(platform, root string, inputs []string) (string, error) {
 	r, err := os.OpenRoot(root)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = r.Close() }() //nolint:errcheck // a read-only root's close loses nothing
 	h := sha256.New()
+	_, _ = io.WriteString(h, "platform\x00"+platform+"\x00") //nolint:errcheck // a hash's Write never fails
 	for _, in := range inputs {
 		if err := hashOne(r, in, h); err != nil {
 			return "", fmt.Errorf("input %s: %w", in, err)
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// Platform is the system and processor this binary was built for, as its
+// build record names them ("darwin/arm64"): a Mac's install and a Linux
+// box's of the same inputs are two installs. It reads no system itself, so
+// it is no system's code; a binary with no build record is "unknown".
+func Platform() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "unknown"
+	}
+	var goos, arch string
+	for _, s := range bi.Settings {
+		switch s.Key {
+		case "GOOS":
+			goos = s.Value
+		case "GOARCH":
+			arch = s.Value
+		}
+	}
+	if goos == "" || arch == "" {
+		return "unknown"
+	}
+	return goos + "/" + arch
 }
 
 // hashOne writes one input's path, size and bytes into h.
@@ -128,66 +156,45 @@ func Write(path, hash string, made time.Time, root string, outputs []string) err
 	return write.File(path, b, write.Mode(0o600))
 }
 
-// Template is where the warm install for repo at hash is kept, under
-// skein's state folder: its outputs, and the file done once whole.
-func Template(state, repo, hash string) string {
-	return filepath.Join(state, "setup", strings.ReplaceAll(repo, "/", "--"), hash)
-}
-
-// done is the file a template holds once every output is in it.
-const done = "done"
-
-// Whole is whether the template at dir holds every output.
-func Whole(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, done))
-	return err == nil
-}
-
-// CloneIn puts each output's clone from template in place of root's: what
-// is there is removed first. spec.ErrNoClone leaves the output absent, for
-// the step to make.
-func CloneIn(ctx context.Context, c spec.Cloner, template, root string, outputs []string) error {
-	for _, out := range outputs {
-		dst := filepath.Join(root, out)
-		if err := os.RemoveAll(dst); err != nil {
-			return err
+// SetAside moves each path of exclude that root holds into a folder beside
+// root, so a step that makes its outputs again (an install that empties
+// node_modules) never removes or overwrites one; the restore it returns
+// removes whatever the step made at those paths and moves each back. One
+// that can't be set aside is an error, with the ones before it moved back,
+// and the step should not run.
+func SetAside(root string, exclude []string) (restore func() error, err error) {
+	aside := filepath.Join(filepath.Dir(root), fmt.Sprintf(".%s.warm-aside-%d", filepath.Base(root), os.Getpid()))
+	var held []string
+	back := func(made bool) error {
+		var errs []error
+		for _, x := range exclude {
+			if made {
+				errs = append(errs, os.RemoveAll(filepath.Join(root, x)))
+			}
 		}
-		if err := c.Clone(ctx, filepath.Join(template, out), dst); err != nil {
-			return err
+		for _, x := range held {
+			to := filepath.Join(root, x)
+			errs = append(errs, os.MkdirAll(filepath.Dir(to), 0o750))
+			errs = append(errs, os.Rename(filepath.Join(aside, x), to)) //nolint:forbidigo // a folder moves back whole: go-files/write replaces a file, not a folder
 		}
+		return errors.Join(append(errs, os.RemoveAll(aside))...)
 	}
-	return nil
-}
-
-// Keep makes root's outputs the warm install at template: each cloned into
-// a folder of its own beside it, marked whole, then put in its place, the
-// one there before removed. A folder half made is removed.
-func Keep(ctx context.Context, c spec.Cloner, root, template, hash string, outputs []string) error {
-	part := fmt.Sprintf("%s.part-%d", template, os.Getpid())
-	err := keepIn(ctx, c, root, part, hash, outputs)
-	if err == nil {
-		if err = os.RemoveAll(template); err == nil {
-			err = os.Rename(part, template) //nolint:forbidigo // a whole folder moves into place: go-files/write replaces a file, not a folder
+	for _, x := range exclude {
+		from := filepath.Join(root, x)
+		if _, err := os.Lstat(from); errors.Is(err, os.ErrNotExist) {
+			continue
 		}
-	}
-	return errors.Join(err, os.RemoveAll(part))
-}
-
-// keepIn clones each output into part and marks it whole.
-func keepIn(ctx context.Context, c spec.Cloner, root, part, hash string, outputs []string) error {
-	if err := os.RemoveAll(part); err != nil {
-		return err
-	}
-	for _, out := range outputs {
-		to := filepath.Join(part, out)
-		if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
-			return err
+		to := filepath.Join(aside, x)
+		err := os.MkdirAll(filepath.Dir(to), 0o750)
+		if err == nil {
+			err = os.Rename(from, to) //nolint:forbidigo // a folder moves aside whole: go-files/write replaces a file, not a folder
 		}
-		if err := c.Clone(ctx, filepath.Join(root, out), to); err != nil {
-			return err
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("%s can't be set aside: %w", x, err), back(false))
 		}
+		held = append(held, x)
 	}
-	return write.File(filepath.Join(part, done), []byte(hash+"\n"), write.Mode(0o600))
+	return func() error { return back(true) }, nil
 }
 
 // Top is the checkout holding dir: the nearest folder up from it with a
@@ -210,43 +217,4 @@ func Top(dir string) (string, bool) {
 func Seen(agentDir string) bool {
 	_, err := os.Stat(filepath.Join(agentDir, "setup"))
 	return err == nil
-}
-
-// Drop removes repo's warm installs under state that no worktree's record
-// on this machine names (every project's agents' records, under state)
-// and that were kept before cutoff, and is how many it removed. A record
-// that can't be read keeps every install: nothing is dropped on a guess.
-func Drop(state, repo string, cutoff time.Time) (int, error) {
-	name := strings.ReplaceAll(repo, "/", "--")
-	records, err := filepath.Glob(filepath.Join(state, "*", "agents", "*", "setup", name+".json"))
-	if err != nil {
-		return 0, err
-	}
-	held := map[string]bool{}
-	for _, r := range records {
-		rec, ok, err := Read(r)
-		if err != nil {
-			return 0, err
-		}
-		if ok {
-			held[rec.Hash] = true
-		}
-	}
-	kept, err := filepath.Glob(filepath.Join(state, "setup", name, "*", done))
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, d := range kept {
-		info, err := os.Stat(d)
-		dir := filepath.Dir(d)
-		if err != nil || held[filepath.Base(dir)] || !info.ModTime().Before(cutoff) {
-			continue
-		}
-		if err := os.RemoveAll(dir); err != nil {
-			return n, err
-		}
-		n++
-	}
-	return n, nil
 }

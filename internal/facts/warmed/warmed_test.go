@@ -6,22 +6,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/birdtable/skein/internal/adapters/clone/fake"
 	"github.com/birdtable/skein/internal/facts/warmed"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The hash reads each input's path, size and bytes in the roster's order,
 // so two files that swap their contents, or the same files listed in
-// another order, are another install; a missing input is named. A keep
-// the disk can't clone leaves no warm install and no half made folder.
+// another order, are another install; a missing input is named.
 //
-// What it costs when this fails: two worktrees with different inputs share
-// one install, or a half kept install reads whole to the next worktree.
-func TestTheHashIsTheInputsInOrderAndAKeepIsWholeOrNone(t *testing.T) {
+// What it costs when this fails: a worktree whose inputs changed reads
+// current, and its stale install is held against a reinstall.
+func TestTheHashIsTheInputsInOrder(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
 	for name, body := range map[string]string{"a.lock": "1", "b.lock": "2"} {
@@ -44,50 +40,79 @@ func TestTheHashIsTheInputsInOrderAndAKeepIsWholeOrNone(t *testing.T) {
 	if _, err := warmed.Hash(root, []string{"a.lock", "gone.lock"}); err == nil || !strings.Contains(err.Error(), "input gone.lock") {
 		t.Errorf("a missing input: %v", err)
 	}
-	if err := os.Mkdir(filepath.Join(root, "vendor"), 0o750); err != nil {
+}
+
+// The hash takes the system and processor skein was built for, so a Mac's
+// install and a Linux box's of the same inputs are two installs, and a test
+// binary knows its own.
+//
+// What it costs when this fails: an install with native modules made on one
+// system is cloned into a worktree on another, and its first require fails.
+func TestTheHashTakesThePlatform(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	if err := os.WriteFile(filepath.Join(root, "deps.lock"), []byte("1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	template := filepath.Join(isolate.TempDir(t), "acme--hq", ab)
-	if err := warmed.Keep(t.Context(), &fake.Cloner{No: true}, root, template, ab, []string{"vendor"}); !errors.Is(err, spec.ErrNoClone) {
-		t.Errorf("a keep with no clone: %v", err)
+	mac, err := warmed.HashOn("darwin/arm64", root, []string{"deps.lock"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if left, _ := filepath.Glob(template + "*"); len(left) != 0 || warmed.Whole(template) {
-		t.Errorf("a keep with no clone left %v", left)
+	if linux, _ := warmed.HashOn("linux/amd64", root, []string{"deps.lock"}); linux == mac {
+		t.Error("two platforms hash the same inputs the same")
 	}
-	if err := warmed.Keep(t.Context(), &fake.Cloner{}, root, template, ab, []string{"vendor"}); err != nil || !warmed.Whole(template) {
-		t.Errorf("a keep: %v, whole %v", err, warmed.Whole(template))
+	if p := warmed.Platform(); strings.Count(p, "/") != 1 || p == "unknown" {
+		t.Errorf("a test binary's platform is %q", p)
+	}
+	if here, _ := warmed.Hash(root, []string{"deps.lock"}); here == mac && warmed.Platform() != "darwin/arm64" {
+		t.Error("Hash does not take this binary's platform")
 	}
 }
 
-// Drop removes a repo's warm install that no record on the machine names
-// and that is older than the cutoff, and keeps one a record names, a new
-// one, and another repo's.
+// SetAside moves the excluded paths a worktree holds out of the way of the
+// step and back over whatever the step made there, leaves nothing beside the
+// worktree, and skips a path the worktree does not hold.
 //
-// What it costs when this fails: every hash a repo ever had keeps a whole
-// install on disk, or an install a worktree still uses is removed.
-func TestDropRemovesOnlyAnOldWarmInstallNoRecordNames(t *testing.T) {
+// What it costs when this fails: an install empties node_modules and the
+// linter's cache in node_modules/.cache goes with it, or the step's own
+// cache replaces the worktree's.
+func TestSetAsideKeepsTheWorktreesExcludedCache(t *testing.T) {
 	t.Parallel()
-	state, root := isolate.TempDir(t), isolate.TempDir(t)
-	if err := os.Mkdir(filepath.Join(root, "vendor"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	keep := func(repo, hash string) string {
+	root := filepath.Join(isolate.TempDir(t), "wt")
+	put := func(path, body string) {
 		t.Helper()
-		dir := warmed.Template(state, repo, hash)
-		if err := warmed.Keep(t.Context(), &fake.Cloner{}, root, dir, hash, []string{"vendor"}); err != nil {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		return dir
+		if err := os.WriteFile(filepath.Join(root, path), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	held, old, other := keep("acme/hq", "aaa"), keep("acme/hq", "bbb"), keep("acme/shop", "ccc")
-	if err := warmed.Write(warmed.RecordFile(filepath.Join(state, "acme", "agents", "builder-2"), "acme/hq"), "aaa", time.Now(), root, []string{"vendor"}); err != nil {
+	put("node_modules/left-pad/index.js", "old")
+	put("node_modules/.cache/lint/a", "mine")
+	restore, err := warmed.SetAside(root, []string{"node_modules/.cache", "node_modules/.vite"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := warmed.Drop(state, "acme/hq", time.Now().Add(-time.Hour)); err != nil || n != 0 {
-		t.Errorf("a new unheld install was dropped: %d %v", n, err)
+	// the step: npm ci empties node_modules and writes a cache of its own
+	if err := os.RemoveAll(filepath.Join(root, "node_modules")); err != nil {
+		t.Fatal(err)
 	}
-	n, err := warmed.Drop(state, "acme/hq", time.Now().Add(time.Hour))
-	if err != nil || n != 1 || warmed.Whole(old) || !warmed.Whole(held) || !warmed.Whole(other) {
-		t.Errorf("drop: %d %v; old %v held %v other %v", n, err, warmed.Whole(old), warmed.Whole(held), warmed.Whole(other))
+	put("node_modules/left-pad/index.js", "new")
+	put("node_modules/.cache/lint/a", "the step's")
+	if err := restore(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(root, "node_modules/.cache/lint/a")); err != nil || string(b) != "mine" {
+		t.Errorf("the worktree's cache reads %q, %v", b, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "node_modules/left-pad/index.js")); string(b) != "new" {
+		t.Errorf("the step's output reads %q", b)
+	}
+	if _, err := os.Lstat(filepath.Join(root, "node_modules/.vite")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("an excluded path the worktree did not hold: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(root), "*warm-aside*")); len(left) != 0 {
+		t.Errorf("the aside folder is left: %v", left)
 	}
 }
