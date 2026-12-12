@@ -182,9 +182,8 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}
-	act.Store(a)
-	defer act.Store(nil)
-	code := run(ctx, file, c.Args)
+	defer bindActing(c.Command, a)()
+	code := run(context.WithValue(ctx, actingKey{}, a), file, c.Args)
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}

@@ -1,0 +1,2 @@
+body: '- `skein doctor --edges` counts each outside call once while skein-engine''s sweep rolls a day of them up, where a read between the roll-up and its deletes counted that day twice; and a rolled-up day says when its last call was, not midnight.'
+time: 2026-12-12T21:30:00.000000+01:00

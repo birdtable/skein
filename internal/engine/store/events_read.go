@@ -95,22 +95,32 @@ func (w *Writer) EventPage(ctx context.Context, project, kind string, from, to t
 
 var _ spec.MachineEventSums = (*Writer)(nil)
 
+// machineSums is MachineEventSums' query: its arguments the kind, whether
+// it is a family, the kind, whether a family, the kind, from and to.
+func machineSums() string {
+	return `SELECT e.kind, coalesce(e.fields->>'adapter', ''), coalesce(e.fields->>'op', ''),
+		coalesce(e.fields->>'outcome', ''), coalesce(e.fields->>'reason', ''), sum(coalesce(try_cast(e.fields->>'count' AS BIGINT), 1)),
+		max(coalesce(make_timestamp(try_cast(e.fields->>'latest_us' AS BIGINT)) AT TIME ZONE 'UTC', e."at")) FROM events e
+		WHERE e.project IS NULL AND (? = '' OR (? AND starts_with(e.kind, ?)) OR (NOT ? AND e.kind = ?))
+		AND e."at" >= ? AND e."at" <= ? AND NOT ` + rolledUp() + `
+		GROUP BY 1, 2, 3, 4, 5 ORDER BY 7 DESC, 1, 2, 3, 4, 5`
+}
+
 // MachineEventSums are the sums of the machine's events, those of no
 // project, of kind as spec.KindAsked reads it, from from to to, inclusive:
 // a count (a sum event holds the calls it counts in its data's count) and the latest time for each kind and the adapter, op, outcome
 // and reason its data names, latest first. The database adds them up, so
-// the answer is as long as the kinds of call, not the calls.
+// the answer is as long as the kinds of call, not the calls. A day of calls
+// the edge sweep rolled up is read from its rollup, its latest call's time
+// the one the rollup keeps, and its rows not yet deleted are left out: the
+// sweep's roll-up and its deletes are separate transactions, and a read
+// between them counts each call once.
 func (w *Writer) MachineEventSums(ctx context.Context, kind string, from, to time.Time) (out []spec.EventSum, err error) {
 	prefix, family := spec.KindFamily(kind)
 	if family {
 		kind = prefix
 	}
-	rows, err := w.s.db.QueryContext(ctx, `SELECT kind, coalesce(fields->>'adapter', ''), coalesce(fields->>'op', ''),
-		coalesce(fields->>'outcome', ''), coalesce(fields->>'reason', ''), sum(coalesce(try_cast(fields->>'count' AS BIGINT), 1)), max("at") FROM events
-		WHERE project IS NULL AND (? = '' OR (? AND starts_with(kind, ?)) OR (NOT ? AND kind = ?))
-		AND "at" >= ? AND "at" <= ?
-		GROUP BY 1, 2, 3, 4, 5 ORDER BY 7 DESC, 1, 2, 3, 4, 5`,
-		kind, family, kind, family, kind, from.UTC(), to.UTC())
+	rows, err := w.s.db.QueryContext(ctx, machineSums(), kind, family, kind, family, kind, from.UTC(), to.UTC())
 	if err != nil {
 		return nil, fmt.Errorf("sum the machine's %s events: %w", kind, err)
 	}

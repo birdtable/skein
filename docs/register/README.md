@@ -21,7 +21,7 @@ built side by side add and change different files and never meet in one table:
 A gap's last line is `**Where:**`, the code or design it lives in. A fixed row links the
 pull request that fixed it, or the commit, for the ones that landed before pull requests
 did. A branch pushed before its pull request has a number writes `(PR_LINK)` and puts the
-link in its place once it has one; a push to main refuses a row that still holds it, naming it
+link in its place once it has one; a push to main refuses a row that still holds it, or a link to a branch, naming it, and a branch push does not
 (the `register-placeholder` member of `task pre-push`). `task register` prints the whole register as one table,
 bugs then gaps, and the test in `internal/tooling/register`, which the gate runs, refuses a
 row that is not whole: an id that is not its file's name, a state below that is not one of
