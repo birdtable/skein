@@ -71,7 +71,7 @@ type Launcher struct {
 
 	// seen is a recent snapshot's live terminals, kept seenFor, so the
 	// sessions a read asks about side by side share one snapshot; listMu
-	// lets one terminals list run at a time (#4847).
+	// lets one terminals list run at a time.
 	seenMu sync.Mutex
 	seenAt time.Time
 	seen   map[string]map[string]bool
