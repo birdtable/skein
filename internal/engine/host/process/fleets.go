@@ -182,15 +182,15 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 }
 
 // sameFile is whether the roster paths a and b name one file: the same
-// path, or the same once their links are followed, as a roster reached
-// through a linked folder (macOS's /var) is.
+// path, or two paths to one file, as a roster reached through a linked
+// folder (macOS's /var) is.
 func sameFile(a, b string) bool {
 	if a == b {
 		return true
 	}
-	ra, aerr := filepath.EvalSymlinks(a)
-	rb, berr := filepath.EvalSymlinks(b)
-	return aerr == nil && berr == nil && ra == rb
+	fa, aerr := os.Stat(a)
+	fb, berr := os.Stat(b)
+	return aerr == nil && berr == nil && os.SameFile(fa, fb)
 }
 
 // ownable is why the fleet name, its roster file, can't be owned: a name
