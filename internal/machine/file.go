@@ -445,12 +445,17 @@ type Job struct {
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
 	// Cores is how many cores one run of this job may use: skein job hands
-	// it to the run as GOMAXPROCS, go's -p and SKEIN_CORES (spec.EnvCores),
-	// so a slot is a count of cores and not a count of runs that each take
-	// the whole machine. Unset (0) leaves the run its own choice, with no
-	// SKEIN_CORES. CoreErrors holds slots x cores under
-	// the machine's cores less JobCoreReserve.
+	// it to the run as SKEIN_CORES (spec.EnvCores) alone, so a slot is a
+	// count of cores and not a count of runs that each take the whole
+	// machine; Env says what a tool takes from it. Unset (0) leaves the run
+	// its own choice, with no SKEIN_CORES. CoreErrors holds slots x cores
+	// under the machine's cores less JobCoreReserve.
 	Cores int `toml:"cores"`
+	// Env is what a run of this job has set in its environment beside
+	// SKEIN_CORES, each value's ${NAME} read from the environment the run
+	// is given, so GOMAXPROCS = "${SKEIN_CORES}" keeps go to the job's
+	// cores. skein sets no tool's variable of its own. Unset, nothing.
+	Env map[string]string `toml:"env"`
 	// QuickPackages is the most packages a go test run may name and still
 	// take no slot: skein job runs it at once, beside whatever holds the
 	// slots, since a few packages' tests are seconds of CPU. A pattern that
@@ -923,6 +928,7 @@ func (c Config) checkJobs() []error {
 		if j.Cores < 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: cores is %d, and a run uses 1 core or more (unset leaves it free)", name, j.Cores))
 		}
+		errs = append(errs, envErrors(name, j.Env)...)
 		if j.QuickPackages < 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: quick_packages is %d, and it counts packages (unset or 0 leaves every run in the queue)", name, j.QuickPackages))
 		}

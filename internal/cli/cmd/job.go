@@ -98,7 +98,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	}
 	take.Taken(ctx, h.Slot, tellf)
 	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Shell: shell}, h.RecordTree)
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell}, h.RecordTree)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)
