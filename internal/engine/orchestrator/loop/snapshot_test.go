@@ -140,6 +140,12 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 	if _, ok := part.Snapshot(at, plan.MarkNow(ledgerOf(1))); ok || !strings.Contains(part.NotWhole(plan.MarkNow(ledgerOf(1))), "the agents' contexts") {
 		t.Errorf("a listing read in part: kept %v, said %q; want it not kept and what was unread said", ok, part.NotWhole(plan.MarkNow(ledgerOf(1))))
 	}
+	if got := PartOf("the hook events", []string{"the agents' contexts"}); got != "the hook events; the agents' contexts" {
+		t.Errorf("a listing read in two parts says %q", got)
+	}
+	if got := PartOf("", nil); got != "" {
+		t.Errorf("a whole listing says %q was read in part", got)
+	}
 	if why := (&Crew{Roster: &formation.Formation{}}).NotWhole(plan.MarkNow(ledgerOf(1))); why != "" {
 		t.Errorf("a whole read says %q was left unread", why)
 	}
