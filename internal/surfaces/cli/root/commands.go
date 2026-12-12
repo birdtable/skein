@@ -932,7 +932,7 @@ a name only another registered project declares, is refused, naming its
 lead there and the lead to ask instead: a note across projects is the
 scope rule's, not send's.
 
-A note holds 1000 characters: it is a pointer, not a report. A longer text
+A note holds 1000 bytes: it is a pointer, not a report. A longer text
 goes in a file, sent with --body-file (- for stdin): skein keeps it beside
 the agent's inbox and sends a note of its first line and where the rest is.
 
