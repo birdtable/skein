@@ -59,14 +59,10 @@ func (c Client) PutProbe(ctx context.Context, project string, st spec.ProbeState
 // committed them.
 func (c Client) Probes(ctx context.Context, project string) ([]spec.ProbeState, error) {
 	var got spec.EngineProbes
-	err := c.ask(ctx, spec.EngineProbesPath, spec.EngineProbesAsk{Contract: spec.DoorVersion, Project: project}, &got)
-	if err == nil {
-		err = contract(got.Contract)
-	}
-	if err != nil {
+	if err := c.ask(ctx, spec.EngineProbesPath, spec.EngineProbesAsk{Contract: spec.DoorVersion, Project: project}, &got); err != nil {
 		return nil, err
 	}
-	return got.Rows, nil
+	return got.Rows, contract(got.Contract)
 }
 
 // ask posts m to path and reads the engine's answer into out.

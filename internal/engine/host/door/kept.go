@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -41,10 +42,7 @@ func keptRoutes(mux *http.ServeMux, k Keeper) {
 	ask(mux, k, spec.EngineProbesPath, func(m *spec.EngineProbesAsk) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineProbesAsk) (any, error) {
 			ps, err := r.Probes(ctx, m.Project)
-			if ps == nil {
-				ps = []spec.ProbeState{}
-			}
-			return spec.EngineProbes{Contract: spec.DoorVersion, Rows: ps}, err
+			return spec.EngineProbes{Contract: spec.DoorVersion, Rows: slices.Concat([]spec.ProbeState{}, ps)}, err
 		})
 	write(mux, k, spec.EngineProbePath, func(m *spec.EngineProbe) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineProbe) error {
