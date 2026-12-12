@@ -22,7 +22,9 @@ func (c *Crew) MarkWithYou() {
 		a := &c.Agents[i]
 		a.WithYou = with[a.Name]
 		if a.WithYou == "" {
-			c.kick(a.Name)
+			if c.SweepOnly == "" { // a send nudges its own agent, and the others are the Engine's worker's to kick
+				c.kick(a.Name)
+			}
 			continue
 		}
 		if a.Held == 0 {
@@ -37,9 +39,11 @@ func (c *Crew) MarkWithYou() {
 
 // kick delivers what a lapsed focus held back to an agent that runs: a
 // line in its inbox makes its FileChanged hook fire, so nothing waits on a
-// hook that may not come. A dry run writes nothing.
+// hook that may not come. Only the Engine's worker's rounds kick, so a
+// command's read asks no agent's notes for it; the next round kicks.
+// A dry run writes nothing.
 func (c *Crew) kick(name string) {
-	if c.Dry() {
+	if c.Dry() || !c.Watching {
 		return
 	}
 	if held, err := c.Mail.Held(c.Roster.Project, name); err == nil && slices.ContainsFunc(held.Notes, func(n Note) bool { return n.Focused }) {
