@@ -1,3 +1,3 @@
 body: |-
   - The Engine now reads the agents' contexts of a fleet of any size. A fleet of about forty agents or more asked for them with more than the Engine took, so every round left the contexts unread, no round's reading of that fleet was kept, and `skein status` read it live with "the Engine's reading is 4h old". Where the Engine's reading is old because its rounds could not build another, status now says why after its age.
-time: 2026-12-12T18:35:00.000000Z
+time: 2026-12-12T18:40:00.000000Z
