@@ -1,0 +1,3 @@
+body: |-
+  - A `[[probe]]` in machine.toml now runs: the Engine runs its command on its timer, with no model turn, and tells its agent once for each failure, with the exit code and the output. A probe that passes tells nobody and costs no token. `skein plan` says each probe's command and when it is next due, and `skein doctor` warns of a probe whose runs read nothing three times in a row.
+time: 2026-12-13T00:05:00.000000Z
