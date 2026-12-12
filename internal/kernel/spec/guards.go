@@ -13,6 +13,7 @@ const (
 	GuardDisk    = "disk"
 	GuardAccount = "account"
 	GuardHolder  = "holder"
+	GuardSetup   = "setup"
 )
 
 // GuardRoom is whether a refusal by the guard called name is the machine or

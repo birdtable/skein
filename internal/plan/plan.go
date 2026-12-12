@@ -423,6 +423,9 @@ type Action struct {
 	Clone     *workspace.Clone     `json:"clone,omitempty"`
 	Include   *workspace.Include   `json:"include,omitempty"`
 	Arm       *workspace.Arm       `json:"arm,omitempty"`
+	// Setup is the repo's setup step a start runs beside its session, at
+	// the start that makes its worktree; its words end the reason.
+	Setup *workspace.Setup `json:"setup,omitempty"`
 }
 
 // LeavesDown is the reason's words for a sleep that changes nothing: the
