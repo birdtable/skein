@@ -40,7 +40,7 @@ func (l LastHooks) For(project string) observed.HookRows {
 		}
 		rows, err := inTime(ctx, func(ctx context.Context) ([]spec.LastHook, error) {
 			return l.Reads(l.State).LastHooks(ctx, spec.LastHooksAsk{Project: project, Sessions: sessions,
-				Kinds: contract.HookKinds, After: contract.HookAfter, From: from, To: to})
+				Kinds: contract.HookKinds, After: contract.HookAfter, Turns: contract.HookTurns, From: from, To: to})
 		})
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", engineSilent, err)
