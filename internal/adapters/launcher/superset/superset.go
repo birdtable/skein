@@ -68,6 +68,14 @@ type Launcher struct {
 	// snapErr is the snapshot that failed, kept for this instance.
 	snapMu  sync.Mutex
 	snapErr error
+
+	// seen is a recent snapshot's live terminals, kept seenFor, so the
+	// sessions a read asks about side by side share one snapshot; listMu
+	// lets one terminals list run at a time (#4847).
+	seenMu sync.Mutex
+	seenAt time.Time
+	seen   map[string]map[string]bool
+	listMu sync.Mutex
 }
 
 // supersetState is what a Superset handle keeps beside its workspace: the
@@ -445,6 +453,7 @@ func (*Launcher) Resume(context.Context, spec.Handle, spec.Command) (spec.Handle
 // start opens another. Where no pane shows it, or the panes can't
 // be read or closed, terminals close ends it as before.
 func (s *Launcher) Close(ctx context.Context, h spec.Handle, _ time.Duration) error {
+	defer s.forgetSeen()
 	term, err := s.terminal(h)
 	if err != nil {
 		return err
@@ -785,6 +794,9 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 	if term == "" {
 		return spec.Holding{Is: spec.HoldGone}, h, nil
 	}
+	if s.seenLive(ctx, h.Key, term) {
+		return spec.Holding{Is: spec.HoldHeld}, h, nil
+	}
 	ts, err := s.terminals(ctx, h.Key)
 	switch {
 	case notFound(err):
@@ -805,6 +817,37 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 	return spec.Holding{Is: spec.HoldGone}, h, nil
 }
 
+// seenFor is how long State trusts a snapshot that held a terminal. A
+// terminal that ended within it still reads as held, never as gone, so a
+// wrong answer is the cautious one; one the snapshot lacks is asked of its
+// workspace's own list.
+const seenFor = time.Second
+
+// forgetSeen drops the kept snapshot, after a call that changes which
+// terminals run.
+func (s *Launcher) forgetSeen() {
+	s.seenMu.Lock()
+	s.seen = nil
+	s.seenMu.Unlock()
+}
+
+// seenLive is whether one recent snapshot holds terminal term in workspace
+// ws: one process for every session asked, where a list a workspace was up
+// to eight at once. A snapshot that can't be read says no, and the list
+// answers.
+func (s *Launcher) seenLive(ctx context.Context, ws, term string) bool {
+	s.seenMu.Lock()
+	defer s.seenMu.Unlock()
+	if s.seen == nil || time.Since(s.seenAt) >= seenFor {
+		live, err := s.liveTerminals(ctx)
+		if err != nil {
+			return false
+		}
+		s.seen, s.seenAt = live, time.Now()
+	}
+	return s.seen[ws][term]
+}
+
 // A session is a terminal of superset terminals list.
 type session struct {
 	TerminalID string `json:"terminalId"`
@@ -814,6 +857,8 @@ type session struct {
 
 // terminals is superset terminals list for workspace ws.
 func (s *Launcher) terminals(ctx context.Context, ws string) ([]session, error) {
+	s.listMu.Lock()
+	defer s.listMu.Unlock()
 	out, err := s.Run(ctx, []string{"superset", "terminals", "list", "--local", "--workspace", ws, "--json"})
 	if err != nil {
 		return nil, err
