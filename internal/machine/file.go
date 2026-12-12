@@ -440,6 +440,11 @@ type Job struct {
 	// leaves out: a command one matches takes no slot of this job, though a
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
+	// Examples are command lines as an agent types them ("npm run
+	// gates:fast", "make race") that check and doctor test every job's
+	// commands and except against, to show what each catches: skein reads
+	// no tool's file for them. Unset, nothing is listed.
+	Examples []string `toml:"examples"`
 	// StallAfter is how long a holder's run may use no CPU time before skein
 	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
 	// DefaultStallAfter.
@@ -922,6 +927,11 @@ func (c Config) checkJobs() []error {
 		if v := j.StallAfter; v != "" {
 			if d, err := time.ParseDuration(v); err != nil || d <= 0 {
 				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
+			}
+		}
+		for _, e := range j.Examples {
+			if strings.TrimSpace(e) == "" || strings.ContainsAny(e, "\n\r") {
+				errs = append(errs, fmt.Errorf("jobs.%s.examples: %q is not one command line", name, e))
 			}
 		}
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
