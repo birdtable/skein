@@ -89,6 +89,11 @@ func ArmStep(ctx context.Context, r spec.HookReads, armer spec.HookArmer, repo, 
 	case err != nil:
 		return nil, fmt.Sprintf("%s's hooks could not be read: %v", repo, err)
 	case armed:
+		if ok, _, err := r.PointsArmed(ctx, main); err == nil && !ok {
+			// hatch reads the armed folder's content, not where git looks: a repo's own
+			// install can move core.hooksPath off it, and arming sets it back.
+			return a, ""
+		}
 		return nil, ""
 	}
 	return a, ""
@@ -192,6 +197,9 @@ func unarmedLine(ctx context.Context, r spec.HookReads, armer spec.HookArmer, re
 		return toolUnset(ctx, r, main, hooks), false
 	}
 	a, err := ArmOf(ctx, r, repo, main, hooks)
+	if a == nil && err == nil && hooks == "" {
+		return noHookLine(ctx, r, repo, main), false
+	}
 	if a == nil {
 		return unreadLine("hooks not read: ", err), false
 	}
@@ -213,4 +221,17 @@ func unreadLine(prefix string, err error) string {
 		return ""
 	}
 	return prefix + err.Error()
+}
+
+// noHookLine is the report for a repo whose roster sets no hooks, whose
+// default branch holds none of the folders skein arms, and whose clone has no
+// hook manager's shim: its pushes run no pre-push at all, and whether it
+// should is its owner's rule, so skein only says so. "" where a manager's
+// shim is there or the clone could not be read (doctor's other lines say so).
+func noHookLine(ctx context.Context, r spec.HookReads, repo, main string) string {
+	_, managers, err := r.Managers(ctx, main)
+	if err != nil || len(managers) > 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s's default branch holds none of %s and the roster sets no hooks: its pushes run no pre-push", repo, strings.Join(workspace.HooksDetected(), ", "))
 }
