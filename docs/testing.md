@@ -43,7 +43,7 @@ inside waits on its own caller. A branch push and the commit tier take none of t
 The linter and the binary's build have jobs of their own, so they are not in the tests' queue: where
 machine.toml declares a job named `lint`, each golangci-lint run of a full push's `lint` member (linux and
 darwin, side by side) takes one of its slots (a branch push's lint is a few packages and takes none), and where it declares `build`, `task build`'s
-`go build` takes one. A job's `cores` is what a run of it gets (GOMAXPROCS and go's `-p`), so
+`go build` takes one. A job's `cores` is what a run of it gets (GOMAXPROCS, go's `-p` and `SKEIN_CORES`), so
 several slots at a low core count lint and build in parallel without taking the machine. A script
 that starts such a run takes the slot itself, since a PreToolUse hook sees only the line a person
 typed. Without those jobs the runs go as before. The rows are the machine's owner's to add; for a

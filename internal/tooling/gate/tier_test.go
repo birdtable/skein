@@ -31,7 +31,7 @@ func TestATierRunsPastARedAndListsTheCheapestFirst(t *testing.T) {
   green:
     deps: [fine]
     cmds: [{task: summary, vars: {TIER: pre-commit}}]
-  dear-red: {cmds: [{task: member, vars: {ID: dear-red, CMD: 'exit 4'}}]}
+  dear-red: {cmds: [{task: member, vars: {ID: dear-red, CMD: 'echo starting; echo "--- FAIL: TestDear (0.00s)"; exit 4'}}]}
   cheap-red: {cmds: [{task: member, vars: {ID: cheap-red, CMD: 'false'}}]}
   fine: {cmds: [{task: member, vars: {ID: fine, CMD: 'echo ran > fine.txt'}}]}
   elsewhere: {cmds: [{task: member, vars: {ID: elsewhere, CMD: 'exit 9'}}]}
@@ -52,8 +52,15 @@ func TestATierRunsPastARedAndListsTheCheapestFirst(t *testing.T) {
 	if !regexp.MustCompile(`(?s)red, cheapest first:.*cheap-red \(cost 1\).*dear-red \(cost 50\).*skipped:.*elsewhere: it does not run on \w+ \(it runs on plan9\)`).MatchString(out) {
 		t.Errorf("the summary does not list cheap-red, then dear-red, then elsewhere skipped with its reason:\n%s", out)
 	}
-	if !strings.Contains(out, "pre-push: 4 members, 2 red, 1 skipped") {
-		t.Errorf("the summary does not count 4 members, 2 red, 1 skipped:\n%s", out)
+	if !strings.Contains(out, "pre-push: 4 members, 2 red, 1 skipped; red: cheap-red, dear-red") {
+		t.Errorf("the summary does not count 4 members, 2 red, 1 skipped and name the red ones:\n%s", out)
+	}
+	// Each red member says its first failing line, where it printed one, and names its judge.
+	if !regexp.MustCompile(`(?s)dear-red \(cost 50\)[^\n]*\n[^\n]*first failing line: --- FAIL: TestDear \(0\.00s\)\n[^\n]*task run IDS=dear-red judges it`).MatchString(out) {
+		t.Errorf("the summary does not give dear-red's first failing line and its judge:\n%s", out)
+	}
+	if !strings.Contains(out, "task run IDS=cheap-red judges it") {
+		t.Errorf("the summary does not name cheap-red's judge:\n%s", out)
 	}
 	// The control: the same machinery over a green member passes.
 	if out, code := p.run(t, nil, "green", "LOAD=1000"); code != 0 || !strings.Contains(out, "pre-commit: 1 members, 0 red, 0 skipped") {

@@ -85,7 +85,8 @@ type Agent struct {
 	// Several, BoundRuns and AdoptedDown are observed.Answer's, for the plan.
 	Several, BoundRuns, AdoptedDown bool
 	// IdleSince is when an idle session went idle, zero when it is not idle
-	// or the record does not say.
+	// or the record does not say: the hook events' word where they said
+	// idle, the record's otherwise.
 	IdleSince time.Time
 	// Started is the ledger's last start of an agent read with no session
 	// record, and zero otherwise.
@@ -152,9 +153,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		if len(mine) == 1 {
 			rd := mine[0]
 			s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
-			if d.State == contract.Idle && rd.Err == nil {
-				s.IdleSince = rd.Record.Since()
-			}
+			s.IdleSince = idleSince(d, rd, a.Hook)
 			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
 		}
 		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
@@ -170,6 +169,20 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 	}
 	out.Others, out.Elsewhere = r.others(in.Folders, p.Unmatched)
 	return out
+}
+
+// idleSince is when the session rd, derived d, went idle, zero when it is
+// not idle or its record was not read: the hook events' word where they
+// said idle, since the record's status time can stand still through turns
+// it never saw, and the record's otherwise.
+func idleSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReading) time.Time {
+	switch {
+	case d.State != contract.Idle || rd.Err != nil:
+		return time.Time{}
+	case d.Source == contract.SourceHook && hook != nil:
+		return hook.Prompted()
+	}
+	return rd.Record.Since()
 }
 
 // others are the running sessions no agent matched in folders, in pid

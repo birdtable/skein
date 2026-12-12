@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"testing"
 	"time"
@@ -148,4 +149,72 @@ func TestEveryTableHasAKeepingRule(t *testing.T) {
 			t.Errorf("keeping.go has a rule for %s, which the record does not name", name)
 		}
 	}
+}
+
+// A read of the edges' sums while the sweep has rolled a day up and not yet
+// deleted its rows, the two separate transactions, counts each call once,
+// and a day read from its rollup says when its latest call was, not the
+// day's start.
+//
+// What it costs when this fails: doctor --edges run beside the Engine's
+// sweep counts a rolled-up day's calls twice, or says the last call of a
+// quiet kind was at midnight.
+func TestAReadBetweenTheSweepsRollUpAndItsDeletesCountsEachCallOnce(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	w, err := OpenMachineWriter(ctx, paths.Dirs{State: isolate.TempDir(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	last := day.Add(17*time.Hour + 52*time.Minute + 29*time.Second + 123456*time.Microsecond)
+	edge := func(id string, at time.Time, outcome string) spec.SpoolEvent {
+		return spec.SpoolEvent{ID: id, TS: at, Kind: spec.Kind("git", "fetch"), Src: edgeSrc, Machine: "box",
+			Data: map[string]any{"adapter": "git", "op": "fetch", "outcome": outcome, "target": "skein", "duration_ns": 1}}
+	}
+	if err := w.PutMachineEvents(ctx, []spec.SpoolEvent{
+		edge("a", day.Add(time.Hour), "ok"), edge("b", last, "ok"), edge("c", day.Add(2*time.Hour), "failed"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	read := func(when string) {
+		t.Helper()
+		got, err := w.MachineEventSums(ctx, spec.EdgeKindPrefix, day.Add(-time.Hour), day.Add(72*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		calls := map[string]int{}
+		var latest time.Time
+		for _, s := range got {
+			calls[string(s.Outcome)] += s.Count
+			if s.Latest.After(latest) {
+				latest = s.Latest
+			}
+		}
+		if calls["ok"] != 2 || calls["failed"] != 1 || !latest.Equal(last) {
+			t.Errorf("%s: %v calls, latest %s; want 2 ok and 1 failed, latest %s", when, calls, latest, last)
+		}
+	}
+	read("before the sweep")
+	// the roll-up of both classes, committed, and none of the deletes: a sweep
+	// read between its transactions, or stopped there
+	ok, failed := edgeClasses()
+	for _, c := range []edgeClass{ok, failed} {
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, rollUp(c), day.Add(24*time.Hour))
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var raw, rolled int
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE src = 'edges'), count(*) FILTER (WHERE src = 'edges-day') FROM events`).Scan(&raw, &rolled); err != nil || raw != 3 || rolled != 2 {
+		t.Fatalf("after the roll-up alone: %d edge rows and %d rollups (%v), want all 3 rows beside 2 rollups", raw, rolled, err)
+	}
+	read("between the roll-up and its deletes")
+	if _, err := w.SweepEdges(ctx, day.Add(24*time.Hour), day.Add(24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	read("after the sweep")
 }

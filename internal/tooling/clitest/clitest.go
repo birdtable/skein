@@ -366,6 +366,9 @@ type Process struct {
 	once   sync.Once
 	done   chan struct{}
 	state  *os.ProcessState
+	// left is each process of the tree, the leader apart, still running
+	// once the leader had ended: what Stop ended and the test is told of.
+	left []int
 }
 
 // runEnv is a run's environment: what this package's Main lets through
@@ -517,7 +520,12 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 		t.Fatalf("could not start the binary: %v", err)
 	}
 	p := &Process{tree: tree, output: out.Name(), done: make(chan struct{})}
-	t.Cleanup(func() { p.Stop() })
+	t.Cleanup(func() {
+		p.Stop()
+		if len(p.left) > 0 {
+			t.Errorf("%s left %d process(es) of its tree running after it ended (pids %v); they were ended, but the program must stop what it starts", filepath.Base(bin), len(p.left), p.left)
+		}
+	})
 	return p
 }
 
@@ -533,6 +541,9 @@ func (p *Process) Stop() Result {
 		return p.result()
 	default:
 	}
+	// The tree is read before the leader ends: once it has, nothing names
+	// the children it leaves.
+	pids, _ := proc.Pids(p.tree.ID) //nolint:errcheck // a tree not read has nothing to check after
 	go p.wait()
 	_ = proc.Interrupt(p.tree.ID) //nolint:errcheck // a tree already gone is stopped
 	select {
@@ -541,7 +552,22 @@ func (p *Process) Stop() Result {
 		_ = proc.Stop(p.tree.ID) //nolint:errcheck // the wait below says how it ended
 		<-p.done
 	}
+	p.endLeft(pids)
 	return p.result()
+}
+
+// endLeft ends each of pids, read before the leader ended, that still runs
+// and is not the leader, and notes it in left. A child that outlives its
+// parent is a leak: an Engine's worker kept a day's memory this way.
+func (p *Process) endLeft(pids []int) {
+	for _, pid := range pids {
+		if pid == p.tree.Leader.Pid() {
+			continue
+		}
+		if end, err := proc.EndTree(pid, 5*time.Second); err == nil && len(end.Signalled) > 0 {
+			p.left = append(p.left, pid)
+		}
+	}
 }
 
 // Wait waits for the process to end on its own, and is what it printed.
