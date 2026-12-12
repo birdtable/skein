@@ -15,8 +15,10 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// step is a setup step that hashes deps.lock and keeps vendor.
-var step = warm.Step{Run: []string{"make", "deps"}, Inputs: []string{"deps.lock"}, Outputs: []string{"vendor"}, Job: "build"}
+// aStep is a setup step that hashes deps.lock and keeps vendor.
+func aStep() warm.Step {
+	return warm.Step{Run: []string{"make", "deps"}, Inputs: []string{"deps.lock"}, Outputs: []string{"vendor"}, Job: "build"}
+}
 
 // worktree is a folder holding deps.lock with lock in it.
 func worktree(t *testing.T, base, name, lock string) string {
@@ -53,8 +55,7 @@ func (i *installer) run(_ context.Context, dir, job string, argv []string) (int,
 // outputs as the warm install; a second worktree on the same inputs gets
 // a clone of it and runs nothing; each is then current until its inputs
 // change or an output is made again by hand. A disk that can't clone runs
-// the step in each worktree. A missing input is named, and a step that
-// fails keeps no record.
+// the step in each worktree.
 //
 // What it costs when this fails: every worktree installs cold, a worktree
 // keeps an install from other inputs, or a reinstall by hand is refused
@@ -67,7 +68,7 @@ func TestOneWarmInstallPerHashIsClonedIntoEachWorktree(t *testing.T) {
 	c, in := &fake.Cloner{}, &installer{}
 	plan := func(root string) warm.Plan {
 		t.Helper()
-		p, err := warm.Decide(state, root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), step, false)
+		p, err := warm.Decide(state, root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), aStep(), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,22 +128,6 @@ func TestOneWarmInstallPerHashIsClonedIntoEachWorktree(t *testing.T) {
 	if _, err := warm.Apply(t.Context(), plan(g), no, in.run, now); err != nil || len(in.runs) != 3 || plan(g).What != warm.Current {
 		t.Errorf("g's clone with no clone: %v, runs %q", err, in.runs)
 	}
-	// a missing input is named; a failed step writes no record
-	e := filepath.Join(base, "e")
-	if err := os.MkdirAll(e, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := warm.Decide(state, e, "acme/hq", filepath.Join(state, "e.json"), step, false); err == nil || !strings.Contains(err.Error(), "input deps.lock") {
-		t.Errorf("e with no deps.lock: %v", err)
-	}
-	f := worktree(t, base, "f", "v3")
-	failing := &installer{code: 1}
-	if _, err := warm.Apply(t.Context(), plan(f), c, failing.run, now); err == nil || !strings.Contains(err.Error(), "make deps ended 1") {
-		t.Errorf("f's failing step: %v", err)
-	}
-	if _, ok, _ := warmed.Read(filepath.Join(state, "f.json")); ok {
-		t.Error("a failed step left a record")
-	}
 }
 
 // The brief's setup line says what skein warm would do in the agent's
@@ -157,7 +142,7 @@ func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
 	base := isolate.TempDir(t)
 	d := paths.Dirs{State: filepath.Join(base, "state")}
 	root := worktree(t, base, "wt", "v1")
-	need := warm.Need(d, "acme", "builder-2", root, "acme/hq", step)
+	need := warm.Need(d, "acme", "builder-2", root, "acme/hq", aStep())
 	if !strings.Contains(need, "vendor is not current for its inputs (deps.lock)") || !strings.Contains(need, "run skein warm --apply: it will run make deps in "+root+" under skein job build") {
 		t.Errorf("before warm: %q", need)
 	}
@@ -165,7 +150,7 @@ func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := warm.Decide(d.State, root, "acme/hq", warmed.RecordFile(agentDir, "acme/hq"), step, false)
+	p, err := warm.Decide(d.State, root, "acme/hq", warmed.RecordFile(agentDir, "acme/hq"), aStep(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,10 +158,45 @@ func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
 	if _, err := warm.Apply(t.Context(), p, &fake.Cloner{}, in.run, time.Now); err != nil {
 		t.Fatal(err)
 	}
-	if need := warm.Need(d, "acme", "builder-2", root, "acme/hq", step); need != "" {
+	if need := warm.Need(d, "acme", "builder-2", root, "acme/hq", aStep()); need != "" {
 		t.Errorf("after warm: %q", need)
 	}
-	if need := warm.Need(d, "acme", "builder-2", filepath.Join(base, "none"), "acme/hq", step); need != "" {
+	if need := warm.Need(d, "acme", "builder-2", filepath.Join(base, "none"), "acme/hq", aStep()); need != "" {
 		t.Errorf("with no inputs: %q", need)
+	}
+}
+
+// A missing input is named, and a step that fails keeps no record.
+//
+// What it costs when this fails: a worktree keeps an install from inputs
+// it could not read, or a failed install reads current.
+func TestAMissingInputIsNamedAndAFailedStepKeepsNoRecord(t *testing.T) {
+	t.Parallel()
+	base := isolate.TempDir(t)
+	state := filepath.Join(base, "state")
+	now := func() time.Time { return time.Date(2026, 12, 12, 21, 0, 0, 0, time.UTC) }
+	c := &fake.Cloner{}
+	plan := func(root string) warm.Plan {
+		t.Helper()
+		p, err := warm.Decide(state, root, "acme/hq", filepath.Join(state, filepath.Base(root)+".json"), aStep(), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	e := filepath.Join(base, "e")
+	if err := os.MkdirAll(e, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := warm.Decide(state, e, "acme/hq", filepath.Join(state, "e.json"), aStep(), false); err == nil || !strings.Contains(err.Error(), "input deps.lock") {
+		t.Errorf("e with no deps.lock: %v", err)
+	}
+	f := worktree(t, base, "f", "v3")
+	failing := &installer{code: 1}
+	if _, err := warm.Apply(t.Context(), plan(f), c, failing.run, now); err == nil || !strings.Contains(err.Error(), "make deps ended 1") {
+		t.Errorf("f's failing step: %v", err)
+	}
+	if _, ok, _ := warmed.Read(filepath.Join(state, "f.json")); ok {
+		t.Error("a failed step left a record")
 	}
 }

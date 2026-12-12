@@ -19,7 +19,7 @@ import (
 // Warm plans, and with --apply makes, the setup outputs of the worktree
 // it runs in, as file's roster declares its agent's repo's step.
 func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
-	f, code := load(d, file)
+	f, code := load(d, file) //nolint:contextcheck // the roster's load bounds its own registry read, as every command's does
 	if code != 0 {
 		return code
 	}
@@ -47,7 +47,7 @@ func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 		if err := os.Chdir(dir); err != nil {
 			return 0, err
 		}
-		return Job(d, JobOptions{Name: job, Argv: argv}), nil
+		return Job(d, JobOptions{Name: job, Argv: argv}), nil //nolint:contextcheck // skein job's run is its own root, with its own signals, as on the command line
 	}, time.Now)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%v", err))

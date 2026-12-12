@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// The fake clone is a copy of the folder, its subfolders and links, that
+// The fake clone is a copy of the folder and its subfolders, that
 // refuses a dst already there and, with No, is spec.ErrNoClone, as the
 // port says a clone behaves.
 //
@@ -28,16 +28,13 @@ func TestTheFakeCloneCopiesAFolderAndRefusesOneThere(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src, "a", "b", "f"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("a/b/f", filepath.Join(src, "l")); err != nil {
-		t.Fatal(err)
-	}
 	c := &fake.Cloner{}
 	dst := filepath.Join(dir, "dst")
 	if err := c.Clone(t.Context(), src, dst); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(filepath.Join(dst, "l")); err != nil || string(b) != "x" {
-		t.Errorf("the clone's link reads %q, %v", b, err)
+	if b, err := os.ReadFile(filepath.Join(dst, "a", "b", "f")); err != nil || string(b) != "x" {
+		t.Errorf("the clone's file reads %q, %v", b, err)
 	}
 	if err := c.Clone(t.Context(), src, dst); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a clone over a folder there: %v", err)

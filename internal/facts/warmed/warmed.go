@@ -167,7 +167,7 @@ func Keep(ctx context.Context, c spec.Cloner, root, template, hash string, outpu
 	err := keepIn(ctx, c, root, part, hash, outputs)
 	if err == nil {
 		if err = os.RemoveAll(template); err == nil {
-			err = os.Rename(part, template)
+			err = os.Rename(part, template) //nolint:forbidigo // a whole folder moves into place: go-files/write replaces a file, not a folder
 		}
 	}
 	return errors.Join(err, os.RemoveAll(part))

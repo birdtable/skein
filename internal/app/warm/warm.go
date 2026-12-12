@@ -88,6 +88,7 @@ func (p Plan) Line() string {
 		return fmt.Sprintf("%s is current: made from inputs %s (%s)", outs, Short(p.Hash), strings.Join(p.Step.Inputs, ", "))
 	case Clone:
 		return fmt.Sprintf("clone %s from the warm install for inputs %s, in place of what is there", outs, Short(p.Hash))
+	case Run:
 	}
 	return fmt.Sprintf("run %s in %s under skein job %s, for inputs %s, then keep %s as their warm install", strings.Join(p.Step.Run, " "), p.Root, p.Step.Job, Short(p.Hash), outs)
 }

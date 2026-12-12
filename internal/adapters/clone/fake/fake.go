@@ -1,5 +1,5 @@
 // Package fake is a spec.Cloner for tests: a plain copy of the folder,
-// files, folders and links, with each call recorded, or spec.ErrNoClone
+// its files and folders (os.CopyFS), with each call recorded, or spec.ErrNoClone
 // when No is set.
 package fake
 
@@ -8,7 +8,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -35,38 +34,10 @@ func (c *Cloner) Clone(ctx context.Context, src, dst string) error {
 	if _, err := os.Lstat(dst); err == nil {
 		return fs.ErrExist
 	}
-	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return err
-		}
-		to := filepath.Join(dst, rel)
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		switch {
-		case d.IsDir():
-			return os.MkdirAll(to, info.Mode().Perm())
-		case d.Type()&fs.ModeSymlink != 0:
-			link, err := os.Readlink(p)
-			if err != nil {
-				return err
-			}
-			return os.Symlink(link, to)
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(to, b, info.Mode().Perm())
-	})
+	err := ctx.Err()
+	if err == nil {
+		err = os.CopyFS(dst, os.DirFS(src))
+	}
 	if err != nil {
 		return errors.Join(err, os.RemoveAll(dst))
 	}
