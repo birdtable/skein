@@ -1,0 +1,66 @@
+package cmd
+
+// A sender's held notes: send --held lists them, and send --withdraw takes
+// one back while it is held.
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// withdraw lists the notes the caller has held for o.Name, or takes one back.
+// Only the sender, skein's notes in its name too, and the operator any.
+func withdraw(d paths.Dirs, o SendOptions) int {
+	fl, code := openFleet(d, o.File)
+	if fl == nil {
+		return code
+	}
+	if code := declared(fl, o.Name); code != 0 {
+		return code
+	}
+	from := caller()
+	all, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, o.Name)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", o.Name, err))
+	}
+	mine := all[:0:0]
+	for _, n := range all {
+		if n.From == from || from == formation.Operator {
+			mine = append(mine, n)
+		}
+	}
+	if o.Withdraw == "" {
+		for _, n := range mine {
+			first, _, _ := strings.Cut(n.Text, "\n")
+			con.Info("%s  %s  from %s  %s", n.ID, n.At.UTC().Format("Jan 2 15:04Z"), n.From, first)
+		}
+		return ui.End(ui.Done(fmt.Sprintf("%d note(s) held for %s that %s may withdraw", len(mine), o.Name, from)))
+	}
+	i := slices.IndexFunc(mine, func(n inbox.Note) bool { return n.ID == o.Withdraw })
+	if i < 0 {
+		if j := slices.IndexFunc(all, func(n inbox.Note) bool { return n.ID == o.Withdraw }); j >= 0 {
+			return ending.As(ending.Refused, ui.Die("the note %s was sent by %s, and only its sender withdraws it", o.Withdraw, all[j].From))
+		}
+		return ending.As(ending.Usage, ui.Die("no note %s is held for %s: it was delivered already, withdrawn, or never posted. %s lists what is held", o.Withdraw, o.Name,
+			names.Expand(names.Tool+" {send} "+o.Name+" --held")))
+	}
+	if con.DryRun() {
+		return ui.End(ui.NeedsYou(fmt.Sprintf("would withdraw the note %s held for %s", o.Withdraw, o.Name),
+			applyLine(names.Expand(names.Tool+" {send} "+o.Name+" --withdraw "+o.Withdraw+" --apply"))))
+	}
+	n, at, why := mine[i], fleetNow(), "withdrawn by "+from
+	if err := inbox.Drop(fl.Dirs, fl.Roster.Project, o.Name, n.ID, why, at); err != nil {
+		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
+	}
+	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
+	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
+}

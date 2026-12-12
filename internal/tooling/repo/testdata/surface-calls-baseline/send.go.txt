@@ -1,10 +1,7 @@
-send.go formation.Operator
 send.go guard.NameHolder
 send.go inbox.BodyID
 send.go inbox.BodyID
 send.go inbox.BodyPath
-send.go inbox.Drop
-send.go inbox.Held
 send.go inbox.Held
 send.go inbox.HeldFrom
 send.go inbox.KeepBody
@@ -14,8 +11,6 @@ send.go inbox.MaxBody
 send.go inbox.MaxText
 send.go inbox.Note
 send.go inbox.Note
-send.go inbox.Note
-send.go inbox.Note
 send.go inbox.Nudge
 send.go inbox.Pending
 send.go inbox.Pointer
@@ -23,8 +18,6 @@ send.go inbox.Post
 send.go inbox.Replace
 send.go ledger.Append
 send.go ledger.Append
-send.go ledger.Append
-send.go ledger.DropLine
 send.go ledger.DropLine
 send.go ledger.HeldNote
 send.go ledger.WithYouLine
