@@ -44,48 +44,63 @@ func (c *Crew) Counted(a plan.Agent) plan.Agent {
 	if !a.OnDemand {
 		return a
 	}
-	if c.SweepOnly != "" && a.Name != c.SweepOnly {
-		return a // a send's plan counts no other agent's notes (only)
+	if c.SweepOnly != "" {
+		// a send's plan counts no other agent's notes (only), and its own
+		// agent's count is the send's sweep's (SweepFor)
+		return a
 	}
-	_, n, err := c.sweep(a.Name)
+	s, err := c.sweep(a.Name)
 	if err != nil {
 		a.HeldUnread = err.Error()
 		return a
 	}
-	a.Held = n
+	a.Held = s.waking
 	return a
 }
 
-// SweepFor is a send's sweep of name's notes; the read that follows it
-// sweeps no other agent's, whose counts a send's plan never reads.
-func (c *Crew) SweepFor(name string) (gone, waking int, err error) {
+// SweepFor is a send's sweep of name's notes, its one read of them: how
+// many it took out, and how many still wait, as Pending counts them, those
+// it took out left out under a dry run too. The reads that follow it read no
+// agent's notes (SweepOnly).
+func (c *Crew) SweepFor(name string) (gone, left int, err error) {
 	c.SweepOnly = name
-	return c.sweep(name)
+	s, err := c.sweep(name)
+	return s.gone, s.left, err
 }
 
+// swept is what a sweep of one agent's notes came to: how many it took out
+// that would have woken it, how many still wake it (those an agent or a
+// person sent), and how many still wait, skein's own among them, as
+// Pending counts them.
+type swept struct{ gone, waking, left int }
+
 // sweep takes the notes held for agent that no longer apply out of its
-// inbox, and returns how many that would have woken it, and how many still
-// wake it: those an agent or a person sent. Under a dry run it says which it
-// would drop, writes nothing, and counts them gone.
-func (c *Crew) sweep(agent string) (gone, waking int, err error) {
+// inbox. Under a dry run it says which it would drop, writes nothing, and
+// counts them gone.
+func (c *Crew) sweep(agent string) (s swept, err error) {
 	held, err := c.Mail.Held(c.Roster.Project, agent)
 	if err != nil {
-		return 0, 0, err
+		return s, err
 	}
 	ttl, limited := c.Roster.HeldNoteLimit()
 	now := c.Now()
 	states, serr := heldStates(held.Notes, c.TicketState)
 	for _, n := range held.Notes {
-		if n.Quiet || !n.Sent {
+		if n.Quiet {
+			continue
+		}
+		if !n.Sent {
+			s.left++
 			continue
 		}
 		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why) {
-			gone++
+			s.gone++
 			continue
 		}
-		waking++
+		s.waking++
+		s.left++
 	}
-	return gone, waking, nil
+	return s, nil
 }
 
 // stale is why n no longer applies, "" while it does.

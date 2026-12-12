@@ -22,7 +22,9 @@ func (c *Crew) MarkWithYou() {
 		a := &c.Agents[i]
 		a.WithYou = with[a.Name]
 		if a.WithYou == "" {
-			c.kick(a.Name)
+			if c.SweepOnly == "" { // a send nudges its own agent, and the others are the Engine's worker's to kick
+				c.kick(a.Name)
+			}
 			continue
 		}
 		if a.Held == 0 {
