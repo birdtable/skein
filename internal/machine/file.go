@@ -445,9 +445,10 @@ type Job struct {
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
 	// Cores is how many cores one run of this job may use: skein job hands
-	// it to the run as GOMAXPROCS and go's -p, so a slot is a count of cores
-	// and not a count of runs that each take the whole machine. Unset (0)
-	// leaves the run its own choice. CoreErrors holds slots x cores under
+	// it to the run as GOMAXPROCS, go's -p and SKEIN_CORES (spec.EnvCores),
+	// so a slot is a count of cores and not a count of runs that each take
+	// the whole machine. Unset (0) leaves the run its own choice, with no
+	// SKEIN_CORES. CoreErrors holds slots x cores under
 	// the machine's cores less JobCoreReserve.
 	Cores int `toml:"cores"`
 	// QuickPackages is the most packages a go test run may name and still

@@ -90,16 +90,19 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 }
 
 // setCores gives the process, and so the command it hands its
-// environment to, GOMAXPROCS=n and go's -p=n at the end of GOFLAGS, and
-// returns what puts both back. n of 0 changes nothing.
+// environment to, GOMAXPROCS=n, go's -p=n at the end of GOFLAGS and
+// SKEIN_CORES=n (kspec.EnvCores), and returns what puts them back. n of 0
+// only takes SKEIN_CORES away, so a session's figure is never the job's,
+// and leaves the rest as it was.
 func setCores(n int) (func() error, error) {
-	if n <= 0 {
-		return func() error { return nil }, nil
-	}
 	var undo []func() error
 	set := func(key, val string) error {
 		prev, had := os.LookupEnv(key) //nolint:forbidigo // the job's environment is read where the job is set up
-		if err := os.Setenv(key, val); err != nil {
+		err := os.Unsetenv(key)
+		if val != "" {
+			err = os.Setenv(key, val)
+		}
+		if err != nil {
 			return err
 		}
 		undo = append(undo, func() error {
@@ -117,8 +120,14 @@ func setCores(n int) (func() error, error) {
 		}
 		return err
 	}
+	if n <= 0 {
+		if err := set(kspec.EnvCores, ""); err != nil {
+			return restore, errors.Join(fmt.Errorf("the run's %s: %w", kspec.EnvCores, err), restore())
+		}
+		return restore, nil
+	}
 	flags := strings.TrimSpace(os.Getenv("GOFLAGS") + fmt.Sprintf(" -p=%d", n)) //nolint:forbidigo // as above
-	for _, kv := range [][2]string{{"GOMAXPROCS", strconv.Itoa(n)}, {"GOFLAGS", flags}} {
+	for _, kv := range [][2]string{{"GOMAXPROCS", strconv.Itoa(n)}, {"GOFLAGS", flags}, {kspec.EnvCores, strconv.Itoa(n)}} {
 		if err := set(kv[0], kv[1]); err != nil {
 			return restore, errors.Join(fmt.Errorf("the run's %s: %w", kv[0], err), restore())
 		}
