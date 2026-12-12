@@ -181,8 +181,12 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 }
 
 // Settled is whether the session has done what it was asked: idle with the
-// request delivered, or no longer running at all.
+// request delivered, or no longer running at all. It is asked by a stop
+// waiting on a stand-down, which reads the fleet again every few hundred
+// milliseconds, and no held note decides one: from its first ask, the
+// crew's reads ask each agent's held notes once (NotesOnce).
 func (c *Crew) Settled(name string, r Request) (string, bool) {
+	c.NotesOnce = true
 	switch {
 	case !c.World.Observed[name].Held:
 		return name + "'s session has ended", true
