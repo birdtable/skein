@@ -1,0 +1,2 @@
+body: '- `skein send`, `park` and the Engine worker ask Superset about every session at once, which started up to eight `superset terminals list` processes together and took 139% of a core. They now read one `superset snapshot` for the sessions it shows running and list a workspace only for one it does not, one list at a time.'
+time: 2026-12-12T18:35:00.000000+01:00
