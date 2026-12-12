@@ -32,13 +32,17 @@ func (w *Writer) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO job_runs (machine, job, slot, started_at, queued_at, ended_at, "exit",
-			project, agent, kind, priority, command, load_start, load_end, pressure_start, pressure_end)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			project, agent, kind, priority, command, load_start, load_end, pressure_start, pressure_end,
+			cpu_s, rss_peak, load_max, load_mean, load_suspect)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (machine, job, slot, started_at) DO UPDATE SET
-			ended_at = excluded.ended_at, "exit" = excluded."exit", load_end = excluded.load_end, pressure_end = excluded.pressure_end`,
+			ended_at = excluded.ended_at, "exit" = excluded."exit", load_end = excluded.load_end, pressure_end = excluded.pressure_end,
+			cpu_s = excluded.cpu_s, rss_peak = excluded.rss_peak, load_max = excluded.load_max, load_mean = excluded.load_mean,
+			load_suspect = excluded.load_suspect`,
 			r.Machine, r.Job, r.Slot, r.StartedAt.UTC(), r.QueuedAt.UTC(), ended, exit,
 			null(r.Project), null(r.Agent), null(r.Kind), r.Priority, r.Command,
-			nullFloat(r.LoadStart), nullFloat(r.LoadEnd), null(r.PressureStart), null(r.PressureEnd))
+			nullFloat(r.LoadStart), nullFloat(r.LoadEnd), null(r.PressureStart), null(r.PressureEnd),
+			nullFloat(r.CPUS), nullInt(r.RSSPeak), nullFloat(r.LoadMax), nullFloat(r.LoadMean), r.LoadSuspect)
 		if err != nil {
 			return fmt.Errorf("record the %s run on %s from %s: %w", r.Job, r.Machine, r.StartedAt.UTC().Format(time.RFC3339), refusedRow(err))
 		}
@@ -56,7 +60,8 @@ func (w *Writer) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time
 // committed.
 func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.JobRun, err error) {
 	rows, err := w.s.db.QueryContext(ctx, `SELECT job, slot, started_at, queued_at, ended_at, "exit", project, agent, kind,
-		priority, command, load_start, load_end, pressure_start, pressure_end FROM job_runs
+		priority, command, load_start, load_end, pressure_start, pressure_end,
+		cpu_s, rss_peak, load_max, load_mean, load_suspect FROM job_runs
 		WHERE machine = ? AND started_at >= ? AND (? = '' OR agent = ?) ORDER BY started_at, job, slot`,
 		ask.Machine, ask.Since.UTC(), ask.Agent, ask.Agent)
 	if err != nil {
@@ -68,9 +73,11 @@ func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.J
 		var ended sql.NullTime
 		var exit sql.NullInt64
 		var project, agent, kind, pStart, pEnd sql.NullString
-		var lStart, lEnd sql.NullFloat64
+		var lStart, lEnd, cpu, lMax, lMean sql.NullFloat64
+		var rss sql.NullInt64
+		var suspect sql.NullBool
 		if err := rows.Scan(&r.Job, &r.Slot, &r.StartedAt, &r.QueuedAt, &ended, &exit, &project, &agent, &kind,
-			&r.Priority, &r.Command, &lStart, &lEnd, &pStart, &pEnd); err != nil {
+			&r.Priority, &r.Command, &lStart, &lEnd, &pStart, &pEnd, &cpu, &rss, &lMax, &lMean, &suspect); err != nil {
 			return nil, fmt.Errorf("read the job runs on %s: %w", ask.Machine, err)
 		}
 		r.StartedAt, r.QueuedAt = r.StartedAt.UTC(), r.QueuedAt.UTC()
@@ -84,6 +91,11 @@ func (w *Writer) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (out []spec.J
 		}
 		r.Project, r.Agent, r.Kind, r.PressureStart, r.PressureEnd = project.String, agent.String, kind.String, pStart.String, pEnd.String
 		r.LoadStart, r.LoadEnd = floatOf(lStart), floatOf(lEnd)
+		r.CPUS, r.LoadMax, r.LoadMean = floatOf(cpu), floatOf(lMax), floatOf(lMean)
+		r.LoadSuspect = suspect.Valid && suspect.Bool
+		if rss.Valid {
+			r.RSSPeak = &rss.Int64
+		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -95,6 +107,14 @@ func nullFloat(f *float64) sql.NullFloat64 {
 		return sql.NullFloat64{}
 	}
 	return sql.NullFloat64{Float64: *f, Valid: true}
+}
+
+// nullInt is n as a column takes it: NULL for nil.
+func nullInt(n *int64) sql.NullInt64 {
+	if n == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *n, Valid: true}
 }
 
 // floatOf is a column's f: nil for NULL.
