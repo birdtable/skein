@@ -5,6 +5,7 @@ package cmd
 
 import (
 	"context"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"slices"
 	"time"
 
@@ -175,7 +176,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
-		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
+		r.Unarmed = lifecycle.PointsOffWired(ctx, f.ClonesIn(d))
 		r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
 		markBudgets(ctx, d, f.Path(), &r)
 	}
