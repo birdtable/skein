@@ -14,7 +14,7 @@ import (
 // store of a language's tooling are the tool's own, and skein is agnostic to
 // which tools an agent runs. A name is matched whole and in any case, with
 // an underscore or a dot ending it, so GOLANGCI_LINT_CACHE holds golangci.
-var toolNames = []string{
+var toolNames = []string{ //nolint:gochecknoglobals // a read-only list the rule reads
 	"GOCACHE", "GOMODCACHE", "GOPATH", "GOFLAGS", "GOMAXPROCS", "GOROOT", "GOPROXY",
 	"node_modules", "package.json", "package-lock.json", "Makefile",
 	"golangci", "gotestsum", "playwright", "npm", "npx", "pnpm", "yarn", "cargo", "pip", "pytest", "webpack",
@@ -33,7 +33,7 @@ func escaped(names []string) []string {
 // toolNameExceptions are the files outside the adapters that may name a
 // tool, each with why. Only a file that reads a tool's name as data, never
 // one that manages the tool's folders or flags, belongs here.
-var toolNameExceptions = map[string]string{
+var toolNameExceptions = map[string]string{ //nolint:gochecknoglobals // a read-only table of named files
 	"internal/view/read/agent.go":          "the agent view labels a process by the program it runs",
 	"internal/domain/redact/rules_more.go": "a registry token's shape is a secret to redact, not a tool skein runs",
 }
@@ -80,6 +80,7 @@ func toolNameHits(src []byte) []string {
 // What it costs when this fails: skein starts to know one language's tooling,
 // and the next tool an agent uses is one more thing it has to be taught.
 func TestNoCodeOutsideTheAdaptersNamesATool(t *testing.T) {
+	t.Parallel()
 	files := filesIn(t, toolNameSource)
 	if len(files) < 100 {
 		t.Fatalf("read %d files: the guard looked at almost nothing", len(files))
@@ -109,6 +110,7 @@ func TestNoCodeOutsideTheAdaptersNamesATool(t *testing.T) {
 // What it costs when this fails: the guard above passes on code that names a
 // tool, or fails on words that do not.
 func TestTheToolNameRuleSeesWhatItShould(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		src  string
 		want int
