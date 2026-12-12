@@ -552,3 +552,33 @@ when nothing stands open and nothing is unread, 1 when something stands open
 notice, a stall, a start still queued) and 4 when something could not be read,
 even beside an open item. An unread count is never 0. The report lists each
 reason; `--json` prints the verdict.
+
+## Probes
+
+A check that needs no model turn is a `[[probe]]` in machine.toml: a command the Engine runs on a
+timer, which tells its agent only when it fails. A probe that passes costs no token.
+
+```toml
+# machine.toml
+[[probe]]
+name    = "disk"                    # told apart by its name; each is used once
+command = ["df", "-h", "/"]         # the program and its arguments, never a shell line
+every   = "10m"                     # at least 1m
+agent   = "hub"                     # the roster agent told when the command exits non-zero
+timeout = "30s"                     # optional, 30s unset, never past every
+```
+
+The command runs with a bare environment, a folder of skein's own and its timeout; skein does not
+sandbox what it does. `skein check`
+refuses an empty command, an unnamed agent, an `every` under a minute or not a time, a `timeout`
+past `every` and a name used twice, and warns of a probe whose agent this roster does not name:
+machine.toml is the whole machine's, so another project's roster may.
+
+The Engine's watch round runs a probe once it is due, `every` after its last run, which the fleet's
+database keeps, so a restart neither repeats a run nor skips one. Nothing runs without `--apply`:
+`skein plan` says each probe's command and its next due time. A command that exits 0 tells nobody. A
+non-zero exit sends its agent one inbox note, with the exit code and up to 4 KB of the output,
+redacted, and sends no more while the failure lasts, whatever the exit code becomes; the next pass
+re-arms it. A run that reads nothing (a program that is not found, a timeout, output past its cap)
+wakes nobody: it writes a `probe.unread` line in the ledger, and `skein doctor` warns after three
+in a row.

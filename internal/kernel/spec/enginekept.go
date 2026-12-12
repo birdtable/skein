@@ -16,15 +16,18 @@ const (
 	EngineWaitPath     = "/wait"
 	EngineWaitDonePath = "/wait-done"
 	EngineWaitsPath    = "/waits"
+	EngineProbePath    = "/probe"
+	EngineProbesPath   = "/probes"
 )
 
-// EngineKept is both ports, as the engine's client implements them. A
+// EngineKept is the three ports, as the engine's client implements them. A
 // socket that does not answer is ErrEngineDown. A wait of a fleet the
 // engine does not own is ErrEngineNotOwned; a send is counted whichever
 // fleets it owns.
 type EngineKept interface {
 	SendLog
 	WaitRecord
+	ProbeRecord
 }
 
 // UnwiredKept is an EngineKept with no engine to ask: each call is
@@ -46,6 +49,12 @@ func (u UnwiredKept) RemoveWait(context.Context, string, Wait) error { return u.
 
 // Waits is WaitRecord's.
 func (u UnwiredKept) Waits(context.Context, string) ([]Wait, error) { return nil, u.down() }
+
+// PutProbe is ProbeRecord's.
+func (u UnwiredKept) PutProbe(context.Context, string, ProbeState) error { return u.down() }
+
+// Probes is ProbeRecord's.
+func (u UnwiredKept) Probes(context.Context, string) ([]ProbeState, error) { return nil, u.down() }
 
 // EngineSent asks the engine to count one message before it is sent, and
 // to record it where the count is under the limit: a SendCount.
@@ -89,4 +98,24 @@ type EngineWaitsAsk struct {
 type EngineWaits struct {
 	Contract int    `json:"contract"`
 	Rows     []Wait `json:"rows"`
+}
+
+// EngineProbe names one probe's state of the fleet Project, to put.
+type EngineProbe struct {
+	Contract int        `json:"contract"`
+	Project  string     `json:"project"`
+	State    ProbeState `json:"state"`
+}
+
+// EngineProbesAsk asks for the probe states of the fleet Project.
+type EngineProbesAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineProbes answers it: the fleet's probe states as they have committed,
+// empty where it has none.
+type EngineProbes struct {
+	Contract int          `json:"contract"`
+	Rows     []ProbeState `json:"rows"`
 }

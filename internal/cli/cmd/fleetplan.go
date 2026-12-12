@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/watch"
 )
 
 // PlanOptions are plan's and up's flags.
@@ -158,7 +159,7 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 	}
 	place(ctx, fl, &p)
 	p.Warnings = append(append(append(p.Warnings, fl.inbound(ctx)...), fl.homeWrites(ctx, p)...), fl.bareNotes(ctx)...)
-	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), append(fl.runtimeNotes(), fl.hooksNote()...) //nolint:contextcheck // only the runtime is read here: nothing is woken
+	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), append(append(fl.runtimeNotes(), fl.hooksNote()...), watch.ProbePlanLines(ctx, fl.Roster.Project, probeSpecs(fl), engineKept(fl.Dirs.State))...) //nolint:contextcheck // only the runtime is read here: nothing is woken
 	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
 	return p, 0
 }

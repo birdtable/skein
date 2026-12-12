@@ -1,6 +1,6 @@
 package engineclient
 
-// The sends counted and the CI waits kept, asked of the socket: spec.SendLog and spec.WaitRecord, each call one request.
+// The sends counted and the CI waits kept, asked of the socket: spec.SendLog, spec.WaitRecord and spec.ProbeRecord, each call one request.
 
 import (
 	"context"
@@ -48,6 +48,21 @@ func (c Client) Waits(ctx context.Context, project string) ([]spec.Wait, error) 
 		return nil, err
 	}
 	return got.Rows, nil
+}
+
+// PutProbe is spec.ProbeRecord's.
+func (c Client) PutProbe(ctx context.Context, project string, st spec.ProbeState) error {
+	return c.write(ctx, spec.EngineProbePath, spec.EngineProbe{Contract: spec.DoorVersion, Project: project, State: st})
+}
+
+// Probes is spec.ProbeRecord's: the fleet's probe states as the engine has
+// committed them.
+func (c Client) Probes(ctx context.Context, project string) ([]spec.ProbeState, error) {
+	var got spec.EngineProbes
+	if err := c.ask(ctx, spec.EngineProbesPath, spec.EngineProbesAsk{Contract: spec.DoorVersion, Project: project}, &got); err != nil {
+		return nil, err
+	}
+	return got.Rows, contract(got.Contract)
 }
 
 // ask posts m to path and reads the engine's answer into out.

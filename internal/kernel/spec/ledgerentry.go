@@ -48,6 +48,12 @@ const (
 	// to warn_at of its per_item budget: the item its ticket, the spend and
 	// the budget its reason. It stops nothing.
 	LedgerBudgetWarned = "budget.warned"
+	// LedgerProbeFailed is a machine probe's command that began a failure
+	// episode, told to its agent once: the probe and its exit the reason.
+	LedgerProbeFailed = "probe.failed"
+	// LedgerProbeUnread is a probe's run that read nothing (a program
+	// missing, a timeout, a record that would not keep it), told to nobody.
+	LedgerProbeUnread = "probe.unread"
 	// LedgerDecision is a guard's answer to a hook's question, its outcome
 	// and the question's id, once for each question.
 	LedgerDecision = "decision"

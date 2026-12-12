@@ -660,6 +660,17 @@ CREATE TABLE IF NOT EXISTS prices (
   version VARCHAR,
   PRIMARY KEY (model, from_day)
 );
+CREATE TABLE IF NOT EXISTS probe_runs (
+  project VARCHAR NOT NULL,
+  name VARCHAR NOT NULL,
+  last_run_at TIMESTAMPTZ NOT NULL,
+  failing_since TIMESTAMPTZ,
+  code BIGINT NOT NULL,
+  output VARCHAR NOT NULL,
+  unread BIGINT NOT NULL CHECK (unread >= 0),
+  why VARCHAR NOT NULL,
+  PRIMARY KEY (project, name)
+);
 CREATE TABLE IF NOT EXISTS projects (
   name VARCHAR NOT NULL,
   roster VARCHAR NOT NULL CHECK (roster LIKE '/%' OR roster LIKE '_:%'),

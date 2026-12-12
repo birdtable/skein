@@ -1,6 +1,6 @@
 package door
 
-// The calls for the CI waits an owned fleet's database keeps, held as the
+// The calls for the CI waits and the probes' states an owned fleet's database keeps, held as the
 // writes of its rows are (rows.go), and for the count of a send, which the
 // machine's database keeps, so no fleet needs to be owned for it.
 
@@ -8,11 +8,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// keptRoutes adds the four calls to mux, reaching k.
+// keptRoutes adds the calls to mux, reaching k.
 func keptRoutes(mux *http.ServeMux, k Keeper) {
 	mux.HandleFunc("POST "+spec.EngineSentPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineSent
@@ -37,6 +38,18 @@ func keptRoutes(mux *http.ServeMux, k Keeper) {
 				ws = []spec.Wait{}
 			}
 			return spec.EngineWaits{Contract: spec.DoorVersion, Rows: ws}, err
+		})
+	ask(mux, k, spec.EngineProbesPath, func(m *spec.EngineProbesAsk) (*int, string) { return &m.Contract, m.Project },
+		func(ctx context.Context, r Rows, m *spec.EngineProbesAsk) (any, error) {
+			ps, err := r.Probes(ctx, m.Project)
+			return spec.EngineProbes{Contract: spec.DoorVersion, Rows: slices.Concat([]spec.ProbeState{}, ps)}, err
+		})
+	write(mux, k, spec.EngineProbePath, func(m *spec.EngineProbe) (*int, string) { return &m.Contract, m.Project },
+		func(ctx context.Context, r Rows, m *spec.EngineProbe) error {
+			if err := m.State.Check(); err != nil {
+				return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+			}
+			return r.PutProbe(ctx, m.Project, m.State)
 		})
 	head := func(m *spec.EngineWait) (*int, string) { return &m.Contract, m.Project }
 	write(mux, k, spec.EngineWaitPath, head, func(ctx context.Context, r Rows, m *spec.EngineWait) error {

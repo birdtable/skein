@@ -35,6 +35,7 @@ internal/adapters/notice/fake	HOST-11
 internal/adapters/notify	HOST-11
 internal/adapters/notify/fake	HOST-11
 internal/adapters/notify/ntfy	HOST-11
+internal/adapters/probe	HOST-11
 internal/adapters/proc	HOST-11
 internal/adapters/runtime/claude	HOST-11
 internal/adapters/runtime/claude/pin	HOST-11

@@ -80,7 +80,8 @@ type ChainRows interface {
 type HostRows interface {
 	// GivenCopies keeps what the Host was last given (given.go).
 	spec.GivenCopies
-	spec.WaitRecord // the CI waits kept (kept.go)
+	spec.WaitRecord  // the CI waits kept (kept.go)
+	spec.ProbeRecord // the probes' states kept (kept.go)
 	// The starts the Host holds, and the Orchestrator's queue rows of them
 	// (hostqueue.go).
 	spec.HostQueue

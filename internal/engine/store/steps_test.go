@@ -77,12 +77,13 @@ func numberAt(t *testing.T, path, query string) int {
 }
 
 // A database v0.4.0 made holds the record's tables and no version: opened, it
-// steps to version 1 and keeps its rows, and opened again it stays there.
+// steps to the record's last version and keeps its rows, and opened again it
+// stays there.
 //
 // What it costs when this fails: the first open after the upgrade loses the
 // fleet's record or remakes it, or a database is never given a version and
 // the next step is made over it again.
-func TestADatabaseVersionZeroFourMadeStepsToOneAndKeepsItsRows(t *testing.T) {
+func TestADatabaseVersionZeroFourMadeStepsToTheLastAndKeepsItsRows(t *testing.T) {
 	t.Parallel()
 	for _, o := range openers() {
 		t.Run(o.name, func(t *testing.T) {
@@ -109,8 +110,8 @@ func TestADatabaseVersionZeroFourMadeStepsToOneAndKeepsItsRows(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if v := numberAt(t, p, "SELECT max(version) FROM "+migrate.Table); v != 1 {
-				t.Errorf("%s database v0.4.0 made is at version %d after two opens, want 1", o.name, v)
+			if v := numberAt(t, p, "SELECT max(version) FROM "+migrate.Table); v != 2 {
+				t.Errorf("%s database v0.4.0 made is at version %d after two opens, want 2", o.name, v)
 			}
 			if n := numberAt(t, p, o.count); n != 1 {
 				t.Errorf("%s database kept %d of the row v0.4.0 wrote, want 1", o.name, n)
@@ -144,16 +145,16 @@ func TestADatabaseANewerSkeinWroteIsRefusedOnOpen(t *testing.T) {
 				t.Fatal(err)
 			}
 			raw(t, p, "CREATE TABLE IF NOT EXISTS "+migrate.Table+" (version INTEGER PRIMARY KEY)",
-				"INSERT INTO "+migrate.Table+" (version) VALUES (2)")
+				"INSERT INTO "+migrate.Table+" (version) VALUES (3)")
 			db, err = o.open(t.Context(), d)
 			if err == nil {
 				_ = db.Close()
-				t.Fatalf("%s database at version 2 opened, want it refused as a newer skein's", o.name)
+				t.Fatalf("%s database at version 3 opened, want it refused as a newer skein's", o.name)
 			}
 			said := err.Error()
 			if !errors.Is(err, ErrNewer) || !strings.Contains(said, "a newer skein wrote it") ||
-				!strings.Contains(said, "version 2") || !strings.Contains(said, "last step is 1") || !strings.Contains(said, p) {
-				t.Errorf("%s database at version 2: %v, want ErrNewer naming it, version 2 and the last step, 1", o.name, err)
+				!strings.Contains(said, "version 3") || !strings.Contains(said, "last step is 2") || !strings.Contains(said, p) {
+				t.Errorf("%s database at version 3: %v, want ErrNewer naming it, version 3 and the last step, 2", o.name, err)
 			}
 		})
 	}
@@ -195,8 +196,8 @@ func TestThisBuildHasTheRecordsStepsAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stepsBuilt != "" || len(all) != 1 {
-			t.Errorf("this build linked stepsBuilt %q and has %d steps, want none linked and 1", stepsBuilt, len(all))
+		if stepsBuilt != "" || len(all) != 2 {
+			t.Errorf("this build linked stepsBuilt %q and has %d steps, want none linked and 2", stepsBuilt, len(all))
 		}
 	}
 }
