@@ -44,7 +44,13 @@ type rowsKeeper struct {
 	anchors  []spec.AnchorRow
 	events   []spec.EngineEvent
 	recorded []string // each line recorded, "<project> <line>"
+	// spanned, where above 0, is how many agents Report answers, each with
+	// spanSessions sessions: a span longer than one answer.
+	spanned int
 }
+
+// spanSessions is the sessions of each agent of a spanned report.
+const spanSessions = 200
 
 // Ledger is the fleet's rows: the fake keeps no ledger of a fleet apart.
 func (k *rowsKeeper) Ledger(ctx context.Context, fleet string, _ bool) (door.Rows, error) {
@@ -201,6 +207,17 @@ func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.L
 // Report answers one agent whose session names a transcript, which the
 // door reads for its sent messages and never sends.
 func (k *rowsKeeper) Report(_ context.Context, q spec.ReportAsk) ([]spec.ReportAgent, error) {
+	if k.spanned > 0 {
+		out := make([]spec.ReportAgent, 0, k.spanned)
+		for i := range k.spanned {
+			a := spec.ReportAgent{Agent: fmt.Sprintf("builder-%03d", i), Kinds: []spec.ReportKind{}}
+			for j := range spanSessions {
+				a.Sessions = append(a.Sessions, spec.ReportSession{ID: fmt.Sprintf("session-%03d-%03d", i, j), Started: q.From, Transcript: "/nowhere/s.jsonl"})
+			}
+			out = append(out, a)
+		}
+		return out, nil
+	}
 	return []spec.ReportAgent{{Agent: "hub", Sessions: []spec.ReportSession{{ID: "s1", Started: q.From, Transcript: "/nowhere/s1.jsonl", Woke: true}},
 		Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Unread: 5, Notes: 6}}, nil
 }

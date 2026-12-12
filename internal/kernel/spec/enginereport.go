@@ -15,13 +15,16 @@ const EngineReportPath = "/report"
 // ReportAsk asks for what each agent of the fleet Project did from From to
 // To, inclusive. WakeWithin is how near to a session's start a note's
 // delivery is for the note to have woken it, [report] wake_within; 0 is a
-// minute.
+// minute. After, where set, asks for the agents named after it alone: the
+// door's next page, after the last agent of the one before; ReportRows
+// reads every agent whatever it says.
 type ReportAsk struct {
 	Contract   int           `json:"contract"`
 	Project    string        `json:"project"`
 	From       time.Time     `json:"from"`
 	To         time.Time     `json:"to"`
 	WakeWithin time.Duration `json:"wake_within"`
+	After      string        `json:"after,omitempty"`
 }
 
 // A ReportSession is one main session of an agent that ran in the span.
@@ -82,10 +85,13 @@ type ReportKind struct {
 	InUnread int64   `json:"in_unread"`
 }
 
-// EngineReportRows answers it, an agent's row each, by agent.
+// EngineReportRows answers it, an agent's row each, by agent: a page of
+// them up to DoorPageBytes unless its one agent is larger. More says agents
+// follow the last of these, which the next page reads after.
 type EngineReportRows struct {
 	Contract int           `json:"contract"`
 	Agents   []ReportAgent `json:"agents"`
+	More     bool          `json:"more,omitempty"`
 }
 
 // ReportRows reads a fleet's span from its rows: each session's Sent is left

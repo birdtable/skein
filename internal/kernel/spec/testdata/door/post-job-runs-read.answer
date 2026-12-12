@@ -24,3 +24,4 @@ runs[].load_mean *float64 omitempty
 runs[].load_suspect bool omitempty
 runs[].tree string omitempty
 runs[].proves string omitempty
+more bool omitempty
