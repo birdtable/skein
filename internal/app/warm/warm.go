@@ -42,10 +42,10 @@ const (
 // A Plan is what warm does in one worktree.
 type Plan struct {
 	What What
-	// Root is the worktree, Repo its owner/name, Hash its inputs' key and
-	// Template that key's warm install.
-	Root, Repo, Hash, Template string
-	Step                       Step
+	// Root is the worktree, Repo its owner/name, Hash its inputs' key,
+	// Template that key's warm install and State skein's state folder.
+	Root, Repo, Hash, Template, State string
+	Step                              Step
 	// Record is where the worktree's record is written.
 	Record string
 	// Again is a run asked for whatever the record says.
@@ -60,7 +60,7 @@ func Decide(state, root, repo, recordFile string, step Step, again bool) (Plan, 
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{What: Run, Root: root, Repo: repo, Hash: hash, Template: warmed.Template(state, repo, hash), Step: step, Record: recordFile, Again: again}
+	p := Plan{What: Run, Root: root, Repo: repo, Hash: hash, Template: warmed.Template(state, repo, hash), State: state, Step: step, Record: recordFile, Again: again}
 	if again {
 		return p, nil
 	}
@@ -123,7 +123,7 @@ func Apply(ctx context.Context, p Plan, c spec.Cloner, run Runner, now func() ti
 		if code != 0 {
 			return "", fmt.Errorf("%s ended %d: the outputs are as it left them, and no warm install is kept", strings.Join(p.Step.Run, " "), code)
 		}
-		said = p.Line() + "; " + keep(ctx, p, c)
+		said = p.Line() + "; " + keep(ctx, p, c, now())
 	}
 	if err := warmed.Write(p.Record, p.Hash, now(), p.Root, p.Step.Outputs); err != nil {
 		return "", fmt.Errorf("%s: %w", strings.Join(p.Step.Run, " "), err)
@@ -133,7 +133,7 @@ func Apply(ctx context.Context, p Plan, c spec.Cloner, run Runner, now func() ti
 
 // keep makes the outputs the hash's warm install, and says how it went:
 // one already whole is left, and a disk that can't clone keeps none.
-func keep(ctx context.Context, p Plan, c spec.Cloner) string {
+func keep(ctx context.Context, p Plan, c spec.Cloner, now time.Time) string {
 	if warmed.Whole(p.Template) && !p.Again {
 		return "the warm install for these inputs is kept already"
 	}
@@ -143,5 +143,14 @@ func keep(ctx context.Context, p Plan, c spec.Cloner) string {
 	case err != nil:
 		return fmt.Sprintf("no warm install kept: %v", err)
 	}
-	return "kept as the warm install for inputs " + Short(p.Hash)
+	said := "kept as the warm install for inputs " + Short(p.Hash)
+	// a warm install no worktree has used for a day goes, so the disk holds
+	// one a hash in use
+	if n, err := warmed.Drop(p.State, p.Repo, now.Add(-DropAfter)); err == nil && n > 0 {
+		said += fmt.Sprintf("; %d warm install(s) no worktree records, kept over %s ago, removed", n, DropAfter)
+	}
+	return said
 }
+
+// DropAfter is how long a warm install no worktree records is kept.
+const DropAfter = 24 * time.Hour

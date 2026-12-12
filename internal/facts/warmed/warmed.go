@@ -211,3 +211,42 @@ func Seen(agentDir string) bool {
 	_, err := os.Stat(filepath.Join(agentDir, "setup"))
 	return err == nil
 }
+
+// Drop removes repo's warm installs under state that no worktree's record
+// on this machine names (every project's agents' records, under state)
+// and that were kept before cutoff, and is how many it removed. A record
+// that can't be read keeps every install: nothing is dropped on a guess.
+func Drop(state, repo string, cutoff time.Time) (int, error) {
+	name := strings.ReplaceAll(repo, "/", "--")
+	records, err := filepath.Glob(filepath.Join(state, "*", "agents", "*", "setup", name+".json"))
+	if err != nil {
+		return 0, err
+	}
+	held := map[string]bool{}
+	for _, r := range records {
+		rec, ok, err := Read(r)
+		if err != nil {
+			return 0, err
+		}
+		if ok {
+			held[rec.Hash] = true
+		}
+	}
+	kept, err := filepath.Glob(filepath.Join(state, "setup", name, "*", done))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, d := range kept {
+		info, err := os.Stat(d)
+		dir := filepath.Dir(d)
+		if err != nil || held[filepath.Base(dir)] || !info.ModTime().Before(cutoff) {
+			continue
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}

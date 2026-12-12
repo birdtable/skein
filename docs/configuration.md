@@ -147,7 +147,7 @@ order listed) and reads the worktree's record, kept in the agent's folder in ske
 the record holds that hash and no output was made again since, the outputs are current. Where they
 are not, `skein warm --apply` clones the warm install kept for the hash, under skein's state, into
 the worktree; where none is kept, it runs `run` there under `skein job <job>` and keeps the outputs
-as the hash's warm install for the next worktree. `--again` runs the step whatever the record says.
+as the hash's warm install for the next worktree, removing a warm install of the repo that no worktree on the machine records and that was kept over a day ago. `--again` runs the step whatever the record says.
 The clone is copy-on-write, through a cloner skein does not carry yet: until it does, each worktree
 runs the step itself, and `skein warm` says so.
 

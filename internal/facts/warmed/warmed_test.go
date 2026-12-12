@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/adapters/clone/fake"
 	"github.com/birdtable/skein/internal/facts/warmed"
@@ -55,5 +56,38 @@ func TestTheHashIsTheInputsInOrderAndAKeepIsWholeOrNone(t *testing.T) {
 	}
 	if err := warmed.Keep(t.Context(), &fake.Cloner{}, root, template, ab, []string{"vendor"}); err != nil || !warmed.Whole(template) {
 		t.Errorf("a keep: %v, whole %v", err, warmed.Whole(template))
+	}
+}
+
+// Drop removes a repo's warm install that no record on the machine names
+// and that is older than the cutoff, and keeps one a record names, a new
+// one, and another repo's.
+//
+// What it costs when this fails: every hash a repo ever had keeps a whole
+// install on disk, or an install a worktree still uses is removed.
+func TestDropRemovesOnlyAnOldWarmInstallNoRecordNames(t *testing.T) {
+	t.Parallel()
+	state, root := isolate.TempDir(t), isolate.TempDir(t)
+	if err := os.Mkdir(filepath.Join(root, "vendor"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	keep := func(repo, hash string) string {
+		t.Helper()
+		dir := warmed.Template(state, repo, hash)
+		if err := warmed.Keep(t.Context(), &fake.Cloner{}, root, dir, hash, []string{"vendor"}); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	held, old, other := keep("acme/hq", "aaa"), keep("acme/hq", "bbb"), keep("acme/shop", "ccc")
+	if err := warmed.Write(warmed.RecordFile(filepath.Join(state, "acme", "agents", "builder-2"), "acme/hq"), "aaa", time.Now(), root, []string{"vendor"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := warmed.Drop(state, "acme/hq", time.Now().Add(-time.Hour)); err != nil || n != 0 {
+		t.Errorf("a new unheld install was dropped: %d %v", n, err)
+	}
+	n, err := warmed.Drop(state, "acme/hq", time.Now().Add(time.Hour))
+	if err != nil || n != 1 || warmed.Whole(old) || !warmed.Whole(held) || !warmed.Whole(other) {
+		t.Errorf("drop: %d %v; old %v held %v other %v", n, err, warmed.Whole(old), warmed.Whole(held), warmed.Whole(other))
 	}
 }
