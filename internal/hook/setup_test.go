@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A shell line that remakes a repo's setup outputs by hand (a refuse rule
@@ -23,7 +24,7 @@ import (
 // installed, once more after each gate (the night counted 83), or a seat
 // is refused an install it needs.
 func TestAReinstallOfUnchangedInputsIsRefusedWithTheRostersWhy(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	dir := filepath.Join(t.TempDir(), "acme")
+	dir := filepath.Join(isolate.TempDir(t), "acme")
 	if err := os.CopyFS(dir, os.DirFS("testdata/acme")); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,7 @@ func TestAReinstallOfUnchangedInputsIsRefusedWithTheRostersWhy(t *testing.T) { /
 	if err := os.WriteFile(roster, append(b, step...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	wt := t.TempDir()
+	wt := isolate.TempDir(t)
 	for _, p := range []string{".git", "vendor"} {
 		if err := os.Mkdir(filepath.Join(wt, p), 0o750); err != nil {
 			t.Fatal(err)
