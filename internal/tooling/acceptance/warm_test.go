@@ -1,11 +1,13 @@
 package acceptance
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -13,8 +15,9 @@ import (
 
 // Through the binary: in an agent's worktree, skein warm's dry run says
 // it would run the repo's setup step under its job and runs nothing;
-// --apply runs it there, with its env, and records the run; warm then
-// reads it not due, and a change to an input reads a run again.
+// --apply runs it there, with its env, in the build job's slot, which the
+// ledger's job taken line names as the agent's, and records the run; warm
+// then reads it not due, and a change to an input reads a run again.
 //
 // What it costs when this fails: a worktree's install is made without a
 // plan, or is never read as current, and each seat installs again for
@@ -54,6 +57,16 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	}
 	if info, err := os.Stat(filepath.Join(wt, "vendor")); err != nil || !info.IsDir() {
 		t.Fatalf("warm --apply made no vendor: %v", err)
+	}
+	taken := 0
+	for _, raw := range strings.Split(strings.TrimSpace(enginetest.Ledger(t, env, "acme")), "\n") {
+		var l ledger.Line
+		if json.Unmarshal([]byte(raw), &l) == nil && l.Action == ledger.JobTaken && l.Take != nil && l.Take.Job == "build" && l.By == "builder-2" {
+			taken++
+		}
+	}
+	if taken != 1 {
+		t.Errorf("the setup run took the build slot %d times in the ledger, want once", taken)
 	}
 	if again := clitest.RunIn(t, wt, caller, "warm"); again.Code != 0 || !strings.Contains(again.Out(), "is not due") {
 		t.Errorf("warm after its run: exit %d\n%s", again.Code, again.Out())
