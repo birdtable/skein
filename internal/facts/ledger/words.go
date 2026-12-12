@@ -34,6 +34,10 @@ const (
 	// FastForwarded is the roster's clone moved to its origin's default
 	// branch by the watch, the commits it applied its reason.
 	FastForwarded = "fast-forwarded"
+	// Cleared is paths an agent removed of its own with skein clear, and
+	// ClearRefused a call of it refused, each path and why its reason.
+	Cleared      = "cleared"
+	ClearRefused = "clear refused"
 	// Gap is the Engine's line for what its record is missing: the time it
 	// was down (DownReason), or what was written since the backup it
 	// restored a database from.

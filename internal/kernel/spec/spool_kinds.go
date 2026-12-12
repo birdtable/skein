@@ -53,6 +53,11 @@ const (
 	KeyUseID     = "use_id"
 )
 
+// GuardClearName is the guard.decision line of a path skein clear refused,
+// decision DecisionDeny, the refusals under the reason: the watch tells the
+// agent's lead from it.
+const GuardClearName = "clear"
+
 // The hook's records of a tool call the Engine did not answer in time.
 // GuardEngine is the guard.decision line of one refused for want of it, its
 // token (kernel/reasons) under KeyReasonCode and the hook's entry under

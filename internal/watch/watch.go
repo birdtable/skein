@@ -218,7 +218,7 @@ func Minutes(d time.Duration) string {
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
-	return append(append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), questionFindings(a, events)...), assessState(a, events, now, th)...)
+	return append(append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), questionFindings(a, events)...), append(clearFindings(a, events), assessState(a, events, now, th)...)...)
 }
 
 // contextFinding is the finding for an agent whose context stands past its

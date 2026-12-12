@@ -61,7 +61,9 @@ const (
 // SrcForge is the src of an event the forge's shim sent, and the data keys
 // it writes.
 const (
-	SrcForge      = "forge"
+	SrcForge = "forge"
+	// SrcClear is the src of skein clear's refusal.
+	SrcClear      = "clear"
 	KeyForgeAPI   = "api"
 	KeyForgeWrite = "write"
 )

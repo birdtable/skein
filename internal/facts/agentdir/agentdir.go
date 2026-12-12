@@ -174,3 +174,19 @@ func LastPruned(state string) (time.Time, error) {
 func MarkPruned(state string, at time.Time) error {
 	return write.File(filepath.Join(state, pruned), []byte(at.UTC().Format(time.RFC3339Nano)+"\n"), write.Mode(0o600))
 }
+
+// Real is p with every link in it followed; p must be there.
+func Real(p string) (string, error) { return filepath.EvalSymlinks(p) }
+
+// Look is whether p is there and whether it is a link, its last part's
+// link not followed.
+func Look(p string) (there, link bool, err error) {
+	fi, err := os.Lstat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return true, fi.Mode()&fs.ModeSymlink != 0, nil
+}

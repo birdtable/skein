@@ -41,6 +41,7 @@ var (
 	Remove   = "remove"   // downsize: an agent out of the roster, after its stand-down (D30, decision 50)
 	Rename   = "rename"   // an agent under another name, after its stand-down (#289)
 	Prune    = "prune"    //nolint:gochecknoglobals // the agents' folders that may go: old scratch and orphans
+	Clear    = "clear"    //nolint:gochecknoglobals // an agent's own files out of its scratch and worktree, in place of rm -rf
 	Doctor   = "doctor"   // what is missing, and the line to paste
 	Projects = "projects" // the projects skein knows: list, add, forget (#185)
 	Hook     = "hook"     // the hook entrypoint a runtime runs. Was brief

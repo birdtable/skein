@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), clearCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -198,6 +198,27 @@ work no remote has. Its worktree and its agents/<name>.* stay where they are.
 			return exitErr(cmd.Remove(cmd.RemoveOptions{File: file(c), Name: a[0]}))
 		},
 	}, "Do it (default: say what would happen)")
+}
+
+func clearCmd() *cobra.Command {
+	return withApply(&cobra.Command{
+		Use:   names.Clear + " <path>...",
+		Short: "Remove files of your own, in your scratch or your worktree, in place of rm -rf",
+		Long: names.Expand(`Removes each path whole, a file or a folder, when it is in the agent's
+scratch, or in its worktree and git tracks nothing in it. Use it in place of
+rm -rf with a glob or a variable, which Claude Code holds for a person. Each
+path is checked as the shell handed it: an empty one, /, a root itself, a
+tracked file, git's own folder, a folder reached through a link out of them,
+or any other path refuses the whole call, removes nothing, and is told to
+the agent's lead. A link is removed as a link, never followed.
+
+  skein {clear} build/out ./*.log
+  skein {clear} "$S" --apply`),
+		Args: cobra.ArbitraryArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			return exitErr(cmd.Clear(cmd.ClearOptions{File: file(c), Paths: args}))
+		},
+	}, "Remove them (default: say what would go)")
 }
 
 func pruneCmd() *cobra.Command {
