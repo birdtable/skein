@@ -3,16 +3,20 @@ package warm
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A Seat is an agent of a project on this machine, and the repo its
-// worktree holds.
+// A Seat is an agent of a project on this machine, the repo its worktree
+// holds, and its lead, who is told with it of a setup run that failed,
+// through Inbox, or the build's where it is nil.
 type Seat struct {
-	Dirs                 paths.Dirs
-	Project, Agent, Repo string
+	Dirs                       paths.Dirs
+	Project, Agent, Repo, Lead string
+	Inbox                      spec.Inbox
 }
 
 // record is where the seat's record of its repo's step is kept.
@@ -38,5 +42,30 @@ func Here(s Seat, cwd string, step Step, again bool) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	return Decide(root, s.Repo, rec, step, again)
+	p, err := Decide(root, s.Repo, rec, step, again)
+	p.Notify = s.notify
+	return p, err
+}
+
+// notify posts text to the seat's agent and to its lead, each a note in its
+// inbox, from the agent.
+func (s Seat) notify(text string) error {
+	in := s.Inbox
+	if in == nil {
+		wired, err := spec.WiredInbox()
+		if err != nil {
+			return err
+		}
+		in = wired
+	}
+	at := time.Now().UTC()
+	var errs []error
+	for _, to := range []string{s.Agent, s.Lead} {
+		if to == "" {
+			continue
+		}
+		id := fmt.Sprintf("setup-%s-%s-%s", s.Agent, to, at.Format("20060102T150405.000"))
+		errs = append(errs, in.Post(s.Dirs.State, s.Project, to, spec.InboxNote{ID: id, At: at, From: s.Agent, Text: text}))
+	}
+	return errors.Join(errs...)
 }

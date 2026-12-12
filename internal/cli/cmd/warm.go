@@ -33,7 +33,7 @@ func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
 	if step == nil {
 		return ui.End(ui.Done(fmt.Sprintf("%s declares no setup step for %s's repo", f.Path(), agent)))
 	}
-	p, err := warm.Here(warm.Seat{Dirs: d, Project: project, Agent: agent, Repo: a.Repo}, cwd, warm.Step(*step), again)
+	p, err := warm.Here(warm.Seat{Dirs: d, Project: project, Agent: agent, Repo: a.Repo, Lead: a.Parent()}, cwd, warm.Step(*step), again)
 	switch {
 	case err != nil:
 		return ending.As(ending.NotReady, ui.Die("%v", err))

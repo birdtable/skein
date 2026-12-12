@@ -90,13 +90,19 @@ func hashOne(r *os.Root, in string, h io.Writer) error {
 }
 
 // A Record is a worktree's last run of its repo's setup step: the inputs'
-// hash it ran for ("" for a step with none), when it ended and its exit
-// code.
+// hash it ran for, when it ended, its exit code, the worktree it ran in and
+// the job it took, and the run's id: the job and when it ended, as the
+// ledger's job taken line has them.
 type Record struct {
 	Hash string    `json:"hash"`
 	Ran  time.Time `json:"ran"`
 	Code int       `json:"code"`
+	Dir  string    `json:"dir,omitempty"`
+	Job  string    `json:"job,omitempty"`
 }
+
+// ID is the run's id, job@end (build@2026-12-12T22:00:00Z).
+func (r Record) ID() string { return r.Job + "@" + r.Ran.UTC().Format(time.RFC3339) }
 
 // RecordFile is where agent's record of repo's step is kept, in its
 // folder in skein's state (paths.Dirs.Agent).

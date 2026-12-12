@@ -56,6 +56,8 @@ type Plan struct {
 	// Why is why the step runs: never in this worktree, its last run
 	// failed, its inputs changed, or asked again.
 	Why string
+	// Notify, where set, tells the agent and its lead of a run that failed.
+	Notify func(text string) error
 }
 
 // Decide is the plan for the worktree at root. The step runs with again;
@@ -141,11 +143,18 @@ func Apply(ctx context.Context, p Plan, run Runner, now func() time.Time, again 
 	if err != nil {
 		return "", err
 	}
-	if err := warmed.Write(p.Record, warmed.Record{Hash: p.Hash, Ran: now(), Code: code}); err != nil {
+	rec := warmed.Record{Hash: p.Hash, Ran: now(), Code: code, Dir: p.Root, Job: p.Step.Job}
+	if err := warmed.Write(p.Record, rec); err != nil {
 		return "", err
 	}
 	if code != 0 {
-		return "", fmt.Errorf("%s ended %d: recorded, and due again", strings.Join(p.Step.Run, " "), code)
+		failed := Failure(p.Step, rec)
+		if p.Notify != nil {
+			if err := p.Notify("setup failed: " + failed); err != nil {
+				failed += "; the notes to the agent and its lead were not sent: " + err.Error()
+			}
+		}
+		return "", errors.New("setup failed: " + failed)
 	}
 	return p.Line(), nil
 }
@@ -164,4 +173,12 @@ func Enter(dir string, env map[string]string, chdir func(string) error, setenv f
 		}
 	}
 	return nil
+}
+
+// Failure is a failed run in words, for the start it holds, the notes and
+// the command's own line: what ended how, in which job's run, where, and
+// what frees the agent's next start.
+func Failure(step Step, rec warmed.Record) string {
+	return fmt.Sprintf("%s ended %d in skein job %s, run %s, in %s. The agent's next start is held until a person runs skein warm --apply there and it ends 0",
+		strings.Join(step.Run, " "), rec.Code, rec.Job, rec.ID(), rec.Dir)
 }
