@@ -82,6 +82,14 @@ func (f *FakeForge) PutRunLog(_ context.Context, p spec.RunLogPut) (string, erro
 	return f.commit(p.File, p.Text), nil
 }
 
+// Text is file as the branch's head holds it, read under the fake's lock,
+// for a test that reads while a writer writes.
+func (f *FakeForge) Text(file string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.Files[file]
+}
+
 // commit makes a commit holding text as file, and is its name.
 func (f *FakeForge) commit(file, text string) string {
 	f.head++

@@ -22,7 +22,7 @@ func unseenShell(words []string) bool {
 	if len(words) > 1 && path.Base(words[0]) == "busybox" {
 		words = words[1:]
 	}
-	if len(words) == 0 || !slices.Contains([]string{"sh", "bash", "zsh", "dash", "ksh", "rbash", "ash", "mksh"}, path.Base(words[0])) {
+	if len(words) == 0 || !slices.Contains(shLike, path.Base(words[0])) {
 		return false
 	}
 	i, stdin := 1, false
