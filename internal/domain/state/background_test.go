@@ -8,9 +8,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A turn that ended on background tasks Claude still runs, a shell running
-// a gate or a subagent writing its records, is work, named with Claude's
-// own count, after Claude's nudge that the session sits idle too. It stays
+// A turn that ended on background tasks the runtime still runs, a shell running
+// a gate or a subagent writing its records, is work, named with the runtime's
+// own count, after the runtime's nudge that the session sits idle too. It stays
 // work while the session last did something under BackgroundReach before
 // the moment asked about, a subagent's tool event among them; past that, or
 // with no background task, it is idle from when it came to its prompt. A
@@ -29,7 +29,7 @@ func TestATurnEndedOnBackgroundTasksIsWork(t *testing.T) {
 		h := &contract.HookReading{Session: "s1", Kind: kind, Detail: why, At: at, Turn: contract.HookTurnEnd, TurnAt: at,
 			Background: background, Asked: at.Add(asked)}
 		if kind == contract.HookAttention {
-			h.At = at.Add(time.Minute) // Claude nudges a minute after the turn's end
+			h.At = at.Add(time.Minute) // the runtime nudges a minute after the turn's end
 		}
 		if tool > 0 {
 			h.Tool = at.Add(tool)

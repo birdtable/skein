@@ -129,7 +129,7 @@ const BackgroundReach = 30 * time.Minute
 
 // Prompted is when a session the reading says is idle came to its prompt:
 // its last turn's end, or its start, and a tool event after that, a
-// subagent's among them, moves it on. Claude's later nudge that the session
+// subagent's among them, moves it on. The runtime's later nudge that the session
 // sits idle moves nothing, and where no turn's end was read it is the last
 // event's time.
 func (h *HookReading) Prompted() time.Time {
@@ -144,7 +144,7 @@ func (h *HookReading) Prompted() time.Time {
 }
 
 // backgroundWorks is whether a session at its prompt still works: its last
-// turn ended on background tasks Claude still runs, a shell or a subagent
+// turn ended on background tasks the runtime still runs, a shell or a subagent
 // whose end wakes the session with its result, and it last did something
 // within BackgroundReach of the moment asked about.
 func (h *HookReading) backgroundWorks() bool {

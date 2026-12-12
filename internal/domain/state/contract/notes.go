@@ -11,7 +11,7 @@ const (
 )
 
 // BackgroundNote is of a session whose turn ended on n background tasks
-// that Claude still runs.
+// that the runtime still runs.
 func BackgroundNote(n int) string {
 	if n == 1 {
 		return "its background task runs"

@@ -18,7 +18,7 @@ import (
 // A seat's hook events over 70 minutes, minute by minute through a watch
 // round: turns the Stop hook's feedback opened one after another with no
 // turn's end between them, a compaction, then a turn that ended on a
-// subagent still writing (background_tasks 1), while Claude's own record
+// subagent still writing (background_tasks 1), while the runtime's own record
 // still says idle since the first minute. The seat works all along, and its
 // lead is told nothing. The control is the same seat with nothing left
 // running: it is told once, idle from its turn's end and not from the
@@ -54,7 +54,7 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 		events = append(events, hookEvent{clock(m + ":30"), "tool.after", 0})
 	}
 	end := hookEvent{clock("07:46:45"), contract.HookTurnEnd, 1}
-	recordSince := clock("06:41:00") // Claude's record never moved from here
+	recordSince := clock("06:41:00") // the runtime's record never moved from here
 
 	// rowAt is the row skein-engine gives at v, as its last-hooks read does:
 	// the last state's event, the last tool event and the last turn's start
