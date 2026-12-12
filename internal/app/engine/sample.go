@@ -18,6 +18,13 @@ import (
 // keyUnread is the data key of how many processes of a tree gave no footprint.
 const keyUnread = "unread"
 
+// The data keys of a sample's CPU seconds since the one before: all the
+// agent's processes, and those outside a `skein job`.
+const (
+	KeyCPU        = "cpu_s"
+	KeyCPUOutside = "cpu_outside_s"
+)
+
 // SampleEvery is how often the worker samples the running agents.
 const SampleEvery = 5 * time.Minute
 

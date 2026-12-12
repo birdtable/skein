@@ -40,6 +40,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	lag := ""
 	// its CI runs' reads, the held notes each agent was nudged for, and what its rounds could not tell
 	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
+	cpu := &cpuWatch{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
@@ -89,7 +90,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(ctx, fl.Roster, &st)
-			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
+			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl), cpu.round(ctx, fl)))
 			untold.Say(err, ui.Warn, con.Info)
 			return p, nil
 		}}

@@ -64,6 +64,8 @@ type Config struct {
 	// Notify is [notify]: where the operator is told what only the fleet
 	// knows, and when an agent counts as stalled. nil is nobody told beyond the lead.
 	Notify *Notify `toml:"notify"`
+	// Watch is [watch]: what the watch tells a lead of its agents' CPU.
+	Watch *Watch `toml:"watch"`
 	// Git is [git]: how long skein waits on a worktree's git status.
 	Git Git `toml:"git"`
 	// Floor is [floor]: whether skein writes the runtime's managed file.
@@ -810,6 +812,7 @@ func (c Config) check() error {
 		}
 	}
 	errs = append(errs, c.Disk.check()...)
+	errs = append(errs, c.Watch.check()...)
 	errs = append(errs, c.Forge.check()...)
 	errs = append(errs, c.Engine.check()...)
 	errs = append(errs, c.Backup.check()...)

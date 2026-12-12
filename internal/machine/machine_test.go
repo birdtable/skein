@@ -178,19 +178,21 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		t.Errorf("a job with no commands: %+v %v", c.Jobs, err)
 	}
 	for body, want := range map[string]string{
-		"[memory]\navailable = \"lots\"\n":          `memory.available: "lots" is not a size`,
-		"[memory]\nper_agent = \"lots\"\n":          `memory.per_agent: "lots" is not a size`,
-		"[memory]\nfloor_fraction = 1.5\n":          "memory.floor_fraction 1.5 is not between 0 and 1",
-		"[memory]\nagents_per_core = -1\n":          "memory.agents_per_core -1 is below 0",
-		"[disk]\navailable = \"lots\"\n":            `disk.available: "lots" is not a size`,
-		"[disk]\nscratch_days = 0\n":                "disk.scratch_days is 0, and scratch is kept at least 1 day",
-		"[disk]\nstore_growth = \"lots\"\n":         `disk.store_growth: "lots" is not a size`,
-		"[disk]\nprune_every = \"daily\"\n":         `disk.prune_every "daily" is not a time like 24h`,
-		"[disk]\nprune_floor_every = \"0s\"\n":      `disk.prune_floor_every "0s" is not a time like 24h`,
-		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
-		"[guards]\naccount_threshold = 70\n":        "guards.account_threshold was removed in v0.1.3; use account_reserve",
-		"[guards]\naccount_reserve = 0\n":           "guards.account_reserve is 0",
-		"[guards]\naccount_reserve = 120\n":         "guards.account_reserve is 120",
+		"[memory]\navailable = \"lots\"\n":                        `memory.available: "lots" is not a size`,
+		"[memory]\nper_agent = \"lots\"\n":                        `memory.per_agent: "lots" is not a size`,
+		"[memory]\nfloor_fraction = 1.5\n":                        "memory.floor_fraction 1.5 is not between 0 and 1",
+		"[memory]\nagents_per_core = -1\n":                        "memory.agents_per_core -1 is below 0",
+		"[disk]\navailable = \"lots\"\n":                          `disk.available: "lots" is not a size`,
+		"[watch]\ncpu_outside_job = { cores = 0, minutes = 2 }\n": "watch.cpu_outside_job.cores is 0, and it must be above 0",
+		"[watch]\ncpu_outside_job = { cores = 3, minutes = 0 }\n": "watch.cpu_outside_job.minutes is 0, and it must be at least 1",
+		"[disk]\nscratch_days = 0\n":                              "disk.scratch_days is 0, and scratch is kept at least 1 day",
+		"[disk]\nstore_growth = \"lots\"\n":                       `disk.store_growth: "lots" is not a size`,
+		"[disk]\nprune_every = \"daily\"\n":                       `disk.prune_every "daily" is not a time like 24h`,
+		"[disk]\nprune_floor_every = \"0s\"\n":                    `disk.prune_floor_every "0s" is not a time like 24h`,
+		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n":               "jobs.t: slots is 0",
+		"[guards]\naccount_threshold = 70\n":                      "guards.account_threshold was removed in v0.1.3; use account_reserve",
+		"[guards]\naccount_reserve = 0\n":                         "guards.account_reserve is 0",
+		"[guards]\naccount_reserve = 120\n":                       "guards.account_reserve is 120",
 	} {
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -767,5 +769,17 @@ func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
 	}
 	if _, err := ParseConfig("machine.toml", []byte("[jobs.t]\nslots = 1\ncores = -1\n")); err == nil || !strings.Contains(err.Error(), "jobs.t: cores is -1") {
 		t.Errorf("a negative cores: %v", err)
+	}
+}
+
+// [watch] cpu_outside_job is off unset, and says its limit where set.
+func TestCPUOutsideJobIsOffUnlessSet(t *testing.T) {
+	t.Parallel()
+	if _, _, ok := (Config{}).CPUOutside(); ok {
+		t.Error("unset is on")
+	}
+	c, err := ParseConfig("machine.toml", []byte("[watch]\ncpu_outside_job = { cores = 3, minutes = 2 }\n"))
+	if cores, minutes, ok := c.CPUOutside(); err != nil || !ok || cores != 3 || minutes != 2 {
+		t.Errorf("set: %v %v %v %v", cores, minutes, ok, err)
 	}
 }

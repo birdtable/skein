@@ -479,6 +479,30 @@ quiet_after = "30m"
 | --- | --- | --- |
 | `quiet_after` | `30m` | How long an agent may be idle on live work before its lead is told. `skein check` refuses a value that is not a time. |
 
+## `[watch]` cpu_outside_job (machine.toml)
+
+A heavy run belongs under `skein job`, where it waits its turn. When one agent's
+processes outside any job use more than `cores` cores for `minutes` minutes in a
+row, its lead is told once for that stretch, with the cores used and the program
+that used most. The notice is a reading of the process table, which the Engine's
+watch takes each round, and it tells no one when the table cannot be read.
+
+```toml
+[watch]
+cpu_outside_job = { cores = 3, minutes = 2 }
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `cpu_outside_job.cores` | unset | The cores above which a seat's processes outside a job count as heavy. Unset tells nobody. |
+| `cpu_outside_job.minutes` | unset | How long they must stay above it. `skein check` refuses a value below 1. |
+
+Whether or not the notice is set, the watch records each seat's CPU seconds, and
+`skein status` shows them over the last 12 hours, with how much ran outside a job
+(`cpu 1h30m0s, 1m30s outside a job in 12h`; `cpu` in `--json`). The seconds are a
+floor: a process that starts and ends between two reads is not in them. A seat the
+watch has not read in that window shows none, not 0.
+
 ## `[report]`
 
 The morning report (`skein report`) has a section called the night in numbers.

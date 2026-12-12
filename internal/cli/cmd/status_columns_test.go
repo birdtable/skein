@@ -1,6 +1,11 @@
 package cmd
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/observe"
+)
 
 // status's line carries an agent's model, effort and account, and for a
 // queued one the limit that holds it, which then leaves the line under
@@ -22,6 +27,7 @@ func TestStatusLineSaysModelEffortAccountAndWhatHolds(t *testing.T) {
 		{AgentStatus{State: "queued", Why: "queued until 14:10 (resets)"}, ", held by the account's limit until 14:10 (resets)", 0},
 		{AgentStatus{State: "unknown", Why: "the session list is unread"}, "", 1},
 		{AgentStatus{State: "queued"}, "", 0},
+		{AgentStatus{CPU: &observe.CPUUsed{Seconds: 5400, Outside: 90, Window: 12 * time.Hour}}, ", cpu 1h30m0s, 1m30s outside a job in 12h", 0},
 	} {
 		if got := c.a.columns(); got != c.want {
 			t.Errorf("columns of %+v = %q, want %q", c.a, got, c.want)
