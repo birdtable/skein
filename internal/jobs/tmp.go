@@ -33,6 +33,9 @@ type Run struct {
 	// its build, tests and linter keep to the cores the job's slot is
 	// worth. 0 leaves them as they are.
 	Cores int
+	// Shell is the shell the command runs through, interactive (Shell,
+	// ShellArgv), "" for none: the command's program runs itself.
+	Shell string
 }
 
 // Hold runs run.Argv through host with a TMPDIR of the run's own: a
@@ -70,7 +73,14 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if run.Held != nil {
 		unwatch = run.Held.Watch()
 	}
-	code, err := host(ctx, run.Out, run.Argv, record...)
+	argv := run.Argv
+	if run.Shell != "" {
+		if run.Out != nil {
+			_, _ = fmt.Fprintf(run.Out, "skein: %s\n", ShellNote(run.Shell)) //nolint:errcheck // a stderr that fails has no one to tell
+		}
+		argv = ShellArgv(run.Shell, os.Getenv("PATH"), run.Argv) //nolint:forbidigo // the caller's PATH, set again after the shell's startup files
+	}
+	code, err := host(ctx, run.Out, argv, record...)
 	unwatch()
 	err = errors.Join(err, restoreCores())
 	restore := os.Unsetenv("TMPDIR")

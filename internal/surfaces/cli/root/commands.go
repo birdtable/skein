@@ -736,7 +736,7 @@ Without --apply it says the line and the file and writes nothing.
 }
 
 func jobCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, shell bool
 	c := &cobra.Command{
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command holding one of the machine's job slots, list who holds them, or stop one",
@@ -760,13 +760,20 @@ through skein. The group is not the terminal's, so a command that reads the
 terminal (a prompt, a test runner's watch mode) stops: a job is a command
 that runs unattended.
 
+The command's program runs itself, so a shell function or alias of the
+caller's (an npm that sets a registry's token for npm alone) does not.
+--shell, or shell = true on the job in machine.toml, runs it through the
+caller's $SHELL, interactive: its startup files run first, then the
+command, with the caller's PATH. Each run pays the shell's start.
+
   skein {job}
   skein {job} heavy-test -- npm test
+  skein {job} build --shell -- npm ci
   skein {job} stop [<name>]
   skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.JobOptions{JSON: asJSON}
+			o := cmd.JobOptions{JSON: asJSON, Shell: shell}
 			dash := c.ArgsLenAtDash()
 			switch {
 			case len(a) == 0:
@@ -777,10 +784,14 @@ that runs unattended.
 			default:
 				return errors.New("give the job's name, then -- and the command: skein job heavy-test -- npm test")
 			}
+			if shell && o.Name == "" {
+				return errors.New("--shell runs a command: skein job build --shell -- npm ci")
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Job(d, o) })
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
+	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
 	c.AddCommand(jobStopCmd(), jobHistoryCmd())
 	return c
 }
