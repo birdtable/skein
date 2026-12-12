@@ -353,16 +353,19 @@ the watch goes to skein's Engine, one per user on the machine: up
 lists the fleet in the Engine's list, with this shell's PATH, HOME and the
 launcher's and runtime's settings (a login service sources no profile),
 writes the Engine's own unit, which runs skein-engine from this skein's
-folder, never from PATH, loads it and returns; where skein-engine is not
-there, as after go install, it says so and changes nothing. The Engine runs at every login and again if it dies, and
+folder, never from PATH, loads it and returns, where none is loaded; where
+skein-engine is not there, as after go install, it says so and changes nothing.
+An Engine that runs is never unloaded or run again by it, whatever this shell's
+PATH or git: a changed unit or a newer binary is said, and {engine} restart,
+a person's, loads it. An agent's session is refused any load, unload or run
+again of the Engine. The Engine runs at every login and again if it dies, and
 runs each listed fleet's watch as a worker of its own, so a fault in one
 fleet's watch ends no other's, and a worker that ends runs again within ten
 seconds. The watch writes its lines to watch.log in the project's state
 folder, a new file at midnight and seven kept, and its process's own output,
 a crash trace, goes to watch.crash.log beside it. Run again, it hands the
-fleet over again when its file or settings changed, runs the Engine again
-when the binary is newer than the watch (installing a new skein, then {up}
---apply --watch, is an upgrade), and leaves the rest alone. A project's own watch
+fleet over again when its file or settings changed, and leaves the rest
+alone (installing a new skein is then a person's {engine} restart). A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
 {down} --apply takes the fleet off the Engine.
 

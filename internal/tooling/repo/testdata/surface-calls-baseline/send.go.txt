@@ -17,7 +17,6 @@ send.go inbox.Note
 send.go inbox.Note
 send.go inbox.Note
 send.go inbox.Nudge
-send.go inbox.Pending
 send.go inbox.Pointer
 send.go inbox.Post
 send.go inbox.Replace

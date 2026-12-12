@@ -249,6 +249,7 @@ func TestTheMachinesEventsAreSummedByTheKindAsked(t *testing.T) {
 		want []string
 	}{
 		{"skein.edge.", append(fetches, "skein.edge.git.push     1 "+at.Add(-time.Minute).Format(time.RFC3339Nano))},
+		{"skein.edge.*", append(fetches, "skein.edge.git.push     1 "+at.Add(-time.Minute).Format(time.RFC3339Nano))},
 		{"cli.run.start", []string{"cli.run.start     1 " + at.Format(time.RFC3339Nano)}},
 		{"cli.run", nil},
 		{"", append(fetches, "cli.run.start     1 "+at.Format(time.RFC3339Nano), "skein.edge.git.push     1 "+at.Add(-time.Minute).Format(time.RFC3339Nano))},

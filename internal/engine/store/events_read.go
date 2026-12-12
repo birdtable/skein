@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,6 +33,20 @@ func (w *Writer) EventsOfKind(ctx context.Context, project, kind string, from, t
 		last := page[len(page)-1]
 		after = &spec.EventCursor{At: last.TS, ID: last.ID}
 	}
+}
+
+// EventsHeld is how many of project's event rows of kind, of every kind
+// when "", are from from to after, after's own row among them, and at or
+// before to: the rows a reader that read up to after holds.
+func (w *Writer) EventsHeld(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (n int, err error) {
+	err = w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM events
+		WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
+			AND ("at" < ? OR ("at" = ? AND id <= ?))`,
+		project, kind, kind, from.UTC(), to.UTC(), after.At.UTC(), after.At.UTC(), after.ID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count %s's %s events: %w", project, kind, err)
+	}
+	return n, nil
 }
 
 // EventPage is one page of EventsOfKind: the rows after after, from the
@@ -88,7 +101,10 @@ var _ spec.MachineEventSums = (*Writer)(nil)
 // and reason its data names, latest first. The database adds them up, so
 // the answer is as long as the kinds of call, not the calls.
 func (w *Writer) MachineEventSums(ctx context.Context, kind string, from, to time.Time) (out []spec.EventSum, err error) {
-	family := strings.HasSuffix(kind, ".")
+	prefix, family := spec.KindFamily(kind)
+	if family {
+		kind = prefix
+	}
 	rows, err := w.s.db.QueryContext(ctx, `SELECT kind, coalesce(fields->>'adapter', ''), coalesce(fields->>'op', ''),
 		coalesce(fields->>'outcome', ''), coalesce(fields->>'reason', ''), sum(coalesce(try_cast(fields->>'count' AS BIGINT), 1)), max("at") FROM events
 		WHERE project IS NULL AND (? = '' OR (? AND starts_with(kind, ?)) OR (NOT ? AND kind = ?))

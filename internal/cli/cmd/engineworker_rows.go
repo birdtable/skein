@@ -38,7 +38,7 @@ func workerRows(ctx context.Context, fl *crew) loop.RowSender {
 // the starts it holds.
 func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 	var rows, chain ui.Told
-	give, hold := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), holdsAfter(ctx)
+	give, hold := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), sampling(holdsAfter(ctx), sampleAfter(ctx))
 	return func(_ string, p plan.Plan, err error) {
 		c := *fl
 		if c.Rows == nil {

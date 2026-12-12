@@ -33,8 +33,9 @@ func TestLook(t *testing.T) {
 	now := time.Date(2026, 12, 10, 13, 5, 0, 0, time.Local)
 	clock := func() time.Time { return now }
 	last := now.Add(-3 * time.Minute)
+	used := now.Add(-45 * time.Second)
 	l := looks{run: spec.EngineOwnRun{StartedAt: time.Date(2026, 12, 10, 13, 2, 0, 0, time.Local)}, ks: []spec.Keeping{
-		{Fleet: "acme", State: spec.KeepingKept, LastRound: &last},
+		{Fleet: "acme", State: spec.KeepingKept, LastRound: &last, LastUse: &used, UsedBy: "skein hook"},
 		{Fleet: "ops", State: spec.KeepingHeld, Since: now, Ends: 5},
 	}}
 	n, wait, took := 2, 4*time.Second, 12*time.Millisecond
@@ -49,14 +50,14 @@ func TestLook(t *testing.T) {
 		t.Fatal(err)
 	}
 	said := strings.Join(got.Lines(), "\n")
-	for _, w := range []string{"since 13:02", "acme     last round 3 min ago", "ops      stopped keeping at 13:05, after it ended 5 times",
+	for _, w := range []string{"since 13:02", "acme     last round 3 min ago, last used 45 s ago by skein hook", "ops      stopped keeping at 13:05, after it ended 5 times",
 		"writer         busy with a transaction since 13:04 · 2 waiting, the oldest 4 s · last took 12 ms", "intake         unread: no answer",
 		"measures acme  idle · last at 13:04", "3 starts for room since 13:04", "p99 unread"} {
 		if !strings.Contains(said, w) {
 			t.Errorf("missing %q:\n%s", w, said)
 		}
 	}
-	if got.Fleets[0].LastRoundS == nil || *got.Fleets[0].LastRoundS != 180 || got.Fleets[1].LastRoundS != nil || got.Fleets[1].Kept {
+	if got.Fleets[0].LastRoundS == nil || *got.Fleets[0].LastRoundS != 180 || got.Fleets[1].LastRoundS != nil || got.Fleets[0].LastUseS == nil || *got.Fleets[0].LastUseS != 45 || got.Fleets[0].UsedBy != "skein hook" || got.Fleets[1].LastUseS != nil || got.Fleets[1].Kept {
 		t.Errorf("json rows %+v", got.Fleets)
 	}
 	if len(got.Jobs) != 3 || got.Jobs[0].LongestWaitS == nil || *got.Jobs[0].LongestWaitS != 4 || got.Jobs[1].Waiting != nil || got.HookP99 != nil || len(got.Waiting) != 1 {

@@ -145,7 +145,7 @@ func TestAFleetStopSaysTheNotesItLeavesHeld(t *testing.T) {
 		}
 	}
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
-	if code != 0 || !strings.Contains(out, "held builder down until skein up --apply: a running watch leaves it; 2 notes held: builder 2; nothing wakes an agent a stop holds, so they wait until skein start <name> --apply") {
+	if code != 0 || !strings.Contains(out, "held builder down: a running watch leaves it down until skein up --apply; 2 notes held: builder 2; nothing wakes an agent a stop holds, so they wait until skein start <name> --apply") {
 		t.Fatalf("stop --all: exit %d\n%s", code, out)
 	}
 }

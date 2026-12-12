@@ -158,9 +158,13 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
 		}
 		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
+		if d.Asks != "" {
+			s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
+		}
 		s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dir))
 		s.Note = r.withHolders(s.Note, in.Reads, s.Session, bound, s.PID)
 		s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, bound), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
+		s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
 		s.markAdopted(in.Words)
 		out.Agents = append(out.Agents, s)
 	}

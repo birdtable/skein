@@ -315,7 +315,7 @@ func heldNote(agents []string, down bool, notes string) {
 	}
 	list := strings.Join(agents, ", ")
 	if down {
-		con.Info("%s", con.Note("held "+list+" down until "+releaseLine()+": a running watch leaves "+them(agents)+notes))
+		con.Info("%s", con.Note("held "+list+" down: a running watch leaves "+them(agents)+" down until "+releaseLine()+notes))
 		return
 	}
 	is, they, end := "is", "it", "ends"

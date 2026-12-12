@@ -153,6 +153,9 @@ func dataOf(native string, in spec.Event) map[string]any {
 		}
 	case EvPermissionRequest:
 		d["why"], d[keyTool] = "permission", in.Tool
+		if in.Command != "" || in.Target != "" {
+			d[KeyCall] = CallOf(in) // what the dialog asks, for the lead told of it
+		}
 	case EvElicitation:
 		d["why"] = "elicitation"
 	case EvNotification:

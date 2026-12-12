@@ -2,7 +2,7 @@ action stop
 run    skein stop builder --apply
 exit   0
 --- stdout
-  held builder down until skein up --apply: a running watch leaves it
+  held builder down: a running watch leaves it down until skein up --apply
 
   done       builder is not running
 --- stderr

@@ -66,6 +66,17 @@ func (n Note) FromSender() bool {
 	return strings.HasPrefix(n.ID, "send-") || strings.HasPrefix(n.ID, "msg-")
 }
 
+// Informs is whether the note only tells the session something: one a person
+// or an agent sent. A note skein wrote itself is a blocker until it is
+// marked otherwise, so it keeps the delivery it had.
+func (n Note) Informs() bool { return n.FromSender() }
+
+// AllInform is whether notes is not empty and every note in it informs: the
+// delivery that is not a blocking error is for such a batch alone.
+func AllInform(notes []Note) bool {
+	return len(notes) > 0 && !slices.ContainsFunc(notes, func(n Note) bool { return !n.Informs() })
+}
+
 // Judged is the ticket a held note is judged by when it is swept: its
 // ticket, for a note that is not quiet and that a person or an agent sent;
 // "" for any other, which no ticket takes out.
@@ -253,6 +264,18 @@ func TakeTo(d paths.Dirs, project, agent string, mark int) error {
 // agent idle with nothing to do from one with a note it never took.
 func Pending(d paths.Dirs, project, agent string) (int, error) {
 	return pendingIn(store(), d, project, agent)
+}
+
+// PendingWithin is Pending that waits up to wait for the agent's inbox to
+// empty where the wired Store can hold the read (Rows, at the Engine), and
+// answers at once where it cannot.
+func PendingWithin(d paths.Dirs, project, agent string, wait time.Duration) (int, error) {
+	if s, ok := store().(interface {
+		PendingWithin(paths.Dirs, string, string, time.Duration) (int, error)
+	}); ok {
+		return s.PendingWithin(d, project, agent, wait)
+	}
+	return Pending(d, project, agent)
 }
 
 // pendingIn is Pending in s.

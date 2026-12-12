@@ -59,7 +59,7 @@ func TestASendToAnotherProjectsAgentNamesItsLead(t *testing.T) {
 	dryRun(t, false)
 	for _, name := range []string{"shop/builder-a", "builder-a"} {
 		out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: name, Text: "yield the slot"}) })
-		if code != ending.Code(ending.Refused) || !strings.Contains(out, "whose lead is shop/lead-b ("+shop+")") || !strings.Contains(out, "ask your own lead, hub") {
+		if code != ending.Code(ending.Refused) || !strings.Contains(out, "whose lead is shop/lead-b ("+shop+")") || !strings.Contains(out, "skein send --project shop builder-a") || strings.Contains(out, "ask your own lead") {
 			t.Errorf("send %s: exit %d\n%s", name, code, out)
 		}
 	}

@@ -48,6 +48,23 @@ func (w inboxRowsEdge) HeldNotes(ctx context.Context, project, machine, agent st
 	return notes, err
 }
 
+// HeldNotesWithin is spec.InboxWaiter's, recorded where it fails; over rows
+// that cannot hold a read it is HeldNotes at once.
+func (w inboxRowsEdge) HeldNotesWithin(ctx context.Context, project, machine, agent string, wait time.Duration) (notes []spec.HeldNote, err error) {
+	held, ok := w.rows.(spec.InboxWaiter)
+	if !ok {
+		return w.HeldNotes(ctx, project, machine, agent)
+	}
+	e, err := w.r.run(w.adapter, "inbox-held", project, func() (Sent, error) {
+		notes, err = held.HeldNotesWithin(ctx, project, machine, agent, wait)
+		return Sent{}, err
+	})
+	if err != nil {
+		w.r.record(e)
+	}
+	return notes, err
+}
+
 // HandNotes is spec.InboxRows' HandNotes, recorded.
 func (w inboxRowsEdge) HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error {
 	return w.call(ctx, "inbox-hand", project, func() error { return w.rows.HandNotes(ctx, project, machine, agent, ids, at) })

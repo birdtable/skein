@@ -108,3 +108,44 @@ func TestTheReportReadSumsEverySession(t *testing.T) {
 		t.Errorf("a fleet with no rows is an empty list: %+v, %v", none, err)
 	}
 }
+
+// A session's transcript is the file its source row holds: the intake
+// writes the session with its source and never a transcript_path, so the
+// report names the source's path where the session's own column is empty,
+// and the session's own column where it is set. A session whose source
+// holds no path names none, and the report says so.
+//
+// What it costs when this fails: every session the intake wrote reads
+// "names no transcript" in skein report --check, and the night can never
+// be judged.
+func TestTheReportNamesTheTranscriptItsSourceHolds(t *testing.T) {
+	t.Parallel()
+	db := recordDB(t)
+	t0 := int64(1795141200000)
+	ms := strconv.FormatInt(t0, 10)
+	insertTSV(t, db, "sources", map[string]string{"id": "7", "machine": "box", "kind": "transcript", "path": "/h/projects/p/s-src.jsonl", "first_read_at": ms, "last_read_at": ms})
+	insertTSV(t, db, "sources", map[string]string{"id": "8", "machine": "box", "kind": "transcript", "first_read_at": ms, "last_read_at": ms})
+	session := func(id, source, own string) {
+		r := map[string]string{"id": id, "machine": "box", "kind": "main", "project": "acme", "agent": "hub", "started_at": strconv.FormatInt(t0+1000, 10), "source_id": source}
+		if own != "" {
+			r["transcript_path"] = own
+		}
+		insertTSV(t, db, "sessions", r)
+	}
+	session("s-src", "7", "")
+	session("s-own", "7", "/own/s-own.jsonl")
+	session("s-none", "8", "")
+
+	got, err := reportOf(t.Context(), db, spec.ReportAsk{Project: "acme", From: time.UnixMilli(t0).UTC(), To: time.UnixMilli(t0 + 3600_000).UTC()})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("the report: %+v, %v", got, err)
+	}
+	paths := map[string]string{}
+	for _, s := range got[0].Sessions {
+		paths[s.ID] = s.Transcript
+	}
+	want := map[string]string{"s-src": "/h/projects/p/s-src.jsonl", "s-own": "/own/s-own.jsonl", "s-none": ""}
+	if !reflect.DeepEqual(paths, want) {
+		t.Errorf("transcripts by session = %v, want %v", paths, want)
+	}
+}

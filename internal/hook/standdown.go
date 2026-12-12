@@ -67,7 +67,11 @@ func heldAtStop(in spec.Event, d Deps) {
 		if err != nil || say == "" {
 			return
 		}
-		if d.reply(EvStop, spec.Reply{StopBlock: say}) == nil {
+		r := spec.Reply{StopBlock: say}
+		if i.Informs() {
+			r = spec.Reply{StopContext: say} // news, not a blocker: no "blocking error"
+		}
+		if d.reply(EvStop, r) == nil {
 			_ = i.Ack(d.Env)                         //nolint:errcheck // an unconfirmed note is read again; a double wake is no loss
 			_, _ = d.Step(in.Session, hooks.Reopens) //nolint:errcheck // fails open
 		}

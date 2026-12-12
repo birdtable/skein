@@ -80,6 +80,27 @@ func (r Rows) rows(d paths.Dirs, project, agent string) (out []spec.HeldNote, er
 	return out, err
 }
 
+// PendingWithin is Pending, held at the Engine up to wait for the agent's
+// inbox to empty: the notes that still wait when it answers.
+func (r Rows) PendingWithin(d paths.Dirs, project, agent string, wait time.Duration) (int, error) {
+	var got []spec.HeldNote
+	err := r.within(wait+rowsWait, d, project, func(ctx context.Context, in spec.InboxRows) (err error) {
+		if w, ok := in.(spec.InboxWaiter); ok {
+			got, err = w.HeldNotesWithin(ctx, project, r.Machine(), agent, wait)
+		} else {
+			got, err = in.HeldNotes(ctx, project, r.Machine(), agent)
+		}
+		return err
+	})
+	n := 0
+	for _, h := range got {
+		if !h.Quiet {
+			n++
+		}
+	}
+	return n, err
+}
+
 // Held is Store's: the notes past seq past, a note handed out and not
 // taken Redelivered, and the last note's seq, past where none is later.
 func (r Rows) Held(d paths.Dirs, project, agent string, past int) ([]Note, int, error) {

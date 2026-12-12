@@ -14,7 +14,7 @@ type jobber interface{ Jobs() []spec.JobState }
 // and its intake lane, and each owned fleet's, by name ("writer", then
 // "writer skein"). A database that says nothing of its lanes is a row that
 // says so, unread. Nothing here is a count the Engine did not read: the hook's
-// p99 is nil, since the Engine holds no hook timings yet.
+// p99 is nil, since the Engine reads it from the door's table, which only the door holds.
 func (f *Fleets) Jobs() spec.EngineJobs {
 	f.mu.Lock()
 	machine := f.machine

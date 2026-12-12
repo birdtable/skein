@@ -54,7 +54,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	stopLoose := launchdsEngine(t, dir, env) // a command's, before the unit is loaded
-	if r := run("doctor"); !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
+	if r := run("doctor"); !strings.Contains(r.Out(), "the Engine isn't keeping tidy") {
 		t.Errorf("doctor before: exit %d:\n%s", r.Code, r.Out())
 	}
 	stopLoose()
@@ -65,7 +65,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if _, err := os.Stat(plist); err != nil {
 		t.Fatalf("no plist: %v", err)
 	}
-	if r := run("doctor"); strings.Contains(r.Out(), "tidy is not handed to the Engine") {
+	if r := run("doctor"); strings.Contains(r.Out(), "the Engine isn't keeping tidy") {
 		t.Errorf("doctor after: exit %d:\n%s", r.Code, r.Out())
 	}
 	job := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "jobs", "dev.skein.engine")
@@ -140,7 +140,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if owned := engineFleets(t, env); len(owned) != 0 {
 		t.Errorf("down left tidy on the Engine's list: %+v", owned)
 	}
-	if r := run("doctor"); !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
+	if r := run("doctor"); !strings.Contains(r.Out(), "the Engine isn't keeping tidy") {
 		t.Errorf("doctor after down: exit %d:\n%s", r.Code, r.Out())
 	}
 }

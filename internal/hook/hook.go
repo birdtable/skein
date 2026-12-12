@@ -68,8 +68,11 @@ func run(runtime, event, guard string, d Deps) (code int) {
 	ev := in
 	ev.Kind = event
 	_ = hooks.Record(d.ctx(), ev, d.Deps) //nolint:errcheck // fails open (R9)
-	if event == EvStop {
+	switch event {
+	case EvStop:
 		stopBlock(in, d)
+	case EvPermissionRequest:
+		return permissionRequest(in, d)
 	}
 	switch event {
 	case EvUserPromptExpansion:
@@ -121,6 +124,23 @@ func runGuard(guard string, in spec.Event, perr error, d Deps) int {
 	r := hooks.Guard(guard, in, perr, d.Deps)
 	if r.Deny != "" {
 		return d.denyWith(r.Deny)
+	}
+	return 0
+}
+
+// permissionRequest answers a permission dialog the runtime is about to
+// show: refused with the reason the agent reads in a phase nobody watches,
+// left to its person in any other. A refusal that cannot be written is
+// exit 2, which the runtime reads as a deny too; a hook that fails shows
+// the dialog (R9).
+func permissionRequest(in spec.Event, d Deps) int {
+	d.Ctx = d.ctx()
+	r := hooks.Permit(in, d.Deps)
+	if r.Deny == "" {
+		return 0
+	}
+	if err := d.reply(EvPermissionRequest, r); err != nil {
+		return DenyTo(nil, d.Out, d.Err, r.Deny)
 	}
 	return 0
 }

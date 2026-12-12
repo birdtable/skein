@@ -108,6 +108,9 @@ type Agent struct {
 	// none.
 	Jobs       int
 	JobsUnread bool
+	// EventsUnread says the round's events could not be read: what the
+	// events would say (silence, a stall, a limit) is judged from none.
+	EventsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
 	// ContextPast is when its context's climb passed its warning's share,
@@ -193,8 +196,9 @@ func (f Finding) told() []string {
 // Line is the finding as a person reads it.
 func (f Finding) Line(now time.Time) string {
 	s := f.Agent + " " + f.Kind
-	if !f.Since.IsZero() && !isCI(f.Kind) && f.Kind != Question {
-		s += " for " + Minutes(now.Sub(f.Since))
+	// Under a minute is no duration to give: a finding that new says its kind alone.
+	if d := now.Sub(f.Since); !f.Since.IsZero() && !isCI(f.Kind) && f.Kind != Question && d.Round(time.Minute) >= time.Minute {
+		s += " for " + Minutes(d)
 	}
 	if f.Detail != "" {
 		s += ": " + f.Detail
@@ -286,17 +290,20 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 			Detail: a.Note + ": start claude there once, accept the folder, then /exit"}}
 	}
 	if a.State == contract.WaitingOnYou {
-		kind := WaitingInput
+		kind, need := WaitingInput, needOf(a.Note)
 		switch {
-		case slices.Contains(contract.PermissionWaits, a.Note):
+		case slices.Contains(contract.PermissionWaits, need):
 			kind = WaitingPermission
 		case a.Note == "":
 			kind = Waiting
 		}
 		since := lastOf(mine, spec.SpoolAttention)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
-		if a.Note == dialogOpen {
+		switch {
+		case need == dialogOpen:
 			f.Detail = dialogDetail(since) + kindOf(a)
+		case kind == WaitingPermission && since != nil && since.Str("call") != "" && !strings.Contains(f.Detail, since.Str("call")):
+			f.Detail += " for " + since.Str("call") // what it asks, so the lead can send it another route
 		}
 		switch {
 		case since != nil:
@@ -308,8 +315,8 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		}
 		return append(out, f)
 	}
-	if !a.State.Running() {
-		return nil
+	if !a.State.Running() || a.EventsUnread {
+		return nil // unread events are not silence (R5)
 	}
 	if len(mine) == 0 {
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
@@ -417,6 +424,14 @@ func lastOf(ev []spec.SpoolEvent, kind string) *spec.SpoolEvent {
 	return nil
 }
 
+// needOf is what a waiting agent's note says it waits on: its first part,
+// before the notes status adds after a semicolon (what the prompt asks for,
+// a resumed session, held notes).
+func needOf(note string) string {
+	need, _, _ := strings.Cut(note, ";")
+	return need
+}
+
 // dialogOpen is the runtime's own waitingFor for a session it believes sits
 // at a dialog. A hook's attention event can say it does not.
 const dialogOpen = "dialog open"
@@ -439,6 +454,9 @@ func dialogDetail(attn *spec.SpoolEvent) string {
 	case "idle":
 		return "idle at its prompt" + with + ", not at a dialog"
 	case "permission":
+		if c := attn.Str("call"); c != "" {
+			return "permission prompt for " + c + with
+		}
 		if t := attn.Str("tool"); t != "" {
 			return "permission prompt for " + t + with
 		}

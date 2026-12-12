@@ -18,8 +18,11 @@ import (
 const MemoryEvery = 15 * time.Second
 
 // TellMemory tells through tell this process's Go memory now and each
-// MemoryEvery until ctx ends; it returns at once.
+// MemoryEvery until ctx ends; it returns at once. A process that tells its
+// memory is the Engine's worker, so its Go memory is held to its limit too
+// (HoldWorkerMemory).
 func TellMemory(ctx context.Context, tell func(context.Context, spec.EngineWorkerMemory) error) {
+	HoldWorkerMemory()
 	go func() {
 		t := time.NewTicker(MemoryEvery)
 		defer t.Stop()

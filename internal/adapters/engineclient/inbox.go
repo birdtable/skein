@@ -40,6 +40,30 @@ func (c Client) HeldNotes(ctx context.Context, project, machine, agent string) (
 	return out, nil
 }
 
+var _ spec.InboxWaiter = Client{}
+
+// HeldNotesWithin is spec.InboxWaiter's: HeldNotes, held open up to wait for
+// the agent's inbox to empty.
+func (c Client) HeldNotesWithin(ctx context.Context, project, machine, agent string, wait time.Duration) ([]spec.HeldNote, error) {
+	wait = min(max(wait, 0), spec.EngineWaitMost)
+	body, err := json.Marshal(spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineInbox
+	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineInboxHeldPath+"?wait="+wait.String(), body, wait, map[int]any{http.StatusOK: &got}); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	out := make([]spec.HeldNote, 0, len(got.Notes))
+	for _, n := range got.Notes {
+		out = append(out, n.Note())
+	}
+	return out, nil
+}
+
 // HandNotes is spec.InboxRows': ids of agent's notes marked handed out at
 // at, the first time kept.
 func (c Client) HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error {

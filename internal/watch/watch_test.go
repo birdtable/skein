@@ -154,6 +154,27 @@ func TestWaitingOnInputAndPermission(t *testing.T) {
 // A working agent silent past stall_after names its step; one with a
 // background task listed is not silent; one alive with no event at all is
 // hook not firing; one not running is nothing.
+// A round whose events could not be read judges no running agent from
+// them: not its hook as silent, not a stall, not a limit; the same agent
+// with its events read and none for it is HookSilent.
+//
+// What it costs when this fails: an Engine that does not answer one round's
+// read tells every lead that each of its working seats' hooks stopped, as
+// all 16 seats were flagged at 20:52:28Z on 10 Dec.
+func TestUnreadEventsAreNotAHookThatStopped(t *testing.T) {
+	t.Parallel()
+	w := builder
+	w.State = contract.Working
+	w.EventsUnread = true
+	if f := Assess(w, nil, t0.Add(time.Hour), Defaults); len(f) != 0 {
+		t.Errorf("with its events unread: %+v, want no finding", f)
+	}
+	w.EventsUnread = false
+	if f := Assess(w, nil, t0.Add(time.Hour), Defaults); len(f) != 1 || f[0].Kind != HookSilent {
+		t.Errorf("with its events read and none: %+v, want HookSilent", f)
+	}
+}
+
 func TestSilentAndHookSilent(t *testing.T) {
 	w := builder
 	w.State = contract.Working
@@ -267,6 +288,38 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 	a.Kind = ""
 	if f := Assess(a, nil, t0, Defaults); len(f) != 1 || !strings.HasSuffix(f[0].Detail, "; its kind is unread") || f[0].Lead != "shop-lead" {
 		t.Errorf("no kind: %+v", f)
+	}
+}
+
+// A wait at a permission prompt is told to the agent's lead with the call
+// the prompt asks for, as the hook's attention line recorded it, whether
+// the runtime's note names the prompt or only says a dialog is open, and
+// once where status's note already names it; a note status added to after
+// a semicolon is still a permission wait; with no call recorded it says the
+// prompt alone.
+//
+// What it costs when this fails: the lead reads "permission prompt" and
+// can't tell the agent which route to take instead, and the agent sits.
+func TestAPermissionWaitNamesItsCallToTheLead(t *testing.T) {
+	t.Parallel()
+	a := builder
+	a.State, a.Note = contract.WaitingOnYou, "permission prompt"
+	attn := []spec.SpoolEvent{ev(0, spec.SpoolAttention, map[string]any{"why": "permission", "tool": "Bash", "call": "Bash: git add -A"})}
+	if f := Assess(a, attn, t0.Add(time.Minute), Defaults); len(f) != 1 || f[0].Kind != WaitingPermission || f[0].Lead != "shop-lead" || f[0].Detail != "permission prompt for Bash: git add -A" {
+		t.Errorf("%+v", f)
+	}
+	a.Note = "dialog open"
+	if f := Assess(a, attn, t0.Add(time.Minute), Defaults); len(f) != 1 || !strings.HasPrefix(f[0].Detail, "permission prompt for Bash: git add -A") {
+		t.Errorf("a dialog open: %+v", f)
+	}
+	a.Note = "permission prompt; it asks for Bash: git add -A; 2 notes held"
+	if f := Assess(a, attn, t0.Add(time.Minute), Defaults); len(f) != 1 || f[0].Kind != WaitingPermission || strings.Count(f[0].Detail, "git add -A") != 1 {
+		t.Errorf("a note status added to: %+v", f)
+	}
+	a.Note = "permission prompt"
+	bare := []spec.SpoolEvent{ev(0, spec.SpoolAttention, map[string]any{"why": "permission", "tool": "Bash"})}
+	if f := Assess(a, bare, t0.Add(time.Minute), Defaults); len(f) != 1 || f[0].Detail != "permission prompt" {
+		t.Errorf("no call recorded: %+v", f)
 	}
 }
 

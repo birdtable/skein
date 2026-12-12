@@ -29,12 +29,8 @@ import (
 
 var _ spec.Compactor = (*Writer)(nil)
 
-// The copy's file name after the database's, and the name it is attached
-// under while it is made.
-const (
-	compactSuffix = ".compact-part"
-	compactName   = "skein_compact"
-)
+// compactSuffix is the copy's file name after the database's.
+const compactSuffix = ".compact-part"
 
 // Compact puts a fresh copy of the database in its file's place once at
 // least rule.MinFree of its blocks are free, so the file is no bigger than
@@ -78,9 +74,12 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 	defer func() { w.compactions.end(time.Now(), time.Since(began), err) }()
 	c := &compaction{w: w, name: name, path: path, part: path + compactSuffix, rule: rule,
 		rec: &recorder{max: rule.MaxReplay}}
-	defer func() { err = errors.Join(err, c.cleanUp(context.WithoutCancel(ctx))) }()
+	defer func() { err = errors.Join(err, c.cleanUp()) }()
 	if err := c.begin(ctx); err != nil {
 		return out, fmt.Errorf("begin the copy: %w", err)
+	}
+	if w.begun != nil {
+		w.begun()
 	}
 	step("copy the file")
 	if err := c.copyOut(ctx); err != nil {
@@ -99,8 +98,8 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 	return out, nil
 }
 
-// A compaction is one Compact under way: the copy it attached and reads,
-// the sequences' values at its snapshot, and the copy opened on its own.
+// A compaction is one Compact under way: the snapshot it copies, the
+// sequences' values there, and the copy opened on its own.
 type compaction struct {
 	w                *Writer
 	name, path, part string
@@ -108,15 +107,16 @@ type compaction struct {
 	rec              *recorder
 	conn             *sql.Conn
 	tx               *sql.Tx
-	attached         bool
 	seqs             map[string]int64
+	unused           map[string]int64
 	fresh            *sql.DB
 }
 
-// begin, in one job of the writer, attaches the copy's file, opens the
-// snapshot it is read from and reads the sequences' values there, then
-// starts recording what the writer commits: no write commits between the
-// snapshot and the recording's first line.
+// begin, in one job of the writer, opens the snapshot the copy is read
+// from and reads the sequences' values there, and where each one that has
+// given none starts, then starts recording what
+// the writer commits: no write commits between the snapshot and the
+// recording's first line.
 func (c *compaction) begin(ctx context.Context) error {
 	if err := removePart(c.part); err != nil {
 		return err
@@ -125,15 +125,13 @@ func (c *compaction) begin(ctx context.Context) error {
 		if c.conn, err = c.w.s.db.Conn(ctx); err != nil {
 			return err
 		}
-		// ATTACH takes no bound value: the path is quoted as a string literal.
-		if _, err = c.conn.ExecContext(ctx, "ATTACH '"+strings.ReplaceAll(c.part, "'", "''")+"' AS "+compactName); err != nil {
-			return err
-		}
-		c.attached = true
 		if c.tx, err = c.conn.BeginTx(ctx, nil); err != nil {
 			return err
 		}
 		if c.seqs, err = sequences(ctx, c.tx, c.name); err != nil {
+			return err
+		}
+		if c.unused, err = unusedSequences(ctx, c.tx, c.name); err != nil {
 			return err
 		}
 		c.w.s.hot.rec.Store(c.rec)
@@ -142,20 +140,22 @@ func (c *compaction) begin(ctx context.Context) error {
 }
 
 // copyOut copies the database from the snapshot into the copy's file while
-// the writer goes on, detaches it, and opens it on its own, its sequences
-// set back to the snapshot's: DuckDB copies a sequence's value as it is
-// now, not as the snapshot saw it.
+// the writer goes on (copy.go), the copy opened on its own, its sequences
+// set back to the snapshot's: DuckDB writes a sequence's value as it is
+// now, not as the snapshot saw it. A sequence that had given no value at
+// the snapshot starts where it was made to, since one that has given
+// values while the copy was written out can't be set back to none.
 func (c *compaction) copyOut(ctx context.Context) error {
-	if _, err := c.tx.ExecContext(ctx, `COPY FROM DATABASE "`+strings.ReplaceAll(c.name, `"`, `""`)+`" TO `+compactName); err != nil { //nolint:gosec // an identifier the database itself gave, quoted
+	if err := exportDatabase(ctx, c.tx, c.part+exportSuffix); err != nil {
+		return err
+	}
+	if err := startSequencesAt(c.part+exportSuffix, c.unused); err != nil {
 		return err
 	}
 	if err := c.tx.Commit(); err != nil {
 		return err
 	}
 	c.tx = nil
-	if err := c.detach(ctx); err != nil {
-		return err
-	}
 	// the connection is the file's: the swap waits for every one to close
 	conn := c.conn
 	c.conn = nil
@@ -163,13 +163,21 @@ func (c *compaction) copyOut(ctx context.Context) error {
 		return err
 	}
 	var err error
-	if c.fresh, err = connect(ctx, c.part); err != nil {
+	if c.fresh, err = importDatabase(ctx, c.part, c.part+exportSuffix); err != nil {
+		return err
+	}
+	if err := removeExport(c.part); err != nil {
 		return err
 	}
 	for seq, v := range c.seqs {
 		if _, err := c.fresh.ExecContext(ctx, `SELECT setval($1, $2)`, seq, v); err != nil {
 			return fmt.Errorf("set the copy's sequence %s: %w", seq, err)
 		}
+	}
+	// the import's rows are written into the copy's file here, so its close
+	// in the writer's hold writes only the replay
+	if _, err := c.fresh.ExecContext(ctx, `CHECKPOINT`); err != nil {
+		return fmt.Errorf("write the copy's file: %w", err)
 	}
 	return nil
 }
@@ -217,19 +225,9 @@ func (c *compaction) finish(ctx context.Context) (replayed int, err error) {
 	return replayed, err
 }
 
-// detach detaches the copy from the connection that made it.
-func (c *compaction) detach(ctx context.Context) error {
-	if !c.attached {
-		return nil
-	}
-	c.attached = false
-	_, err := c.conn.ExecContext(context.WithoutCancel(ctx), "DETACH "+compactName)
-	return err
-}
-
 // cleanUp lets go of whatever the compaction still holds and removes the
 // copy where it was not put in the file's place.
-func (c *compaction) cleanUp(ctx context.Context) error {
+func (c *compaction) cleanUp() error {
 	c.w.s.hot.rec.CompareAndSwap(c.rec, nil)
 	var errs []error
 	if c.tx != nil {
@@ -238,7 +236,7 @@ func (c *compaction) cleanUp(ctx context.Context) error {
 		}
 	}
 	if c.conn != nil {
-		errs = append(errs, c.detach(ctx), c.conn.Close())
+		errs = append(errs, c.conn.Close())
 	}
 	if c.fresh != nil {
 		errs = append(errs, closeOnce(c.fresh))
@@ -288,8 +286,19 @@ func blocks(ctx context.Context, db *sql.DB) (total, free int64, err error) {
 
 // sequences are the last values of database name's sequences that have
 // given one, by name.
-func sequences(ctx context.Context, q rowsDB, name string) (out map[string]int64, err error) {
-	rows, err := q.QueryContext(ctx, `SELECT sequence_name, last_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NOT NULL`, name)
+func sequences(ctx context.Context, q rowsDB, name string) (map[string]int64, error) {
+	return readSequences(ctx, q, `SELECT sequence_name, last_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NOT NULL`, name)
+}
+
+// unusedSequences are where database name's sequences that have given no
+// value start, by name.
+func unusedSequences(ctx context.Context, q rowsDB, name string) (map[string]int64, error) {
+	return readSequences(ctx, q, `SELECT sequence_name, start_value FROM duckdb_sequences() WHERE database_name = $1 AND last_value IS NULL`, name)
+}
+
+// readSequences is query's rows, a sequence's name and a value, by name.
+func readSequences(ctx context.Context, q rowsDB, query, name string) (out map[string]int64, err error) {
+	rows, err := q.QueryContext(ctx, query, name)
 	if err != nil {
 		return nil, fmt.Errorf("read the sequences: %w", err)
 	}
@@ -352,7 +361,8 @@ func values(args []driver.NamedValue) []any {
 }
 
 // holdsTheSame is nil when fresh holds what live does: the same tables, each with
-// the same count of rows, and the same sequences' values. It is read while
+// the same count of rows, and the same sequences' values, none of them
+// given in one and not the other. It is read while
 // the writer is held, so live does not move under it.
 func holdsTheSame(ctx context.Context, live, fresh *sql.DB, name string) error {
 	lt, err := countRows(ctx, live)
@@ -386,6 +396,11 @@ func holdsTheSame(ctx context.Context, live, fresh *sql.DB, name string) error {
 	for s, v := range ls {
 		if fs[s] != v {
 			return fmt.Errorf("the copy's sequence %s is at %d where the database's is at %d", s, fs[s], v)
+		}
+	}
+	for s, v := range fs {
+		if _, ok := ls[s]; !ok {
+			return fmt.Errorf("the copy's sequence %s is at %d where the database's has given no value", s, v)
 		}
 	}
 	return nil

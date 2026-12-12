@@ -18,6 +18,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { cleanEnv } from '../lib/clean-env.mjs'
 import { fakeClaude } from '../lib/fake-claude.mjs'
 import { outsideMachine } from './outside.mjs'
 
@@ -49,7 +50,7 @@ export async function machine(kind, port, extra = {}) {
     const lines = []
     const cswap = kind.startsWith('cswap-') ? switcher(tmp, kind, lines) : path.join(ROOT, 'internal/adapters/account/cswap/testdata/cswap')
     const env = {
-        ...process.env,
+        ...cleanEnv(),
         HOME: tmp,
         CLAUDE_CONFIG_DIR: out ? out.claude : path.join(DATA, 'claude'),
         SKEIN_CSWAP_DIR: cswap,

@@ -38,7 +38,11 @@ type Fleets struct {
 	// used is when each fleet's database was last handed to a caller, and
 	// closing each fleet whose database a let-go is closing, closed when it
 	// has (open.go).
-	used    map[string]time.Time
+	used map[string]time.Time
+	// lastUse and usedBy are each fleet's last hand-out to a caller and its
+	// asker, kept past an idle close, for `skein engine`.
+	lastUse map[string]time.Time
+	usedBy  map[string]string
 	closing map[string]chan struct{}
 	sends   spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
@@ -93,7 +97,7 @@ type Fleets struct {
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
-		used: map[string]time.Time{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, onCall: map[string]called{}}
+		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, onCall: map[string]called{}}
 	f.stream = newStream(f.ownedNames)
 	f.taken = make(chan struct{}, 1)
 	return f

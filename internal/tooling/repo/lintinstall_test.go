@@ -38,8 +38,8 @@ func TestLintRunsTheClonesOwnPinnedGolangciLint(t *testing.T) {
 		t.Error("the Taskfile does not run the golangci-lint go tool builds from tools/golangci-lint.mod")
 	}
 	lint := regexp.MustCompile(`(?s)\n  lint:\n.*?\n  [a-z-]+:\n`).FindString(tf)
-	for _, want := range []string{"GOOS=linux TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners",
-		"GOOS=darwin TMPDIR={{.OUT}} {{.LINTJOB}}{{.GOLANGCI}} run --allow-parallel-runners"} {
+	for _, want := range []string{"GOOS=linux TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners",
+		"GOOS=darwin TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners"} {
 		if !strings.Contains(lint, want) {
 			t.Errorf("the lint member does not run %q", want)
 		}

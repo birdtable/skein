@@ -53,12 +53,7 @@ type Facts struct {
 }
 
 // Empty is true when f holds no fact.
-func (f Facts) Empty() bool {
-	return len(f.Sessions)+len(f.Totals)+len(f.Prompts)+len(f.Calls)+len(f.Actions)+len(f.Messages)+len(f.Events)+
-		len(f.Compactions)+len(f.Failures)+len(f.Work)+len(f.Outcomes)+len(f.Commits)+len(f.PRs)+len(f.SkeinActions)+
-		len(f.Received)+len(f.Backgrounds)+len(f.Starts)+len(f.RunNows)+len(f.JobTakes)+len(f.ForgeCalls)+
-		len(f.Steps)+len(f.Artifacts)+len(f.Proofs)+len(f.Decisions)+len(f.Links)+len(f.CostLines) == 0
-}
+func (f Facts) Empty() bool { return f.Len() == 0 }
 
 // Validate is nil when every fact in f names the machine that observed it,
 // and otherwise names each slice holding one that does not, with the first

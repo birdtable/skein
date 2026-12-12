@@ -185,7 +185,10 @@ the hook loads it through.
   the hook.
 - The morning report reads `queue.held` and `queue.admitted` events (each with the agent
   and an optional `why`) and `sample` events (`footprint`, bytes) from skein-engine:
-  whatever writes the queue and the sampler sends them with `event.Send`.
+  whatever writes the queue and the sampler sends them with `event.Send`. The Engine's
+  worker is the sampler: after a round, each `engine.SampleEvery` (5 minutes), it sums the
+  footprint of each running agent's process tree and records one `sample` event per agent
+  (`footprint`, `processes`, `unread`); a tree it could not read gets none, and is said.
 
 ## The view's contract
 

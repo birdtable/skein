@@ -59,8 +59,9 @@ func StatusTimeout() time.Duration {
 	return DefaultStatusTimeout
 }
 
-// Read is dir's state, read through gitrun (readStatus): the branch, how
-// far it is ahead of its upstream and the dirty paths, or an error naming a
+// Read is dir's state, read through gitrun (readStatus): the branch, the
+// commits on it that no remote branch holds (notOnRemote, where git's count
+// against the upstream is not 0) and the dirty paths, or an error naming a
 // filter the worktree's configuration defines, never a clean tree. A status
 // that runs past StatusTimeout (at most MaxStatusTimeout) is tried once more
 // before the tree is unread; a deadline the caller set is its own, and not
@@ -87,7 +88,7 @@ func Read(ctx context.Context, dir string) (State, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	if st.Unpushed == nil && (st.Why == noUpstream || st.Why == detached) {
+	if st.Unpushed == nil || *st.Unpushed > 0 {
 		notOnRemote(ctx, dir, &st)
 	}
 	return st, nil
@@ -127,14 +128,18 @@ const (
 	detached   = "a detached HEAD has no upstream to be ahead of"
 )
 
-// notOnRemote counts, for a branch with no upstream, the commits on HEAD
-// that no remote-tracking branch holds: what a push would still have to
-// carry. A worktree setup made with `git worktree add -b skein/<agent>`
-// has no upstream until its first `git push -u`, so a hub or a lead that
-// never pushed, and a builder that pushed without -u, read as "not known"
-// and R3 refused every stand-down of them. Remote refs that are
-// stale only count more commits as unpushed, never fewer. A count that
-// can't be read leaves the state as it was: not known.
+// notOnRemote counts the commits on HEAD that no remote-tracking branch
+// holds: what a push would still have to carry. Read asks it of every
+// branch git does not already count as pushed, since a commit any remote
+// branch holds is pushed (R3), whatever the upstream is. A worktree setup
+// made with `git worktree add -b skein/<agent>` has no upstream until its
+// first `git push -u`; one made from origin/main tracks origin/main, and a
+// push to origin/<branch> without -u leaves it ahead of that; an upstream
+// deleted after a merge is gone. Each read as unpushed or "not known", and
+// R3 refused the stand-down of work that was on the remote. Remote refs
+// that are stale only count more commits as unpushed, never fewer. A count
+// that can't be read leaves the state as it was: git's own count, or not
+// known.
 func notOnRemote(ctx context.Context, dir string, st *State) {
 	out, err := read(ctx, ShortTimeout(), dir, "rev-list", "--count", "HEAD", "--not", "--remotes")
 	if err != nil {

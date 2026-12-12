@@ -41,6 +41,12 @@ type InboxRows interface { //nolint:iface // port: the store implements it and t
 	DropNotes(ctx context.Context, project, machine, agent string, l LetGo) error
 }
 
+// InboxWaiter is an InboxRows that can hold the read of an agent's held
+// notes: it answers once the agent has no undelivered note, or after wait.
+type InboxWaiter interface { //nolint:iface // port: the engine's client implements it and the inbox calls it, outside this package
+	HeldNotesWithin(ctx context.Context, project, machine, agent string, wait time.Duration) ([]HeldNote, error)
+}
+
 // LetGo is the notes IDs of an agent's inbox let go At: taken by its
 // session where Why is empty, dropped unread for Why where it is not.
 type LetGo struct {

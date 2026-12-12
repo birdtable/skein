@@ -142,7 +142,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
 	keepingRoute(mux, k)
-	jobsRoute(mux, k)
+	jobsRoute(mux, k, stats)
 	jobRunsRoutes(mux, k)
 	projectRoutes(mux, k)
 	commandRoutes(mux, k, c)

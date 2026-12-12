@@ -75,7 +75,14 @@ type Inbox struct {
 	// Dirs is skein's folders, which hold the inbox.
 	Dirs paths.Dirs
 	mark int
+	// informs is whether every note the last Wake read only informs.
+	informs bool
 }
+
+// Informs is whether every note the last Wake read only informs: a
+// sender's words, which a Stop may hand the session as context where a
+// blocker must block.
+func (i *Inbox) Informs() bool { return i.informs }
 
 // Name is inbox.
 func (*Inbox) Name() string { return "inbox" }
@@ -101,6 +108,7 @@ func (i *Inbox) Wake(e Env, _ spec.Event) (string, error) {
 		return "", nil // the operator has focused on it; the notes wait for the focus to end
 	}
 	i.mark = mark
+	i.informs = box.AllInform(notes)
 	_ = box.Handed(i.Dirs, e.Project, e.Agent, mark) //nolint:errcheck // unrecorded, a cut-off wake is redelivered unmarked; nothing is lost
 	for _, n := range notes {
 		if n.Hold != "" {

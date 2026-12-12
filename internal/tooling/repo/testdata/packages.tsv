@@ -163,6 +163,7 @@ internal/facts/configrecord	ORCH-1
 internal/facts/derived	HOST-2
 internal/facts/event	HOST-9
 internal/facts/inbox	HOST-8
+internal/facts/jobspool	HOST-4
 internal/facts/ledger	HOST-9
 internal/facts/roster/edit	ORCH-1
 internal/facts/roster/read	ORCH-1

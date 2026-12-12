@@ -92,9 +92,57 @@ func TestABranchWithNoUpstreamCountsWhatNoRemoteHolds(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
 	}
-	root := t.TempDir()
-	remote, clone, wt := filepath.Join(root, "remote.git"), filepath.Join(root, "clone"), filepath.Join(root, "wt")
-	run := func(dir string, args ...string) {
+	clone, wt, run := pushedClone(t)
+	run(clone, "worktree", "add", "-q", "-b", "skein/hub", wt)
+	unpushed := func(want int) { t.Helper(); wantUnpushed(t, wt, want) }
+	unpushed(0)
+	run(wt, "commit", "-q", "--allow-empty", "-m", "work")
+	unpushed(1)
+	run(wt, "push", "-q", "origin", "skein/hub")
+	unpushed(0)
+	// A detached HEAD at a pushed commit, as an e2e agent leaves its
+	// worktree after checking out what it tests, is pushed too.
+	run(wt, "checkout", "-q", "--detach", "origin/main")
+	unpushed(0)
+}
+
+// A branch whose upstream is the default branch, as `git worktree add -b
+// <branch> <wt> origin/main` sets it, is pushed once any remote branch
+// holds its commits: a push to origin/<branch> without -u leaves git
+// counting it ahead of origin/main. The same holds once the upstream it
+// tracked is gone. It read as unpushed before, and R3 refused the
+// stand-down of an agent whose work was on the remote.
+func TestABranchTrackingMainIsPushedWhenAnyRemoteBranchHoldsIt(t *testing.T) {
+	t.Parallel()
+	clone, wt, run := pushedClone(t)
+	run(clone, "worktree", "add", "-q", "--track", "-b", "fix", wt, "origin/main")
+	unpushed := func(want int) { t.Helper(); wantUnpushed(t, wt, want) }
+	unpushed(0)
+	run(wt, "commit", "-q", "--allow-empty", "-m", "work")
+	unpushed(1)
+	run(wt, "push", "-q", "origin", "fix")
+	unpushed(0)
+	run(wt, "commit", "-q", "--allow-empty", "-m", "more")
+	unpushed(1)
+	run(wt, "push", "-q", "origin", "fix")
+	// The upstream it tracked is gone; origin/fix still holds the work.
+	run(wt, "push", "-q", "origin", "fix:gone")
+	run(wt, "fetch", "-q", "origin")
+	run(wt, "branch", "-q", "--set-upstream-to", "origin/gone")
+	run(clone, "push", "-q", "origin", ":gone")
+	run(wt, "fetch", "-q", "--prune", "origin")
+	unpushed(0)
+}
+
+// pushedClone is a bare remote with one commit on main, a clone of it, the
+// path for a worktree of that clone, and a git run in a folder that fails
+// the test.
+func pushedClone(t *testing.T) (clone, wt string, run func(dir string, args ...string)) {
+	t.Helper()
+	root := isolate.TempDir(t)
+	remote := filepath.Join(root, "remote.git")
+	clone, wt = filepath.Join(root, "clone"), filepath.Join(root, "wt")
+	run = func(dir string, args ...string) {
 		t.Helper()
 		c := exec.Command("git", append([]string{"-C", dir}, args...)...) //nolint:noctx // a test's own repository
 		c.Env = append(testkit.Clean(os.Environ()), "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
@@ -106,23 +154,21 @@ func TestABranchWithNoUpstreamCountsWhatNoRemoteHolds(t *testing.T) {
 	run(root, "clone", "-q", remote, clone)
 	run(clone, "commit", "-q", "--allow-empty", "-m", "init")
 	run(clone, "push", "-q", "origin", "main")
-	run(clone, "worktree", "add", "-q", "-b", "skein/hub", wt)
-	unpushed := func(want int) {
-		t.Helper()
-		s, err := Read(context.Background(), wt)
-		if err != nil || s.Unpushed == nil || *s.Unpushed != want || s.Why != "" {
-			t.Errorf("want %d unpushed: %+v %v", want, s, err)
+	return clone, wt, run
+}
+
+// wantUnpushed fails the test unless Read counts want commits on wt that no
+// remote holds, with no reason left.
+func wantUnpushed(t *testing.T, wt string, want int) {
+	t.Helper()
+	s, err := Read(context.Background(), wt)
+	if err != nil || s.Unpushed == nil || *s.Unpushed != want || s.Why != "" {
+		got := "nil"
+		if s.Unpushed != nil {
+			got = strconv.Itoa(*s.Unpushed)
 		}
+		t.Errorf("want %d unpushed, got %s (why %q): %v", want, got, s.Why, err)
 	}
-	unpushed(0)
-	run(wt, "commit", "-q", "--allow-empty", "-m", "work")
-	unpushed(1)
-	run(wt, "push", "-q", "origin", "skein/hub")
-	unpushed(0)
-	// A detached HEAD at a pushed commit, as an e2e agent leaves its
-	// worktree after checking out what it tests, is pushed too.
-	run(wt, "checkout", "-q", "--detach", "origin/main")
-	unpushed(0)
 }
 
 // slowGit puts a git first on PATH that never answers the first slow calls,

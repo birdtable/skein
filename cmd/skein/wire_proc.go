@@ -25,6 +25,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.RunEngine = run
 	cmd.Root = proc.Elevated
+	cmd.ProcFootprint = proc.Footprint
 	// the view's reads of the table, as it has always made them, unrecorded
 	read.Wired.Procs, read.Wired.Alive, read.Wired.Footprint, read.Wired.ProcStart = proc.ReadTable, proc.Alive, proc.Footprint, proc.When
 }

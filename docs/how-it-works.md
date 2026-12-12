@@ -55,8 +55,16 @@ to the Engine, and starts the Engine where it does not answer: through its unit 
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so in one line, and `skein doctor` says it while it runs that
 way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's is
-the one Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
-not ready (exit 4), saying what failed and `skein engine start --apply`. Command by command:
+the one Engine. Where an Engine runs under a unit, `up --apply --watch` hands its fleet over and
+leaves the Engine as it is, saying so where this shell's unit differs; `skein engine restart`, a
+person's, loads the new one, and an agent's session is refused any load, unload or run again of
+the Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
+not ready (exit 4), saying what failed and `skein engine start --apply`. On macOS a reload
+that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
+is tried again after a wait, five times over about 15 seconds, and one that still fails says
+whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restarts an Engine
+that was loaded and ended; one that was never loaded has nothing to restart it until your next
+login or `skein engine start --apply`. Command by command:
 
 | Command | With the Engine down |
 |---|---|
@@ -165,10 +173,10 @@ hook timings yet, so the answer does not say 0.
 
 **What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
 state and its background jobs from its socket and prints the Engine's state in plain words: since when
-it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min or,
+it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
 for a held fleet, when it stopped keeping it and after how many ends), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
-took), what waits for room, the hook's p99, `unread` where the Engine holds no timings, and one line
+took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
@@ -183,7 +191,9 @@ named for their day. `log_keep` under `[engine]` in machine.toml is how many fil
 today's among them (7 unless set, at least 1, which `skein check` holds). What the process prints
 before its log takes over, or a crash's trace, goes to `engine/engine-panic.log`, which `skein
 engine log` names when it holds anything. A unit written before this logs to `engine.log` itself
-until `skein setup --apply` writes it again.
+until `skein setup --apply` writes it again. Every line of the Engine's log, of a fleet's `watch.log` and
+of its `watch.crash.log` starts with its time in UTC, `2026-12-11T23:28:15Z`, so a fault is dated
+by the line and not by the file's mtime.
 
 ## Where skein keeps things
 

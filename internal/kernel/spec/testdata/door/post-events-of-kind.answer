@@ -27,3 +27,4 @@ events[].data map[string]interface {} omitempty
 events[].data_blob string omitempty
 events[].data_bytes int omitempty
 more bool omitempty
+held *int omitempty

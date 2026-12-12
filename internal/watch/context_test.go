@@ -53,3 +53,17 @@ func TestAContextPastItsShareIsToldToTheAgentAndItsLeadOnceAClimb(t *testing.T) 
 		t.Errorf("an agent under the operator: %+v", got)
 	}
 }
+
+// A climb the round has just seen is "near its context limit", not "for 0m": a
+// duration of nothing reads as a fault of the line, to the agent it is told to.
+func TestAContextFindingAMinuteOldOrLessSaysNoDuration(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	f := Finding{Agent: "builder-2", Kind: ContextNear, Since: now.Add(-20 * time.Second), Detail: "context 245,000 of 300,000"}
+	if got, want := f.Line(now), "builder-2 near its context limit: context 245,000 of 300,000"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+	if got, want := f.Line(now.Add(4*time.Minute)), "builder-2 near its context limit for 4m: context 245,000 of 300,000"; got != want {
+		t.Errorf("line %q, want %q", got, want)
+	}
+}

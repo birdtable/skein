@@ -4,8 +4,8 @@ package store
 
 // A backup is one file holding a whole database as it was at one moment,
 // made by the process that holds the database, as no other may open it.
-// DuckDB copies the database, in one transaction, into a part file in the
-// database's own folder, and the part is then written to the backup's name
+// The database is copied from one snapshot into a part file in its own
+// folder (copy.go), and the part is then written to the backup's name
 // whole or not at all. The database's own file is never read byte by byte:
 // closing a second descriptor on it would drop the lock the system holds it
 // by for this process.
@@ -19,7 +19,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	atomicfile "github.com/birdtable/go-files/write"
@@ -29,12 +28,8 @@ import (
 // found under its name is one a stopped process left.
 var backingUp sync.Mutex //nolint:gochecknoglobals // one copy of one database at a time, whichever database
 
-// The part file's name after the database's, and the name the copy is
-// attached under while it is made.
-const (
-	partSuffix = ".backup-part"
-	partName   = "skein_backup"
-)
+// partSuffix is the part file's name after the database's.
+const partSuffix = ".backup-part"
 
 // Backup writes the whole database to dest, a name not taken in a folder
 // that is there, while writes go on: the copy holds every write committed
@@ -70,10 +65,9 @@ func backup(ctx context.Context, db *sql.DB, dest string, reading func(io.Reader
 		return fmt.Errorf("back up to %s: %w", dest, err)
 	}
 	defer func() { err = errors.Join(err, c.Close()) }()
-	var name string
 	var path sql.NullString
-	if err := c.QueryRowContext(ctx, `SELECT database_name, path FROM duckdb_databases() WHERE database_name = current_database()`).
-		Scan(&name, &path); err != nil {
+	if err := c.QueryRowContext(ctx, `SELECT path FROM duckdb_databases() WHERE database_name = current_database()`).
+		Scan(&path); err != nil {
 		return fmt.Errorf("find the database to back up: %w", err)
 	}
 	if path.String == "" {
@@ -84,7 +78,7 @@ func backup(ctx context.Context, db *sql.DB, dest string, reading func(io.Reader
 		return err
 	}
 	defer func() { err = errors.Join(err, removePart(part)) }()
-	if err := copyDatabase(ctx, c, name, part); err != nil {
+	if err := copyDatabase(ctx, c, part); err != nil {
 		return fmt.Errorf("copy the database at %s: %w", path.String, err)
 	}
 	f, err := os.Open(filepath.Clean(part))
@@ -102,18 +96,9 @@ func backup(ctx context.Context, db *sql.DB, dest string, reading func(io.Reader
 	return nil
 }
 
-// copyDatabase copies the database name into a new one at part, on c, in one
-// transaction, so what it reads of every table is of one moment. The copy is
-// detached, which writes it out whole, however the copy ended.
-func copyDatabase(ctx context.Context, c *sql.Conn, name, part string) (err error) {
-	// ATTACH takes no bound value: the path is quoted as a string literal.
-	if _, err := c.ExecContext(ctx, "ATTACH '"+strings.ReplaceAll(part, "'", "''")+"' AS "+partName); err != nil {
-		return err
-	}
-	defer func() {
-		_, derr := c.ExecContext(context.WithoutCancel(ctx), "DETACH "+partName)
-		err = errors.Join(err, derr)
-	}()
+// copyDatabase copies the database c is on into a new one at part, from
+// one snapshot (copy.go), and closes the copy, which writes it out whole.
+func copyDatabase(ctx context.Context, c *sql.Conn, part string) (err error) {
 	tx, err := c.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -123,15 +108,23 @@ func copyDatabase(ctx context.Context, c *sql.Conn, name, part string) (err erro
 			err = errors.Join(err, rerr)
 		}
 	}()
-	if _, err := tx.ExecContext(ctx, `COPY FROM DATABASE "`+strings.ReplaceAll(name, `"`, `""`)+`" TO `+partName); err != nil { //nolint:gosec // an identifier the database itself gave, quoted
+	if err := exportDatabase(ctx, tx, part+exportSuffix); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	copied, err := importDatabase(ctx, part, part+exportSuffix)
+	if err != nil {
+		return err
+	}
+	return closeOnce(copied)
 }
 
-// removePart removes a part file and its log, where they are.
+// removePart removes a part file, its log and the folder it was written
+// out to, where they are.
 func removePart(part string) error {
-	var errs []error
+	errs := []error{removeExport(part)}
 	for _, p := range []string{part, part + ".wal"} {
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, fmt.Errorf("remove the part of a backup: %w", err))

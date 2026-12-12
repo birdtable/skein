@@ -18,6 +18,7 @@ budgets:
   - {id: register-placeholder, limit: 1, reason: "one git grep over docs/register at HEAD"}
   - {id: golden-ticket, limit: 1, reason: "reads the changed paths and the change files"}
   - {id: repo-checks, limit: 45, reason: "a push of Go code, docs or change files runs none of it; a push that changes what the gate is built from (gate/, the Taskfile, hooks, workflows, the module graph) runs one build and run of tooling/repo's tests but the licences' and the gate's when the push changes it: 25 to 44 s a push at load 12 to 13, 73 s with the gate's tests at load 18 to 24 on 15 CPUs"}
+  - {id: new-tests, limit: 20, reason: "measured 7 s twice at load 47 on its own branch: four changed tests of internal/tooling/gate, ten shuffled runs each, the package's test build included; no test changed is under a second"}
   - {id: tempdirs, limit: 2, reason: "reads the test files gate/tempdirs.txt names and the changed ones, about 360, and counts their bare temp folder calls"}
   - {id: os-files, limit: 6, reason: "go list over the module for four systems at once, cgo off, no compile: about 3 s warm"}
   - {id: budget-rise, limit: 1, reason: "reads two budget files and the change files"}

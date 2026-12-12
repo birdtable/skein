@@ -218,7 +218,9 @@ func (r Report) Check(nightMin time.Duration) Verdict {
 	add(r.overdueNotes(), "notes or events held past their time")
 	add(r.failedNotices(), "notices not delivered")
 	add(r.unhandledStalls(), "stalls not answered by their lead")
-	add(r.liveStalls(), "agents still stuck")
+	if stuck := r.liveStalls(); len(stuck) > 0 {
+		open = append(open, fmt.Sprintf("%d agents still stuck: %s", len(stuck), strings.Join(stuck, ", ")))
+	}
 	add(r.heldStarts(), "starts still held in the queue")
 	v := Verdict{Reasons: []string{}}
 	switch {
@@ -267,13 +269,17 @@ func (r Report) unhandledStalls() (n int) {
 	return n
 }
 
-func (r Report) liveStalls() (n int) {
+// liveStalls are the agents whose stall still stood at the span's end, each
+// once, by name.
+func (r Report) liveStalls() []string {
+	var names []string
 	for _, s := range r.Stalls {
-		if strings.HasPrefix(s.What, "still ") {
-			n++
+		if strings.HasPrefix(s.What, "still ") && !slices.Contains(names, s.Agent) {
+			names = append(names, s.Agent)
 		}
 	}
-	return n
+	slices.Sort(names)
+	return names
 }
 
 func (r Report) heldStarts() (n int) {

@@ -1,6 +1,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -82,6 +83,8 @@ func unwire(db FleetDatabase) {
 func (f *Fleets) handOut(ctx context.Context, name string, db FleetDatabase) FleetDatabase {
 	if door.AskerFrom(ctx) != door.WorkerAsker { // the fleet's own worker is no use of it, an unnamed asker is
 		f.used[name] = f.now()
+		f.lastUse[name] = f.used[name]
+		f.usedBy[name] = cmp.Or(door.AskerFrom(ctx), "unnamed")
 	}
 	return db
 }
