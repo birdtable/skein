@@ -157,7 +157,7 @@ func startsIn(t *testing.T, p *project) []string {
 //
 // What it costs when this fails: a start of one agent brings up the whole
 // roster, or the fleet runs with no rounds.
-func TestAStartKeepsItsFleetAndStartsTheAgentItNames(t *testing.T) { // serial: it sets the worker's environment, and swaps EngineDoor and con.DryRun()
+func TestAStartKeepsItsFleetAndStartsTheAgentItNames(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, con.DryRun() and what the worker's fleet is kept for
 	p, door := enginedTwo(t)
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
 	if code != 0 || len(door.sent) != 1 || !slices.Equal(p.starts(), []string{"builder"}) {
@@ -170,7 +170,7 @@ func TestAStartKeepsItsFleetAndStartsTheAgentItNames(t *testing.T) { // serial: 
 	if got := startsIn(t, p); !slices.Equal(got, []string{"builder-2"}) {
 		t.Fatalf("a round of a fleet up keeps starts %v, want builder-2", got)
 	}
-	t.Setenv(roundsVar, roundsNamed)
+	swap(t, &keptFor, func() string { return roundsNamed })
 	if got := startsIn(t, p); len(got) != 0 {
 		t.Errorf("a round of a fleet kept for a start starts %v, want none", got)
 	}

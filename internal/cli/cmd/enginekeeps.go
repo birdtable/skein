@@ -34,6 +34,10 @@ const (
 	roundsNamed = "named"
 )
 
+// keptFor is what the Engine keeps this worker's fleet for: roundsVar's
+// value. A test seam.
+var keptFor = func() string { return os.Getenv(roundsVar) } //nolint:gochecknoglobals,forbidigo // test seam: what the Engine keeps this worker's fleet for
+
 // unkept is fl as the Engine would keep it for up, or for another command,
 // to hand over once its Command is taken, or nil where it keeps fl so
 // already: by name and roster, so another caller's environment hands
@@ -110,7 +114,7 @@ func handKept(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.Engine
 // a resume or a restart of an agent that ran stays.
 func roundPlan(ctx context.Context, fl *crew) (plan.Plan, int) {
 	p, code := planFor(ctx, fl)
-	if code != 0 || os.Getenv(roundsVar) != roundsNamed { //nolint:forbidigo // what the Engine keeps this worker's fleet for
+	if code != 0 || keptFor() != roundsNamed {
 		return p, code
 	}
 	p.Actions = slices.Clone(p.Actions)
