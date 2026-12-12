@@ -3,6 +3,7 @@ package engineclient
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -18,50 +19,55 @@ func (c Client) HoldNote(ctx context.Context, n spec.HeldNote) error {
 	return c.write(ctx, spec.EngineInboxHoldPath, spec.NoteOf(n))
 }
 
-// HeldNotes is spec.InboxRows': agent's held notes, oldest first, as the
-// engine has committed them; spec.ErrEngineNotOwned when it does not own
-// the fleet.
+// HeldNotes is spec.InboxRows': agent's held notes, by mark, as the engine
+// has committed them, every page of them; spec.ErrEngineNotOwned when it
+// does not own the fleet.
 func (c Client) HeldNotes(ctx context.Context, project, machine, agent string) ([]spec.HeldNote, error) {
-	body, err := json.Marshal(spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent})
-	if err != nil {
-		return nil, err
-	}
-	var got spec.EngineInbox
-	if err := c.call(ctx, http.MethodPost, spec.EngineInboxHeldPath, body, &got); err != nil {
-		return nil, err
-	}
-	if err := contract(got.Contract); err != nil {
-		return nil, err
-	}
-	out := make([]spec.HeldNote, 0, len(got.Notes))
-	for _, n := range got.Notes {
-		out = append(out, n.Note())
-	}
-	return out, nil
+	return c.heldNotes(ctx, spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent}, nil)
 }
 
 var _ spec.InboxWaiter = Client{}
 
-// HeldNotesWithin is spec.InboxWaiter's: HeldNotes, held open up to wait for
-// the agent's inbox to empty.
+// HeldNotesWithin is spec.InboxWaiter's: HeldNotes, its first page held
+// open up to wait for the agent's inbox to empty.
 func (c Client) HeldNotesWithin(ctx context.Context, project, machine, agent string, wait time.Duration) ([]spec.HeldNote, error) {
 	wait = min(max(wait, 0), spec.EngineWaitMost)
-	body, err := json.Marshal(spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent})
-	if err != nil {
-		return nil, err
+	return c.heldNotes(ctx, spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent}, &wait)
+}
+
+// heldNotes is every page of the notes ask names, the first held up to
+// wait where it is not nil, the next each asked after the last note of the
+// one before.
+func (c Client) heldNotes(ctx context.Context, ask spec.EngineInboxAsk, wait *time.Duration) ([]spec.HeldNote, error) {
+	out := []spec.HeldNote{}
+	for {
+		body, err := json.Marshal(ask)
+		if err != nil {
+			return nil, err
+		}
+		var got spec.EngineInbox
+		if wait != nil {
+			_, err = c.exchange(ctx, http.MethodPost, spec.EngineInboxHeldPath+"?wait="+wait.String(), body, *wait, map[int]any{http.StatusOK: &got})
+		} else {
+			err = c.call(ctx, http.MethodPost, spec.EngineInboxHeldPath, body, &got)
+		}
+		if err == nil {
+			err = contract(got.Contract)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range got.Notes {
+			out = append(out, n.Note())
+		}
+		if !got.More {
+			return out, nil
+		}
+		if len(got.Notes) == 0 {
+			return nil, fmt.Errorf("skein-engine says more of %s's notes follow an empty page", ask.Agent)
+		}
+		ask.After, wait = new(got.Notes[len(got.Notes)-1].Seq), nil
 	}
-	var got spec.EngineInbox
-	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineInboxHeldPath+"?wait="+wait.String(), body, wait, map[int]any{http.StatusOK: &got}); err != nil {
-		return nil, err
-	}
-	if err := contract(got.Contract); err != nil {
-		return nil, err
-	}
-	out := make([]spec.HeldNote, 0, len(got.Notes))
-	for _, n := range got.Notes {
-		out = append(out, n.Note())
-	}
-	return out, nil
 }
 
 // HandNotes is spec.InboxRows': ids of agent's notes marked handed out at
