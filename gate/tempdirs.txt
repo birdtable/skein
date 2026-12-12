@@ -119,7 +119,7 @@
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go
 1 internal/app/outchain/outchain_test.go
-1 internal/app/prune/caches_test.go
+2 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
 2 internal/app/prune/measure_test.go
 1 internal/app/prune/prune_test.go

@@ -20,7 +20,7 @@ import (
 // project's scratch and the folders [disk] watch lists, then every folder skein
 // made, with its owner, what file claims and what was not read.
 func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
-	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project, false), project), readBackups(context.Background(), d, r), doctorSizes(d, r)) //nolint:forbidigo // the command has no context of its own
+	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project, false), project), readBackups(context.Background(), d, r), doctorSizes(d, r))
 	got, missed := prune.Folders(doctor.Registry{}, d)
 	r.Dirs = make([]doctor.Folder, 0, len(got))
 	for _, f := range slices.Concat(got, prune.Claims(doctor.Registry{}, d, file, project)) {
