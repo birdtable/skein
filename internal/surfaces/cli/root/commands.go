@@ -751,7 +751,8 @@ keeps what it made for the next worktree.
   skein {warm} --again --apply`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, again) })
+			f := file(c)
+			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
 		},
 	}, "Make them (default: say what would happen)")
 	c.Flags().BoolVar(&again, "again", false, "Run the step and keep its outputs again, current or not")

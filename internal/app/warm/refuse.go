@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/warmed"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -24,7 +23,7 @@ func Made(d paths.Dirs, project, agent string) bool {
 // skein warm, which clones or runs the step under its job. It is "" where
 // a reading fails (an input, the record), and the command goes through:
 // the hook fails open (R9).
-func Refusal(d paths.Dirs, project, agent, cwd, repo string, step formation.Setup, matched string) string {
+func Refusal(d paths.Dirs, project, agent, cwd, repo string, step Step, matched string) string {
 	root, ok := warmed.Top(cwd)
 	if !ok {
 		return ""
@@ -57,7 +56,7 @@ func Refusal(d paths.Dirs, project, agent, cwd, repo string, step formation.Setu
 // Need is the brief's setup line for the worktree at root: what skein warm
 // would do there, while its outputs are not current, and "" while they are
 // or a reading fails.
-func Need(d paths.Dirs, project, agent, root, repo string, step formation.Setup) string {
+func Need(d paths.Dirs, project, agent, root, repo string, step Step) string {
 	dir, err := d.Agent(project, agent)
 	if err != nil {
 		return ""

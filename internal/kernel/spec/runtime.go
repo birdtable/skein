@@ -318,7 +318,7 @@ type SessionRef struct {
 const EnvCarried = "SKEIN_INBOX_CARRIED"
 
 // EnvCache is the variable a start passes the agent's tools' caches folder
-// in (paths.Dirs.Caches): a repo points a linter's or a compiler's cache
+// in (lifecycle.AgentFolders): a repo points a linter's or a compiler's cache
 // there, and no install or rebuild of the worktree clears it.
 const EnvCache = "SKEIN_CACHE_DIR"
 

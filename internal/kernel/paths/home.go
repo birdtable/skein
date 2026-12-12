@@ -36,11 +36,6 @@ func (d Dirs) Shims(project, agent string) (string, error) { return d.beside(pro
 // Tmp is project's agent's TMPDIR, beside its scratch.
 func (d Dirs) Tmp(project, agent string) (string, error) { return d.beside(project, agent, "tmp") }
 
-// Caches is project's agent's folder for its tools' caches, beside its
-// scratch: a session's SKEIN_CACHE_DIR, which no install and no rebuild of
-// a worktree clears, where a repo keeps a linter's or a compiler's cache.
-func (d Dirs) Caches(project, agent string) (string, error) { return d.beside(project, agent, "cache") }
-
 func (d Dirs) beside(project, agent, name string) (string, error) {
 	p, err := d.Agent(project, agent)
 	if err != nil {

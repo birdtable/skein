@@ -11,13 +11,12 @@ import (
 	"github.com/birdtable/skein/internal/adapters/clone/fake"
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/facts/warmed"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // step is a setup step that hashes deps.lock and keeps vendor.
-var step = formation.Setup{Run: []string{"make", "deps"}, Inputs: []string{"deps.lock"}, Outputs: []string{"vendor"}, Job: "build"}
+var step = warm.Step{Run: []string{"make", "deps"}, Inputs: []string{"deps.lock"}, Outputs: []string{"vendor"}, Job: "build"}
 
 // worktree is a folder holding deps.lock with lock in it.
 func worktree(t *testing.T, base, name, lock string) string {

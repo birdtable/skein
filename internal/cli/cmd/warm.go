@@ -5,7 +5,7 @@ package cmd
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"os"
 	"time"
 
@@ -17,17 +17,24 @@ import (
 )
 
 // Warm plans, and with --apply makes, the setup outputs of the worktree
-// it runs in.
-func Warm(ctx context.Context, d paths.Dirs, again bool) int {
+// it runs in, as file's roster declares its agent's repo's step.
+func Warm(ctx context.Context, d paths.Dirs, file string, again bool) int {
+	f, code := load(d, file)
+	if code != 0 {
+		return code
+	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return ending.As(ending.NotReady, ui.Die("%v", err))
 	}
 	project, agent, _ := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-	p, err := warm.Here(d, project, agent, cwd, again)
+	a, _ := f.Agent(agent)
+	step := f.RepoSetup(a.Repo)
+	if step == nil {
+		return ui.End(ui.Done(fmt.Sprintf("%s declares no setup step for %s's repo", f.Path(), agent)))
+	}
+	p, err := warm.Here(d, project, agent, cwd, a.Repo, warm.Step(*step), again)
 	switch {
-	case errors.Is(err, warm.ErrNoStep):
-		return ui.End(ui.Done(err.Error()))
 	case err != nil:
 		return ending.As(ending.NotReady, ui.Die("%v", err))
 	case p.What == warm.Current:

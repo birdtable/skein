@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"os"
+	"path/filepath"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -17,9 +18,12 @@ func AgentFolders(d paths.Dirs, project, agent string, mkdir func(string, os.Fil
 	if tmp, err = d.Tmp(project, agent); err != nil {
 		return "", "", "", err
 	}
-	if cache, err = d.Caches(project, agent); err != nil {
+	if cache, err = d.Agent(project, agent); err != nil {
 		return "", "", "", err
 	}
+	// the session's SKEIN_CACHE_DIR: a repo's tools keep their caches here,
+	// where no install or rebuild of the worktree clears them
+	cache = filepath.Join(cache, "cache")
 	made := []string{scratch, tmp, cache}
 	if instance {
 		made = append(made, dir)

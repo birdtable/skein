@@ -37,7 +37,7 @@ func setupDenied(in spec.Event, d Deps) string {
 	for _, words := range cmds {
 		for _, r := range step.Refuse {
 			if jobs.Rule(r, words) {
-				return warm.Refusal(d.Dirs, d.Env.Project, d.Env.Agent, in.Cwd, a.Repo, *step, strings.Join(words, " "))
+				return warm.Refusal(d.Dirs, d.Env.Project, d.Env.Agent, in.Cwd, a.Repo, warm.Step(*step), strings.Join(words, " "))
 			}
 		}
 	}

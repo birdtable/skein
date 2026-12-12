@@ -3,7 +3,7 @@
 // how they are made again when they do not: cloned from the warm install
 // kept for that hash, or the step run under its job, after which its
 // folders are kept for the next worktree. Every program word is the
-// roster's (formation.Setup); the files are internal/facts/warmed's, and
+// roster's (Step); the files are internal/facts/warmed's, and
 // the clone is the spec.Cloner handed in.
 package warm
 
@@ -15,9 +15,19 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/warmed"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// A Step is a repo's setup step as the roster declares it
+// (formation.Setup, field for field, so one converts to the other): the
+// command, the files hashed, the folders kept, its job, the commands the
+// hook holds to the hash and the roster's reason.
+type Step struct {
+	Run, Inputs, Outputs []string
+	Job                  string
+	Refuse               []string
+	Why                  string
+}
 
 // What a plan does.
 type What int
@@ -35,7 +45,7 @@ type Plan struct {
 	// Root is the worktree, Repo its owner/name, Hash its inputs' key and
 	// Template that key's warm install.
 	Root, Repo, Hash, Template string
-	Step                       formation.Setup
+	Step                       Step
 	// Record is where the worktree's record is written.
 	Record string
 	// Again is a run asked for whatever the record says.
@@ -45,7 +55,7 @@ type Plan struct {
 // Decide is the plan for the worktree at root: Current while the record
 // holds the inputs' hash and each output's time, Clone where the
 // template for the hash is whole, and Run otherwise, or with again.
-func Decide(state, root, repo, recordFile string, step formation.Setup, again bool) (Plan, error) {
+func Decide(state, root, repo, recordFile string, step Step, again bool) (Plan, error) {
 	hash, err := warmed.Hash(root, step.Inputs)
 	if err != nil {
 		return Plan{}, err
