@@ -77,6 +77,14 @@ func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 			return closed(t, w, err)
 		})
 	})
+	t.Run("probes", func(t *testing.T) {
+		t.Parallel()
+		contract.ProbeRecord(t, func(t *testing.T) spec.ProbeRecord {
+			t.Helper()
+			w, err := OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
+			return closed(t, w, err)
+		})
+	})
 }
 
 // FileSize counts a database's write-ahead log with its file, and a

@@ -86,20 +86,20 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	}
 	said := strings.Join(s.Unread, "\n")
 	if !newerSaid(said) || !strings.Contains(said, "the hook events are unread") {
-		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version 2 and this one's last step, 1", s.Unread)
+		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version 3 and this one's last step, 2", s.Unread)
 	}
 	if len(s.Agents) != 1 || s.Agents[0].Name != "builder" || s.Agents[0].State != "idle" {
 		t.Errorf("status --json's agents: %+v, want builder, idle from the list", s.Agents)
 	}
 	if why := snapshotHooksUnread(t, dir, env); !newerSaid(why) {
-		t.Errorf("the view's snapshot: the hook events unread because %q, want a newer skein's database at version 2 and this one's last step, 1", why)
+		t.Errorf("the view's snapshot: the hook events unread because %q, want a newer skein's database at version 3 and this one's last step, 2", why)
 	}
 }
 
 // newerSaid is whether said names the refusal of a newer skein's database
-// at version 2 by this skein, whose last step is 1.
+// at version 3 by this skein, whose last step is 2.
 func newerSaid(said string) bool {
-	return strings.Contains(said, "a newer skein wrote it") && strings.Contains(said, "version 2") && strings.Contains(said, "last step is 1")
+	return strings.Contains(said, "a newer skein wrote it") && strings.Contains(said, "version 3") && strings.Contains(said, "last step is 2")
 }
 
 // newerFleetDatabase is where tidy's database lies once an Engine built as a
@@ -109,7 +109,7 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 	at := maps.Clone(env)
 	at["XDG_STATE_HOME"], at["XDG_CONFIG_HOME"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	release := isolate.TempDir(t) // the newer Engine, with its worker beside it
-	engine := enginetest.Program.X(stepsBuilt, "2").Install(t, release, "skein-engine")
+	engine := enginetest.Program.X(stepsBuilt, "3").Install(t, release, "skein-engine")
 	skeinProgram.Install(t, release, "skein")
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

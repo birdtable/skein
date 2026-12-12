@@ -84,11 +84,12 @@ func sameWait(a, b spec.Wait) bool {
 type Kept struct {
 	Down error
 
-	sends map[[3]string][]time.Time
-	waits map[string][]spec.Wait
-	room  []spec.RoomHolding
-	runs  []spec.EngineRun
-	sizes []spec.DatabaseSize
+	sends  map[[3]string][]time.Time
+	waits  map[string][]spec.Wait
+	probes map[string][]spec.ProbeState
+	room   []spec.RoomHolding
+	runs   []spec.EngineRun
+	sizes  []spec.DatabaseSize
 
 	jobRuns  []spec.JobRun
 	projects []spec.ProjectEntry

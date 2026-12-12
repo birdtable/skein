@@ -100,11 +100,11 @@ func written(sc scope) []string {
 // machine, written over as it changes. A table that already exists is kept as it is; a column the
 // record adds later is a migration, not made here. A live table rendered
 // with a sequence or an index is refused (recordTable).
-func liveTables(sc scope) ([]string, error) {
+func liveTables(sc scope, step int) ([]string, error) {
 	var out []string
 	for _, t := range record.Tables() {
 		live := t.Kind == record.Live && scopeOf(t) == sc
-		if !live && !slices.Contains(written(sc), t.Name) {
+		if !live && !slices.Contains(written(sc), t.Name) || madeAtStep(t.Name) != step {
 			continue
 		}
 		s, err := recordTable(t.Name)
@@ -113,7 +113,7 @@ func liveTables(sc scope) ([]string, error) {
 		}
 		out = append(out, s)
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && step == 1 {
 		return nil, fmt.Errorf("the record holds no live table of the %s", map[scope]string{fleetScope: "fleet", machineScope: "machine"}[sc])
 	}
 	return out, nil

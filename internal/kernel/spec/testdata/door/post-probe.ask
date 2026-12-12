@@ -1,0 +1,11 @@
+spec.EngineProbe
+contract int
+project string
+state spec.ProbeState
+state.name string
+state.last_run time.Time
+state.failing_since time.Time omitzero
+state.code int omitempty
+state.output string omitempty
+state.unread int omitempty
+state.why string omitempty

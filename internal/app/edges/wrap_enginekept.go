@@ -53,3 +53,15 @@ func (w engineKeptEdge) RemoveWait(ctx context.Context, project string, wait spe
 func (w engineKeptEdge) Waits(ctx context.Context, project string) ([]spec.Wait, error) {
 	return keptCall(ctx, w, "waits", project, func() ([]spec.Wait, error) { return w.kept.Waits(ctx, project) })
 }
+
+// PutProbe is spec.ProbeRecord's PutProbe, recorded.
+func (w engineKeptEdge) PutProbe(ctx context.Context, project string, st spec.ProbeState) error {
+	return w.r.CallContext(ctx, w.adapter, "probe", project, func() (Sent, error) {
+		return Sent{}, w.kept.PutProbe(ctx, project, st)
+	})
+}
+
+// Probes is spec.ProbeRecord's Probes, recorded.
+func (w engineKeptEdge) Probes(ctx context.Context, project string) ([]spec.ProbeState, error) {
+	return keptCall(ctx, w, "probes", project, func() ([]spec.ProbeState, error) { return w.kept.Probes(ctx, project) })
+}

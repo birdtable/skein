@@ -1,0 +1,10 @@
+spec.EngineProbes
+contract int
+rows []spec.ProbeState
+rows[].name string
+rows[].last_run time.Time
+rows[].failing_since time.Time omitzero
+rows[].code int omitempty
+rows[].output string omitempty
+rows[].unread int omitempty
+rows[].why string omitempty

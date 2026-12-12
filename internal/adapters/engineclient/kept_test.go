@@ -67,6 +67,13 @@ func TestTheClientKeepsTheSendAndWaitContracts(t *testing.T) {
 			return keptClient(t)
 		})
 	})
+	t.Run("probes", func(t *testing.T) {
+		t.Parallel()
+		kepttest.ProbeRecord(t, func(t *testing.T) spec.ProbeRecord {
+			t.Helper()
+			return keptClient(t)
+		})
+	})
 }
 
 // A fleet the engine does not own is ErrEngineNotOwned on each wait call
@@ -85,6 +92,7 @@ func TestAKeptCallSaysWhyNothingWasKept(t *testing.T) {
 	} {
 		_, count := c.client.CountSend(t.Context(), spec.SendCount{Project: "other", Agent: "hub", To: "builder-2", At: at, Window: time.Minute, Limit: 1})
 		_, read := c.client.Waits(t.Context(), "other")
+		_, readProbes := c.client.Probes(t.Context(), "other")
 		if name == "down" && !errors.Is(count, c.want) || name == "not owned" && count != nil {
 			t.Errorf("%s, count: %v", name, count)
 		}
@@ -92,6 +100,8 @@ func TestAKeptCallSaysWhyNothingWasKept(t *testing.T) {
 			"read":   read,
 			"put":    c.client.PutWait(t.Context(), "other", w),
 			"remove": c.client.RemoveWait(t.Context(), "other", w),
+			"probes": readProbes,
+			"probe":  c.client.PutProbe(t.Context(), "other", spec.ProbeState{Name: "disk", LastRun: at}),
 		} {
 			if !errors.Is(err, c.want) {
 				t.Errorf("%s, %s: %v, want %v", name, call, err, c.want)

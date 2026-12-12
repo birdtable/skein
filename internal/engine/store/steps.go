@@ -26,14 +26,30 @@ var ErrNewer = migrate.ErrNewer
 // what a newer skein's database is to this one, a version past its last.
 var stepsBuilt string //nolint:gochecknoglobals // set only at link time, by a test's build
 
+// laterTables are the live tables a step after the first makes, each by the
+// version of its step: a table the record gained after v0.4.0, kept out of
+// step 1 so that step stays as v0.4.0 made it.
+var laterTables = map[string]int{"probe_runs": 2} //nolint:gochecknoglobals // the record's data, read only
+
+// madeAtStep is the version of the step that makes the live table name: 1,
+// unless laterTables says another.
+func madeAtStep(name string) int {
+	if v, ok := laterTables[name]; ok {
+		return v
+	}
+	return 1
+}
+
 // steps are the record's versions in a database of sc, one migrate step a
 // version. Step 1 is the record as v0.4.0 made it, the door's number 16:
 // each of its tables is made only where it is missing, so a database v0.4.0
 // made, which holds them and no version, steps to 1 and keeps every row. A
 // change to a table after it is a step of its own, never a change to step 1
-// (TestStepOneIsTheRecordAsVersionZeroFourMadeIt).
+// (TestStepOneIsTheRecordAsVersionZeroFourMadeIt). Step 2 makes the tables
+// laterTables names for 2, in a fleet's database; the machine's has none to
+// make, and steps to 2 with it so the two scopes' versions move together.
 func steps(sc scope) ([]migrate.Step, error) {
-	live, err := liveTables(sc)
+	live, err := liveTables(sc, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +65,11 @@ func steps(sc scope) ([]migrate.Step, error) {
 		}
 		first = append(append(facts, live...), sources)
 	}
-	out := []migrate.Step{{Version: 1, Statements: first}}
+	later, err := liveTables(sc, 2)
+	if err != nil {
+		return nil, err
+	}
+	out := []migrate.Step{{Version: 1, Statements: first}, {Version: 2, Statements: later}}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
 	for v := len(out) + 1; v <= built; v++ {
 		out = append(out, migrate.Step{Version: v})
