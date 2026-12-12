@@ -76,13 +76,13 @@ func TestEachSessionsLastHookEventIsReadUpToATime(t *testing.T) {
 }
 
 // Each row says the session's last turn's start or end too, asked as Turns,
-// with the background tasks a turn's end said still run: Claude's nudge that
+// with the background tasks a turn's end said still run: the runtime's nudge that
 // the session sits idle comes after a turn's end with background tasks as
 // after one without, and leaves that end read. A turn started since says
 // no background, and a read that asks no Turns has none.
 //
 // What it costs when this fails: a seat whose shell runs a gate, or whose
-// subagent writes, reads idle at its prompt once Claude nudges, and its lead
+// subagent writes, reads idle at its prompt once the runtime nudges, and its lead
 // is told it idles.
 func TestTheLastTurnsEndAndItsBackgroundAreRead(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,7 @@ func TestTheLastTurnsEndAndItsBackgroundAreRead(t *testing.T) {
 		want spec.LastHook
 	}{
 		{"the turn's end", read(2, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "turn.end", At: minute(2), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
-		{"Claude's nudge after it", read(5, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
+		{"the runtime's nudge after it", read(5, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
 		{"a turn started since", read(7, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "turn.start", At: minute(6), Tool: minute(4), Turn: "turn.start", TurnAt: minute(6)}},
 		{"no Turns asked", read(5), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4)}},
 	} {

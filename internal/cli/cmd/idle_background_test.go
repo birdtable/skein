@@ -15,10 +15,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A seat's hook events over 70 minutes, minute by minute through a watch
-// round: turns the Stop hook's feedback opened one after another with no
+// A seat's hook events over 70 minutes, through a watch round every five
+// minutes: turns the Stop hook's feedback opened one after another with no
 // turn's end between them, a compaction, then a turn that ended on a
-// subagent still writing (background_tasks 1), while Claude's own record
+// subagent still writing (background_tasks 1), while the runtime's own record
 // still says idle since the first minute. The seat works all along, and its
 // lead is told nothing. The control is the same seat with nothing left
 // running: it is told once, idle from its turn's end and not from the
@@ -54,7 +54,7 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 		events = append(events, hookEvent{clock(m + ":30"), "tool.after", 0})
 	}
 	end := hookEvent{clock("07:46:45"), contract.HookTurnEnd, 1}
-	recordSince := clock("06:41:00") // Claude's record never moved from here
+	recordSince := clock("06:41:00") // the runtime's record never moved from here
 
 	// rowAt is the row skein-engine gives at v, as its last-hooks read does:
 	// the last state's event, the last tool event and the last turn's start
@@ -88,11 +88,11 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 		}
 		var told []string
 		// every time moves by one shift, so the replay starts now and the
-		// rounds a minute apart run ahead of the clock: the Engine's reading
+		// rounds five minutes apart run ahead of the clock: the Engine's reading
 		// is still asked at the clock's now, so BackgroundReach is the state
 		// test's to hold, not this one's
 		shift := time.Since(from)
-		for v := from; !v.After(to); v = v.Add(time.Minute) {
+		for v := from; !v.After(to); v = v.Add(5 * time.Minute) {
 			now := v.Add(shift)
 			row := rowAt(events, v)
 			for _, at := range []*time.Time{&row.At, &row.Tool, &row.TurnAt} {
@@ -131,8 +131,8 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 			stopped = append(stopped, e)
 		}
 	}
-	told := replay(t, append(stopped, quiet), clock("07:40:00"), clock("08:05:00"))
-	if len(told) != 1 || !strings.HasPrefix(told[0], "08:02 ") || !strings.Contains(told[0], "builder-2 idle at its prompt for 15m") {
-		t.Errorf("a seat idle since its turn ended at 07:46:45 is told once, at 08:02, idle 15m: %q", told)
+	told := replay(t, append(stopped, quiet), clock("07:41:00"), clock("08:06:00"))
+	if len(told) != 1 || !strings.HasPrefix(told[0], "08:06 ") || !strings.Contains(told[0], "builder-2 idle at its prompt for 19m") {
+		t.Errorf("a seat idle since its turn ended at 07:46:45 is told once, at the round of 08:06, idle 19m: %q", told)
 	}
 }
