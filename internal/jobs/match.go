@@ -413,6 +413,17 @@ const jobWord = "job"
 // . A line that can't be read, that does not hold a part's start
 // once, or whose answer jobs would hold again, is said in words.
 func Wrapper(jobs map[string]machine.Job, skein, command string, needs []Need) string {
+	line, ok := wrapLine(jobs, skein, command, needs)
+	if !ok {
+		return inWords(skein, needs[0])
+	}
+	return line
+}
+
+// wrapLine is Wrapper's line, and false where it says the answer in words.
+// A line feed is shown as written, so a heredoc before the part is kept;
+// each line is held to shell.Shown, which refuses any line feed.
+func wrapLine(jobs map[string]machine.Job, skein, command string, needs []Need) (string, bool) {
 	cmd := strings.TrimSpace(command)
 	type at struct {
 		i    int
@@ -423,8 +434,8 @@ func Wrapper(jobs map[string]machine.Job, skein, command string, needs []Need) s
 	for _, n := range needs {
 		head, err := shell.Quote(shell.POSIX, []string{skein, jobWord, n.Job, "--"})
 		i, ok := partAt(cmd, n.Part)
-		if unread != nil || err != nil || !ok || !shell.Shown(cmd) {
-			return inWords(skein, n)
+		if unread != nil || err != nil || !ok || !shownLines(cmd) {
+			return "", false
 		}
 		ins = append(ins, at{i, head + " "})
 	}
@@ -437,15 +448,53 @@ func Wrapper(jobs map[string]machine.Job, skein, command string, needs []Need) s
 	}
 	line := b.String() + cmd[last:]
 	if len(needs) == 0 || len(Needs(jobs, line)) > 0 {
-		return inWords(skein, needs[0])
+		return "", false
 	}
-	return line
+	return line, true
+}
+
+// shownLines is whether each of cmd's lines shows as written.
+func shownLines(cmd string) bool {
+	for l := range strings.SplitSeq(cmd, "\n") {
+		if !shell.Shown(l) {
+			return false
+		}
+	}
+	return true
 }
 
 // inWords is the answer for a line Wrapper can't write: n's part under its
 // own skein job, as a command of its own.
 func inWords(skein string, n Need) string {
-	return fmt.Sprintf("%s under %s job %s, as a command of its own, or the line in a script that runs under it (a shell's -c would ask a person)", n.Part, skein, n.Job)
+	return form(skein, n) + ", as a command of its own, or the line in a script that runs under it (a shell's -c would ask a person)"
+}
+
+// form is n's part as it runs under its own skein job.
+func form(skein string, n Need) string {
+	head, err := shell.Quote(shell.POSIX, []string{skein, jobWord, n.Job, "--"})
+	if err != nil {
+		head = strings.Join([]string{skein, jobWord, n.Job, "--"}, " ")
+	}
+	return head + " " + n.Part
+}
+
+// runAs is a deny's way out for cmd: the whole line with each part wrapped,
+// or, where cmd runs over several lines (a heredoc written before a test,
+// say), each part's own form alone, so the caller changes only that part
+// and sends every other line as it wrote it, its heredoc too.
+func runAs(jobs map[string]machine.Job, skein, cmd string, needs []Need) string {
+	if _, ok := wrapLine(jobs, skein, cmd, needs); !ok || !strings.Contains(strings.TrimSpace(cmd), "\n") {
+		return "Run it as: " + Wrapper(jobs, skein, cmd, needs)
+	}
+	forms := make([]string, len(needs))
+	for i, n := range needs {
+		forms[i] = form(skein, n)
+	}
+	which := "that part"
+	if len(needs) > 1 {
+		which = "those parts"
+	}
+	return "Send the command again with only " + which + " changed, to: " + strings.Join(forms, "; ") + ". Every other line stays as written"
 }
 
 // partAt is where part, one simple command's words joined by a space,
@@ -508,20 +557,20 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 		for i, n := range needs {
 			each[i] = fmt.Sprintf("%s needs %s", n.Part, slotOf(jobs, n.Job))
 		}
-		return deny("skein: " + strings.Join(each, "; ") + ". One wrapper holds one job's slot: run each part under its own skein job. Run it as: " + Wrapper(jobs, skein, in.ToolInput.Command, needs) + "")
+		return deny("skein: " + strings.Join(each, "; ") + ". One wrapper holds one job's slot: run each part under its own skein job. " + runAs(jobs, skein, in.ToolInput.Command, needs))
 	}
 	name, part, ok := Matched(jobs, in.ToolInput.Command)
 	if !ok {
 		return nil, false
 	}
-	why := fmt.Sprintf("skein: %s needs %s. Run it as: %s", part, slotOf(jobs, name), Wrapper(jobs, skein, in.ToolInput.Command, needs))
+	why := fmt.Sprintf("skein: %s needs %s. %s", part, slotOf(jobs, name), runAs(jobs, skein, in.ToolInput.Command, needs))
 	if n := needs[0]; n.Unread != "" {
 		why = fmt.Sprintf("skein: this line can't be read as a shell line (%s), so its text is matched, and this in it is held for %s: %s. If the line runs that, run it under %s job %s, as a command of its own; if it only names it, rewrite what can't be read",
 			n.Unread, slotOf(jobs, n.Job), n.Part, skein, n.Job)
 	}
 	if i := slices.IndexFunc(needs, func(n Need) bool { return n.Unseen && n.Part == part }); i >= 0 {
-		why = fmt.Sprintf("skein: %s reads its script where the hook can't see it (a pipe, a file or the terminal), so it may run anything and is held for %s. Run it as: %s. A script given with -c or as a heredoc is read instead",
-			part, slotOf(jobs, name), Wrapper(jobs, skein, in.ToolInput.Command, needs))
+		why = fmt.Sprintf("skein: %s reads its script where the hook can't see it (a pipe, a file or the terminal), so it may run anything and is held for %s. %s. A script given with -c or as a heredoc is read instead",
+			part, slotOf(jobs, name), runAs(jobs, skein, in.ToolInput.Command, needs))
 	}
 	if held != nil {
 		if hs := held(name); len(hs) > 0 {
