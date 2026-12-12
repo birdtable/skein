@@ -195,6 +195,12 @@ Until the run ends, the brief's `setup` line says it is running and since when, 
 that runs nothing beside a session (Superset) says so on the start's line, and the brief says the
 step is due.
 
+A run that fails is recorded with its job and when it ended, `build@2026-12-12T22:00:00Z`, the
+same as the ledger's `job taken` line for it. skein tells the agent and its lead at once, a note to
+each, and holds the agent's next start: the setup check, the last of a start's checks, queues it
+with `setup failed:`, the run, the worktree, and that a person runs `skein warm --apply` there to
+free it. A run that ends 0 frees it.
+
 skein keeps no cache, install or store of its own, and copies nothing between worktrees. A repo
 that wants one shared across them names it in `env`: a package manager's store (pnpm's
 `store-dir`), or `GOCACHE`. Every session skein starts also carries `SKEIN_CACHE_DIR`,

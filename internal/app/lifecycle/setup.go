@@ -11,6 +11,9 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -50,4 +53,22 @@ func SetupBeside(l spec.Launcher, mark func(workspace.Setup) (undo func() error,
 		}
 		return nil
 	}
+}
+
+// SetupGuard is the start's setup check (R4, last), for the guards'
+// registry: an agent of f whose worktree's last run of its repo's setup step
+// failed, as failed reads it, is held until a person runs skein warm --apply
+// and it ends 0.
+func SetupGuard(f *formation.Formation, failed func(project, agent, repo string, run []string) (string, error)) (string, contract.Guard) {
+	return guard.NameSetup, guard.Setup{Failed: func(project, agent string) (string, error) {
+		a, ok := f.Agent(agent)
+		if !ok || a.Repo == "" {
+			return "", nil
+		}
+		step := f.RepoSetup(a.Repo)
+		if step == nil {
+			return "", nil
+		}
+		return failed(project, agent, a.Repo, step.Run)
+	}}
 }

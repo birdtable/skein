@@ -148,7 +148,7 @@ func Apply(ctx context.Context, p Plan, run Runner, now func() time.Time, again 
 		return "", err
 	}
 	if code != 0 {
-		failed := Failure(p.Step, rec)
+		failed := Failure(p.Step.Run, rec)
 		if p.Notify != nil {
 			if err := p.Notify("setup failed: " + failed); err != nil {
 				failed += "; the notes to the agent and its lead were not sent: " + err.Error()
@@ -178,7 +178,7 @@ func Enter(dir string, env map[string]string, chdir func(string) error, setenv f
 // Failure is a failed run in words, for the start it holds, the notes and
 // the command's own line: what ended how, in which job's run, where, and
 // what frees the agent's next start.
-func Failure(step Step, rec warmed.Record) string {
+func Failure(run []string, rec warmed.Record) string {
 	return fmt.Sprintf("%s ended %d in skein job %s, run %s, in %s. The agent's next start is held until a person runs skein warm --apply there and it ends 0",
-		strings.Join(step.Run, " "), rec.Code, rec.Job, rec.ID(), rec.Dir)
+		strings.Join(run, " "), rec.Code, rec.Job, rec.ID(), rec.Dir)
 }

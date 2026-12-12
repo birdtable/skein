@@ -8,6 +8,8 @@ import (
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
@@ -57,5 +59,35 @@ func TestASetupStepRunsBesideTheSessionMarkedUnderWay(t *testing.T) {
 	}
 	if strings.Join(marks, "; ") != "mark builder-2 acme/shop; mark builder-2 acme/shop; undo builder-2" {
 		t.Errorf("marks after a failed Beside: %q", marks)
+	}
+}
+
+// The setup check reads the record of the agent's own repo's step, and
+// passes an agent whose repo declares none without reading anything.
+//
+// What it costs when this fails: a seat is held for another repo's failed
+// install, or every start reads a record no step writes.
+func TestTheSetupCheckReadsTheAgentsOwnRepo(t *testing.T) {
+	t.Parallel()
+	f := &formation.Formation{
+		Agents: []formation.Agent{{Name: "builder-2", Repo: "acme/shop"}, {Name: "scout", Repo: "acme/docs"}},
+		Repos:  map[string]formation.RepoSettings{"acme/shop": {Setup: &formation.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"create"}}}},
+	}
+	var asked []string
+	name, g := lifecycle.SetupGuard(f, func(project, agent, repo string, run []string) (string, error) {
+		asked = append(asked, agent+" "+repo+" "+strings.Join(run, " "))
+		return "make deps ended 2", nil
+	})
+	if name != "setup" {
+		t.Errorf("name %q", name)
+	}
+	if v := g.Check(t.Context(), contract.Start{Project: "acme", Agent: "builder-2"}); !v.Refused || !strings.Contains(v.Reason, "setup failed: make deps ended 2") {
+		t.Errorf("builder-2: %+v", v)
+	}
+	if v := g.Check(t.Context(), contract.Start{Project: "acme", Agent: "scout"}); v.Refused {
+		t.Errorf("scout, whose repo has no step: %+v", v)
+	}
+	if strings.Join(asked, "; ") != "builder-2 acme/shop make deps" {
+		t.Errorf("asked %q", asked)
 	}
 }

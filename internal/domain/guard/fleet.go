@@ -35,7 +35,8 @@ const (
 )
 
 // Order is the order a start is checked in, as the planner's registry adds them.
-var Order = []string{NameCap, NameShare, NameKind, NamePhase, NameMachine, NameMemory, NameDisk, NameAccount, NameHolder, NameSetup}
+var Order = []string{ //nolint:gochecknoglobals // the start checks' order, which the registry, the codes and the docs read
+	NameCap, NameShare, NameKind, NamePhase, NameMachine, NameMemory, NameDisk, NameAccount, NameHolder, NameSetup}
 
 // Room is whether a refusal by the guard called name is the machine or the
 // project being full (spec.GuardRoom).

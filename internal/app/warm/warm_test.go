@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -201,5 +202,56 @@ func TestARunUnderWayIsSaidAndNotRunTwice(t *testing.T) {
 	}
 	if _, on := warmed.Running(record); on {
 		t.Error("the mark outlived the run")
+	}
+}
+
+// inbox is a spec.Inbox that keeps each note posted, by whom it is for.
+type inbox struct{ notes []string }
+
+func (i *inbox) Post(_, _, agent string, n spec.InboxNote) error {
+	i.notes = append(i.notes, agent+": "+n.Text)
+	return nil
+}
+
+func (*inbox) Pending(string, string, string) (int, error) { return 0, nil }
+
+// A run that fails tells the agent and its lead at once, naming the run by
+// its job and end, and its record is what the start's setup check reads:
+// the failure until a run ends 0.
+//
+// What it costs when this fails: a seat whose install failed works on a
+// broken tree with no one told, or its next start runs on it.
+func TestAFailedRunTellsTheAgentAndItsLeadAndHoldsItsNextStart(t *testing.T) {
+	t.Parallel()
+	base := isolate.TempDir(t)
+	d := paths.Dirs{State: filepath.Join(base, "state")}
+	root := worktree(t, base, "wt", "v1")
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	in := &inbox{}
+	seat := warm.Seat{Dirs: d, Project: "acme", Agent: "builder-2", Repo: "acme/hq", Lead: "hub", Inbox: in}
+	p, err := warm.Here(seat, root, aStep(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func() time.Time { return time.Date(2026, 12, 12, 22, 0, 0, 0, time.UTC) }
+	if _, err := warm.Apply(t.Context(), p, (&runner{code: 2}).run, at, false); err == nil {
+		t.Fatal("a failed run was not said")
+	}
+	want := "setup failed: make deps ended 2 in skein job build, run build@2026-12-12T22:00:00Z, in " + root
+	if len(in.notes) != 2 || !strings.HasPrefix(in.notes[0], "builder-2: "+want) || !strings.HasPrefix(in.notes[1], "hub: "+want) {
+		t.Errorf("notes: %q", in.notes)
+	}
+	failed := warm.Failed(d)
+	if why, err := failed("acme", "builder-2", "acme/hq", []string{"make", "deps"}); err != nil || !strings.Contains(why, "run build@2026-12-12T22:00:00Z") || !strings.Contains(why, "until a person runs skein warm --apply") {
+		t.Errorf("the check's reading: %q %v", why, err)
+	}
+	p, _ = warm.Here(seat, root, aStep(), false)
+	if _, err := warm.Apply(t.Context(), p, (&runner{}).run, at, false); err != nil {
+		t.Fatal(err)
+	}
+	if why, err := failed("acme", "builder-2", "acme/hq", []string{"make", "deps"}); why != "" || err != nil {
+		t.Errorf("after a run that ended 0: %q %v", why, err)
 	}
 }

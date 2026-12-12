@@ -59,7 +59,7 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 		t.Fatalf("warm --apply made no vendor: %v", err)
 	}
 	taken := 0
-	for _, raw := range strings.Split(strings.TrimSpace(enginetest.Ledger(t, env, "acme")), "\n") {
+	for raw := range strings.SplitSeq(strings.TrimSpace(enginetest.Ledger(t, env, "acme")), "\n") {
 		var l ledger.Line
 		if json.Unmarshal([]byte(raw), &l) == nil && l.Action == ledger.JobTaken && l.Take != nil && l.Take.Job == "build" && l.By == "builder-2" {
 			taken++

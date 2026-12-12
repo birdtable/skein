@@ -33,7 +33,7 @@ func (fl *crew) guards() *guard.Registry {
 		MustAdd(lifecycle.DiskGuard(m.DiskLimits(), func() spec.DiskReading { return machineInfo(fl.Dirs.State).Disk })).
 		MustAdd(guard.NameAccount, &guard.Account{Accounts: accountsAt(fl.Switcher, func() []spec.ConfigHome { return fl.found.Homes }),
 			On: m.Guards.AccountGuard(), Reserve: m.Guards.AccountReserve, Scoped: m.Accounts.Scoped, Now: fl.Now}).
-		MustAdd(guard.NameHolder, guard.Holder{}).MustAdd(warm.Guard(fl.Dirs, f))
+		MustAdd(guard.NameHolder, guard.Holder{}).MustAdd(lifecycle.SetupGuard(f, warm.Failed(fl.Dirs)))
 }
 
 // The plugin skein passes every session: its hooks and the
