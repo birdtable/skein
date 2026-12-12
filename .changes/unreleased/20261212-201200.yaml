@@ -1,0 +1,3 @@
+body: |-
+  - A `skein log now` no longer reads as the start of a seat. The Engine's worker wrote a NOW line beside its own round, and the round took the line's writer for its own: a start the round made, for a note held in an agent's inbox, was told to the agent that wrote the line, and the round's ledger lines were kept as the line's and not written.
+time: 2026-12-12T20:12:00.000000Z
