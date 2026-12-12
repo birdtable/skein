@@ -3,7 +3,7 @@ package jobs
 // A run through the caller's shell: skein job runs a command's
 // program itself, so a shell function or alias the caller's startup files
 // define, such as an npm that sets a registry's token for npm alone, never
-// runs under it. A job with shell = true, or a run with --shell, runs the
+// runs under it. A job with rc = true, or a run with --rc, runs the
 // command through the caller's $SHELL, interactive, which reads those files
 // first.
 
@@ -33,7 +33,7 @@ var shLike = []string{"sh", "bash", "zsh", "dash", "ksh", "rbash", "ash", "mksh"
 func Shell(shell string) (string, error) {
 	switch {
 	case shell == "":
-		return "", fmt.Errorf("SHELL is not set, so there is no shell to run the command through; run it without --shell, or set SHELL")
+		return "", fmt.Errorf("SHELL is not set, so there is no shell to run the command through; run it without --rc, or set SHELL")
 	case !filepath.IsAbs(shell):
 		return "", fmt.Errorf("SHELL is %q, not a full path, so it is not run", shell)
 	case !slices.Contains(shLike, filepath.Base(shell)):
@@ -43,10 +43,10 @@ func Shell(shell string) (string, error) {
 }
 
 // Prepared is DirOf for a run of the job named name, and the shell the run
-// goes through where on (--shell) or the job's shell key asks for one:
+// goes through where on (--rc) or the job's rc key asks for one:
 // $SHELL, read through get and checked (Shell), "" where neither asks.
 func Prepared(d paths.Dirs, name string, j machine.Job, on bool, get func(string) string) (dir, shell string, err error) {
-	if on || j.Shell {
+	if on || j.RC {
 		if shell, err = Shell(get("SHELL")); err != nil {
 			return "", "", err
 		}
@@ -69,7 +69,7 @@ func ShellArgv(shell, path string, argv []string) []string {
 
 // ShellNote is skein job's line for a run through shell, which Hold says.
 func ShellNote(shell string) string {
-	return fmt.Sprintf("runs through %s -i +m, so the functions and aliases its startup files define apply; each run pays the shell's start", shell)
+	return fmt.Sprintf("runs through %s -i +m, so the functions and aliases its rc files define apply; each run pays the shell's start", shell)
 }
 
 // ShellMark is what the slots' listing adds to a holder whose command runs
@@ -81,12 +81,12 @@ func ShellMark(h Holder) string {
 	return " (through " + h.Shell + " -i +m)"
 }
 
-// ShellJobs is doctor's line for each job of js with shell = true, by name.
+// ShellJobs is doctor's line for each job of js with rc = true, by name.
 func ShellJobs(js map[string]machine.Job) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(js)) {
-		if js[name].Shell {
-			out = append(out, fmt.Sprintf("%s: shell = true, so each command runs through the caller's $SHELL -i +m and its startup files' functions apply; each run pays the shell's start", name))
+		if js[name].RC {
+			out = append(out, fmt.Sprintf("%s: rc = true, so each command runs through the caller's $SHELL -i +m and the functions its rc files define apply; each run pays the shell's start", name))
 		}
 	}
 	return out

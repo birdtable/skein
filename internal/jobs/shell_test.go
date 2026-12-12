@@ -63,15 +63,15 @@ func TestOnlyAFullPathToAnShLikeShellIsTaken(t *testing.T) {
 	}
 }
 
-// doctor names each job with shell = true and what it costs, by name, and
+// doctor names each job with rc = true and what it costs, by name, and
 // the slots' listing marks a holder whose run goes through a shell.
 //
 // What it costs when this fails: a job runs every command through a shell
 // and nothing a person reads says so, nor why each run starts slower.
 func TestDoctorAndTheListingSayWhichRunsGoThroughTheShell(t *testing.T) {
 	t.Parallel()
-	lines := ShellJobs(map[string]machine.Job{"tests": {}, "build": {Shell: true}, "heavy-test": {Shell: true}})
-	if len(lines) != 2 || !strings.HasPrefix(lines[0], "build: shell = true") || !strings.HasPrefix(lines[1], "heavy-test: shell = true") || !strings.Contains(lines[0], "pays the shell's start") {
+	lines := ShellJobs(map[string]machine.Job{"tests": {}, "build": {RC: true}, "heavy-test": {RC: true}})
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "build: rc = true") || !strings.HasPrefix(lines[1], "heavy-test: rc = true") || !strings.Contains(lines[0], "pays the shell's start") {
 		t.Errorf("doctor's lines: %q", lines)
 	}
 	if got := ShellMark(Holder{Shell: "/bin/zsh"}); got != " (through /bin/zsh -i +m)" {

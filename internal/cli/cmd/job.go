@@ -44,9 +44,9 @@ import (
 
 // JobOptions are job's arguments.
 type JobOptions struct {
-	Name        string
-	Argv        []string
-	JSON, Shell bool
+	Name     string
+	Argv     []string
+	JSON, RC bool
 }
 
 // Job runs o.Argv holding one of o.Name's slots, or with no name lists
@@ -71,7 +71,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
 	}
-	dir, shell, err := jobs.Prepared(d, o.Name, j, o.Shell, os.Getenv) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+	dir, shell, err := jobs.Prepared(d, o.Name, j, o.RC, os.Getenv) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	}
