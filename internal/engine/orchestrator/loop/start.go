@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"strconv"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
@@ -69,7 +70,7 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	env := map[string]string{}
 	maps.Copy(env, e.Env)
 	maps.Copy(env, map[string]string{"SKEIN_PROJECT": f.Project, "SKEIN_AGENT": a.Name, "SKEIN_KIND": a.Kind,
-		"SKEIN_START_ID": startID, config.EnvVar: e.Hash})
+		"SKEIN_START_ID": startID, config.EnvVar: e.Hash, spec.EnvCores: strconv.Itoa(spec.SessionCores)})
 	maps.Copy(env, c.Start.Env(e.SubagentModel))
 	if at.Cache != "" {
 		env[spec.EnvCache] = at.Cache

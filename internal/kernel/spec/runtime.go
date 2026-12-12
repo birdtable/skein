@@ -314,6 +314,17 @@ type SessionRef struct {
 	PIDStart                string
 }
 
+// EnvCores is the cores a run may use, for a runner that sizes its own
+// workers (a test runner's, a browser suite's, a gate's concurrency): a
+// job's cores inside skein job, SessionCores in every session skein starts,
+// and unset in a job that names no cores, which leaves the run its own
+// choice. skein reads it nowhere: it is the run's to read.
+const EnvCores = "SKEIN_CORES"
+
+// SessionCores is EnvCores in a session, outside any job: a few, since many
+// sessions run at once and the machine's cores are its jobs'.
+const SessionCores = 2
+
 // EnvCarried is the variable a start passes StartSpec.WakeMark in.
 const EnvCarried = "SKEIN_INBOX_CARRIED"
 
