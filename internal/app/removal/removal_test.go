@@ -94,20 +94,17 @@ func TestAnEmptyPathRefusesTheWholeCallAndNothingGoes(t *testing.T) {
 	}
 }
 
-// /, ~, . and .., the roots themselves and a folder holding them are
+// /, . and .., the roots themselves and a folder holding them are
 // refused: skein clear removes what is in the agent's folders, never a
-// folder itself or anything above it.
+// folder itself or anything above it. ~ is such a folder, as the agents'
+// folders are under the person's home: the tree's base stands for it.
 //
 // What it costs when this fails: rm -rf ~ or rm -rf "$W/.." through skein
 // clear takes the agent's whole worktree, or the person's home.
 func TestTheRootsHomeAndWhatHoldsThemAreRefused(t *testing.T) {
 	t.Parallel()
 	a := newAgentTree(t, true)
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, arg := range []string{"/", home, ".", "..", a.scratch, a.worktree, a.base, a.scratch + "/.", a.worktree + "/src/.."} {
+	for _, arg := range []string{"/", ".", "..", a.scratch, a.worktree, a.base, a.scratch + "/.", a.worktree + "/src/.."} {
 		p := planOf(t, a.deps(), arg)
 		if len(p.Refused) != 1 || len(p.Items) != 0 {
 			t.Errorf("%q: plan %+v, want it refused", arg, p)

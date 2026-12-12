@@ -1,7 +1,7 @@
 // Package removal is what skein clear removes, and its removal: paths of an
 // agent's own, in its scratch or among its worktree's untracked and ignored
 // files, which the agent would otherwise remove with rm -rf and a glob or a
-// variable, the removals Claude Code holds for a person. Each path is
+// variable, the removals the runtime holds for a person. Each path is
 // checked as the shell handed it, after every expansion, so a variable that
 // expanded empty or to / is refused here and never reaches a removal. One
 // refused path refuses the whole call, and nothing is removed (R1: Plan
@@ -265,16 +265,20 @@ func Apply(p Plan, remove func(path string) error) []error {
 	return errs
 }
 
+// Caller is who called skein clear: the agent's project and name, and
+// the caller a ledger line names.
+type Caller struct{ Project, Agent, By string }
+
 // RecordRefused keeps p's refusals for the agent's lead: a ledger line,
-// and the guard.decision line the watch tells the lead from. The refusal
+// and the guard.decision line the Engine's worker tells the lead from. The refusal
 // stands whether or not they are kept, so each error is handed back for
 // the caller to say.
-func RecordRefused(ctx context.Context, d paths.Dirs, events spec.EngineEvents, project, agent, by string, p Plan, at time.Time) []error {
+func RecordRefused(ctx context.Context, d paths.Dirs, events spec.EngineEvents, c Caller, p Plan, at time.Time) []error {
 	var errs []error
-	if err := ledger.Append(d, ledger.Line{At: at, Project: project, Agent: agent, Action: ledger.ClearRefused, Reason: p.Why(), By: by}); err != nil { //nolint:contextcheck // ledger.Append bounds its own wait
+	if err := ledger.Append(d, ledger.Line{At: at, Project: c.Project, Agent: c.Agent, Action: ledger.ClearRefused, Reason: p.Why(), By: c.By}); err != nil { //nolint:contextcheck // ledger.Append bounds its own wait
 		errs = append(errs, fmt.Errorf("the ledger's line: %w", err))
 	}
-	if err := event.Send(ctx, events, d, RefusedEvent(project, agent, p, at)); err != nil {
+	if err := event.Send(ctx, events, d, RefusedEvent(c.Project, c.Agent, p, at)); err != nil {
 		errs = append(errs, fmt.Errorf("the lead's note: %w", err))
 	}
 	return errs
@@ -282,11 +286,11 @@ func RecordRefused(ctx context.Context, d paths.Dirs, events spec.EngineEvents, 
 
 // RecordCleared is the ledger line of a removal: what went, and what
 // could not be removed.
-func RecordCleared(d paths.Dirs, project, agent, by, reason string, at time.Time) error {
-	return ledger.Append(d, ledger.Line{At: at, Project: project, Agent: agent, Action: ledger.Cleared, Reason: reason, By: by})
+func RecordCleared(d paths.Dirs, c Caller, reason string, at time.Time) error {
+	return ledger.Append(d, ledger.Line{At: at, Project: c.Project, Agent: c.Agent, Action: ledger.Cleared, Reason: reason, By: c.By})
 }
 
-// RefusedEvent is p's refusals as the guard.decision line the watch tells
+// RefusedEvent is p's refusals as the guard.decision line the Engine's worker tells
 // the agent's lead from.
 func RefusedEvent(project, agent string, p Plan, at time.Time) spec.SpoolEvent {
 	return spec.SpoolEvent{TS: at, Project: project, Agent: agent, Kind: spec.SpoolGuardDecision, Src: event.SrcClear,

@@ -54,7 +54,7 @@ const (
 )
 
 // GuardClearName is the guard.decision line of a path skein clear refused,
-// decision DecisionDeny, the refusals under the reason: the watch tells the
+// decision DecisionDeny, the refusals under the reason: the Engine's worker tells the
 // agent's lead from it.
 const GuardClearName = "clear"
 

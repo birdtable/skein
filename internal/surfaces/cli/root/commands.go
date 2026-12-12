@@ -206,7 +206,7 @@ func clearCmd() *cobra.Command {
 		Short: "Remove files of your own, in your scratch or your worktree, in place of rm -rf",
 		Long: names.Expand(`Removes each path whole, a file or a folder, when it is in the agent's
 scratch, or in its worktree and git tracks nothing in it. Use it in place of
-rm -rf with a glob or a variable, which Claude Code holds for a person. Each
+rm -rf with a glob or a variable, which the runtime holds for a person. Each
 path is checked as the shell handed it: an empty one, /, a root itself, a
 tracked file, git's own folder, a folder reached through a link out of them,
 or any other path refuses the whole call, removes nothing, and is told to

@@ -2,7 +2,7 @@ package cmd
 
 // clear: an agent removes paths of its own, in its scratch or among its
 // worktree's untracked and ignored files, where rm -rf with a glob or a
-// variable would stop at Claude Code's safety prompt for a person. A dry
+// variable would stop at the runtime's safety prompt for a person. A dry
 // run until --apply (R1), naming each path, what it holds and its root. A
 // path outside them refuses the whole call, removes nothing, and is
 // recorded for the agent's lead to be told.
@@ -109,14 +109,14 @@ func planClear(p removal.Plan) int {
 }
 
 // refuseClear says why each refused path may not go, records the refusal
-// for the agent's lead (a ledger line, and a guard.decision line the watch
+// for the agent's lead (a ledger line, and a guard.decision line the Engine's worker
 // tells the lead from), and ends refused. A dry run records nothing.
 func refuseClear(ctx context.Context, d paths.Dirs, project, agent string, p removal.Plan) int {
 	for _, r := range p.Refused {
 		con.Info("%s", con.Attn("refused "+r.Error()))
 	}
 	if !con.DryRun() {
-		for _, err := range removal.RecordRefused(ctx, d, engineEvents(d.State), project, agent, caller(), p, fleetNow()) {
+		for _, err := range removal.RecordRefused(ctx, d, engineEvents(d.State), removal.Caller{Project: project, Agent: agent, By: caller()}, p, fleetNow()) {
 			con.Info("%s", con.Attn("not kept: "+err.Error()))
 		}
 	}
@@ -140,7 +140,7 @@ func applyClear(d paths.Dirs, project, agent string, p removal.Plan) int {
 	for _, err := range errs {
 		reason.WriteString("; not removed: " + err.Error())
 	}
-	if err := removal.RecordCleared(d, project, agent, caller(), reason.String(), fleetNow()); err != nil {
+	if err := removal.RecordCleared(d, removal.Caller{Project: project, Agent: agent, By: caller()}, reason.String(), fleetNow()); err != nil {
 		con.Info("%s", con.Attn("the ledger's line was not kept: "+err.Error()))
 	}
 	if len(errs) > 0 {

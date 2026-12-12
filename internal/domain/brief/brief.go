@@ -158,7 +158,7 @@ func render(in Input, limit int) (string, []Dropped) {
 	}
 	if in.Scratch != "" {
 		line("scratch", in.Scratch+": notes, drafts and throwaway files go here, never in the worktree, where unsaved work stops a stand-down.")
-		line("", "Remove your own files with `skein clear <path>... --apply`, never rm -rf with a glob or a variable, which Claude Code holds for a person.")
+		line("", "Remove your own files with `skein clear <path>... --apply`, never rm -rf with a glob or a variable, which the runtime holds for a person.")
 	}
 	if in.SaveRef != "" {
 		line("save ref", "a stand-down pushes your work to "+in.SaveRef+", with `git push origin HEAD:"+in.SaveRef+"`. The repo's push gate lets this ref through, so the push needs nothing added to it.")

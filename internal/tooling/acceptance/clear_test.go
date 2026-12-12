@@ -45,12 +45,12 @@ func TestClearRemovesAnAgentsOwnFilesOnlyOnApplyAndRefusesATrackedOne(t *testing
 
 	asAgent := maps.Clone(env)
 	asAgent["SKEIN_PROJECT"], asAgent["SKEIN_AGENT"] = "tidy", "builder"
-	clear := func(args ...string) clitest.Result {
+	clearAs := func(args ...string) clitest.Result {
 		t.Helper()
 		return clitest.RunIn(t, worktree, asAgent, append([]string{"clear"}, args...)...)
 	}
 
-	r := clear(notes, "build")
+	r := clearAs(notes, "build")
 	if r.Code != 0 || !strings.Contains(r.Out(), "dry run, nothing removed") || !strings.Contains(r.Out(), "clear "+notes+" build --apply") {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -61,7 +61,7 @@ func TestClearRemovesAnAgentsOwnFilesOnlyOnApplyAndRefusesATrackedOne(t *testing
 		t.Errorf("the dry run wrote the ledger:\n%s", led)
 	}
 
-	r = clear("kept.go", notes, "--apply")
+	r = clearAs("kept.go", notes, "--apply")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "git tracks it") {
 		t.Fatalf("a call naming a tracked file: exit %d, want refused naming it:\n%s", r.Code, r.Out())
 	}
@@ -74,7 +74,7 @@ func TestClearRemovesAnAgentsOwnFilesOnlyOnApplyAndRefusesATrackedOne(t *testing
 		t.Errorf("the ledger's clear refused line: %+v (found %v), want it to name kept.go", l, ok)
 	}
 
-	r = clear(notes, "build", "--apply")
+	r = clearAs(notes, "build", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "removed") {
 		t.Fatalf("--apply: exit %d:\n%s", r.Code, r.Out())
 	}

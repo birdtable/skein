@@ -12,7 +12,7 @@ folder           You work in /w/builder-2 (branch skein/builder-2).
                  You may also read and edit: /w/hq.
                  Work only here. Don't create, enter or switch worktrees, and don't work in the main clone.
 scratch          /s/builder-2: notes, drafts and throwaway files go here, never in the worktree, where unsaved work stops a stand-down.
-                 Remove your own files with `skein clear <path>... --apply`, never rm -rf with a glob or a variable, which Claude Code holds for a person.
+                 Remove your own files with `skein clear <path>... --apply`, never rm -rf with a glob or a variable, which the runtime holds for a person.
 log              docs/runs/2026-11-01.md (acme/hq on its default branch). Write your NOW line there as you work, with `skein log now "<text>" --apply` and no git: it is written as builder-2. Cite a ticket, a sha or a decision, never HEAD. Careful: read from a fetch of 2 hours ago.
 left off         NOW (builder-2): 02:50Z #12 PR #34
 pickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.

@@ -61,8 +61,8 @@ vars:
   LINKED_PKGS: >-
     ./internal/adapters/account ./internal/adapters/dirs ./internal/adapters/forge/github/shim ./internal/adapters/git ./internal/adapters/gitread
     ./internal/adapters/launcher/superset
-    ./internal/adapters/runtime/claude ./internal/adapters/runtime/claude/transcript ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
-    ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/jobs
+    ./internal/adapters/runtime/claude ./internal/adapters/runtime/claude/transcript ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/app/removal ./internal/cli/cmd
+    ./internal/domain/roster/... ./internal/domain/state ./internal/facts/agentdir ./internal/hook ./internal/jobs
     ./internal/kernel/paths ./internal/registry ./internal/view/read
   # The head check's runs take it too, 240 s when it is unset, as linked-tmp's do.
   HEAD_CHECK_TIMEOUT: '{{default "240s" .SKEIN_TEST_TIMEOUT}}'
