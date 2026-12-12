@@ -19,8 +19,10 @@ import (
 	"os"
 	"slices"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -56,7 +58,7 @@ func unkept(ctx context.Context, fl *crew, up bool) (*spec.Fleet, error) {
 	if err != nil {
 		return nil, fmt.Errorf("could not read whether the Engine keeps %s for rounds, so nothing was handed to it: %w", fl.Roster.Project, err)
 	}
-	f := spec.Fleet{Name: fl.Roster.Project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}
+	f := spec.Fleet{Name: fl.Roster.Project, File: rosterPath(fl.Roster), Env: workerEnv(fl.Dirs)}
 	if !up {
 		f.Env[roundsVar] = roundsNamed
 	}
@@ -74,6 +76,12 @@ func unkept(ctx context.Context, fl *crew, up bool) (*spec.Fleet, error) {
 		}
 	}
 	return &f, nil
+}
+
+// workerEnv is the environment a worker for d's caller runs in, on call or
+// kept: a hand-over's (launchdEnv), with what the caller has unset unset.
+func workerEnv(d paths.Dirs) map[string]string {
+	return engine.Unset(launchdEnv(d), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...)
 }
 
 // keepIt hands f, whose Command the Engine took, to it for rounds; one it
