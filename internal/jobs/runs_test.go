@@ -44,7 +44,7 @@ func TestADetachedRunKeepsItsVerdict(t *testing.T) {
 	if got, err := LogTail(d, id, 2); err != nil || got != "c\nd" {
 		t.Errorf("tail = %q, %v", got, err)
 	}
-	for _, bad := range []string{"../x", "", id + "/../..", strings.ToUpper(id)} {
+	for _, bad := range []string{"../x", "", id + "/../..", strings.ToLower(id)} {
 		if _, _, err := ReadDetached(d, bad); !errors.Is(err, ErrNoDetached) {
 			t.Errorf("%q: %v", bad, err)
 		}

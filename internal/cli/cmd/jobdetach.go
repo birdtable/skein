@@ -52,11 +52,11 @@ func jobDetach(d paths.Dirs, o JobOptions) int {
 	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
 	}
-	program, err := os.Executable() //nolint:forbidigo // the run is this skein again, by its own path
+	program, err := os.Executable()
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find skein's own program: %v", err))
 	}
-	dir, err := os.Getwd() //nolint:forbidigo // cli.config.3: the run starts where its caller is
+	dir, err := os.Getwd()
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the folder to run in: %v", err))
 	}

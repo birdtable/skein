@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/birdtable/go-files/write"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -23,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
