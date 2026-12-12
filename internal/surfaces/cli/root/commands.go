@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), holdCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -890,6 +890,53 @@ holds an agent down: the notes wait until skein {start} or skein {up} --apply.
 			return exitErr(cmd.Release(cmd.ReleaseOptions{File: f, Name: a[0]}))
 		},
 	}, "Deliver them (default: say what would be delivered)")
+	return c
+}
+
+// holdCmd lists the phase file's push holds, and prints the entry that adds or lifts one.
+func holdCmd() *cobra.Command {
+	var o cmd.HoldOptions
+	c := &cobra.Command{
+		Use:   names.Hold + " [<scope>]",
+		Short: "List the push holds, or print the entry that adds one",
+		Long: names.Expand(`A push hold is an entry of the phase file: pushes to a repo, or to every repo
+of the project, held by an owner until a condition, for a reason, and with
+--branch only to the branches its pattern matches. The push gate refuses a
+push inside one and says all three, so a held agent need not ask when it lifts.
+When the entry leaves the file, the Engine's worker wakes each agent it refused.
+
+Bare, it reads the phase file and lists the holds. Given a scope, the project
+or a repo as owner/name, it prints a new hold's entry to add to the file's
+holds; lift prints the entry to take out. skein writes no phase file: these
+print and change nothing.
+
+  skein {hold}
+  skein {hold} acme/shop --owner hub --until "v0.5.0 ships" --reason "the push hook changes"
+  skein {hold} lift h1a2b3c`),
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			o.File = file(c)
+			if len(a) == 1 {
+				o.Scope = a[0]
+			}
+			if o.Scope != "" && (o.Owner == "" || o.Until == "" || o.Reason == "") {
+				return exitErr(ending.As(ending.Usage, ui.Die("a new hold needs --owner, --until and --reason")))
+			}
+			return withDirs(func(d paths.Dirs) int { return cmd.Hold(d, o) })
+		},
+	}
+	c.Flags().StringVar(&o.Owner, "owner", "", "who holds the pushes, and lifts the hold")
+	c.Flags().StringVar(&o.Until, "until", "", "the condition or time the hold lasts until")
+	c.Flags().StringVar(&o.Reason, "reason", "", "why, in one line")
+	c.Flags().StringVar(&o.Branch, "branch", "", "hold only the branches this pattern matches (release/*)")
+	c.AddCommand(&cobra.Command{
+		Use:   names.Lift + " <id>",
+		Short: "Print the entry to take out of the phase file to lift a hold",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Hold(d, cmd.HoldOptions{File: file(c), Lift: a[0]}) })
+		},
+	})
 	return c
 }
 

@@ -222,6 +222,28 @@ tell       = ["approval"]   # an approval still reaches a person at night
 ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
 
+### Push holds
+
+A push hold is an entry of the phase file's `holds`: pushes to one repo, or to every repo of the
+project, held by an owner until a condition, for a reason, and with `branch` only to the
+branches its pattern matches (`release/*`). The gate refuses a push inside a hold, whatever the
+phase lets through, and says who holds it, until what and why, so a held agent need not ask
+anyone when it lifts. A push whose repo or branch can't be read is inside every hold that names
+one. A hold short of its id, scope, owner, `until` or `reason` makes the whole phase file
+unread, which holds every push.
+
+```
+{"phase": "building", "decision": "AC-11",
+ "holds": [{"id": "h1a2b3c", "scope": "acme/shop", "branch": "release/*", "owner": "hub",
+            "until": "v0.5.0 ships", "reason": "the push hook changes", "since": "2026-12-12T19:40Z"}]}
+```
+
+`skein hold` lists the holds, read from the phase file. skein writes no phase file: `skein hold
+acme/shop --owner hub --until "v0.5.0 ships" --reason "..."` prints a new hold's entry to add,
+and `skein hold lift h1a2b3c` the entry to take out. Once an entry is out, the next round of
+the Engine's worker tells each agent whose last push it refused, and nobody else, that it may
+push again.
+
 ## What the record keeps
 
 The detail of what a session did, its events, tool calls, API calls, steps and cost lines, is

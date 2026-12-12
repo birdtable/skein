@@ -39,11 +39,12 @@ type verdict struct {
 	held   bool   // a gated command or a question in a guarded phase: recorded either way
 	rule   string // the deny rule that refused, for status's count
 	phase  string // the phase a question was asked in, for the minutes it waits
+	hold   string // the push hold that refused, which wakes the agent when it lifts
 }
 
 // verdictOf is a guard's decision as the hook records and prints it.
 func verdictOf(v guard.Decision) verdict {
-	return verdict{deny: v.Deny, held: v.Held, reason: v.Reason}
+	return verdict{deny: v.Deny, held: v.Held, reason: v.Reason, hold: v.Hold}
 }
 
 // ctx is the context the hook handed in; the edge sets it before any guard runs.
@@ -102,6 +103,9 @@ func (v verdict) answer(guard string, in spec.Event, d Deps) spec.Reply {
 		}
 		if v.phase != "" {
 			data["phase"] = v.phase
+		}
+		if v.hold != "" {
+			data[spec.KeyHold] = v.hold
 		}
 		if in.ToolUse != "" {
 			data[spec.KeyUseID] = in.ToolUse
@@ -179,6 +183,8 @@ func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow [
 	if a, ok := f.Agent(d.Env.Agent); ok {
 		g.Agent = a.Repo
 	}
+	g.Project = f.Project
+	readBranches(g, in, d)
 	if d.Outgoing != nil {
 		g.AllowPaths = allow
 	}
@@ -186,6 +192,51 @@ func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow [
 		return
 	}
 	g.Carries, g.CarriesErr = d.Outgoing(d.ctx(), in.Cwd)
+}
+
+// readBranches fills in the branches a held git push reaches, read only
+// where one of the phase's holds names a branch: HEAD, or no refspec, is
+// the worktree's branch, and the branches are unread where the line names
+// what it sends in a way the gate does not read or the branch can't be.
+func readBranches(g *guard.GateInput, in spec.Event, d Deps) {
+	if !slices.ContainsFunc(g.Phase.Holds, func(h guard.Hold) bool { return h.Branch != "" }) ||
+		!isGitPush(g.Words) {
+		return
+	}
+	pushes, ok := gate.Pushes(g.Words)
+	if !ok {
+		g.BranchesUnread = true
+		return
+	}
+	if len(pushes) == 0 {
+		pushes = []gate.Push{{Dst: headRef}}
+	}
+	for _, p := range pushes {
+		dst := p.Dst
+		if isHead(dst) && d.Branch != nil {
+			dst = d.Branch(d.ctx(), in.Cwd)
+		}
+		if dst == "" || isHead(dst) {
+			g.BranchesUnread = true
+			continue
+		}
+		g.Branches = append(g.Branches, dst)
+	}
+	g.BranchesUnread = g.BranchesUnread || len(g.Branches) == 0
+}
+
+// headRef is the worktree's own branch, as a refspec names it.
+const headRef = "HEAD"
+
+// isHead is whether ref, a push's destination, is the worktree's own branch.
+func isHead(ref string) bool { return ref == headRef || ref == "@" }
+
+// gitProgram is git, as a line names the program.
+const gitProgram = "git"
+
+// isGitPush is whether words, a command's, are a git push.
+func isGitPush(words []string) bool {
+	return len(words) >= 2 && path.Base(words[0]) == gitProgram && words[1] == "push"
 }
 
 // readPhase is the phase now, fetched when the cache is stale: a guard
@@ -200,7 +251,11 @@ func (d Deps) readPhase(f *formation.Formation) phase.Reading {
 
 // guardPhase is r as the guards read it.
 func guardPhase(r phase.Reading) guard.HookPhase {
-	return guard.HookPhase{Configured: r.Configured, Err: r.Err, Name: r.File.Phase, Decision: r.File.Decision, Unattended: r.Rules.Unattended, Ask: r.Rules.Ask, Repos: r.Rules.Repos}
+	p := guard.HookPhase{Configured: r.Configured, Err: r.Err, Name: r.File.Phase, Decision: r.File.Decision, Unattended: r.Rules.Unattended, Ask: r.Rules.Ask, Repos: r.Rules.Repos}
+	for _, h := range r.File.Holds {
+		p.Holds = append(p.Holds, guard.Hold{ID: h.ID, Scope: h.Scope, Branch: h.Branch, Owner: h.Owner, Until: h.Until, Reason: h.Reason})
+	}
+	return p
 }
 
 // ruleDenied is the refusal of a Bash line that runs a command one of the
@@ -269,7 +324,7 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	}
 	var t tally
 	for _, c := range cmds {
-		if path.Base(c.Words[0]) != "git" {
+		if path.Base(c.Words[0]) != gitProgram {
 			continue
 		}
 		t.commits = t.commits || slices.Contains(c.Words, "commit")
@@ -296,7 +351,7 @@ func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) strin
 	if !filepath.IsAbs(at) {
 		at = filepath.Join(in.Cwd, at)
 	}
-	pushes, ok := gate.Pushes(append([]string{"git"}, words...))
+	pushes, ok := gate.Pushes(append([]string{gitProgram}, words...))
 	def, err := d.Default(d.ctx(), at)
 	if c.Unknown != "" || !ok || err != nil {
 		t.other++

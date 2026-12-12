@@ -89,6 +89,12 @@ type Outside struct {
 	// Unattended says whether nobody watches now, and the notice kinds a
 	// person is still sent if so (lifecycle.Unattended); nil is attended.
 	Unattended func(context.Context) (bool, []string)
+	// Holds are the ids of the phase file's push holds in force, false
+	// where they could not be read (lifecycle.LiveHolds), and Refusals the
+	// round's events, among them the gate's refusals under a hold: each
+	// agent a hold refused is told once it lifts. nil reads none.
+	Holds    func(context.Context) ([]string, bool)
+	Refusals []spec.SpoolEvent
 }
 
 // Watch is a round's watch step: each finding told to its lead and its
@@ -98,6 +104,11 @@ func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.F
 	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify}
 	if to.Unattended != nil {
 		deps.Unattended, deps.Tell = to.Unattended(ctx)
+	}
+	if to.Holds != nil && watch.AnyHoldRefused(to.Refusals) {
+		if live, ok := to.Holds(ctx); ok {
+			findings = append(findings, watch.HoldsLifted(to.Refusals, live)...)
+		}
 	}
 	return watch.Round(ctx, project, findings, watch.Delivering(ctx, to.Events, deps))
 }

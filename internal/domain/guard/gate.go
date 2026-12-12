@@ -35,6 +35,12 @@ type GateInput struct {
 	// Remote is the repo the push's origin names, "" when unread, and
 	// Agent's the roster's repo for the agent; the remote outranks it.
 	Remote, Agent string
+	// Project is the roster's project, a hold's scope for every push of
+	// its agents; Branches are the branches the push reaches, read only
+	// for a hold that names one, and BranchesUnread that they could not be.
+	Project        string
+	Branches       []string
+	BranchesUnread bool
 	// AllowPaths are the paths a push may carry in a phase that holds its
 	// repo; Carries is what the push carries, read only when they decide,
 	// and CarriesErr why it could not be read.
@@ -86,6 +92,9 @@ func Gate(in GateInput) Decision {
 		return Decision{Deny: true, Held: true, Reason: fmt.Sprintf("skein gate: the phase could not be read, so %s is held until it can: %v", shown, p.Err)}
 	}
 	repo := in.Repo()
+	if h, ok := in.HeldBy(); ok {
+		return h.refuses(repo)
+	}
 	if p.RepoAllowed(repo) {
 		return Decision{Held: true, Reason: fmt.Sprintf("phase %s lets %s reach %s", p.Name, shown, repo)}
 	}

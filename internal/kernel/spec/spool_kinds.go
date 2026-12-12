@@ -53,6 +53,10 @@ const (
 	KeyUseID     = "use_id"
 )
 
+// KeyHold is the push hold a gate's guard.decision line refused under, by
+// its id: the Engine's worker wakes each agent a hold refused once it lifts.
+const KeyHold = "hold"
+
 // The hook's records of a tool call the Engine did not answer in time.
 // GuardEngine is the guard.decision line of one refused for want of it, its
 // token (kernel/reasons) under KeyReasonCode and the hook's entry under
