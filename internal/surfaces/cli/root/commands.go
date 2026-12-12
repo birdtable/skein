@@ -761,14 +761,14 @@ terminal (a prompt, a test runner's watch mode) stops: a job is a command
 that runs unattended.
 
 The command's program runs itself, so a shell function or alias of the
-caller's (an npm that sets a registry's token for npm alone) does not.
+caller's (a wrapper that sets a registry's token for one program alone) does not.
 --shell, or shell = true on the job in machine.toml, runs it through the
 caller's $SHELL, interactive: its startup files run first, then the
 command, with the caller's PATH. Each run pays the shell's start.
 
   skein {job}
-  skein {job} heavy-test -- npm test
-  skein {job} build --shell -- npm ci
+  skein {job} heavy-test -- ./run-tests
+  skein {job} build --shell -- ./install-deps
   skein {job} stop [<name>]
   skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
@@ -782,10 +782,10 @@ command, with the caller's PATH. Each run pays the shell's start.
 			case dash < 0 && len(a) == 1:
 				o.Name = a[0]
 			default:
-				return errors.New("give the job's name, then -- and the command: skein job heavy-test -- npm test")
+				return errors.New("give the job's name, then -- and the command: skein job heavy-test -- ./run-tests")
 			}
 			if shell && o.Name == "" {
-				return errors.New("--shell runs a command: skein job build --shell -- npm ci")
+				return errors.New("--shell runs a command: skein job build --shell -- ./install-deps")
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Job(d, o) })
 		},
