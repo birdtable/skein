@@ -17,12 +17,14 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/jobtake"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/watch"
 )
 
 // EngineJobHistory is the client of the job history on skein-engine's socket
@@ -146,4 +148,18 @@ func jobHistoryOf(d paths.Dirs, kind string, priority int) jobtake.History {
 		h.Runs = EngineJobHistory(d.State)
 	}
 	return h
+}
+
+// loadSuspectRuns are the findings for the runs the job history kept as
+// load-suspect lately, told to their agent and its lead. A history that
+// cannot be read tells none (R9: it fails open).
+func loadSuspectRuns(ctx context.Context, d paths.Dirs, f *formation.Formation, now time.Time) []watch.Finding {
+	if EngineJobHistory == nil {
+		return nil
+	}
+	runs, err := EngineJobHistory(d.State).JobRuns(ctx, spec.JobRunsAsk{Machine: agentrows.Machine(), Since: now.Add(-watch.LoadSuspectWindow)})
+	if err != nil {
+		return nil
+	}
+	return watch.LoadSuspectFindings(runs, f.Agent, now)
 }
