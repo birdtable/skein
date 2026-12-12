@@ -251,11 +251,27 @@ func Show(ctx context.Context, clone, ref, file string) ([]byte, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, errors.New("git show: there is no clone to read yet") // not fs.ErrNotExist: a missing clone is unread, never a clone without the file
 	case err != nil:
-		return nil, err
+		return nil, flippedBare(ctx, clone, err)
 	case len(out) > MaxShow:
 		return nil, ErrTooLarge
 	}
 	return out, nil
+}
+
+// flippedBare says what err's cause is where clone has a work tree and
+// core.bare=true: git then answers "not the top of its git repository" to
+// every read, which names nothing. A repo's own hook or test that runs
+// git init with the push's inherited GIT_DIR writes it. Any other err
+// comes back as it was.
+func flippedBare(ctx context.Context, clone string, err error) error {
+	if st, serr := os.Stat(filepath.Join(clone, ".git")); serr != nil || !st.IsDir() {
+		return err
+	}
+	out, rerr := read(ctx, ShortTimeout(), clone, "rev-parse", "--is-bare-repository")
+	if rerr != nil || strings.TrimSpace(string(out)) != "true" {
+		return err
+	}
+	return fmt.Errorf("clone %s has core.bare=true but a work tree, which a hook or test running git init under the push's GIT_DIR writes; `git -C %s config core.bare false` repairs it: %w", clone, clone, err)
 }
 
 // lacks is whether err is gitrun's answer for a path the tree's listing
