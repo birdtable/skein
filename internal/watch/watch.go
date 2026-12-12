@@ -113,10 +113,14 @@ type Agent struct {
 	EventsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
-	// ContextPast is when its context's climb passed its warning's share,
-	// zero while under it; ContextWords is its context as status says it,
-	// and WarnShare that share in percent.
+	// ContextPast is when its context's warning began, zero while it has
+	// not: the climb passed its warning's share, or came within
+	// spec.ContextWarnLead of its limit at the rate it rose, whichever came
+	// first. PastShare says whether it stands past the share now;
+	// ContextWords is its context as status says it, its minutes left with
+	// it where its rate is read, and WarnShare that share in percent.
 	ContextPast  time.Time
+	PastShare    bool
 	ContextWords string
 	WarnShare    int
 	// IdleSince is when an idle session went idle, from its record: zero
@@ -221,9 +225,12 @@ func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []F
 	return append(append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), questionFindings(a, events)...), assessState(a, events, now, th)...)
 }
 
-// contextFinding is the finding for an agent whose context stands past its
-// warning's share: it is told, and its lead, one note each for the climb,
-// which Since dates; a compaction ends the climb, and the next is told again.
+// contextFinding is the finding for an agent whose context is warned of:
+// past its warning's share, or within spec.ContextWarnLead of its limit at
+// the rate it rose, whichever came first. It is told, and its lead, one
+// note each for the climb, which Since dates from the first of the two, so
+// the other coming later tells no one again; a compaction ends the climb,
+// and the next is told again.
 func contextFinding(a Agent) []Finding {
 	if a.ContextPast.IsZero() {
 		return nil
@@ -232,8 +239,12 @@ func contextFinding(a Agent) []Finding {
 	if lead == formation.Operator {
 		lead = ""
 	}
+	warning := fmt.Sprintf("past its %d%% warning", a.WarnShare)
+	if !a.PastShare {
+		warning = "within its " + Minutes(spec.ContextWarnLead) + " warning at this rate"
+	}
 	return []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Lead: lead, Senders: []string{a.Name},
-		Detail: fmt.Sprintf("%s, past its %d%% warning: write the queue state to the run log now, before compaction", a.ContextWords, a.WarnShare)}}
+		Detail: fmt.Sprintf("%s, %s: write the queue state to the run log now, before compaction", a.ContextWords, warning)}}
 }
 
 // heldFinding is the finding for notes waiting in a's inbox past

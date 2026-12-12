@@ -59,8 +59,10 @@ type ContextReading struct {
 // A ContextRise is how an agent's context rose over a window: PerMinute
 // tokens a minute between the oldest and newest replies in it since the
 // last compaction, and Read false where fewer than two replies say, which
-// is unread, never 0. Since is when its climb reached Share percent of its
-// limit, zero where its context is under it.
+// is unread, never 0. Since is when its warning began, zero where it has
+// not: when its climb reached Share percent of its limit, or, from half its
+// limit up, came within ContextWarnLead of it at the rate it rose then,
+// whichever came first.
 type ContextRise struct {
 	PerMinute int       `json:"perMinute"`
 	Read      bool      `json:"read"`
@@ -68,13 +70,25 @@ type ContextRise struct {
 	Share     int       `json:"warnShare"`
 }
 
-// PastSince is when r's climb passed its share: zero for a nil r or one
-// under it.
+// ContextWarnLead is how near its limit, in minutes at the rate it rises,
+// an agent's context is warned of before its share: a seat burning fast is
+// told while it has the time to hand its work on.
+const ContextWarnLead = 30 * time.Minute
+
+// PastSince is when r's warning began: zero for a nil r or one not
+// warned.
 func (r *ContextRise) PastSince() time.Time {
 	if r == nil {
 		return time.Time{}
 	}
 	return r.Since
+}
+
+// PastShare is whether used tokens of limit stand at r's share or past
+// it, false for a nil r, used unread or no limit: the warning a share
+// began, where the lead did not.
+func (r *ContextRise) PastShare(used *int, limit int) bool {
+	return r != nil && used != nil && limit > 0 && int64(*used)*100 >= int64(limit)*int64(r.Share)
 }
 
 // WarnShare is the share r's warning is at, 0 for a nil r.
