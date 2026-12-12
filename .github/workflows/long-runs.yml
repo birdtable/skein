@@ -72,6 +72,7 @@ jobs:
         "github.com/birdtable/skein/internal/adapters/source/fake",
         "github.com/birdtable/skein/internal/adapters/template/templatetest",
         "github.com/birdtable/skein/internal/app",
+        "github.com/birdtable/skein/internal/app/bareclone",
         "github.com/birdtable/skein/internal/app/logins",
         "github.com/birdtable/skein/internal/app/observe/contract",
         "github.com/birdtable/skein/internal/app/readings",
