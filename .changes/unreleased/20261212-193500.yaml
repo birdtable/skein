@@ -1,0 +1,2 @@
+body: '- The Engine''s worker asks each agent''s held notes once a round, not two or three times, and a `skein stop` or `skein park` asks after only the on-demand agents'', once for the whole command, where a stop''s wait asked after every seat four times a second.'
+time: 2026-12-12T19:35:00.000000+01:00

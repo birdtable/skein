@@ -48,56 +48,6 @@ func configHomeLine(env map[string]string) string {
 	return "the fleet's worker runs with the default config home"
 }
 
-// ensureEngine installs the Engine's unit where the host holds none or it
-// changed, and runs it again when project's watch is stale, as after an
-// upgrade. 0 when the Engine is installed and runs.
-func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
-	path, unit, err := engineUnit(d)
-	if err != nil {
-		return unitFailed(err)
-	}
-	l := launchd()
-	label := unit.Label
-	job, err := l.State(ctx, label)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
-	}
-	if job.Installed && job.Path != path {
-		con.Change("unload %s  loaded from %s: one Engine per user", label, ui.Name(job.Path))
-		if err := l.Remove(ctx, label); err != nil {
-			return ui.Die("could not boot out %s: %v", label, err)
-		}
-		job = spec.ServiceJob{}
-	}
-	changed := false
-	if !l.UnitHolds(path, l.Unit(unit)) {
-		changed = true
-		con.Change("write %s  runs the Engine %s", ui.Name(path), engine.When(unit))
-		if job.Installed {
-			con.Change("unload %s  its %s changed", label, unitWord())
-		}
-	}
-	switch why := engine.Stale(job); {
-	case !job.Installed || changed:
-		if code := stopLoose(ctx, d, job.Installed); code != 0 {
-			return code
-		}
-		con.Change("load %s  at login, and now", label)
-		con.Info("%s", con.Note(loginItemLine()))
-		if err := l.Install(ctx, unit); err != nil {
-			return ui.Die("could not load %s: %v", label, err)
-		}
-	case why != "":
-		con.Change("kickstart %s  %s", label, why)
-		if err := l.Restart(ctx, label); err != nil {
-			return ui.Die("could not run %s again: %v", label, err)
-		}
-	default:
-		con.Info("%s", con.Note(fmt.Sprintf("%s is loaded and runs, unchanged: it starts %s's worker at its next reading of its list", label, project)))
-	}
-	return 0
-}
-
 // handOver lists f with the Engine, said with the config home its watch
 // runs with, where it is not listed so already. 0 when it is listed.
 func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet, ready func() error) int {

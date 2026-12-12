@@ -9,8 +9,6 @@ package cmd
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"strconv"
 	"strings"
 	"time"
@@ -61,7 +59,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	if text == "" || strings.ContainsAny(text, "\r\n") {
 		return ending.As(ending.Refused, closed(ui.Refused("a NOW line is one line of text: give what you are doing, citing a ticket, a sha or a decision")))
 	}
-	keep := logNowDigest(who, text)
+	keep := nowline.Digest(who, text)
 	if con.DryRun() {
 		l := nowline.Plan(nowline.Runs{Repo: r.Repo, Folder: r.Folder()}, nowline.Ask{Who: who, Text: text, At: logNowClock()})
 		con.Change("write to %s, %s (%s, or its team's folder where the team's log for the day is there): %s", l.Repo, l.File, at, l.Text)
@@ -72,7 +70,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 			w.moved = true
 			return ending.As(ending.NotReady, closed(ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again")))
 		}
-		return writeNow(ctx, nowline.Keeping(nowline.Runs{Repo: r.Repo, Folder: r.Folder(), Retries: fl.Roster.PushRetries(), Budget: fl.Roster.RunLogBudget()}, fl.Dirs.State, fl.Roster.Project), a.Team, who, text)
+		return writeNow(ctx, nowRuns(fl, r.Repo, r.Folder()), a.Team, who, text)
 	}
 	door := commandDoor(fl)
 	if door == nil {
@@ -104,18 +102,18 @@ func logNowFromArgs(ctx context.Context, file string, args map[string]string) in
 	return LogNow(ctx, LogNowOptions{File: file, Text: args[argText]})
 }
 
-// logNowDigest is what the worker holds a handed line to: who and the text.
-func logNowDigest(who, text string) string {
-	h := sha256.Sum256([]byte(names.Log + " now\x00" + who + "\x00" + text))
-	return hex.EncodeToString(h[:8])
+// nowRuns is fl's run logs in folder of repo, as its worker writes them.
+func nowRuns(fl *crew, repo, folder string) nowline.Runs {
+	return nowline.Keeping(nowline.Runs{Repo: repo, Folder: folder, Retries: fl.Roster.PushRetries(), Budget: fl.Roster.RunLogBudget()}, fl.Dirs.State, fl.Roster.Project)
 }
 
-// writeNow is the worker's write of who's line, through the forge.
+// writeNow is the worker's write of who's line, through the forge: held for
+// the worker's writer, where it runs one (nowline.Writing).
 func writeNow(ctx context.Context, r nowline.Runs, team, who, text string) int {
 	forge := logNowForge()
 	if forge == nil {
 		return ending.As(ending.Failed, closed(ui.Refused("no forge is wired in the Engine's worker, so "+r.Repo+"'s run log can't be written")))
 	}
-	l, commit, err := nowline.Write(ctx, forge, r, nowline.Ask{Team: team, Who: who, Text: text, At: logNowClock()})
+	l, commit, err := nowline.Send(ctx, forge, r, nowline.Ask{Team: team, Who: who, Text: text, At: logNowClock()})
 	return nowWritten(r, l, commit, err)
 }

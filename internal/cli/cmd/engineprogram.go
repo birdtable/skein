@@ -118,7 +118,7 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	case move && con.DryRun():
 		con.Change("write %s  runs %s, the Engine's program beside skein, %s", ui.Name(path), unit.Skein, engine.When(unit))
 	case move:
-		return ensureEngine(ctx, d, project) != 0
+		return ensureEngine(ctx, d, project, false) != 0
 	}
 	return false
 }

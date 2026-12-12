@@ -75,6 +75,8 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		kept := &keptEngine{} // the fleet is handed to it, and down takes it off
 		cmd.EngineDoor = func(string) spec.EngineDoor { return kept }
 	}
+	agent := os.Getenv("SKEIN_AGENT")
+	t.Setenv("SKEIN_AGENT", "") // the set-up is a person's: an agent's session may not load the Engine
 	for _, line := range r.before {
 		tree := newRoot("", "")
 		tree.SetArgs(line)
@@ -83,6 +85,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 			t.Fatalf("%v: %v%s", line, err, timedOut())
 		}
 	}
+	t.Setenv("SKEIN_AGENT", agent)
 	if r.door != nil {
 		cmd.EngineDoor = func(string) spec.EngineDoor { return r.door }
 	}

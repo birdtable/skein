@@ -1,0 +1,2 @@
+body: '- skein is built with Go 1.27.5 and golang.org/x/net v0.64.0, which fix GO-2026-7052: a reverse proxy in Go''s standard library spent CPU without bound on a response with many trailers, and skein''s Engine client and socket reach that code.'
+time: 2026-12-10T23:52:10.648225+01:00

@@ -12,8 +12,8 @@ import (
 // module of its own reached through a replace (operator, 14 and 30 Nov),
 // so go install takes skein at a tag, go.layout.3's ban on a replace
 // holds, and the tests member's ./... runs the schema's tests with the rest.
-// The go line is at least 1.27.4, which fixes GO-2026-6859 and GO-2026-6809,
-// with no toolchain line beside it.
+// The go line is at least 1.27.5, which fixes GO-2026-7052 (and 1.27.4's
+// GO-2026-6859 and GO-2026-6809), with no toolchain line beside it.
 // TestTheSchemaImportsNothingOfSkeins holds the boundary the fold keeps.
 //
 // What it costs when this fails: go install refuses skein at a tag, the
@@ -36,8 +36,8 @@ func TestSkeinIsOneModule(t *testing.T) {
 	if goLine == "" {
 		t.Fatal("go.mod has no go line")
 	}
-	if version.Compare("go"+goLine, "go1.27.4") < 0 {
-		t.Errorf("go.mod says go %s, below 1.27.4, which fixes GO-2026-6859", goLine)
+	if version.Compare("go"+goLine, "go1.27.5") < 0 {
+		t.Errorf("go.mod says go %s, below 1.27.5, which fixes GO-2026-7052", goLine)
 	}
 	module, imports := goImports(t)
 	for _, p := range []string{"schema", "schema/record", "schema/ddl"} {

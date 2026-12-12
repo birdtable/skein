@@ -83,7 +83,7 @@ func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, e
 	if err != nil {
 		return "", err
 	}
-	n := utf8.RuneCountInString(s.Message)
+	n := len(s.Message)
 	start := names.Expand(names.Tool + " {start} " + agent + " --apply")
 	why := "held for " + agent + "; skein wakes it and delivers this as its first prompt. Nothing more to do: a running " +
 		names.Expand(names.Tool+" {up} --apply --watch") + " wakes it, and without one, " + names.Expand(names.Tool+" {release} "+agent+" --apply") + " does"
@@ -96,7 +96,7 @@ func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, e
 	}
 	why += ". It is " + id + ": " + names.Expand(names.Tool+" {send} "+agent+" --withdraw "+id+" --apply") + " takes it back while it is held, and it is dropped if its ticket closes or moves"
 	if kept != "" {
-		why += fmt.Sprintf(". The message is %d characters, over a note's %d: it was kept whole in %s, and the agent is sent a pointer to it", n, inbox.MaxText, kept)
+		why += fmt.Sprintf(". The message is %d bytes, over a note's %d: it was kept whole in %s, and the agent is sent a pointer to it", n, inbox.MaxText, kept)
 	}
 	return why, nil
 }
