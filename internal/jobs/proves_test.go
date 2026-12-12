@@ -76,7 +76,7 @@ func TestARunNamesAKnownJobAndACommand(t *testing.T) {
 	if _, err := Named(nil, "test", []string{"go"}); err == nil || err.Error() != "machine.toml has no [jobs.test]; it has none" {
 		t.Errorf("no jobs: %v", err)
 	}
-	if _, err := Named(all, "tests", nil); err == nil || err.Error() != "give the command after --: skein job tests -- npm test" {
+	if _, err := Named(all, "tests", nil); err == nil || err.Error() != "give the command after --: skein job tests -- ./run-tests" {
 		t.Errorf("no command: %v", err)
 	}
 }

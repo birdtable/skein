@@ -41,10 +41,9 @@ import (
 
 // JobOptions are job's arguments.
 type JobOptions struct {
-	Name        string
-	Argv        []string
-	JSON, Shell bool
-	Again       bool // run a command that proves a tier on a tree already proven
+	Name               string
+	Argv               []string
+	JSON, Shell, Again bool // Again runs a command that proves a tier on a tree already proven
 }
 
 // Job runs o.Argv holding one of o.Name's slots, or with no name lists
@@ -60,9 +59,6 @@ func Job(d paths.Dirs, o JobOptions) int {
 	j, err := jobs.Named(all, o.Name, o.Argv)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v", err))
-	}
-	if len(o.Argv) == 0 {
-		return ending.As(ending.Usage, ui.Die("give the command after --: skein job %s -- ./run-tests", o.Name))
 	}
 	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
 		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot

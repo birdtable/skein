@@ -20,7 +20,7 @@ func Named(all map[string]machine.Job, name string, argv []string) (machine.Job,
 		have := slices.Sorted(maps.Keys(all))
 		return machine.Job{}, fmt.Errorf("machine.toml has no [jobs.%s]; it has %s", name, cmp.Or(strings.Join(have, ", "), "none"))
 	case len(argv) == 0:
-		return machine.Job{}, fmt.Errorf("give the command after --: skein job %s -- npm test", name)
+		return machine.Job{}, fmt.Errorf("give the command after --: skein job %s -- ./run-tests", name)
 	}
 	return j, nil
 }
