@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -149,11 +150,11 @@ func realRoots(d Deps) ([]root, error) {
 		if k == Missing {
 			continue
 		}
-		real, err := d.Real(r.path)
+		resolved, err := d.Real(r.path)
 		if err != nil {
 			return nil, fmt.Errorf("the agent's %s could not be read: %w", r.name, err)
 		}
-		out = append(out, root{r.name, real})
+		out = append(out, root{r.name, resolved})
 	}
 	return out, nil
 }
@@ -196,17 +197,8 @@ func one(ctx context.Context, d Deps, roots []root, arg string) (Item, *Refusal)
 	}
 	it := Item{Arg: arg, Path: path, Root: r.name, Gone: k == Missing}
 	if r.name == RootWorktree {
-		if slices.Contains(strings.Split(rel, string(filepath.Separator)), gitFolder) {
-			return refuse("git's own folder", insteadLead)
-		}
-		if !it.Gone {
-			tracked, err := d.Tracked(ctx, r.path, rel)
-			if err != nil {
-				return refuse("whether git tracks it could not be read: "+err.Error(), insteadLead)
-			}
-			if tracked {
-				return refuse("git tracks it, or a file in it", insteadGitRm)
-			}
+		if why, instead := worktreeRefusal(ctx, d, r.path, rel, it.Gone); why != "" {
+			return refuse(why, instead)
 		}
 	}
 	if it.Gone {
@@ -286,3 +278,51 @@ func (p Plan) Why() string {
 	}
 	return strings.Join(why, "; ")
 }
+
+// worktreeRefusal is why rel, a path of the worktree dir, may not go, and
+// what to do instead: git's own folder, or a path git tracks. A path that
+// is gone is not asked of git.
+func worktreeRefusal(ctx context.Context, d Deps, dir, rel string, gone bool) (why, instead string) {
+	if slices.Contains(strings.Split(rel, string(filepath.Separator)), gitFolder) {
+		return "git's own folder", insteadLead
+	}
+	if gone {
+		return "", ""
+	}
+	tracked, err := d.Tracked(ctx, dir, rel)
+	if err != nil {
+		return "whether git tracks it could not be read: " + err.Error(), insteadLead
+	}
+	if tracked {
+		return "git tracks it, or a file in it", insteadGitRm
+	}
+	return "", ""
+}
+
+// Wired is a plan's reads of the agent's files from cwd, its folders'
+// links followed through the agents' folders store, and tracked, git's
+// reading of a worktree.
+func Wired(cwd string, tracked func(ctx context.Context, dir, rel string) (bool, error)) Deps {
+	return Deps{Cwd: cwd, Real: agentdir.Real, Tracked: tracked,
+		Kind: func(p string) (Kind, error) {
+			there, link, err := agentdir.Look(p)
+			switch {
+			case err != nil || !there:
+				return Missing, err
+			case link:
+				return Link, nil
+			}
+			return Present, nil
+		},
+		Weigh: func(p string) (int64, int, error) {
+			s, err := agentdir.Size(p, weighMax)
+			return s.Bytes, s.Entries, err
+		}}
+}
+
+// weighMax is how many entries a path's weighing walks before it stops.
+const weighMax = 200_000
+
+// ApplyWired is Apply through the agents' folders store, which follows no
+// link.
+func ApplyWired(p Plan) []error { return Apply(p, agentdir.Remove) }

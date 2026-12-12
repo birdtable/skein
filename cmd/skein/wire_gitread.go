@@ -24,6 +24,7 @@ func refuseCheckout(ctx context.Context, clone string) error {
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.GitRead = edges.WrapGit(gitread.DefaultBranch{}, recorder)
+	cmd.ClearTracked = gitread.Tracked
 	d, _ := readDirs() //nolint:errcheck // a home not read reads no global config
 	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: d.Home, Path: getenv("PATH")}, recorder))
 	spec.Wired.SetHookReads(gitread.ArmReads{Home: d.Home})

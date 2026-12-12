@@ -9,13 +9,12 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 
-	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/removal"
-	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/jobs"
@@ -31,9 +30,9 @@ type ClearOptions struct {
 	Paths []string
 }
 
-// clearWeighMax is how many entries a path's weighing walks before it says
-// "at least".
-const clearWeighMax = 200_000
+// ClearTracked is git's reading of whether a worktree tracks a path, which
+// cmd/skein wires: nil refuses every path of the worktree.
+var ClearTracked func(ctx context.Context, dir, rel string) (bool, error) //nolint:gochecknoglobals // wired once by cmd/skein, as GitRead is
 
 // Clear plans the removal of o.Paths, and with --apply removes them.
 func Clear(o ClearOptions) int {
@@ -49,7 +48,7 @@ func Clear(o ClearOptions) int {
 	if t == nil {
 		return code
 	}
-	cwd, err := os.Getwd() //nolint:forbidigo // a relative path is the caller's, read from where it stands
+	cwd, err := os.Getwd()
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the folder you are in: %v", err))
 	}
@@ -59,7 +58,7 @@ func Clear(o ClearOptions) int {
 			deps.Worktree = dir
 		}
 	}
-	ctx := context.Background()
+	ctx := context.TODO() // the command has no context of its own, as prune's read
 	p, err := removal.PlanFor(ctx, deps, o.Paths)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v: skein %s <path>... --apply", err, names.Clear))
@@ -80,21 +79,11 @@ func Clear(o ClearOptions) int {
 // clearDeps are the plan's reads: the agent's scratch, and its worktree
 // as the default layout has it until the roster says where.
 func clearDeps(d paths.Dirs, project, home, agent, cwd string) removal.Deps {
-	deps := removal.Deps{Cwd: cwd, Real: agentdir.Real, Tracked: gitread.Tracked,
-		Kind: func(p string) (removal.Kind, error) {
-			there, link, err := agentdir.Look(p)
-			switch {
-			case err != nil || !there:
-				return removal.Missing, err
-			case link:
-				return removal.Link, nil
-			}
-			return removal.Present, nil
-		},
-		Weigh: func(p string) (int64, int, error) {
-			s, err := agentdir.Size(p, clearWeighMax)
-			return s.Bytes, s.Entries, err
-		}}
+	tracked := ClearTracked
+	if tracked == nil {
+		tracked = func(context.Context, string, string) (bool, error) { return false, errNoGitReader }
+	}
+	deps := removal.Wired(cwd, tracked)
 	if s, err := d.Scratch(project, agent); err == nil {
 		deps.Scratch = s
 	}
@@ -103,6 +92,9 @@ func clearDeps(d paths.Dirs, project, home, agent, cwd string) removal.Deps {
 	}
 	return deps
 }
+
+// errNoGitReader is a build with no git reader wired.
+var errNoGitReader = errors.New("no git reader is wired") //nolint:gochecknoglobals // a sentinel
 
 // planClear says each path that goes, and is how many are there.
 func planClear(p removal.Plan) int {
@@ -143,12 +135,13 @@ func applyClear(d paths.Dirs, project, agent string, p removal.Plan) int {
 			gone = append(gone, it.Path)
 		}
 	}
-	errs := removal.Apply(p, agentdir.Remove)
-	reason := fmt.Sprintf("%s, %s: %s", plural(len(gone), "path", "paths"), sizeOf(freed), strings.Join(gone, " "))
+	errs := removal.ApplyWired(p)
+	var reason strings.Builder
+	fmt.Fprintf(&reason, "%s, %s: %s", plural(len(gone), "path", "paths"), sizeOf(freed), strings.Join(gone, " "))
 	for _, err := range errs {
-		reason += "; not removed: " + err.Error()
+		reason.WriteString("; not removed: " + err.Error())
 	}
-	_ = ledger.Append(d, ledger.Line{At: fleetNow(), Project: project, Agent: agent, Action: ledger.Cleared, Reason: reason, By: caller()}) //nolint:errcheck,contextcheck // the files are gone either way; ledger.Append is the surface's baselined call
+	_ = ledger.Append(d, ledger.Line{At: fleetNow(), Project: project, Agent: agent, Action: ledger.Cleared, Reason: reason.String(), By: caller()}) //nolint:errcheck // the files are gone either way; ledger.Append is the surface's baselined call
 	if len(errs) > 0 {
 		for _, err := range errs {
 			con.Info("%s", con.Attn("not removed: "+err.Error()))
