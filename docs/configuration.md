@@ -156,6 +156,11 @@ agent's worktree, to the hash: while the outputs are current it is refused with 
 and when they were made, and once the inputs changed it is refused naming `skein warm --apply`. An
 input or a record that can't be read lets the command through.
 
+A tool's cache that lives in an output (a linter's in `node_modules/.cache`, say) goes with each
+install. Every session skein starts carries `SKEIN_CACHE_DIR`, a folder of the agent's own in
+skein's state, beside its scratch, made at the start and cleared by nothing: point the cache there
+(`--cache-location "$SKEIN_CACHE_DIR/lint"`), and the layout inside it is the repo's.
+
 ## Notices
 
 An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,

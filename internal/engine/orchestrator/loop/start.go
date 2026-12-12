@@ -17,7 +17,7 @@ import (
 
 // Folders are where one start runs: its own folder, its scratch and temp
 // folders, and its folder of skein's state.
-type Folders struct{ Dir, Scratch, Tmp, State string }
+type Folders struct{ Dir, Scratch, Tmp, Cache, State string }
 
 // A Licence is the account a start runs on: its config home's folder,
 // whether that is the default one, and who chose it.
@@ -71,6 +71,9 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	maps.Copy(env, map[string]string{"SKEIN_PROJECT": f.Project, "SKEIN_AGENT": a.Name, "SKEIN_KIND": a.Kind,
 		"SKEIN_START_ID": startID, config.EnvVar: e.Hash})
 	maps.Copy(env, c.Start.Env(e.SubagentModel))
+	if at.Cache != "" {
+		env[spec.EnvCache] = at.Cache
+	}
 	addDirs, err := f.AddDirs(c.Dirs, e.AddDirs)
 	if err != nil {
 		return spec.StartSpec{}, err
