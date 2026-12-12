@@ -56,7 +56,7 @@ func TestSendWaitsOnOneHeldCallNotAQuestionEvery100ms(t *testing.T) { //nolint:p
 
 	held := &heldRows{hold: 400 * time.Millisecond}
 	use(heldWaiter{held})
-	if n := stillHeld(paths.Dirs{State: isolate.TempDir(t)}, "acme", "builder-2"); n != 0 {
+	if n, _, _ := stillHeld(paths.Dirs{State: isolate.TempDir(t)}, "acme", "builder-2"); n != 0 {
 		t.Errorf("the note was taken after 400 ms, and %d are still held", n)
 	}
 	if got := held.reads.Load(); got != 1 {
@@ -66,7 +66,7 @@ func TestSendWaitsOnOneHeldCallNotAQuestionEvery100ms(t *testing.T) { //nolint:p
 	swap(t, &deliveredWithin, 350*time.Millisecond)
 	plain := &heldRows{}
 	use(plain)
-	if n := stillHeld(paths.Dirs{State: isolate.TempDir(t)}, "acme", "builder-2"); n != 1 {
+	if n, _, _ := stillHeld(paths.Dirs{State: isolate.TempDir(t)}, "acme", "builder-2"); n != 1 {
 		t.Errorf("an Engine that answers at once left %d held, want the 1 note", n)
 	}
 	if got := plain.reads.Load(); got < 2 || got > 6 {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -223,8 +224,8 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, clean bool) {
 		if err != nil {
 			return "its log could not be opened: " + err.Error(), false
 		}
-		defer w.Close() //nolint:errcheck // the log of a run that ended; nothing is read from it here
-		out = w
+		defer w.Close()                //nolint:errcheck // the log of a run that ended; nothing is read from it here
+		out = clock.NewStamped(w, nil) // each line of the worker's crash log carries its time in UTC
 	}
 	cmd := proc.Cmd{
 		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),

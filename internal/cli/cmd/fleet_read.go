@@ -57,7 +57,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	blind(&rep, l.NoList)
 	readFleetUse(ctx, r.fl, &rep)
 	r.fl.report = rep
-	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: rep.hooksUnread != "" || len(rep.Unread) > 0}
+	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: strings.Join(append(nonEmpty(rep.hooksUnread), rep.Unread...), "; ")}
 	for _, a := range rep.Agents {
 		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
@@ -106,3 +106,11 @@ func (l logLines) Fresh(agent string) bool           { return ledger.FreshAsked(
 func (l logLines) Account(agent string) string       { return ledger.AccountAsked(l.lines, agent) }
 func (l logLines) QueuedSince() map[string]time.Time { return ledger.QueuedSince(l.lines) }
 func (l logLines) Tickets() loop.Tickets             { return heldTickets(l.lines, l.err) }
+
+// nonEmpty is s as a list: none where it is "".
+func nonEmpty(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return []string{s}
+}
