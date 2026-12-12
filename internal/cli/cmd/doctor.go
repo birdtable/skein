@@ -58,7 +58,7 @@ type DoctorReport struct {
 	// could not be read, which makes doctor end failed.
 	Warnings []string `json:"warnings"`
 	Unread   []string `json:"unread"`
-	Unarmed  []string `json:"unarmed,omitempty"` // armedIn's red, exit 1
+	Unarmed  []string `json:"unarmed,omitempty"` // hooksIn's red, exit 1
 	Jobs     []string `json:"jobs"`              // what each job's rules catch, as check says it
 	// ActsAs is, for each remote launcher the roster uses, the caller skein
 	// is to it, so that is never hidden.
@@ -248,7 +248,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 		r.Warnings = append(r.Warnings, licenceNotes(h, def)...)
 		r.Homes = append(r.Homes, d)
 	}
-	r.Warnings, r.Unarmed = append(r.Warnings, placeRoster(ctx, dirs, file, found, r.Homes)...), armedIn(ctx, dirs, file)
+	r.Unarmed, r.Warnings = hooksIn(ctx, dirs, file, append(r.Warnings, placeRoster(ctx, dirs, file, found, r.Homes)...))
 	remote, acts := reachRoster(ctx, dirs, file)
 	r.Warnings, r.ActsAs = append(r.Warnings, remote...), append(r.ActsAs, acts...)
 	readWorktrees(ctx, dirs, file, &r)
