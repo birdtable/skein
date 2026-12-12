@@ -102,6 +102,7 @@ func TestAStartArmsItsClonesHooksFromTheDefaultBranch(t *testing.T) {
 		t.Errorf("a branch with no hooks folder arms: %+v", step)
 	}
 	a.ok["/box/acme"] = true
+	r.armedAt = map[string]bool{"/box/acme": true}
 	if step, warn := ArmStep(ctx, r, a, "acme/shop", "/box/acme", ""); step != nil || warn != "" {
 		t.Errorf("armed already: %+v %q", step, warn)
 	}
@@ -177,7 +178,7 @@ func TestAnUnarmedCloneIsRedNamingItsAgents(t *testing.T) {
 func TestAPinChangeOnTheDefaultBranchArmsTheCloneAgain(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	r := clonesRead{there: map[string]bool{"/box/acme": true}, onRef: []string{"hooks"}}
+	r := clonesRead{there: map[string]bool{"/box/acme": true}, onRef: []string{"hooks"}, armedAt: map[string]bool{"/box/acme": true}}
 
 	stale := &pinArmer{pin: "mod 1111 2222 v0.15.1", from: map[string]string{"/box/acme": "mod 3333 4444 v0.16.0"}}
 	step, warn := ArmStep(ctx, r, stale, "acme/shop", "/box/acme", "")
@@ -218,4 +219,49 @@ func (a *pinArmer) Arm(_ context.Context, dir, folder, from string) error {
 	a.armed = append(a.armed, dir+" "+folder+" "+from)
 	a.pin = a.from[dir]
 	return nil
+}
+
+// A clone hatch reads as armed, whose core.hooksPath a repo's own install
+// moved to another folder, is armed again: the step is in the plan, which
+// applies under --apply, and arming points git back. A clone git already
+// points at the armed folder is left alone. A repo whose default branch holds
+// no hooks folder, with no roster setting and no manager's shim, is named by
+// doctor as running no pre-push; one with a manager's shim, or whose roster
+// says none, is not.
+//
+// What it costs when this fails: a push from a repo whose install moved the
+// hooks folder runs no gate, and nothing says so.
+func TestAMovedHooksPathIsArmedBackAndARepoWithNoPrePushIsNamed(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	r := clonesRead{there: map[string]bool{"/box/acme": true}, onRef: []string{"hooks"}}
+	a := &armer{ok: map[string]bool{"/box/acme": true}}
+
+	step, warn := ArmStep(ctx, r, a, "acme/shop", "/box/acme", "")
+	if warn != "" || step == nil || step.Folder != "hooks" {
+		t.Fatalf("a moved hooksPath: %+v %q", step, warn)
+	}
+	if len(a.armed) != 0 {
+		t.Errorf("the step only plans: %q", a.armed)
+	}
+	if err := ArmNow(ctx, r, a, *step); err != nil || len(a.armed) != 1 {
+		t.Fatalf("armed back: %v %q", err, a.armed)
+	}
+	r.armedAt = map[string]bool{"/box/acme": true}
+	if step, warn := ArmStep(ctx, r, a, "acme/shop", "/box/acme", ""); step != nil || warn != "" {
+		t.Errorf("pointed at the armed folder: %+v %q", step, warn)
+	}
+
+	bare := clonesRead{there: map[string]bool{"/box/acme": true}}
+	cs := clones([4]string{"builder-1", "acme/shop", "/box/acme", ""})
+	if red := Unarmed(ctx, bare, a, cs); len(red) != 1 || !strings.Contains(red[0], "builder-1: acme/shop's default branch holds none of hooks, .githooks") || !strings.HasSuffix(red[0], "its pushes run no pre-push") {
+		t.Errorf("no pre-push: %q", red)
+	}
+	if red := Unarmed(ctx, bare, a, clones([4]string{"builder-1", "acme/shop", "/box/acme", "none"})); len(red) != 0 {
+		t.Errorf("the roster says none: %q", red)
+	}
+	bare.managers = []string{"lefthook"}
+	if red := Unarmed(ctx, bare, a, cs); len(red) != 0 {
+		t.Errorf("a manager's shim: %q", red)
+	}
 }

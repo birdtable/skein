@@ -24,7 +24,7 @@ func (armReads) Managers(context.Context, string) (string, []string, error) {
 }
 
 func (armReads) PointsArmed(context.Context, string) (bool, string, error) {
-	return false, "", nil
+	return true, "", nil
 }
 
 // hatchFake is hatch's two calls: each arm recorded, a clone armed once

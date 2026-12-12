@@ -1,0 +1,2 @@
+body: '- A clone whose own install script moved git off the armed hooks folder is armed again: the plan shows the arm and `--apply` points git back, where it was only reported. `skein doctor` names each repo whose default branch holds no hooks folder, with no roster setting and no hook manager, so its pushes run no pre-push.'
+time: 2026-12-12T19:41:00.000000+01:00
