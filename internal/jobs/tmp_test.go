@@ -151,11 +151,11 @@ func TestAJobsCoresAndEnvReachItsRunAndAreSetBack(t *testing.T) {
 // expand reads ${NAME} alone: a bare $ and an unclosed ${ stay as typed.
 func TestAJobsEnvExpandsOnlyBracedNames(t *testing.T) {
 	t.Parallel()
-	get := map[string]string{"SKEIN_CORES": "3", "HOME": "/home/acme"}
+	get := map[string]string{"SKEIN_CORES": "3", "DIR": "/srv/acme"}
 	for in, want := range map[string]string{
 		"${SKEIN_CORES}":        "3",
 		"-p=${SKEIN_CORES} -v":  "-p=3 -v",
-		"${HOME}/x ${UNSET}y":   "/home/acme/x y",
+		"${DIR}/x ${UNSET}y":    "/srv/acme/x y",
 		"$SKEIN_CORES $$ cost$": "$SKEIN_CORES $$ cost$",
 		"a ${SKEIN_CORES":       "a ${SKEIN_CORES",
 	} {
