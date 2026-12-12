@@ -39,6 +39,11 @@ type Crew struct {
 	// Watching is up --apply --watch's crew: what releases a stop's hold
 	// is then a person's up --apply, never the command that is running.
 	Watching bool
+	// NotesOnce is a command that reads the fleet again while it waits, as
+	// stop does for a stand-down (Settled sets it): each agent's held notes
+	// are asked at its next read, and its reads after answer from that, past
+	// what it drops.
+	NotesOnce bool
 	// Unread is the Engine answering with something that could not be read,
 	// as the command said: none of its Commands is handed to it.
 	Unread bool
