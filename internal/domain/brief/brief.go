@@ -68,6 +68,7 @@ type Input struct {
 	Worktree, Branch string
 	AddDirs          []string
 	Scratch          string // the agent's scratch folder, outside the worktree
+	Setup            string // what the worktree's setup step needs before a gate; "" while its outputs are current
 	// SaveRef is the ref the agent's stand-down pushes its work to, the
 	// project's save_ref for it, "" for none.
 	SaveRef string
@@ -158,6 +159,9 @@ func render(in Input, limit int) (string, []Dropped) {
 	}
 	if in.Scratch != "" {
 		line("scratch", in.Scratch+": notes, drafts and throwaway files go here, never in the worktree, where unsaved work stops a stand-down.")
+	}
+	if in.Setup != "" {
+		line("setup", in.Setup)
 	}
 	if in.SaveRef != "" {
 		line("save ref", "a stand-down pushes your work to "+in.SaveRef+", with `git push origin HEAD:"+in.SaveRef+"`. The repo's push gate lets this ref through, so the push needs nothing added to it.")

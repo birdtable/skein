@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/facts/warmed"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -142,5 +143,41 @@ func TestOneWarmInstallPerHashIsClonedIntoEachWorktree(t *testing.T) {
 	}
 	if _, ok, _ := warmed.Read(filepath.Join(state, "f.json")); ok {
 		t.Error("a failed step left a record")
+	}
+}
+
+// The brief's setup line says what skein warm would do in the agent's
+// worktree while its outputs are not current, and nothing once they are,
+// or where its inputs can't be read.
+//
+// What it costs when this fails: a fresh seat installs by hand and is
+// never held to its inputs, or every brief spends a line on a worktree
+// that needs nothing.
+func TestTheBriefSaysWhatWarmWouldDoUntilTheOutputsAreCurrent(t *testing.T) {
+	t.Parallel()
+	base := isolate.TempDir(t)
+	d := paths.Dirs{State: filepath.Join(base, "state")}
+	root := worktree(t, base, "wt", "v1")
+	need := warm.Need(d, "acme", "builder-2", root, "acme/hq", step)
+	if !strings.Contains(need, "vendor is not current for its inputs (deps.lock)") || !strings.Contains(need, "run skein warm --apply: it will run make deps in "+root+" under skein job build") {
+		t.Errorf("before warm: %q", need)
+	}
+	agentDir, err := d.Agent("acme", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := warm.Decide(d.State, root, "acme/hq", warmed.RecordFile(agentDir, "acme/hq"), step, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := &installer{}
+	if _, err := warm.Apply(t.Context(), p, &fake.Cloner{}, in.run, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	if need := warm.Need(d, "acme", "builder-2", root, "acme/hq", step); need != "" {
+		t.Errorf("after warm: %q", need)
+	}
+	if need := warm.Need(d, "acme", "builder-2", filepath.Join(base, "none"), "acme/hq", step); need != "" {
+		t.Errorf("with no inputs: %q", need)
 	}
 }

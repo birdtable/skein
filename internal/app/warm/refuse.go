@@ -53,3 +53,19 @@ func Refusal(d paths.Dirs, project, agent, cwd, repo string, step formation.Setu
 	return fmt.Sprintf("skein: %s%s is current: made at %s from inputs %s (%s), which have not changed, so %s would make it again for nothing. skein warm --again --apply makes it again, should it be broken",
 		why, outs, rec.Made.Format(time.RFC3339), Short(p.Hash), strings.Join(step.Inputs, ", "), matched)
 }
+
+// Need is the brief's setup line for the worktree at root: what skein warm
+// would do there, while its outputs are not current, and "" while they are
+// or a reading fails.
+func Need(d paths.Dirs, project, agent, root, repo string, step formation.Setup) string {
+	dir, err := d.Agent(project, agent)
+	if err != nil {
+		return ""
+	}
+	p, err := Decide(d.State, root, repo, warmed.RecordFile(dir, repo), step, false)
+	if err != nil || p.What == Current {
+		return ""
+	}
+	return fmt.Sprintf("%s is not current for its inputs (%s). Before your first gate, run skein warm --apply: it will %s. An install by hand is not recorded, and once skein warm has made it the hook holds a reinstall to the inputs",
+		strings.Join(step.Outputs, ", "), strings.Join(step.Inputs, ", "), p.Line())
+}

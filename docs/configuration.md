@@ -154,7 +154,8 @@ runs the step itself, and `skein warm` says so.
 Once an agent has run `skein warm`, the hook holds a command a `refuse` rule matches, in that
 agent's worktree, to the hash: while the outputs are current it is refused with the roster's `why`
 and when they were made, and once the inputs changed it is refused naming `skein warm --apply`. An
-input or a record that can't be read lets the command through.
+input or a record that can't be read lets the command through. While a worktree's outputs are not
+current, its agent's brief says so in a `setup` line, with what `skein warm --apply` would do.
 
 A tool's cache that lives in an output (a linter's in `node_modules/.cache`, say) goes with each
 install. Every session skein starts carries `SKEIN_CACHE_DIR`, a folder of the agent's own in
