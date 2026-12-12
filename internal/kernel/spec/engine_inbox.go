@@ -57,7 +57,9 @@ func (m EngineNote) Note() HeldNote {
 // held by the Host of Machine. POST EngineInboxHeldPath takes it as it is;
 // EngineInboxHandPath and EngineInboxDropPath take IDs as well, and At,
 // when they were handed out or let go; EngineInboxDropPath takes Why, for
-// a note dropped unread.
+// a note dropped unread. A read's After, where set, asks for the notes
+// marked after it alone: the next page, after the last note of the one
+// before.
 type EngineInboxAsk struct {
 	Contract int       `json:"contract"`
 	Project  string    `json:"project"`
@@ -66,11 +68,15 @@ type EngineInboxAsk struct {
 	IDs      []string  `json:"ids,omitempty"`
 	At       time.Time `json:"at,omitzero"`
 	Why      string    `json:"why,omitempty"`
+	After    *int64    `json:"after,omitempty"`
 }
 
-// EngineInbox answers POST EngineInboxHeldPath: the agent's held notes,
-// oldest first.
+// EngineInbox answers POST EngineInboxHeldPath: the agent's held notes, by
+// mark, a page of them up to DoorPageBytes unless its one note is larger.
+// More says notes follow the last of these, which the next page reads
+// after.
 type EngineInbox struct {
 	Contract int          `json:"contract"`
 	Notes    []EngineNote `json:"notes"`
+	More     bool         `json:"more,omitempty"`
 }
