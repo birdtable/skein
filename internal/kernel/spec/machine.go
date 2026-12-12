@@ -112,9 +112,12 @@ type SlotHolder struct {
 	// Group is the process group an older skein job recorded instead,
 	// which a stop still signals for one release: 0 in a slot that records
 	// a Tree.
-	Group   int       `json:"group,omitempty"`
-	Command string    `json:"command"`
-	Since   time.Time `json:"since"`
+	Group   int    `json:"group,omitempty"`
+	Command string `json:"command"`
+	// Shell is the shell the command runs through, interactive, so its
+	// startup files' functions apply: "" where the program runs itself.
+	Shell string    `json:"shell,omitempty"`
+	Since time.Time `json:"since"`
 	// Progress is when the holder's command last used CPU time, as skein job
 	// samples its tree once a minute: zero where no sample has read it, which
 	// is never stalled (jobs.Stalled).

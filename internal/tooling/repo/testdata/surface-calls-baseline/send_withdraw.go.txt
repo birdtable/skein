@@ -1,0 +1,7 @@
+send_withdraw.go formation.Operator
+send_withdraw.go inbox.Drop
+send_withdraw.go inbox.Held
+send_withdraw.go inbox.Note
+send_withdraw.go inbox.Note
+send_withdraw.go ledger.Append
+send_withdraw.go ledger.DropLine
