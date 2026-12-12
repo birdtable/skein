@@ -371,6 +371,7 @@ logged with the commits it applied, and `git worktree remove`, never forced, of
 an agent's folder skein added under the agents folder, on `skein remove --apply` once the
 agent stood down and the folder reads clean and pushed; git's own check refuses a tree with
 a changed or untracked file, and no other folder is removed (R3),
+`git config --local core.bare false` of a fleet clone with a work tree that a repo's own hook or test wrote bare, the watch's step, never while another git holds its config.lock, which it never removes,
 `internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
 a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
 it read and never forced, for `skein log now` as the Engine's worker runs it; a path outside that folder is

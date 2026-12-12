@@ -42,6 +42,11 @@ func (s stubGitWrite) FastForward(_ context.Context, clone, branch, lock string)
 	return s.err
 }
 
+func (s stubGitWrite) UnflipBare(_ context.Context, clone, lock string) error {
+	*s.asked = append(*s.asked, "unflip "+clone+" "+lock)
+	return s.err
+}
+
 func (s stubGitWrite) WorktreeRemove(_ context.Context, main, dir string) error {
 	*s.asked = append(*s.asked, "remove "+main+" "+dir)
 	return s.err
@@ -95,6 +100,10 @@ func TestWrapGitWrite(t *testing.T) { //nolint:paralleltest // serial: freshLink
 				w.FastForward(ctx, "/box/fleet", "main", "/box/fleet/.git/index.lock"); !errors.Is(werr, err) {
 				t.Errorf("fast-forward: %v, want %v", werr, err)
 			}
+			if err, werr := bare.UnflipBare(ctx, "/box/acme", "/box/acme/.git/config.lock"),
+				w.UnflipBare(ctx, "/box/acme", "/box/acme/.git/config.lock"); !errors.Is(werr, err) {
+				t.Errorf("unflip bare: %v, want %v", werr, err)
+			}
 			if err, werr := bare.WorktreeRemove(ctx, "/box/acme", "/box/agents/builder-2"),
 				w.WorktreeRemove(ctx, "/box/acme", "/box/agents/builder-2"); !errors.Is(werr, err) {
 				t.Errorf("worktree remove: %v, want %v", werr, err)
@@ -102,7 +111,7 @@ func TestWrapGitWrite(t *testing.T) { //nolint:paralleltest // serial: freshLink
 			if !reflect.DeepEqual(asked, wrappedAsked) {
 				t.Errorf("git saw %q, want %q", wrappedAsked, asked)
 			}
-			ops := []string{"clone", "worktree add", "include", "fast-forward", "worktree remove"}
+			ops := []string{"clone", "worktree add", "include", "fast-forward", "unflip bare", "worktree remove"}
 			if len(got) != len(ops) {
 				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}

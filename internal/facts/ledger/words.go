@@ -34,6 +34,10 @@ const (
 	// FastForwarded is the roster's clone moved to its origin's default
 	// branch by the watch, the commits it applied its reason.
 	FastForwarded = "fast-forwarded"
+	// BareRepaired is a fleet clone with a work tree whose core.bare a
+	// repo's own hook or test wrote true, set back to false by the watch,
+	// the clone its reason.
+	BareRepaired = "bare-repaired"
 	// Gap is the Engine's line for what its record is missing: the time it
 	// was down (DownReason), or what was written since the backup it
 	// restored a database from.

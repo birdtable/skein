@@ -47,6 +47,9 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
+			// a fleet clone a repo's hook wrote core.bare=true into is set
+			// back first: its phase read blocks every lane's push
+			repaired, leftBare := bareRepair(ctx, fl.Dirs, fl.Roster, fl.By)
 			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
 			fl = reread(fl)
 			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
@@ -61,6 +64,12 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {
 				con.Change("%s", applied)
+			}
+			for _, r := range repaired {
+				con.Change("%s", r)
+			}
+			for _, l := range leftBare {
+				ui.Warn("%s", l)
 			}
 			if line+unread != lag {
 				switch {

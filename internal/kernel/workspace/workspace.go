@@ -119,6 +119,11 @@ type GitWrite interface {
 	// the clone's index.lock, which it never removes: the roster's clone
 	// only, read clean and behind, as the operator ruled.
 	FastForward(ctx context.Context, clone, branch, lock string) error
+	// UnflipBare sets clone's core.bare back to false, once: ErrLocked
+	// while another git holds lock, the clone's config.lock, which it
+	// never removes. A fleet clone with a work tree that was written bare,
+	// read so just before, and nothing else of its config.
+	UnflipBare(ctx context.Context, clone, lock string) error
 	// WorktreeRemove takes away dir, a worktree of main, as git worktree
 	// remove does, never forced: git refuses a tree with a changed or
 	// untracked file, a locked one and the main clone, and leaves it as it

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	}
 	r := sr.report(ctx, f, l.Reads)
 	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), &r))...)
-	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
+	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(sr.dirs, f)), bareLines(ctx, cloneDirs(sr.dirs, f)))
 	var unreadLag string
 	if r.Roster, unreadLag = rosterBehind(ctx, f.Path(), false); unreadLag != "" {
 		r.Unread = append(r.Unread, rosterUnread(unreadLag))

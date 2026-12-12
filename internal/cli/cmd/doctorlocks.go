@@ -115,6 +115,17 @@ func fetchFailures(folders paths.Dirs, file string) []string {
 	return fetchFailuresOf(cloneDirs(folders, f))
 }
 
+// bareWarnings are the clones of the roster at file that have a work tree
+// and core.bare=true, each as the line that names it and its repair. The
+// watch repairs one itself under --apply; doctor changes none (R1).
+func bareWarnings(ctx context.Context, folders paths.Dirs, file string) []string {
+	f := rosterAt(folders, file)
+	if f == nil {
+		return nil
+	}
+	return bareLines(ctx, cloneDirs(folders, f))
+}
+
 func fetchFailuresOf(clones []string) []string {
 	var out []string
 	var seen []string
