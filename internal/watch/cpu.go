@@ -97,54 +97,13 @@ func (w *CPUWatch) Observe(now time.Time, seats []Seat, limit CPULimit, lead fun
 			st.last = time.Time{} // the gap is not a rate
 			continue
 		}
-		var total, outside, top float64
-		seen := map[procKey]time.Duration{}
-		for _, p := range s.Procs {
-			k := procKey{p.PID, p.Start}
-			seen[k] = p.Used
-			prev, known := st.procs[k]
-			d := p.Used - prev
-			if !known {
-				if first || st.last.IsZero() {
-					continue // read before skein looked
-				}
-				d = p.Used
-			}
-			if d <= 0 {
-				continue
-			}
-			total += d.Seconds()
-			if !p.InJob {
-				outside += d.Seconds()
-				if d.Seconds() > top {
-					top = d.Seconds()
-					st.top = fmt.Sprintf("%s (pid %d)", p.Name, p.PID)
-				}
-			}
-		}
-		st.procs = seen
-		st.spent.Total += total
-		st.spent.Outside += outside
-		if !st.last.IsZero() && now.After(st.last) {
-			st.outside += outside
-			rate := outside / now.Sub(st.last).Seconds()
-			switch {
-			case rate <= limit.Cores:
-				st.since = time.Time{}
-			case st.since.IsZero():
-				st.since, st.base = st.last, st.outside-outside
-			}
-			if !st.since.IsZero() {
-				span := now.Sub(st.since)
-				used := (st.outside - st.base) / span.Seconds()
-				if limit.Cores > 0 && limit.Minutes > 0 && span >= time.Duration(limit.Minutes)*time.Minute {
-					if name, ld, op, ok := lead(s.Agent); ok {
-						out = append(out, Finding{
-							Agent: name, Kind: CPUOutsideJob, Since: st.since, Lead: ld, Operator: op,
-							Detail: fmt.Sprintf("its processes outside a skein job used %.1f cores for %d minutes, most by %s: a heavy run belongs in skein job, so it waits its turn", used, int(span.Minutes()), st.top),
-						})
-					}
-				}
+		outside := st.read(s.Procs, first)
+		if span, used, over := st.stretch(now, outside, limit); over {
+			if name, ld, op, ok := lead(s.Agent); ok {
+				out = append(out, Finding{
+					Agent: name, Kind: CPUOutsideJob, Since: st.since, Lead: ld, Operator: op,
+					Detail: fmt.Sprintf("its processes outside a skein job used %.1f cores for %d minutes, most by %s: a heavy run belongs in skein job, so it waits its turn", used, int(span.Minutes()), st.top),
+				})
 			}
 		}
 		st.last = now
@@ -155,6 +114,63 @@ func (w *CPUWatch) Observe(now time.Time, seats []Seat, limit CPULimit, lead fun
 		}
 	}
 	return out
+}
+
+// read adds what procs used since the last round to the seat's seconds and
+// returns the seconds outside a job. A process the seat did not hold before
+// counts whole, except on the first read, which only baselines.
+func (st *seatState) read(procs []SeatProc, first bool) float64 {
+	var total, outside, top float64
+	seen := map[procKey]time.Duration{}
+	for _, p := range procs {
+		k := procKey{p.PID, p.Start}
+		seen[k] = p.Used
+		prev, known := st.procs[k]
+		d := p.Used - prev
+		if !known {
+			if first || st.last.IsZero() {
+				continue // read before skein looked
+			}
+			d = p.Used
+		}
+		if d <= 0 {
+			continue
+		}
+		total += d.Seconds()
+		if !p.InJob {
+			outside += d.Seconds()
+			if d.Seconds() > top {
+				top = d.Seconds()
+				st.top = fmt.Sprintf("%s (pid %d)", p.Name, p.PID)
+			}
+		}
+	}
+	st.procs = seen
+	st.spent.Total += total
+	st.spent.Outside += outside
+	return outside
+}
+
+// stretch moves the seat's episode on by this round's outside seconds: it
+// starts when the rate passes limit, ends when it does not, and over says the
+// stretch has lasted its minutes, with the cores it used on average.
+func (st *seatState) stretch(now time.Time, outside float64, limit CPULimit) (span time.Duration, used float64, over bool) {
+	if st.last.IsZero() || !now.After(st.last) {
+		return 0, 0, false
+	}
+	st.outside += outside
+	switch rate := outside / now.Sub(st.last).Seconds(); {
+	case rate <= limit.Cores:
+		st.since = time.Time{}
+	case st.since.IsZero():
+		st.since, st.base = st.last, st.outside-outside
+	}
+	if st.since.IsZero() {
+		return 0, 0, false
+	}
+	span = now.Sub(st.since)
+	used = (st.outside - st.base) / span.Seconds()
+	return span, used, limit.Cores > 0 && limit.Minutes > 0 && span >= time.Duration(limit.Minutes)*time.Minute
 }
 
 // Take is what each seat used since the last Take, by agent, and starts

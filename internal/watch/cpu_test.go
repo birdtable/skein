@@ -17,6 +17,7 @@ func busy(used time.Duration, inJob bool) []SeatProc {
 }
 
 func TestCPUOutsideJobTellsOnceAStretchHoldsForItsMinutes(t *testing.T) {
+	t.Parallel()
 	var w CPUWatch
 	lim := CPULimit{Cores: 3, Minutes: 2}
 	t0 := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
@@ -33,6 +34,7 @@ func TestCPUOutsideJobTellsOnceAStretchHoldsForItsMinutes(t *testing.T) {
 }
 
 func TestCPUOutsideJobIgnoresAJobsProcessesAndTheFirstRead(t *testing.T) {
+	t.Parallel()
 	var w CPUWatch
 	lim := CPULimit{Cores: 1, Minutes: 1}
 	t0 := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
@@ -56,6 +58,7 @@ func TestCPUOutsideJobIgnoresAJobsProcessesAndTheFirstRead(t *testing.T) {
 }
 
 func TestCPUOutsideJobUnreadIsNeitherLowNorHigh(t *testing.T) {
+	t.Parallel()
 	var w CPUWatch
 	lim := CPULimit{Cores: 1, Minutes: 1}
 	t0 := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
@@ -71,6 +74,7 @@ func TestCPUOutsideJobUnreadIsNeitherLowNorHigh(t *testing.T) {
 }
 
 func TestCPUOutsideJobEpisodeEndsWhenTheSeatQuietsAndAnUnnamedSeatIsNotTold(t *testing.T) {
+	t.Parallel()
 	var w CPUWatch
 	lim := CPULimit{Cores: 1, Minutes: 1}
 	t0 := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
