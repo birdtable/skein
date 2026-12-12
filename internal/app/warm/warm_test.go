@@ -21,14 +21,14 @@ func aStep() warm.Step {
 	return warm.Step{Run: []string{"make", "deps"}, Job: "build", When: []string{"create", "change"}, Inputs: []string{"deps.lock"}, Env: map[string]string{"DEPS_STORE": "/srv/store"}}
 }
 
-// worktree is a folder holding deps.lock with lock in it.
-func worktree(t *testing.T, base, name, lock string) string {
+// worktree is a folder holding deps.lock at v1.
+func worktree(t *testing.T, base, name string) string {
 	t.Helper()
 	root := filepath.Join(base, name)
 	if err := os.MkdirAll(root, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "deps.lock"), []byte(lock), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "deps.lock"), []byte("v1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -68,7 +68,7 @@ func TestTheStepRunsOnCreateAndOnChangeAndRecordsEachRun(t *testing.T) {
 		}
 		return p
 	}
-	a := worktree(t, base, "a", "v1")
+	a := worktree(t, base, "a")
 	if p := plan(a, aStep()); p.What != warm.Run || !strings.Contains(p.Line(), "run make deps in "+a+" under skein job build with DEPS_STORE set: it has not run in this worktree") {
 		t.Fatalf("a's first plan: %v %q", p.What, p.Line())
 	}
@@ -114,7 +114,7 @@ func TestTheBriefSaysTheSetupStepIsDueUntilItRuns(t *testing.T) {
 	t.Parallel()
 	base := isolate.TempDir(t)
 	d := paths.Dirs{State: filepath.Join(base, "state")}
-	root := worktree(t, base, "wt", "v1")
+	root := worktree(t, base, "wt")
 	seat := warm.Seat{Dirs: d, Project: "acme", Agent: "builder-2", Repo: "acme/hq"}
 	need := warm.Need(seat, root, aStep())
 	if !strings.Contains(need, "the repo's setup step is due") || !strings.Contains(need, "run skein warm --apply: it will run make deps in "+root+" under skein job build") {
@@ -165,7 +165,7 @@ func TestARunUnderWayIsSaidAndNotRunTwice(t *testing.T) {
 	t.Parallel()
 	base := isolate.TempDir(t)
 	d := paths.Dirs{State: filepath.Join(base, "state")}
-	root := worktree(t, base, "wt", "v1")
+	root := worktree(t, base, "wt")
 	seat := warm.Seat{Dirs: d, Project: "acme", Agent: "builder-2", Repo: "acme/hq"}
 	agentDir, err := d.Agent("acme", "builder-2")
 	if err != nil {
@@ -225,7 +225,7 @@ func TestAFailedRunTellsTheAgentAndItsLeadAndHoldsItsNextStart(t *testing.T) {
 	t.Parallel()
 	base := isolate.TempDir(t)
 	d := paths.Dirs{State: filepath.Join(base, "state")}
-	root := worktree(t, base, "wt", "v1")
+	root := worktree(t, base, "wt")
 	if err := os.Mkdir(filepath.Join(root, ".git"), 0o750); err != nil {
 		t.Fatal(err)
 	}
