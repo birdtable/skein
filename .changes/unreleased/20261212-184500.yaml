@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Every line of the Engine's log, a fleet's watch log and its watch crash log now starts with its time in UTC, so a fault can be dated by the line and not by the file's mtime. The Engine's lock note still writes its time in the machine's own zone.
+time: 2026-12-12T18:35:00.000000Z

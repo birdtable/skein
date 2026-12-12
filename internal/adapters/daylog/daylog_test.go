@@ -79,7 +79,8 @@ func TestTheWatchLogStartsAFileADayAndKeepsSeven(t *testing.T) {
 // are. It is not parallel: it takes the process's streams.
 //
 // What it costs when this fails: the watch's lines stay on the login
-// service's redirect and never rotate, or the streams stay on a closed pipe.
+// service's redirect and never rotate, or the streams stay on a closed pipe,
+// or a line carries no time to date it by.
 func TestStreamsSendsTheProcesssLinesToTheDayLogAndPutsThemBack(t *testing.T) { //nolint:paralleltest // serial: it takes the process's streams
 	out, errOut := os.Stdout, os.Stderr //nolint:forbidigo // the process's streams, which Streams takes and puts back
 	Streams("")()
@@ -94,8 +95,16 @@ func TestStreamsSendsTheProcesssLinesToTheDayLogAndPutsThemBack(t *testing.T) { 
 	if os.Stdout != out || os.Stderr != errOut { //nolint:forbidigo // as above
 		t.Error("the streams were not put back")
 	}
-	if b, err := os.ReadFile(path); err != nil || string(b) != "a round\na warning\n" {
-		t.Errorf("the day log holds %q (%v), want both lines", b, err)
+	b, err := os.ReadFile(path)
+	lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	if err != nil || len(lines) != 2 {
+		t.Fatalf("the day log holds %q (%v), want both lines", b, err)
+	}
+	for i, want := range []string{"a round", "a warning"} {
+		stamp, text, _ := strings.Cut(lines[i], " ")
+		if _, perr := time.Parse("2006-01-02T15:04:05Z", stamp); perr != nil || text != want {
+			t.Errorf("line %d is %q, want its UTC time and %q", i, lines[i], want)
+		}
 	}
 }
 

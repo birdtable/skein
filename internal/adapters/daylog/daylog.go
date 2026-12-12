@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 
 	"github.com/DeRuina/timberjack"
+
+	"github.com/birdtable/skein/internal/kernel/clock"
 )
 
 // Kept is how many files the day log keeps: today's and six old ones.
@@ -34,8 +36,9 @@ func Logger(path string, keep int) *timberjack.Logger {
 }
 
 // Streams sends what this process prints through os.Stdout and os.Stderr to
-// the day log at path until the func it returns runs, which puts the
-// streams back, writes what is left and closes the log. "" changes nothing.
+// the day log at path, each line led by its time in UTC (clock.Stamp), until
+// the func it returns runs, which puts the streams back, writes what is left
+// and closes the log. "" changes nothing.
 // A panic's trace goes to fd 2 itself, which the login service keeps in its
 // own file. It fails open (R9): with no pipe the streams stay as they are,
 // and a chunk the log refuses goes to the stderr the process started with,
@@ -63,7 +66,7 @@ func StreamsKeeping(path string, keep int) func() {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		drain(r, l, errOut)
+		drain(r, clock.NewStamped(l, nil), errOut)
 	}()
 	os.Stdout, os.Stderr = w, w //nolint:forbidigo // as above
 	return func() {
