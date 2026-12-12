@@ -13,10 +13,13 @@ import (
 // generic key kept; and the rules the wiring hands Use are the ones every
 // caller then takes.
 //
+// It runs alone: it wires its own rules through Use, which every other test
+// of the package reads through Shapes, so beside them it handed a parallel
+// test's replacer its one rule and that test saw its secrets left in.
+//
 // What it costs when this fails: a secret reaches the spool, the view or a
 // log line, or the mark a reader looks for changes under it.
-func TestATokenIsMaskedThroughTheWiredShapes(t *testing.T) {
-	t.Parallel()
+func TestATokenIsMaskedThroughTheWiredShapes(t *testing.T) { //nolint:paralleltest // serial: it wires the package's rules (Use), which every parallel test reads
 	// Built from parts here, so no scanner finds a token in the source.
 	x, a36, d10 := strings.Repeat, strings.Repeat("A", 36), strings.Repeat("1", 10)
 	for _, c := range []struct{ secret, id string }{
