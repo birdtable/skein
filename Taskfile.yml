@@ -1266,7 +1266,7 @@ tasks:
           {{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}
           git tag -a "$v" -m "skein $v" -m "What changed: CHANGELOG.md, under $v."
           say "tagged $v on $(git rev-parse --short=7 HEAD)"
-          say "not pushed: git push origin $v, then start release.yml, module.yml and go-live.yml with the tag $v (docs/releasing.md)"
+          say "not pushed: git push origin $v, then start release.yml and module-live.yml with the tag $v (docs/releasing.md)"
   # A tree's Go proof on the Linux box: every tier side by side, then, on a clean tree that
   # passed, the run log line skein proven reads, each tier's seconds and the load it started at
   # RELEASE=1 adds the long fuzz, every target for a minute, at a release only.
