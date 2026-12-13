@@ -1,0 +1,3 @@
+body: |-
+  - `skein check` and `skein doctor` list what each job's commands catch among the lines the jobs name as `examples` in machine.toml, and no longer read a repo's package.json or Makefile. A machine that wants the listing names those lines: `examples = ["npm run gates", "make race"]` under a `[jobs.<name>]`.
+time: 2026-12-12T22:30:00.000000Z
