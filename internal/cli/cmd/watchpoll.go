@@ -14,11 +14,15 @@ const watchPollVar = "SKEIN_WATCH_POLL"
 // spins on its reads.
 const watchPollFloor = 10 * time.Millisecond
 
-// watchPoll is how often a watch reads for a change: watchPollVar's
-// duration, or statusPoll where it is unset, not a duration or below the
-// floor.
+// watchPoll is how often a watch reads for a change, as watchPollVar says.
 func watchPoll() time.Duration {
-	d, err := time.ParseDuration(os.Getenv(watchPollVar)) //nolint:forbidigo // a test's binary sets how often its watch polls; nothing skein starts sets it
+	return watchPollOf(os.Getenv(watchPollVar)) //nolint:forbidigo // a test's binary sets how often its watch polls; nothing skein starts sets it
+}
+
+// watchPollOf is the poll value sets: its duration, or statusPoll where it
+// is empty, not a duration or below the floor.
+func watchPollOf(value string) time.Duration {
+	d, err := time.ParseDuration(value)
 	if err != nil || d < watchPollFloor {
 		return statusPoll
 	}

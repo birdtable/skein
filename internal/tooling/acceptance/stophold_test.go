@@ -44,7 +44,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if starts() != 3 {
 		t.Fatalf("the team did not start:\n%s", calls(t, env))
 	}
-	// the watch reads for a change every 250 ms, not every 2 s, so its
+	// w reads for a change every 250 ms, not every 2 s, so its
 	// rounds come soon after the stop's closes land
 	env["SKEIN_WATCH_POLL"] = "250ms"
 	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
