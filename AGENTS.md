@@ -493,8 +493,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
-                           [notify] routes it, and a fleet pull request's ended CI run, told to who
-                           pushed it and their lead, once each as the fleet's notice rows remember
+                           [notify] routes it, and a CI run an agent waits on (skein wait), told to
+                           it, once each as the fleet's notice rows remember; no open pull request
+                           is swept (B-722)
     internal/notify/       the operator channel: ntfy on the tailnet, and a fake
     internal/report/       the morning report
     internal/kernel/       L0, which imports nothing of skein's outside it:

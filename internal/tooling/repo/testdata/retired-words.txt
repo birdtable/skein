@@ -96,8 +96,6 @@ internal/cli/cmd/fleetplan.go	the watch	2
 internal/cli/cmd/fleetstart_plan.go	the watch	1
 internal/cli/cmd/engineworker_test.go	the watch	1
 internal/cli/cmd/fleetwatch.go	the watch	4
-internal/cli/cmd/fleetwatch_ci.go	the watch	1
-internal/cli/cmd/fleetwatch_ci_test.go	the watch	1
 internal/cli/cmd/fleetwatch_gap.go	the watch	1
 internal/cli/cmd/fleetwatch_unread_test.go	the watch	2
 internal/cli/cmd/launchd.go	the watch	9
@@ -153,6 +151,3 @@ internal/tooling/acceptance/unread_test.go	the watch	3
 internal/tooling/repo/gitenv_test.go	the watch	1
 internal/tooling/repo/userlookup_test.go	the watch	1
 internal/watch/backoff_test.go	the watch	1
-internal/watch/ci.go	the watch	1
-internal/watch/ci_test.go	the watch	3
-internal/watch/waits.go	the watch	1

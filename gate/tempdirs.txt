@@ -139,7 +139,6 @@
 2 internal/cli/cmd/fetch_denied_test.go
 6 internal/cli/cmd/fleet_helpers_test.go
 1 internal/cli/cmd/fleet_test.go
-2 internal/cli/cmd/fleetwatch_ci_test.go
 7 internal/cli/cmd/grow_test.go
 1 internal/cli/cmd/holder_test.go
 1 internal/cli/cmd/init_repo_test.go
@@ -313,7 +312,6 @@
 3 internal/view/read/unwired_test.go
 4 internal/view/server_test.go
 1 internal/watch/backoff_test.go
-4 internal/watch/ci_test.go
 2 internal/watch/lead_test.go
 2 internal/watch/waits_test.go
 5 internal/watch/watch_test.go

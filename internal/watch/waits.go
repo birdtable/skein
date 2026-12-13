@@ -1,19 +1,25 @@
 package watch
 
-// A CI run an agent asked to be told of, that is no pull request's head: a
-// tag's, a release's, a branch pushed with no pull request. The agent
-// registers a wait (spec.WaitRecord) and the watch reads each repo that has one
-// once, for every wait in it, and tells the waiter once when its run ends
-//. The pull request runs of ci.go stay as they are.
+// A CI run an agent asked to be told of (skein wait): the agent registers a
+// wait (spec.WaitRecord) and a round reads each repo that has one once, for
+// every wait in it, and tells the waiter once when its run ends. A round
+// reads no repo nobody waits on: it sweeps no open pull requests, whose
+// every read was a query of the account's shared GitHub budget.
 
 import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/tickets"
 )
+
+// CIWindow is how long the marks of a CI run told are kept: a round that
+// reads no forge, or cannot, never tells one again.
+const CIWindow = 2 * time.Hour
 
 // Kinds of a wait's finding. CIWaited is the run ended; its line reads
 // "<agent> CI: <repo> run <id> <conclusion> at <sha> · <url>".
@@ -24,7 +30,67 @@ const (
 
 // isCI is whether kind is one of a CI run's findings, which Round keeps
 // marks of for CIWindow and which are told as news, not as a stretch of time.
-func isCI(kind string) bool { return kind == CIEnded || kind == CIWaited || kind == CIWaitUnseen }
+func isCI(kind string) bool { return kind == CIWaited || kind == CIWaitUnseen }
+
+// ciKept is whether key, a mark in the ledger, is a CI run's told within
+// CIWindow of now, which Round keeps whether or not this round found it.
+func ciKept(key string, now time.Time) bool {
+	parts := strings.SplitN(key, "|", 4)
+	if len(parts) < 4 || !isCI(parts[1]) {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339, parts[2])
+	return err == nil && now.Sub(at) < CIWindow
+}
+
+// WaitReads is one watch's reads of the runs its agents wait on: at most one
+// in Every, since a read is a call of a budget every fleet on the machine
+// shares and a round can run every few seconds, and what the last could not
+// read.
+type WaitReads struct {
+	Every time.Duration
+	last  time.Time
+	said  string
+}
+
+// Round is the waits' findings when Every has passed since the last read,
+// none between reads and none with no forge. It reads the forge only for a
+// repo a recorded wait names: with no wait it makes no call. line is what
+// to say, "" for nothing: a warning, warn, when a read could not read a
+// repo and the read before it said otherwise, and a note when a read reads
+// again; each is said once.
+func (c *WaitReads) Round(ctx context.Context, forge spec.Forge, project string, record spec.WaitRecord, now time.Time) (found []Finding, line string, warn bool) {
+	if forge == nil || !c.last.IsZero() && now.Sub(c.last) < c.Every {
+		return nil, "", false
+	}
+	c.last = now
+	var unread []string
+	ws, err := record.Waits(ctx, project)
+	if err != nil {
+		unread = append(unread, "the record of waits: "+err.Error())
+	}
+	found, wunread := Waits(ctx, forge, ws, now)
+	unread = append(unread, wunread...)
+	say := strings.Join(unread, "; ")
+	switch was := c.said; {
+	case say == was:
+	case say != "":
+		line, warn = "the CI runs agents wait on could not be read, so no run's end is told: "+say, true
+	default:
+		line = "the CI runs agents wait on read again"
+	}
+	c.said = say
+	return found, line, warn
+}
+
+// WiredForge is the forge the waited runs are read through: the ticket
+// reader cmd/skein wires, nil where none is wired, as in a test.
+func WiredForge() spec.Forge {
+	if f, ok := tickets.Reader().(spec.Forge); ok {
+		return f
+	}
+	return nil
+}
 
 // Waits is the findings for the waits ws: each wait whose run has ended, once
 // and to the agent that asked, and each past its Until with no run seen to
@@ -112,4 +178,12 @@ func laterOf(a, b time.Time) time.Time {
 		return b
 	}
 	return a
+}
+
+// short is a commit's first 9 characters, as git's short form shows it.
+func short(sha string) string {
+	if len(sha) > 9 {
+		return sha[:9]
+	}
+	return sha
 }

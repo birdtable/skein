@@ -78,8 +78,8 @@ If you're looking for something, start here.
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
     watch/       who waits on a person, who stalled, and telling their lead, and the person on call
                  where the roster's [notify] routes it, once, as the notice decision (domain/notice)
-                 and the fleet's notice rows say; a CI run that ended on a fleet pull request's head,
-                 told to who pushed it and their lead
+                 and the fleet's notice rows say; a CI run an agent waits on (skein wait), told to it;
+                 no open pull request is swept, a read of the shared GitHub budget (B-722)
     notify/      the push to a person: ntfy, behind one interface
     report/      the morning report, from what the rest read
     tooling/     what only tests use, outside the architecture design's layers:
