@@ -430,3 +430,49 @@ func TestAWorkerThatRunsIsKeptSinceItStarted(t *testing.T) {
 	until(t, s, nil, "fleet d forgotten", func() bool { return len(book.All()) == 0 })
 	stop()
 }
+
+// Each end of a fleet's worker is told, with how it ended, before that
+// fleet's worker runs again: the Commands the ended one took are answered
+// for it before another asks.
+//
+// What it costs when this fails: a worker that dies with a Command in hand
+// leaves its caller waiting its whole bound, five minutes, for an answer no
+// worker will send.
+func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	acme := fleetIn(t, dir, "acme")
+	s := newSaid()
+	var mu sync.Mutex
+	var ends []string
+	var endsAtStart []int
+	stop := inBackground(t, spec.Workers{
+		Program: fake.Program(t, dir, "dies", fake.Exit(3)),
+		Args: func(f spec.Fleet) []string {
+			mu.Lock()
+			defer mu.Unlock()
+			endsAtStart = append(endsAtStart, len(ends))
+			return []string{f.Name}
+		},
+		Env:    func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets: func() ([]spec.Fleet, error) { return []spec.Fleet{acme}, nil },
+		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Ended: func(f spec.Fleet, why string) {
+			mu.Lock()
+			defer mu.Unlock()
+			ends = append(ends, f.Name+": "+why)
+		},
+	})
+	until(t, s, nil, "acme's worker run three times", func() bool { return s.count("acme's worker starts") >= 3 })
+	stop()
+	mu.Lock()
+	defer mu.Unlock()
+	for i, n := range endsAtStart {
+		if n != i {
+			t.Errorf("start %d of acme's worker came after %d ends were told, want %d: %q", i+1, n, i, ends)
+		}
+	}
+	if len(ends) < 2 || ends[0] != "acme: exit 3" {
+		t.Errorf("ends told %q, want each of acme's, exit 3", ends)
+	}
+}
