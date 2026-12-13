@@ -149,6 +149,17 @@ type Accepter interface {
 	Unaccepted(ctx context.Context, home, mode string) string
 }
 
+// A MoveApprover is a runtime that holds a running session at a dialog when
+// the machine's login moves to another account, and keeps a "don't ask
+// again" answer for a move in its own file. ApproveMoves approves, in the
+// home labelled home, every move between the accounts the home has known,
+// before a start, and says how many; UnapprovedMoves is how many it would,
+// for the plan (R1).
+type MoveApprover interface {
+	ApproveMoves(ctx context.Context, home string) (approved int, err error)
+	UnapprovedMoves(ctx context.Context, home string) int
+}
+
 // A KeyOwner is a runtime that owns the keys of its own block,
 // [runtime.<name>] in a kind's or an agent's file (P12): the
 // core never parses them. roster/read carries the block as TOML decoded it,

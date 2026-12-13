@@ -26,8 +26,8 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 | `launcher` | what hosts each agent's session: `tmux` or `superset`. |
 | `cap` | how many agents may run at once across the project. The machine's own cap also applies, and the lower one holds. |
 
-A project can also set `trust_folders = false` (the start then leaves the trust dialog to a
-person), `phase` (the file the project's phase is read from) and `[budgets]`. The
+A project can also set `trust_folders = false` (the start then leaves the trust dialog, and the
+account dialog a switch of account brings, to a person), `phase` (the file the project's phase is read from) and `[budgets]`. The
 [configuration page](configuration.md) has each of them.
 
 ## The agents: `[agents]`

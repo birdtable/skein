@@ -1,0 +1,3 @@
+body: |-
+  - An account switch on the machine no longer holds every running session at "This session belongs to another account". Before a start, skein approves in the config home's `.claude.json` each move between the accounts that home has known, the same choice as the dialog's "Continue, and don't ask again", so Claude moves the session on with no dialog. The plan says so first, and the start's ledger line says how many moves it approved. A failed approval is said and never refuses a start. `trust_folders = false` in `skein.toml` turns this off, as it turns off the folder trust skein writes.
+time: 2026-12-13T22:20:00.000000Z

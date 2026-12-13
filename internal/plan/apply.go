@@ -523,6 +523,7 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 	if err != nil {
 		return "", err
 	}
+	moved := d.approveMoves(ctx, act)
 	var said string
 	if trusted != "" {
 		said += "; trusted " + trusted + " first"
@@ -536,7 +537,28 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 	if notAccepted != "" {
 		said += "; " + notAccepted
 	}
-	return said, nil
+	return said + moved, nil
+}
+
+// approveMoves has the runtime approve, in act's home, every move between
+// the accounts the home has known before a start there, where it can and
+// trust_folders is not off, so an account switch on the machine holds none
+// of its sessions at the runtime's account dialog. It is said ready to
+// follow the start's reason, and one that fails is said and never refuses a
+// start: the session only waits at the dialog.
+func (d Deps) approveMoves(ctx context.Context, act Action) string {
+	m, ok := d.Runtime.(spec.MoveApprover)
+	if !ok || act.Home == "" || d.NoTrust {
+		return ""
+	}
+	n, err := m.ApproveMoves(ctx, act.Home)
+	switch {
+	case err != nil:
+		return "; its account moves were not approved, so a switch of account holds it at the account dialog: " + err.Error()
+	case n > 0:
+		return fmt.Sprintf("; approved %d account moves in %s first", n, act.Home)
+	}
+	return ""
 }
 
 // trust gives dir's repository its trust in act's home before a start there,
