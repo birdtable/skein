@@ -488,6 +488,8 @@ CREATE TABLE IF NOT EXISTS job_runs (
   load_max DOUBLE CHECK (load_max >= 0),
   load_mean DOUBLE CHECK (load_mean >= 0),
   load_suspect BOOLEAN DEFAULT false NOT NULL,
+  tree VARCHAR,
+  proves VARCHAR,
   PRIMARY KEY (machine, job, slot, started_at)
 );
 CREATE TABLE IF NOT EXISTS job_takes (

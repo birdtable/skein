@@ -70,6 +70,10 @@ var golden = map[ReasonCode][]string{
 		"held: session 0f3a9c1d is already held by pid 4242 (started 09:12), resumed by hand outside skein: a second process would append to the same transcript, so builder-2's notes are held until that process ends, and skein then delivers them and resumes its conversation",
 		"who holds session 0f3a9c1d: ps: exit status 1",
 	},
+	ReasonSetup: {
+		"setup failed: the setup step ended exit 1 at 09:12; skein warm builder-2 --apply runs it again",
+		"builder-2's setup record: open setup.json: permission denied",
+	},
 	ReasonGateDeny: {
 		"skein gate: the hook's payload could not be read, so the command is held: unexpected end of JSON input",
 		"skein gate: the roster could not be read, so the gate holds every push until it can: open skein.toml: no such file or directory",

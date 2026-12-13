@@ -22,4 +22,6 @@ run.rss_peak *int64 omitempty
 run.load_max *float64 omitempty
 run.load_mean *float64 omitempty
 run.load_suspect bool omitempty
+run.tree string omitempty
+run.proves string omitempty
 before time.Time
