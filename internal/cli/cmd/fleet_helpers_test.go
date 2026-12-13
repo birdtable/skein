@@ -41,7 +41,7 @@ var placedLaunchctl string //nolint:gochecknoglobals // the tests that use it ar
 // log nothing, the plan they print is a golden, plan ends failed on drift and
 
 // abs is path made absolute, as a SKEIN_ program variable must be.
-func abs(t *testing.T, path string) string {
+func abs(t testing.TB, path string) string {
 	t.Helper()
 	p, err := filepath.Abs(path)
 	if err != nil {
@@ -50,7 +50,7 @@ func abs(t *testing.T, path string) string {
 	return p
 }
 
-func newProject(t *testing.T, roster string) *project {
+func newProject(t testing.TB, roster string) *project {
 	t.Helper()
 	// a test run from inside a Claude session is not the caller of stop --all
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
@@ -94,7 +94,7 @@ func newProject(t *testing.T, roster string) *project {
 // its path and by dir's real one, as a start's own write leaves it: every
 // agent's folder under it is trusted unless a test writes its own
 // .claude.json, so a test of something else reads no trust dialog.
-func trustHome(t *testing.T, claude, dir, home string) {
+func trustHome(t testing.TB, claude, dir, home string) {
 	t.Helper()
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
@@ -108,7 +108,7 @@ func trustHome(t *testing.T, claude, dir, home string) {
 
 // worktree makes agent's folder a git clone whose branch is pushed: a copy
 // of the test process's one pushed pair, so it runs no git.
-func (p *project) worktree(t *testing.T, agent string) string {
+func (p *project) worktree(t testing.TB, agent string) string {
 	t.Helper()
 	dir := filepath.Join(p.home, "agents", agent)
 	clitest.Pushed(t, dir)
