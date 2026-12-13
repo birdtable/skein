@@ -1472,4 +1472,4 @@ tasks:
       - |
         v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
         npx --yes "playwright@$v" install --with-deps --only-shell chromium webkit
-      - '{{shellQuote .TASK_EXE}} -t {{shellQuote .TASKFILE}} e2e BASE=HEAD FULL=1'
+      - '{{.CHILD}} e2e BASE=HEAD FULL=1'
