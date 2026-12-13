@@ -196,6 +196,32 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 	}
 }
 
+// A stop that comes while match waits on one fleet's worker ends the
+// other fleets' workers too, and match then finds them ended: it starts
+// none of them again on the stopped Run, whose list is from before the
+// stop. The engine's nightly race run saw acme's worker start after the
+// stop, and be ended twice.
+//
+// What it costs when this fails: an engine's stop starts a fleet's worker
+// once more as it ends, and says that fleet's worker ended twice.
+func TestAStopStartsNoWorkerAgain(t *testing.T) {
+	t.Parallel()
+	s := newSaid()
+	c := pool{spec.Workers{Program: "/nonexistent/worker", Args: func(spec.Fleet) []string { return nil },
+		Env: func(spec.Fleet) []string { return nil }, Every: time.Minute, Again: time.Minute, Say: s.say}}
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	acme := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}
+	ended := make(chan struct{})
+	close(ended)
+	workers := map[string]*running{"acme": {fleet: acme, end: func() {}, done: ended}}
+	c.match(ctx, workers, []spec.Fleet{acme})
+	if w, ok := workers["acme"]; ok {
+		<-w.done
+		t.Errorf("a stopped Run started acme's worker again:\n%s", s)
+	}
+}
+
 // A fleet taken off the list has its worker ended and not run again, and
 // one added has one started.
 //
