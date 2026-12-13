@@ -109,3 +109,18 @@ func (w *gitEdge) LastCommit(ctx context.Context, dir string, paths []string) (o
 	})
 	return out, err
 }
+
+// WrapCleanTree returns a read of the clean worktree's tree that calls read
+// through r, one edge event per read, its op "cleantree" and its target the
+// worktree, and registers git in Linked. It holds no state of its own and
+// changes no argument and no result.
+func WrapCleanTree(read func(ctx context.Context, dir string) (tree, why string, err error), r *Recorder) func(ctx context.Context, dir string) (tree, why string, err error) {
+	_ = Register(gitLink) //nolint:errcheck // the same Link every time, so it cannot be refused
+	return func(ctx context.Context, dir string) (tree, why string, err error) {
+		err = r.Call("git", "cleantree", dir, func() (Sent, error) {
+			tree, why, err = read(ctx, dir)
+			return Sent{}, err
+		})
+		return tree, why, err
+	}
+}
