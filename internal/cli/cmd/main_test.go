@@ -38,6 +38,7 @@ import (
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/eventbook"
+	"github.com/birdtable/skein/internal/tooling/standin"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -126,6 +127,8 @@ func TestMain(m *testing.M) {
 		if err != nil {
 			panic(err)
 		}
+		// the stand-in newProject places, built before m.Run starts the time limit
+		warmedStandIn = standin.Warm()
 		// doctor measures the build caches it names; here none exists, so it
 		// walks nothing, where the machine's holds millions of entries.
 		// A doctor test that wants a real cache sets its own variable to a
@@ -162,6 +165,25 @@ func TestNoAgentsVariableReachesTheCommands(t *testing.T) {
 		if v, ok := os.LookupEnv(k); ok {
 			t.Errorf("%s=%s reaches the commands", k, v)
 		}
+	}
+}
+
+// warmedStandIn is the stand-in TestMain built before the tests, empty when
+// its build failed or it built none.
+var warmedStandIn string //nolint:gochecknoglobals // set once by TestMain, before any test
+
+// The stand-in newProject places is built before the tests start, so the
+// first test to call newProject does not pay a build of 8 to 12 s at load on
+// its own clock, where ten shuffled runs of it are held to the time they
+// are given.
+//
+// What it costs when this fails: whichever park or fleet test runs first
+// takes the build, reads as a 12 s test on CI, and runs out of its time
+// under load.
+func TestTheStandInIsBuiltBeforeTheTests(t *testing.T) {
+	t.Parallel()
+	if warmedStandIn == "" {
+		t.Error("TestMain built no stand-in before the tests")
 	}
 }
 

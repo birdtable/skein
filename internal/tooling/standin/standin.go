@@ -16,6 +16,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 )
 
@@ -76,3 +77,10 @@ func Place(t testing.TB, folder, name string) string {
 	t.Helper()
 	return fake.From(Program).Program(t, folder, name, Steps(name)...)
 }
+
+// Warm builds the stand-in Place copies, once for the test binary, and is its
+// path, empty when the build failed. A TestMain calls it before m.Run starts
+// the tests' time limit, so the first test to place a stand-in does not pay a
+// build of seconds on its own clock; a failed build fails that test's Place,
+// which names it.
+func Warm() string { return testkit.Build(Program).Path() }
