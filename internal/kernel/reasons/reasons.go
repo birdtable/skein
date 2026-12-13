@@ -75,6 +75,8 @@ func Codes() map[string]Code {
 
 		"holder.held":   c("holder", Deny, "another live process holds the session"),
 		"holder.unread": c("holder", Unread, "who holds the session could not be read"),
+		"setup.failed":  c("setup", Deny, "the worktree's last setup run failed"),
+		"setup.unread":  c("setup", Unread, "the worktree's setup record could not be read"),
 
 		// The tool-call guards (9.2), as Tools names them.
 		"gate.phase_holds":    c("gate", Deny, "the phase holds the push"),
