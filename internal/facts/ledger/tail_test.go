@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"testing"
 	"time"
 
@@ -27,14 +28,17 @@ func sealed(t testing.TB, n int) (*Engine, paths.Dirs) {
 }
 
 // A read past the lines a poll already holds hands back only the lines
-// since, and what it costs does not grow with the ledger: a poll of a
-// ledger of 20,000 lines allocates what one of 200 does.
+// since, and the bytes it allocates do not grow with the ledger: a poll of
+// a ledger of 2,000 lines allocates about what one of 100 does, where a
+// copy of every line was 20 times as much. Bytes, not a count: a copy of
+// every line is one allocation however long the ledger, and the race
+// detector adds a few of its own.
 //
-// What it costs when this fails: the watch's 2 s poll copies the whole
-// ledger each time, and the Engine's worker spends its CPU in GC.
-func TestAReadPastTheHeldLinesCopiesOnlyTheLinesSince(t *testing.T) { //nolint:paralleltest // serial: AllocsPerRun refuses a parallel test
-	allocs := map[int]float64{}
-	for _, n := range []int{200, 20000} {
+// What it costs when this fails: the Engine's worker's 2 s ledger poll
+// copies the whole ledger each time, and the worker spends its CPU in GC.
+func TestAReadPastTheHeldLinesCopiesOnlyTheLinesSince(t *testing.T) { //nolint:paralleltest // serial: it reads the process's allocated bytes, which a test beside it would add to
+	allocated := map[int]uint64{}
+	for _, n := range []int{100, 2000} {
 		e, d := sealed(t, n)
 		if _, total, _, err := e.LinesAfter(d, "acme", 0); err != nil || total != n {
 			t.Fatalf("%d lines: read %d, %v", n, total, err)
@@ -46,19 +50,23 @@ func TestAReadPastTheHeldLinesCopiesOnlyTheLinesSince(t *testing.T) { //nolint:p
 		if err != nil || total != n+1 || bad != 0 || len(tail) != 1 || tail[0].Agent != "hub" {
 			t.Fatalf("%d lines, one added: %d since, %d in all, %d bad, %v", n, len(tail), total, bad, err)
 		}
-		allocs[n] = testing.AllocsPerRun(20, func() {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		for range 20 {
 			if tail, _, _, err := e.LinesAfter(d, "acme", n+1); err != nil || len(tail) != 0 {
 				t.Fatalf("nothing since: %d, %v", len(tail), err)
 			}
-		})
+		}
+		runtime.ReadMemStats(&after)
+		allocated[n] = after.TotalAlloc - before.TotalAlloc
 	}
-	if allocs[20000] > allocs[200]+2 {
-		t.Errorf("a poll of 20,000 lines allocates %.0f times, one of 200 %.0f", allocs[20000], allocs[200])
+	if allocated[2000] > 2*allocated[100]+64<<10 {
+		t.Errorf("20 polls of 2,000 lines allocate %d bytes, of 100 lines %d", allocated[2000], allocated[100])
 	}
 }
 
 // A read past more lines than the ledger holds says how many it holds and
-// hands back none: the ledger was cut short, which the watch reads as a
+// hands back none: the ledger was cut short, which the poll reads as a
 // change.
 func TestAReadPastTheEndSaysHowManyThereAre(t *testing.T) {
 	t.Parallel()
@@ -69,7 +77,7 @@ func TestAReadPastTheEndSaysHowManyThereAre(t *testing.T) {
 	}
 }
 
-// BenchmarkAMinuteOfPolls is 60 s of the watch's 2 s ledger poll, 30
+// BenchmarkAMinuteOfPolls is 60 s of the Engine's worker's 2 s ledger poll, 30
 // reads, over a ledger of 10,000 lines that one line joins between polls:
 // "whole" as the poll read it before, every line copied and converted each
 // time, "tail" as it reads now, the lines since alone.
