@@ -204,21 +204,27 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
-	for _, want := range []string{"types: [labeled, ready_for_review, synchronize]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+	for _, want := range []string{"types: [labeled, ready_for_review, synchronize]", "merge_group:", "branches: [main]"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
 		}
+	}
+	if strings.Contains(on, "tags:") {
+		t.Error("test.yml runs on a tag: the release (release.yml, go-release) reads the drain's proof")
 	}
 	if strings.Contains(on, "workflow_dispatch") {
 		t.Error("test.yml runs by hand: the runs by hand are a pull request's labels and long-runs.yml")
 	}
 	jobs := ciJobs(wf)
-	for _, job := range []string{"ci", "verdict", "tag"} {
+	for _, job := range []string{"ci", "verdict"} {
 		if _, ok := jobs[job]; !ok {
 			t.Errorf("test.yml has no job %s", job)
 		}
 	}
-	for _, job := range []string{"verdict", "tag"} {
+	if _, ok := jobs["tag"]; ok {
+		t.Error("test.yml has a tag job: go-release holds validate-sha and tree-proof for the release")
+	}
+	for _, job := range []string{"verdict"} {
 		if ciKey(jobs[job], "runs-on") != "ubuntu-latest" {
 			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(jobs[job], "runs-on"))
 		}
@@ -287,17 +293,9 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	// verdict hands its needs to birdtable/ci's verdict, which uploads proved-tree-<tree> when the
 	// whole tree of a drain or the merge queue is green
 	verdict := strings.Join(jobs["verdict"], "\n")
-	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true"} {
+	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true", "drain-needs-label: ci:full", "own-ci: true"} {
 		if !strings.Contains(verdict, want) {
 			t.Errorf("test.yml's verdict lacks %q", want)
-		}
-	}
-	// a tag's job asks birdtable/ci's tree-proof for a drain's or the merge queue's proof of this
-	// repo's test.yml, at a commit validate-sha holds to main
-	tag := strings.Join(jobs["tag"], "\n")
-	for _, want := range []string{"actions: read", "uses: birdtable/ci/actions/validate-sha@", "uses: birdtable/ci/actions/tree-proof@", `workflow-paths: '[".github/workflows/test.yml"]'`, "proof-sources: batch,merge_group", "batch-branch: drain-*"} {
-		if !strings.Contains(tag, want) {
-			t.Errorf("test.yml's tag lacks %q", want)
 		}
 	}
 	if strings.Contains(wf, "GOPRIVATE") {
@@ -325,13 +323,14 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 		if job != "ci" && (strings.Contains(cond, "'ci:full'") || strings.Contains(cond, "'drain-'")) {
 			t.Errorf("test.yml's job %s names the drain or ci:full itself, beside the ci job's gate: %s", job, cond)
 		}
-		if job != "tag" && strings.Contains(cond, "github.event_name == 'push'") {
-			t.Errorf("test.yml's job %s runs on a push, where only tag runs: %s", job, cond)
+		if strings.Contains(cond, "github.event_name == 'push'") {
+			t.Errorf("test.yml's job %s runs on a push, where nothing runs: %s", job, cond)
 		}
 	}
 	// A push to a ready drain without ci:full skips the call and proves nothing, and the ruleset
-	// takes a skipped required check as passed: verdict runs there and is red.
-	if !strings.Contains(strings.Join(jobs["verdict"], "\n"), ciUnprovedStep) {
+	// takes a skipped required check as passed: verdict runs there and is red, by birdtable/ci's
+	// drain-needs-label input, with no step of its own.
+	if v := strings.Join(jobs["verdict"], "\n"); !strings.Contains(v, "drain-needs-label: ci:full") || strings.Contains(v, "      - name:") {
 		t.Error("test.yml's required job verdict is not red on a push to a ready drain without ci:full, where its call is skipped")
 	}
 	const group = "\n    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)\n"
@@ -654,7 +653,8 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		t.Errorf("test.yml names a drain in %d clauses, want ci's if and verdict's call-skipped", drains)
 	}
 	text := readRepoFile(t, ".github/workflows/public-text.yml")
-	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
+	// the job's if names no draft; the standard concurrency block above it does, for a drain's group
+	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(strings.Join(ciJobs(text)["public-text"], "\n"), "pull_request.draft") {
 		t.Error("public-text.yml skips a draft, whose text is public once pushed")
 	}
 	// A skipped call of a reusable workflow reports a check named public-text, not the required
@@ -663,18 +663,25 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	if !strings.HasPrefix(ciKey(ciJobs(text)["public-text"], "uses"), "birdtable/ci/.github/workflows/public-text.yml@") {
 		t.Error("public-text.yml's job is not a call of birdtable/ci's workflow, so a push it skips passes the required check")
 	}
+	// each file carries birdtable/ci's standard concurrency block, named for itself
 	for file, wants := range map[string][]string{
-		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}\n"},
+		"long-runs.yml": {
+			"&& format('long-runs-{0}', github.ref)\n",
+			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('long-runs-ci-full-{0}', github.ref)\n",
+			"github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('long-runs-label-{0}', github.run_id)\n",
+			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}\n",
+		},
 		"public-text.yml": {
+			"&& format('public-text-{0}', github.ref)\n",
+			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('public-text-ci-full-{0}', github.ref)\n",
+			"github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('public-text-label-{0}', github.run_id)\n",
+			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}\n",
 			"\n    types: [opened, edited, synchronize, reopened, labeled, ready_for_review]\n",
-			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id)",
-			"|| github.event.action == 'synchronize' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && format('-unread-{0}', github.run_id) || github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('-label-{0}', github.run_id) || '' }}\n",
-			"\n  cancel-in-progress: true\n",
 			"&& (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
 		},
 		"test.yml": {
 			"&& format('test-{0}', github.ref)\n",
-			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('ci-full-{0}', github.head_ref)\n",
+			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('test-ci-full-{0}', github.ref)\n",
 			"github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('test-label-{0}', github.run_id)\n",
 			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}\n",
 		},
@@ -903,10 +910,9 @@ func TestTheVerdictPassesOnlyWhatWasToRun(t *testing.T) {
 			t.Errorf("a call-skipped with %s was held to ci's gate", name)
 		}
 	}
-	// the red step comes before birdtable/ci's verdict reads the needs
-	step, action := strings.Index(verdict, "a push to a ready drain without ci:full proves nothing"), strings.Index(verdict, "uses: birdtable/ci/actions/verdict@")
-	if step < 0 || action < step || !strings.Contains(verdict, "needs.ci.result == 'skipped'") || !strings.Contains(verdict, "exit 1") {
-		t.Error("test.yml's verdict does not fail a push to a ready drain without ci:full before it reads the call")
+	// a push to a ready drain without ci:full is red by birdtable/ci's input, not a step of its own
+	if !strings.Contains(verdict, "drain-needs-label: ci:full") || strings.Contains(verdict, "run: |") {
+		t.Error("test.yml's verdict does not fail a push to a ready drain without ci:full by drain-needs-label, or has a step of its own")
 	}
 	if !strings.Contains(verdict, "needs: ${{ toJSON(needs) }}") || ciKey(jobs["verdict"], "needs") != "[ci]" {
 		t.Error("test.yml's verdict does not read the result of the call it needs")
