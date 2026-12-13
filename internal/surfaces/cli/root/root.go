@@ -16,8 +16,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-console/shell"
 	look "github.com/birdtable/go-console/ui"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
