@@ -1,6 +1,6 @@
 # The released tag, as a stranger meets it: a caller of birdtable/ci's go-module-live.yml (its page:
 # docs/go-module-live.md). On a tag, and by hand with one, go install fetches skein at the tag from an
-# empty home, with no token, no GOPRIVATE and the public proxy alone, on ubuntu and macOS; the program
+# empty home, with no token, no private-module setting and the public proxy alone, on ubuntu and macOS; the program
 # is there and `skein version --json` says the tag; then the module at the tag is downloaded through
 # the proxy and the checksum database, and pkg.go.dev is asked for it. It replaces go-live.yml and
 # module.yml. It reads contents alone and runs only once the repository is public.
