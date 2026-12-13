@@ -10,24 +10,13 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// liveLog is a log whose agents last ran an hour before at, and whose only
-// open ticket is acme#7, builder-1's.
+// liveLog is a log whose agents last ran an hour before at.
 type liveLog struct {
 	Log
 	at time.Time
 }
 
 func (l liveLog) Runs(string) plan.Runs { return plan.Runs{Last: l.at.Add(-time.Hour)} }
-func (l liveLog) Tickets() Tickets {
-	return func(_ context.Context, agents []string) map[string]Ticket {
-		for _, a := range agents {
-			if a == "builder-1" {
-				return map[string]Ticket{a: {Open: "acme#7"}}
-			}
-		}
-		return nil
-	}
-}
 
 type liveHost struct {
 	Host
@@ -54,14 +43,14 @@ func (liveStand) Unsaved(_ context.Context, dir string, _ bool) (string, spec.Se
 	return "", spec.Settled{Dirty: &zero, Unpushed: &zero}
 }
 
-// The live work of a down on-demand agent: its open ticket, by the forge's
-// state, or a commit its folder holds unpushed. A folder that could not be
+// The live work of a down on-demand agent: a commit its folder holds
+// unpushed, never its ticket. A folder that could not be
 // read is no live work, an agent running or held down by a person is not
 // read, and an unread log or a restart turned off reads nothing.
 //
 // What it costs when this fails: an agent that crashed mid-ticket stays
 // down until a person looks, or one a person parked starts again.
-func TestTheLiveWorkOfADownAgentIsItsOpenTicketOrUnsavedWork(t *testing.T) {
+func TestTheLiveWorkOfADownAgentIsItsUnsavedWork(t *testing.T) {
 	t.Parallel()
 	at := time.Unix(1_800_000_000, 0)
 	od := func(name string) plan.Agent { return plan.Agent{Name: name, OnDemand: true} }
@@ -76,7 +65,7 @@ func TestTheLiveWorkOfADownAgentIsItsOpenTicketOrUnsavedWork(t *testing.T) {
 	c := &Crew{Agents: agents, Stand: liveStand{}}
 	w := world()
 	c.observeLive(t.Context(), &w, liveHost{log: liveLog{at: at}})
-	want := map[string]string{"builder-1": "its ticket acme#7 is open", "builder-2": "1 commit not pushed"}
+	want := map[string]string{"builder-2": "1 commit not pushed"}
 	for _, a := range agents {
 		if got := w.Observed[a.Name].Live; got != want[a.Name] {
 			t.Errorf("%s: live %q, want %q", a.Name, got, want[a.Name])

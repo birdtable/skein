@@ -1,8 +1,6 @@
 package loop
 
 import (
-	"context"
-	"slices"
 	"testing"
 	"time"
 
@@ -50,21 +48,5 @@ func TestAStandDownIsSettledOnlyIdleAndDelivered(t *testing.T) {
 	(&Crew{}).StandingDown(&o, StandDown{Delivered: delivered})
 	if o.Settled || o.Refusal {
 		t.Errorf("busy: %+v", o)
-	}
-}
-
-// Only a held agent with an idle timeout is asked about.
-func TestMarkTicketsAsksOfTheHeldWithAnIdleTimeout(t *testing.T) {
-	t.Parallel()
-	a, b := plan.Agent{Name: "hub"}, plan.Agent{Name: "builder"}
-	b.Effective.IdleTimeout = "10m"
-	w := plan.World{Observed: map[string]plan.Observed{"hub": {Held: true}, "builder": {Held: true}}}
-	var got []string
-	(&Crew{Agents: []plan.Agent{a, b}}).MarkTickets(context.Background(), &w, func(_ context.Context, agents []string) map[string]Ticket {
-		got = agents
-		return map[string]Ticket{"builder": {Open: "t-1"}}
-	})
-	if !slices.Equal(got, []string{"builder"}) || w.Observed["builder"].Ticket != "t-1" {
-		t.Errorf("asked %v: %+v", got, w.Observed)
 	}
 }

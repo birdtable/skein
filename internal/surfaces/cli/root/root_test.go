@@ -43,7 +43,7 @@ func TestTheTreeHoldsD15sCommands(t *testing.T) {
 // Every command that changes something is a dry run until --apply.
 func TestEveryChangeWaitsForApply(t *testing.T) {
 	tree := newRoot("", "")
-	for _, name := range []string{names.Init, names.Setup, names.Up, names.Start, names.Run, names.Stop, names.Release, names.Wait, names.Send, names.Assign} {
+	for _, name := range []string{names.Init, names.Setup, names.Up, names.Start, names.Run, names.Stop, names.Release, names.Send, names.Assign} {
 		c, _, err := tree.Find([]string{name})
 		if err != nil || c.Flags().Lookup("apply") == nil {
 			t.Errorf("%s has no --apply", name)

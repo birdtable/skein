@@ -73,8 +73,6 @@ type Log interface {
 	// Runs is when the agent was last started, zero for never, and when
 	// each of its runs that skein did not end began, for the restart bound.
 	Runs(agent string) plan.Runs
-	// Tickets reads agents' open tickets, as the log names them.
-	Tickets() Tickets
 }
 
 // Host is what a read takes from the machine for one project. Nothing it
@@ -99,8 +97,7 @@ type Records interface {
 	// an error wrapping fs.ErrNotExist where it minted none.
 	Launched(agent string) (string, error)
 	StandDown(agent string) (StandDown, error)
-	// Log reads the log of past actions. With an error the Log still answers
-	// Tickets, which says why nothing is known.
+	// Log reads the log of past actions.
 	Log() (Log, error)
 }
 
@@ -133,9 +130,9 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.CountMachine(ctx, &w)
 	c.observeStates(ctx, &w, h, listErr)
 	c.finish(&w, h)
-	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
+	c.observeEnds(&c.World, h)
 	c.observeCrash(&c.World, h)
-	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads are bounded, as the tickets' above
+	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads, git's status of a folder, are bounded
 	if c.Watching && c.Mark.Taken() {
 		c.keepWorld()
 	}

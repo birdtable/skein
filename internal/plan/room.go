@@ -72,18 +72,11 @@ func kept(a Agent, live map[string]string) string {
 }
 
 // holds is why a is not stood down for being idle, "" when nothing
-// holds it: an open ticket on its ledger line, one that could not be read (unread
-// is never no), or the lead it reports to working. Only keep reads it: a park for room
+// holds it: the lead it reports to working. Its ticket is not read: the
+// stand-down itself is refused over unsaved work in its folder (R3). Only keep reads it: a park for room
 // keeps the worktree and the conversation, and a waiter's seat is worth more
 // than an idle engineer's.
 func holds(a Agent, w World, byName map[string]Agent) string {
-	o := w.Observed[a.Name]
-	switch {
-	case o.TicketUnread != "":
-		return "its ticket is unread (" + o.TicketUnread + ")"
-	case o.Ticket != "":
-		return "it holds " + o.Ticket
-	}
 	if lead, ok := byName[a.Parent]; ok {
 		if lo := w.Observed[lead.Name]; lo.Held && !lo.Dead && lo.State == contract.Working {
 			return lead.Name + ", which it reports to, is working"

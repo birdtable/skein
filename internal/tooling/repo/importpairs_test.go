@@ -19,7 +19,7 @@ func importsOffTable() map[string]string {
 	return map[string]string{
 		"HOST-1 -> ORCH-1":  "app/doctor/holds imports domain/roster; app/doctor/hostfacts imports config; app/doctor/worktrees imports domain/roster; app/doctor/worktrees imports formation; registry imports formation",
 		"HOST-11 -> ORCH-1": "facts/runlog imports formation",
-		"HOST-15 -> ORCH-1": "app/waitfor imports formation; talk imports formation",
+		"HOST-15 -> ORCH-1": "talk imports formation",
 		"HOST-2 -> HOST-7":  "app/lifecycle imports domain/guard",
 		"HOST-2 -> ORCH-1":  "app/lifecycle imports config; app/lifecycle imports domain/roster; app/lifecycle imports facts/configrecord; app/lifecycle imports facts/roster/read; app/lifecycle imports formation; app/prune imports formation",
 		"HOST-3 -> HOST-9":  "app/observe imports facts/ledger; app/observe imports facts/event",
