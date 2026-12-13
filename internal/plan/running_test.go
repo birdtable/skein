@@ -3,8 +3,10 @@ package plan
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -62,6 +64,12 @@ func TestAStartLaunchesNothingWhileTheAgentRuns(t *testing.T) {
 	x = run("", errors.New("ps: no"))
 	if len(x.l.Calls) != 0 || !strings.Contains(x.lines[len(x.lines)-1].Reason, "could not read who runs hub as it launched") {
 		t.Errorf("an unread check launched, or said %+v (calls %v)", x.lines, x.l.Calls)
+	}
+
+	x = run("", fmt.Errorf("the machine's claude command lines %w", &spec.SlowRead{Took: 15002 * time.Millisecond, Bound: 15 * time.Second}))
+	if len(x.l.Calls) != 0 || len(x.lines) != 3 || x.lines[0].Reason != "its launch check's read waited 15.002s, its bound 15s" ||
+		!strings.HasSuffix(x.lines[1].Reason, "the machine's claude command lines took longer than 15s to read") {
+		t.Errorf("a slow check launched, or logged %+v (calls %v)", x.lines, x.l.Calls)
 	}
 
 	x = run("", nil)

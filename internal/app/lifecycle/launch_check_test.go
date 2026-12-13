@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -99,6 +100,10 @@ func TestTheLaunchCheckReadsCommandLines(t *testing.T) { //nolint:paralleltest /
 	tb.err = errors.New("ps: no")
 	if _, err := check(s1); err == nil || !strings.Contains(err.Error(), "command lines") {
 		t.Errorf("unread command lines: %v", err)
+	}
+	tb.err = &spec.SlowRead{Took: 15 * time.Second, Bound: 15 * time.Second}
+	if _, err := check(s1); err == nil || err.Error() != "the machine's claude command lines took longer than 15s to read" {
+		t.Errorf("a table read past its bound: %v", err)
 	}
 	restore := spec.RegisterProcesses(nil)
 	if _, err := check(s1); err == nil {
