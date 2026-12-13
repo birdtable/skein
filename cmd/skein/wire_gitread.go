@@ -30,5 +30,5 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	spec.Wired.SetHookReads(gitread.ArmReads{Home: d.Home})
 	phase.Wire() // a project's phase, read from its remote, as the view reads it
 	read.Wired.Git, read.Wired.Branches = gitread.Read, gitread.DefaultBranch{}
-	jobtake.CleanTree = gitread.CleanTree // the tree a job's run proves a tier of
+	jobtake.CleanTree = edges.WrapCleanTree(gitread.CleanTree, recorder) // the tree a job's run proves a tier of
 }

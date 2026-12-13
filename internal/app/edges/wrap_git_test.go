@@ -92,3 +92,35 @@ func TestWrapGit(t *testing.T) {
 		t.Error("git is not in Linked after WrapGit")
 	}
 }
+
+// The wrapped read of a clean tree returns what the read returns, and
+// appends one edge event per read, a failed one with its reason code.
+func TestWrapCleanTree(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		err    error
+		want   spec.Outcome
+		reason string
+	}{
+		{"ok", nil, spec.OutcomeOK, ""},
+		{"failed", context.DeadlineExceeded, spec.OutcomeFailed, ReasonTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []event.Event
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
+			read := WrapCleanTree(func(_ context.Context, dir string) (string, string, error) {
+				return "tree-of-" + dir, "", tc.err
+			}, r)
+			tree, why, err := read(context.Background(), "/w")
+			if tree != "tree-of-/w" || why != "" || err != tc.err { //nolint:errorlint // the same error, handed back
+				t.Fatalf("read %q %q %v, want what the read returned", tree, why, err)
+			}
+			if len(got) != 1 {
+				t.Fatalf("%d events, want one", len(got))
+			}
+			if e := edgeOf(t, got[0]); e.Op != "cleantree" || e.Outcome != tc.want || e.Reason != tc.reason {
+				t.Errorf("the edge %+v, want op cleantree, %s %q", e, tc.want, tc.reason)
+			}
+		})
+	}
+}
