@@ -340,6 +340,10 @@ type Disk struct {
 	// StoreGrowth is the growth a day past which doctor warns of a
 	// database (StoreGrowth, below); unset is DefaultStoreGrowth.
 	StoreGrowth string `toml:"store_growth"`
+	// Watch lists folders doctor measures and says, which skein never
+	// cleans: the caches that fill this machine's disk. Each is an
+	// absolute path.
+	Watch []string `toml:"watch"`
 	// PruneEvery is how often the Engine prunes every project's agents'
 	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
@@ -400,6 +404,11 @@ func (d *Disk) check() []error {
 	}
 	if _, err := ParseSize(d.StoreGrowth); d.StoreGrowth != "" && err != nil {
 		errs = append(errs, fmt.Errorf("disk.store_growth: %w", err))
+	}
+	for _, w := range d.Watch {
+		if !filepath.IsAbs(w) {
+			errs = append(errs, fmt.Errorf("disk.watch %q is not an absolute path", w))
+		}
 	}
 	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
 		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
@@ -1169,6 +1178,14 @@ func (c Config) NotifyURL() string {
 
 // [disk] store_growth: how fast a database of skein's may grow before
 // doctor warns of it (#747).
+
+// Watch is the folders [disk] watch lists, none where it is unset.
+func (c Config) Watch() []string {
+	if c.Disk == nil {
+		return nil
+	}
+	return c.Disk.Watch
+}
 
 // DefaultStoreGrowth is [disk] store_growth unset: a database that grows
 // more than this a day is one whose old rows are not swept, or a fleet

@@ -81,7 +81,7 @@ type DoctorReport struct {
 	// Floor is the roster's policy floor for a person to install, nil
 	// with no roster.
 	Floor *DoctorFloor `json:"floor,omitempty"`
-	Disk  []string     `json:"disk"` // free, scratch, the shared caches
+	Disk  []string     `json:"disk"` // free, scratch, the [disk] watch folders
 	// SSH is the ssh launcher's host and what doctor found of it, only where
 	// machine.toml chose the launcher.
 	SSH []doctor.SSHHost `json:"ssh,omitempty"`
