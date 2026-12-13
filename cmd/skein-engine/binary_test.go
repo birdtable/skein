@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
@@ -134,10 +135,10 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 // status and the contract it speaks.
 func up(t *testing.T, addr string) (int, spec.EngineUp) {
 	t.Helper()
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, addr)
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://engine"+door.UpPath, nil)
 	if err != nil {
 		t.Fatal(err)

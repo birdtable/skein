@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"net"
 	"time"
+
+	"github.com/birdtable/go-socket/dial"
 )
 
 // ErrNotRunning is a local socket that nothing listens on: no file at its
@@ -57,7 +59,7 @@ var _ LocalDialer = Dial{}
 // connection refused among them: the port's one looseness, as
 // LocalDialer says.
 func (Dial) Local(ctx context.Context, addr string) (net.Conn, error) {
-	c, err := (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	c, err := dial.Local(ctx, addr)
 	switch {
 	case err == nil:
 		return c, nil
@@ -65,7 +67,7 @@ func (Dial) Local(ctx context.Context, addr string) (net.Conn, error) {
 		return nil, fmt.Errorf("dial %s: %w", addr, ctx.Err())
 	case errors.Is(err, fs.ErrPermission):
 		return nil, err
-	case errors.Is(err, fs.ErrNotExist) || dialFailed(err):
+	case errors.Is(err, dial.ErrNotRunning) || errors.Is(err, dial.ErrNotSocket) || errors.Is(err, dial.ErrAddress) || errors.Is(err, dial.ErrPathTooLong) || errors.Is(err, fs.ErrNotExist) || dialFailed(err):
 		return nil, fmt.Errorf("%w: %s: %w", ErrNotRunning, addr, err)
 	}
 	return nil, err
