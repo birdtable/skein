@@ -12,12 +12,12 @@ import (
 // together, so every generated artifact names this one constant and a client
 // asks one question, which version. schema/gen turns it into each artifact's
 // stamp; its TestVersionAgrees reads every stamp back and requires this.
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 // Version's numbers, for Current; a release changes all four constants.
 const (
 	major = 1
-	minor = 0
+	minor = 1
 	patch = 0
 )
 

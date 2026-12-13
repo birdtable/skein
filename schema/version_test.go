@@ -14,8 +14,8 @@ func TestVersionIsOneZeroZero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v != (Semver{1, 0, 0}) || v.String() != Version {
-		t.Errorf("Version %q reads as %s, want 1.0.0", Version, v)
+	if v != (Semver{1, 1, 0}) || v.String() != Version {
+		t.Errorf("Version %q reads as %s, want 1.1.0", Version, v)
 	}
 	if c := Current(); c != v {
 		t.Errorf("Current() is %s from its constants, and Version is %q: a release changes both", c, Version)
