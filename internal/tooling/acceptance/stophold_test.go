@@ -33,15 +33,20 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	for range 3 {
+	starts := func() int { return strings.Count(calls(t, env), "new-session") }
+	// the lead starts first and the two under it once it is at its prompt:
+	// an up a round, at most three
+	for i := 0; i < 3 && starts() < 3; i++ {
 		if r := run("up", "--apply"); r.Code != 0 {
 			t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 		}
 	}
-	starts := func() int { return strings.Count(calls(t, env), "new-session") }
 	if starts() != 3 {
 		t.Fatalf("the team did not start:\n%s", calls(t, env))
 	}
+	// the watch reads for a change every 250 ms, not every 2 s, so its
+	// rounds come soon after the stop's closes land
+	env["SKEIN_WATCH_POLL"] = "250ms"
 	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
 	until := func(what string, ok func() bool) {
 		t.Helper()

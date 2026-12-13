@@ -109,6 +109,15 @@ line or a removed one falls inside, its doc comment included, ten times with `-s
 own package, judged by name, so a name that ran fewer than ten times is red ("none ran") and one
 that skipped is said. A changed helper does not bring in the tests that call it. No test changed
 is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
+Each of the ten runs has `NEW_TEST_TIMEOUT` (30 s) of its own, so the go test over them holds ten
+times it: a loaded machine slows the check and does not fail it, and a new test's speed is held
+where runs are unloaded, on CI.
+
+A program a test runs (skein, skein-engine, a stand-in) is built once a process by go-testkit, on
+first use, so build it in `TestMain` before `m.Run` starts the time limit (`clitest.Warm`,
+`standin.Warm`, `enginetest.Warm`): the first test then does not pay seconds of build on its own
+clock. A case that waits on a watch's rounds through the binary sets `SKEIN_WATCH_POLL` (a duration,
+10 ms at least) in its env, so the watch reads for a change that often and not every 2 s.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
