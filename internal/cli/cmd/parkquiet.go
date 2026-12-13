@@ -5,7 +5,8 @@ package cmd
 // out, and a refusal is said as ever.
 
 import (
-	"github.com/birdtable/skein/internal/kernel/spec"
+	"time"
+
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -14,6 +15,7 @@ import (
 type ParkOptions struct {
 	File, Name string
 	Quiet      bool
+	Wait       time.Duration
 }
 
 // says is the park's plan line, left out where o is quiet.
@@ -30,13 +32,4 @@ func (o ParkOptions) ends(e ui.Ending) int {
 		return 0
 	}
 	return closed(e)
-}
-
-// quietApplied is applied's end, unsaid where quiet and the worker parked
-// it: a refusal is said as ever.
-func quietApplied(quiet bool, done spec.EngineApplied) int {
-	if quiet && done.Code == 0 {
-		return 0
-	}
-	return applied(done)
 }
