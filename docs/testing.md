@@ -111,7 +111,9 @@ that skipped is said. A changed helper does not bring in the tests that call it.
 is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
 Each of the ten runs has `NEW_TEST_TIMEOUT` (30 s) of its own, so the go test over them holds ten
 times it: a loaded machine slows the check and does not fail it, and a new test's speed is held
-where runs are unloaded, on CI.
+where runs are unloaded, on CI. Its budget (`gate/budgets.yaml`) judges the time its tests took,
+each run's own as go test reports it, and not the package builds or `TestMain`'s warm-up; its
+last line says both, as `new-tests: tests 14s of 20s; wall 69s (builds and warm-up)`.
 
 A program a test runs (skein, skein-engine, a stand-in) is built once a process by go-testkit, on
 first use, so build it in `TestMain` before `m.Run` starts the time limit (`clitest.Warm`,

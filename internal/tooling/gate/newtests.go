@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"go/ast"
 	"go/build"
@@ -22,6 +23,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
 // newTestRuns is how many times the new-tests member runs each test a branch adds or changes, in
@@ -162,11 +165,13 @@ func builtHere(file string, src []byte) (bool, error) {
 }
 
 // A newRun is what one package's run says of the tests it was given: how many times each passed,
-// failed and skipped, and the failing ones' output.
+// failed and skipped, the failing ones' output, and the seconds their runs took, as go test
+// reports each run's own, which leaves out the build and what TestMain does before m.Run.
 type newRun struct {
 	passed, failed, skipped map[string]int
 	out                     map[string]*strings.Builder
 	pkgOut                  strings.Builder
+	elapsed                 float64
 }
 
 func readNewRun(stream []byte) newRun {
@@ -192,10 +197,13 @@ func readNewRun(stream []byte) newRun {
 		case ev.Test != top:
 		case ev.Action == "pass":
 			r.passed[top]++
+			r.elapsed += ev.Elapsed
 		case ev.Action == statusFail:
 			r.failed[top]++
+			r.elapsed += ev.Elapsed
 		case ev.Action == "skip":
 			r.skipped[top]++
+			r.elapsed += ev.Elapsed
 		}
 	}
 	return r
@@ -245,23 +253,32 @@ func newTestArgs(names []string, race bool, perRun time.Duration) []string {
 // newTests is the new-tests member: the Test functions a branch adds or changes, read from its
 // git diff -U0 against the push's base (the file the task writes), each package's run alone with
 // -shuffle=on and -count=10 (and -race with -race first), every one of them past the first red,
-// each run given -timeout's time.
+// each run given -timeout's time. It says the seconds its tests took and the wall time beside
+// them, and writes the first to -measured's file, which the member's budget judges.
 // No test changed is green at once.
 func newTests(ctx context.Context, args []string, o, e *lines) int {
-	race := false
-	if len(args) > 0 && args[0] == "-race" {
-		race, args = true, args[1:]
-	}
-	if len(args) != 3 || args[0] != "-timeout" {
-		e.f("usage: gate new-tests [-race] -timeout <duration> <diff>\n")
+	fs := flag.NewFlagSet("new-tests", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	race := fs.Bool("race", false, "")
+	limit := fs.Duration("timeout", 0, "")
+	measured := fs.String("measured", "", "")
+	budgets := fs.String("budgets", "", "")
+	if fs.Parse(args) != nil || fs.NArg() != 1 || *limit <= 0 {
+		e.f("usage: gate new-tests [-race] -timeout <duration above zero> [-measured <file>] [-budgets <file>] <diff>\n")
 		return 2
 	}
-	limit, err := time.ParseDuration(args[1])
-	if err != nil || limit <= 0 {
-		e.f("gate new-tests: -timeout %q is not a duration above zero\n", args[1])
-		return 2
+	of := ""
+	if *budgets != "" {
+		bs, err := gatefile.Budgets(*budgets)
+		if err != nil {
+			e.f("gate new-tests: %v\n", err)
+			return 2
+		}
+		if b, ok := bs["new-tests"]; ok {
+			of = " of " + strconv.FormatFloat(b.Limit, 'f', -1, 64) + "s"
+		}
 	}
-	diff, err := os.ReadFile(args[2]) //nolint:gosec // the diff the task wrote in its own output folder
+	diff, err := os.ReadFile(fs.Arg(0)) //nolint:gosec // the diff the task wrote in its own output folder
 	if err != nil {
 		e.f("gate new-tests: %v\n", err)
 		return 2
@@ -276,15 +293,24 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 		return 0
 	}
 	pkgs := slices.Sorted(maps.Keys(tests))
-	code := 0
+	code, ran, began := 0, 0.0, time.Now()
 	for _, pkg := range pkgs {
 		names := tests[pkg]
-		a := newTestArgs(names, race, limit)
-		rctx, cancel := context.WithTimeout(ctx, limit*newTestRuns+30*time.Second)
+		a := newTestArgs(names, *race, *limit)
+		rctx, cancel := context.WithTimeout(ctx, *limit*newTestRuns+30*time.Second)
 		stream, runErr := exec.CommandContext(rctx, "go", append(a, pkg)...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
 		cancel()
-		if judgeNew(pkg, names, readNewRun(stream), runErr, o) != 0 {
+		r := readNewRun(stream)
+		ran += r.elapsed
+		if judgeNew(pkg, names, r, runErr, o) != 0 {
 			code = 1
+		}
+	}
+	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", ran, of, time.Since(began).Seconds())
+	if *measured != "" {
+		if err := os.WriteFile(*measured, []byte(strconv.FormatFloat(ran, 'f', 1, 64)+"\n"), 0o600); err != nil { //nolint:gosec // the file the task names in its own output folder
+			e.f("gate new-tests: %v\n", err)
+			return 2
 		}
 	}
 	return code

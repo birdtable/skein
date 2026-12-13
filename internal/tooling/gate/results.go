@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -81,6 +82,26 @@ func started(out, id string, o, e *lines) int {
 	if !ok {
 		e.f("gate started: %s noted no start\n", id)
 		return 1
+	}
+	o.f("%s", s)
+	return 0
+}
+
+// sinceOf prints the second member id's budget counts from: its start, or, where
+// the member wrote the seconds its own tests took to <id>.measured (new-tests,
+// which leaves out the package builds and TestMain's warm-up), that many
+// seconds before now, so hatch budget judges those seconds alone.
+func sinceOf(out, id string, o, e *lines) int {
+	s, ok := readIn(out, id+".start")
+	if !ok {
+		e.f("gate since: %s noted no start\n", id)
+		return 1
+	}
+	if m, ok := readIn(out, id+".measured"); ok {
+		if secs, err := strconv.ParseFloat(strings.TrimSpace(m), 64); err == nil && secs >= 0 {
+			o.f("%d\n", time.Now().Unix()-int64(math.Round(secs)))
+			return 0
+		}
 	}
 	o.f("%s", s)
 	return 0

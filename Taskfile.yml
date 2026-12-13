@@ -426,7 +426,7 @@ tasks:
       # The member's output goes on to the screen and into <id>.log, which the summary reads its first failing line from.
       - 'set -o pipefail; rc=0; ( {{.CMD}} ) 2>&1 | tee {{.OUT}}/{{.ID}}.log || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
       - >-
-        rc=0; {{.HATCH}} budget --budgets {{.BUDGETS}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
+        rc=0; {{.HATCH}} budget --budgets {{.BUDGETS}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} since {{.ID}})
         --window 1 --limit {{.LOAD}} --loaded-when either --noun {{.ID}} --excused {{shellQuote .EXCUSED}}
         > {{.OUT}}/{{.ID}}.budget 2>&1 || rc=$?; echo "exit $rc" >> {{.OUT}}/{{.ID}}.budget
       - cmd: '{{if .JSON}}{{.G}} slow {{.ID}} && {{.GOTESTSUM}} tool slowest --jsonfile {{.OUT}}/{{.ID}}.json --threshold 1s{{end}}'
@@ -525,7 +525,7 @@ tasks:
           ID: new-tests
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
-            {{.GATE}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} {{.OUT}}/new-tests.diff
+            {{.GATE}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -measured {{.OUT}}/new-tests.measured -budgets {{.BUDGETS}} {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]

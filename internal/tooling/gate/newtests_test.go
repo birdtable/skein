@@ -3,11 +3,20 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 const newTestsFile = `package p
@@ -142,5 +151,85 @@ func TestEachNewTestRunHasItsOwnTime(t *testing.T) {
 	}
 	if a := newTestArgs([]string{"TestA"}, true, time.Second); !slices.Contains(a, "-race") || a[slices.Index(a, "-timeout")+1] != "10s" {
 		t.Errorf("race, ten runs of 1 s: %q", a)
+	}
+}
+
+// new-tests' budget is the time its tests took, the sum of each run's
+// own elapsed time as go test reports it, and not the package's build or
+// what its TestMain does before m.Run: it writes that sum for the member's
+// budget, and says both it and the wall time, so the builds stay seen.
+// Here a TestMain sleeps 3 s before ten runs of a test that does nothing.
+//
+// What it costs when this fails: a package that builds its programs in
+// TestMain reads as over budget for the builds, and the budget says
+// nothing of how fast its new tests are.
+func TestNewTestsBudgetIsItsTestsTime(t *testing.T) {
+	t.Parallel()
+	gate := filepath.Join(t.TempDir(), "gate")
+	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", gate, "./internal/tooling/gate"); code != 0 {
+		t.Fatalf("go build the gate: exit %d\n%s", code, out)
+	}
+	dir := t.TempDir()
+	goVersion := strings.TrimPrefix(regexp.MustCompile(`(?m)^go \S+`).FindString(read(t, "go.mod")), "go ")
+	write(t, dir, "go.mod", "module plant\n\ngo "+goVersion+"\n")
+	write(t, dir, "slow/slow_test.go", "package slow\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"+
+		"func TestMain(m *testing.M) {\n\ttime.Sleep(3 * time.Second)\n\tos.Exit(m.Run())\n}\n\n"+
+		"func TestQuick(t *testing.T) {\n\t_ = os.Getpid()\n}\n")
+	diff := filepath.Join(t.TempDir(), "new-tests.diff")
+	write(t, filepath.Dir(diff), "new-tests.diff", "+++ b/slow/slow_test.go\n@@ -0,0 +13,3 @@\n")
+	measured := filepath.Join(t.TempDir(), "new-tests.measured")
+	env := append(testkit.Clean(os.Environ()), "GOWORK=off", "GOFLAGS=")
+	budgets := write(t, t.TempDir(), "budgets.yaml", "format: 1\nbudgets:\n  - {id: new-tests, limit: 20, reason: \"a fixture\"}\n")
+	out, code := isolate.Exec(t, dir, env, "", gate, "new-tests", "-timeout", "30s", "-measured", measured, "-budgets", budgets, diff)
+	if code != 0 || !strings.Contains(out, "ok: ./slow TestQuick, 10 shuffled runs each") {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	b, err := os.ReadFile(measured) //nolint:gosec // the test's own file
+	if err != nil {
+		t.Fatalf("no measured time: %v\n%s", err, out)
+	}
+	if secs, err := strconv.ParseFloat(strings.TrimSpace(string(b)), 64); err != nil || secs >= 2 {
+		t.Errorf("measured %q (%v), want the ten runs' time, under 2 s of the 3 s TestMain sleeps", b, err)
+	}
+	m := regexp.MustCompile(`new-tests: tests (\d+)s of 20s; wall (\d+)s \(builds and warm-up\)`).FindStringSubmatch(out)
+	if m == nil {
+		t.Fatalf("no line with both times:\n%s", out)
+	}
+	if wall, _ := strconv.Atoi(m[2]); wall < 3 {
+		t.Errorf("wall %ss, want at least the 3 s TestMain sleeps:\n%s", m[2], out)
+	}
+}
+
+// gate since is the second a member's budget counts from: its start, or,
+// where the member wrote the seconds its tests took (<id>.measured), that
+// many seconds before now, so hatch budget judges the tests' time alone.
+//
+// What it costs when this fails: new-tests' budget judges the builds and
+// TestMain's warm-up again, and reads red on a package that warms first.
+func TestABudgetCountsTheMeasuredTimeWhereAMemberWroteOne(t *testing.T) {
+	t.Parallel()
+	out := t.TempDir()
+	write(t, out, "new-tests.start", "1000\n")
+	write(t, out, "plain.start", "1000\n")
+	write(t, out, "new-tests.measured", "14.2\n")
+	since := func(id string) int64 {
+		var so, se strings.Builder
+		if code := sinceOf(out, id, &lines{w: &so}, &lines{w: &se}); code != 0 {
+			t.Fatalf("since %s: exit %d: %s", id, code, se.String())
+		}
+		n, err := strconv.ParseInt(strings.TrimSpace(so.String()), 10, 64)
+		if err != nil {
+			t.Fatalf("since %s: %q", id, so.String())
+		}
+		return n
+	}
+	if got := time.Now().Unix() - since("new-tests"); got < 14 || got > 16 {
+		t.Errorf("new-tests counts %d s, want its 14 s of tests", got)
+	}
+	if got := since("plain"); got != 1000 {
+		t.Errorf("a member that measured nothing counts from %d, want its start 1000", got)
+	}
+	if code := sinceOf(out, "none", &lines{w: io.Discard}, &lines{w: io.Discard}); code != 1 {
+		t.Errorf("a member with no start: exit %d, want 1", code)
 	}
 }
