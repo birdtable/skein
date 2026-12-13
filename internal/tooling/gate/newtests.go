@@ -29,6 +29,16 @@ import (
 // on the push and not first in the drain's hosted run.
 const newTestRuns = 10
 
+// slowTestRuns is how many times it runs a slow test, one whose run took longer than slowTest, an
+// acceptance case that runs the binary: two runs still shuffle it among its package's and run it
+// after itself, and ten of 30 s each are five minutes of a push. Its runs are the first two every
+// test has, so a slow test costs no run more, and their time is left out of new-tests' budget and
+// said, so the budget's 20 s holds the tests that are cheap to repeat.
+const (
+	slowTestRuns = 2
+	slowTest     = 5 * time.Second
+)
+
 const goTestCmd = "test"
 
 // A span is the lines of a test file a diff touched: the lines a hunk added (lo to hi), or, for a
@@ -167,10 +177,15 @@ type newRun struct {
 	passed, failed, skipped map[string]int
 	out                     map[string]*strings.Builder
 	pkgOut                  strings.Builder
+	// took is each test's seconds over its runs, longest its longest run's, and pkgTook the
+	// package's own runs', its wall time: go test's Elapsed.
+	took, longest map[string]float64
+	pkgTook       float64
 }
 
 func readNewRun(stream []byte) newRun {
-	r := newRun{passed: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, out: map[string]*strings.Builder{}}
+	r := newRun{passed: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, out: map[string]*strings.Builder{},
+		took: map[string]float64{}, longest: map[string]float64{}}
 	sc := bufio.NewScanner(bytes.NewReader(stream))
 	sc.Buffer(make([]byte, 1<<20), 1<<26)
 	for sc.Scan() {
@@ -180,6 +195,14 @@ func readNewRun(stream []byte) newRun {
 			continue
 		}
 		top, _, _ := strings.Cut(ev.Test, "/")
+		if ev.Test == top && (ev.Action == "pass" || ev.Action == statusFail) {
+			if ev.Test == "" {
+				r.pkgTook += ev.Elapsed
+			} else {
+				r.took[top] += ev.Elapsed
+				r.longest[top] = max(r.longest[top], ev.Elapsed)
+			}
+		}
 		switch {
 		case ev.Test == "" && (ev.Action == actionOutput || ev.Action == "build-output"):
 			_, _ = r.pkgOut.WriteString(ev.Output) // a Builder's write never fails
@@ -201,10 +224,11 @@ func readNewRun(stream []byte) newRun {
 	return r
 }
 
-// judgeNew says, for one package, whether each named test ran its runs and none failed. A name
-// that never ran is red ("none ran"), since a -run pattern that matches nothing proves nothing; a
-// test that skipped is said and is not red, as a test that skips on this system is not a fault.
-func judgeNew(pkg string, names []string, r newRun, runErr error, o *lines) int {
+// judgeNew says, for one package, whether each named test ran its runs, want[n] for n, and none
+// failed. A name that never ran is red ("none ran"), since a -run pattern that matches nothing
+// proves nothing; a test that skipped is said and is not red, as a test that skips on this system
+// is not a fault.
+func judgeNew(pkg string, names []string, want map[string]int, r newRun, runErr error, o *lines) int {
 	code := 0
 	for _, n := range names {
 		switch {
@@ -216,8 +240,8 @@ func judgeNew(pkg string, names []string, r newRun, runErr error, o *lines) int 
 			code = 1
 		case r.passed[n] == 0 && r.skipped[n] > 0:
 			o.f("skipped: %s %s skipped on this system\n", pkg, n)
-		case r.passed[n] < newTestRuns:
-			o.f("%sred: %s %s ran %d of %d times (none ran: the name matched no test, or the package failed)\n", r.pkgOut.String(), pkg, n, r.passed[n], newTestRuns)
+		case r.passed[n] < want[n]:
+			o.f("%sred: %s %s ran %d of %d times (none ran: the name matched no test, or the package failed)\n", r.pkgOut.String(), pkg, n, r.passed[n], want[n])
 			code = 1
 		}
 	}
@@ -226,16 +250,39 @@ func judgeNew(pkg string, names []string, r newRun, runErr error, o *lines) int 
 		code = 1
 	}
 	if code == 0 {
-		o.f("ok: %s %s, %d shuffled runs each\n", pkg, strings.Join(names, ", "), newTestRuns)
+		o.f("ok: %s %s\n", pkg, runsSaid(names, want))
 	}
 	return code
 }
 
+// runsSaid is the tests' names with how many shuffled runs each had.
+func runsSaid(names []string, want map[string]int) string {
+	if slices.IndexFunc(names, func(n string) bool { return want[n] != want[names[0]] }) < 0 {
+		return fmt.Sprintf("%s, %d shuffled runs each", strings.Join(names, ", "), want[names[0]])
+	}
+	said := make([]string, len(names))
+	for i, n := range names {
+		said[i] = fmt.Sprintf("%s %d", n, want[n])
+	}
+	return strings.Join(said, ", ") + " shuffled runs"
+}
+
+// A goStream runs go with args and hands back what it wrote to its standard output, go test's
+// -json stream.
+type goStream func(ctx context.Context, args []string) ([]byte, error)
+
+func goTestStream(ctx context.Context, args []string) ([]byte, error) {
+	return exec.CommandContext(ctx, "go", args...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
+}
+
 // newTests is the new-tests member: the Test functions a branch adds or changes, read from its
 // git diff -U0 against the push's base (the file the task writes), each package's run alone with
-// -shuffle=on and -count=10 (and -race with -race first), every one of them past the first red.
-// No test changed is green at once.
-func newTests(ctx context.Context, args []string, o, e *lines) int {
+// -shuffle=on (and -race with -race first), every one of them past the first red. Each package's
+// tests run twice, and those whose runs were each under slowTest eight times more, ten in all; a
+// slow one is said, with its time and its two runs, and that time, no more than its package's run
+// took, is left out of the member's own: its start, in out, moves on by it. No test changed is
+// green at once.
+func newTests(ctx context.Context, out string, args []string, run goStream, o, e *lines) int {
 	race := false
 	if len(args) > 0 && args[0] == "-race" {
 		race, args = true, args[1:]
@@ -263,20 +310,71 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 		o.f("new-tests: no test changed\n")
 		return 0
 	}
-	pkgs := slices.Sorted(maps.Keys(tests))
-	code := 0
-	for _, pkg := range pkgs {
-		names := tests[pkg]
-		a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(newTestRuns), "-timeout", limit.String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
+	goTest := func(names []string, count int, pkg string) ([]byte, error) {
+		a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(count), "-timeout", limit.String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
 		if race {
 			a = append(a, "-race")
 		}
 		rctx, cancel := context.WithTimeout(ctx, limit+30*time.Second)
-		stream, runErr := exec.CommandContext(rctx, "go", append(a, pkg)...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
-		cancel()
-		if judgeNew(pkg, names, readNewRun(stream), runErr, o) != 0 {
-			code = 1
-		}
+		defer cancel()
+		return run(rctx, append(a, pkg))
+	}
+	code := 0
+	var left float64
+	for _, pkg := range slices.Sorted(maps.Keys(tests)) {
+		red, slow := newTestsIn(pkg, tests[pkg], goTest, o)
+		code, left = max(code, red), left+slow
+	}
+	if left >= 1 {
+		leaveOut(out, int64(left), o, e)
 	}
 	return code
+}
+
+// newTestsIn runs one package's changed tests, names, through goTest: each twice, then the quick
+// ones eight times more. It is that package's verdict and the seconds of its slow tests, no more
+// than its first run took.
+func newTestsIn(pkg string, names []string, goTest func([]string, int, string) ([]byte, error), o *lines) (int, float64) {
+	stream, runErr := goTest(names, slowTestRuns, pkg)
+	first := readNewRun(stream)
+	want := map[string]int{}
+	var fast []string
+	var slow float64
+	for _, n := range names {
+		if first.longest[n] > slowTest.Seconds() {
+			want[n] = slowTestRuns
+			slow += first.took[n]
+			o.f("slow: %s %s took %.0f s a run, over %.0f s: %d shuffled runs, not %d, and new-tests' budget leaves them out\n",
+				pkg, n, first.longest[n], slowTest.Seconds(), slowTestRuns, newTestRuns)
+			continue
+		}
+		want[n] = newTestRuns
+		fast = append(fast, n)
+	}
+	if runErr == nil && len(fast) > 0 {
+		more, err := goTest(fast, newTestRuns-slowTestRuns, pkg)
+		stream, runErr = append(stream, more...), err
+	} else {
+		for _, n := range fast {
+			want[n] = slowTestRuns // the first runs failed: the rest are not run
+		}
+	}
+	return judgeNew(pkg, names, want, readNewRun(stream), runErr, o), min(slow, first.pkgTook)
+}
+
+// leaveOut moves new-tests' start, in out, on by secs, the slow tests' time, so its budget judges
+// the rest, and says so. With no start there (a run by hand), it only says.
+func leaveOut(out string, secs int64, o, e *lines) {
+	o.f("new-tests: %d s of slow tests left out of its budget\n", secs)
+	s, ok := readIn(out, "new-tests.start")
+	if !ok {
+		return
+	}
+	at, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	if err == nil {
+		err = writeIn(out, "new-tests.start", strconv.FormatInt(at+secs, 10)+"\n")
+	}
+	if err != nil {
+		e.f("gate new-tests: its start: %v\n", err) // the budget then judges the whole time
+	}
 }

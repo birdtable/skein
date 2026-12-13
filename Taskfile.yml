@@ -514,14 +514,14 @@ tasks:
             printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
             {{.HATCH}} tests --timeout {{.REPO_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.REPO_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
   new-tests:
-    desc: The tests a branch adds or changes, each package's run ten times in a shuffled order (RACE=1 adds the race detector, as the drain's hosted run does)
+    desc: The tests a branch adds or changes, each package's run ten times in a shuffled order, a test over 5 s a run twice, its time left out of the budget and said (RACE=1 adds the race detector, as the drain's hosted run does)
     cmds:
       - task: member
         vars:
           ID: new-tests
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
-            {{.GATE}} new-tests {{if .RACE}}-race {{end}}-timeout {{.TEST_TIMEOUT}} {{.OUT}}/new-tests.diff
+            {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.TEST_TIMEOUT}} {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
@@ -1432,7 +1432,7 @@ tasks:
       - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge hook-gate'
   ci-new-tests:
-    desc: test.yml's new tests (a go-lib extra-check) - the tests the change adds or changes, each package's run ten times shuffled under the race detector (new-tests RACE=1)
+    desc: test.yml's new tests (a go-lib extra-check) - the tests the change adds or changes, each package's run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
       - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1'
       - '{{.G}} judge new-tests'
