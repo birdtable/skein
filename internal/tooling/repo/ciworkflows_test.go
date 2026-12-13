@@ -662,12 +662,16 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	// each file carries birdtable/ci's standard concurrency block, named for itself
 	for file, wants := range map[string][]string{
 		"long-runs.yml": {
+			"github.ref_type == 'tag' && format('long-runs-release-{0}', github.ref_name)\n",
+			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('long-runs-unread-{0}', github.run_id)\n",
 			"&& format('long-runs-{0}', github.ref)\n",
 			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('long-runs-ci-full-{0}', github.ref)\n",
 			"github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('long-runs-label-{0}', github.run_id)\n",
 			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}\n",
 		},
 		"public-text.yml": {
+			"github.ref_type == 'tag' && format('public-text-release-{0}', github.ref_name)\n",
+			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('public-text-unread-{0}', github.run_id)\n",
 			"&& format('public-text-{0}', github.ref)\n",
 			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('public-text-ci-full-{0}', github.ref)\n",
 			"github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('public-text-label-{0}', github.run_id)\n",
@@ -676,6 +680,8 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 			"&& (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}\n",
 		},
 		"test.yml": {
+			"github.ref_type == 'tag' && format('test-release-{0}', github.ref_name)\n",
+			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('test-unread-{0}', github.run_id)\n",
 			"&& format('test-{0}', github.ref)\n",
 			"contains(github.event.pull_request.labels.*.name, 'ci:full') && format('test-ci-full-{0}', github.ref)\n",
 			"github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name) && format('test-label-{0}', github.run_id)\n",

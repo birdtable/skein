@@ -27,8 +27,10 @@ permissions:
 # schedule, the merge queue and a dispatch each have a group of their own run.
 concurrency:
   group: >-
-    ${{ github.event_name != 'pull_request' && format('module-live-{0}', github.run_id)
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('module-live-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('module-live-{0}', github.run_id)
     || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('module-live-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('module-live-unread-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('module-live-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('module-live-ci-full-{0}', github.ref)
     || format('module-live-{0}', github.run_id) }}
