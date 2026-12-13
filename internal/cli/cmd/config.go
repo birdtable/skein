@@ -37,11 +37,16 @@ func configOut() io.Writer { return os.Stdout }
 // loadTree reads every config file of the project at file and of this
 // machine, under d, or says what is wrong with them, every line, and ends not ready.
 func loadTree(d paths.Dirs, file string) (*config.Tree, int) {
+	return treeBy(d, file, config.Load)
+}
+
+// treeBy is loadTree read through load.
+func treeBy(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, error)) (*config.Tree, int) {
 	mp, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where machine.toml is: %v", err))
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	t, err := load(config.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil {
 		return nil, ending.As(ending.NotReady, ui.Die("%s", loadMessage(d, err)))
 	}

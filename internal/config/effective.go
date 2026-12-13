@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	stdmaps "maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -444,7 +445,7 @@ func merge(def key, ls []layer) (any, []Source, bool) {
 		s := Source{Level: v.level.String(), File: v.file, Line: v.line}
 		switch def.class {
 		case Scalar, Grant:
-			out, src = v.v, []Source{s}
+			out, src = owned(v.v), []Source{s}
 		case Ceiling:
 			if n, _ := out.(int); !set || v.num() < n {
 				out, src = v.v, []Source{s}
@@ -466,6 +467,18 @@ func merge(def key, ls []layer) (any, []Source, bool) {
 		slices.Sort(l)
 	}
 	return out, src, set
+}
+
+// owned is v as the caller's own: a list or a map copied, since the tree it
+// came from is kept across commands (Kept) and read by each.
+func owned(v any) any {
+	switch x := v.(type) {
+	case []string:
+		return slices.Clone(x)
+	case map[string]string:
+		return stdmaps.Clone(x)
+	}
+	return v
 }
 
 // digest is the first 12 hex characters of the sha256 of e's canonical

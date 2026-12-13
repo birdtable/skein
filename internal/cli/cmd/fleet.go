@@ -7,7 +7,6 @@ package cmd
 
 import (
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
@@ -54,11 +53,12 @@ type crew struct {
 	by time.Time
 }
 
-// openFleet reads the project at file: its config, its launcher and the
-// machine's config homes, with d the folders its command read at its start.
-// A failure has been printed, and code says how.
+// openFleet reads the project at file: its config, kept while its files
+// stand (keptTree), its launcher and the machine's config homes, with d the
+// folders its command read at its start. A failure has been printed, and
+// code says how.
 func openFleet(d paths.Dirs, file string) (*crew, int) {
-	t, code := loadTree(d, file)
+	t, code := keptTree(d, file)
 	if t == nil {
 		return nil, code
 	}
@@ -66,7 +66,7 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("%s: %v", t.Formation.Path(), err))
 	}
-	found, homes, _, err := machineHomes(d)
+	found, homes, _, err := machineHomesWith(d, machine.Of(t.Machine), nil)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not find Claude's config homes: %v", err))
 	}
@@ -98,35 +98,18 @@ func rosterFolder(dirs paths.Dirs, f *formation.Formation) func(string) string {
 
 // projectLaunchers is t's launchers: the project's, and each one an agent
 // or a kind names, as one Mux, keeping their records under d's
-// state folder.
+// state folder. Each command has launchers of its own, since a launcher
+// keeps what one command read (Superset's), and only which launcher each
+// agent and kind names is kept with t (picksOf).
 func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 	f := t.Formation
 	if d.State == "" {
 		return nil, errors.New("skein's state folder is not known, where the launchers keep their records")
 	}
 	o := spec.LauncherOptions{SupersetProject: f.SupersetProject(), Records: d.State, Folder: rosterFolder(d, f), Layout: f.WorkspaceLayout, Alive: statusRead{dirs: d}.sessionAlive(f)}
-	// An agent and a kind may share a name: an agent's is its own, and a
-	// kind's is its instances'.
-	agents, kinds := map[string]string{}, map[string]string{}
-	names := []string{f.Launcher}
-	for _, set := range []struct {
-		names []string
-		into  map[string]string
-	}{{t.Agents(), agents}, {t.Kinds(), kinds}} {
-		for _, n := range set.names {
-			e, err := t.Resolve(n)
-			if err != nil {
-				continue
-			}
-			name := e.LauncherOr(f.Launcher)
-			set.into[n] = name
-			if !slices.Contains(names, name) {
-				names = append(names, name)
-			}
-		}
-	}
+	pk := picksOf(t)
 	by := map[string]spec.Launcher{}
-	for _, n := range names {
+	for _, n := range pk.names {
 		l, err := launcherFor(n, o)
 		if err != nil {
 			return nil, err
@@ -137,11 +120,11 @@ func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 		return by[f.Launcher], nil
 	}
 	return &lifecycle.Mux{Default: f.Launcher, By: by, Pick: func(agent string) string {
-		if n, ok := agents[agent]; ok {
+		if n, ok := pk.agents[agent]; ok {
 			return n
 		}
 		if m := instanceName.FindStringSubmatch(agent); m != nil {
-			return kinds[m[1]]
+			return pk.kinds[m[1]]
 		}
 		return ""
 	}}, nil
