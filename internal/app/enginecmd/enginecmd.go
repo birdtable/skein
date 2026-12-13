@@ -114,15 +114,18 @@ func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now f
 }
 
 // Serve is a fleet's worker taking its Commands until ctx ends: each one
-// done by do, and what do says it did told back. A call the Engine refuses
-// or cannot take is tried again after retry; say is told why.
+// done by do, and what do says it did told back. A Command in hand when ctx
+// ends is done and told back still, past the end: nobody else applies it,
+// and its caller waits on its answer. A call the Engine refuses or cannot
+// take is tried again after retry; say is told why.
 func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) {
 	for ctx.Err() == nil {
 		c, ok, err := cmds.Pending(ctx, fleet, spec.EngineWaitMost)
 		if err == nil && ok {
-			a := do(ctx, c)
+			inHand := context.WithoutCancel(ctx)
+			a := do(inHand, c)
 			a.ID = c.ID
-			err = cmds.Done(ctx, a)
+			err = cmds.Done(inHand, a)
 		}
 		if err == nil || ctx.Err() != nil {
 			continue
@@ -135,6 +138,28 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(
 		}
 		t.Stop()
 	}
+}
+
+// Serving is Serve with all but its context given, for Beside.
+func Serving(cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) func(context.Context) {
+	return func(ctx context.Context) { Serve(ctx, cmds, fleet, do, retry, say) }
+}
+
+// Beside is rounds run on ctx with serve, a fleet's Serve, taking its
+// Commands beside them, and rounds' answer once serve returned too: the end
+// of rounds ends serve's asking, and a Command in hand is answered before
+// Beside returns, so the worker's process exits after its answer.
+func Beside(ctx context.Context, serve func(asking context.Context), rounds func(context.Context) int) int {
+	asking, stop := context.WithCancel(ctx)
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		serve(asking)
+	}()
+	code := rounds(ctx)
+	stop()
+	<-served
+	return code
 }
 
 // Answer is a worker on call, for a fleet the Engine does not own: it takes
