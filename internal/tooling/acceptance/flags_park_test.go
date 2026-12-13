@@ -117,17 +117,12 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	enginetest.Settled(t, env)
-	before := tree(t, stateOf(env))
+	before, led := tree(t, stateOf(env)), enginetest.Ledger(t, env, "tidy")
 	r := run("park", "builder")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
-	var wrote []string
-	for p, sum := range tree(t, stateOf(env)) {
-		if before[p] != sum {
-			wrote = append(wrote, p)
-		}
-	}
+	wrote := dryWrote(before, tree(t, stateOf(env)), led, enginetest.Ledger(t, env, "tidy"))
 	if len(wrote) != 0 || strings.Contains(calls(t, env), "kill-session") {
 		t.Errorf("a dry park wrote %v, or closed:\n%s", wrote, calls(t, env))
 	}
