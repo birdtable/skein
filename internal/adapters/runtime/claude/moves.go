@@ -49,7 +49,10 @@ func UnapprovedMoves(h Home) int {
 	if err != nil {
 		return 0
 	}
-	_, n, _ := withMoves(b)
+	_, n, err := withMoves(b)
+	if err != nil {
+		return 0
+	}
 	return n
 }
 

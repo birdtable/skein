@@ -155,7 +155,7 @@ type Accepter interface {
 // home labelled home, every move between the accounts the home has known,
 // before a start, and says how many; UnapprovedMoves is how many it would,
 // for the plan (R1).
-type MoveApprover interface {
+type MoveApprover interface { //nolint:iface // a port: the runtime fills it and plan calls it, outside spec
 	ApproveMoves(ctx context.Context, home string) (approved int, err error)
 	UnapprovedMoves(ctx context.Context, home string) int
 }
