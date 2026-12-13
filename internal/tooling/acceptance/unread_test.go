@@ -51,6 +51,12 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup for hub: exit %d:\n%s", r.Code, r.Out())
 	}
+	// setup's Command kept tidy again, and its worker's reading, taken
+	// while claude answers, is what status takes while it is young: let it
+	// go, so each case reads the fleet as the case leaves it
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply after setup: exit %d:\n%s", r.Code, r.Out())
+	}
 	return dir, env, run
 }
 
