@@ -283,11 +283,6 @@ type Observed struct {
 	// whose request a stop refused to close over unsaved work at all: the
 	// stop has ended, and the close is the plan's once it settles again.
 	Settled, StoodDownRefused, Refusal bool
-	// Ticket is the issue on its ledger line that no merged, closed_unmerged
-	// or reverted outcome has closed: work it holds, so an idle
-	// stand-down waits. TicketUnread is why that could not be read, "" when
-	// it was: an unread ticket holds the stand-down too (R5, R9).
-	Ticket, TicketUnread string
 	// Ended is how its last run ended, for the rule that decides a resume
 	// or a fresh start: EndedOwn, EndedAsked, or "" where skein has no
 	// record of it ending (a crash resumes). Cleared is a binding whose
@@ -295,7 +290,7 @@ type Observed struct {
 	Ended   string
 	Cleared bool
 	// Live is the work an on-demand agent that is down still holds, in
-	// words: its open ticket, or what its folder holds unsaved. "" is none,
+	// words: what its folder holds unsaved. "" is none,
 	// or none read, which restarts nothing (R5).
 	Live string
 	// Holding are the live processes whose session records name Session,

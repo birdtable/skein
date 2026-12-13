@@ -105,4 +105,3 @@ func (l logLines) Closed(agent string) bool          { return ledger.ClosedSince
 func (l logLines) Fresh(agent string) bool           { return ledger.FreshAsked(l.lines, agent) }
 func (l logLines) Account(agent string) string       { return ledger.AccountAsked(l.lines, agent) }
 func (l logLines) QueuedSince() map[string]time.Time { return ledger.QueuedSince(l.lines) }
-func (l logLines) Tickets() loop.Tickets             { return heldTickets(l.lines, l.err) }
