@@ -1,0 +1,3 @@
+body: |-
+  - On a busy machine, a write of what the agents' transcripts say to the Engine's record waits as long as any other write does, up to 30 seconds. It no longer stops at 3 seconds and sends the same notes again 30 seconds later. The worker's pass over the transcripts still stops waiting at its own bound (`[sweep] feed_for`, 5 seconds by default).
+time: 2026-12-13T13:35:00.000000Z
