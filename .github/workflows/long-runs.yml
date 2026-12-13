@@ -202,8 +202,11 @@ jobs:
   # and the macOS tests, which a dry run does not ask for.
   release-dry-run:
     if: ${{ ((github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private)) && github.ref == 'refs/heads/main' }}
+    # The job holds contents: write only because go-release's publish job asks for it, and a called
+    # workflow may not hold more than its caller. A dry run cannot use it: publish is false, and the
+    # call refuses a dry run with a tag, off main or on a tag's ref.
     permissions:
-      contents: read
+      contents: write
       actions: read
     uses: birdtable/ci/.github/workflows/go-release.yml@d44901878b3d3643595e4b240807569ea85f2960 # main
     with:

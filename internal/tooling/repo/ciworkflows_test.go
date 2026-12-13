@@ -157,6 +157,10 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 		}
 		w := strings.TrimSpace(l)
 		nightly := name == "long-runs.yml" && (job == "report" && (w == "issues: write" || w == "actions: write"))
+		// go-release's publish asks for contents: write, and a called workflow may not hold more than its caller
+		if name == "long-runs.yml" && job == "release-dry-run" && w == "contents: write" && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
+			nightly = true
+		}
 		if !nightly {
 			t.Errorf("%s: job %s holds %s", name, job, w)
 		}
