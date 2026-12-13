@@ -8,7 +8,7 @@
 # dry run of the release build, built twice and compared, skein-engine on each system's own runner
 # (birdtable/ci's go-release.yml, on main's head alone). Nothing waits
 # for it: on a night's run, report writes on one standing issue (birdtable/ci's nightly-report): a red
-# night opens it, a green one closes it, and the run's summary names each job that did not pass.
+# night opens it, a green one closes it, and the comment links the run.
 # nightly-report's keeper enables this workflow again once main's last commit is 45 days old.
 #
 # The flake hunt by hand is flake-hunt.yml's (go-flake-hunt): a run by hand here is the whole night.
@@ -30,11 +30,18 @@ on:
     - cron: '23 2 * * *'
   workflow_dispatch:
 
-# A newer run on the same branch cancels the one before it, so its runners go back to the pool;
-# a run on main or a tag is never cancelled.
+# birdtable/ci's standard concurrency block (actions/verdict/concurrency.yml; docs/own-ci.md, "The
+# concurrency block"): a newer run of a drain's ready pull request, or of one labelled ci:full, cancels
+# the older, and no other run is cancelled. A label that is not ci:full, ci:os or ci:race-all, a push, a
+# schedule, the merge queue and a dispatch each have a group of their own run.
 concurrency:
-  group: long-runs-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('long-runs-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('long-runs-label-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('long-runs-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('long-runs-ci-full-{0}', github.ref)
+    || format('long-runs-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 permissions:
   contents: read
@@ -49,7 +56,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@d44901878b3d3643595e4b240807569ea85f2960 # main
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -208,7 +215,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@d44901878b3d3643595e4b240807569ea85f2960 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -242,9 +249,9 @@ jobs:
   # A night's verdict, through birdtable/ci's nightly-report action, on its standing issue: a red
   # night opens it (or opens it again) and comments, the next green night comments and closes it.
   # Every long run is one result: green only when each passed, red when one failed, was skipped or
-  # was cancelled, as before. The jobs that did not pass are named in this job's summary, which the
-  # comment links. The action's keeper enables this
-  # workflow again once main's last commit is 45 days old, so a quiet repository's schedule is not switched off.
+  # was cancelled, as before. The comment links the run, whose jobs show which did not pass. The
+  # action's keeper enables this workflow again once main's last commit is 45 days old, so a quiet
+  # repository's schedule is not switched off.
   report:
     if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}
     needs: [nightly, release-dry-run]
@@ -254,24 +261,12 @@ jobs:
       issues: write
       actions: write
     steps:
-      - name: the jobs that did not pass
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          set -eu
-          reds=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
-          if [ -z "$reds" ]; then
-            echo "Every long run passed." >> "$GITHUB_STEP_SUMMARY"
-          else
-            { echo "Not passed:"; echo; echo "$reds"; } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
       # moved is true: the call's only-if-moved is false, so every night is a whole run, whether main
       # moved or not, and a green one says so on the issue. vuln is the call's govulncheck, and
       # unused-skips the allowed-skips entries no test needed, to be taken out.
-      - uses: birdtable/ci/actions/nightly-report@d44901878b3d3643595e4b240807569ea85f2960 # main
+      - uses: birdtable/ci/actions/nightly-report@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
         with:
-          ref: d44901878b3d3643595e4b240807569ea85f2960
+          ref: ebe946b96243fc5d4f60b4a0f52837c67e805015
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: 'true'
           vuln: ${{ needs.nightly.outputs.vuln }}

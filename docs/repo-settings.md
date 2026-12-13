@@ -51,7 +51,7 @@ delete_branch_on_merge, has_wiki}'`.
 ## Actions
 
 On, with every action pinned to a full commit sha, and a token that reads and approves nothing.
-The workflows set `permissions: contents: read` themselves. Only `tag` also reads the runs
+The workflows set `permissions: contents: read` themselves. Only the release's call (`actions: read`, for the tree-proof) also reads the runs
 and artifacts, the nightly's `report` writes issues and, through nightly-report's keeper, re-enables the schedule. The
 release sets `contents: write` for its own run alone.
 
