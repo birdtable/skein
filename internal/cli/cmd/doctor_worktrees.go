@@ -27,7 +27,7 @@ func readWorktrees(ctx context.Context, d paths.Dirs, file string, r *DoctorRepo
 	if t == nil {
 		return
 	}
-	lines, warn := jobs.Catching(ctx, GitRead, machineOf(t.Machine).Jobs, t.Formation.ClonesIn(d))
+	lines, warn := jobs.Catching(machineOf(t.Machine).Jobs)
 	r.Jobs, r.Warnings = append(append(r.Jobs, lines...), jobs.ShellJobs(machineOf(t.Machine).Jobs)...), append(r.Warnings, warn...)
 	if Disk == nil {
 		return
