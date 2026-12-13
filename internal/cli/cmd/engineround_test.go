@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -37,7 +38,8 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 }
 
 // up --apply's round is applied by the Engine's worker, once, an agent an
-// earlier stop held among it, and the command ends as the worker did.
+// earlier stop held among it: one Command, naming the hold the worker
+// lifts, and the command ends as the worker did.
 //
 // What it costs when this fails: up starts sessions beside the Engine that
 // owns the fleet, or the worker and the command both start one.
@@ -48,15 +50,70 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || len(door.sent) != 2 || len(p.starts()) != 1 {
+	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	for i, command := range []string{lifeLift, names.Up} {
-		if c := door.sent[i]; c.Command != command || c.Caller != "" || c.Fleet != "acme" {
-			t.Errorf("sent %+v, want %s's", c, command)
-		}
+	if c := door.sent[0]; c.Command != names.Up || c.Caller != "" || c.Fleet != "acme" || c.Args[argAgents] != "builder" {
+		t.Errorf("sent %+v, want up's, naming builder's hold", c)
 	}
 	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
+}
+
+// A stop's hold that up --apply lifts stands until the Engine's worker
+// applies the up, in the fleet's turn: a round that reads the holds
+// between the hand-off and the apply finds the agent still held and leaves
+// it, and the up starts it once and ends done.
+//
+// What it costs when this fails: a round starts the released agent before
+// the up's Command, which finds the fleet moved and ends not ready (4), its
+// answer telling the round's start and lines as its own (drain 76b, macOS).
+func TestUpsReleaseWaitsForItsWorkersTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	between := map[string]bool{}
+	p, _ := engined(t, func() {
+		holds, err := holdsOf(envDirs(t), "acme").ReadStopped()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, between["builder"] = holds["builder"]
+	})
+	held := holdsOf(envDirs(t), "acme")
+	if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	holds, err := held.ReadStopped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, still := holds["builder"]; !between["builder"] || still || code != 0 || len(p.starts()) != 1 {
+		t.Errorf("held between the hand-off and the apply %v, held after %v, exit %d, starts %v: want held, then lifted, 0 and one\n%s", between["builder"], still, code, p.starts(), out)
+	}
+}
+
+// The run log's lines a round writes while a Command is applied are
+// written and never told as the Command's; a Command's own are both.
+//
+// What it costs when this fails: a Command that waited for the fleet's
+// turn answers with the round's start and failures as its own, and its
+// caller ends on a refusal that was never its.
+func TestARoundsLinesAreNotTheCommandsAnswer(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
+	p := newProject(t, parkRoster)
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatalf("open: exit %d", code)
+	}
+	a := &acting{}
+	act.Store(a)
+	t.Cleanup(func() { act.Store(nil) })
+	line := ledger.Line{At: time.Now(), Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"}.Spec()
+	fl.AsRound()
+	if err := fl.runLog()(line); err != nil || len(a.told) != 0 {
+		t.Errorf("a round's line: %v, told %v, want written and not told", err, a.told)
+	}
+	fl.Watching = false
+	if err := fl.runLog()(line); err != nil || len(a.told) != 1 {
+		t.Errorf("the Command's line: %v, told %v, want written and told", err, a.told)
+	}
 }
 
 // start --apply's release of a stop's hold is the worker's: with an Engine

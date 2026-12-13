@@ -43,7 +43,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 			return err
 		},
-		Log: tee(plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
+		Log: fl.runLog(), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
 		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
@@ -56,4 +56,15 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 func (m standing) Asked(agent string) (loop.Request, error) {
 	r, err := standdown.Read(m.fl.Dirs, m.fl.Roster.Project, agent)
 	return asLoop(r), err
+}
+
+// runLog is the run log's writer for fl's applies: a Command's lines are
+// kept as what it did too (tee), and a round's are only written, so a round
+// that runs while a Command waits for the fleet's turn is never told as the
+// Command's doing.
+func (fl *crew) runLog() func(spec.LedgerLine) error {
+	if fl.Watching {
+		return plan.LedgerLog(fl.Dirs)
+	}
+	return tee(plan.LedgerLog(fl.Dirs))
 }

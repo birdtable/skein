@@ -57,6 +57,52 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	return 0
 }
 
+// upHolds readies up --apply's release of every stop's hold. Where the
+// Engine's worker takes the up, the caller lifts none: it names the held
+// agents in args and plans them as lifted, and the worker plans the same
+// and lifts those in the fleet's turn once its plan matched the caller's
+// (liftHandedOn), so no round starts one between the lift and the up's own
+// starts and moves the plan. A stop made after the hand-off is not named,
+// and stands. With no Engine they are lifted here.
+func upHolds(ctx context.Context, fl *crew, args map[string]string) int {
+	if a := act.Load(); a != nil {
+		fl.Lifts = lifts(a.args[argAgents])
+		return 0
+	}
+	if commandDoor(fl) == nil {
+		return liftHolds(ctx, fl, nil)
+	}
+	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(nil) //nolint:contextcheck // the holds' calls bound their own wait
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
+	}
+	args[argAgents] = strings.Join(held, ",")
+	fl.Lifts = lifts(args[argAgents])
+	return 0
+}
+
+// lifts is the agents named, comma-separated, as loop.Crew's Lifts: never
+// nil, so a plan made with none named lifts none.
+func lifts(named string) map[string]bool {
+	m := map[string]bool{}
+	for n := range strings.SplitSeq(named, ",") {
+		if n != "" {
+			m[n] = true
+		}
+	}
+	return m
+}
+
+// liftHandedOn lifts, in the worker, the holds its caller's up named
+// (upHolds); elsewhere, and where it named none, it lifts nothing.
+func liftHandedOn(fl *crew) int {
+	a := act.Load()
+	if a == nil || a.args[argAgents] == "" {
+		return 0
+	}
+	return releaseStopped(fl, strings.Split(a.args[argAgents], ","))
+}
+
 // undone is a command's end where its Command is not done, as handed
 // and err say; unsaid refuses one the Engine took and has not answered.
 func undone(handed enginecmd.Handed, err error, unsaid string) int {

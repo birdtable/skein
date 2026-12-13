@@ -55,9 +55,12 @@ type Crew struct {
 	// send and the rest plan without lifting one. PhaseRead is set once
 	// the crew read the phase, so a releasing crew's first read is fresh.
 	Releases, PhaseRead bool
-	// Handed is another's up applied here, by the Engine's worker: it lifts
-	// no hold, so a stop made since the hand-off stands.
-	Handed bool
+	// Lifts is the holds the crew's command lifts before its starts, by
+	// agent, which its plan reads as lifted; nil where it lifts none first.
+	// A person's up names them as it plans, and the Engine's worker that
+	// applies it lifts those alone, in the fleet's turn, so a stop made
+	// since the hand-off stands.
+	Lifts map[string]bool
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
 	Taken map[string]int

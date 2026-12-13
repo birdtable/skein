@@ -3,10 +3,12 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -208,9 +210,9 @@ func stopWaitNeverSettles(t *testing.T) {
 	}
 }
 
-// A dry run holds nothing (R1): stop builder writes nothing in skein's state folder, so
-// no plan says builder is held after it; stop builder --apply holds builder down in the fleet's
-// database, and the next up --apply releases it.
+// A dry run holds nothing (R1): stop builder writes no file in skein's state folder and no
+// line in the fleet's run log, so no plan says builder is held after it; stop builder --apply
+// holds builder down in the fleet's database, and the next up --apply releases it.
 //
 // What it costs when this fails: a dry run of stop holds an agent down that nobody stopped, and
 // a watch leaves it down until a person finds out why.
@@ -220,17 +222,11 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 	held := func() bool { return strings.Contains(run("plan").Out(), "held down by skein stop") }
 	enginetest.Settled(t, env)
-	before := tree(t, state)
+	before, led := tree(t, state), enginetest.Ledger(t, env, "tidy")
 	if r := run("stop", "builder"); r.Code != 0 {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}
-	var wrote []string
-	for p, sum := range tree(t, state) {
-		if before[p] != sum {
-			wrote = append(wrote, p)
-		}
-	}
-	if len(wrote) != 0 {
+	if wrote := dryWrote(before, tree(t, state), led, enginetest.Ledger(t, env, "tidy")); len(wrote) != 0 {
 		t.Errorf("the dry run wrote %v, want nothing", wrote)
 	}
 	if held() {
@@ -249,6 +245,54 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	}
 	if held() {
 		t.Error("the next up --apply did not release builder")
+	}
+}
+
+// dryWrote is what a dry run wrote, from the state folder's files and the
+// fleet's run log before it and after: each file that changed but the
+// databases, which the Engine's one writer keeps and a kept fleet's rounds
+// write on their own at any time, and each run log line that is not a
+// round's. A write of the run's own lands in a file or, through the
+// Engine, in a line; a hold it made is the plan's to say.
+func dryWrote(before, after map[string]string, ledBefore, ledAfter string) []string {
+	var wrote []string
+	for p, sum := range after {
+		if before[p] != sum && !strings.HasSuffix(p, ".duckdb") && !strings.HasSuffix(p, ".duckdb.wal") {
+			wrote = append(wrote, p)
+		}
+	}
+	seen := map[string]bool{}
+	for l := range strings.SplitSeq(ledBefore, "\n") {
+		seen[l] = true
+	}
+	for l := range strings.SplitSeq(ledAfter, "\n") {
+		if l != "" && !seen[l] && !strings.Contains(l, `"by":"`+plan.BySkein+`"`) {
+			wrote = append(wrote, "run log: "+l)
+		}
+	}
+	slices.Sort(wrote)
+	return wrote
+}
+
+// dryWrote names a file the run wrote and a run log line it wrote, and
+// nothing of what a kept fleet's rounds write beside it: the databases and
+// the rounds' own lines.
+//
+// What it costs when this fails: TestADryStopHoldsNothing passes a dry run
+// that writes, or fails on a round of the Engine's that ran beside it.
+func TestDryWroteIsTheRunsOwnWritesAlone(t *testing.T) {
+	t.Parallel()
+	before := map[string]string{"_machine/machine.duckdb.wal": "a", "tidy/fleet.duckdb": "a", "tidy/builder/standdown.json": "a"}
+	round := `{"action":"watch","by":"` + plan.BySkein + `"}`
+	rounds := map[string]string{"_machine/machine.duckdb.wal": "b", "tidy/fleet.duckdb": "b", "tidy/builder/standdown.json": "a"}
+	if got := dryWrote(before, rounds, "", round+"\n"+round+"\n"); len(got) != 0 {
+		t.Errorf("the rounds' writes alone: %v, want none", got)
+	}
+	own := map[string]string{"_machine/machine.duckdb.wal": "a", "tidy/fleet.duckdb": "a", "tidy/builder/standdown.json": "b", "tidy/builder/wake": "c"}
+	asked := `{"action":"requested","agent":"builder"}`
+	want := []string{"run log: " + asked, "tidy/builder/standdown.json", "tidy/builder/wake"}
+	if got := dryWrote(before, own, round+"\n", round+"\n"+asked+"\n"); !slices.Equal(got, want) {
+		t.Errorf("the run's own writes: %v, want %v", got, want)
 	}
 }
 
