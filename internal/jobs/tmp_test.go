@@ -99,31 +99,40 @@ func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) {
 	}
 }
 
-// A job's cores key reaches the run as GOMAXPROCS, go's -p, after any
-// GOFLAGS the run was given, and SKEIN_CORES, and each is set back once it
-// ends; a job with no cores key leaves GOMAXPROCS and GOFLAGS as they were
-// and takes the session's SKEIN_CORES away from the run, so the run chooses.
+// A job's cores key reaches the run as SKEIN_CORES alone, and its env
+// table as each value with ${SKEIN_CORES} and the caller's own variables
+// read in, so a go job keeps GOMAXPROCS and -p by its configuration; each is
+// set back once the run ends. A job with no cores key takes the session's
+// SKEIN_CORES away from the run, so the run chooses.
 //
-// What it costs when this fails: every slot's run takes all the machine's
-// cores, four go test runs together make a load of 60 on 15 cores, and the
-// Engine's hooks miss their answer (a load of 60 on 15 cores); or a Node
-// gate, which reads no GOMAXPROCS, runs its default workers in a slot.
-func TestAJobsCoresReachItsRunAndAreSetBack(t *testing.T) {
+// What it costs when this fails: skein sets a tool's variables the
+// configuration never named (a Node gate's run is told go's limits), or a
+// go job's run takes all the machine's cores, four go test runs together
+// make a load of 60 on 15 cores, and the Engine's hooks miss their answer.
+func TestAJobsCoresAndEnvReachItsRunAndAreSetBack(t *testing.T) {
 	t.Setenv("GOFLAGS", "-mod=mod")
 	t.Setenv("TMPDIR", isolate.TempDir(t))
 	t.Setenv(kspec.EnvCores, "2") // the session's, as a start sets it
 	var procs, flags, cores string
-	var hasCores bool
+	var hasProcs, hasCores bool
 	look := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
-		procs, flags = os.Getenv("GOMAXPROCS"), os.Getenv("GOFLAGS")
+		procs, hasProcs = os.LookupEnv("GOMAXPROCS")
+		flags = os.Getenv("GOFLAGS")
 		cores, hasCores = os.LookupEnv(kspec.EnvCores)
 		return 0, nil
 	}
-	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}, Cores: 4}); err != nil {
+	if _, err := Hold(context.Background(), look, Run{Job: "tiers", Argv: []string{"npm", "run", "gates"}, Cores: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if hasProcs || flags != "-mod=mod" || cores != "4" {
+		t.Errorf("a job with cores and no env: the run saw GOMAXPROCS=%q (set: %v) GOFLAGS=%q SKEIN_CORES=%q, want SKEIN_CORES=4 alone", procs, hasProcs, flags, cores)
+	}
+	env := map[string]string{"GOMAXPROCS": "${SKEIN_CORES}", "GOFLAGS": "${GOFLAGS} -p=${SKEIN_CORES}"}
+	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}, Cores: 4, Env: env}); err != nil {
 		t.Fatal(err)
 	}
 	if procs != "4" || flags != "-mod=mod -p=4" || cores != "4" {
-		t.Errorf("the run saw GOMAXPROCS=%q GOFLAGS=%q SKEIN_CORES=%q", procs, flags, cores)
+		t.Errorf("a job with env: the run saw GOMAXPROCS=%q GOFLAGS=%q SKEIN_CORES=%q, want 4, \"-mod=mod -p=4\" and 4", procs, flags, cores)
 	}
 	if _, set := os.LookupEnv("GOMAXPROCS"); set || os.Getenv("GOFLAGS") != "-mod=mod" || os.Getenv(kspec.EnvCores) != "2" {
 		t.Errorf("after the run GOMAXPROCS is set: %v, GOFLAGS %q, SKEIN_CORES %q", set, os.Getenv("GOFLAGS"), os.Getenv(kspec.EnvCores))
@@ -131,10 +140,27 @@ func TestAJobsCoresReachItsRunAndAreSetBack(t *testing.T) {
 	if _, err := Hold(context.Background(), look, Run{Job: "tests", Argv: []string{"go", "test"}}); err != nil {
 		t.Fatal(err)
 	}
-	if procs != "" || flags != "-mod=mod" || hasCores {
+	if hasProcs || flags != "-mod=mod" || hasCores {
 		t.Errorf("a job with no cores: the run saw GOMAXPROCS=%q GOFLAGS=%q, and SKEIN_CORES %q (set: %v), want none: the run's own choice", procs, flags, cores, hasCores)
 	}
 	if os.Getenv(kspec.EnvCores) != "2" {
 		t.Errorf("after a job with no cores SKEIN_CORES is %q, want the session's 2 back", os.Getenv(kspec.EnvCores))
+	}
+}
+
+// expand reads ${NAME} alone: a bare $ and an unclosed ${ stay as typed.
+func TestAJobsEnvExpandsOnlyBracedNames(t *testing.T) {
+	t.Parallel()
+	get := map[string]string{"SKEIN_CORES": "3", "DIR": "/srv/acme"}
+	for in, want := range map[string]string{
+		"${SKEIN_CORES}":        "3",
+		"-p=${SKEIN_CORES} -v":  "-p=3 -v",
+		"${DIR}/x ${UNSET}y":    "/srv/acme/x y",
+		"$SKEIN_CORES $$ cost$": "$SKEIN_CORES $$ cost$",
+		"a ${SKEIN_CORES":       "a ${SKEIN_CORES",
+	} {
+		if got := expand(in, func(k string) string { return get[k] }); got != want {
+			t.Errorf("expand(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,10 +28,13 @@ type Run struct {
 	// Held is the slot the run holds, which says while it runs when the
 	// run last used CPU time (Held.Watch, #396); nil watches nothing.
 	Held *Held
-	// Cores is the job's cores key: the run's GOMAXPROCS and go's -p, so
-	// its build, tests and linter keep to the cores the job's slot is
-	// worth. 0 leaves them as they are.
+	// Cores is the job's cores key: the run's SKEIN_CORES, which its env
+	// table reads as ${SKEIN_CORES} to keep a tool to the cores the job's
+	// slot is worth. 0 gives the run none.
 	Cores int
+	// Env is the job's env table: what the run's environment gets beside
+	// SKEIN_CORES, each value's ${NAME} expanded (setEnv).
+	Env map[string]string
 	// Shell is the shell the command runs through, interactive (Shell,
 	// ShellArgv), "" for none: the command's program runs itself.
 	Shell string
@@ -68,7 +73,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	if err := os.Setenv("TMPDIR", dir); err != nil {
 		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
 	}
-	restoreCores, err := setCores(run.Cores)
+	restoreCores, err := setEnv(run.Cores, run.Env)
 	if err != nil {
 		return 1, errors.Join(err, machine.RemoveTemp(dir))
 	}
@@ -99,17 +104,20 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	return code, err
 }
 
-// setCores gives the process, and so the command it hands its
-// environment to, GOMAXPROCS=n, go's -p=n at the end of GOFLAGS and
-// SKEIN_CORES=n (kspec.EnvCores), and returns what puts them back. n of 0
-// only takes SKEIN_CORES away, so a session's figure is never the job's,
-// and leaves the rest as it was.
-func setCores(n int) (func() error, error) {
+// setEnv gives the process, and so the command it hands its environment
+// to, SKEIN_CORES=n (kspec.EnvCores) and the job's env table, each value's
+// ${NAME} read from the environment as the run will have it, SKEIN_CORES
+// the job's, and returns what puts them back. n of 0 takes SKEIN_CORES
+// away, so a session's figure is never the job's. skein sets nothing else
+// of its own: what a tool takes from the cores is the configuration's.
+func setEnv(n int, env map[string]string) (func() error, error) {
 	var undo []func() error
-	set := func(key, val string) error {
+	set := func(key, val string, unset bool) error {
 		prev, had := os.LookupEnv(key) //nolint:forbidigo // the job's environment is read where the job is set up
-		err := os.Unsetenv(key)
-		if val != "" {
+		var err error
+		if unset {
+			err = os.Unsetenv(key)
+		} else {
 			err = os.Setenv(key, val)
 		}
 		if err != nil {
@@ -130,19 +138,35 @@ func setCores(n int) (func() error, error) {
 		}
 		return err
 	}
-	if n <= 0 {
-		if err := set(kspec.EnvCores, ""); err != nil {
-			return restore, errors.Join(fmt.Errorf("the run's %s: %w", kspec.EnvCores, err), restore())
-		}
-		return restore, nil
+	if err := set(kspec.EnvCores, strconv.Itoa(n), n <= 0); err != nil {
+		return restore, errors.Join(fmt.Errorf("the run's %s: %w", kspec.EnvCores, err), restore())
 	}
-	flags := strings.TrimSpace(os.Getenv("GOFLAGS") + fmt.Sprintf(" -p=%d", n)) //nolint:forbidigo // as above
-	for _, kv := range [][2]string{{"GOMAXPROCS", strconv.Itoa(n)}, {"GOFLAGS", flags}, {kspec.EnvCores, strconv.Itoa(n)}} {
-		if err := set(kv[0], kv[1]); err != nil {
-			return restore, errors.Join(fmt.Errorf("the run's %s: %w", kv[0], err), restore())
+	vals := make(map[string]string, len(env))
+	for k, v := range env {
+		vals[k] = expand(v, os.Getenv) //nolint:forbidigo // as above
+	}
+	for _, k := range slices.Sorted(maps.Keys(vals)) {
+		if err := set(k, vals[k], false); err != nil {
+			return restore, errors.Join(fmt.Errorf("the run's %s: %w", k, err), restore())
 		}
 	}
 	return restore, nil
+}
+
+// expand is v with each ${NAME} in it replaced by get(NAME), "" for a
+// name get has no value for; any other $ is v's own, as typed.
+func expand(v string, get func(string) string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(v, "${")
+		j := strings.IndexByte(v[max(i, 0):], '}')
+		if i < 0 || j < 0 {
+			return b.String() + v
+		}
+		b.WriteString(v[:i])
+		b.WriteString(get(v[i+2 : i+j]))
+		v = v[i+j+1:]
+	}
 }
 
 // CoreWarnings are what is wrong with c's jobs' cores on this machine:
