@@ -240,9 +240,8 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
 the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
-A drain's proof is the whole tree with macOS and race: `ci:full` carries `ci:os` (go test of every package on macOS,
-in one job) and `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
-`label-implies`, and either label alone gives its part to a pull request without `ci:full`. macOS and race on every package (a job a domain) are also in
+A drain's proof is the whole tree with race, on Linux: `ci:full` carries `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
+`label-implies`; `ci:os` (go test of every package on macOS, in one job) is a label of its own, and either label alone gives its part to a pull request. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS on arm at the tag, and publish waits for it; Intel is built and shipped, tested only by `long-runs.yml`. `flake-hunt.yml` runs
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
