@@ -1,3 +1,0 @@
-body: |-
-  - An agent burning its context fast is warned while it still has time to hand its work on: the warning now comes 30 minutes before its limit at the rate it climbs, or at its share (80% by default), whichever is first, and says the minutes left. Before, a seat at about 2,000 tokens a minute was warned at its share with only 10 to 15 minutes left. One climb is still told once.
-time: 2026-12-12T20:57:59.000000+00:00

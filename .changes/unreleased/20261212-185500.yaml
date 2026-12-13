@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - A note refused for its length now says its length in bytes, the unit the limit of 1000 counts. A note of 990 characters with dashes or arrows in it was refused while the refusal read as under the limit.
-time: 2026-12-12T18:55:00.000000Z

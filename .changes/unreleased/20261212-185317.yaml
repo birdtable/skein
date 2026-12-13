@@ -1,3 +1,0 @@
-body: |-
-  - `skein send` from an agent now meets the note limit a SendMessage meets, on the same count: past `message_max` notes to one agent in the window, a note waits in its inbox and wakes nothing, and goes with the others at its next delivery; at `message_ceiling` it is refused and nothing is posted. Before, only SendMessage was counted, so an agent sending by the command woke its receiver with every note. A person's sends are not counted.
-time: 2026-12-12T18:53:17.000000Z

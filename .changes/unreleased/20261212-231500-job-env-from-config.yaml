@@ -1,2 +1,0 @@
-body: '- A job''s `cores` in machine.toml now sets only `SKEIN_CORES` for its runs, and no longer GOMAXPROCS or go''s `-p`: a job''s new `env` table sets anything else, with `${SKEIN_CORES}` and the caller''s own variables read in, so `env = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }` keeps a go job to its cores as before. A machine.toml whose go jobs relied on `cores` alone adds that line to each.'
-time: 2026-12-12T23:15:00.000000+01:00

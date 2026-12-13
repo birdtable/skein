@@ -1,2 +1,0 @@
-body: '- When the hook refuses a command of several lines, say a heredoc written before a bare `go test`, it names the one part that needs a job and shows that part as it runs under `skein job`, such as `skein job tests -- go test ./x`, and says every other line stays as written. It used to tell you to run the part as a command of its own, which lost the heredoc.'
-time: 2026-12-12T21:00:00.000000+01:00
