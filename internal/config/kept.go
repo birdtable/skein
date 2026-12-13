@@ -2,24 +2,30 @@ package config
 
 import (
 	"io/fs"
-	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Kept is the trees of a long-lived process, as the Engine's worker serves
-// command after command: Load reads a roster once and hands back the same
-// Tree while every file it was read from, and every folder it listed or
-// looked in, reads as it did then. A Tree is read only once loaded, so the
-// commands share it.
-//
-// A file changed within settle of the read is one whose next change may
-// keep its size and its time, so a tree read from one is handed back once
-// and never kept.
-type Kept struct {
+// trees is every tree this process loaded, each kept while the files it came
+// from stand: the Engine's worker serves command after command on one.
+var trees keeper //nolint:gochecknoglobals // the process's memory of what it read, guarded inside
+
+// Load reads and checks every file of the tree at p, as loadFresh does, or
+// hands back the tree an earlier Load of p read where every file it was read
+// from, and every folder it listed or looked in, reads as it did then. A
+// Tree is read only once loaded, so its callers share it. A roster handed in
+// as p.Source is read every time, and so is one that does not load.
+func Load(p Paths) (*Tree, error) { return trees.load(p) }
+
+// keeper keeps loaded trees. A file changed within settle of the read is one
+// whose next change may keep its size and its time, so a tree read from one
+// is handed back once and never kept.
+type keeper struct {
 	mu sync.Mutex
 	by map[keptKey]*keptTree
 }
@@ -50,26 +56,24 @@ type seen struct {
 	mode  fs.FileMode
 }
 
-// Load is config.Load of p, or the tree an earlier Load of p read where
-// nothing it was read from has changed since. A roster handed in as
-// p.Source is read every time, and so is one that does not load.
-func (k *Kept) Load(p Paths) (*Tree, error) {
-	if p.Source != nil {
-		return Load(p)
+func (k *keeper) load(p Paths) (*Tree, error) {
+	files, err := spec.WiredConfigFiles()
+	if p.Source != nil || err != nil {
+		return loadFresh(p)
 	}
 	key := keptKey{roster: p.Roster, machine: p.Machine, dirs: p.Dirs}
 	k.mu.Lock()
 	was := k.by[key]
 	k.mu.Unlock()
-	if was != nil && unchanged(was.seen) {
+	if was != nil && unchanged(files, was.seen) {
 		return was.tree, nil
 	}
 	began := time.Now()
-	t, err := Load(p)
+	t, err := loadFresh(p)
 	if err != nil {
 		return nil, err
 	}
-	now := look(t.watched(p))
+	now := look(files, t.watched(p))
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if settled(now, began) {
@@ -103,16 +107,16 @@ func (t *Tree) watched(p Paths) []string {
 }
 
 // look is each of ps as it is now.
-func look(ps []string) []seen {
+func look(files spec.ConfigFiles, ps []string) []seen {
 	out := make([]seen, len(ps))
 	for i, p := range ps {
-		out[i] = lookAt(p)
+		out[i] = lookAt(files, p)
 	}
 	return out
 }
 
-func lookAt(p string) seen {
-	st, err := os.Stat(p)
+func lookAt(files spec.ConfigFiles, p string) seen {
+	st, err := files.Stat(p)
 	if err != nil {
 		return seen{path: p}
 	}
@@ -120,9 +124,9 @@ func lookAt(p string) seen {
 }
 
 // unchanged is whether every path reads as it did.
-func unchanged(was []seen) bool {
+func unchanged(files spec.ConfigFiles, was []seen) bool {
 	for _, s := range was {
-		if now := lookAt(s.path); now.there != s.there || now.size != s.size || !now.mod.Equal(s.mod) || now.mode != s.mode {
+		if now := lookAt(files, s.path); now.there != s.there || now.size != s.size || !now.mod.Equal(s.mod) || now.mode != s.mode {
 			return false
 		}
 	}
@@ -138,4 +142,46 @@ func settled(ss []seen, began time.Time) bool {
 		}
 	}
 	return true
+}
+
+// Launchers is which launcher each agent and each kind's instances name,
+// and every name, the project's first. Read only.
+type Launchers struct {
+	Agents, Kinds map[string]string
+	Names         []string
+}
+
+// Launchers is t's, resolved once for a loaded tree: each command makes its
+// own launchers from it, since a launcher may keep what one command read. A
+// Tree made by hand resolves it each time.
+func (t *Tree) Launchers() Launchers {
+	if t.launchers == nil {
+		return t.pickLaunchers()
+	}
+	return t.launchers()
+}
+
+// pickLaunchers resolves every agent and kind of t for its launcher. An
+// agent and a kind may share a name: an agent's is its own, and a kind's is
+// its instances'.
+func (t *Tree) pickLaunchers() Launchers {
+	f := t.Formation
+	l := Launchers{Agents: map[string]string{}, Kinds: map[string]string{}, Names: []string{f.Launcher}}
+	for _, set := range []struct {
+		names []string
+		into  map[string]string
+	}{{t.Agents(), l.Agents}, {t.Kinds(), l.Kinds}} {
+		for _, n := range set.names {
+			e, err := t.Resolve(n)
+			if err != nil {
+				continue
+			}
+			name := e.LauncherOr(f.Launcher)
+			set.into[n] = name
+			if !slices.Contains(l.Names, name) {
+				l.Names = append(l.Names, name)
+			}
+		}
+	}
+	return l
 }
