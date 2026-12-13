@@ -231,9 +231,21 @@ func judgeNew(pkg string, names []string, r newRun, runErr error, o *lines) int 
 	return code
 }
 
+// newTestArgs is go test's arguments for names, one package's changed tests: newTestRuns shuffled
+// runs, each given perRun, so the one -timeout over them all is newTestRuns times it. A machine's
+// load then slows the check without using up a time limit the ten runs share.
+func newTestArgs(names []string, race bool, perRun time.Duration) []string {
+	a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(newTestRuns), "-timeout", (perRun * newTestRuns).String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
+	if race {
+		a = append(a, "-race")
+	}
+	return a
+}
+
 // newTests is the new-tests member: the Test functions a branch adds or changes, read from its
 // git diff -U0 against the push's base (the file the task writes), each package's run alone with
-// -shuffle=on and -count=10 (and -race with -race first), every one of them past the first red.
+// -shuffle=on and -count=10 (and -race with -race first), every one of them past the first red,
+// each run given -timeout's time.
 // No test changed is green at once.
 func newTests(ctx context.Context, args []string, o, e *lines) int {
 	race := false
@@ -267,11 +279,8 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 	code := 0
 	for _, pkg := range pkgs {
 		names := tests[pkg]
-		a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(newTestRuns), "-timeout", limit.String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
-		if race {
-			a = append(a, "-race")
-		}
-		rctx, cancel := context.WithTimeout(ctx, limit+30*time.Second)
+		a := newTestArgs(names, race, limit)
+		rctx, cancel := context.WithTimeout(ctx, limit*newTestRuns+30*time.Second)
 		stream, runErr := exec.CommandContext(rctx, "go", append(a, pkg)...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
 		cancel()
 		if judgeNew(pkg, names, readNewRun(stream), runErr, o) != 0 {

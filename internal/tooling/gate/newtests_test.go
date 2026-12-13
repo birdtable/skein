@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const newTestsFile = `package p
@@ -120,5 +121,26 @@ func TestEachNewTestPassesAllTenRunsOrIsRed(t *testing.T) {
 		if code := judgeNew("./p", []string{"TestA"}, readNewRun(c.stream), c.err, o); code != c.code || !strings.Contains(out.String(), c.says) {
 			t.Errorf("%s: exit %d, want %d, saying %q:\n%s", c.name, code, c.code, c.says, out.String())
 		}
+	}
+}
+
+// Each of new-tests' ten runs has the time a run is given, so the go test
+// over all ten holds ten times it: a load that slows every run slows the
+// check, and does not use up one shared time limit by the third run.
+//
+// What it costs when this fails: under load a test whose one run takes 7 s
+// fails new-tests on its own deadline, as "ran past 1s", with nothing
+// wrong in it.
+func TestEachNewTestRunHasItsOwnTime(t *testing.T) {
+	t.Parallel()
+	a := newTestArgs([]string{"TestA", "TestB"}, false, 30*time.Second)
+	if i := slices.Index(a, "-timeout"); i < 0 || a[i+1] != "5m0s" {
+		t.Errorf("ten runs of 30 s: %q", a)
+	}
+	if !slices.Contains(a, "-count=10") || !slices.Contains(a, "^(TestA|TestB)$") || slices.Contains(a, "-race") {
+		t.Errorf("args: %q", a)
+	}
+	if a := newTestArgs([]string{"TestA"}, true, time.Second); !slices.Contains(a, "-race") || a[slices.Index(a, "-timeout")+1] != "10s" {
+		t.Errorf("race, ten runs of 1 s: %q", a)
 	}
 }
