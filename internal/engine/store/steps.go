@@ -69,6 +69,13 @@ var jobRunsStep2 = []string{ //nolint:gochecknoglobals // the step's statements,
 	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS load_suspect BOOLEAN DEFAULT false",
 }
 
+// jobRunsStep3 gives job_runs the tree a run ran on and the tier it proves of
+// it ([jobs.<name>.proves]), each made only where it is missing.
+var jobRunsStep3 = []string{ //nolint:gochecknoglobals // the step's statements, read only
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS tree VARCHAR",
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS proves VARCHAR",
+}
+
 // steps are the record's versions in a database of sc, one migrate step a
 // version. Step 1 is the record as v0.4.0 made it, the door's number 16:
 // each of its tables is made only where it is missing, so a database v0.4.0
@@ -102,7 +109,7 @@ func steps(sc scope) ([]migrate.Step, error) {
 	}
 	out := []migrate.Step{{Version: 1, Statements: first}}
 	if sc == machineScope {
-		out = append(out, migrate.Step{Version: 2, Statements: jobRunsStep2})
+		out = append(out, migrate.Step{Version: 2, Statements: jobRunsStep2}, migrate.Step{Version: 3, Statements: jobRunsStep3})
 	}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
 	for v := out[len(out)-1].Version + 1; v <= built; v++ {

@@ -287,6 +287,8 @@ func init() {
 			{Name: "load_max", Type: Real, Nullable: true, Check: "load_max >= 0", Note: "the largest one-minute load over the run's samples; NULL: unread"},
 			{Name: "load_mean", Type: Real, Nullable: true, Check: "load_mean >= 0", Note: "the mean of them"},
 			{Name: "load_suspect", Type: Bool, Default: new("0"), Note: "the run ended non-zero while its mean load was above the machine's cores"},
+			{Name: "tree", Type: Text, Nullable: true, Note: "the tree of the clean worktree the run ran in, kept where the release read it unchanged; NULL: not clean, not a repo, or changed while it ran"},
+			{Name: "proves", Type: Text, Nullable: true, Note: "the tier its job's proves names for the command (machine.toml's [jobs.<name>.proves]); NULL: none"},
 		},
 	})
 	Register(Table{

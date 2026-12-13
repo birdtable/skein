@@ -54,6 +54,11 @@
           "guard": "holder",
           "refused": false,
           "reason": "no session to resume"
+        },
+        {
+          "guard": "setup",
+          "refused": false,
+          "reason": "no failed setup step"
         }
       ],
       "home": "default"
