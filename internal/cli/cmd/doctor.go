@@ -198,7 +198,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	}
 	r.Locks = readLocks(ctx, now(), lockDirs(dirs, file))
 	r.Warnings = slices.Concat(r.Warnings, lockWarnings(r.Locks), fetchFailures(dirs, file), bareWarnings(ctx, dirs, file))
-	switch line, unread := rosterBehind(ctx, file, false); {
+	switch line, unread := rosterBehind(ctx, dirs, rosterAt(dirs, file), file, false); {
 	case unread != "":
 		r.Unread = append(r.Unread, rosterUnread(unread))
 	case line != "":
