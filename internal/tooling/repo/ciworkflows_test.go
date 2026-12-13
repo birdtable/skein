@@ -84,6 +84,46 @@ func TestTheCIWorkflowsRunOnlyInPublicAndHoldNothing(t *testing.T) {
 	}
 }
 
+// namesSecretBlock is the one secret a workflow here may pass: public-text.yml hands birdtable/ci's
+// public-text the private names list, the shape own-ci.sh's names_secret accepts, and nothing else.
+var namesSecretBlock = regexp.MustCompile(`(?m)^    secrets:\n      names: \$\{\{ secrets\.PUBLIC_TEXT_NAMES \}\}\n`)
+
+// secretPassed reports whether the workflow called name, of that code, passes or reads a secret but
+// the one namesSecretBlock gives public-text.yml, once: any other secret, secrets: inherit, a second
+// key under secrets:, and the same secret in another file or twice are each a secret passed.
+func secretPassed(name, does string) bool {
+	if name == "public-text.yml" {
+		if loc := namesSecretBlock.FindStringIndex(does); loc != nil {
+			does = does[:loc[0]] + does[loc[1]:]
+		}
+	}
+	return strings.Contains(does, "secrets.") || regexp.MustCompile(`(?m)^\s*secrets:`).MatchString(does)
+}
+
+// The guard above is red on every secret but public-text.yml's names, and stays green on it.
+//
+// What it costs when this fails: a workflow takes a secret in a public repo's CI and the guard says nothing.
+func TestTheSecretGuardLetsThroughPublicTextsNamesAlone(t *testing.T) {
+	t.Parallel()
+	const names = "    secrets:\n      names: ${{ secrets.PUBLIC_TEXT_NAMES }}\n"
+	for _, c := range []struct {
+		what, file, text string
+		want             bool
+	}{
+		{"the names secret in public-text.yml", "public-text.yml", "jobs:\n  public-text:\n" + names, false},
+		{"no secret", "test.yml", "jobs:\n  ci:\n    uses: x\n", false},
+		{"the names secret in another file", "test.yml", "jobs:\n  ci:\n" + names, true},
+		{"another secret under names", "public-text.yml", "jobs:\n  public-text:\n    secrets:\n      names: ${{ secrets.OTHER }}\n", true},
+		{"secrets: inherit", "public-text.yml", "jobs:\n  public-text:\n    secrets: inherit\n", true},
+		{"a second key", "public-text.yml", "jobs:\n  public-text:\n" + names + "      token: ${{ secrets.TOKEN }}\n", true},
+		{"the names secret twice", "public-text.yml", "jobs:\n  a:\n" + names + "  b:\n" + names, true},
+	} {
+		if got := secretPassed(c.file, c.text); got != c.want {
+			t.Errorf("%s: secretPassed = %v, and wants %v", c.what, got, c.want)
+		}
+	}
+}
+
 // holdCIWorkflow reports each way the workflow wf, called name, breaks the rules above.
 func holdCIWorkflow(t *testing.T, name, wf string) {
 	t.Helper()
@@ -98,7 +138,10 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 		}
 	}
 	does := strings.Join(code, "\n")
-	for _, bad := range []string{"secrets.", "pull_request_target", "cache: true"} {
+	if secretPassed(name, does) {
+		t.Errorf("%s passes or reads a secret", name)
+	}
+	for _, bad := range []string{"pull_request_target", "cache: true"} {
 		if strings.Contains(does, bad) {
 			t.Errorf("%s holds %q", name, bad)
 		}

@@ -34,4 +34,8 @@ permissions:
 jobs:
   public-text:
     if: ${{ !github.event.repository.private && (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}
-    uses: birdtable/ci/.github/workflows/public-text.yml@be95f731873b46f25e31319effc52a7c51652f55 # main
+    uses: birdtable/ci/.github/workflows/public-text.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+    with:
+      names-required: true
+    secrets:
+      names: ${{ secrets.PUBLIC_TEXT_NAMES }}
