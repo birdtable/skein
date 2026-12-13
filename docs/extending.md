@@ -165,8 +165,8 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
 
 What a launch gives the hook: the per-agent settings file carries
 `crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from
-`Effective.Hash` in its `env`, with `SKEIN_PROJECT`, `SKEIN_AGENT`, `SKEIN_START_ID` and
-`SKEIN_KIND`; every start calls `config.Record(e)` first, and registers the project, which
+`Effective.Hash` in its `env`, with `SKEIN_PROJECT`, `SKEIN_AGENT`, `SKEIN_START_ID`,
+`SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `config.Record(e)` first, and registers the project, which
 the hook loads it through.
 
 ## The phase, the run logs and the watch
