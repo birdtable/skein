@@ -80,7 +80,7 @@ func TestI2NoTwoWorkersOfOneFleetRunAtOnce(t *testing.T) {
 	stop()
 
 	live := false
-	for _, l := range strings.Split(s.String(), "\n") {
+	for l := range strings.SplitSeq(s.String(), "\n") {
 		switch {
 		case strings.Contains(l, "tidy's worker starts"):
 			if live {
