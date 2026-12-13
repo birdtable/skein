@@ -64,18 +64,44 @@ func (s *said) String() string {
 }
 
 // until waits for ok, read again at each line said and each signal on
-// tick, failing t with what was said after a minute.
+// tick, failing t with what was said after a minute. The signal of the next
+// line is taken before ok is read, so a line said while ok reads wakes it:
+// taken after, it is the signal of the line after that one.
 func until(t *testing.T, s *said, tick <-chan struct{}, what string, ok func() bool) {
 	t.Helper()
 	deadline := time.After(time.Minute)
-	for !ok() {
+	for {
+		next := s.next()
+		if ok() {
+			return
+		}
 		select {
-		case <-s.next():
+		case <-next:
 		case <-tick:
 		case <-deadline:
 			t.Fatalf("%s did not come within a minute; said:\n%s", what, s)
 		}
 	}
+}
+
+// A line said after until reads what it waits for, and before it waits,
+// wakes it to read again.
+//
+// What it costs when this fails: a test of the worker waits its whole
+// minute and fails for a line it was not woken by (a worker kept, its start
+// said, and nothing said after while it runs), though the worker did right.
+func TestUntilWakesForALineSaidWhileItReads(t *testing.T) {
+	t.Parallel()
+	s := newSaid()
+	reads := 0
+	until(t, s, nil, "the read after a line said while it read", func() bool {
+		reads++
+		if reads == 1 {
+			s.say("said after the read, before the wait")
+			return false
+		}
+		return true
+	})
 }
 
 // standIn is a fake program for every fleet's worker, run with the fleet's
