@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -37,7 +39,7 @@ func TestFirstRun(t *testing.T) {
 	)
 	j.Part("working",
 		reports("idle", "busy"),
-		Cmd("status").Exits(0).Says("working"),
+		within("working"),
 	)
 	j.Part("stand-down",
 		reports("busy", "idle"),
@@ -86,4 +88,25 @@ func absent(path string) error {
 		return os.ErrExist
 	}
 	return nil
+}
+
+// within has status say want before the Engine's reading of the fleet is
+// past its limit: status shows a reading that young as it is, and the
+// runtime's report changed after it was built, with no command between.
+func within(want string) Step {
+	return Do("status says "+want+" within "+spec.ReadingStaleAfter.String(), func(j *Journey) error {
+		var out string
+		for end := time.Now().Add(spec.ReadingStaleAfter + 5*time.Second); time.Now().Before(end); {
+			r := clitest.RunIn(j.T(), j.Dir, j.Env, "status")
+			if out = r.Out(); r.Code == 0 && strings.Contains(out, want) {
+				return nil
+			}
+			select {
+			case <-j.T().Context().Done():
+				return j.T().Context().Err()
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
+		return fmt.Errorf("status did not say %q within %s:\n%s", want, spec.ReadingStaleAfter, out)
+	})
 }

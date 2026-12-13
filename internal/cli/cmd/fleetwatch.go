@@ -50,13 +50,13 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			applied, line, unread := roundRepairs(ctx, fl)
 			fl = reread(fl)
 			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
-			p, code := planFor(ctx, fl)
+			p, code := roundPlan(ctx, fl)
 			// The round's line is written in its turn, so a Command that
 			// takes the turn after reading the line takes it after the round.
 			release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
 			if code == 0 && fl.Mark.Moved() {
 				fl = reread(fl)
-				p, code = planFor(ctx, fl)
+				p, code = roundPlan(ctx, fl)
 			}
 			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {

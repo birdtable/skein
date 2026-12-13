@@ -17,7 +17,7 @@ import (
 // not each agent's row as the Engine holds it now.
 func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
 	sr := statusRead{dirs: d}
-	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
+	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.keptChannel(f.Project, len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson(), r), r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))
 	var lag string
 	if r.Roster, lag = rosterBehind(ctx, f.Path(), false); lag != "" {

@@ -114,7 +114,10 @@ func agentsOwn(rel string) bool {
 // out.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var notYetRows = map[*regexp.Regexp]string{}
+var notYetRows = map[*regexp.Regexp]string{
+	regexp.MustCompile(`^pruned$`):                "when the Engine's prune last ran (agentdir.LastPruned)",
+	regexp.MustCompile(`^[a-z0-9-]+/last-round$`): "when a kept fleet's worker last finished a round (paths.LastRound), which status reads",
+}
 
 // stateFile is whether rel is a file the state folder holds: a database or
 // its write-ahead log, the Engine's socket record or its lock and the note
