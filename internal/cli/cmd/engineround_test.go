@@ -10,7 +10,9 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // engined is acme with one builder to start and an Engine whose worker is
@@ -53,40 +55,85 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	if c := door.sent[0]; c.Command != names.Up || c.Caller != "" || c.Fleet != "acme" || c.Args[argAgents] != "builder" {
+	if c := door.sent[0]; c.Command != names.Up || c.Caller != "" || c.Fleet != "acme" || !strings.HasPrefix(c.Args[argHolds], "builder@") {
 		t.Errorf("sent %+v, want up's, naming builder's hold", c)
 	}
 	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
 }
 
-// A stop's hold that up --apply lifts stands until the Engine's worker
-// applies the up, in the fleet's turn: a round that reads the holds
-// between the hand-off and the apply finds the agent still held and leaves
-// it, and the up starts it once and ends done.
+// A stop's hold that up --apply or start --apply lifts stands until the
+// Engine's worker applies the command, in the fleet's turn: a round that
+// reads the holds between the hand-off and the apply finds the agent still
+// held and leaves it, and the command starts it once and ends done.
 //
 // What it costs when this fails: a round starts the released agent before
-// the up's Command, which finds the fleet moved and ends not ready (4), its
-// answer telling the round's start and lines as its own (drain 76b, macOS).
-func TestUpsReleaseWaitsForItsWorkersTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
-	between := map[string]bool{}
-	p, _ := engined(t, func() {
-		holds, err := holdsOf(envDirs(t), "acme").ReadStopped()
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, between["builder"] = holds["builder"]
-	})
-	held := holdsOf(envDirs(t), "acme")
-	if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
-		t.Fatal(err)
+// the command's own Command, which finds the fleet moved and ends not ready
+// (4), its answer telling the round's start and lines as its own.
+func TestALiftWaitsForItsWorkersTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	for name, command := range liftingCommands() { //nolint:paralleltest // serial: each swaps EngineDoor and con.DryRun()
+		t.Run(name, func(t *testing.T) {
+			between := map[string]bool{}
+			p, _ := engined(t, func() {
+				holds, err := holdsOf(envDirs(t), "acme").ReadStopped()
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, between["builder"] = holds["builder"]
+			})
+			held := holdsOf(envDirs(t), "acme")
+			if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			out, code := capture(t, func() int { return command(envDirs(t), p.file) })
+			holds, err := held.ReadStopped()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, still := holds["builder"]; !between["builder"] || still || code != 0 || len(p.starts()) != 1 {
+				t.Errorf("held between the hand-off and the apply %v, held after %v, exit %d, starts %v: want held, then lifted, 0 and one\n%s", between["builder"], still, code, p.starts(), out)
+			}
+		})
 	}
-	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	holds, err := held.ReadStopped()
-	if err != nil {
-		t.Fatal(err)
+}
+
+// A second stop of the agent, made between up's or start's hand-off and the
+// worker's apply, stands: the worker lifts only the hold its caller named,
+// which is gone, so it lifts nothing, starts nothing and says the hold.
+//
+// What it costs when this fails: a person stops an agent again while an up
+// typed before it is handed on, and the up lifts the new stop and starts
+// the agent anyway.
+func TestASecondStopMadeAfterTheHandOffStands(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	for name, command := range liftingCommands() { //nolint:paralleltest // serial: each swaps EngineDoor and con.DryRun()
+		t.Run(name, func(t *testing.T) {
+			again := time.Now().Add(time.Minute)
+			p, _ := engined(t, func() {
+				if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "operator", again); err != nil {
+					t.Fatal(err)
+				}
+			})
+			held := holdsOf(envDirs(t), "acme")
+			if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			out, code := capture(t, func() int { return command(envDirs(t), p.file) })
+			holds, err := held.ReadStopped()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h, still := holds["builder"]; !still || !h.At.Equal(again.UTC()) || len(p.starts()) != 0 || !strings.Contains(out, "held down by") {
+				t.Errorf("hold %+v (kept %v), exit %d, starts %v: want the second stop kept, nothing started, and the hold said\n%s", h, still, code, p.starts(), out)
+			}
+		})
 	}
-	if _, still := holds["builder"]; !between["builder"] || still || code != 0 || len(p.starts()) != 1 {
-		t.Errorf("held between the hand-off and the apply %v, held after %v, exit %d, starts %v: want held, then lifted, 0 and one\n%s", between["builder"], still, code, p.starts(), out)
+}
+
+// liftingCommands is each command that lifts a stop's hold and starts, run
+// against the roster at file.
+func liftingCommands() map[string]func(d paths.Dirs, file string) int {
+	return map[string]func(d paths.Dirs, file string) int{
+		"up":    func(d paths.Dirs, file string) int { return Up(d, PlanOptions{File: file}) },
+		"start": func(_ paths.Dirs, file string) int { return Start(StartOptions{File: file, Name: "builder"}) },
 	}
 }
 
@@ -107,11 +154,11 @@ func TestARoundsLinesAreNotTheCommandsAnswer(t *testing.T) { //nolint:parallelte
 	t.Cleanup(func() { act.Store(nil) })
 	line := ledger.Line{At: time.Now(), Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"}.Spec()
 	fl.AsRound()
-	if err := fl.runLog()(line); err != nil || len(a.told) != 0 {
+	if err := tee(plan.LedgerLog(fl.Dirs), fl.Watching)(line); err != nil || len(a.told) != 0 {
 		t.Errorf("a round's line: %v, told %v, want written and not told", err, a.told)
 	}
 	fl.Watching = false
-	if err := fl.runLog()(line); err != nil || len(a.told) != 1 {
+	if err := tee(plan.LedgerLog(fl.Dirs), fl.Watching)(line); err != nil || len(a.told) != 1 {
 		t.Errorf("the Command's line: %v, told %v, want written and told", err, a.told)
 	}
 }
@@ -153,7 +200,7 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 	}
 	door.applyErr, door.sent = nil, nil
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || door.sent[0].Plan == "" || len(p.starts()) != 1 {
+	if code != 0 || still() || len(door.sent) != 1 || door.sent[0].Command != names.Start || !strings.HasPrefix(door.sent[0].Args[argHolds], "builder@") || len(p.starts()) != 1 {
 		t.Errorf("taken: exit %d, held %v, sent %+v, starts %v\n%s", code, still(), door.sent, p.starts(), out)
 	}
 }

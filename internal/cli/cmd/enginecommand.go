@@ -61,10 +61,10 @@ func projectEnv() string {
 }
 
 // tee is the run log's writer log, each line it writes kept as what the
-// worker's Command did, while one is applied.
-func tee[L any](log func(L) error) func(L) error {
+// worker's Command did, while one is applied; a round's are only written.
+func tee[L any](log func(L) error, round bool) func(L) error {
 	return func(l L) error {
-		if a := act.Load(); a != nil {
+		if a := act.Load(); a != nil && !round {
 			a.mu.Lock()
 			a.told = append(a.told, l)
 			a.mu.Unlock()
@@ -74,7 +74,7 @@ func tee[L any](log func(L) error) func(L) error {
 }
 
 // told keeps line among what the worker's Command did, with nothing written.
-func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
+func told(line any) { _ = tee(func(any) error { return nil }, false)(line) } //nolint:errcheck // it writes nothing
 
 // round takes the fleet's turn for fl's command (fleetTurn), and answers
 // its release.
@@ -94,7 +94,7 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
 	if a := act.Load(); a != nil {
 		if keep.Digest() == a.digest {
-			return apply()
+			return liftThen(fl, apply) //nolint:contextcheck // the holds' calls bound their own wait
 		}
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
@@ -103,7 +103,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if door == nil {
 		return apply()
 	}
-	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
+	c.Args[argConfig], c.Args[argRuntimeHome], c.Args[argHolds] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home), fl.HoldsArg()
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
 	if handed != enginecmd.Done {

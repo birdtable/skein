@@ -48,9 +48,8 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account, fl.Releases = o.PastLimit, o.Account, true
-	args := upArgs(o)
 	if !con.DryRun() {
-		if code := upHolds(ctx, fl, args); code != 0 {
+		if code := liftHolds(ctx, fl, nil); code != 0 {
 			return code
 		}
 		defer fl.round(ctx)()
@@ -80,10 +79,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
 	}
-	return handOrApply(ctx, fl, names.Up, args, withMoves(p, moves), func() int {
-		if code := liftHandedOn(fl); code != 0 { //nolint:contextcheck // the holds' lock bounds its own wait
-			return code
-		}
+	return handOrApply(ctx, fl, names.Up, upArgs(o), withMoves(p, moves), func() int {
 		// The idle agents' old workspaces go first, so a start makes the new one.
 		for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
 			con.Info("%s", con.Attn(why))

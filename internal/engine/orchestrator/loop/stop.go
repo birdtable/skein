@@ -231,7 +231,7 @@ func (c *Crew) HoldStopped() error {
 	for i, a := range c.Agents {
 		h, ok := holds[a.Name]
 		switch {
-		case ok && c.Lifts[a.Name]:
+		case ok && c.Lifted(a.Name, h.At):
 			// lifted before the starts, in the turn the plan is applied in
 		case ok && h.Reason == plan.Asleep:
 			// Stood down idle: down, it is on-demand, and start

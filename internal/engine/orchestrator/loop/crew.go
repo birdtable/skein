@@ -2,6 +2,8 @@ package loop
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
@@ -55,12 +57,15 @@ type Crew struct {
 	// send and the rest plan without lifting one. PhaseRead is set once
 	// the crew read the phase, so a releasing crew's first read is fresh.
 	Releases, PhaseRead bool
-	// Lifts is the holds the crew's command lifts before its starts, by
-	// agent, which its plan reads as lifted; nil where it lifts none first.
-	// A person's up names them as it plans, and the Engine's worker that
-	// applies it lifts those alone, in the fleet's turn, so a stop made
-	// since the hand-off stands.
-	Lifts map[string]bool
+	// Lifts is the holds the crew's command lifts before its starts, each
+	// agent's by when it was made, which its plan reads as lifted; nil where
+	// it lifts none first. Where the Engine's worker applies a person's up or
+	// start, the caller lifts none: it names them (HoldsArg), and the worker
+	// plans the same in the fleet's turn and lifts each still as named before
+	// its starts, so no round starts one between the lift and the command's
+	// own starts and moves the plan, and a stop made since the hand-off, a
+	// second one of the same agent too, stands.
+	Lifts map[string]time.Time
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
 	Taken map[string]int
@@ -128,4 +133,66 @@ type RowSender interface {
 	// SentAs is the machine the rows are sent as.
 	SentAs() string
 	After(ctx context.Context, now time.Time, sights []spec.AgentSight, q spec.QueueRound, every time.Duration) []error
+}
+
+// Lifted is whether the crew's command lifts agent's hold made at: the one
+// it named, and not one made since.
+func (c *Crew) Lifted(agent string, at time.Time) bool {
+	named, ok := c.Lifts[agent]
+	return ok && named.Equal(at)
+}
+
+// HoldsArg is Lifts as a Command carries them: agent@when, comma-separated,
+// sorted; "" for none.
+func (c *Crew) HoldsArg() string {
+	named := make([]string, 0, len(c.Lifts))
+	for agent, at := range c.Lifts {
+		named = append(named, agent+"@"+at.UTC().Format(time.RFC3339Nano))
+	}
+	slices.Sort(named)
+	return strings.Join(named, ",")
+}
+
+// LiftNamed sets Lifts to the holds arg names (HoldsArg), never nil, so a
+// command that named none lifts none; a name that does not read is left
+// out, and its hold stands.
+func (c *Crew) LiftNamed(arg string) {
+	c.Lifts = map[string]time.Time{}
+	for h := range strings.SplitSeq(arg, ",") {
+		agent, when, _ := strings.Cut(h, "@")
+		if at, err := time.Parse(time.RFC3339Nano, when); err == nil && agent != "" {
+			c.Lifts[agent] = at
+		}
+	}
+}
+
+// StillLifted is each agent whose hold, read from holds in the command's
+// turn, is the one Lifts names, sorted: what the command lifts. With none
+// named it reads nothing.
+func (c *Crew) StillLifted(holds plan.Holds) ([]string, error) {
+	if len(c.Lifts) == 0 {
+		return nil, nil
+	}
+	held, err := holds.ReadStopped()
+	if err != nil {
+		return nil, err
+	}
+	var still []string
+	for agent, h := range held {
+		if c.Lifted(agent, h.At) {
+			still = append(still, agent)
+		}
+	}
+	slices.Sort(still)
+	return still, nil
+}
+
+// StopSince is a's stop that holds it though its command lifts holds: in
+// the Engine's worker, a stop made since the hand-off, which its caller
+// could not name; "" for none, and wherever the crew names no holds.
+func (c *Crew) StopSince(a plan.Agent) string {
+	if c.Lifts == nil {
+		return ""
+	}
+	return a.Stopped
 }
