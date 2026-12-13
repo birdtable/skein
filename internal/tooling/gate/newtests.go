@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"go/ast"
 	"go/build"
@@ -252,24 +251,45 @@ func newTestArgs(names []string, race bool, perRun time.Duration) []string {
 
 // newTests is the new-tests member: the Test functions a branch adds or changes, read from its
 // git diff -U0 against the push's base (the file the task writes), each package's run alone with
+// newTestsArgs reads new-tests' words: -race, then -timeout and its duration, then -measured and
+// -budgets each with a file, either or both, then the diff; and false for any other words.
+func newTestsArgs(args []string) (race bool, limit time.Duration, measured, budgets, diff string, ok bool) {
+	if len(args) > 0 && args[0] == "-race" {
+		race, args = true, args[1:]
+	}
+	if len(args) < 3 || args[0] != "-timeout" {
+		return race, 0, "", "", "", false
+	}
+	limit, err := time.ParseDuration(args[1])
+	if err != nil || limit <= 0 {
+		return race, 0, "", "", "", false
+	}
+	for args = args[2:]; len(args) == 3 || len(args) == 5; args = args[2:] {
+		switch {
+		case args[0] == "-measured" && measured == "" && args[1] != "":
+			measured = args[1]
+		case args[0] == "-budgets" && budgets == "" && args[1] != "":
+			budgets = args[1]
+		default:
+			return race, 0, "", "", "", false
+		}
+	}
+	return race, limit, measured, budgets, args[0], len(args) == 1
+}
+
 // -shuffle=on and -count=10 (and -race with -race first), every one of them past the first red,
 // each run given -timeout's time. It says the seconds its tests took and the wall time beside
 // them, and writes the first to -measured's file, which the member's budget judges.
 // No test changed is green at once.
 func newTests(ctx context.Context, args []string, o, e *lines) int {
-	fs := flag.NewFlagSet("new-tests", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	race := fs.Bool("race", false, "")
-	limit := fs.Duration("timeout", 0, "")
-	measured := fs.String("measured", "", "")
-	budgets := fs.String("budgets", "", "")
-	if fs.Parse(args) != nil || fs.NArg() != 1 || *limit <= 0 {
+	race, limit, measured, budgets, diffFile, ok := newTestsArgs(args)
+	if !ok {
 		e.f("usage: gate new-tests [-race] -timeout <duration above zero> [-measured <file>] [-budgets <file>] <diff>\n")
 		return 2
 	}
 	of := ""
-	if *budgets != "" {
-		bs, err := gatefile.Budgets(*budgets)
+	if budgets != "" {
+		bs, err := gatefile.Budgets(budgets)
 		if err != nil {
 			e.f("gate new-tests: %v\n", err)
 			return 2
@@ -278,7 +298,7 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 			of = " of " + strconv.FormatFloat(b.Limit, 'f', -1, 64) + "s"
 		}
 	}
-	diff, err := os.ReadFile(fs.Arg(0)) //nolint:gosec // the diff the task wrote in its own output folder
+	diff, err := os.ReadFile(diffFile)
 	if err != nil {
 		e.f("gate new-tests: %v\n", err)
 		return 2
@@ -296,8 +316,8 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 	code, ran, began := 0, 0.0, time.Now()
 	for _, pkg := range pkgs {
 		names := tests[pkg]
-		a := newTestArgs(names, *race, *limit)
-		rctx, cancel := context.WithTimeout(ctx, *limit*newTestRuns+30*time.Second)
+		a := newTestArgs(names, race, limit)
+		rctx, cancel := context.WithTimeout(ctx, limit*newTestRuns+30*time.Second)
 		stream, runErr := exec.CommandContext(rctx, "go", append(a, pkg)...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
 		cancel()
 		r := readNewRun(stream)
@@ -307,8 +327,8 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 		}
 	}
 	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", ran, of, time.Since(began).Seconds())
-	if *measured != "" {
-		if err := os.WriteFile(*measured, []byte(strconv.FormatFloat(ran, 'f', 1, 64)+"\n"), 0o600); err != nil { //nolint:gosec // the file the task names in its own output folder
+	if measured != "" {
+		if err := os.WriteFile(measured, []byte(strconv.FormatFloat(ran, 'f', 1, 64)+"\n"), 0o600); err != nil {
 			e.f("gate new-tests: %v\n", err)
 			return 2
 		}

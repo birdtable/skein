@@ -158,45 +158,45 @@ func TestEachNewTestRunHasItsOwnTime(t *testing.T) {
 // own elapsed time as go test reports it, and not the package's build or
 // what its TestMain does before m.Run: it writes that sum for the member's
 // budget, and says both it and the wall time, so the builds stay seen.
-// Here a TestMain sleeps 3 s before ten runs of a test that does nothing.
+// Here a TestMain sleeps 1 s before ten runs of a test that does nothing.
 //
 // What it costs when this fails: a package that builds its programs in
 // TestMain reads as over budget for the builds, and the budget says
 // nothing of how fast its new tests are.
 func TestNewTestsBudgetIsItsTestsTime(t *testing.T) {
 	t.Parallel()
-	gate := filepath.Join(t.TempDir(), "gate")
-	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", gate, "./internal/tooling/gate"); code != 0 {
-		t.Fatalf("go build the gate: exit %d\n%s", code, out)
+	gate := testkit.Build("./internal/tooling/gate").Path()
+	if gate == "" {
+		t.Fatal("go build the gate failed")
 	}
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	goVersion := strings.TrimPrefix(regexp.MustCompile(`(?m)^go \S+`).FindString(read(t, "go.mod")), "go ")
 	write(t, dir, "go.mod", "module plant\n\ngo "+goVersion+"\n")
 	write(t, dir, "slow/slow_test.go", "package slow\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"+
-		"func TestMain(m *testing.M) {\n\ttime.Sleep(3 * time.Second)\n\tos.Exit(m.Run())\n}\n\n"+
+		"func TestMain(m *testing.M) {\n\ttime.Sleep(time.Second)\n\tos.Exit(m.Run())\n}\n\n"+
 		"func TestQuick(t *testing.T) {\n\t_ = os.Getpid()\n}\n")
-	diff := filepath.Join(t.TempDir(), "new-tests.diff")
-	write(t, filepath.Dir(diff), "new-tests.diff", "+++ b/slow/slow_test.go\n@@ -0,0 +13,3 @@\n")
-	measured := filepath.Join(t.TempDir(), "new-tests.measured")
+	files := isolate.TempDir(t)
+	diff := write(t, files, "new-tests.diff", "+++ b/slow/slow_test.go\n@@ -0,0 +13,3 @@\n")
+	measured := filepath.Join(files, "new-tests.measured")
 	env := append(testkit.Clean(os.Environ()), "GOWORK=off", "GOFLAGS=")
-	budgets := write(t, t.TempDir(), "budgets.yaml", "format: 1\nbudgets:\n  - {id: new-tests, limit: 20, reason: \"a fixture\"}\n")
+	budgets := write(t, files, "budgets.yaml", "format: 1\nbudgets:\n  - {id: new-tests, limit: 20, reason: \"a fixture\"}\n")
 	out, code := isolate.Exec(t, dir, env, "", gate, "new-tests", "-timeout", "30s", "-measured", measured, "-budgets", budgets, diff)
 	if code != 0 || !strings.Contains(out, "ok: ./slow TestQuick, 10 shuffled runs each") {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
-	b, err := os.ReadFile(measured) //nolint:gosec // the test's own file
+	b, err := os.ReadFile(measured)
 	if err != nil {
 		t.Fatalf("no measured time: %v\n%s", err, out)
 	}
-	if secs, err := strconv.ParseFloat(strings.TrimSpace(string(b)), 64); err != nil || secs >= 2 {
-		t.Errorf("measured %q (%v), want the ten runs' time, under 2 s of the 3 s TestMain sleeps", b, err)
+	if secs, err := strconv.ParseFloat(strings.TrimSpace(string(b)), 64); err != nil || secs >= 0.5 {
+		t.Errorf("measured %q (%v), want the ten runs' time, under half the 1 s TestMain sleeps", b, err)
 	}
 	m := regexp.MustCompile(`new-tests: tests (\d+)s of 20s; wall (\d+)s \(builds and warm-up\)`).FindStringSubmatch(out)
 	if m == nil {
 		t.Fatalf("no line with both times:\n%s", out)
 	}
-	if wall, _ := strconv.Atoi(m[2]); wall < 3 {
-		t.Errorf("wall %ss, want at least the 3 s TestMain sleeps:\n%s", m[2], out)
+	if wall, _ := strconv.Atoi(m[2]); wall < 1 {
+		t.Errorf("wall %ss, want at least the 1 s TestMain sleeps:\n%s", m[2], out)
 	}
 }
 
@@ -208,7 +208,7 @@ func TestNewTestsBudgetIsItsTestsTime(t *testing.T) {
 // TestMain's warm-up again, and reads red on a package that warms first.
 func TestABudgetCountsTheMeasuredTimeWhereAMemberWroteOne(t *testing.T) {
 	t.Parallel()
-	out := t.TempDir()
+	out := isolate.TempDir(t)
 	write(t, out, "new-tests.start", "1000\n")
 	write(t, out, "plain.start", "1000\n")
 	write(t, out, "new-tests.measured", "14.2\n")
