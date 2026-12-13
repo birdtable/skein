@@ -13,8 +13,10 @@ import (
 // holding .githooks, read with no git.
 type armReads struct{}
 
-func (armReads) Cloned(string) bool                                  { return true }
-func (armReads) DefaultName(context.Context, string) (string, error) { return "origin/main", nil }
+func (armReads) Cloned(string) bool { return true }
+func (armReads) Default(context.Context, string) (string, string, error) {
+	return "origin/main", "1111", nil
+}
 func (armReads) HooksOnRef(context.Context, string, string, []string) (string, error) {
 	return ".githooks", nil
 }
