@@ -3,6 +3,7 @@ package engineclient
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -15,22 +16,32 @@ var _ spec.EngineReport = Client{}
 // every transcript of the span for the messages its sessions sent.
 const ReportTimeout = time.Minute
 
-// Report is what q's fleet did over its span: spec.ErrEngineNotOwned when
-// the engine does not own the fleet.
+// Report is what q's fleet did over its span, every page of it:
+// spec.ErrEngineNotOwned when the engine does not own the fleet.
 func (c Client) Report(ctx context.Context, q spec.ReportAsk) ([]spec.ReportAgent, error) {
 	q.Contract = spec.DoorVersion
-	body, err := json.Marshal(q)
-	if err != nil {
-		return nil, err
-	}
 	slow := c
 	slow.timeout = ReportTimeout
-	var got spec.EngineReportRows
-	if err := slow.call(ctx, http.MethodPost, spec.EngineReportPath, body, &got); err != nil {
-		return nil, err
+	out := []spec.ReportAgent{}
+	for {
+		body, err := json.Marshal(q)
+		if err != nil {
+			return nil, err
+		}
+		var got spec.EngineReportRows
+		if err := slow.call(ctx, http.MethodPost, spec.EngineReportPath, body, &got); err != nil {
+			return nil, err
+		}
+		if err := contract(got.Contract); err != nil {
+			return nil, err
+		}
+		out = append(out, got.Agents...)
+		if !got.More {
+			return out, nil
+		}
+		if len(got.Agents) == 0 {
+			return nil, fmt.Errorf("skein-engine says more of %s's span follows an empty page", q.Project)
+		}
+		q.After = got.Agents[len(got.Agents)-1].Agent
 	}
-	if err := contract(got.Contract); err != nil {
-		return nil, err
-	}
-	return got.Agents, nil
 }

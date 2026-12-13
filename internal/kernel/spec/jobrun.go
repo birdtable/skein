@@ -1,8 +1,10 @@
 package spec
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -59,17 +61,51 @@ func (r JobRun) Ran() (time.Duration, bool) {
 }
 
 // A JobRunsAsk narrows a read of the job history: runs of Machine started
-// at or after Since (zero: every run kept), and of Agent where it is set.
+// at or after Since (zero: every run kept), and of Agent where it is set,
+// after After where it is set, and at most Limit of them where it is above
+// 0. After and Limit read the history a page at a time: a key, not a count
+// of rows, so a run dropped as the oldest between two pages moves no other.
 type JobRunsAsk struct {
-	Machine string    `json:"machine"`
-	Since   time.Time `json:"since"`
-	Agent   string    `json:"agent,omitempty"`
+	Machine string     `json:"machine"`
+	Since   time.Time  `json:"since"`
+	Agent   string     `json:"agent,omitempty"`
+	After   *JobRunKey `json:"after,omitempty"`
+	Limit   int        `json:"limit,omitempty"`
+}
+
+// A JobRunKey is what tells a machine's runs apart, in the order the job
+// history reads them: when the run started, then its job, then its slot.
+type JobRunKey struct {
+	StartedAt time.Time `json:"started_at"`
+	Job       string    `json:"job"`
+	Slot      int       `json:"slot"`
+}
+
+// Key is r's JobRunKey.
+func (r JobRun) Key() JobRunKey { return JobRunKey{StartedAt: r.StartedAt, Job: r.Job, Slot: r.Slot} }
+
+// Compare is -1 where k reads before o, 1 where after, and 0 for the same run.
+func (k JobRunKey) Compare(o JobRunKey) int {
+	if c := k.StartedAt.Compare(o.StartedAt); c != 0 {
+		return c
+	}
+	if c := strings.Compare(k.Job, o.Job); c != 0 {
+		return c
+	}
+	return cmp.Compare(k.Slot, o.Slot)
+}
+
+// Asks is whether ask reads r, Limit aside.
+func (ask JobRunsAsk) Asks(r JobRun) bool {
+	return r.Machine == ask.Machine && !r.StartedAt.Before(ask.Since) && (ask.Agent == "" || r.Agent == ask.Agent) &&
+		(ask.After == nil || r.Key().Compare(*ask.After) > 0)
 }
 
 // JobHistory is the runs of skein job, kept in the machine's database.
 // KeepJobRun writes the row of r's machine, job, slot and start, over one
 // kept already, and drops every run of r's machine that started before
-// before (zero drops none); JobRuns is the runs ask names, the oldest first.
+// before (zero drops none); JobRuns is the runs ask names, in JobRunKey's
+// order.
 type JobHistory interface { //nolint:iface // port: the store implements it and skein job calls it, outside this package
 	KeepJobRun(ctx context.Context, r JobRun, before time.Time) error
 	JobRuns(ctx context.Context, ask JobRunsAsk) ([]JobRun, error)
@@ -95,8 +131,11 @@ type EngineJobRunsAsk struct {
 	Ask      JobRunsAsk `json:"ask"`
 }
 
-// EngineJobRuns answers EngineJobRunsAsk: the runs, the oldest first.
+// EngineJobRuns answers EngineJobRunsAsk: a page of the runs, in
+// JobRunKey's order, up to DoorPageBytes unless its one run is larger. More
+// says runs follow the last of these, which the next page reads after.
 type EngineJobRuns struct {
 	Contract int      `json:"contract"`
 	Runs     []JobRun `json:"runs"`
+	More     bool     `json:"more,omitempty"`
 }
