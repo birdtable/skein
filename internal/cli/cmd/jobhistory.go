@@ -10,13 +10,9 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
-	"github.com/birdtable/skein/internal/app/jobtake"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -80,50 +76,4 @@ func JobHistory(ctx context.Context, d paths.Dirs, o JobHistoryOptions) int {
 			con.Column(cmp.Or(r.Agent, "a person"), 20), con.Column(spent(r), 34), con.Note(r.Command))
 	}
 	return 0
-}
-
-// spent is r's wait, run time, exit and the load at each end, in words.
-func spent(r spec.JobRun) string {
-	parts := []string{"waited " + r.Waited().Round(time.Second).String()}
-	if ran, ok := r.Ran(); ok {
-		parts = append(parts, "ran "+ran.Round(time.Second).String(), "exit "+strconv.Itoa(*r.Exit))
-	} else {
-		parts = append(parts, "no end")
-	}
-	parts = append(parts, "load "+loadWord(r.LoadStart)+"→"+loadWord(r.LoadEnd))
-	return strings.Join(parts, ", ")
-}
-
-// loadWord is a load as a line shows it, "?" unread.
-func loadWord(l *float64) string {
-	if l == nil {
-		return "?"
-	}
-	return fmt.Sprintf("%.1f", *l)
-}
-
-// sinceWords is o's narrowing, in words.
-func sinceWords(o JobHistoryOptions) string {
-	var w string
-	if o.Agent != "" {
-		w += " of " + o.Agent
-	}
-	if o.Since > 0 {
-		w += " in the last " + o.Since.String()
-	}
-	return w
-}
-
-// jobHistoryOf is where skein job keeps a run of kind's at priority: this
-// machine's job history on the Engine, none without a client, with the
-// load and memory pressure machineInfo reads.
-func jobHistoryOf(d paths.Dirs, kind string, priority int) jobtake.History {
-	h := jobtake.History{Machine: agentrows.Machine(), Kind: kind, Priority: priority, Pulse: func() (*float64, string) {
-		i := machineInfo(d.State)
-		return i.Load, i.Pressure
-	}}
-	if EngineJobHistory != nil {
-		h.Runs = EngineJobHistory(d.State)
-	}
-	return h
 }
