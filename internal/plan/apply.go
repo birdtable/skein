@@ -30,6 +30,9 @@ type Deps struct {
 	Include func(ctx context.Context, in workspace.Include) ([]string, error)
 	// Arm arms an arm action's main clone with its hooks.
 	Arm func(ctx context.Context, a workspace.Arm) error
+	// Setup starts a repo's setup step beside the session h a start just
+	// made, and returns once it is started (lifecycle.SetupBeside).
+	Setup func(ctx context.Context, h spec.Handle, s workspace.Setup) error
 	// Spec is the start's spec for a, its files written: the settings and
 	// MCP files, the plugin, the config home (internal/cli/cmd's).
 	Spec func(a Agent) (spec.StartSpec, error)
@@ -457,9 +460,11 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", &runningError{agent: a.Name, held: held}
 		}
 	}
-	if _, err := d.Launcher.Start(ctx, project, a.Name, c); err != nil {
+	h, err := d.Launcher.Start(ctx, project, a.Name, c)
+	if err != nil {
 		return "", err
 	}
+	before += d.setup(ctx, h, act.Setup)
 	session := sp.SessionID
 	if resume {
 		session = o.Session
@@ -484,6 +489,22 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	reason += before
 	d.write(spec.LedgerLine{Project: project, Agent: a.Name, Action: did, Reason: reason, Config: e.Hash, Session: session, Ticket: ticket, PastLimit: act.PastLimit})
 	return did, nil
+}
+
+// setup starts the setup step a start names beside its session h, and says
+// how it went, ready to follow the start's reason: a step that could not
+// start is said, and the session runs on, its brief saying the step is due.
+func (d Deps) setup(ctx context.Context, h spec.Handle, s *workspace.Setup) string {
+	switch {
+	case s == nil:
+		return ""
+	case d.Setup == nil:
+		return "; its setup step was not started: nothing here starts one"
+	}
+	if err := d.Setup(ctx, h, *s); err != nil {
+		return "; its setup step was not started: " + err.Error()
+	}
+	return "; its setup step started beside it"
 }
 
 // beforeStart does what a start needs of the runtime first: the folder's trust
