@@ -1,6 +1,8 @@
 package machine
 
 import (
+	"io/fs"
+	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/keyclass"
@@ -27,6 +29,9 @@ func (Files) Machine(path string) (spec.MachineFile, error) {
 	}
 	return c, nil
 }
+
+// Stat is os.Stat.
+func (Files) Stat(path string) (fs.FileInfo, error) { return os.Stat(path) }
 
 // Wire wires Files as the build's spec.ConfigFiles, and returns what puts
 // back the one wired before.

@@ -22,6 +22,7 @@ internal/app/factfeed
 internal/app/lifecycle
 internal/app/runrecord
 internal/cli/cmd
+internal/config
 internal/app/capture
 internal/engine/host/door
 internal/app/statusread
@@ -35,6 +36,7 @@ internal/facts/ledger
 internal/facts/runlog
 internal/hook
 internal/jobs
+internal/machine
 internal/kernel/clock
 internal/kernel/spec
 internal/kernel/spec/bindingfake
