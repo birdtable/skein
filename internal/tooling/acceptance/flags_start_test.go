@@ -163,11 +163,20 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 		t.Errorf("start hub --json: exit %d, want refused and the cap as the guard:\n%s", r.Code, r.Out())
 	}
 
-	env["SKEIN_CLAUDE"] = "/nonexistent/claude"
+	// The list goes unreadable where the Engine's worker reads it too. A
+	// worker whose reading of the kept fleet is young answers from it, and
+	// the cap, R4's first guard, holds hub first; either way nothing starts
+	// (TestAKeptStartRefusesWhenTheWorkersListGoesUnread holds the list's
+	// words with room under the cap).
+	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-mode"), []byte("fail"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, args := range [][]string{{"start", "hub"}, {"start", "hub", "--apply"}} {
 		r := run(args...)
-		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {
-			t.Errorf("%v with claude unread: exit %d, want failed:\n%s", args, r.Code, r.Out())
+		unread := r.Code == ending.Code(ending.Failed) && strings.Contains(r.Out(), "claude's session list is unread")
+		capped := r.Code == ending.Code(ending.Refused) && strings.Contains(r.Out(), "hub is queued 1st: cap 1 reached")
+		if !unread && !capped || strings.Contains(calls(t, env), "new-session -d -s tidy_hub") {
+			t.Errorf("%v with claude unread: exit %d, want failed on the list or queued on the cap, and no session:\n%s", args, r.Code, r.Out())
 		}
 	}
 }
