@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/kernel/clock"
@@ -208,7 +208,7 @@ func Outside(jobs map[string]machine.Job, name string, argv []string) (Need, boo
 }
 
 // script is argv as one line a shell reads: a shell's -c script as it is,
-// or each word quoted by go-console's shell.Quote; a word no line
+// or each word quoted by go-shell's shell.Quote; a word no line
 // carries leaves the words as they are, for the match alone.
 func script(argv []string) string {
 	if len(argv) == 3 && slices.Contains([]string{"sh", "bash", "zsh", "dash"}, filepath.Base(argv[0])) && argv[1] == "-c" {
