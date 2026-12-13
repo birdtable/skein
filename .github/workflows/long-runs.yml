@@ -48,7 +48,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@479be8a0c12857f09cf1f13c679ff4269aca6fbc # main, 2026-12-10
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -367,9 +367,9 @@ jobs:
       # moved is true: the call's only-if-moved is false, so every night is a whole run, whether main
       # moved or not, and a green one says so on the issue. vuln is the call's govulncheck, and
       # unused-skips the allowed-skips entries no test needed, to be taken out.
-      - uses: birdtable/ci/actions/nightly-report@479be8a0c12857f09cf1f13c679ff4269aca6fbc # main, 2026-12-10
+      - uses: birdtable/ci/actions/nightly-report@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
         with:
-          ref: 479be8a0c12857f09cf1f13c679ff4269aca6fbc
+          ref: b067d99ec8a8725605edd99ffd2fdb716c218b5e
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: 'true'
           vuln: ${{ needs.nightly.outputs.vuln }}
