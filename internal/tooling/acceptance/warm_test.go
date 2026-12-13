@@ -17,7 +17,8 @@ import (
 // it would run the repo's setup step under its job and runs nothing;
 // --apply runs it there, with its env, in the build job's slot, which the
 // ledger's job taken line names as the agent's, and records the run; warm
-// then reads it not due, and a change to an input reads a run again.
+// then reads it not due, --again reads a run due all the same, and a change
+// to an input reads a run again.
 //
 // What it costs when this fails: a worktree's install is made without a
 // plan, or is never read as current, and each seat installs again for
@@ -70,6 +71,9 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	}
 	if again := clitest.RunIn(t, wt, caller, "warm"); again.Code != 0 || !strings.Contains(again.Out(), "is not due") {
 		t.Errorf("warm after its run: exit %d\n%s", again.Code, again.Out())
+	}
+	if asked := clitest.RunIn(t, wt, caller, "warm", "--again"); asked.Code != 0 || !strings.Contains(asked.Out(), "under skein job build with DEPS_DIR set: asked again") {
+		t.Errorf("warm --again after its run: exit %d\n%s", asked.Code, asked.Out())
 	}
 	if err := os.WriteFile(filepath.Join(wt, "deps.lock"), []byte("v2"), 0o600); err != nil {
 		t.Fatal(err)

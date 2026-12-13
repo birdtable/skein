@@ -23,8 +23,13 @@ import (
 
 // compactRule is the rule the tests compact under: a quarter free, and a
 // hold long enough for a loaded machine, as the Engine's is not.
+// compactRule's hold is a bound no case here is about, so a slow runner does
+// not refuse a swap that was only late: the hold's refusal is the row of
+// TestACompactionThatFailsLeavesTheFileAsItWas with a hold of a nanosecond, and
+// that the writer is not held through the copy is TestTheSweepShrinksTheFile's
+// writes during it.
 func compactRule() spec.CompactRule {
-	return spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: 2 * time.Second}
+	return spec.CompactRule{MinFree: 0.25, MaxReplay: 100_000, Hold: time.Minute}
 }
 
 // sweptDB is a writer over a made-up database of 400,000 old rows, 80% of
@@ -182,7 +187,14 @@ func TestTheSweepShrinksTheFile(t *testing.T) {
 	var during int64
 	w.copied = func() {
 		// the copy is made: the writer goes on while it waits for the replay
+		// a writer held through the copy makes none, and the case ends here
+		// at a deadline that is no speed bar: a hang's verdict
+		end := time.Now().Add(readHang)
 		for at := wr.calls.Load(); wr.calls.Load() < at+20; {
+			if time.Now().After(end) {
+				t.Errorf("the writer made no 20 writes in %s while the copy waited: held through the copy", readHang)
+				return
+			}
 			runtime.Gosched()
 		}
 		during = wr.calls.Load()

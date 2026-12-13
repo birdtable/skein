@@ -20,3 +20,5 @@ rss_peak	integer	yes	0
 load_max	real	yes	0
 load_mean	real	yes	0
 load_suspect	bool	no	0
+tree	text	yes	0
+proves	text	yes	0
