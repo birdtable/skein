@@ -286,6 +286,25 @@ tasks:
     cmds:
       - '{{.G}} hold'
       - {task: held, vars: {RUN: tier-verify, TAKE: check heavy, EXTRA: FULL=1}}
+  # The release's annotated tag, made in a clone of the commit and left there: birdtable/ci's tag-push.yml
+  # runs this with a token that reads, takes the tag, and pushes it from a job of its own (tag.yml). It
+  # refuses a tag that is not vX.Y.Z or vX.Y.Z-rc.N (with -ci-test or without), a sha that is not a full
+  # commit, and a commit main does not hold; the push job refuses a tag the remote has.
+  release-tag:
+    desc: Makes the annotated tag TAG on the commit SHA, which main holds (tag.yml runs it)
+    dir: '{{.ROOT}}'
+    requires:
+      vars: [TAG, SHA]
+    cmds:
+      - |
+        fail() { echo "release-tag: $1" >&2; exit 1; }
+        [[ '{{.TAG}}' =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?(-ci-test)?$ ]] || fail "not vX.Y.Z or vX.Y.Z-rc.N, with -ci-test or without: {{.TAG}}"
+        [[ '{{.SHA}}' =~ ^[0-9a-f]{40}$ ]] || fail "not a full commit sha: {{.SHA}}"
+        [[ "$(git rev-parse HEAD)" == '{{.SHA}}' ]] || fail "this clone is not at {{.SHA}}"
+        git merge-base --is-ancestor '{{.SHA}}' origin/main || fail "{{.SHA}} is not on main"
+        git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+          tag -a '{{.TAG}}' -m 'skein {{.TAG}}' '{{.SHA}}'
+        echo "release-tag: {{.TAG}} is an annotated tag on {{.SHA}}"
   release-mac:
     desc: A release's tiers on the Mac, every member over every package, in the check and heavy-test slots
     cmds: [{task: held, vars: {RUN: tier-release, TAKE: check heavy, EXTRA: 'FULL=1 TESTALL=1 SKEIN_VERIFY=all{{if .GOPROVEN}} GOPROVEN=1{{end}}'}}]

@@ -1,0 +1,3 @@
+# The release programs the called workflows install from this repository, by sha256: tag-push.yml's task runner,
+# the release binary for the Linux runner (v3.54.0, the version tools/task.mod pins). Another line form is setup-go-lib's and builds from source.
+task linux amd64 680859dbb4d881a9c72d4d9a8f510825450849af8567deacd7302c01124416fb https://github.com/go-task/task/releases/download/v3.54.0/task_linux_amd64.tar.gz
