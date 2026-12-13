@@ -20,20 +20,14 @@ on:
         description: The full commit sha the proven drain landed as, on main
         required: true
 
-# The standard concurrency block, skein's test.yml's (birdtable/skein#637): tools/callers writes it
-# into every caller with tag as the file's name without .yml, and own-ci is red on a caller whose
-# `concurrency:` is not this value for its own name. Its page: docs/own-ci.md, "The concurrency block".
-#
-# A drain's pull request has the group <file>-<ref> once it is marked ready or labelled, and a builder's
-# pull request labelled ci:full has <file>-ci-full-<ref>: a newer run in either cancels the older. Both
-# key on github.ref (refs/pull/<n>/merge), so a fork's pull request of the same branch name cancels only
-# its own runs.
-# Every other run (a push, main, a tag, a schedule, the merge queue, a dispatch, a pull request that
-# runs nothing) has a group of its own run, so it cancels nothing and nothing cancels it. Each group
-# starts with the file's name, so no two files of a repository share one.
+# birdtable/ci's standard concurrency block (actions/verdict/concurrency.yml; docs/own-ci.md, "The
+# concurrency block"): a newer run of a drain's ready pull request, or of one labelled ci:full, cancels
+# the older, and no other run is cancelled. A label that is not ci:full, ci:os or ci:race-all, a push, a
+# schedule, the merge queue and a dispatch each have a group of their own run.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('tag-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('tag-label-{0}', github.run_id)
     || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('tag-{0}', github.ref)
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('tag-ci-full-{0}', github.ref)
     || format('tag-{0}', github.run_id) }}
@@ -49,7 +43,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
     with:
       tasks: |
         release-tag
