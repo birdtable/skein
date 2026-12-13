@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), warmCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -732,6 +732,29 @@ Without --apply it says the line and the file and writes nothing.
 			return exitErr(cmd.LogNow(c.Context(), cmd.LogNowOptions{File: file(c), Text: strings.Join(a, " ")}))
 		},
 	}, "Write it (default: say what would be written)"))
+	return c
+}
+
+func warmCmd() *cobra.Command {
+	var again bool
+	c := withApply(&cobra.Command{
+		Use:   names.Warm,
+		Short: "Run this worktree's setup step where it is due",
+		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) is a
+command run in a worktree under a job: in a worktree it has never run in,
+and, where it says so, when files it names change. {warm} reads whether it is
+due here, and why; with --apply it runs it and records the run.
+
+  skein {warm}
+  skein {warm} --apply
+  skein {warm} --again --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			f := file(c)
+			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
+		},
+	}, "Make them (default: say what would happen)")
+	c.Flags().BoolVar(&again, "again", false, "Run the step whether it is due or not")
 	return c
 }
 

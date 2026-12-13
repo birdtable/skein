@@ -83,7 +83,7 @@ func (c *Crew) Folders(ctx context.Context, p *plan.Plan) {
 		if n.Unread != "" {
 			p.Warnings = append(p.Warnings, n.Unread)
 		}
-		out = append(out, act)
+		out = append(out, c.withSetup(act, n.Make))
 	}
 	p.Actions = c.arms(ctx, out, p)
 }
