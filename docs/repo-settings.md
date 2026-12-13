@@ -121,7 +121,7 @@ Read back: `gh api repos/birdtable/skein/rulesets`, then
 Named `tags`, on `refs/tags/v*` and `refs/tags/**/v*`, active. A published Go version can never be
 withdrawn, so a version tag is never moved or deleted (`deletion`, `non_fast_forward`, `update`),
 with no bypass actor. It has no `creation` rule: any writer's token can make a version tag, and
-`tag.yml` makes the release's through the API with the workflow's own token (docs/releasing.md),
+`tag.yml` makes the release's through birdtable/ci's tag-push.yml, whose push job holds the workflow's own token (docs/releasing.md),
 which needs no setting here. A bypass for the GitHub Actions app is not to be added: a ruleset's
 bypass covers every rule in it, so the app would pass `deletion`, `update` and `non_fast_forward`
 too, and any job holding `contents: write` could move a version tag. Closing creation, if it is

@@ -6,15 +6,16 @@ import (
 	"testing"
 )
 
-// tag.yml makes the release's annotated tag through the GitHub API, on the commit a proven drain
-// landed as: a tag object, then the ref that names it, read back; never a push from a Mac. It is
-// started by hand, runs from main, takes no action and checks nothing out, so no code of the
-// tree runs under its one write token, and it moves no tag that exists.
+// tag.yml is a thin caller of birdtable/ci's tag-push.yml: a run a person starts naming the tag and the
+// commit, from main, and nothing else. The tag is made by the Taskfile's release-tag, in a clone of the
+// commit, under a token that reads; tag-push.yml's push job alone writes, and refuses a tag the remote
+// has. It makes an annotated tag (release.yml's guard refuses a lightweight one), never moves one, and
+// holds no job or step of its own.
 //
-// What it costs when this fails: a lightweight tag that release.yml's guard refuses, a tag on a
-// commit main does not hold, a version tag moved after the proxy has seen it, or a token that
-// creates refs under code from a pull request.
-func TestTheTagWorkflowMakesAnAnnotatedTagThroughTheAPIAndNothingElse(t *testing.T) {
+// What it costs when this fails: a lightweight tag that release.yml's guard refuses, a tag on a commit
+// main does not hold, a version tag moved after the proxy has seen it, or a write token under code of
+// the tree.
+func TestTheTagWorkflowIsACallerOfTagPushAndTheTaskMakesTheAnnotatedTag(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/tag.yml")
 	var code []string
@@ -32,41 +33,55 @@ func TestTheTagWorkflowMakesAnAnnotatedTagThroughTheAPIAndNothingElse(t *testing
 	if len(jobs) != 1 || jobs["tag"] == nil {
 		t.Fatalf("tag.yml's jobs are %d, want tag alone", len(jobs))
 	}
+	job := strings.Join(jobs["tag"], "\n")
 	if !strings.Contains(wf, "\npermissions:\n  contents: read\n") {
 		t.Error("tag.yml's token is not contents: read at the top")
 	}
-	if n := strings.Count(does, ": write"); n != 1 || !strings.Contains(strings.Join(jobs["tag"], "\n"), "\n      contents: write") {
+	if n := strings.Count(does, ": write"); n != 1 || !strings.Contains(job, "\n      contents: write") {
 		t.Errorf("tag.yml holds %d write permissions, want contents: write on the tag job alone", n)
 	}
-	for _, bad := range []string{"uses:", "secrets.", "pull_request", "git push", "git tag", "actions/checkout", "--force", "-X PATCH", "-X DELETE"} {
+	if !regexp.MustCompile(`(?m)^    uses: birdtable/ci/\.github/workflows/tag-push\.yml@[0-9a-f]{40} # main$`).MatchString(job) {
+		t.Error("tag.yml's job does not call tag-push.yml pinned at a full commit")
+	}
+	for _, bad := range []string{"steps:", "secrets.", "git push", "actions/checkout", "--force"} {
 		if strings.Contains(does, bad) {
 			t.Errorf("tag.yml holds %q", bad)
 		}
 	}
-	// the annotated tag object first, then the ref naming it, and the ref read back
-	iObj := strings.Index(does, `-X POST "repos/$REPO/git/tags"`)
-	iRef := strings.Index(does, `-X POST "repos/$REPO/git/refs"`)
-	if iObj < 0 || iRef < iObj {
-		t.Error("tag.yml does not make the tag object (git/tags) before the ref (git/refs)")
-	}
-	if !strings.Contains(does, `[[ "$kind" == tag && "$ref_obj" == "$obj" ]]`) {
-		t.Error("tag.yml does not read back that the ref names an annotated tag")
-	}
-	// every refusal comes before anything is created
 	for _, want := range []string{
-		`[[ "$RUN_REF" == refs/heads/main ]]`,
-		`^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?(-ci-test)?$`,
-		`^[0-9a-f]{40}$`,
-		`compare/$SHA...main`,
-		`git/ref/tags/$TAG`,
+		"github.ref == 'refs/heads/main'",
+		"release-tag",
+		"source: ${{ inputs.sha }}",
+		"TAG=${{ inputs.tag }}",
+		"SHA=${{ inputs.sha }}",
 	} {
-		i := strings.Index(does, want)
-		if i < 0 || i > iObj {
-			t.Errorf("tag.yml does not check %q before it creates the tag", want)
+		if !strings.Contains(does, want) {
+			t.Errorf("tag.yml does not hold %q", want)
 		}
 	}
-	if !regexp.MustCompile(`(?m)^\s+group: tag-\$\{\{ inputs\.tag \}\}$`).MatchString(wf) {
-		t.Error("tag.yml's concurrency is not one group a tag")
+	// the task refuses before it makes anything, and makes an annotated tag
+	tf := readRepoFile(t, "Taskfile.yml")
+	i := strings.Index(tf, "\n  release-tag:\n")
+	if i < 0 {
+		t.Fatal("Taskfile.yml has no release-tag task")
+	}
+	task := tf[i:]
+	iTag := strings.Index(task, "tag -a '{{.TAG}}'")
+	if iTag < 0 {
+		t.Fatal("release-tag does not make an annotated tag (git tag -a)")
+	}
+	for _, want := range []string{
+		`^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?(-ci-test)?$`,
+		`^[0-9a-f]{40}$`,
+		`git merge-base --is-ancestor '{{.SHA}}' origin/main`,
+	} {
+		if j := strings.Index(task, want); j < 0 || j > iTag {
+			t.Errorf("release-tag does not check %q before it makes the tag", want)
+		}
+	}
+	// tag-push.yml installs the task runner from this file, as a release binary
+	if !regexp.MustCompile(`(?m)^task linux amd64 [0-9a-f]{64} https://\S+$`).MatchString(readRepoFile(t, "tools.lock")) {
+		t.Error("tools.lock has no 'task linux amd64 <sha256> <https url>' line, which tag-push.yml reads")
 	}
 }
 

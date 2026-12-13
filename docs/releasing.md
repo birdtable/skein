@@ -95,8 +95,8 @@ script it names must exist, and every asset it lists must be one the release bui
 
 4. **`tag.yml` makes the tag on the commit the drain landed as.** A person starts it by hand,
    naming the tag and the full sha (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`).
-   It makes the annotated tag object and then the ref through the GitHub API, which `guard`'s
-   `hatch tag --tagged` needs (a ref alone is a lightweight tag), and refuses a run not on main,
+   It is a caller of birdtable/ci's `tag-push.yml`: the Taskfile's `release-tag` makes the annotated tag in a clone of the commit, under a token that reads, which `guard`'s
+   `hatch tag --tagged` needs (a ref alone is a lightweight tag), and `tag-push.yml`'s push job, the one that writes, pushes it. It refuses a run not on main,
    a sha main does not hold, a tag that exists and a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`
    (with `-ci-test` or without). It never moves a tag, reads no notes and no proof (the release's
    `guard` and `verdict` do), and a tag made with the workflow's token starts no workflow: not

@@ -214,7 +214,7 @@ beside it, refuses, naming both trees, and so does a proof line with no `fuzz-lo
 that run is the tag's proof: `proof` and `proved`, which keeps the `proved-tree-<tree>`
 artifact. With that run green and the drain landed on main with its tree, a person makes the
 annotated tag on main with `tag.yml` (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`,
-through the GitHub API; `task release` runs the Mac's tiers first, and no tag is pushed from a Mac), which starts no
+by birdtable/ci's `tag-push.yml`; `task release` runs the Mac's tiers first, and no tag is pushed from a Mac), which starts no
 build. Then they start three workflows by hand, each naming the tag: `release.yml`, which builds and publishes; `module.yml`, the first fetch of the version
 through the Go module proxy and its page on pkg.go.dev (the proxy keeps what it first sees of a
 version for good, so only a tag meant to be public); and `go-live.yml`, `go install` of the tag
