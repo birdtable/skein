@@ -8,6 +8,7 @@ package hooks
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -298,9 +299,12 @@ func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) strin
 	}
 	pushes, ok := gate.Pushes(append([]string{"git"}, words...))
 	def, err := d.Default(d.ctx(), at)
-	if c.Unknown != "" || !ok || err != nil {
+	if c.Unknown != "" {
 		t.other++
 		return ""
+	}
+	if !ok || err != nil {
+		return t.unread(at, ok, err, d)
 	}
 	if len(pushes) == 0 {
 		pushes = []gate.Push{{Src: "HEAD", Dst: d.Branch(d.ctx(), at)}}
@@ -311,6 +315,8 @@ func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) strin
 			continue
 		}
 		switch fleet, err := d.PushedRoster(d.ctx(), d.Env.Project, at, p.Src, t.commits); {
+		case errors.Is(err, ErrRosterUnread):
+			return fmt.Sprintf("skein gate: this push to %s is refused: %v", def, err)
 		case !fleet:
 			t.other++
 		case err != nil:
@@ -321,6 +327,27 @@ func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) strin
 			t.loaded++
 		}
 	}
+	return ""
+}
+
+// unread judges a push from at, a folder the line names, whose push words (ok
+// false) or default branch (err) could not be read, so where it lands is
+// not known: one from the roster's repo is refused, naming what was not
+// read, as a gate that can't run refuses (R9); one from another repo is
+// another's, as before.
+func (t *tally) unread(at string, ok bool, err error, d Deps) string {
+	what := "its default branch was not read: " + fmt.Sprint(err)
+	if !ok {
+		what = "the line's push could not be read whole"
+	}
+	fleet, ferr := d.PushedRoster(d.ctx(), d.Env.Project, at, "HEAD", t.commits)
+	switch {
+	case errors.Is(ferr, ErrRosterUnread):
+		return "skein gate: this push is refused: " + what + "; and " + ferr.Error()
+	case fleet:
+		return "skein gate: this push from the fleet's roster repo is refused: " + what
+	}
+	t.other++
 	return ""
 }
 
