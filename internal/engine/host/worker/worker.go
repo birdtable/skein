@@ -92,7 +92,9 @@ func Run(ctx context.Context, w spec.Workers) error {
 // being owned since, listed anew: it ends itself once no Command waits, so
 // none is cut off while it applies one, and the owned fleet's worker starts
 // after it. A worker that ended is forgotten, so its fleet listed again has
-// one again.
+// one again. Once ctx has ended, no worker starts: a stop that came while
+// match waited on a worker's end has ended the others too, and fleets is the
+// list from before it.
 func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
@@ -115,6 +117,9 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		<-w.done
 		c.forget(name)
 		delete(workers, name)
+	}
+	if ctx.Err() != nil {
+		return
 	}
 	for _, f := range fleets {
 		if _, ok := workers[f.Name]; ok {
