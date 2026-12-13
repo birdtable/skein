@@ -409,6 +409,7 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit+wait)
 	defer cancel()
+	ctx = context.WithValue(ctx, callBound{}, limit+wait)
 	client, addr, err := c.client(0)
 	if err != nil {
 		return 0, err

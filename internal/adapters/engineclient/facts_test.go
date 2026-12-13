@@ -3,8 +3,9 @@ package engineclient
 import (
 	"context"
 	"errors"
-	"io"
+	"fmt"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
@@ -48,37 +49,51 @@ func TestTheClientKeepsTheFactRowsContract(t *testing.T) {
 	}
 }
 
-// A put of facts waits as a write does, spec.EngineWriteWait, not the
-// Timeout a call answered from memory is given: the engine's writer takes
-// it in below every request, so a loaded machine takes seconds over it.
-// Through a socket that never answers, a caller's bound past Timeout is the
-// one the put waits out.
+// A put of facts is given the bound of a write, spec.EngineWriteWait, not
+// the Timeout of a call the engine answers from memory: the engine's writer
+// takes it in below every request, so a loaded machine takes seconds over
+// it. A read of where a file is held keeps Timeout.
 //
 // What it costs when this fails: a put the engine is still writing is given
 // up on a busy machine, and its notes wait PutHold and are sent again.
 func TestAPutOfFactsWaitsAsAWriteDoes(t *testing.T) {
 	t.Parallel()
-	bound := Timeout + 500*time.Millisecond
-	ctx, cancel := context.WithTimeout(t.Context(), bound)
-	defer cancel()
-	began := time.Now()
-	_, err := New("engine.sock", silent{t}).PutFacts(ctx, "acme", nil, nil)
-	if took := time.Since(began); !errors.Is(err, context.DeadlineExceeded) || took < bound {
-		t.Errorf("PutFacts through a socket that never answers: %v after %v, want the caller's %v waited out", err, took, bound)
+	for call, tc := range map[string]struct {
+		do   func(Client) error
+		want time.Duration
+	}{
+		"PutFacts": {func(c Client) error { _, err := c.PutFacts(t.Context(), "acme", nil, nil); return err }, spec.EngineWriteWait},
+		"FactsHeld": {func(c Client) error {
+			_, _, err := c.FactsHeld(t.Context(), "acme", transcriptfact.FileID{}, spec.FactRead{})
+			return err
+		}, Timeout},
+	} {
+		d := &bounds{}
+		if err := tc.do(New("engine.sock", d)); !errors.Is(err, spec.ErrEngineDown) {
+			t.Errorf("%s through a dial nothing answers: %v, want ErrEngineDown", call, err)
+		}
+		if len(d.given) != 1 || d.given[0] != tc.want {
+			t.Errorf("%s was given %v, want one dial bound by %v", call, d.given, tc.want)
+		}
 	}
 }
 
-// silent is a LocalDialer whose every dial reaches a socket that reads
-// what it is sent and never answers.
-type silent struct{ t *testing.T }
-
-func (s silent) Local(context.Context, string) (net.Conn, error) {
-	ours, theirs := net.Pipe()
-	go func() { _, _ = io.Copy(io.Discard, theirs) }()
-	s.t.Cleanup(func() { _ = theirs.Close() })
-	return ours, nil
+// bounds is a LocalDialer that keeps the bound of each call it is asked to
+// dial for and reaches nothing.
+type bounds struct {
+	mu    sync.Mutex
+	given []time.Duration
 }
 
-func (s silent) Until(ctx context.Context, addr string, _ time.Time) (net.Conn, error) {
-	return s.Local(ctx, addr)
+func (b *bounds) Local(ctx context.Context, addr string) (net.Conn, error) {
+	if d, ok := boundOf(ctx); ok {
+		b.mu.Lock()
+		b.given = append(b.given, d)
+		b.mu.Unlock()
+	}
+	return nil, fmt.Errorf("%w: %s", ErrNotRunning, addr)
+}
+
+func (b *bounds) Until(ctx context.Context, addr string, _ time.Time) (net.Conn, error) {
+	return b.Local(ctx, addr)
 }

@@ -16,6 +16,18 @@ import (
 // caller's own context ending are never this.
 var ErrNotRunning = errors.New("nothing listens on the socket")
 
+// callBound keys the bound of the call a dial is made for. The HTTP
+// transport dials on a context of its own, without the call's deadline but
+// with its values, so a LocalDialer reads the bound from boundOf.
+type callBound struct{}
+
+// boundOf is the bound of the call ctx dials for, false where it names
+// none.
+func boundOf(ctx context.Context) (time.Duration, bool) {
+	d, ok := ctx.Value(callBound{}).(time.Duration)
+	return d, ok
+}
+
 // A LocalDialer reaches a socket on this machine by its path. Local dials
 // once: no file at the path, or a connection refused, is ErrNotRunning; a
 // permission refused is fs.ErrPermission, and a context that ended is its
