@@ -1,0 +1,3 @@
+body: |-
+  - A run that ended red at a mean load above the machine's cores is now also told to the lead of the agent that made it, with the agent's own line: rerun alone before you diagnose.
+time: 2026-12-12T20:00:00.000000Z
