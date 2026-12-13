@@ -1,2 +1,0 @@
-body: '- A start on a machine near its limit now waits up to 15 seconds, not 5, to read which processes run `claude` as it launches, so a loaded machine no longer refuses it at 5 seconds. Past 15 seconds it still starts nothing, and it says the command lines took longer than 15s to read, where it said "context deadline exceeded"; the ledger keeps how long it waited. The read itself now ends at those 15 seconds, so a stalled process no longer leaves a read running behind each start.'
-time: 2026-12-13T08:35:00.000000Z
