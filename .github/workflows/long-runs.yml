@@ -278,7 +278,7 @@ jobs:
       # unused-skips the allowed-skips entries no test needed, to be taken out.
       - uses: birdtable/ci/actions/nightly-report@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
         with:
-          ref: d44901878b3d3643595e4b240807569ea85f2960
+          ref: ebe946b96243fc5d4f60b4a0f52837c67e805015
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: 'true'
           vuln: ${{ needs.nightly.outputs.vuln }}

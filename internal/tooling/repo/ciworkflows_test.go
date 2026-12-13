@@ -1004,3 +1004,17 @@ func TestTheNoTestPackagesHaveNoTests(t *testing.T) {
 		}
 	}
 }
+
+// The nightly-report action refuses a run whose ref input is not the commit in its own uses line, so
+// a repin that moves one and not the other turns every night red before it writes the issue.
+func TestTheNightlyReportsRefIsTheCommitItIsLoadedAt(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/long-runs.yml")
+	m := regexp.MustCompile(`(?s)uses: birdtable/ci/actions/nightly-report@([0-9a-f]{40})\b.*?\bref: ([0-9a-f]{40})\b`).FindStringSubmatch(wf)
+	if m == nil {
+		t.Fatal("long-runs.yml has no nightly-report step with a ref of 40 hex characters")
+	}
+	if m[1] != m[2] {
+		t.Errorf("nightly-report is loaded at %s but its ref is %s", m[1], m[2])
+	}
+}
