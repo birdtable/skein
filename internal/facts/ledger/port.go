@@ -45,6 +45,22 @@ func (p Port) LedgerLines(project string) ([]spec.LedgerLine, int, error) {
 	return out, bad, nil
 }
 
+var _ spec.LedgerTail = Port{}
+
+// LedgerLinesAfter is ReadAfter of project, each line since as a
+// spec.LedgerLine.
+func (p Port) LedgerLinesAfter(project string, after int) (tail []spec.LedgerLine, total, bad int, err error) {
+	lines, total, bad, err := ReadAfter(p.Dirs, project, after)
+	if err != nil {
+		return nil, 0, bad, err
+	}
+	tail = make([]spec.LedgerLine, len(lines))
+	for i, l := range lines {
+		tail[i] = l.Spec()
+	}
+	return tail, total, bad, nil
+}
+
 // LineOf is l as a Line, its chain left for the ledger to fill.
 func LineOf(l spec.LedgerLine) Line {
 	return Line{At: l.At, Project: l.Project, Agent: l.Agent, Action: l.Action, Reason: l.Reason, By: l.By,

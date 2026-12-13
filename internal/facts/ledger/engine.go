@@ -104,6 +104,21 @@ func (e *Engine) Lines(d paths.Dirs, project string) ([]Line, int, error) {
 	return slices.Clone(c.lines), c.bad, nil
 }
 
+// LinesAfter is this machine's chain of project past its first after
+// lines, and how many it holds in all: what a poll that holds after lines
+// asks, copying no more of the ledger than the lines since. A chain of no
+// more than after lines hands back none.
+func (e *Engine) LinesAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
+	c, err := e.read(context.Background(), d, project) //nolint:forbidigo // go.concurrency.1: the client bounds the read, as Lines'
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if after < len(c.lines) {
+		tail = slices.Clone(c.lines[max(after, 0):])
+	}
+	return tail, len(c.lines), c.bad, nil
+}
+
 // read is the fleet's chain as it stands: what is held, and what is past
 // it. The engine is asked from the last line held on, and an answer that
 // does not start with that line is another chain, read from its start.
