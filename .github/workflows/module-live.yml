@@ -32,7 +32,7 @@ concurrency:
 jobs:
   live:
     if: ${{ !github.event.repository.private }}
-    uses: birdtable/ci/.github/workflows/go-module-live.yml@aadd8cfcd0276242b674dd316c579f97877ad4c1 # main
+    uses: birdtable/ci/.github/workflows/go-module-live.yml@bd83bdcfbf68d949d3ef2eaa5c9124d964f8e3e5 # main
     with:
       module: github.com/birdtable/skein
       tag: ${{ inputs.tag || github.ref_name }}
