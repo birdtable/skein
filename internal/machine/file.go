@@ -485,6 +485,13 @@ type Job struct {
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
+	// Proves are the tiers a run of this job proves of the tree it ran on,
+	// each with the permission-rule patterns, as Commands are, of the
+	// commands that count: a run of one that exits 0 on a clean worktree is
+	// that tier's proof of its tree (skein proven --tier), and a second run
+	// of the same command on a proven tree does not run. Unset, no run of
+	// the job proves anything.
+	Proves map[string][]string `toml:"proves"`
 }
 
 // DefaultStallAfter is a job's stall_after when machine.toml leaves it unset.
@@ -944,6 +951,7 @@ func (c Config) checkJobs() []error {
 				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
 			}
 		}
+		errs = append(errs, checkProves(name, j.Proves)...)
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {

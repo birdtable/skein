@@ -31,6 +31,9 @@ type History struct {
 	// Measure starts reading what the run uses and the load it runs under,
 	// and its stop returns what it read; nil measures nothing.
 	Measure func() (stop func() Measured)
+	// Tree reads the tree of the clean worktree at dir, for a run that
+	// proves a tier (Proven); nil is CleanTree.
+	Tree TreeAt
 }
 
 // Measured is what a run used and the load it ran under, each nil where it
@@ -51,6 +54,10 @@ type Timer struct {
 	run                          spec.JobRun
 	told                         bool
 	stopMeasure                  func() Measured
+	// tier and tree are what the run proves of the tree it runs on (Proving),
+	// and treeNow reads the tree again at the release.
+	tier, tree string
+	treeNow    func() string
 }
 
 // Ask starts the wait for a slot of job. command comes masked.
@@ -69,7 +76,7 @@ func (t *Timer) Keeping(h History) *Timer {
 func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) time.Duration {
 	t.taken = time.Now()
 	t.run = spec.JobRun{Machine: t.h.Machine, Job: t.job, Slot: slot, QueuedAt: instant(t.asked), StartedAt: instant(t.taken),
-		Project: t.project, Agent: t.agent, Kind: t.h.Kind, Priority: t.h.Priority, Command: t.command}
+		Project: t.project, Agent: t.agent, Kind: t.h.Kind, Priority: t.h.Priority, Command: t.command, Proves: t.tier, Tree: t.tree}
 	if t.h.Pulse != nil {
 		t.run.LoadStart, t.run.PressureStart = t.h.Pulse()
 	}
@@ -100,6 +107,9 @@ func (t *Timer) Release(ctx context.Context, free func() error, exit int, tell f
 	}
 	ended := instant(end)
 	t.run.EndedAt, t.run.Exit = &ended, &exit
+	if t.run.Tree != "" && (t.treeNow == nil || t.treeNow() != t.run.Tree) {
+		t.run.Tree = ""
+	}
 	if t.h.Pulse != nil {
 		t.run.LoadEnd, t.run.PressureEnd = t.h.Pulse()
 	}
