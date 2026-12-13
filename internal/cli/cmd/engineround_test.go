@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -379,5 +380,60 @@ func TestAnUnreadEngineRefusesUpAndStart(t *testing.T) { //nolint:paralleltest /
 	dryRun(t, true)
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code == 4 || len(p.starts()) != 0 {
 		t.Errorf("a dry up: exit %d, starts %v\n%s", code, p.starts(), out)
+	}
+}
+
+// An up whose plan a round of the fleet's own did part of before its
+// Command came up is answered moved, plans again, and hands on what is
+// left, which names nothing the plan shown did not: here the round started
+// the builder, and the up ends done with nothing more to start.
+//
+// What it costs when this fails: an up typed beside the fleet's round,
+// as after a roster edit the round reads, ends not ready though the fleet
+// is as the person asked.
+func TestAnUpARoundDidPartOfHandsOnWhatIsLeft(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	var p *project
+	first := true
+	p, door := engined(t, func() {
+		if first {
+			first = false
+			if code := Start(StartOptions{File: p.file, Name: "builder"}); code != 0 {
+				t.Errorf("the round's start: exit %d", code)
+			}
+		}
+	})
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 0 || len(p.starts()) != 1 || len(door.sent) != 3 || !strings.Contains(out, "the fleet moved since this plan") {
+		t.Errorf("exit %d, starts %v, %d sent: want 0, the round's one start, and up handed twice beside it\n%s", code, p.starts(), len(door.sent), out)
+	}
+}
+
+// An up the fleet moved under in a way its plan did not show is refused
+// with why, and nothing of the new plan is applied (R1): here an agent was
+// added to the roster before the Command came up.
+//
+// What it costs when this fails: up applies a start the person never saw
+// in its plan, or refuses with a bare "ended not ready".
+func TestAnUpTheFleetMovedUnderElsewhereIsRefused(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	var p *project
+	first := true
+	p, door := engined(t, func() {
+		if first {
+			first = false
+			editRoster(t, p.file, parkRoster+"\n[[agent]]\nname     = \"e2e\"\nrole     = \"e2e\"\nrepo     = \"me/acme\"\nworktree = \"e2e\"\n")
+		}
+	})
+	p.worktree(t, "e2e")
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code == 0 || len(p.starts()) != 0 || len(door.sent) != 1 || !strings.Contains(out, "the fleet moved since this plan") {
+		t.Errorf("exit %d, starts %v, %d sent: want refused, nothing started, handed once, and saying the fleet moved\n%s", code, p.starts(), len(door.sent), out)
+	}
+}
+
+// editRoster writes body as the roster at file.
+func editRoster(t *testing.T, file, body string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -89,29 +89,6 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 	return handAs(ctx, fl, spec.EngineCommand{Command: command, Args: args, Caller: agentEnv()}, keep, apply)
 }
 
-// handAs is handOrApply for c, its command, args and caller: the agent
-// that runs the command, "" for a person.
-func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
-	if a := act.Load(); a != nil {
-		if keep.Digest() == a.digest {
-			return liftThen(fl, apply) //nolint:contextcheck // the holds' calls bound their own wait
-		}
-		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
-	}
-	door := commandDoor(fl)
-	if door == nil {
-		return apply()
-	}
-	c.Args[argConfig], c.Args[argRuntimeHome], c.Args[argHolds] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home), fl.HoldsArg()
-	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
-	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
-	if handed != enginecmd.Done {
-		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
-	}
-	return applied(done)
-}
-
 // tookNone is a command's end where an Engine answered and took nothing of
 // it, as err says: nothing was done.
 func tookNone(err error) int {
@@ -186,10 +163,10 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	code := run(context.WithValue(ctx, actingKey{}, a), file, c.Args)
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {
-		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}
+		out.Replan = []string{movedWords}
 	}
 	if len(out.Actions) == 0 && code != 0 {
-		out.Actions = []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: fmt.Sprintf("it ended %s", ending.KindOf(code))}}
+		out.Actions = []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: fmt.Sprintf("%sit ended %s", replanWords(out.Replan), ending.KindOf(code))}}
 	}
 	return out
 }
