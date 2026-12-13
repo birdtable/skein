@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"text/template"
-
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
