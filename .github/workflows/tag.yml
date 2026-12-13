@@ -1,0 +1,59 @@
+# .github/workflows/tag.yml: the release's tag, made by birdtable/ci's tag-push.yml on a run a person
+# starts naming the tag and the commit, and on nothing else. No push to a branch, no pull request, no
+# schedule, and no tag pushed from a Mac. What each job does and every setting: birdtable/ci docs/tag-push.md
+#
+# The task release-tag (Taskfile.yml) makes the annotated tag on the commit, after it refuses a tag that
+# is not vX.Y.Z or vX.Y.Z-rc.N (with -ci-test or without) and a commit main does not hold; tag-push.yml
+# runs it with a token that reads, and its push job alone writes, refusing a tag the remote has. A tag
+# made with the workflow's own token starts no workflow: a person starts release.yml (and go-live.yml)
+# by hand, naming the tag. A test tag, vX.Y.Z-ci-test, goes through this the same way and is the gate
+# after a change to release.yml or the call it takes (docs/releasing.md).
+name: tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to make, vX.Y.Z or vX.Y.Z-rc.N (a test tag adds -ci-test)
+        required: true
+      sha:
+        description: The full commit sha the proven drain landed as, on main
+        required: true
+
+# The standard concurrency block, skein's test.yml's (birdtable/skein#637): tools/callers writes it
+# into every caller with tag as the file's name without .yml, and own-ci is red on a caller whose
+# `concurrency:` is not this value for its own name. Its page: docs/own-ci.md, "The concurrency block".
+#
+# A drain's pull request has the group <file>-<ref> once it is marked ready or labelled, and a builder's
+# pull request labelled ci:full has <file>-ci-full-<ref>: a newer run in either cancels the older. Both
+# key on github.ref (refs/pull/<n>/merge), so a fork's pull request of the same branch name cancels only
+# its own runs.
+# Every other run (a push, main, a tag, a schedule, the merge queue, a dispatch, a pull request that
+# runs nothing) has a group of its own run, so it cancels nothing and nothing cancels it. Each group
+# starts with the file's name, so no two files of a repository share one.
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('tag-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('tag-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('tag-ci-full-{0}', github.ref)
+    || format('tag-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The one calling job, and the grant of contents: write to its push job. A run from another ref than
+  # main skips it.
+  tag:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write
+    uses: birdtable/ci/.github/workflows/tag-push.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+    with:
+      tasks: |
+        release-tag
+      source: ${{ inputs.sha }}
+      task-vars: |
+        TAG=${{ inputs.tag }}
+        SHA=${{ inputs.sha }}
