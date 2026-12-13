@@ -3,7 +3,7 @@ package claude
 import (
 	"fmt"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
