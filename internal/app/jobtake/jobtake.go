@@ -5,6 +5,7 @@ package jobtake
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/jobspool"
@@ -27,6 +28,18 @@ type History struct {
 	Kind     string
 	Priority int
 	Pulse    func() (*float64, string)
+	// Measure starts reading what the run uses and the load it runs under,
+	// and its stop returns what it read; nil measures nothing.
+	Measure func() (stop func() Measured)
+}
+
+// Measured is what a run used and the load it ran under, each nil where it
+// was not read (R5). Cores is the machine's, 0 unread.
+type Measured struct {
+	CPUS              *float64
+	RSSPeak           *int64
+	LoadMax, LoadMean *float64
+	Cores             int
 }
 
 // A Timer times one take, from the ask to the release.
@@ -37,6 +50,7 @@ type Timer struct {
 	h                            History
 	run                          spec.JobRun
 	told                         bool
+	stopMeasure                  func() Measured
 }
 
 // Ask starts the wait for a slot of job. command comes masked.
@@ -59,6 +73,9 @@ func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) 
 	if t.h.Pulse != nil {
 		t.run.LoadStart, t.run.PressureStart = t.h.Pulse()
 	}
+	if t.h.Measure != nil {
+		t.stopMeasure = t.h.Measure()
+	}
 	t.keep(ctx, tell)
 	waited := t.taken.Sub(t.asked)
 	if waited > time.Second {
@@ -71,6 +88,10 @@ func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) 
 // command's exit: neither write is under the slot, and one that fails is
 // said and changes nothing else (R9).
 func (t *Timer) Release(ctx context.Context, free func() error, exit int, tell func(string, ...any)) {
+	var used Measured
+	if t.stopMeasure != nil {
+		used = t.stopMeasure()
+	}
 	_ = free() //nolint:errcheck // a slot is also freed when its holder exits
 	end := time.Now()
 	take := ledger.Take{Job: t.job, Command: t.command, Start: t.taken, End: end, WaitedS: int64(t.taken.Sub(t.asked) / time.Second)}
@@ -82,7 +103,18 @@ func (t *Timer) Release(ctx context.Context, free func() error, exit int, tell f
 	if t.h.Pulse != nil {
 		t.run.LoadEnd, t.run.PressureEnd = t.h.Pulse()
 	}
+	t.run.CPUS, t.run.RSSPeak, t.run.LoadMax, t.run.LoadMean = used.CPUS, used.RSSPeak, used.LoadMax, used.LoadMean
+	t.run.LoadSuspect = spec.Suspect(exit, used.LoadMean, used.Cores)
+	if t.run.LoadSuspect {
+		tell("skein: %s\n", SuspectLine(t.job, exit, used))
+	}
 	t.keep(ctx, tell)
+}
+
+// SuspectLine says a red run ran under a load above the machine's cores, so
+// the agent and its lead rerun it alone before they diagnose.
+func SuspectLine(job string, exit int, u Measured) string {
+	return fmt.Sprintf("%s exit %d at load %.0f on %d cores: rerun alone before you diagnose", job, exit, *u.LoadMean, u.Cores)
 }
 
 // keep writes the run as it is now, saying once in a run that one was not
