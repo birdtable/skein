@@ -156,7 +156,6 @@ var reach = map[string]reachLine{
 	"init":            {why: "refuses a folder with a roster: TestADryRunAsksToApplyOnlyAPerson, TestInitAsksWhatNoFlagGave"},
 	"adopt":           {why: "needs a Claude session skein did not start"},
 	"assign":          {why: "not built"},
-	"wait":            {why: "a dry run records nothing and asks only a person, and only an agent waits: TestAWaitIsRecordedOnlyOnApply"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
 	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
 	"engine stop":     {door: fakeEngine{}},
