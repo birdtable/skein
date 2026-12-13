@@ -95,7 +95,6 @@ internal/app/runrecord	HOST-9
 internal/app/startctx	HOST-6
 internal/app/statusread	HOST-2
 internal/app/usage	ORCH-8
-internal/app/waitfor	HOST-15
 internal/app/warm	HOST-7
 internal/cli/cmd	CLI-6
 internal/config	ORCH-1

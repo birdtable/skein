@@ -557,9 +557,8 @@ Live work is either of:
 - an open ticket on the agent's ledger line, open by the forge's own state;
 - a commit or a change in its folder that no remote holds.
 
-An open pull request alone is not live work. skein reads no open pull request's
-CI runs: an agent that wants to hear when a run ends asks with `skein wait`,
-and the note wakes it (B-722).
+An open pull request alone is not live work, and skein reads no CI run: a
+worker's rounds make no call of the forge for one (B-722).
 
 An agent stays down when a person or a lead stopped it, parked it or asked it to stand down
 since its last start: the next round never undoes a park. An agent whose live

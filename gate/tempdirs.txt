@@ -313,5 +313,4 @@
 4 internal/view/server_test.go
 1 internal/watch/backoff_test.go
 2 internal/watch/lead_test.go
-2 internal/watch/waits_test.go
 5 internal/watch/watch_test.go
