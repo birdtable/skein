@@ -14,7 +14,8 @@ import (
 // down. The stop holds each agent in the fleet's holds, every round of the watch
 // after the closes plans each as held and starts nothing, and only a
 // person's up --apply releases them, which starts all three again. start
-// NAME --apply releases its one.
+// NAME --apply releases its one. A dry stop holds nothing: that is
+// TestADryStopHoldsNothing's.
 //
 // What it costs when this fails: the operator stands the fleet down for
 // the night and the watch starts every agent again seconds after its
@@ -53,12 +54,6 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	until("the watch's first round", func() bool { return strings.Contains(w.Out(), "the watch started") })
 
-	if r := run("stop", "--all"); r.Code != 0 || !strings.Contains(r.Out(), "would hold builder, e2e, lead down until skein up --apply") {
-		t.Fatalf("dry: exit %d:\n%s", r.Code, r.Out())
-	}
-	if r := run("plan"); strings.Contains(r.Out(), "held down by skein stop") {
-		t.Fatalf("a dry run held agents down:\n%s", r.Out())
-	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "--all", "--apply", "--wait", "20s")
 	done()
