@@ -37,8 +37,8 @@ func TestVersionAgrees(t *testing.T) {
 // v1's stamps, as each artifact writes them.
 func TestTheStampsOfOneZeroZero(t *testing.T) {
 	t.Parallel()
-	if UserVersion() != 1000 || OpenAPIVersion() != "1.0.0" || EnvelopeV() != 1 ||
-		JSONSchemaID("record") != "urn:skein:schema:1.0.0:record" || OTLPSchemaURL() != "urn:skein:otlp:1.0.0" {
+	if UserVersion() != 1001 || OpenAPIVersion() != "1.1.0" || EnvelopeV() != 1 ||
+		JSONSchemaID("record") != "urn:skein:schema:1.1.0:record" || OTLPSchemaURL() != "urn:skein:otlp:1.1.0" {
 		t.Errorf("v1's stamps: %+v", Stamps())
 	}
 }
