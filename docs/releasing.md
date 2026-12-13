@@ -48,8 +48,8 @@ script it names must exist, and every asset it lists must be one the release bui
    (`--remove-prereleases`), so vX.Y.Z's notes hold every change since the last release, and
    no candidate stays in `CHANGELOG.md`. The release workflow publishes a candidate as a
    GitHub pre-release, which GitHub never marks latest; its Linux packages are versioned
-   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`. `module.yml` and `go-live.yml` take its
-   tag as they take a release's.
+   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`. `module-live.yml` takes its
+   tag as it takes a release's.
 
    `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
    origin/main, once the drain has landed, is the local way to the tag. It does three things:
@@ -149,15 +149,14 @@ script it names must exist, and every asset it lists must be one the release bui
    So before `gh release create` publishes, the tree must have its drain's proof, go test must
    pass on macOS, the two builds must be the same, the Linux archive's `skein version` must print
    the tag, and each system's archive must run in a home of its own.
-6. **Two more workflows are started by hand, each naming the published tag**, once the
-   repository is public:
-   - `module.yml`: the first fetch of the version through the public Go module proxy, then its
-     page on pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum
-     database keep what they first see of a version for good, so name only a tag meant to be
-     public;
-   - `go-live.yml`: on a clean ubuntu runner and a clean macOS runner, with no token and an
-     empty home, `go install` fetches the tag through the proxy and the binary it builds
-     reports that tag.
+6. **One more workflow, `module-live.yml`, a caller of birdtable/ci's `go-module-live.yml`**, runs on a
+   pushed tag and by hand naming the published tag, once the repository is public (a tag the
+   workflow made starts no workflow, so name it by hand):
+   - on a clean ubuntu runner and a clean macOS runner, with no token and an empty home,
+     `go install` fetches the tag through the proxy and the binary it builds reports that tag;
+   - then the first fetch of the version through the public Go module proxy and its page on
+     pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum database keep
+     what they first see of a version for good, so name only a tag meant to be public.
 
 A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow, and the
