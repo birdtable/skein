@@ -57,7 +57,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@be95f731873b46f25e31319effc52a7c51652f55 # main
     with:
       tag: ${{ inputs.tag }}
       workflow-paths: '[".github/workflows/test.yml"]'

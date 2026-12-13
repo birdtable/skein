@@ -58,7 +58,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@be95f731873b46f25e31319effc52a7c51652f55 # main
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -217,7 +217,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@be95f731873b46f25e31319effc52a7c51652f55 # main
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -266,9 +266,9 @@ jobs:
       # moved is true: the call's only-if-moved is false, so every night is a whole run, whether main
       # moved or not, and a green one says so on the issue. vuln is the call's govulncheck, and
       # unused-skips the allowed-skips entries no test needed, to be taken out.
-      - uses: birdtable/ci/actions/nightly-report@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
+      - uses: birdtable/ci/actions/nightly-report@be95f731873b46f25e31319effc52a7c51652f55 # main
         with:
-          ref: 377ede2829b010987cf331dc7c4fa18b5e8605d9
+          ref: be95f731873b46f25e31319effc52a7c51652f55
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: 'true'
           vuln: ${{ needs.nightly.outputs.vuln }}
