@@ -20,9 +20,9 @@
 # - A push to main runs nothing: the caches are written by the nightly (long-runs.yml). A v* tag
 #   runs tag, which looks for the artifact of a green drain or merge-queue run of this workflow, in
 #   this repo, that tested this very tree, and is red without one.
-# - ci:full gives the whole tree with os and race-all: it carries ci:os (go test on macOS) and
-#   ci:race-all (race on every reached domain) with it, through the call's label-implies, so a drain's
-#   proof includes the macOS leg. ci:os alone adds macOS on a pull request without ci:full. Windows,
+# - ci:full gives the whole tree with race-all: it carries ci:race-all (race on every reached domain)
+#   with it, through the call's label-implies. A drain's proof is Linux alone: macOS is
+#   the label ci:os, on any pull request, and the nightly and the release run it. Windows,
 #   race on every package and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts when it is labelled, marked ready or pushed to. Opening and reopening
@@ -103,8 +103,8 @@ jobs:
       os-pr: '["ubuntu-latest"]'
       os-label: '["macos-latest"]'
       macos: label
-      # ci:full carries ci:os and ci:race-all: a drain's proof runs macOS and the race on every domain.
-      label-implies: '{"ci:full": ["ci:os", "ci:race-all"]}'
+      # ci:full carries ci:race-all: a drain's proof runs the race on every domain, on Linux; macOS is ci:os.
+      label-implies: '{"ci:full": ["ci:race-all"]}'
       prepare: .github/ci/prepare.sh
       test-timeout: 20m
       # ci-page-tests' members diff CI_BASE...HEAD, so every checkout holds the history.
