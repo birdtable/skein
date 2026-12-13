@@ -26,12 +26,18 @@ import (
 // and plans no arm until the branch moves. Not kept: a missing hatch, a read
 // the caller gave up on, and a ref that is not origin's default branch.
 func KeepArmed(armer spec.HookArmer, reads spec.HookReads) spec.HookArmer {
-	return &keptArmer{armer: armer, reads: reads, seen: map[armedKey]armedSeen{}}
+	return &keptArmer{armer: armer, reads: func() spec.HookReads { return reads }, seen: map[armedKey]armedSeen{}}
+}
+
+// KeepArmedWired is KeepArmed over the hook reads spec.Wired holds at each
+// call, so the binary wires hatch's file and git's apart.
+func KeepArmedWired(armer spec.HookArmer) spec.HookArmer {
+	return &keptArmer{armer: armer, reads: func() spec.HookReads { r, _ := spec.Wired.Arming(); return r }, seen: map[armedKey]armedSeen{}}
 }
 
 type keptArmer struct {
 	armer spec.HookArmer
-	reads spec.HookReads
+	reads func() spec.HookReads
 	mu    sync.Mutex
 	seen  map[armedKey]armedSeen
 }
@@ -81,7 +87,11 @@ func (k *keptArmer) Arm(ctx context.Context, dir, folder, from string) error {
 // at is the commit from is at in dir, "" where from is not origin's default
 // branch or it could not be read: nothing is kept for "".
 func (k *keptArmer) at(ctx context.Context, dir, from string) string {
-	name, at, err := k.reads.Default(ctx, dir)
+	r := k.reads()
+	if r == nil {
+		return ""
+	}
+	name, at, err := r.Default(ctx, dir)
 	if err != nil || name == "" || "refs/remotes/"+name != from {
 		return ""
 	}
