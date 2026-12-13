@@ -673,6 +673,7 @@ start NAME --apply releases its one.
 }
 
 func parkCmd() *cobra.Command {
+	var o cmd.ParkOptions
 	c := withApply(&cobra.Command{
 		Use:   names.Park + " <name>",
 		Short: "Close an idle agent at its prompt, to resume it later",
@@ -687,8 +688,14 @@ working, mid tool call, waiting on a person, or whose state could not be read
 is refused, exit 5, and left running. {stop} is still the way to put away an
 agent whose ticket is done.
 
+On a loaded machine a park can take longer than its 20s: --wait bounds the whole
+command, as stop's does, for the fleet's turn, for reading what runs and for the
+Engine's answer. Where the Engine took the park and has not answered by then, it
+says so, and its worker goes on and parks the agent once it is idle at its prompt.
+
   skein {park} builder-2
   skein {park} builder-2 --apply
+  skein {park} builder-2 --apply --wait 3m
   skein {park} --project acme --apply -- builder-2`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
@@ -696,9 +703,11 @@ agent whose ticket is done.
 			if code != 0 {
 				return exitErr(code)
 			}
-			return exitErr(cmd.Park(c.Context(), cmd.ParkOptions{File: f, Name: a[0]}))
+			o.File, o.Name = f, a[0]
+			return exitErr(cmd.Park(c.Context(), o))
 		},
 	}, "Park it (default: say what would happen)")
+	c.Flags().DurationVar(&o.Wait, "wait", 0, "How long to wait for the fleet's turn, for what runs to be read and for the Engine's answer (default 20s)")
 	return c
 }
 

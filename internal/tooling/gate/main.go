@@ -104,7 +104,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|since|embed|overlay|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|new-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|new-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -116,7 +116,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if cmd, ok := commands()[args[0]]; ok && cmd.ok(args[1:]) {
 		return cmd.do(c, args[1:], o, e)
 	}
-	return more(args, o, e)
+	return more(c, args, o, e)
 }
 
 // flags is the run's cfg, from the -out and -members pairs that open args, and
@@ -165,7 +165,6 @@ func commands() map[string]command {
 		"slow":    {n(1), func(c cfg, r []string, _, _ *lines) int { return slow(c.out, r[0]) }},
 		"start":   {n(1), func(c cfg, r []string, _, e *lines) int { return start(c.out, r[0], e) }},
 		"started": {n(1), func(c cfg, r []string, o, e *lines) int { return started(c.out, r[0], o, e) }},
-		"since":   {n(1), func(c cfg, r []string, o, e *lines) int { return sinceOf(c.out, r[0], o, e) }},
 		"embed": {n(0), func(_ cfg, _ []string, o, e *lines) int {
 			return embed("site/dist", "internal/surfaces/view/web/dist", o, e)
 		}},
@@ -252,13 +251,13 @@ func slow(out, member string) int {
 
 // more is the commands run's switch leaves: a known flake's retry, the go tier and its
 // baselines, or a usage refusal.
-func more(args []string, o, e *lines) int {
+func more(c cfg, args []string, o, e *lines) int {
 	ctx := context.Background() //nolint:forbidigo // the command's own root: nothing above it holds a context
 	if len(args) > 1 && args[0] == "go" {
 		return goTest(ctx, args[1:], o, e)
 	}
 	if len(args) > 0 && args[0] == "new-tests" {
-		return newTests(ctx, args[1:], o, e)
+		return newTests(ctx, c.out, args[1:], goTestStream, o, e)
 	}
 	if len(args) == 4 && args[0] == "baseline" && args[2] == "--results" {
 		return baseline(args[1], args[3], o, e)

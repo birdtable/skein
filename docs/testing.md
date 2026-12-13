@@ -107,13 +107,15 @@ register's rows) are then the drain's hosted run's, where a red is one re-cut. A
 runs the tests it adds or changes (`new-tests`, `gate new-tests`): each Test function a changed
 line or a removed one falls inside, its doc comment included, ten times with `-shuffle=on` on its
 own package, judged by name, so a name that ran fewer than ten times is red ("none ran") and one
-that skipped is said. A changed helper does not bring in the tests that call it. No test changed
-is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
-Each of the ten runs has `NEW_TEST_TIMEOUT` (30 s) of its own, so the go test over them holds ten
-times it: a loaded machine slows the check and does not fail it, and a new test's speed is held
-where runs are unloaded, on CI. Its budget (`gate/budgets.yaml`) judges the time its tests took,
-each run's own as go test reports it, and not the package builds or `TestMain`'s warm-up; its
-last line says both, as `new-tests: tests 14s of 20s; wall 69s (builds and warm-up)`.
+that skipped is said. Every test runs twice first, and one whose run took over 5 s (an acceptance
+case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
+package's and after itself, and the member says it with its time and its count. A changed helper
+does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
+Each run has `NEW_TEST_TIMEOUT` (30 s) of its own, so each go test holds its runs times it: a
+loaded machine slows the check and does not fail it, and a new test's speed is held where runs are
+unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s) judges the time its quick tests took,
+each run's own as go test reports it, and not the slow tests, the package builds or `TestMain`'s
+warm-up; its last line says both, as `new-tests: tests 14s of 20s; wall 69s (builds and warm-up)`.
 
 A program a test runs (skein, skein-engine, a stand-in) is built once a process by go-testkit, on
 first use, so build it in `TestMain` before `m.Run` starts the time limit (`clitest.Warm`,

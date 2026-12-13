@@ -494,3 +494,62 @@ func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // 
 		t.Error("a park that gave up kept its hold")
 	}
 }
+
+// A park given a wait of its own waits that long for the fleet's turn and
+// for what it reads, where the fixed 20 s gave up under load: here the
+// fixed bound is 200 ms, a round holds the turn past it, and the park with
+// a wait of seconds still closes the agent once the round lets go.
+//
+// What it costs when this fails: a park on a loaded machine is refused
+// again and again, and the idle seat stays held while a queued start
+// needs it.
+func TestAParkWithAWaitOutlastsTheRoundThatHoldsTheTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, parkWithin and serving, the package's own
+	p := newProject(t, parkRoster)
+	p.worktree(t, "builder")
+	p.fake.Hold("acme", "builder")
+	p.session(t, map[string]string{"builder": "idle"})
+	dryRun(t, false)
+	noGates(t)
+	serving.Store(true)
+	t.Cleanup(func() { serving.Store(false) })
+	held, ok := loop.Turn(t.Context(), "acme")
+	if !ok {
+		t.Fatal("no turn on a free fleet")
+	}
+	swap(t, &parkWithin, 50*time.Millisecond)
+	time.AfterFunc(150*time.Millisecond, held)
+
+	out, code := capture(t, func() int {
+		return Park(t.Context(), ParkOptions{File: p.file, Name: "builder", Wait: 10 * time.Second})
+	})
+	if code != 0 || p.closes() != 1 {
+		t.Fatalf("exit %d closes %d\n%s", code, p.closes(), out)
+	}
+}
+
+// The wait a park was given reaches the worker that applies it, and a park
+// the Engine took and did not answer says it goes on and how to look.
+//
+// What it costs when this fails: --wait bounds the command and not the
+// worker, which gives up at 20 s as before.
+func TestAParksWaitIsHandedToTheWorker(t *testing.T) {
+	t.Parallel()
+	if got := parkWaitArg(90 * time.Second); got != "1m30s" {
+		t.Errorf("wait arg %q", got)
+	}
+	if got := parkWaitArg(0); got != "" {
+		t.Errorf("no wait is no arg, got %q", got)
+	}
+	if got := parkOptionsFrom("f", map[string]string{"agent": "builder", "wait": "1m30s"}); got.Wait != 90*time.Second || got.Name != "builder" {
+		t.Errorf("options %+v", got)
+	}
+	if got := parkOptionsFrom("f", map[string]string{"agent": "builder"}); got.Wait != 0 {
+		t.Errorf("options %+v", got)
+	}
+	if lock := parkLockFor(3 * time.Minute); lock <= 5*time.Second || lock > 3*time.Minute {
+		t.Errorf("a long wait waits longer for the turn, got %s", lock)
+	}
+	if lock := parkLockFor(20 * time.Second); lock != 5*time.Second {
+		t.Errorf("the default keeps its 5 s, got %s", lock)
+	}
+}
