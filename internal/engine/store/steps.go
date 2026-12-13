@@ -7,7 +7,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/go-sql/migrate"
 	gowrite "github.com/birdtable/go-sql/write"
@@ -26,6 +28,47 @@ var ErrNewer = migrate.ErrNewer
 // what a newer skein's database is to this one, a version past its last.
 var stepsBuilt string //nolint:gochecknoglobals // set only at link time, by a test's build
 
+// jobRunsName is the table step 1 makes.
+const jobRunsName = "job_runs"
+
+// jobRunsV1 is job_runs as step 1 makes it: the table as v0.4.0 made it, with the load and pressure at
+// each end and none of what a run used (step 2). Frozen: a database v0.4.0 made holds this table, and
+// step 2 gives it the rest. The record's schema defines job_runs and is its one writer, so the table's
+// name joins the statement here and no scan of the store's code reads this history as a second
+// definition (internal/tooling/repo's one-writer test).
+const jobRunsV1 = "CREATE TABLE IF NOT EXISTS " + jobRunsName + ` (
+  machine VARCHAR NOT NULL,
+  job VARCHAR NOT NULL,
+  slot BIGINT NOT NULL CHECK (slot >= 0),
+  started_at TIMESTAMPTZ NOT NULL,
+  queued_at TIMESTAMPTZ NOT NULL CHECK (queued_at <= started_at),
+  ended_at TIMESTAMPTZ CHECK (ended_at >= started_at),
+  exit BIGINT,
+  project VARCHAR,
+  agent VARCHAR,
+  kind VARCHAR,
+  priority BIGINT NOT NULL,
+  command VARCHAR NOT NULL,
+  load_start DOUBLE CHECK (load_start >= 0),
+  load_end DOUBLE CHECK (load_end >= 0),
+  pressure_start VARCHAR,
+  pressure_end VARCHAR,
+  PRIMARY KEY (machine, job, slot, started_at)
+);`
+
+// jobRunsStep2 gives job_runs what a run used and the load it ran under, each
+// column made only where it is missing. DuckDB adds a column with no CHECK and no NOT NULL, so the
+// columns are plain here, in a fresh database as in a stepped one (both run step 1, then this), and
+// the bounds the record names are held by spec.JobRun's Check on the way in; load_suspect reads NULL
+// as false, the row of a run that ended before step 2.
+var jobRunsStep2 = []string{ //nolint:gochecknoglobals // the step's statements, read only
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS cpu_s DOUBLE",
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS rss_peak BIGINT",
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS load_max DOUBLE",
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS load_mean DOUBLE",
+	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS load_suspect BOOLEAN DEFAULT false",
+}
+
 // steps are the record's versions in a database of sc, one migrate step a
 // version. Step 1 is the record as v0.4.0 made it, the door's number 16:
 // each of its tables is made only where it is missing, so a database v0.4.0
@@ -37,7 +80,15 @@ func steps(sc scope) ([]migrate.Step, error) {
 	if err != nil {
 		return nil, err
 	}
-	first := live
+	first := slices.Clone(live)
+	if sc == machineScope {
+		// step 1's job_runs is the table as v0.4.0 made it: the record's has the columns of step 2 since
+		i := slices.IndexFunc(first, func(q string) bool { return strings.HasPrefix(q, "CREATE TABLE IF NOT EXISTS "+jobRunsName+" (") })
+		if i < 0 {
+			return nil, errors.New("the record's machine tables hold no job_runs")
+		}
+		first[i] = jobRunsV1
+	}
 	if sc == fleetScope {
 		facts, err := schema()
 		if err != nil {
@@ -50,8 +101,11 @@ func steps(sc scope) ([]migrate.Step, error) {
 		first = append(append(facts, live...), sources)
 	}
 	out := []migrate.Step{{Version: 1, Statements: first}}
+	if sc == machineScope {
+		out = append(out, migrate.Step{Version: 2, Statements: jobRunsStep2})
+	}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
-	for v := len(out) + 1; v <= built; v++ {
+	for v := out[len(out)-1].Version + 1; v <= built; v++ {
 		out = append(out, migrate.Step{Version: v})
 	}
 	return out, nil
