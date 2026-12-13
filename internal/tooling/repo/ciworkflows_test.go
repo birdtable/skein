@@ -3,6 +3,7 @@ package repo
 import (
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,10 +14,10 @@ import (
 )
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
-// runs, the org's public-text check, the module's first fetch a person starts (#3575), and the
-// canary's install a person starts (#3576).
+// runs, the org's public-text check, the released tag fetched and installed as a stranger meets it (#3575, #3576),
+// and the flake hunt.
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml", "flake-hunt.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
@@ -573,84 +574,38 @@ func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
 	}
 }
 
-// module.yml runs only when a person starts it, fetches the named tag through the public proxy
-// alone and then requests its pkg.go.dev page (#3575).
+// module-live.yml is the released tag as a stranger meets it: a caller of birdtable/ci's
+// go-module-live.yml, pinned at a full sha, started by a tag or by hand with one, that installs the
+// skein program from the public proxy and fetches the module (the checks go-live.yml and module.yml
+// made, #3575, #3576, #3567). It has no step of its own.
 //
-// What it costs when this fails: a push publishes a version the proxy then keeps for good, the
-// fetch falls back to the repository itself and proves nothing of the proxy.
-func TestTheModuleWorkflowFetchesThroughTheProxyByHand(t *testing.T) {
+// What it costs when this fails: the canary passes on a runner's token or a binary that is not the
+// tag, a tag made by the release candidate's shape is refused, or a check the old workflows made
+// is dropped and the first stranger's go install is the real test.
+func TestTheModuleLiveWorkflowIsACallerOfGoModuleLive(t *testing.T) {
 	t.Parallel()
-	wf := readRepoFile(t, ".github/workflows/module.yml")
-	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\npermissions:")]
-	for _, bad := range []string{"push:", "pull_request", "schedule:"} {
-		if strings.Contains(on, bad) {
-			t.Errorf("module.yml starts on %q, not by hand alone", bad)
-		}
-	}
-	at := -1
+	wf := readRepoFile(t, ".github/workflows/module-live.yml")
 	for _, want := range []string{
-		"workflow_dispatch:", "GOPROXY: https://proxy.golang.org\n", `go mod download -json "$module@$TAG"`,
-		`"https://pkg.go.dev/$module@$TAG"`,
-	} {
-		i := strings.Index(wf, want)
-		if i <= at {
-			t.Errorf("module.yml lacks %q, or has it out of order", want)
-		}
-		at = i
-	}
-	if strings.Count(wf, "${{ inputs.tag }}") != 1 || !strings.Contains(wf, "TAG: ${{ inputs.tag }}") {
-		t.Error("module.yml splices the tag into a script: it reaches one as an environment variable alone")
-	}
-}
-
-// go-live.yml is the canary's install (#3576, #3567): a person starts it with a tag,
-// and go install fetches that tag with an emptied environment, through the public proxy, and the
-// binary reports it.
-//
-// What it costs when this fails: the canary passes on a runner's token or a private module path,
-// or on a binary that is not the tag, and the first stranger's go install is the real test.
-func TestTheGoLiveInstallUsesNoCredential(t *testing.T) {
-	t.Parallel()
-	wf := readRepoFile(t, ".github/workflows/go-live.yml")
-	for _, want := range []string{
-		"workflow_dispatch:", "env -i PATH=", `HOME="$home"`, "GOPROXY=https://proxy.golang.org",
-		`go install "github.com/birdtable/skein/cmd/skein@$TAG"`, "version --json", `[ "$got" = "$TAG" ]`,
+		"\n  push:\n    tags:\n      - 'v*'\n", "\n  workflow_dispatch:\n", "required: true",
+		"/.github/workflows/go-module-live.yml@", "module: github.com/birdtable/skein\n",
+		"tag: ${{ inputs.tag || github.ref_name }}\n", `packages: '["github.com/birdtable/skein/cmd/skein"]'`,
+		"version-args: version --json\n",
 	} {
 		if !strings.Contains(wf, want) {
-			t.Errorf("go-live.yml lacks %q", want)
+			t.Errorf("module-live.yml lacks %q", want)
 		}
 	}
-	for _, bad := range []string{"GOPRIVATE=", "GH_TOKEN", "GITHUB_TOKEN", "github.token", "actions/checkout@", "schedule:"} {
+	for _, bad := range []string{"\n    steps:", "secrets.", "\n  schedule:", "\n  pull_request", "GOPRIVATE", "actions/checkout"} {
 		if strings.Contains(wf, bad) {
-			t.Errorf("go-live.yml holds %q", bad)
+			t.Errorf("module-live.yml holds %q", bad)
 		}
 	}
-}
-
-// module.yml and go-live.yml take the tags the release publishes, vX.Y.Z and a release
-// candidate of one, vX.Y.Z-rc.N, and refuse any other: each workflow's own check of its tag is
-// run in bash, as its step runs it.
-//
-// What it costs when this fails: release.yml publishes a release candidate, and the proxy's
-// fetch and the canary's install refuse its tag, so the candidate is never shown to install.
-func TestTheModuleAndGoLiveWorkflowsTakeAReleaseCandidate(t *testing.T) {
-	t.Parallel()
-	for _, wf := range []string{"module.yml", "go-live.yml"} {
-		var check string
-		for l := range strings.SplitSeq(readRepoFile(t, ".github/workflows/"+wf), "\n") {
-			if strings.Contains(l, `[[ "$TAG" =~ `) {
-				check = strings.TrimSpace(l)
-			}
-		}
-		if check == "" {
-			t.Errorf("%s checks no tag", wf)
-			continue
-		}
-		for tag, ok := range map[string]bool{"v0.4.0": true, "v0.4.0-rc.1": true, "v0.4.0-beta.1": false, "v0.4": false, "v0.4.0-rc.1-ci-test": false} {
-			_, code := isolate.Exec(t, isolate.TempDir(t), []string{"PATH=" + os.Getenv("PATH"), "TAG=" + tag}, "", "bash", "-c", "set -euo pipefail; "+check)
-			if (code == 0) != ok {
-				t.Errorf("%s: the tag %s: exit %d, want taken %v", wf, tag, code, ok)
-			}
+	if !regexp.MustCompile(`uses: birdtable/ci/\.github/workflows/go-module-live\.yml@[0-9a-f]{40} # main\n`).MatchString(wf) {
+		t.Error("module-live.yml does not call go-module-live.yml at a full sha, with # main")
+	}
+	for _, gone := range []string{"module.yml", "go-live.yml"} {
+		if _, err := os.Stat(filepath.Join(root(t), ".github/workflows", gone)); err == nil {
+			t.Errorf("%s is still here: module-live.yml replaces it", gone)
 		}
 	}
 }

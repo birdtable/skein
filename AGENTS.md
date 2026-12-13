@@ -217,11 +217,11 @@ beside it, refuses, naming both trees, and so does a proof line with no `fuzz-lo
 that run is the tag's proof: `proof` and `proved`, which keeps the `proved-tree-<tree>`
 artifact. With that run green and the drain landed on main with its tree, a person makes the
 annotated tag on main (`git tag -a vX.Y.Z`, or `task release` for the Mac's tiers first) and
-pushes it, which starts no build. Then they start three workflows by hand, each naming the
-tag: `release.yml`, which builds and publishes; `module.yml`, the first fetch of the version
-through the Go module proxy and its page on pkg.go.dev (the proxy keeps what it first sees of a
-version for good, so only a tag meant to be public); and `go-live.yml`, `go install` of the tag
-on a clean ubuntu and macOS runner. Hosted runners build and publish: no local machine does,
+pushes it, which starts no build. Then they start two workflows by hand, each naming the
+tag: `release.yml`, which builds and publishes; and `module-live.yml`, a caller of birdtable/ci's
+`go-module-live.yml`: `go install` of the tag on a clean ubuntu and macOS runner (the binary must
+report the tag), the first fetch of the version through the Go module proxy and its page on pkg.go.dev
+(the proxy keeps what it first sees of a version for good, so only a tag meant to be public). Hosted runners build and publish: no local machine does,
 and a Linux box's proof (`task proof-go`, read by `skein proven`) is not what the workflow
 reads.
 
@@ -258,7 +258,7 @@ starts it. A push to a ready drain without `ci:full` proves nothing, so `test`, 
 (a skipped required check would count as passed): set it back to draft and ready again, or give a label again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
 run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
-`flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
+`flake-hunt.yml`'s; a run of `release.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain, or a push to one labelled `ci:full`, starts it again; every other
 pull request labelled `ci:full` has a group of its own too, so a push or a label cancels its older run, and two of them run side by side. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
