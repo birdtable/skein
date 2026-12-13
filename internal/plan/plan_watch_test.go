@@ -203,12 +203,12 @@ func TestAFailedFirstReadFiresOnTheFirstPoll(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		reads := 0
-		read := func() ([]spec.LedgerLine, int, error) {
+		read := func(int) ([]spec.LedgerLine, int, int, error) {
 			reads++
 			if reads == 1 {
-				return nil, 0, errors.New("not yet")
+				return nil, 0, 0, errors.New("not yet")
 			}
-			return nil, 0, nil
+			return nil, 0, 0, nil
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()

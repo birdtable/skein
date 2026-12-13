@@ -19,6 +19,12 @@ type Book interface {
 	Lines(d paths.Dirs, project string) (lines []Line, bad int, err error)
 }
 
+// A Tailer is a Book that reads project's lines past the first after
+// without copying those: a poll's read.
+type Tailer interface {
+	LinesAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error)
+}
+
 // ErrUnwired is a ledger no Book was wired for: nothing is written and
 // nothing is read.
 var ErrUnwired = errors.New("the ledger is not wired: nothing was recorded or read")
