@@ -41,5 +41,5 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 	for _, l := range got.Lines() {
 		con.Log("%s", l)
 	}
-	return 0
+	return onCallLines(ctx, d, got)
 }

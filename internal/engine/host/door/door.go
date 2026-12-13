@@ -70,6 +70,7 @@ func Record(state, addr string) error {
 type Door struct {
 	l *listen.Listener
 	k Keeper
+	c *commands
 }
 
 // Open listens at Name in folder, an absolute path, its calls answered by
@@ -121,7 +122,7 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
 	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
-	return &Door{l: l, k: k}, nil
+	return &Door{l: l, k: k, c: newCommands(time.Now)}, nil
 }
 
 // isPipe is whether addr, as listen.Local gives it, is a named pipe's:
@@ -138,9 +139,15 @@ func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(handler(d.k, stop)), o)
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(serving(d.k, d.c, stop)), o)
 	return errors.Join(err, d.l.Close())
 }
+
+// Ended is told that the worker asking by queue, a fleet's name or its
+// spec.OnCallQueue, ended, why: each Command it took and did not answer is
+// answered not done, since it may be partly applied, and its caller waits
+// no longer. Whoever runs the workers tells it each end (spec.Workers).
+func (d *Door) Ended(queue, why string) { d.c.ended(queue, why) }
 
 // Close closes a socket never served, removing it; Serve closes its own.
 func (d *Door) Close() error { return d.l.Close() }

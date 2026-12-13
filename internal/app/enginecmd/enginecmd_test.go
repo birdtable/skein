@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -257,5 +258,65 @@ func TestAWorkerOnCallEndsOnceNoCommandWaits(t *testing.T) {
 	}
 	if len(c.answers) != 1 || ctx.Err() != nil {
 		t.Errorf("%d of its asks left, the test's end %v: want it to return of itself before c8", len(c.answers), ctx.Err())
+	}
+}
+
+// handsOne is a worker's Commands that hand it c7, then none until the
+// worker stops asking, and note each answer.
+type handsOne struct {
+	mu     sync.Mutex
+	handed bool
+	done   []string
+}
+
+func (h *handsOne) Pending(ctx context.Context, _ string, _ time.Duration) (spec.EngineCommand, bool, error) {
+	h.mu.Lock()
+	first := !h.handed
+	h.handed = true
+	h.mu.Unlock()
+	if first {
+		return spec.EngineCommand{ID: "c7", Command: "stop"}, true, nil
+	}
+	<-ctx.Done()
+	return spec.EngineCommand{}, false, ctx.Err()
+}
+
+func (h *handsOne) Done(_ context.Context, a spec.EngineApplied) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.done = append(h.done, a.ID)
+	return nil
+}
+
+// Beside returns the rounds' code only once the Command in hand when they
+// ended is answered: the owned worker's process exits after its answer,
+// never with it unsent.
+//
+// What it costs when this fails: a down or an Engine stop ends the owned
+// worker while it applies a Command, its process exits with the answer
+// unsent, and the command that handed it waits for the door to say its
+// worker ended, or five minutes where nobody does.
+func TestTheRoundsEndOnceTheCommandInHandIsAnswered(t *testing.T) {
+	t.Parallel()
+	h := &handsOne{}
+	applying, roundsOver := make(chan struct{}), make(chan struct{})
+	got := Beside(t.Context(), func(ctx context.Context) {
+		Serve(ctx, h, "acme", func(context.Context, spec.EngineCommand) spec.EngineApplied {
+			close(applying)
+			<-roundsOver // still in hand when the rounds have ended
+			return spec.EngineApplied{}
+		}, time.Millisecond, func(string, ...any) {})
+	}, func(context.Context) int {
+		<-applying
+		close(roundsOver)
+		return 3
+	})
+	if got != 3 {
+		t.Errorf("Beside is %d, want the rounds' 3", got)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.done) != 1 || h.done[0] != "c7" {
+		t.Errorf("answered %q when Beside returned, want c7", h.done)
 	}
 }

@@ -66,28 +66,15 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	}
 	enginetest.Settled(t, env)
 	watched := []string{dir, env["XDG_DATA_HOME"], env["XDG_STATE_HOME"], env["XDG_CONFIG_HOME"], env["CLAUDE_CONFIG_DIR"]}
-	before := make([]map[string]string, len(watched))
-	for i, w := range watched {
-		before[i] = tree(t, w)
-	}
+	before, led := trees(t, watched...), enginetest.Ledger(t, env, "tidy")
 	for _, args := range [][]string{{"plan"}, {"plan", "--json"}} {
 		r := run(args...)
 		if r.Code != 0 || !strings.Contains(r.Out(), "0 to start") && !strings.Contains(r.Out(), `"schema": 1`) {
 			t.Errorf("%v: exit %d, want 0 for a roster that matches what runs:\n%s", args, r.Code, r.Out())
 		}
 	}
-	for i, w := range watched {
-		after := tree(t, w)
-		for p, sum := range after {
-			if before[i][p] != sum {
-				t.Errorf("a plan changed %s", filepath.Join(w, p))
-			}
-		}
-		for p := range before[i] {
-			if _, ok := after[p]; !ok {
-				t.Errorf("a plan removed %s", filepath.Join(w, p))
-			}
-		}
+	if wrote := dryWrote(before, trees(t, watched...), led, enginetest.Ledger(t, env, "tidy")); len(wrote) != 0 {
+		t.Errorf("a plan wrote %v", wrote)
 	}
 }
 

@@ -101,6 +101,11 @@ func TestAGitLoginThatReachesNoRosterRepoIsOneFindingDoctorAndUpShare(t *testing
 		t.Errorf("up made %d agents' folders with the login missing", len(agents))
 	}
 
+	// up left acme kept by the Engine, whose rounds would clone the repo
+	// made next: down lets it go, so doctor and the plan read it uncloned
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
+	}
 	gittest.InitBare(t, filepath.Join(remote, "me", "acme"))
 	doctor = run("doctor")
 	if out := flat(doctor.Out()); strings.Contains(out, "me/acme: no access") || !strings.Contains(out, "1 of 1 roster repos reached") {

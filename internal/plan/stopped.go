@@ -25,7 +25,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -175,19 +174,19 @@ func (h Holds) put(rows []spec.StopHold, overStops bool) error {
 }
 
 // Liftable is who of the holds ReleaseStopped would release for agents,
-// sorted.
-func (h Holds) Liftable(agents []string) ([]string, error) {
+// each with when its hold was made: a later hold of the same agent is
+// another one.
+func (h Holds) Liftable(agents []string) (map[string]time.Time, error) {
 	holds, err := h.ReadStopped()
 	if err != nil {
 		return nil, err
 	}
-	var out []string
+	out := map[string]time.Time{}
 	for a, s := range holds {
 		if (agents == nil && !Wakes(s.Reason)) || slices.Contains(agents, a) {
-			out = append(out, a)
+			out[a] = s.At
 		}
 	}
-	sort.Strings(out)
 	return out, nil
 }
 
