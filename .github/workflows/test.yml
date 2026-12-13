@@ -84,7 +84,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     permissions:
       contents: read
-    uses: birdtable/ci/.github/workflows/go-lib.yml@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@d44901878b3d3643595e4b240807569ea85f2960 # main
     with:
       select: domain
       # skein's selection, gta and its policy, read from the head against the base: every file it
@@ -260,7 +260,7 @@ jobs:
         run: |
           echo "a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label" >&2
           exit 1
-      - uses: birdtable/ci/actions/verdict@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+      - uses: birdtable/ci/actions/verdict@d44901878b3d3643595e4b240807569ea85f2960 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
@@ -275,14 +275,14 @@ jobs:
       actions: read
     steps:
       # The tag's commit, on main: validate-sha checks it out, and refuses one main does not hold.
-      - uses: birdtable/ci/actions/validate-sha@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+      - uses: birdtable/ci/actions/validate-sha@d44901878b3d3643595e4b240807569ea85f2960 # main
         with:
           sha: ${{ github.sha }}
 
       # A green drain or merge-queue run of this file, in this repo and from its own code, whose
       # head has the tag's tree, which holds proved-tree-<tree> and whose every job is green or
       # skipped. Red without one.
-      - uses: birdtable/ci/actions/tree-proof@b067d99ec8a8725605edd99ffd2fdb716c218b5e # main
+      - uses: birdtable/ci/actions/tree-proof@d44901878b3d3643595e4b240807569ea85f2960 # main
         with:
           workflow-paths: '[".github/workflows/test.yml"]'
           proof-sources: batch,merge_group

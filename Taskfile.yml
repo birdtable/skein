@@ -1444,7 +1444,7 @@ tasks:
       - '{{.G}} judge licences'
 
   # long-runs.yml's own checks, which birdtable/ci's go-nightly runs (extra-checks) on every night,
-  # the whole tree, each job at most 10 minutes (go-nightly's limit for a check). The suite three
+  # the whole tree, each job at most its entry's timeout (10 minutes, and up to 60 in go-nightly). The suite three
   # times shuffled is go-nightly's own (count 3), in its test jobs.
   ci-store-long-run:
     desc: long-runs.yml's store writer (a go-nightly extra-check) - session after session on one database file for five minutes
@@ -1460,3 +1460,16 @@ tasks:
     cmds:
       - '{{.CHILD}} secrets-history {{.PASS}} BASE=HEAD FULL=1'
       - '{{.G}} judge secrets-history'
+  # The browser journeys, whole, at any branch (a go-nightly extra-check of an hour: the night's
+  # budget). The browsers are the version e2e/package.json pins, with the system libraries they
+  # load, which a runner does not hold. BASE=HEAD: the checkout of a branch holds no origin/main,
+  # and the journeys are the whole set, so nothing is selected against a base. FULL=1: the page's
+  # install and build are members a branch push leaves out. A red journey's traces are not kept
+  # here: an extra-check uploads nothing, so the log's own lines are what a red run leaves.
+  ci-journeys:
+    desc: long-runs.yml's journeys (a go-nightly extra-check, 60 minutes) - every browser journey in WebKit and Chromium
+    cmds:
+      - |
+        v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+        npx --yes "playwright@$v" install --with-deps --only-shell chromium webkit
+      - '{{.CHILD}} e2e BASE=HEAD FULL=1'
