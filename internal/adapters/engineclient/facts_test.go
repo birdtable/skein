@@ -1,8 +1,12 @@
 package engineclient
 
 import (
+	"context"
 	"errors"
+	"io"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit"
 
@@ -42,4 +46,39 @@ func TestTheClientKeepsTheFactRowsContract(t *testing.T) {
 			t.Errorf("%s with nothing listening: %v, want ErrEngineDown", call, err)
 		}
 	}
+}
+
+// A put of facts waits as a write does, spec.EngineWriteWait, not the
+// Timeout a call answered from memory is given: the engine's writer takes
+// it in below every request, so a loaded machine takes seconds over it.
+// Through a socket that never answers, a caller's bound past Timeout is the
+// one the put waits out.
+//
+// What it costs when this fails: a put the engine is still writing is given
+// up on a busy machine, and its notes wait PutHold and are sent again.
+func TestAPutOfFactsWaitsAsAWriteDoes(t *testing.T) {
+	t.Parallel()
+	bound := Timeout + 500*time.Millisecond
+	ctx, cancel := context.WithTimeout(t.Context(), bound)
+	defer cancel()
+	began := time.Now()
+	_, err := New("engine.sock", silent{t}).PutFacts(ctx, "acme", nil, nil)
+	if took := time.Since(began); !errors.Is(err, context.DeadlineExceeded) || took < bound {
+		t.Errorf("PutFacts through a socket that never answers: %v after %v, want the caller's %v waited out", err, took, bound)
+	}
+}
+
+// silent is a LocalDialer whose every dial reaches a socket that reads
+// what it is sent and never answers.
+type silent struct{ t *testing.T }
+
+func (s silent) Local(context.Context, string) (net.Conn, error) {
+	ours, theirs := net.Pipe()
+	go func() { _, _ = io.Copy(io.Discard, theirs) }()
+	s.t.Cleanup(func() { _ = theirs.Close() })
+	return ours, nil
+}
+
+func (s silent) Until(ctx context.Context, addr string, _ time.Time) (net.Conn, error) {
+	return s.Local(ctx, addr)
 }
