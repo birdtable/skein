@@ -15,7 +15,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	appengine "github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -157,14 +156,9 @@ func following(t *testing.T) (*lines, spec.FleetList, string, context.Context) {
 	}
 	t.Cleanup(func() { _ = p.Interrupt(); p.Wait() })
 	s := bufio.NewScanner(p.Stderr())
-	if !s.Scan() || !strings.Contains(s.Text(), "skein-engine: listening at ") {
-		r := p.Wait()
-		if r.Code == 1 && (strings.Contains(r.Stderr, door.ErrNotHere.Error()) || strings.Contains(r.Stderr, "built without cgo")) {
-			t.Skipf("it can't start on this system, and said why: %s", r.Stderr) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
-		}
-		t.Fatalf("a bare start: code %d, and no listening line:\n%s", r.Code, r.Out())
-	}
+	_, before := listened(t, p, s)
 	said := newLines()
+	said.said = before
 	go said.read(s)
 	return said, appengine.DoorList(engineclient.AtSocket(filepath.Join(home, "s", "skein"))), home, ctx
 }
