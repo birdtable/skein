@@ -14,10 +14,10 @@ import (
 func startPlan(ctx context.Context, fl *crew, o StartOptions, parked bool) (plan.Plan, plan.Action, int) {
 	fl.readKept(ctx)
 	only(fl, o.Name)
-	// start names its agent: a stop's hold is the watch's to honour, not this
+	// start names its agent: a stop's hold is the watch's to honour, not this, but one since its hand-off
 	for i := range fl.Agents {
 		if fl.Agents[i].Name == o.Name {
-			fl.Agents[i].Stopped = ""
+			fl.Agents[i].Stopped = fl.StopSince(fl.Agents[i])
 			fl.Agents[i].Named = true
 			// a --fresh it was queued with stands
 			fl.Agents[i].Fresh = o.Fresh || fl.Agents[i].Fresh

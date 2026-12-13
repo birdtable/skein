@@ -3,13 +3,17 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // engined is acme with one builder to start and an Engine whose worker is
@@ -37,7 +41,8 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 }
 
 // up --apply's round is applied by the Engine's worker, once, an agent an
-// earlier stop held among it, and the command ends as the worker did.
+// earlier stop held among it: one Command, naming the hold the worker
+// lifts, and the command ends as the worker did.
 //
 // What it costs when this fails: up starts sessions beside the Engine that
 // owns the fleet, or the worker and the command both start one.
@@ -48,15 +53,115 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || len(door.sent) != 2 || len(p.starts()) != 1 {
+	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	for i, command := range []string{lifeLift, names.Up} {
-		if c := door.sent[i]; c.Command != command || c.Caller != "" || c.Fleet != "acme" {
-			t.Errorf("sent %+v, want %s's", c, command)
-		}
+	if c := door.sent[0]; c.Command != names.Up || c.Caller != "" || c.Fleet != "acme" || !strings.HasPrefix(c.Args[argHolds], "builder@") {
+		t.Errorf("sent %+v, want up's, naming builder's hold", c)
 	}
 	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
+}
+
+// A stop's hold that up --apply or start --apply lifts stands until the
+// Engine's worker applies the command, in the fleet's turn: a round that
+// reads the holds between the hand-off and the apply finds the agent still
+// held and leaves it, and the command starts it once and ends done.
+//
+// What it costs when this fails: a round starts the released agent before
+// the command's own Command, which finds the fleet moved and ends not ready
+// (4), its answer telling the round's start and lines as its own.
+func TestALiftWaitsForItsWorkersTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	for name, command := range liftingCommands() { //nolint:paralleltest // serial: each swaps EngineDoor and con.DryRun()
+		t.Run(name, func(t *testing.T) {
+			between := map[string]bool{}
+			p, _ := engined(t, func() {
+				holds, err := holdsOf(envDirs(t), "acme").ReadStopped()
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, between["builder"] = holds["builder"]
+			})
+			held := holdsOf(envDirs(t), "acme")
+			if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			out, code := capture(t, func() int { return command(envDirs(t), p.file) })
+			holds, err := held.ReadStopped()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, still := holds["builder"]; !between["builder"] || still || code != 0 || len(p.starts()) != 1 {
+				t.Errorf("held between the hand-off and the apply %v, held after %v, exit %d, starts %v: want held, then lifted, 0 and one\n%s", between["builder"], still, code, p.starts(), out)
+			}
+		})
+	}
+}
+
+// A second stop of the agent, made between up's or start's hand-off and the
+// worker's apply, stands: the worker lifts only the hold its caller named,
+// which is gone, so it lifts nothing, starts nothing and says the hold.
+//
+// What it costs when this fails: a person stops an agent again while an up
+// typed before it is handed on, and the up lifts the new stop and starts
+// the agent anyway.
+func TestASecondStopMadeAfterTheHandOffStands(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	for name, command := range liftingCommands() { //nolint:paralleltest // serial: each swaps EngineDoor and con.DryRun()
+		t.Run(name, func(t *testing.T) {
+			again := time.Now().Add(time.Minute)
+			p, _ := engined(t, func() {
+				if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "operator", again); err != nil {
+					t.Fatal(err)
+				}
+			})
+			held := holdsOf(envDirs(t), "acme")
+			if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			out, code := capture(t, func() int { return command(envDirs(t), p.file) })
+			holds, err := held.ReadStopped()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h, still := holds["builder"]; !still || !h.At.Equal(again.UTC()) || len(p.starts()) != 0 || !strings.Contains(out, "held down by") {
+				t.Errorf("hold %+v (kept %v), exit %d, starts %v: want the second stop kept, nothing started, and the hold said\n%s", h, still, code, p.starts(), out)
+			}
+		})
+	}
+}
+
+// liftingCommands is each command that lifts a stop's hold and starts, run
+// against the roster at file.
+func liftingCommands() map[string]func(d paths.Dirs, file string) int {
+	return map[string]func(d paths.Dirs, file string) int{
+		"up":    func(d paths.Dirs, file string) int { return Up(d, PlanOptions{File: file}) },
+		"start": func(_ paths.Dirs, file string) int { return Start(StartOptions{File: file, Name: "builder"}) },
+	}
+}
+
+// The run log's lines a round writes while a Command is applied are
+// written and never told as the Command's; a Command's own are both.
+//
+// What it costs when this fails: a Command that waited for the fleet's
+// turn answers with the round's start and failures as its own, and its
+// caller ends on a refusal that was never its.
+func TestARoundsLinesAreNotTheCommandsAnswer(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
+	p := newProject(t, parkRoster)
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatalf("open: exit %d", code)
+	}
+	a := &acting{}
+	act.Store(a)
+	t.Cleanup(func() { act.Store(nil) })
+	line := ledger.Line{At: time.Now(), Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"}.Spec()
+	fl.AsRound()
+	if err := tee(plan.LedgerLog(fl.Dirs), fl.Watching)(line); err != nil || len(a.told) != 0 {
+		t.Errorf("a round's line: %v, told %v, want written and not told", err, a.told)
+	}
+	fl.Watching = false
+	if err := tee(plan.LedgerLog(fl.Dirs), fl.Watching)(line); err != nil || len(a.told) != 1 {
+		t.Errorf("the Command's line: %v, told %v, want written and told", err, a.told)
+	}
 }
 
 // start --apply's release of a stop's hold is the worker's: with an Engine
@@ -96,7 +201,7 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 	}
 	door.applyErr, door.sent = nil, nil
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || door.sent[0].Plan == "" || len(p.starts()) != 1 {
+	if code != 0 || still() || len(door.sent) != 1 || door.sent[0].Command != names.Start || !strings.HasPrefix(door.sent[0].Args[argHolds], "builder@") || len(p.starts()) != 1 {
 		t.Errorf("taken: exit %d, held %v, sent %+v, starts %v\n%s", code, still(), door.sent, p.starts(), out)
 	}
 }
@@ -275,5 +380,60 @@ func TestAnUnreadEngineRefusesUpAndStart(t *testing.T) { //nolint:paralleltest /
 	dryRun(t, true)
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code == 4 || len(p.starts()) != 0 {
 		t.Errorf("a dry up: exit %d, starts %v\n%s", code, p.starts(), out)
+	}
+}
+
+// An up whose plan a round of the fleet's own did part of before its
+// Command came up is answered moved, plans again, and hands on what is
+// left, which names nothing the plan shown did not: here the round started
+// the builder, and the up ends done with nothing more to start.
+//
+// What it costs when this fails: an up typed beside the fleet's round,
+// as after a roster edit the round reads, ends not ready though the fleet
+// is as the person asked.
+func TestAnUpARoundDidPartOfHandsOnWhatIsLeft(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	var p *project
+	first := true
+	p, door := engined(t, func() {
+		if first {
+			first = false
+			if code := Start(StartOptions{File: p.file, Name: "builder"}); code != 0 {
+				t.Errorf("the round's start: exit %d", code)
+			}
+		}
+	})
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 0 || len(p.starts()) != 1 || len(door.sent) != 3 || !strings.Contains(out, "the fleet moved since this plan") {
+		t.Errorf("exit %d, starts %v, %d sent: want 0, the round's one start, and up handed twice beside it\n%s", code, p.starts(), len(door.sent), out)
+	}
+}
+
+// An up the fleet moved under in a way its plan did not show is refused
+// with why, and nothing of the new plan is applied (R1): here an agent was
+// added to the roster before the Command came up.
+//
+// What it costs when this fails: up applies a start the person never saw
+// in its plan, or refuses with a bare "ended not ready".
+func TestAnUpTheFleetMovedUnderElsewhereIsRefused(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	var p *project
+	first := true
+	p, door := engined(t, func() {
+		if first {
+			first = false
+			editRoster(t, p.file, parkRoster+"\n[[agent]]\nname     = \"e2e\"\nrole     = \"e2e\"\nrepo     = \"me/acme\"\nworktree = \"e2e\"\n")
+		}
+	})
+	p.worktree(t, "e2e")
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code == 0 || len(p.starts()) != 0 || len(door.sent) != 1 || !strings.Contains(out, "the fleet moved since this plan") {
+		t.Errorf("exit %d, starts %v, %d sent: want refused, nothing started, handed once, and saying the fleet moved\n%s", code, p.starts(), len(door.sent), out)
+	}
+}
+
+// editRoster writes body as the roster at file.
+func editRoster(t *testing.T, file, body string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

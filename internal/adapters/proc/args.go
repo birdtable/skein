@@ -18,15 +18,20 @@ import (
 )
 
 // argsWait is the longest Args waits for the listing: on Linux a process can
-// stall the read of its own command line, and Cmdlines has no bound of its own.
-const argsWait = 5 * time.Second
+// stall the read of its own command line, and Cmdlines has no bound of its
+// own. A start waits that long on a machine near its limit, never forever.
+var argsWait = 15 * time.Second //nolint:gochecknoglobals // test seam: the bound
+
+// cmdlines is go-proc's listing of every process's command line.
+var cmdlines = gp.Cmdlines //nolint:gochecknoglobals // test seam: a table that stalls
 
 // Args are the live processes whose program's base name is program, each
 // with its command line, as go-proc's Cmdlines reads them. It is an error
 // when the listing could not be read whole, and the read ends with ctx or
-// after 5s.
-func Args(ctx context.Context, program string) ([]spec.ProcArgs, error) {
-	ctx, cancel := context.WithTimeout(ctx, argsWait)
+// after argsWait, a *spec.SlowRead.
+func Args(parent context.Context, program string) ([]spec.ProcArgs, error) {
+	began := time.Now()
+	ctx, cancel := context.WithTimeout(parent, argsWait)
 	defer cancel()
 	type listing struct {
 		lines []gp.Cmdline
@@ -36,12 +41,15 @@ func Args(ctx context.Context, program string) ([]spec.ProcArgs, error) {
 	// The read runs in a goroutine Args can leave, as Cmdlines asks of a
 	// caller that can't wait; it ends when the stalled read does.
 	go func() {
-		lines, err := gp.Cmdlines()
+		lines, err := cmdlines()
 		done <- listing{lines, err}
 	}()
 	select {
 	case <-ctx.Done():
-		return nil, fmt.Errorf("the command lines: %w", ctx.Err())
+		if parent.Err() != nil {
+			return nil, fmt.Errorf("the command lines: %w", parent.Err())
+		}
+		return nil, &spec.SlowRead{Took: time.Since(began), Bound: argsWait}
 	case l := <-done:
 		return argsOf(l.lines, l.err, program)
 	}

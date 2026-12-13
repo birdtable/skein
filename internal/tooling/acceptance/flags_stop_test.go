@@ -208,9 +208,9 @@ func stopWaitNeverSettles(t *testing.T) {
 	}
 }
 
-// A dry run holds nothing (R1): stop builder writes nothing in skein's state folder, so
-// no plan says builder is held after it; stop builder --apply holds builder down in the fleet's
-// database, and the next up --apply releases it.
+// A dry run holds nothing (R1): stop builder writes no file in skein's state folder and no
+// line in the fleet's run log, so no plan says builder is held after it; stop builder --apply
+// holds builder down in the fleet's database, and the next up --apply releases it.
 //
 // What it costs when this fails: a dry run of stop holds an agent down that nobody stopped, and
 // a watch leaves it down until a person finds out why.
@@ -220,17 +220,11 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 	held := func() bool { return strings.Contains(run("plan").Out(), "held down by skein stop") }
 	enginetest.Settled(t, env)
-	before := tree(t, state)
+	before, led := tree(t, state), enginetest.Ledger(t, env, "tidy")
 	if r := run("stop", "builder"); r.Code != 0 {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
 	}
-	var wrote []string
-	for p, sum := range tree(t, state) {
-		if before[p] != sum {
-			wrote = append(wrote, p)
-		}
-	}
-	if len(wrote) != 0 {
+	if wrote := dryWrote(before, tree(t, state), led, enginetest.Ledger(t, env, "tidy")); len(wrote) != 0 {
 		t.Errorf("the dry run wrote %v, want nothing", wrote)
 	}
 	if held() {

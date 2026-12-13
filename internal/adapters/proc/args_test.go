@@ -1,13 +1,14 @@
 package proc
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
-	"testing"
-
 	"strings"
+	"testing"
+	"time"
 
 	gp "github.com/birdtable/go-proc/proc"
 
@@ -135,4 +136,28 @@ func pidsOf(got []spec.ProcArgs) []int {
 		pids = append(pids, a.PID)
 	}
 	return pids
+}
+
+// A listing that stalls past its bound is left, and said as the bound it
+// ran past, never as a context's words; a caller's own end is the caller's.
+//
+// What it costs when this fails: a start on a loaded machine waits on a
+// stalled table forever, or its refusal says "context deadline exceeded".
+func TestAStalledListingSaysTheBoundItRanPast(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's listing and bound
+	stall := make(chan struct{})
+	defer close(stall)
+	was, wait := cmdlines, argsWait
+	defer func() { cmdlines, argsWait = was, wait }()
+	cmdlines = func() ([]gp.Cmdline, error) { <-stall; return nil, nil }
+	argsWait = 50 * time.Millisecond
+	_, err := Args(t.Context(), "claude")
+	slow, ok := errors.AsType[*spec.SlowRead](err)
+	if !ok || err.Error() != "took longer than 50ms to read" || slow.Took < argsWait {
+		t.Errorf("a stalled listing: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := Args(ctx, "claude"); errors.As(err, new(*spec.SlowRead)) || !errors.Is(err, context.Canceled) {
+		t.Errorf("a caller's end: %v", err)
+	}
 }

@@ -2,6 +2,7 @@ action stop
 run    skein stop builder --apply
 exit   0
 --- stdout
+  hand       tidy to the Engine  once this is applied, its worker makes the fleet's rounds and starts no other agent until skein up --apply
   held builder down: a running watch leaves it down until skein up --apply
 
   done       builder is not running

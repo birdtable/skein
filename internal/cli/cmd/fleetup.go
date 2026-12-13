@@ -47,8 +47,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if o.Watch {
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
-	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	fl.Releases, fl.Handed = true, act.Load() != nil
+	fl.PastLimit, fl.Account, fl.Releases = o.PastLimit, o.Account, true
 	if !con.DryRun() {
 		if code := liftHolds(ctx, fl, nil); code != 0 {
 			return code
@@ -180,12 +179,12 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
-// heldEnding is a run that queued starts: stopped at, with the line that
-// starts them as room frees. A queue is never "needs you": what holds a
+// heldEnding is a run that queued starts: stopped at, saying the Engine's
+// rounds start them as room frees, since up leaves the fleet kept for them. A queue is never "needs you": what holds a
 // start is a guard's limit, which no one can lift by answering
 // (state.NeedOf), and each queued agent says what holds it.
 func heldEnding(started, held int) ui.Ending {
-	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --apply --watch")+" starts them as room frees")
+	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), "the Engine's rounds start them as room frees")
 }
 
 // projectFile is name in project's folder of skein's state: the fleet worker's log,
