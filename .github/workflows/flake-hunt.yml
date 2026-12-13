@@ -49,7 +49,7 @@ concurrency:
 jobs:
   hunt:
     if: ${{ !github.event.repository.private }}
-    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@03c9721cd71015be68597765a2bd77c5fd997d0b # main
+    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@9ae9273d1e82d0c5d4581ab562be2dd6018217e2 # main
     with:
       test: ${{ format('^{0}$', inputs.test) }}
       packages: ${{ inputs.package }}

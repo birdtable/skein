@@ -48,8 +48,8 @@ script it names must exist, and every asset it lists must be one the release bui
    (`--remove-prereleases`), so vX.Y.Z's notes hold every change since the last release, and
    no candidate stays in `CHANGELOG.md`. The release workflow publishes a candidate as a
    GitHub pre-release, which GitHub never marks latest; its Linux packages are versioned
-   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`. `module.yml` and `go-live.yml` take its
-   tag as they take a release's.
+   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`. `module-live.yml` takes its
+   tag as it takes a release's.
 
    `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
    origin/main, once the drain has landed, is the local way to the tag. It does three things:
@@ -93,9 +93,14 @@ script it names must exist, and every asset it lists must be one the release bui
      second commit, so the batch is no longer the drain's last one. The drain is then proven at
      that commit instead, and the release's parity runs on that tree.
 
-4. **A person tags main and pushes the tag.** The annotated tag `vX.Y.Z` goes on the commit
-   the proven drain landed as, on main; `git push origin vX.Y.Z` pushes it. Pushing a tag
-   starts no build.
+4. **`tag.yml` makes the tag on the commit the drain landed as.** A person starts it by hand,
+   naming the tag and the full sha (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`).
+   It is a caller of birdtable/ci's `tag-push.yml`: the Taskfile's `release-tag` makes the annotated tag in a clone of the commit, under a token that reads, which `guard`'s
+   `hatch tag --tagged` needs (a ref alone is a lightweight tag), and `tag-push.yml`'s push job, the one that writes, pushes it. It refuses a run not on main,
+   a sha main does not hold, a tag that exists and a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`
+   (with `-ci-test` or without). It never moves a tag, reads no notes and no proof (the release's
+   `guard` and `verdict` do), and a tag made with the workflow's token starts no workflow: not
+   `test.yml`'s tag-push `verdict` and no build. No tag is pushed from a Mac.
 5. **The release workflow builds and publishes it, on hosted runners.** A person starts
    `release.yml` by hand (`gh workflow run release.yml --ref <tag> -f tag=<tag>`, so the run is the tag's own).
    It has one job, `release`, a call
@@ -144,18 +149,20 @@ script it names must exist, and every asset it lists must be one the release bui
    So before `gh release create` publishes, the tree must have its drain's proof, go test must
    pass on macOS, the two builds must be the same, the Linux archive's `skein version` must print
    the tag, and each system's archive must run in a home of its own.
-6. **Two more workflows are started by hand, each naming the published tag**, once the
-   repository is public:
-   - `module.yml`: the first fetch of the version through the public Go module proxy, then its
-     page on pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum
-     database keep what they first see of a version for good, so name only a tag meant to be
-     public;
-   - `go-live.yml`: on a clean ubuntu runner and a clean macOS runner, with no token and an
-     empty home, `go install` fetches the tag through the proxy and the binary it builds
-     reports that tag.
+6. **One more workflow, `module-live.yml`, a caller of birdtable/ci's `go-module-live.yml`**, runs on a
+   pushed tag and by hand naming the published tag, once the repository is public (a tag the
+   workflow made starts no workflow, so name it by hand):
+   - on a clean ubuntu runner and a clean macOS runner, with no token and an empty home,
+     `go install` fetches the tag through the proxy and the binary it builds reports that tag;
+   - then the first fetch of the version through the public Go module proxy and its page on
+     pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum database keep
+     what they first see of a version for good, so name only a tag meant to be public.
 
 A **test tag**, `vX.Y.Z-ci-test`, goes through all nine jobs and is published only as a
-draft. A person deletes the draft. This is the control for a change to the workflow.
+draft. A person deletes the draft. This is the control for a change to the workflow, and the
+gate after a switch: after a change to `release.yml`, to `tag.yml`, or to the sha of the call
+`release.yml` takes, make `vX.Y.Z-ci-test` with `tag.yml` on the commit of a green drain, start
+`release.yml` for it, and expect nine jobs green and a draft, before the real tag is made.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.
 
@@ -180,9 +187,10 @@ step.
 at any branch; on a night's run it reports on one standing issue and never holds anything.
 Each long check has a place:
 
-- **The long fuzz**, every fuzz target for a minute (`task run IDS=fuzz-long`, about 25 minutes
-  of targets, a few at a time), runs every night in `long-runs.yml`, and by hand on a Linux box
-  with `task proof-go RELEASE=1`, whose proof line ends with its seconds, `fuzz-long=<s>`.
+- **The long fuzz**, every fuzz target for a minute, runs every night in `long-runs.yml` through
+  go-nightly (`fuzztime: 1m`). By hand it is `task run IDS=fuzz-long` (about 25 minutes of
+  targets, a few at a time), or `task proof-go RELEASE=1` on a Linux box, whose proof line ends
+  with its seconds, `fuzz-long=<s>`.
 - **govulncheck and gitleaks over the whole history** are in every proof and every release.
 - **The store's writer for five minutes**, one database over session after session, runs every
   night in `long-runs.yml`.

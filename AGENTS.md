@@ -216,12 +216,12 @@ beside it, refuses, naming both trees, and so does a proof line with no `fuzz-lo
 **How a release is made.** A drain's pull request is proven by its hosted `test.yml` run, and
 that run is the tag's proof: `proof` and `proved`, which keeps the `proved-tree-<tree>`
 artifact. With that run green and the drain landed on main with its tree, a person makes the
-annotated tag on main (`git tag -a vX.Y.Z`, or `task release` for the Mac's tiers first) and
-pushes it, which starts no build. Then they start three workflows by hand, each naming the
-tag: `release.yml`, which builds and publishes; `module.yml`, the first fetch of the version
-through the Go module proxy and its page on pkg.go.dev (the proxy keeps what it first sees of a
-version for good, so only a tag meant to be public); and `go-live.yml`, `go install` of the tag
-on a clean ubuntu and macOS runner. Hosted runners build and publish: no local machine does,
+annotated tag on main with `tag.yml` (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`,
+by birdtable/ci's `tag-push.yml`; `task release` runs the Mac's tiers first, and no tag is pushed from a Mac), which starts no
+build. Then they start two workflows by hand, each naming the tag: `release.yml`, which builds and publishes; and `module-live.yml`, a caller of birdtable/ci's
+`go-module-live.yml`: `go install` of the tag on a clean ubuntu and macOS runner (the binary must
+report the tag), the first fetch of the version through the Go module proxy and its page on pkg.go.dev
+(the proxy keeps what it first sees of a version for good, so only a tag meant to be public). Hosted runners build and publish: no local machine does,
 and a Linux box's proof (`task proof-go`, read by `skein proven`) is not what the workflow
 reads.
 
@@ -240,10 +240,8 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
 the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
-A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
-`ci:os` (on a drain, or beside `ci:full`), and race on every package, a job a domain, on a drain labelled
-`ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree, with race on the race list alone
-and no macOS. macOS and race on every package (a job a domain) are also in
+A drain's proof is the whole tree with race, on Linux: `ci:full` carries `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
+`label-implies`; `ci:os` (go test of every package on macOS, in one job) is a label of its own, and either label alone gives its part to a pull request. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS on arm at the tag, and publish waits for it; Intel is built and shipped, tested only by `long-runs.yml`. `flake-hunt.yml` runs
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
@@ -258,7 +256,7 @@ starts it. A push to a ready drain without `ci:full` proves nothing, so `test`, 
 (a skipped required check would count as passed): set it back to draft and ready again, or give a label again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
 run on a ref cancels the one before it, never a drain's, main's or a tag's, and so does
-`flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
+`flake-hunt.yml`'s; a run of `release.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain, or a push to one labelled `ci:full`, starts it again; every other
 pull request labelled `ci:full` has a group of its own too, so a push or a label cancels its older run, and two of them run side by side. The release workflow is one job, `release`, a call of birdtable/ci's `go-release.yml` at a full commit
@@ -285,7 +283,7 @@ is public, hatch among them, and the run fails by name when hatch can't be fetch
 and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps what a runner cannot do: `task verify` and `task parity`
 (the pictures). `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
-step, is only a draft, which a person deletes: that is the control for a change to the workflow.
+step, is only a draft, which a person deletes: that is the control for a change to the workflow, and the gate after a switch (`tag.yml` makes it as it makes the real tag).
 Publish then asks GitHub for the release it made, with nine assets.
 
 **The release drain.** The changelog batch
