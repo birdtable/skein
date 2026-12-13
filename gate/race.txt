@@ -19,6 +19,7 @@ internal/app/edges
 internal/app/engine
 internal/app/enginecmd
 internal/app/factfeed
+internal/app/lifecycle
 internal/app/runrecord
 internal/cli/cmd
 internal/app/capture

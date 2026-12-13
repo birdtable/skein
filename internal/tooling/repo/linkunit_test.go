@@ -38,7 +38,7 @@ func TestLinkUnitOfTheHookLinksNoCharm(t *testing.T) {
 			}
 		}
 		for _, bad := range notInTheHook(imports) {
-			t.Errorf("%s: the hook links %s, through %s: the hook's link unit takes no Charm module and no go-console package but shell",
+			t.Errorf("%s: the hook links %s, through %s: the hook's link unit takes no Charm module and no go-console package",
 				goos, bad, strings.Join(chainTo(imports, units, bad), " -> "))
 		}
 	}
@@ -49,7 +49,7 @@ func notInTheHook(imports map[string][]string) []string {
 	var bad []string
 	for p := range imports {
 		if strings.HasPrefix(p, "charm.land/") || strings.HasPrefix(p, "github.com/charmbracelet/") ||
-			(strings.HasPrefix(p, "github.com/birdtable/go-console") && p != "github.com/birdtable/go-console/shell") {
+			strings.HasPrefix(p, "github.com/birdtable/go-console") {
 			bad = append(bad, p)
 		}
 	}

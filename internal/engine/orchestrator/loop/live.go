@@ -40,11 +40,7 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 		}
 		if c.Stand != nil {
 			if dir := c.Stand.Dir(a); dir != "" {
-				// only work read as there: an unread folder is no live
-				// work, though it holds a stop (R3, R5)
-				if why, st := c.Stand.Unsaved(ctx, dir, false); counted(st.Dirty) || counted(st.Unpushed) {
-					o.Live = why
-				}
+				o.Live = c.liveIn(ctx, dir, o.RanAt)
 			}
 		}
 		w.Observed[a.Name] = o

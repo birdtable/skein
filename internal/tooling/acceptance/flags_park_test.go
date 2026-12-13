@@ -19,6 +19,8 @@ import (
 var parkFlagRows = []flagRow{
 	{name: "assign is not built", args: []string{"assign", "builder", "41", "--apply"}, flags: []string{"--apply"},
 		code: 1, stdout: []string{"skein assign is not built"}},
+	{name: "park refuses a wait that is no duration", args: []string{"park", "builder", "--wait", "soon"}, flags: []string{"--wait"},
+		code: 2, stderr: []string{"soon"}},
 }
 
 // assign's refusal holds through the binary.

@@ -7,6 +7,7 @@ package cmd
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -24,7 +25,7 @@ func parkPlan(project, name string) plan.Plan {
 // parkHanded is park's end where the command ends here: a dry run's, or
 // the Engine's worker's park, unsaid where quiet; false where the command
 // parks name itself, in the worker.
-func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bool) {
+func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait time.Duration) (int, bool) {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
 	}
@@ -36,12 +37,12 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bo
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again"))), true
 	}
-	door := commandDoor(fl)
+	door, ctx := commandDoor(fl), handWaiting(ctx, fl, wait)
 	if door == nil {
 		return 0, false
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{"agent": name, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
+		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:
@@ -52,7 +53,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bo
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows whether "+name+" is parked"))), true
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done, and its worker goes on: it parks "+name+" once it is idle at its prompt, or leaves it running and says why. "+names.Expand(names.Tool+" {status}")+" shows whether it is parked; --wait 5m waits for the answer"))), true
 	case enginecmd.Done:
 	}
 	return quietApplied(quiet, done), true
@@ -60,5 +61,5 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bo
 
 // parkFromArgs is park's options from a Command's args.
 func parkFromArgs(ctx context.Context, file string, args map[string]string) int {
-	return Park(ctx, ParkOptions{File: file, Name: args["agent"]})
+	return Park(ctx, parkOptionsFrom(file, args))
 }

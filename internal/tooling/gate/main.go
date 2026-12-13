@@ -116,7 +116,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if cmd, ok := commands()[args[0]]; ok && cmd.ok(args[1:]) {
 		return cmd.do(c, args[1:], o, e)
 	}
-	return more(args, o, e)
+	return more(c, args, o, e)
 }
 
 // flags is the run's cfg, from the -out and -members pairs that open args, and
@@ -251,13 +251,13 @@ func slow(out, member string) int {
 
 // more is the commands run's switch leaves: a known flake's retry, the go tier and its
 // baselines, or a usage refusal.
-func more(args []string, o, e *lines) int {
+func more(c cfg, args []string, o, e *lines) int {
 	ctx := context.Background() //nolint:forbidigo // the command's own root: nothing above it holds a context
 	if len(args) > 1 && args[0] == "go" {
 		return goTest(ctx, args[1:], o, e)
 	}
 	if len(args) > 0 && args[0] == "new-tests" {
-		return newTests(ctx, args[1:], o, e)
+		return newTests(ctx, c.out, args[1:], goTestStream, o, e)
 	}
 	if len(args) == 4 && args[0] == "baseline" && args[2] == "--results" {
 		return baseline(args[1], args[3], o, e)
