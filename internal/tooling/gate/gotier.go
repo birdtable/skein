@@ -12,7 +12,10 @@ import (
 )
 
 // A testEvent is one line go test -json writes.
-type testEvent struct{ Action, Package, Test, Output string }
+type testEvent struct {
+	Action, Package, Test, Output string
+	Elapsed                       float64 // seconds, on a test's or a package's pass or fail
+}
 
 // A goRun is what one go test -json stream says failed: each top-level test that failed, with its
 // output and its subtests', and each package that failed with no test failing in it (a build
