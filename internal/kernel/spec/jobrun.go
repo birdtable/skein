@@ -13,6 +13,15 @@ import (
 // EndedAt and Exit are nil until then, and for good where the holder died
 // before it could say. Load is the machine's one-minute load average and
 // Pressure its memory pressure word, each nil or "" where unread (R5).
+//
+// What the run used and what it ran under, written with its end: CPUS is the
+// CPU time, user and system, of the command's processes in seconds; RSSPeak
+// the largest resident set their tree held at one sample, in bytes; LoadMax
+// and LoadMean the one-minute load over the run's samples, its take and its
+// release among them. Each is nil where it could not be read, never 0 (R5).
+// LoadSuspect marks a run that ended non-zero while its mean load was above
+// the machine's cores: a red that load may have made, to run alone before it
+// is diagnosed.
 type JobRun struct {
 	Machine       string     `json:"machine"`
 	Job           string     `json:"job"`
@@ -30,6 +39,11 @@ type JobRun struct {
 	LoadEnd       *float64   `json:"load_end,omitempty"`
 	PressureStart string     `json:"pressure_start,omitempty"`
 	PressureEnd   string     `json:"pressure_end,omitempty"`
+	CPUS          *float64   `json:"cpu_s,omitempty"`
+	RSSPeak       *int64     `json:"rss_peak,omitempty"`
+	LoadMax       *float64   `json:"load_max,omitempty"`
+	LoadMean      *float64   `json:"load_mean,omitempty"`
+	LoadSuspect   bool       `json:"load_suspect,omitempty"`
 }
 
 // Check is r as the record would keep it, or ErrRefusedRow saying why not.
@@ -43,8 +57,13 @@ func (r JobRun) Check() error {
 		return fmt.Errorf("%w: a job run's end has both when and its exit: %+v", ErrRefusedRow, r)
 	case r.EndedAt != nil && r.EndedAt.Before(r.StartedAt):
 		return fmt.Errorf("%w: a job run ends after it starts: %+v", ErrRefusedRow, r)
-	case r.LoadStart != nil && *r.LoadStart < 0, r.LoadEnd != nil && *r.LoadEnd < 0:
+	case r.LoadStart != nil && *r.LoadStart < 0, r.LoadEnd != nil && *r.LoadEnd < 0,
+		r.LoadMax != nil && *r.LoadMax < 0, r.LoadMean != nil && *r.LoadMean < 0:
 		return fmt.Errorf("%w: a load is not below 0: %+v", ErrRefusedRow, r)
+	case r.CPUS != nil && *r.CPUS < 0, r.RSSPeak != nil && *r.RSSPeak < 0:
+		return fmt.Errorf("%w: a run's CPU time and resident set are not below 0: %+v", ErrRefusedRow, r)
+	case r.LoadSuspect && (r.Exit == nil || *r.Exit == 0):
+		return fmt.Errorf("%w: only a run that ended non-zero is load-suspect: %+v", ErrRefusedRow, r)
 	}
 	return nil
 }
@@ -138,4 +157,11 @@ type EngineJobRuns struct {
 	Contract int      `json:"contract"`
 	Runs     []JobRun `json:"runs"`
 	More     bool     `json:"more,omitempty"`
+}
+
+// Suspect is whether a run that ended with exit, its mean load mean on cores
+// cores, is load-suspect: red, with the load above the cores. An unread
+// mean or core count is never suspect (R5).
+func Suspect(exit int, mean *float64, cores int) bool {
+	return exit != 0 && mean != nil && cores > 0 && *mean > float64(cores)
 }
