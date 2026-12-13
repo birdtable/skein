@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/bareclone"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -35,5 +36,5 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 	markAsked(f, r)
 	r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
-	r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
+	r.Unarmed = lifecycle.PointsOffWired(ctx, f.ClonesIn(d))
 }
