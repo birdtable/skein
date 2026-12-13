@@ -32,14 +32,16 @@ func TestACommandInHandIsAnsweredPastTheWorkersEnd(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	c := &endsInHand{commands: commands{end: cancel, answers: []func() (spec.EngineCommand, bool, error){
+	c := &endsInHand{}
+	c.end = cancel
+	c.answers = []func() (spec.EngineCommand, bool, error){
 		func() (spec.EngineCommand, bool, error) {
 			return spec.EngineCommand{ID: "c7", Command: "stop"}, true, nil
 		},
 		func() (spec.EngineCommand, bool, error) {
 			return spec.EngineCommand{ID: "c8", Command: "park"}, true, nil
 		},
-	}}}
+	}
 	var doCtx error
 	Serve(ctx, c, "acme", func(inHand context.Context, _ spec.EngineCommand) spec.EngineApplied {
 		cancel() // the Engine ends the worker now
@@ -131,5 +133,45 @@ func TestAWorkerToldToEndFinishesTheCommandInHandAndAnswersIt(t *testing.T) {
 	case <-returned:
 	case <-time.After(3 * time.Second):
 		t.Error("Serve did not return after its end: it keeps asking")
+	}
+}
+
+// The worker's rounds ending with a Command in hand do not end Beside:
+// it returns the rounds' answer once that Command is done and told back,
+// so the worker's process never exits before its answer.
+//
+// It fails when Beside returns as the rounds do: "returned with the
+// Command in hand", its caller then waiting out the bound.
+//
+// What it costs when this fails: skein engine worker, told to end, exits
+// mid-Command and nobody answers the command that handed it on.
+func TestBesideReturnsOnceTheCommandInHandIsAnswered(t *testing.T) {
+	t.Parallel()
+	m := &midApply{doneCtx: make(chan error, 1), answered: make(chan spec.EngineApplied, 1)}
+	applying, finish := make(chan struct{}), make(chan struct{})
+	code := make(chan int, 1)
+	go func() {
+		code <- Beside(t.Context(), Serving(m, "acme", func(context.Context, spec.EngineCommand) spec.EngineApplied {
+			close(applying)
+			<-finish
+			return spec.EngineApplied{Code: 0}
+		}, time.Millisecond, func(string, ...any) {}), func(context.Context) int {
+			<-applying
+			return 3 // the rounds end while c7 is mid-apply
+		})
+	}()
+	select {
+	case <-code:
+		t.Fatal("Beside returned with the Command in hand")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(finish)
+	select {
+	case got := <-code:
+		if got != 3 || len(m.answered) != 1 {
+			t.Errorf("Beside returned %d with %d answers, want the rounds' 3 after c7's answer", got, len(m.answered))
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("Beside did not return once the Command in hand was answered")
 	}
 }
