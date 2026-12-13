@@ -33,8 +33,13 @@ func (c Client) FactsHeld(ctx context.Context, project string, id transcriptfact
 
 // PutFacts is spec.FactRows' PutFacts through the engine, a body the
 // engine takes up to spec.EngineFactsMax: spec.ErrEngineNotOwned when it
-// does not own the fleet.
+// does not own the fleet. It is a write, and waits as one does
+// (OwnTimeout), not Timeout: the engine answers it from the fleet's
+// writer, whose intake runs below every request and rests as long as each
+// of its jobs took, so its time grows with the machine's load and the
+// put's size. A caller that must not wait so long bounds ctx itself.
 func (c Client) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
+	c.timeout = max(c.timeout, OwnTimeout)
 	body, err := json.Marshal(spec.EngineFactsPut{Contract: spec.DoorVersion, Project: project, Notes: notes, Sweeps: sweeps})
 	if err != nil {
 		return spec.FactRound{}, err
