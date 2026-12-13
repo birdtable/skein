@@ -40,7 +40,11 @@ func LaunchCheck(ctx context.Context, l Launch) (string, error) {
 	var claims []spec.Session
 	if c, ok := l.Runtime.(spec.Claimer); ok {
 		var err error
-		if claims, err = claimsOf(ctx, c); err != nil {
+		claims, err = claimsOf(ctx, c)
+		switch {
+		case errors.As(err, new(*spec.SlowRead)):
+			return "", fmt.Errorf("the machine's %s command lines %w", c.Program(), err)
+		case err != nil:
 			return "", fmt.Errorf("the machine's %s command lines: %w", c.Program(), err)
 		}
 	}

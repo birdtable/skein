@@ -3,7 +3,7 @@ package proc
 // The command lines of one program, for the runtime that
 // names it (R8), which reads its own flags from them and drops the rest.
 // They are never shown or logged: arguments are where secrets travel, and
-// ReadTable never reads them. go-proc's Cmdlines reads them on every system, so nothing here is decided by the system's name.
+// ReadTable never reads them. go-proc's CmdlinesContext reads them on every system, so nothing here is decided by the system's name.
 
 import (
 	"context"
@@ -18,40 +18,40 @@ import (
 )
 
 // argsWait is the longest Args waits for the listing: on Linux a process can
-// stall the read of its own command line, and Cmdlines has no bound of its own.
-const argsWait = 5 * time.Second
+// stall the read of its own command line. A start waits that long on a
+// machine near its limit, never forever.
+var argsWait = 15 * time.Second //nolint:gochecknoglobals // test seam: the bound
+
+// cmdlines is go-proc's listing of every process's command line, bounded by
+// its context.
+var cmdlines = gp.CmdlinesContext //nolint:gochecknoglobals // test seam: a table that stalls
 
 // Args are the live processes whose program's base name is program, each
-// with its command line, as go-proc's Cmdlines reads them. It is an error
-// when the listing could not be read whole, and the read ends with ctx or
-// after 5s.
-func Args(ctx context.Context, program string) ([]spec.ProcArgs, error) {
-	ctx, cancel := context.WithTimeout(ctx, argsWait)
+// with its command line, as go-proc's CmdlinesContext reads them. It is an
+// error when the listing could not be read whole; the listing ends with ctx
+// or after argsWait, a *spec.SlowRead.
+func Args(parent context.Context, program string) ([]spec.ProcArgs, error) {
+	began := time.Now()
+	ctx, cancel := context.WithTimeout(parent, argsWait)
 	defer cancel()
-	type listing struct {
-		lines []gp.Cmdline
-		err   error
+	lines, err := cmdlines(ctx)
+	if end := ctx.Err(); end != nil && errors.Is(err, end) {
+		if parent.Err() != nil {
+			return nil, fmt.Errorf("the command lines: %w", parent.Err())
+		}
+		return nil, &spec.SlowRead{Took: time.Since(began), Bound: argsWait}
 	}
-	done := make(chan listing, 1)
-	// The read runs in a goroutine Args can leave, as Cmdlines asks of a
-	// caller that can't wait; it ends when the stalled read does.
-	go func() {
-		lines, err := gp.Cmdlines()
-		done <- listing{lines, err}
-	}()
-	select {
-	case <-ctx.Done():
-		return nil, fmt.Errorf("the command lines: %w", ctx.Err())
-	case l := <-done:
-		return argsOf(l.lines, l.err, program)
-	}
+	return argsOf(lines, err, program)
 }
 
 // argsOf keeps the lines of program from Cmdlines' listing. A listing cut at
 // go-proc's budget is an error, never the lines read before it: a process it
 // left out would read as not running, where it is unknown (R5), and a start
 // would go ahead beside a claude holding its session (R4). So is a listing
-// with no process at all, which at least this one would be.
+// with any pid unread, and one with no process at all, which at least this
+// one would be. An unread pid is never ruled out by proc.Table's image name:
+// a claude started through node, or with its image renamed, holds a session
+// under another name, so a start fails closed while any pid is unread (R4).
 func argsOf(lines []gp.Cmdline, err error, program string) ([]spec.ProcArgs, error) {
 	switch {
 	case errors.Is(err, gp.ErrCmdlinesBudget):
