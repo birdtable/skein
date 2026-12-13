@@ -4,7 +4,7 @@ package door
 // which holds it until the fleet's worker takes it, and holds what the
 // worker did until the command takes that. The engine plans and applies
 // nothing here; it hands on. A fleet has a worker while one asks for its
-// Commands, or asked within workerGone; a fleet not owned is put on call,
+// Commands, asked within workerGone, or is applying one it took; a fleet not owned is put on call,
 // a worker started for its Commands alone, which makes no round. A Command no worker took within
 // spec.EngineCommandBound, the command's own wait, is let go untaken and
 // answered "not ready": a worker that asks later never applies what its
@@ -180,7 +180,7 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	switch {
 	case !owned:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
-	case !called && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
+	case !called && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone && !c.atWork(m.Fleet):
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
@@ -236,6 +236,18 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 			return spec.EngineCommand{}, false
 		}
 	}
+}
+
+// atWork is whether fleet's worker holds a Command it took and has not
+// answered: it asks for the next only once it has, so it is not gone while
+// it applies one, however long that takes. Called with c.mu held.
+func (c *commands) atWork(fleet string) bool {
+	for _, h := range c.byID {
+		if h.by == fleet && h.applied.ID == "" {
+			return true
+		}
+	}
+	return false
 }
 
 // find is the Command held as id.
