@@ -21,11 +21,10 @@ func (ArmReads) Cloned(main string) bool {
 	return err == nil
 }
 
-// DefaultName is origin's default branch as the clone names it,
-// origin/main, "" where origin/HEAD is not set.
-func (ArmReads) DefaultName(ctx context.Context, main string) (string, error) {
-	name, _, err := Default(ctx, main)
-	return name, err
+// Default is origin's default branch as the clone names it, origin/main,
+// and the commit it is at, in one read; "" where origin/HEAD is not set.
+func (ArmReads) Default(ctx context.Context, main string) (name, at string, err error) {
+	return Default(ctx, main)
 }
 
 // HooksOnRef is the first of folders that ref holds as a folder, in the

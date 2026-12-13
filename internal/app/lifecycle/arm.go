@@ -41,7 +41,7 @@ func ArmOf(ctx context.Context, r spec.HookReads, repo, main, setting string) (*
 // branch, and the setting's folder or the first of HooksDetected it
 // holds; nil where it holds none.
 func DecideArm(ctx context.Context, r spec.HookReads, a workspace.Arm) (*workspace.Arm, error) {
-	name, err := r.DefaultName(ctx, a.Main)
+	name, _, err := r.Default(ctx, a.Main)
 	if err != nil {
 		return nil, fmt.Errorf("%s's default branch: %w", a.Repo, err)
 	}

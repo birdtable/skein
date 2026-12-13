@@ -18,11 +18,12 @@ type clonesRead struct {
 	onRef    []string
 	managers []string
 	armedAt  map[string]bool
+	at       string // the commit origin's default branch is at
 }
 
 func (c clonesRead) Cloned(main string) bool { return c.there[main] }
-func (clonesRead) DefaultName(context.Context, string) (string, error) {
-	return "origin/main", nil
+func (c clonesRead) Default(context.Context, string) (string, string, error) {
+	return "origin/main", c.at, nil
 }
 
 func (c clonesRead) HooksOnRef(_ context.Context, _, _ string, folders []string) (string, error) {

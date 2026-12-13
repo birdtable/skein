@@ -51,14 +51,14 @@ func capture(t *testing.T, f func() int) (string, int) {
 }
 
 // dryRun sets the session's dry run to on for t, and puts it back after.
-func dryRun(t *testing.T, on bool) {
+func dryRun(t testing.TB, on bool) {
 	t.Helper()
 	was := con.DryRun()
 	t.Cleanup(func() { con.SetDryRun(was) })
 	con.SetDryRun(on)
 }
 
-func swap[T any](t *testing.T, p *T, v T) {
+func swap[T any](t testing.TB, p *T, v T) {
 	t.Helper()
 	was := *p
 	t.Cleanup(func() { *p = was })

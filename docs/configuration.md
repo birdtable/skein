@@ -108,8 +108,11 @@ hooks = "ci/git-hooks"   # a folder of the repo; or lefthook, husky, pre-commit,
 A hook manager's name is read and reported, never run: skein runs no `npm install` and no
 manager's install. `up` plans the arm ahead of a repo's first start. Each round, with a start
 or without, reads whether the clone is still armed and arms it again where hatch says it is not,
-as after a bump of the pinned hatch on that branch: one `hatch hook armed` a repo a round, run as
-the clone's `tools/hatch.mod` pins it (`go tool`), or hatch on PATH where the repo pins none.
+as after a bump of the pinned hatch on that branch. hatch's answer is kept per commit of origin's
+default branch, so `hatch hook armed` runs once a repo each time the branch moves, as the clone's
+`tools/hatch.mod` pins it (`go tool`), or hatch on PATH where the repo pins none; a refusal or a
+failed arm is kept too, said each round and not tried again until the branch moves, and a missing
+hatch is asked about each round. Where git runs the clone's hooks from is read every round.
 `rearm = false` in the repo's table arms it only ahead of a start. `check` and `doctor` run
 `hatch hook armed` and are red, naming the agents, for a clone whose pushes run none of its
 hooks; `status` says the same from git's config alone. A machine without hatch is a warning
