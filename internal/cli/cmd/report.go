@@ -137,7 +137,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{EventsUnread: eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+		wa := watch.Agent{EventsUnread: eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
 		wa.Inbox = &w.N
 		wa.Jobs, wa.JobsUnread, wa.DiskWait = held[a.Name], len(jobsUnread) > 0, onDisk[a.Name]
@@ -158,7 +158,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.findings = append(g.findings, watch.Assess(wa, ev.Events, now, th)...)
 	}
-	stalled := append(g.findings, watch.SlotStallFindings(jobs.StalledRuns(st.dirs, f.Project, mc.Jobs, now), f.Agent)...)
+	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
 	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Forge: watch.WiredForge(), After: mc.Notify.QuietDuration(), Now: now}, stalled, append(g.unread, jobsUnread...))
 	g.assessLeads(st.dirs, f, byName, watchAgents, members, now)
 	return g

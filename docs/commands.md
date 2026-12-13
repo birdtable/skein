@@ -36,8 +36,9 @@ does nothing until you add `--apply`.
 | `skein send NAME TEXT` | a note to an agent, waking it if it sleeps |
 | `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
 | `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs the project on the Engine (`skein up --apply --watch`), whose rounds read it |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's GOMAXPROCS, go's `-p` and `SKEIN_CORES`, which a program that sizes its own workers reads (a job with no `cores` runs without `SKEIN_CORES`, its own choice; every session skein starts has `SKEIN_CORES=2` outside a job), and `skein check` warns where slots x cores pass the machine's cores less 2; the run's TMPDIR is a folder of its own, `/tmp/skj-<random>`, short so a tool's socket in it fits the system's limit on a socket's path, and removed when the run ends; the command's program runs itself, so a shell function or alias of the caller's does not, and `--shell`, or `shell = true` on the job, runs it through the caller's `$SHELL -i +m` with the caller's PATH, at the cost of the shell's start each run |
-| `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told; a job's `cores` key in machine.toml is the run's `SKEIN_CORES` and nothing more, and its `env` table sets the rest of the run's environment, `${SKEIN_CORES}` and the caller's `${NAME}` read in, so `GOMAXPROCS = "${SKEIN_CORES}"` keeps go to it (a job with no `cores` runs without `SKEIN_CORES`, its own choice; every session skein starts has `SKEIN_CORES=2` outside a job), and `skein check` warns where slots x cores pass the machine's cores less 2; the run's TMPDIR is a folder of its own, `/tmp/skj-<random>`, short so a tool's socket in it fits the system's limit on a socket's path, and removed when the run ends; a command a job's `[jobs.NAME.proves]` names for a tier proves it of the clean tree it runs on: a run that exits 0 and leaves the tree as it found it is kept as the proof, and a second run of the same command on that tree is not made (it says when and by whom it was proven, and exits 0) unless `--again`; the command's program runs itself, so a shell function or alias of the caller's does not, and `--shell`, or `shell = true` on the job, runs it through the caller's `$SHELL -i +m` with the caller's PATH, at the cost of the shell's start each run |
+| `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end, its CPU time and peak memory, and `load-suspect` on a red run that ended at a mean load above the cores (its agent and lead are told once: rerun alone before you diagnose); `--since 24h`, `--agent A`, `--json` |
+| `skein warm` | this worktree's setup step (a repo's `[repos."owner/name".setup]`): whether it is due, by its last run and its inputs' hash, and with `--apply` its run under its job, recorded; `--again` runs it due or not |
 | `skein open NAME` | print the line that attaches you to an agent's session |
 | `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused. The worker holds the line on the machine and answers `held`, and once a minute writes every line it holds, one commit a file, in the order they came. Lines GitHub fails on stay held for the next minute's write. A worker on call, which holds none, writes each line at once: a write GitHub fails on in a way that passes (an empty answer, a 5xx, no answer in time) is tried again after pauses, four tries in all, and a line still not written is kept on the machine (`kept, not lost`) and the next `skein log now` writes it first |
 
@@ -53,7 +54,7 @@ under it; a top agent and a person act on anyone.
 | `skein view` | where the read-only live view of every project answers, which the Engine serves ([the view](view.md)) |
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein prune` | the agents' folders in skein's state that may go |
-| `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. It only reads |
+| `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. With `--tier TIER` it asks this machine's job history for a green run that proves the tier on the tree (`[jobs.NAME.proves]`), which a repo's own hook can ask before its tier. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
 | `skein tui` | skein's terminal app, on the alternate screen until q or ctrl+c; off a terminal it refuses |
@@ -83,6 +84,12 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 1m or more; `never` when unset) the Engine copies each database again once its newest copy is
 that old. `skein doctor` says how old each database's newest copy is and which file it is, or
 that no backup is set.
+
+**Folders to watch.** `skein doctor` names no tool's cache; `watch` under `[disk]` in machine.toml
+lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a
+browser download folder), and doctor's disk lines size each one, "none at" where it is not
+there and "not read" where it could not be walked, and say skein never cleans it. `skein check`
+refuses a path that is not absolute.
 
 **How fast the databases grow.** Every hour the Engine measures the machine's database and each
 owned fleet's, its file with its write-ahead log, into a row a day in the machine's database.

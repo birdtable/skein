@@ -12,9 +12,12 @@ import (
 // winning a name, and config show says which file each variable came from.
 // Claude applies the settings file's env over what the session inherited,
 // Bash tool included, so the fleet's AWS_PROFILE beats the operator's.
+// SKEIN_CACHE_DIR is the agent's tools' caches folder, made by the start,
+// outside its worktree.
 //
 // What it costs when this fails: a builder pushes or deploys under the
-// profile the shell it was started from happened to have.
+// profile the shell it was started from happened to have, or a linter's
+// cache in the worktree is wiped by every install.
 func TestAFleetsEnvReachesTheSettingsFileAndConfigShowNamesItsFile(t *testing.T) {
 	roster := `project = "acme"
 skein = "0.1"
@@ -52,6 +55,11 @@ hub = { kind = "lead", repo = "me/acme" }
 	}
 	if s.Env["AWS_PROFILE"] != "hub" || s.Env["REGION"] != "eu-west-1" || s.Env["SKEIN_AGENT"] != "hub" {
 		t.Errorf("the settings file's env: %v", s.Env)
+	}
+	if c := s.Env["SKEIN_CACHE_DIR"]; filepath.Base(c) != "cache" || filepath.Dir(c) != filepath.Dir(sd) && filepath.Dir(c) != sd {
+		t.Errorf("SKEIN_CACHE_DIR is %q, not the agent's caches folder beside %s", c, sd)
+	} else if info, err := os.Stat(c); err != nil || !info.IsDir() {
+		t.Errorf("the caches folder %s was not made: %v", c, err)
 	}
 
 	out, code := capture(t, func() int { return ConfigShow(envDirs(t), ConfigOptions{File: p.file, Agent: "hub"}) })

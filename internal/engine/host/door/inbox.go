@@ -11,7 +11,9 @@ package door
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -43,6 +45,9 @@ func inboxRoutes(mux *http.ServeMux, k Keeper) {
 			return
 		}
 		got, err := heldNotesWithin(r.Context(), k, &m, &wake, waitOf(r))
+		if err == nil {
+			got, err = inboxPage(got, m.After)
+		}
 		if err != nil {
 			refused(w, err)
 			return
@@ -135,6 +140,31 @@ func undelivered(got spec.EngineInbox) bool {
 		}
 	}
 	return false
+}
+
+// inboxPage is the page of got that one answer holds: the notes marked
+// after after, every one where nil, up to spec.DoorPageBytes, though never
+// less than one note. A held read waits on the whole inbox, then answers
+// its page.
+func inboxPage(got spec.EngineInbox, after *int64) (spec.EngineInbox, error) {
+	out := spec.EngineInbox{Contract: got.Contract, Notes: []spec.EngineNote{}}
+	size := 0
+	for _, n := range got.Notes {
+		if after != nil && n.Seq <= *after {
+			continue
+		}
+		line, err := json.Marshal(n)
+		if err != nil {
+			return spec.EngineInbox{}, fmt.Errorf("the size of the note %s: %w", n.ID, err)
+		}
+		size += len(line) + 1
+		if len(out.Notes) > 0 && size > spec.DoorPageBytes {
+			out.More = true
+			return out, nil
+		}
+		out.Notes = append(out.Notes, n)
+	}
+	return out, nil
 }
 
 // inbox is r's inbox, or why it has none.

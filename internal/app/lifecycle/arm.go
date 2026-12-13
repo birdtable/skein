@@ -89,6 +89,11 @@ func ArmStep(ctx context.Context, r spec.HookReads, armer spec.HookArmer, repo, 
 	case err != nil:
 		return nil, fmt.Sprintf("%s's hooks could not be read: %v", repo, err)
 	case armed:
+		if ok, _, err := r.PointsArmed(ctx, main); err == nil && !ok {
+			// hatch reads the armed folder's content, not where git looks: a repo's own
+			// install can move core.hooksPath off it, and arming sets it back.
+			return a, ""
+		}
 		return nil, ""
 	}
 	return a, ""
@@ -213,4 +218,32 @@ func unreadLine(prefix string, err error) string {
 		return ""
 	}
 	return prefix + err.Error()
+}
+
+// NoPrePush is, for doctor and check, each clone of clones whose repo's
+// roster sets no hooks, whose default branch holds none of the folders skein
+// arms, and whose clone has no hook manager's shim: its pushes run no
+// pre-push at all, naming its agents. Whether a repo should be gated is its
+// owner's rule, so these are said and never red. A clone that could not be
+// read is Unarmed's to say.
+func NoPrePush(ctx context.Context, r spec.HookReads, clones func(func(agent, repo, main, hooks string) bool)) []string {
+	var out []string
+	for _, c := range cloned(r, clones) {
+		if a, err := ArmOf(ctx, r, c.repo, c.main, c.hooks); a != nil || err != nil || c.hooks != "" {
+			continue
+		}
+		if line := noHookLine(ctx, r, c.repo, c.main); line != "" {
+			out = append(out, c.who+": "+line)
+		}
+	}
+	return out
+}
+
+// noHookLine is the report for one such clone, "" where a manager's shim is there.
+func noHookLine(ctx context.Context, r spec.HookReads, repo, main string) string {
+	_, managers, err := r.Managers(ctx, main)
+	if err != nil || len(managers) > 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s's default branch holds none of %s and the roster sets no hooks: its pushes run no pre-push", repo, strings.Join(workspace.HooksDetected(), ", "))
 }

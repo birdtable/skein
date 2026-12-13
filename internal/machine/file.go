@@ -340,6 +340,10 @@ type Disk struct {
 	// StoreGrowth is the growth a day past which doctor warns of a
 	// database (StoreGrowth, below); unset is DefaultStoreGrowth.
 	StoreGrowth string `toml:"store_growth"`
+	// Watch lists folders doctor measures and says, which skein never
+	// cleans: the caches that fill this machine's disk. Each is an
+	// absolute path.
+	Watch []string `toml:"watch"`
 	// PruneEvery is how often the Engine prunes every project's agents'
 	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
@@ -401,6 +405,11 @@ func (d *Disk) check() []error {
 	if _, err := ParseSize(d.StoreGrowth); d.StoreGrowth != "" && err != nil {
 		errs = append(errs, fmt.Errorf("disk.store_growth: %w", err))
 	}
+	for _, w := range d.Watch {
+		if !filepath.IsAbs(w) {
+			errs = append(errs, fmt.Errorf("disk.watch %q is not an absolute path", w))
+		}
+	}
 	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
 		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
 			errs = append(errs, fmt.Errorf("disk.%s %q is not a time like 24h", k, v))
@@ -440,17 +449,27 @@ type Job struct {
 	// leaves out: a command one matches takes no slot of this job, though a
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
+	// Examples are command lines as an agent types them ("npm run
+	// gates:fast", "make race") that check and doctor test every job's
+	// commands and except against, to show what each catches: skein reads
+	// no tool's file for them. Unset, nothing is listed.
+	Examples []string `toml:"examples"`
 	// StallAfter is how long a holder's run may use no CPU time before skein
 	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
 	// DefaultStallAfter.
 	StallAfter string `toml:"stall_after"`
 	// Cores is how many cores one run of this job may use: skein job hands
-	// it to the run as GOMAXPROCS, go's -p and SKEIN_CORES (spec.EnvCores),
-	// so a slot is a count of cores and not a count of runs that each take
-	// the whole machine. Unset (0) leaves the run its own choice, with no
-	// SKEIN_CORES. CoreErrors holds slots x cores under
-	// the machine's cores less JobCoreReserve.
+	// it to the run as SKEIN_CORES (spec.EnvCores) alone, so a slot is a
+	// count of cores and not a count of runs that each take the whole
+	// machine; Env says what a tool takes from it. Unset (0) leaves the run
+	// its own choice, with no SKEIN_CORES. CoreErrors holds slots x cores
+	// under the machine's cores less JobCoreReserve.
 	Cores int `toml:"cores"`
+	// Env is what a run of this job has set in its environment beside
+	// SKEIN_CORES, each value's ${NAME} read from the environment the run
+	// is given, so GOMAXPROCS = "${SKEIN_CORES}" keeps go to the job's
+	// cores. skein sets no tool's variable of its own. Unset, nothing.
+	Env map[string]string `toml:"env"`
 	// QuickPackages is the most packages a go test run may name and still
 	// take no slot: skein job runs it at once, beside whatever holds the
 	// slots, since a few packages' tests are seconds of CPU. A pattern that
@@ -466,6 +485,13 @@ type Job struct {
 	// with slots of its own. ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
+	// Proves are the tiers a run of this job proves of the tree it ran on,
+	// each with the permission-rule patterns, as Commands are, of the
+	// commands that count: a run of one that exits 0 on a clean worktree is
+	// that tier's proof of its tree (skein proven --tier), and a second run
+	// of the same command on a proven tree does not run. Unset, no run of
+	// the job proves anything.
+	Proves map[string][]string `toml:"proves"`
 }
 
 // DefaultStallAfter is a job's stall_after when machine.toml leaves it unset.
@@ -916,6 +942,7 @@ func (c Config) checkJobs() []error {
 		if j.Cores < 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: cores is %d, and a run uses 1 core or more (unset leaves it free)", name, j.Cores))
 		}
+		errs = append(errs, envErrors(name, j.Env)...)
 		if j.QuickPackages < 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: quick_packages is %d, and it counts packages (unset or 0 leaves every run in the queue)", name, j.QuickPackages))
 		}
@@ -924,11 +951,17 @@ func (c Config) checkJobs() []error {
 				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
 			}
 		}
+		errs = append(errs, checkProves(name, j.Proves)...)
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {
 					errs = append(errs, fmt.Errorf("jobs.%s.%s: %w", name, key, err))
 				}
+			}
+		}
+		for _, e := range j.Examples {
+			if strings.TrimSpace(e) == "" || strings.ContainsAny(e, "\n\r") {
+				errs = append(errs, fmt.Errorf("jobs.%s.examples: %q is not one command line", name, e))
 			}
 		}
 	}
@@ -1153,6 +1186,14 @@ func (c Config) NotifyURL() string {
 
 // [disk] store_growth: how fast a database of skein's may grow before
 // doctor warns of it (#747).
+
+// Watch is the folders [disk] watch lists, none where it is unset.
+func (c Config) Watch() []string {
+	if c.Disk == nil {
+		return nil
+	}
+	return c.Disk.Watch
+}
 
 // DefaultStoreGrowth is [disk] store_growth unset: a database that grows
 // more than this a day is one whose old rows are not swept, or a fleet

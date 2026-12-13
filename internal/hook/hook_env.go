@@ -238,8 +238,11 @@ func FromRegistry(m Deps, d paths.Dirs) Deps {
 	m.Load = func(name string) (*Project, error) { return LoadProject(d, name) }
 	m.PushedRoster = func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
 		e, ok, err := registry.Lookup(d, project) //nolint:contextcheck // the registry bounds its own wait on the Engine
-		if err != nil || !ok {
-			return false, nil //nolint:nilerr // what can't say the repo is the roster's is not fleet
+		switch {
+		case err != nil: // which roster to judge is unread: the gate refuses (R9)
+			return true, fmt.Errorf("%w: the registry of projects: %w", hooks.ErrRosterUnread, err)
+		case !ok: // the registry holds no such project, so no roster of its own
+			return false, nil
 		}
 		return pushedRoster(ctx, d, rosterOf{project, e.File}, dir, src, commits)
 	}

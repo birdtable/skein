@@ -46,7 +46,7 @@ func (st starting) Ready(a plan.Agent) (loop.Folders, error) {
 	if err != nil {
 		return loop.Folders{}, err
 	}
-	scratch, tmp, err := lifecycle.AgentFolders(fl.Dirs, project, a.Name, os.MkdirAll, dir, a.Instance)
+	scratch, tmp, cache, err := lifecycle.AgentFolders(fl.Dirs, project, a.Name, os.MkdirAll, dir, a.Instance)
 	if err != nil {
 		return loop.Folders{}, err
 	}
@@ -64,7 +64,7 @@ func (st starting) Ready(a plan.Agent) (loop.Folders, error) {
 	if err := standdown.Clear(fl.Dirs, project, a.Name); err != nil {
 		return loop.Folders{}, fmt.Errorf("clearing the stand-down asked of its last run: %w", err)
 	}
-	return loop.Folders{Dir: dir, Scratch: scratch, Tmp: tmp, State: sd}, os.MkdirAll(sd, 0o700)
+	return loop.Folders{Dir: dir, Scratch: scratch, Tmp: tmp, Cache: cache, State: sd}, os.MkdirAll(sd, 0o700)
 }
 
 func (st starting) NewID() (string, error) { return newID() }

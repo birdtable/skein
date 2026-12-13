@@ -27,7 +27,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), warmCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -735,8 +735,31 @@ Without --apply it says the line and the file and writes nothing.
 	return c
 }
 
+func warmCmd() *cobra.Command {
+	var again bool
+	c := withApply(&cobra.Command{
+		Use:   names.Warm,
+		Short: "Run this worktree's setup step where it is due",
+		Long: names.Expand(`A repo's setup step (skein.toml, [repos."owner/name".setup]) is a
+command run in a worktree under a job: in a worktree it has never run in,
+and, where it says so, when files it names change. {warm} reads whether it is
+due here, and why; with --apply it runs it and records the run.
+
+  skein {warm}
+  skein {warm} --apply
+  skein {warm} --again --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			f := file(c)
+			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
+		},
+	}, "Make them (default: say what would happen)")
+	c.Flags().BoolVar(&again, "again", false, "Run the step whether it is due or not")
+	return c
+}
+
 func jobCmd() *cobra.Command {
-	var asJSON, shell bool
+	var asJSON, shell, again bool
 	c := &cobra.Command{
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command holding one of the machine's job slots, list who holds them, or stop one",
@@ -761,19 +784,24 @@ terminal (a prompt, a test runner's watch mode) stops: a job is a command
 that runs unattended.
 
 The command's program runs itself, so a shell function or alias of the
-caller's (an npm that sets a registry's token for npm alone) does not.
+caller's (a wrapper that sets a registry's token for one program alone) does not.
 --shell, or shell = true on the job in machine.toml, runs it through the
 caller's $SHELL, interactive: its startup files run first, then the
 command, with the caller's PATH. Each run pays the shell's start.
+A command a job's [jobs.<name>.proves] names for a tier proves that tier of
+the tree it runs on, where its worktree is clean: a run that exits 0 and
+leaves the tree as it found it is kept as the proof (skein {proven} --tier).
+A second run of the same command on a proven tree is not made: skein {job}
+says when and by whom it was proven and exits 0. --again runs it anyway.
 
   skein {job}
-  skein {job} heavy-test -- npm test
-  skein {job} build --shell -- npm ci
+  skein {job} heavy-test -- ./run-tests
+  skein {job} build --shell -- ./install-deps
   skein {job} stop [<name>]
   skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.JobOptions{JSON: asJSON, Shell: shell}
+			o := cmd.JobOptions{JSON: asJSON, Shell: shell, Again: again}
 			dash := c.ArgsLenAtDash()
 			switch {
 			case len(a) == 0:
@@ -782,16 +810,17 @@ command, with the caller's PATH. Each run pays the shell's start.
 			case dash < 0 && len(a) == 1:
 				o.Name = a[0]
 			default:
-				return errors.New("give the job's name, then -- and the command: skein job heavy-test -- npm test")
+				return errors.New("give the job's name, then -- and the command: skein job heavy-test -- ./run-tests")
 			}
 			if shell && o.Name == "" {
-				return errors.New("--shell runs a command: skein job build --shell -- npm ci")
+				return errors.New("--shell runs a command: skein job build --shell -- ./install-deps")
 			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Job(d, o) })
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
 	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
+	c.Flags().BoolVar(&again, "again", false, "Run a command that proves a tier even on a tree the job history holds its proof of")
 	c.AddCommand(jobStopCmd(), jobHistoryCmd())
 	return c
 }
@@ -1268,6 +1297,7 @@ by hand and read its log.
 
 func provenCmd() *cobra.Command {
 	var o cmd.ProvenOptions
+	var tier string
 	c := &cobra.Command{
 		Use:   names.Proven + " <tree>",
 		Short: "Whether the run logs hold a proof of a tree, so its push can skip the full check",
@@ -1285,15 +1315,27 @@ test workflow, from a drain's pull request or the merge queue, that uploaded the
 proved-tree artifact. The tree is then the full forty characters. A tag's push asks it, since
 the hosted proof is the tag's proof. No roster is read, and a forge that cannot be read is no proof.
 
-  skein {proven} --hosted $(git rev-parse HEAD^{tree})`),
+  skein {proven} --hosted $(git rev-parse HEAD^{tree})
+
+With --tier it reads this machine's job history instead: whether a run of a command that
+machine.toml's [jobs.<name>.proves] names for the tier exited 0 on the tree, in a clean
+worktree that the run left as it found it, in the last three days. No roster is read, and a
+job history that cannot be read is no proof.
+
+  skein {proven} --tier stop $(git rev-parse HEAD^{tree})`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			o.File = file(c)
 			o.Tree = args[0]
+			if tier != "" {
+				return withDirs(func(d paths.Dirs) int { return cmd.ProvenTier(d, o.Tree, tier) })
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Proven(d, o) })
 		},
 	}
 	c.Flags().BoolVar(&o.Hosted, "hosted", false, "read the forge's hosted proof of the tree, in the repo this clone's origin names")
+	c.Flags().StringVar(&tier, "tier", "", "read this machine's job history for a green run that proves the tier on the tree")
+	c.MarkFlagsMutuallyExclusive("hosted", "tier")
 	return c
 }
 

@@ -58,6 +58,52 @@ func TestATakeKeepsItsRunAtTheTakeAndTheRelease(t *testing.T) {
 	}
 }
 
+// A red run whose mean load went above the machine's cores is kept as
+// load-suspect and says so to its caller; a green one, or a red one under a
+// load within the cores, is neither.
+func TestARedRunUnderALoadAboveTheCoresIsLoadSuspect(t *testing.T) {
+	t.Parallel()
+	one := func(v float64) *float64 { return &v }
+	for _, c := range []struct {
+		name    string
+		exit    int
+		mean    *float64
+		suspect bool
+	}{
+		{"red above the cores", 1, one(62), true},
+		{"red within the cores", 1, one(8), false},
+		{"green above the cores", 0, one(62), false},
+		{"red with the load unread", 1, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			kept := &contract.Kept{}
+			var said []string
+			tell := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+			cpu, rss := 12.5, int64(3<<30)
+			h := History{Runs: kept, Machine: "box", Measure: func() func() Measured {
+				return func() Measured {
+					return Measured{CPUS: &cpu, RSSPeak: &rss, LoadMax: c.mean, LoadMean: c.mean, Cores: 15}
+				}
+			}}
+			tk := Ask(paths.Dirs{}, "acme", "builder-2", "check", "task check").Keeping(h)
+			tk.Taken(t.Context(), 1, tell)
+			tk.Release(t.Context(), func() error { return nil }, c.exit, tell)
+			runs, err := kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+			if err != nil || len(runs) != 1 {
+				t.Fatalf("runs %+v (%v)", runs, err)
+			}
+			r := runs[0]
+			if r.LoadSuspect != c.suspect || *r.CPUS != cpu || *r.RSSPeak != rss {
+				t.Errorf("kept %+v, suspect want %v", r, c.suspect)
+			}
+			if got := strings.Contains(strings.Join(said, ""), "rerun alone before you diagnose"); got != c.suspect {
+				t.Errorf("said %q, want the line %v", said, c.suspect)
+			}
+		})
+	}
+}
+
 // A run the Engine did not answer for is kept in a file and sent by the
 // next take, so a busy Engine loses none from the job history.
 //
@@ -88,5 +134,39 @@ func TestARunTheEngineMissedIsSentAtTheNextTake(t *testing.T) {
 	}
 	if ended != 1 {
 		t.Errorf("%d runs ended in the history, want the missed run's end kept: %+v", ended, runs)
+	}
+}
+
+// A run of a proving command keeps its tier and its tree at the take, and at
+// the release keeps the tree only where it is read again unchanged: a tree
+// the command changed, or left unclean, proves nothing.
+//
+// What it costs when this fails: a run that wrote into its worktree (a
+// golden, a generated file) is recorded as a proof of the tree it started on,
+// and the push of that tree skips its check.
+func TestAProvingRunKeepsItsTreeOnlyWhereItIsUnchanged(t *testing.T) {
+	t.Parallel()
+	const tree = "d94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9"
+	tell := func(string, ...any) {}
+	for _, c := range []struct {
+		name, now, want string
+	}{
+		{"unchanged", tree, tree},
+		{"changed", "e94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9", ""},
+		{"left unclean", "", ""},
+	} {
+		kept := &contract.Kept{}
+		tk := Ask(paths.Dirs{}, "acme", "builder-2", "tiers", "npm run gates -- --tier=stop").Keeping(History{Runs: kept, Machine: "box"})
+		tk.proving("stop", tree, func() string { return c.now })
+		tk.Taken(t.Context(), 0, tell)
+		runs, err := kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+		if err != nil || len(runs) != 1 || runs[0].Tree != tree || runs[0].Proves != "stop" {
+			t.Fatalf("%s, after the take: %+v (%v)", c.name, runs, err)
+		}
+		tk.Release(t.Context(), func() error { return nil }, 0, tell)
+		runs, err = kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+		if err != nil || len(runs) != 1 || runs[0].Tree != c.want || runs[0].Proves != "stop" {
+			t.Errorf("%s, after the release: tree %q tier %q (%v), want tree %q", c.name, runs[0].Tree, runs[0].Proves, err, c.want)
+		}
 	}
 }

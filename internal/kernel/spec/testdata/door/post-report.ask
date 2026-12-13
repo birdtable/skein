@@ -4,3 +4,4 @@ project string
 from time.Time
 to time.Time
 wake_within time.Duration
+after string omitempty

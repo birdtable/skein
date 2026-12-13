@@ -1,6 +1,7 @@
 package transcript
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -38,5 +39,54 @@ func TestAContextRiseIsTheClimbSinceTheLastCompaction(t *testing.T) {
 	}
 	if r := riseOf(nil, now, 30*time.Minute, 200_000); r.Read || !r.Since.IsZero() {
 		t.Errorf("no reply is nothing: %+v", r)
+	}
+}
+
+// A climb is warned of by its share or by its minutes left at the rate it
+// rose, whichever came first, and dated by that one: at 1,000 a minute the
+// share comes with an hour still left, at 2,200 a minute the minutes come
+// first, 3,000 tokens under the share. The date is the transcript's, so a
+// later round, with more replies and the oldest past the window, reads the
+// same one. Low use, under half the limit, and flat use are never warned
+// of, however near the minutes would say.
+//
+// What it costs when this fails: a seat burning 2,000 tokens a minute is
+// warned at its share with ten minutes left, too late to hand its work on,
+// or it and its lead are told again each round as the rate moves.
+func TestAClimbIsWarnedOfByItsShareOrItsMinutesLeftWhicheverComesFirst(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	const limit, floor, window = 300_000, 240_000, 10 * time.Minute
+	// climb is a reply a minute up to now, rising perMinute from start.
+	climb := func(now time.Time, minutes int, start, perMinute int64) []spec.TranscriptReading {
+		var rs []spec.TranscriptReading
+		for m := 0; m <= minutes; m++ {
+			rs = append(rs, spec.TranscriptReading{At: now.Add(-time.Duration(m) * time.Minute), Context: start + int64(minutes-m)*perMinute})
+		}
+		return rs
+	}
+	slow := climb(now, 60, 190_000, 1000) // 240,000 at 10 minutes ago, 60 minutes left then
+	if r := warnedRise(slow, now, window, floor, limit); !r.Since.Equal(now.Add(-10 * time.Minute)) {
+		t.Errorf("at 1,000 a minute the share comes first, 10 minutes ago: %+v", r)
+	}
+	fast := climb(now, 60, 117_400, 2200) // 234,000 at 7 minutes ago, 66,000 left (30 minutes at that rate); 240,600 at 4
+	first := warnedRise(fast, now, window, floor, limit)
+	if !first.Since.Equal(now.Add(-7*time.Minute)) || first.PerMinute != 2200 {
+		t.Fatalf("at 2,200 a minute the minutes come first, 7 minutes ago: %+v", first)
+	}
+	later := now.Add(10 * time.Minute)
+	read := slices.DeleteFunc(climb(later, 70, 117_400, 2200), func(r spec.TranscriptReading) bool {
+		return r.Context < limit/2 // what the read back leaves behind: before the window and under half
+	})
+	if r := warnedRise(read, later, window, floor, limit); !r.Since.Equal(first.Since) {
+		t.Errorf("ten minutes on, past the share and the oldest replies left behind, the date moved: %s, then %s", first.Since, r.Since)
+	}
+	low := climb(now, 20, 20_000, 6000) // 140,000 now, under half: 26 minutes left at that rate
+	if r := warnedRise(low, now, window, floor, limit); !r.Since.IsZero() {
+		t.Errorf("a climb under half its limit is warned of: %+v", r)
+	}
+	flat := climb(now, 60, 220_000, 0)
+	if r := warnedRise(flat, now, window, floor, limit); !r.Since.IsZero() {
+		t.Errorf("flat use under the share is warned of: %+v", r)
 	}
 }

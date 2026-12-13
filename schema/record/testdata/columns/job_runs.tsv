@@ -15,3 +15,10 @@ load_start	real	yes	0
 load_end	real	yes	0
 pressure_start	text	yes	0
 pressure_end	text	yes	0
+cpu_s	real	yes	0
+rss_peak	integer	yes	0
+load_max	real	yes	0
+load_mean	real	yes	0
+load_suspect	bool	no	0
+tree	text	yes	0
+proves	text	yes	0

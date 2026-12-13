@@ -235,7 +235,9 @@ func TestSkeinWebRunsBesideTheWorkersAndEndsAtTheStop(t *testing.T) {
 	_, stop := engine(t, Config{Web: web})
 	s.until(t, "Skein Web's start", func() bool { return s.count("Skein Web's worker starts") > 0 })
 	for deadline := time.After(time.Minute); ; {
-		if _, err := os.Stat(runs); err == nil {
+		// The program opens the file before it writes its line, so the
+		// file's existence is not its having run: wait for the line.
+		if b, err := os.ReadFile(runs); err == nil && strings.TrimSpace(string(b)) == "engine web" {
 			break // the program has run
 		}
 		select {

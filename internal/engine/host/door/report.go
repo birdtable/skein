@@ -1,6 +1,8 @@
 package door
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -10,7 +12,7 @@ import (
 )
 
 // reportRoute answers a POST of a fleet's span for the morning report, a
-// list even where it has none: the rows' sessions, tokens and notes, and
+// page at a time, a list even where it has none: the rows' sessions, tokens and notes, and
 // each session's messages sent in the span, read here from its transcript
 // so the report's process parses none. The fleet need not be owned, and one
 // with no database has none.
@@ -21,37 +23,62 @@ func reportRoute(mux *http.ServeMux, k Keeper) {
 			return
 		}
 		rows, err := k.Ledger(r.Context(), m.Project, false)
-		got := []spec.ReportAgent{}
+		var found []spec.ReportAgent
 		if err == nil && rows != nil {
-			var found []spec.ReportAgent
 			found, err = rows.Report(r.Context(), m)
-			got = append(got, found...)
+		}
+		var page spec.EngineReportRows
+		if err == nil {
+			page, err = reportPage(found, m)
 		}
 		if err != nil {
 			refused(w, err)
 			return
 		}
-		sentIn(got, m.From, m.To)
-		answer(w, http.StatusOK, spec.EngineReportRows{Contract: spec.DoorVersion, Agents: got})
+		answer(w, http.StatusOK, page)
 	})
 }
 
-// sentIn fills each session's messages sent from from to to from its
-// transcript, through the build's transcript reader; a session whose
+// reportPage is the page of agents, by name, that one answer holds: those
+// named after m's After, each with its messages sent, up to
+// spec.DoorPageBytes, though never less than one agent. Only the page's
+// agents' transcripts are read.
+func reportPage(agents []spec.ReportAgent, m spec.ReportAsk) (spec.EngineReportRows, error) {
+	out := spec.EngineReportRows{Contract: spec.DoorVersion, Agents: []spec.ReportAgent{}}
+	size := 0
+	for _, a := range agents {
+		if m.After != "" && a.Agent <= m.After {
+			continue
+		}
+		sentIn(&a, m.From, m.To)
+		line, err := json.Marshal(a)
+		if err != nil {
+			return spec.EngineReportRows{}, fmt.Errorf("the size of %s's span: %w", a.Agent, err)
+		}
+		size += len(line) + 1
+		if len(out.Agents) > 0 && size > spec.DoorPageBytes {
+			out.More = true
+			return out, nil
+		}
+		out.Agents = append(out.Agents, a)
+	}
+	return out, nil
+}
+
+// sentIn fills each of a's sessions' messages sent from from to to from
+// its transcript, through the build's transcript reader; a session whose
 // transcript can't be read says why, unread, never none (R5).
-func sentIn(agents []spec.ReportAgent, from, to time.Time) {
+func sentIn(a *spec.ReportAgent, from, to time.Time) {
 	rd, rdErr := spec.WiredTranscripts()
-	for i := range agents {
-		for j := range agents[i].Sessions {
-			s := &agents[i].Sessions[j]
-			switch {
-			case rdErr != nil:
-				s.SentUnread = rdErr.Error()
-			case s.Transcript == "":
-				s.SentUnread = "the session names no transcript"
-			default:
-				s.Sent, s.SentUnread = sentOf(rd, s.Transcript, from, to)
-			}
+	for j := range a.Sessions {
+		s := &a.Sessions[j]
+		switch {
+		case rdErr != nil:
+			s.SentUnread = rdErr.Error()
+		case s.Transcript == "":
+			s.SentUnread = "the session names no transcript"
+		default:
+			s.Sent, s.SentUnread = sentOf(rd, s.Transcript, from, to)
 		}
 	}
 }

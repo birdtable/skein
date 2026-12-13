@@ -132,15 +132,86 @@ job of machine.toml:
 slots = 2
 cores = 4
 commands = ["Bash(git push)", "Bash(git push *)"]
+env = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }
 ```
 
 An agent's `git push`, after a `cd` or a `VAR=value` too, is then refused with the line to run
 it as, `skein job push -- git push …`, which waits its turn, says what it waits for, and hands
-the push its `cores` as GOMAXPROCS, go's `-p` and `SKEIN_CORES`. The gate inherits them, so a
-gate that sizes its workers from `SKEIN_CORES` runs at most `slots` x `cores` workers across every
-push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
+the push its `cores` as `SKEIN_CORES`, and nothing else of skein's own. The job's `env` table sets
+what else the run's environment holds, each `${NAME}` in a value read from the environment the run
+is given, `SKEIN_CORES` the job's: above, go's GOMAXPROCS and `-p` are the job's cores, after
+whatever GOFLAGS the caller had. skein names no tool's variable itself, so a job's tools take the
+cores only as its `env` tells them; `SKEIN_CORES` and `TMPDIR` are skein job's and the table cannot
+set them. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
+most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
 skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
 person's shell passes no Bash hook and takes no slot.
+
+A job's rules are glob patterns, and one can catch more than its author meant: `Bash(npm run
+gates*)` also holds `gates:fast`. To see what each rule catches, name the lines your agents run
+as a job's `examples`:
+
+```
+[jobs.heavy-test]
+slots = 1
+commands = ["Bash(npm run gates*)"]
+examples = ["npm run gates", "npm run gates:fast", "make race"]
+```
+
+`check` and `doctor` then list, per job, which of every job's examples its commands catch, and
+warn of a rule that catches more than one, of an example two jobs catch and of one that looks
+like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
+package.json or a Makefile, to find them. With no examples, nothing is listed.
+
+## A repo's setup step
+
+A repo whose worktrees each need a command run before work starts (an install) says so in
+`skein.toml`:
+
+```
+# skein.toml
+[repos."acme/shop".setup]
+run    = ["make", "deps"]            # the command, the project's own
+job    = "build"                     # the machine.toml job whose slot it takes
+when   = ["create", "change"]        # in a new worktree, and when inputs change
+inputs = ["deps.lock"]               # the files whose change runs it again
+env    = { DEPS_STORE = "/srv/deps" } # set for the command
+```
+
+`check` refuses a step whose `run`, `job` or `when` is empty, a `when` other than `create` and
+`change`, `change` with no `inputs`, an input that is not inside the repo (relative, clean, no
+`..`), and an `env` name a shell would not take, each naming its line. Every program word is the
+roster's: skein names none.
+
+The step is due in a worktree it has never run in, after a run that failed, and, with `change`, once
+the hash of the system and processor skein was built for and the inputs (each one's path, size and
+bytes, in the order listed) differs from its last run's. That hash, when the run ended and its exit
+code are all skein records, in the agent's folder in skein's state. `skein warm`, in an agent's
+worktree, says whether the step is due and why; `skein warm --apply` runs it there under
+`skein job <job>`, with `env` set, and records the run. `--again` runs it whether it is due or not.
+While it is due, the agent's brief says so in a `setup` line, with what `skein warm --apply` would
+run.
+
+With `create`, the start that makes an agent's worktree runs the step itself: the plan says so on
+the start's line, and once the session is started the step runs beside it, as `skein warm --apply`
+in a tmux window of the session's own, so the session never waits on the job's slot or the step.
+Until the run ends, the brief's `setup` line says it is running and since when, and `skein warm
+--apply` refuses a second run (`--again` runs one anyway, should the first have died). A launcher
+that runs nothing beside a session (Superset) says so on the start's line, and the brief says the
+step is due.
+
+A run that fails is recorded with its job and when it ended, `build@2026-12-12T22:00:00Z`, the
+same as the ledger's `job taken` line for it. skein tells the agent and its lead at once, a note to
+each, and holds the agent's next start: the setup check, the last of a start's checks, queues it
+with `setup failed:`, the run, the worktree, and that a person runs `skein warm --apply` there to
+free it. A run that ends 0 frees it.
+
+skein keeps no cache, install or store of its own, and copies nothing between worktrees. A repo
+that wants one shared across them names it in `env`: a package manager's store (pnpm's
+`store-dir`), or `GOCACHE`. Every session skein starts also carries `SKEIN_CACHE_DIR`,
+a folder of the agent's own in skein's state, beside its scratch, made at the start and cleared by
+nothing, for a tool's cache (`--cache-location "$SKEIN_CACHE_DIR/lint"`); the layout inside it is
+the repo's.
 
 ## Notices
 

@@ -119,7 +119,7 @@
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go
 1 internal/app/outchain/outchain_test.go
-2 internal/app/prune/caches_test.go
+1 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
 2 internal/app/prune/measure_test.go
 1 internal/app/prune/prune_test.go
@@ -241,7 +241,6 @@
 2 internal/tooling/acceptance/hookstate_test.go
 1 internal/tooling/acceptance/inbound_test.go
 7 internal/tooling/acceptance/install_smoke_test.go
-1 internal/tooling/acceptance/jobcatch_test.go
 7 internal/tooling/acceptance/jobstop_test.go
 1 internal/tooling/acceptance/json_exit_test.go
 4 internal/tooling/acceptance/launchd_test.go

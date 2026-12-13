@@ -129,10 +129,52 @@ func reasonOf(out []byte, ok bool) (string, bool) {
 	return raw["hookSpecificOutput"]["permissionDecisionReason"], true
 }
 
+// A refused command of several lines, a heredoc written before a bare go
+// test, names the one part a job needs and shows that part under its own
+// skein job; every other line is the caller's to send again as written.
+// With the part written in its form, the same command passes. A part the
+// command holds twice, here in the heredoc's body too, is said in words,
+// and its form is shown there as well.
+//
+// What it costs when this fails: the hook refuses the whole command with
+// "go test … under skein job tests, as a command of its own", the heredoc
+// written earlier in it is lost, and the caller rewrites the lot by hand.
+func TestARefusedCompoundCommandNamesThePartToWrapAndItsForm(t *testing.T) {
+	t.Parallel()
+	jobs := map[string]machine.Job{"tests": {Slots: 2, Commands: []string{"Bash(go test *)"}}}
+	const (
+		heredoc = "cat > internal/a/a_test.go <<'EOF'\npackage a\n\nfunc TestA(t *testing.T) {}\nEOF\n"
+		part    = "go test -run TestA ./internal/a/"
+		wrapped = "skein job tests -- " + part
+	)
+	for _, tail := range []string{"", " 2>&1 | tail -5"} {
+		cmd := heredoc + part + tail
+		in := ToolUse{ToolName: "Bash"}
+		in.ToolInput.Command = cmd
+		why, ok := reasonOf(Decide(jobs, in, "skein", nil))
+		if !ok || !strings.HasPrefix(why, "skein: "+part+" needs ") || !strings.Contains(why, "changed, to: "+wrapped+". Every other line stays as written") {
+			t.Errorf("%q was told %q", cmd, why)
+		}
+		if strings.Contains(why, "package a") || strings.Contains(why, "a command of its own") {
+			t.Errorf("%q was told more than its part: %q", cmd, why)
+		}
+		in.ToolInput.Command = heredoc + wrapped + tail
+		if again, denied := Decide(jobs, in, "skein", nil); denied {
+			t.Errorf("%q, its part changed as told, is denied in turn: %s", in.ToolInput.Command, again)
+		}
+	}
+	twice := "cat > notes.sh <<EOF\n" + part + "\nEOF\n" + part
+	in := ToolUse{ToolName: "Bash"}
+	in.ToolInput.Command = twice
+	if why, ok := reasonOf(Decide(jobs, in, "skein", nil)); !ok || !strings.Contains(why, "Run it as: "+wrapped+", as a command of its own") {
+		t.Errorf("%q was told %q", twice, why)
+	}
+}
+
 // A job whose commands name git push holds an agent's push however the
 // line is spelled, a VAR=value or a cd before it, so the push, and the
 // pre-push gate it starts, run through skein job with the job's cores
-// (GOMAXPROCS, go's -p and SKEIN_CORES, which the hook's gate inherits);
+// (SKEIN_CORES and the job's env table, which the hook's gate inherits);
 // a push already wrapped in skein job, or a fetch, needs nothing more.
 //
 // What it costs when this fails: two agents push at once, each push hook

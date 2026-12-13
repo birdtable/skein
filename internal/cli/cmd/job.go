@@ -19,13 +19,10 @@ package cmd
 // commands.
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -44,9 +41,9 @@ import (
 
 // JobOptions are job's arguments.
 type JobOptions struct {
-	Name        string
-	Argv        []string
-	JSON, Shell bool
+	Name               string
+	Argv               []string
+	JSON, Shell, Again bool // Again runs a command that proves a tier on a tree already proven
 }
 
 // Job runs o.Argv holding one of o.Name's slots, or with no name lists
@@ -59,13 +56,9 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if o.Name == "" {
 		return jobList(d, all, o.JSON)
 	}
-	j, ok := all[o.Name]
-	if !ok {
-		have := slices.Sorted(maps.Keys(all))
-		return ending.As(ending.Usage, ui.Die("machine.toml has no [jobs.%s]; it has %s", o.Name, cmp.Or(strings.Join(have, ", "), "none")))
-	}
-	if len(o.Argv) == 0 {
-		return ending.As(ending.Usage, ui.Die("give the command after --: skein job %s -- npm test", o.Name))
+	j, err := jobs.Named(all, o.Name, o.Argv)
+	if err != nil {
+		return ending.As(ending.Usage, ui.Die("%v", err))
 	}
 	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
 		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
@@ -96,13 +89,16 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s; it %s (in turn: %s)\n", jobs.QueuedLine(j.Queue(o.Name), s.Holder.Project, held, ahead), jobs.Why(j, s.Holder), jobs.Order(j))
 	}
 	take := jobtake.Ask(d, project, agent, o.Name, command).Keeping(jobHistoryOf(d, kind, s.Holder.Priority))
+	if take.Proven(ctx, jobs.Proves(j, o.Argv), o.Again, tellf) {
+		return 0
+	}
 	h, err := jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
 	}
 	take.Taken(ctx, h.Slot, tellf)
 	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Shell: shell}, h.RecordTree)
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell}, h.RecordTree)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)
