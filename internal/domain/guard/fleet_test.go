@@ -166,7 +166,7 @@ func TestSeatsAndRoom(t *testing.T) {
 			t.Errorf("Room(%s)", n)
 		}
 	}
-	names := []string{Cap{}.Name(), Share{}.Name(), KindMax{}.Name(), Phase{}.Name(), Machine{}.Name(), Memory{}.Name(), Disk{}.Name(), (&Account{}).Name(), Holder{}.Name()}
+	names := []string{Cap{}.Name(), Share{}.Name(), KindMax{}.Name(), Phase{}.Name(), Machine{}.Name(), Memory{}.Name(), Disk{}.Name(), (&Account{}).Name(), Holder{}.Name(), Setup{}.Name()}
 	if strings.Join(names, " ") != strings.Join(Order, " ") {
 		t.Errorf("%v against %v", names, Order)
 	}

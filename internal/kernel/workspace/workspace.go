@@ -153,3 +153,13 @@ func BareLine(clone string) string {
 // BareLock is the lock a write of the clone's config takes: config.lock in
 // its .git folder, which a repair never removes and never writes over.
 func BareLock(clone string) string { return filepath.Join(clone, ".git", "config.lock") }
+
+// A Setup is a repo's setup step run beside an agent's session at the
+// start that made its worktree, Dir: the step itself is read from the
+// roster by the run.
+type Setup struct {
+	Project string `json:"project"`
+	Agent   string `json:"agent"`
+	Repo    string `json:"repo"` // owner/name
+	Dir     string `json:"dir"`
+}
