@@ -31,7 +31,8 @@ var cmdlines = gp.Cmdlines //nolint:gochecknoglobals // test seam: a table that 
 // after argsWait, a *spec.SlowRead.
 func Args(parent context.Context, program string) ([]spec.ProcArgs, error) {
 	began := time.Now()
-	ctx, cancel := context.WithTimeout(parent, argsWait)
+	bound, list := argsWait, cmdlines // the goroutine Args leaves reads nothing shared
+	ctx, cancel := context.WithTimeout(parent, bound)
 	defer cancel()
 	type listing struct {
 		lines []gp.Cmdline
@@ -41,7 +42,7 @@ func Args(parent context.Context, program string) ([]spec.ProcArgs, error) {
 	// The read runs in a goroutine Args can leave, as Cmdlines asks of a
 	// caller that can't wait; it ends when the stalled read does.
 	go func() {
-		lines, err := cmdlines()
+		lines, err := list()
 		done <- listing{lines, err}
 	}()
 	select {
@@ -49,7 +50,7 @@ func Args(parent context.Context, program string) ([]spec.ProcArgs, error) {
 		if parent.Err() != nil {
 			return nil, fmt.Errorf("the command lines: %w", parent.Err())
 		}
-		return nil, &spec.SlowRead{Took: time.Since(began), Bound: argsWait}
+		return nil, &spec.SlowRead{Took: time.Since(began), Bound: bound}
 	case l := <-done:
 		return argsOf(l.lines, l.err, program)
 	}
