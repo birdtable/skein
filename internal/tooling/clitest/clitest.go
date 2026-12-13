@@ -49,6 +49,20 @@ func Binary(t testing.TB) string {
 	return p
 }
 
+// Warm builds skein and the claude stand-in, as Binary and FakeClaude do on
+// first use, and is whether both built. A TestMain calls it before m.Run starts
+// the tests' time limit, so the first test does not pay the builds on its own
+// clock; a failed build still fails the first test that runs a binary, naming
+// it. A shard's child has its parent's skein and builds only the stand-in.
+func Warm() bool {
+	ok := os.Getenv(binaryVar) != ""
+	if !ok {
+		_, err := named()
+		ok = err == nil
+	}
+	return claude.Path() != "" && ok
+}
+
 // named is skein's build under the name skein. testkit names every program
 // "binary", and a run takes the skein on its PATH, this folder first, for the
 // installed one: under another name it writes a candidate's plugin and refuses
