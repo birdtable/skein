@@ -147,48 +147,68 @@ func rosterUnread(why string) string {
 	return "roster lag not read: " + why
 }
 
-// rosterCurrent is the watch's step on f's roster clone, after its fetch
-// (#657): a clean clone behind its
-// origin's default branch is fast-forwarded through GitWrite, the roster's
-// own clone and nothing else, and what it applied is logged to the ledger;
-// the round's reread then runs on the new roster. A diverged or dirty
-// clone, one that is also the main clone of a repo f's agents work in
-// (never a project clone), or one whose fast-forward fails, is left as it
-// is and named, as rosterBehind names it. It returns the line saying what
-// was applied, "" for none, and rosterBehind's two.
-func rosterCurrent(ctx context.Context, d paths.Dirs, f *formation.Formation, by string) (applied, line, unread string) {
+// A rosterStep is the round's step on its roster clone: Applied, the line
+// saying what it applied, Line, rosterBehind's line for a clone left
+// behind, and Unread, a reading that failed. For a clone left behind, Why
+// is what kept it, without the counts and commits each round changes, so
+// rounds with one cause read alike (a changed tracked path is named in
+// it), InWay the untracked files a failed merge would have overwritten,
+// and Clone and Default the clone and origin's default branch.
+type rosterStep struct {
+	Applied, Line, Unread string
+	Clone, Default, Why   string
+	InWay                 []string
+}
+
+// rosterStepOf is the watch's step on f's roster clone, after its fetch
+// (#657): a clean clone behind its origin's default branch is
+// fast-forwarded through GitWrite, the roster's own clone and nothing
+// else, and what it applied is logged to runs.jsonl; the round's reread
+// then runs on the new roster. A diverged or dirty clone, one ffRefusal
+// refuses, or one whose fast-forward fails, is left as it is and named,
+// as rosterBehind names it.
+func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by string) rosterStep {
 	clone, l, unread := rosterLag(ctx, d, f, f.Path(), true)
 	if clone == "" || l.Behind == 0 {
-		return "", "", unread
+		return rosterStep{Unread: unread}
+	}
+	s := rosterStep{Clone: clone, Default: l.Default}
+	left := func(line, why string) rosterStep {
+		s.Line, s.Why = line, why
+		return s
 	}
 	if !l.FastForward() {
-		return "", behindLine(clone, l, ""), ""
+		return left(behindLine(clone, l, ""), l.Why())
 	}
 	if why := ffRefusal(ctx, d, f, clone); why != "" {
-		return "", refusedLine(clone, l, why), ""
+		return left(refusedLine(clone, l, why), why)
 	}
 	if GitWrite == nil {
-		return "", refusedLine(clone, l, "no git writer is wired"), ""
+		return left(refusedLine(clone, l, "no git writer is wired"), "no git writer is wired")
 	}
 	gitDir, err := gitread.GitDir(ctx, clone)
 	if err != nil {
-		return "", behindLine(clone, l, "its git folder could not be read: "+err.Error()), ""
+		why := "its git folder could not be read: " + err.Error()
+		return left(behindLine(clone, l, why), "the fast-forward failed: "+why)
 	}
 	// read again just before the merge: still on its branch, clean, and an
 	// ancestor of origin's, as it was read above (#663's review)
 	if now, err := gitread.LagOf(ctx, clone); err != nil || !now.FastForward() || now.Behind != l.Behind {
-		return "", refusedLine(clone, l, "it changed while it was read, and is read again at the next round"), ""
+		const why = "it changed while it was read, and is read again at the next round"
+		return left(refusedLine(clone, l, why), why)
 	}
 	if err := GitWrite.FastForward(ctx, clone, l.Default, filepath.Join(gitDir, "index.lock")); err != nil {
 		why := err.Error()
 		if errors.Is(err, workspace.ErrLocked) {
 			why += ", the roster is fast-forwarded at a later round"
 		}
-		return "", behindLine(clone, l, why), ""
+		s.InWay = untrackedInTheWay(why)
+		first, _, _ := strings.Cut(why, "\n")
+		return left(behindLine(clone, l, why), "the fast-forward failed: "+strings.TrimSuffix(first, ":"))
 	}
-	applied = fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
-	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: applied, By: by}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
-	return applied, "", ""
+	s.Applied = fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
+	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: s.Applied, By: by}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+	return s
 }
 
 // ffRefusal is why the round does not fast-forward f's roster clone, clean
