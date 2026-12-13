@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's stop no longer starts a fleet's worker once more as it ends. A stop that came while the Engine was ending one fleet's worker could start another fleet's worker again, and say that worker ended twice.
+time: 2026-12-12T23:00:00.000000Z
