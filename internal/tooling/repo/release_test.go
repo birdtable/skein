@@ -27,10 +27,10 @@ func TestTheReleaseWorkflowRunsOnATagAndHoldsOnlyItsCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	wf := string(b)
-	// besides it, only the public repo's test and public-text runs, which ciWorkflows holds
+	// besides it, only the public repo's test and public-text runs, which ciWorkflows holds, and tag.yml, the caller that makes the release's tag (tagworkflow_test.go holds it)
 	files, _ := filepath.Glob(filepath.Join("..", "..", "..", ".github", "workflows", "*"))
 	for _, f := range files {
-		if base := filepath.Base(f); base != "release.yml" && !slices.Contains(ciWorkflows(), base) {
+		if base := filepath.Base(f); base != "release.yml" && base != "tag.yml" && !slices.Contains(ciWorkflows(), base) {
 			t.Errorf("a workflow besides the release's and %v: %s", ciWorkflows(), base)
 		}
 	}
