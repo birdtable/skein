@@ -107,8 +107,11 @@ register's rows) are then the drain's hosted run's, where a red is one re-cut. A
 runs the tests it adds or changes (`new-tests`, `gate new-tests`): each Test function a changed
 line or a removed one falls inside, its doc comment included, ten times with `-shuffle=on` on its
 own package, judged by name, so a name that ran fewer than ten times is red ("none ran") and one
-that skipped is said. A changed helper does not bring in the tests that call it. No test changed
-is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
+that skipped is said. Every test runs twice first, and one whose run took over 5 s (an acceptance
+case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
+package's and after itself, the member says it with its time and its count, and that time is left
+out of the member's budget (`gate/budgets.yaml`'s 20 s judges the quick tests). A changed helper
+does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
