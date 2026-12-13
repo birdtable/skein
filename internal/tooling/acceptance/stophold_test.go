@@ -83,17 +83,25 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 
+	// The watch ends before a person releases the holds. w is run by hand
+	// for a fleet the Engine does not own, so start's and up's Commands go
+	// to the Engine's worker on call, a process apart, whose turn w's
+	// rounds do not take: the round a release triggers and the Command
+	// would each start the agent, and the second fail with a duplicate
+	// session. An owned fleet's one worker takes both in turn.
+	w.Stop()
 	if r := run("start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
 		t.Fatalf("start lead --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder, e2e, held down by a stop") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	until("the rest started again", func() bool { return starts() >= 5 })
+	if n := starts(); n != 6 {
+		t.Errorf("%d sessions started in all, not the three and the three again:\n%s", n, calls(t, env))
+	}
 	if r := run("plan"); strings.Contains(r.Out(), "held down by skein stop") {
 		t.Errorf("the holds outlived up --apply:\n%s", r.Out())
 	}
-	w.Stop()
 }
 
 // oneBuilder is a one-agent project whose builder is pushed and whose setup
