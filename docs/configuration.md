@@ -552,13 +552,10 @@ feed_for = "5s"        # the longest a round reads the agents' transcripts for
 | `feed_for` | `5s` | The longest a round spends reading the agents' transcripts into the fleet's record, which the item budgets and the context warnings are read from. Files are read newest first; what the bound leaves waits for the next round, and status says how many wait. `skein check` refuses a value that is not a time. |
 | `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein check` refuses a value that is not a time. |
 
-Live work is either of:
-
-- an open ticket on the agent's ledger line, open by the forge's own state;
-- a commit or a change in its folder that no remote holds.
-
-An open pull request alone is not live work. When its CI run ends, whoever
-pushed it gets a note, and the note wakes them.
+Live work is a commit or a change in the agent's folder that no remote holds.
+Neither its ticket nor an open pull request is live work: a worker's rounds
+make no call of the forge, so they read no ticket's state, no pull request and
+no CI run (B-722).
 
 An agent stays down when a person or a lead stopped it, parked it or asked it to stand down
 since its last start: the next round never undoes a park. An agent whose live
@@ -572,8 +569,8 @@ count starts again from the next start.
 
 ## `[notify]` quiet_after (machine.toml)
 
-An agent idle at its prompt while it holds live work, an open ticket or work in
-its folder that no remote holds, is told to its lead once for each idle spell.
+An agent idle at its prompt while it holds live work, work in its folder that
+no remote holds, is told to its lead once for each idle spell.
 `quiet_after` in machine.toml's `[notify]` table says how long it may sit idle first.
 
 ```toml

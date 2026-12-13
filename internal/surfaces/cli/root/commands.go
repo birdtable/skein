@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -27,7 +26,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), warmCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), warmCmd(), pruneCmd(), provenCmd(), logCmd(), verifyCmd(), openCmd(), releaseCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -919,31 +918,6 @@ holds an agent down: the notes wait until skein {start} or skein {up} --apply.
 			return exitErr(cmd.Release(cmd.ReleaseOptions{File: f, Name: a[0]}))
 		},
 	}, "Deliver them (default: say what would be delivered)")
-	return c
-}
-
-func waitCmd() *cobra.Command {
-	var o cmd.WaitOptions
-	c := withApply(&cobra.Command{
-		Use:   names.Wait + " <owner/repo> <run-id|tag|branch>",
-		Short: "Be told once when a CI run ends",
-		Long: names.Expand(`Records that the calling agent is to be told, in its inbox, once when a CI
-run ends: a run by its id (even one that ended before this was asked), or the
-first run on a tag or branch made since 15 minutes before it. The watch reads
-the forge once an interval for every wait of a repo, so a running
-skein {up} --apply --watch is needed. A run not seen to end by --for (4h
-unless given) is told as unseen, and a forge that can't be read is said and
-tells nothing. A pull request's own runs are told to its pusher without this.
-
-  skein {wait} acme/shop v0.3.0
-  skein {wait} acme/shop 4591002 --for 2h --apply`),
-		Args: cobra.ExactArgs(2),
-		RunE: func(c *cobra.Command, a []string) error {
-			o.File, o.Repo, o.On = file(c), a[0], a[1]
-			return exitErr(cmd.Wait(o))
-		},
-	}, "Record the wait (default: say what would be recorded)")
-	c.Flags().DurationVar(&o.For, "for", 4*time.Hour, "How long to wait before telling the run was not seen to end")
 	return c
 }
 

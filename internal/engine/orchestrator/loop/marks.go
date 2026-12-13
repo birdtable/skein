@@ -4,7 +4,6 @@ package loop
 // for, what the ledger holds, and each agent's stand-down and tickets.
 
 import (
-	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/plan"
@@ -28,13 +27,6 @@ type StandDown struct {
 	// RefusedAt is when a stop was last refused over it, zero for never.
 	RefusedAt time.Time
 }
-
-// A Ticket is an agent's open ticket, or why it could not be read.
-type Ticket struct{ Open, Unread string }
-
-// Tickets reads the tickets of agents. One with none, or a closed one, is not
-// in the answer.
-type Tickets func(ctx context.Context, agents []string) map[string]Ticket
 
 // MarkPastLimit marks each agent with this command's --past-limit.
 func (c *Crew) MarkPastLimit() {
@@ -93,22 +85,5 @@ func (c *Crew) StandingDown(o *plan.Observed, s StandDown) {
 	if at := s.RefusedAt; !at.IsZero() {
 		o.Refusal = true
 		o.StoodDownRefused = o.IdleSince.IsZero() || !at.Before(o.IdleSince)
-	}
-}
-
-// MarkTickets puts the open ticket of each held, idle agent the idle rule
-// could stand down on its observation, as tickets reads them.
-func (c *Crew) MarkTickets(ctx context.Context, w *plan.World, tickets Tickets) {
-	var idle []string
-	for _, a := range c.Agents {
-		o := w.Observed[a.Name]
-		if o.Held && !o.Dead && a.Effective.IdleTimeout != "" {
-			idle = append(idle, a.Name)
-		}
-	}
-	for name, h := range tickets(ctx, idle) {
-		o := w.Observed[name]
-		o.Ticket, o.TicketUnread = h.Open, h.Unread
-		w.Observed[name] = o
 	}
 }
