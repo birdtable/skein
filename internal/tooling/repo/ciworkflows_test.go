@@ -171,10 +171,6 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // a drain's pull request once it is not a draft and the event is not a push to it.
 const ciGate = "github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')"
 
-// ciUnprovedStep is the step verdict runs first on a push to a ready drain without ci:full, where the
-// call is skipped as ci:full would have run it: it is red.
-const ciUnprovedStep = "      - name: a push to a ready drain without ci:full proves nothing\n        if: ${{ github.event.action == 'synchronize' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && needs.ci.result == 'skipped' }}\n        run: |\n          echo \"a push to a ready drain without ci:full runs no proof of its head: set it to draft and ready again, or give it a label\" >&2\n          exit 1\n"
-
 // ciTaskBlock is the Taskfile's task name, from its header to the next task.
 func ciTaskBlock(t *testing.T, name string) string {
 	t.Helper()
