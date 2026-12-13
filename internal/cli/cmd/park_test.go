@@ -516,11 +516,11 @@ func TestAParkWithAWaitOutlastsTheRoundThatHoldsTheTurn(t *testing.T) { //nolint
 	if !ok {
 		t.Fatal("no turn on a free fleet")
 	}
-	swap(t, &parkWithin, 200*time.Millisecond)
-	time.AfterFunc(700*time.Millisecond, held)
+	swap(t, &parkWithin, 50*time.Millisecond)
+	time.AfterFunc(150*time.Millisecond, held)
 
 	out, code := capture(t, func() int {
-		return Park(t.Context(), ParkOptions{File: p.file, Name: "builder", Wait: 20 * time.Second})
+		return Park(t.Context(), ParkOptions{File: p.file, Name: "builder", Wait: 10 * time.Second})
 	})
 	if code != 0 || p.closes() != 1 {
 		t.Fatalf("exit %d closes %d\n%s", code, p.closes(), out)
