@@ -65,27 +65,7 @@ func replanned(ctx context.Context, fl *crew, shown plan.Plan) (plan.Plan, bool)
 		return p, false
 	}
 	next := withMoves(p, fl.moves(ctx))
-	return next, within(next, shown)
-}
-
-// within is whether every action of next but a leave is one of shown's,
-// each once.
-func within(next, shown plan.Plan) bool {
-	left := map[string]int{}
-	for _, a := range shown.Actions {
-		left[a.Agent+"\x00"+a.Do]++
-	}
-	for _, a := range next.Actions {
-		k := a.Agent + "\x00" + a.Do
-		if a.Do == plan.Leave {
-			continue
-		}
-		if left[k] == 0 {
-			return false
-		}
-		left[k]--
-	}
-	return true
+	return next, next.Within(shown)
 }
 
 // replanWords is replan's first line ahead of a refusal's words, "" for

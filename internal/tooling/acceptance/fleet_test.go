@@ -173,13 +173,13 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	}
 	// The roster's edit is a round's trigger too, so the lead's start is the
 	// up's or a round's beside it, and the up ends done either way.
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(calls(t, env), "new-session -d -s tidy_lead") {
+	if r := run("up", "--apply"); r.Code != 0 || strings.Count(calls(t, env), "new-session -d -s tidy_lead") != 1 {
 		t.Fatalf("up starts the lead: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 	if r := run("add", "e2e", "--kind", "e2e", "--team", "core", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(calls(t, env), "new-session -d -s tidy_e2e") {
+	if r := run("up", "--apply"); r.Code != 0 || strings.Count(calls(t, env), "new-session -d -s tidy_e2e") != 1 {
 		t.Fatalf("up starts e2e: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 	if r := run("remove", "e2e", "--apply"); r.Code != 0 {
