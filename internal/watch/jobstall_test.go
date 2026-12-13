@@ -63,3 +63,29 @@ func TestJobStallNote(t *testing.T) {
 		t.Errorf("a holder the roster does not name was told: %d notes", len(posted))
 	}
 }
+
+// A red run kept as load-suspect is told to its agent and its lead, once as
+// the run's end dates it; a green one, a run past the window and an agent
+// the roster does not name are told to no one.
+func TestALoadSuspectRunIsToldToItsAgentAndLead(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 12, 20, 0, 0, 0, time.UTC)
+	end, old := now.Add(-time.Minute), now.Add(-3*time.Hour)
+	red, green, mean := 1, 0, 62.0
+	run := func(agent string, ended time.Time, exit int, suspect bool) spec.JobRun {
+		return spec.JobRun{Job: "check", Agent: agent, EndedAt: &ended, Exit: &exit, LoadMean: &mean, LoadSuspect: suspect}
+	}
+	roster := func(name string) (formation.Agent, bool) {
+		if name == "builder-2" {
+			return formation.Agent{Name: name, ReportsTo: "lead-1"}, true
+		}
+		return formation.Agent{}, false
+	}
+	got := LoadSuspectFindings([]spec.JobRun{
+		run("builder-2", end, red, true), run("builder-2", end, green, false), run("builder-2", old, red, true), run("stranger", end, red, true),
+	}, roster, now)
+	if len(got) != 1 || got[0].Agent != "builder-2" || got[0].Lead != "lead-1" || got[0].Kind != LoadSuspect || !got[0].Since.Equal(end) ||
+		!strings.Contains(got[0].Detail, "mean load 62") || !strings.Contains(got[0].Detail, "rerun alone") {
+		t.Errorf("findings %+v", got)
+	}
+}
