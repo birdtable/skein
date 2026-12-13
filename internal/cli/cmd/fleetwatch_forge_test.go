@@ -2,13 +2,13 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -83,7 +83,7 @@ func (f *countingForge) Checks(context.Context, string, string) ([]spec.Check, e
 }
 
 // A worker's round makes no call of the forge: it reads no open pull request
-// of the roster's repos and no CI run, which every fleet on the machine would
+// of the roster's repos, no CI run and no agent's ticket, which every fleet on the machine would
 // otherwise spend the shared GitHub budget on, round after round.
 //
 // What it costs when this fails: every fleet's worker queries every repo of
@@ -95,12 +95,22 @@ func TestARoundMakesNoForgeCallForCI(t *testing.T) { //nolint:paralleltest // se
 	was := tickets.Reader()
 	tickets.Set(forge)
 	t.Cleanup(func() { tickets.Set(was) })
-	p := newProject(t, fmt.Sprintf(twoTops, 10))
+	p := newProject(t, onDemandSolo)
 	roster, err := os.ReadFile(p.file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, false)
+	// solo is down, on demand, with a ticket on its ledger line: the restart
+	// rule's live work is its folder, never the ticket's state on the forge
+	for _, l := range []ledger.Line{
+		{At: time.Now().Add(-2 * time.Hour), Project: "acme", Agent: "solo", Action: ledger.Started, Reason: "declared, not running"},
+		{At: time.Now().Add(-time.Hour), Project: "acme", Agent: "solo", Action: ledger.Sent, Reason: "a note", By: "hub", Ticket: "me/acme#7"},
+	} {
+		if err := ledger.Append(envDirs(t), l); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
 		t.Fatal(code)
@@ -131,6 +141,17 @@ func TestARoundMakesNoForgeCallForCI(t *testing.T) { //nolint:paralleltest // se
 		return <-done
 	})
 	if n := forge.count(""); n != 0 {
-		t.Errorf("a round of a roster of me/acme made %d forge calls: %v", n, forge.calls)
+		t.Errorf("a round of a roster of me/acme, solo down on demand with a ticket, made %d forge calls: %v", n, forge.calls)
 	}
 }
+
+// onDemandSolo is a roster of a lead and an on-demand builder, on me/acme.
+const onDemandSolo = `project = "acme"
+skein = "0.1"
+launcher = "tmux"
+cap = 10
+
+[agents]
+hub  = { kind = "lead", repo = "me/acme" }
+solo = { kind = "builder", start = "on-demand", reports_to = "hub", repo = "me/acme" }
+`

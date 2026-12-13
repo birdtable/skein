@@ -21,7 +21,7 @@ func TestASweepRestartsAnOnDemandAgentDownWithLiveWork(t *testing.T) {
 	od := func(name string, i int) Agent { return Agent{Name: name, Kind: "builder", Index: i, OnDemand: true} }
 	asleep, parked, stopped := od("asleep", 4), od("parked", 5), od("stopped", 6)
 	asleep.Asleep, parked.Parked, stopped.Stopped = true, true, "stopped by a person"
-	live := "its ticket acme#7 is open"
+	live := "1 commit not pushed"
 	long := t0.Add(-time.Hour)
 	w := World{Project: "acme", Sweep: Sweep{Restart: true, After: 30 * time.Minute},
 		Agents: []Agent{od("down", 0), od("died", 1), od("idle", 2), od("asked", 3), asleep, parked, stopped, od("soon", 7)},

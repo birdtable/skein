@@ -4,7 +4,6 @@ package loop
 // read.
 
 import (
-	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -15,9 +14,8 @@ import (
 // last run: whether skein asked it to stand down, which is
 // from the log, and whether a clear changed its session. A log that can't
 // be read says nothing of how it ended (R5).
-func (c *Crew) observeEnds(ctx context.Context, w *plan.World, h Host) {
+func (c *Crew) observeEnds(w *plan.World, h Host) {
 	log, err := h.Log()
-	c.MarkTickets(ctx, w, log.Tickets())
 	for name, o := range w.Observed {
 		if err == nil {
 			asked, finished := log.Ending(name)

@@ -1,9 +1,9 @@
 package loop
 
 // The work an on-demand agent that went down still holds, which the plan's
-// [sweep] restart reads: its open ticket, by the forge's own state, or what
-// its folder holds unsaved. An open pull request alone is not read: the end
-// of its CI run reaches whoever pushed it by a note, which wakes it.
+// [sweep] restart reads: what its folder holds unsaved. Neither its ticket
+// nor an open pull request is asked of the forge, a query of the GitHub
+// budget every agent on the machine shares (B-722).
 
 import (
 	"context"
@@ -33,20 +33,12 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	if len(down) == 0 {
 		return
 	}
-	names := make([]string, len(down))
-	for i, a := range down {
-		names[i] = a.Name
-	}
-	open := log.Tickets()(ctx, names)
 	for _, a := range down {
 		o := w.Observed[a.Name]
 		if o.RanAt.IsZero() {
 			o.RanAt = log.Runs(a.Name).Last
 		}
-		switch t := open[a.Name]; {
-		case t.Open != "":
-			o.Live = "its ticket " + t.Open + " is open"
-		case c.Stand != nil:
+		if c.Stand != nil {
 			if dir := c.Stand.Dir(a); dir != "" {
 				// only work read as there: an unread folder is no live
 				// work, though it holds a stop (R3, R5)

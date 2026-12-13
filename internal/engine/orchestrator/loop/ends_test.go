@@ -1,7 +1,6 @@
 package loop
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -15,9 +14,6 @@ type past struct{ asked }
 func (past) QueuedSince() map[string]time.Time { return nil }
 func (past) Ending(agent string) (bool, bool)  { return agent == "hub", false }
 func (past) Runs(string) plan.Runs             { return plan.Runs{} }
-func (past) Tickets() Tickets {
-	return func(context.Context, []string) map[string]Ticket { return nil }
-}
 
 // host is the Host these rules ask; anything else it is asked panics.
 type host struct {
@@ -40,12 +36,12 @@ func TestHowARunEndedIsReadFromTheLogOrNotAtAll(t *testing.T) {
 		return plan.World{Observed: map[string]plan.Observed{"hub": {}, "builder": {Dead: true, Exit: &zero}}}
 	}
 	w := world()
-	(&Crew{}).observeEnds(t.Context(), &w, host{})
+	(&Crew{}).observeEnds(&w, host{})
 	if w.Observed["hub"].Ended != plan.EndedAsked || w.Observed["builder"].Ended != plan.EndedOwn || !w.Observed["builder"].Cleared || w.Context == nil {
 		t.Errorf("read: %+v", w.Observed)
 	}
 	w = world()
-	(&Crew{}).observeEnds(t.Context(), &w, host{err: errors.New("unread")})
+	(&Crew{}).observeEnds(&w, host{err: errors.New("unread")})
 	if w.Observed["hub"].Ended != "" || w.Observed["builder"].Ended != "" {
 		t.Errorf("an unread log said how a run ended: %+v", w.Observed)
 	}
