@@ -25,7 +25,7 @@ func TestAContextPastItsShareIsToldToTheAgentAndItsLeadOnceAClimb(t *testing.T) 
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	climb := now.Add(-4 * time.Minute)
 	a := Agent{Name: "builder-2", Parent: "hub", State: contract.Working, ContextPast: climb,
-		ContextWords: "context 245,000 of 300,000, rising 2,900 a minute, about 18m left", WarnShare: 80}
+		ContextWords: "context 245,000 of 300,000, rising 2,900 a minute, about 18m left", WarnShare: 80, PastShare: true}
 	near := func(fs []Finding) []Finding {
 		return slices.DeleteFunc(fs, func(f Finding) bool { return f.Kind != ContextNear })
 	}
@@ -65,5 +65,33 @@ func TestAContextFindingAMinuteOldOrLessSaysNoDuration(t *testing.T) {
 	}
 	if got, want := f.Line(now.Add(4*time.Minute)), "builder-2 near its context limit for 4m: context 245,000 of 300,000"; got != want {
 		t.Errorf("line %q, want %q", got, want)
+	}
+}
+
+// A context warned of by its minutes left, before its share, says so and
+// the minutes, and its share coming later is the same climb: the note
+// already sent is not sent again. A climb warned of by its share says its
+// share.
+//
+// What it costs when this fails: a seat burning fast is told the wrong
+// reason or nothing of its minutes, or it and its lead are told twice for
+// one climb.
+func TestAContextWarnedOfByItsMinutesSaysThemAndItsShareLaterTellsNoOneAgain(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	a := Agent{Name: "builder-2", Parent: "hub", State: contract.Working, ContextPast: now.Add(-2 * time.Minute), WarnShare: 80,
+		ContextWords: "context 235,800 of 300,000, rising 2,200 a minute, about 29m left"}
+	near := func(a Agent) []Finding {
+		return slices.DeleteFunc(Assess(a, nil, now, Defaults), func(f Finding) bool { return f.Kind != ContextNear })
+	}
+	fs := near(a)
+	if len(fs) != 1 || !strings.Contains(fs[0].Detail, "about 29m left, within its 30m warning at this rate: write the queue state to the run log now") {
+		t.Fatalf("warned of by its minutes: %+v", fs)
+	}
+	past := a
+	past.PastShare, past.ContextWords = true, "context 240,600 of 300,000, rising 2,200 a minute, about 26m left"
+	again := near(past)
+	if len(again) != 1 || again[0].Key() != fs[0].Key() || !strings.Contains(again[0].Detail, "past its 80% warning") {
+		t.Errorf("its share later is another episode or says no share: %+v, then %+v", fs, again)
 	}
 }
