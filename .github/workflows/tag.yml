@@ -5,7 +5,7 @@
 # The task release-tag (Taskfile.yml) makes the annotated tag on the commit, after it refuses a tag that
 # is not vX.Y.Z or vX.Y.Z-rc.N (with -ci-test or without) and a commit main does not hold; tag-push.yml
 # runs it with a token that reads, and its push job alone writes, refusing a tag the remote has. A tag
-# made with the workflow's own token starts no workflow: a person starts release.yml (and go-live.yml)
+# made with the workflow's own token starts no workflow: a person starts release.yml (and module-live.yml)
 # by hand, naming the tag. A test tag, vX.Y.Z-ci-test, goes through this the same way and is the gate
 # after a change to release.yml or the call it takes (docs/releasing.md).
 name: tag

@@ -30,8 +30,8 @@ branch may carry it until its pull request has a number.
 The workflows in `.github/workflows` are `release.yml` (builds and publishes a release, started
 by a person naming its tag), `test.yml` (a pull request's tests and a drain's proof),
 `long-runs.yml` (the long checks, every night and by hand), `public-text.yml` (the text a pull
-request would publish), and `module.yml` and `go-live.yml` (a published version fetched through
-the Go proxy, and installed on a clean CI runner, each started by a person).
+request would publish), and `module-live.yml` (a published version fetched through
+the Go proxy, and installed on a clean CI runner, started by a tag or a person).
 
 ## A change
 

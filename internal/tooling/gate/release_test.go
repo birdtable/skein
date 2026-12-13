@@ -168,7 +168,7 @@ func TestReleaseTakesTheLinuxProofOfTheGoTiers(t *testing.T) {
 			if c.tagged && !strings.Contains(out, "not pushed") {
 				t.Errorf("a tag is made and said not pushed\n%s", out)
 			}
-			if c.tagged && !strings.Contains(out, "start release.yml, module.yml and go-live.yml with the tag v9.9.9") {
+			if c.tagged && !strings.Contains(out, "start release.yml and module-live.yml with the tag v9.9.9") {
 				t.Errorf("a tag is made and the workflows to start by hand are not named\n%s", out)
 			}
 			// a tag is annotated, on the commit the release ran at
