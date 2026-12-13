@@ -46,17 +46,17 @@ var keptFor = func() string { return os.Getenv(roundsVar) } //nolint:gochecknogl
 // nothing again, and an up hands a fleet kept for another command again
 // without roundsVar, and nil for a crew with no roster. err where the
 // Engine's list can't be read, or keeps fl's name with another roster.
-func unkept(ctx context.Context, fl *crew, up bool) (*spec.Fleet, error) {
+func unkept(ctx context.Context, fl *crew, up bool) (*spec.Fleet, bool, error) {
 	if fl.Roster == nil { // a Command for no roster's fleet: nothing to keep
-		return nil, nil
+		return nil, false, nil
 	}
 	list, err := fleets(fl.Dirs)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	have, err := list.Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("could not read whether the Engine keeps %s for rounds, so nothing was handed to it: %w", fl.Roster.Project, err)
+		return nil, false, fmt.Errorf("could not read whether the Engine keeps %s for rounds, so nothing was handed to it: %w", fl.Roster.Project, err)
 	}
 	f := spec.Fleet{Name: fl.Roster.Project, File: rosterPath(fl.Roster), Env: workerEnv(fl.Dirs)}
 	if !up {
@@ -66,16 +66,16 @@ func unkept(ctx context.Context, fl *crew, up bool) (*spec.Fleet, error) {
 		switch {
 		case h.Name != f.Name:
 		case h.File != f.File:
-			return nil, fmt.Errorf("the Engine keeps %s with the roster %s, not %s, so nothing was handed to it: %s takes it back", f.Name, h.File, f.File, names.Expand(names.Tool+" {down} --apply"))
+			return nil, false, fmt.Errorf("the Engine keeps %s with the roster %s, not %s, so nothing was handed to it: %s takes it back", f.Name, h.File, f.File, names.Expand(names.Tool+" {down} --apply"))
 		case up && h.Env[roundsVar] != "":
 			h.Env = maps.Clone(h.Env)
 			delete(h.Env, roundsVar)
-			return &h, nil
+			return &h, true, nil
 		default:
-			return nil, nil
+			return nil, false, nil
 		}
 	}
-	return &f, nil
+	return &f, false, nil
 }
 
 // workerEnv is the environment a worker for d's caller runs in, on call or
@@ -103,7 +103,7 @@ func keepIt(ctx context.Context, fl *crew, f *spec.Fleet) {
 // Engine that is down is the hand's to answer (handUp starts it).
 func handKept(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
 	up := c.Command == names.Up
-	keep, err := unkept(ctx, fl, up)
+	keep, anew, err := unkept(ctx, fl, up)
 	if err != nil && !errors.Is(err, spec.ErrEngineDown) {
 		return spec.EngineApplied{}, enginecmd.Untaken, err
 	}
@@ -115,7 +115,7 @@ func handKept(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.Engine
 	}
 	done, handed, err := hand(ctx, door, fl, c, actions)
 	if keep != nil && (handed == enginecmd.Done || handed == enginecmd.NotAnswered) {
-		keepIt(ctx, fl, keep)
+		keepAnew(ctx, fl, keep, anew)
 	}
 	return done, handed, err
 }
