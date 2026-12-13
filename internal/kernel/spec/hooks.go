@@ -95,9 +95,9 @@ type HookArmer interface {
 type HookReads interface {
 	// Cloned is whether main is there.
 	Cloned(main string) bool
-	// DefaultName is origin's default branch as the clone names it,
-	// origin/main, "" where it sets none.
-	DefaultName(ctx context.Context, main string) (string, error)
+	// Default is origin's default branch as the clone names it,
+	// origin/main, and the commit it is at; "" where it sets none.
+	Default(ctx context.Context, main string) (name, at string, err error)
 	// HooksOnRef is the first of folders ref holds as a folder, "" for none.
 	HooksOnRef(ctx context.Context, main, ref string, folders []string) (string, error)
 	// Managers is the folder git in dir runs hooks from and the managers
