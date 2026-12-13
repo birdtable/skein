@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -304,7 +305,7 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 	resolved := func(p string) string { r, _ := filepath.EvalSymlinks(p); return r } // /var is /private/var on a Mac
 
 	roster, clone := staleRoster(t)
-	applied, behind, _ := rosterCurrent(ctx, envDirs(t), rosterOf(t, roster), plan.BySkein)
+	applied, behind, _ := rosterCurrent(ctx, envDirs(t), rosterOf(t, roster))
 	if behind != "" || !strings.Contains(applied, "fast-forwarded the roster's clone "+resolved(clone)+" to origin/main: 1 commit applied (") || !strings.Contains(applied, "the cap is 2") {
 		t.Fatalf("a clean clone behind: %q %q", applied, behind)
 	}
@@ -315,14 +316,14 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 	if err != nil || len(lines) != 1 || lines[0].Action != ledger.FastForwarded || lines[0].Reason != applied {
 		t.Errorf("runs.jsonl: %v %+v", err, lines)
 	}
-	if applied, behind, _ := rosterCurrent(ctx, envDirs(t), rosterOf(t, roster), plan.BySkein); applied != "" || behind != "" {
+	if applied, behind, _ := rosterCurrent(ctx, envDirs(t), rosterOf(t, roster)); applied != "" || behind != "" {
 		t.Errorf("a clone in step: %q %q", applied, behind)
 	}
 
 	left := func(name, clone string, f *formation.Formation, want string) {
 		t.Helper()
 		head := gitAs(t, clone, "rev-parse", "HEAD")
-		applied, behind, _ := rosterCurrent(ctx, envDirs(t), f, plan.BySkein)
+		applied, behind, _ := rosterCurrent(ctx, envDirs(t), f)
 		if applied != "" || !strings.Contains(behind, want) {
 			t.Errorf("%s: %q %q, want %q", name, applied, behind, want)
 		}
@@ -385,9 +386,16 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 		t.Errorf("the lock was touched: %q %v", b, err)
 	}
 	_ = os.Remove(lock) // the other git ends, and takes its lock out
-	if applied, behind, _ := rosterCurrent(ctx, envDirs(t), rosterOf(t, roster), plan.BySkein); behind != "" || !strings.Contains(applied, "1 commit applied") {
+	if applied, behind, _ := rosterCurrent(ctx, envDirs(t), rosterOf(t, roster)); behind != "" || !strings.Contains(applied, "1 commit applied") {
 		t.Errorf("the next round, the lock gone: %q %q", applied, behind)
 	}
+}
+
+// rosterCurrent is the round's step on f's roster clone, as its three
+// lines: rosterStepOf's, taken by skein.
+func rosterCurrent(ctx context.Context, d paths.Dirs, f *formation.Formation) (applied, line, unread string) {
+	s := rosterStepOf(ctx, d, f, plan.BySkein)
+	return s.Applied, s.Line, s.Unread
 }
 
 // rosterOf is a formation at roster, which rosterCurrent takes: its project
