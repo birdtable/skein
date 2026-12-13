@@ -26,6 +26,7 @@ const (
 	ReasonDisk       ReasonCode = "disk"
 	ReasonAccount    ReasonCode = "account"
 	ReasonHolder     ReasonCode = "holder"
+	ReasonSetup      ReasonCode = "setup"
 	ReasonGateDeny   ReasonCode = "gate_deny"
 	ReasonAskDeny    ReasonCode = "ask_deny"
 	ReasonRateDeny   ReasonCode = "rate_deny"
@@ -44,7 +45,7 @@ const (
 
 // ReasonCodes are all of them.
 var ReasonCodes = []ReasonCode{ReasonCap, ReasonShare, ReasonKindMax, ReasonPhase, ReasonMachineCap, ReasonMemory,
-	ReasonDisk, ReasonAccount, ReasonHolder, ReasonGateDeny, ReasonAskDeny, ReasonRateDeny, ReasonHeld,
+	ReasonDisk, ReasonAccount, ReasonHolder, ReasonSetup, ReasonGateDeny, ReasonAskDeny, ReasonRateDeny, ReasonHeld,
 	ReasonKillDeny, ReasonHeavySlotDeny, ReasonLandDeny}
 
 // LegacyPrefix begins the code of a sentence no wording matches.
@@ -86,6 +87,7 @@ var wordings = slices.Concat(
 		`^skein: .+ reads its script where the hook can't see it `,
 		`^skein: .+ needs (?:the machine's \S+ slot \(machine\.toml \[jobs\.|a slot of the machine's \S+ pool \(machine\.toml \[pools\.)`),
 	worded(ReasonHolder, `^held: session \S+ is already held by `, `^who holds session \S+: .+$`),
+	worded(ReasonSetup, `^setup failed: .+$`, `^\S+'s setup record: .+$`),
 	worded(ReasonHeld, `^held for \S+[;:,] `),
 	// noFleet's two are the cap's: the cap is asked first, and the plan
 	// records the first refusal.
