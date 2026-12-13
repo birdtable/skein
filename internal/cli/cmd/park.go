@@ -21,7 +21,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -45,20 +44,21 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := mayAct(fl, names.Park, o.Name); code != 0 {
 		return code
 	}
-	ctx, cancel := context.WithTimeout(ctx, parkWithin)
+	parent, within := ctx, o.within()
+	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	if !con.DryRun() {
 		// The hold and the close land between two of the worker's rounds,
 		// never inside one: a round that read the hold missing and the
 		// session gone would start it again.
-		release, ok := turnWithin(ctx, fl.Roster.Project, parkLock())
+		release, ok := turnWithin(ctx, fl.Roster.Project, parkLockFor(within))
 		if !ok {
-			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLock().String())))
+			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLockFor(within).String()+retryWith(o))))
 		}
 		defer release()
 	}
 	if fl.read(ctx); ctx.Err() != nil {
-		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+parkWithin.String())))
+		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+within.String()+retryWith(o))))
 	}
 	if fl.World.Unread != "" {
 		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
@@ -71,10 +71,10 @@ func Park(ctx context.Context, o ParkOptions) int {
 		return code
 	}
 	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
-	if code, ended := parkHanded(ctx, fl, a.Name, o.Quiet); ended {
+	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
 		return code
 	}
-	if refused, err := fl.ParkAtPrompt(ctx, a, caller(), fl.read, parkWithin); err != nil {
+	if refused, err := fl.ParkAtPrompt(ctx, a, caller(), fl.read, within); err != nil {
 		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
 			return ending.As(ending.Failed, ui.Die("%v", unheld))
 		}
@@ -82,15 +82,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	} else if refused != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(refused)))
 	}
-	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
-	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
-		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))
-		_ = standdown.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
-		con.Info("%s", why)
-	}
-	logStopExit(ctx, fl, a.Name, parkedAction, why, nil)
-	stop, stopped := holdsOf(fl.Dirs, fl.Roster.Project).PersonsStop(a.Name) //nolint:contextcheck // the holds' calls bound their own wait; the park closed it, and a stop's hold stands
-	return o.ends(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
+	return parkedAt(ctx, fl, a, o)
 }
 
 // goneWithin is how long a park waits for the closed session's process to
