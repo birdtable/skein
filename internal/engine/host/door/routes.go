@@ -92,11 +92,12 @@ type MachineKeeper interface {
 // fleet's rows (rows.go, kept.go), the write of its events (events.go),
 // the count of a send (kept.go), the Command call (commands.go) and a hook's
 // question (hookask.go). Any other call is refused.
-func Handler(k Keeper) http.Handler { return handler(k, nil) }
+func Handler(k Keeper) http.Handler { return serving(k, newCommands(time.Now), nil) }
 
-// handler is Handler with stop, which ends the engine on a person's machine
-// Command (machine.go); nil takes none.
-func handler(k Keeper, stop func()) http.Handler {
+// serving is Handler with c, the Commands the door holds, which its Door
+// keeps so a worker's end reaches them (Door.Ended), and stop, which ends
+// the engine on a person's machine Command (machine.go); nil takes none.
+func serving(k Keeper, c *commands, stop func()) http.Handler {
 	mux := http.NewServeMux()
 	stats := newRouteStats(time.Now)
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -110,7 +111,11 @@ func handler(k Keeper, stop func()) http.Handler {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		kept(w)(k.Own(spec.Fleet{Name: m.Name, File: m.File, Env: m.Env}))
+		owned, err := k.Own(spec.Fleet{Name: m.Name, File: m.File, Env: m.Env})
+		if err == nil {
+			c.owned(m.Name) // its worker on call, waiting, ends at once with none left
+		}
+		kept(w)(owned, err)
 	})
 	mux.HandleFunc("POST "+LetGoPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineLetGo
@@ -134,11 +139,13 @@ func handler(k Keeper, stop func()) http.Handler {
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	readingRoutes(mux, time.Now)
+	rd := readingRoutes(mux, time.Now)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
-	c := newCommands(time.Now)
+	c.mu.Lock() // a worker's end (Door.Ended) may answer beside this
 	c.stop = stop
+	c.applied = rd.applied
+	c.mu.Unlock()
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
 	keepingRoute(mux, k)

@@ -1,0 +1,3 @@
+body: |-
+  - `skein status` run just after a command no longer shows the fleet as it was before that command. A reading the Engine built before the fleet's last command is read live, and status says so.
+time: 2026-12-12T23:20:00.000000Z

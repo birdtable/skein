@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,6 +26,9 @@ import (
 // rows are rows; any other fleet is not owned. The fleet tidy has a ledger
 // to write and none to read yet.
 type keeper struct {
+	// mu holds the fields below: two calls of the door at once, an ask
+	// for Commands and a Command handed, each read what the keeper owns.
+	mu     sync.Mutex
 	owned  []spec.EngineFleet
 	fail   error
 	calls  int
@@ -38,11 +42,17 @@ type keeper struct {
 }
 
 // TakeIn notes fleet as taken in.
-func (k *keeper) TakeIn(_ context.Context, fleet string) { k.taken = append(k.taken, fleet) }
+func (k *keeper) TakeIn(_ context.Context, fleet string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.taken = append(k.taken, fleet)
+}
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
 // and where the fleet is owned with another file.
 func (k *keeper) OnCall(name, file string, env map[string]string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.calls++
 	if k.fail != nil {
 		return k.fail
@@ -58,6 +68,8 @@ func (k *keeper) OnCall(name, file string, env map[string]string) error {
 
 func (k *keeper) Own(f spec.Fleet) ([]spec.EngineFleet, error) {
 	name, file := f.Name, f.File
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.calls++
 	if k.fail != nil {
 		return nil, k.fail
@@ -67,6 +79,8 @@ func (k *keeper) Own(f spec.Fleet) ([]spec.EngineFleet, error) {
 }
 
 func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.calls++
 	if k.fail != nil {
 		return nil, k.fail
@@ -75,11 +89,18 @@ func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
 	return nil, nil
 }
 
-func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
+func (k *keeper) Owned() []spec.EngineFleet {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.calls++
+	return slices.Clone(k.owned)
+}
 
 func (k *keeper) Sends() (spec.SendLog, error) { return &k.rows, nil }
 
 func (k *keeper) Rows(_ context.Context, fleet string) (Rows, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	k.calls++
 	switch {
 	case k.fail != nil:
@@ -91,7 +112,9 @@ func (k *keeper) Rows(_ context.Context, fleet string) (Rows, error) {
 }
 
 func (k *keeper) Ledger(ctx context.Context, fleet string, write bool) (Rows, error) {
+	k.mu.Lock()
 	if fleet == "tidy" && k.fail == nil {
+		defer k.mu.Unlock()
 		k.calls++
 		if !write {
 			return nil, nil
@@ -99,6 +122,7 @@ func (k *keeper) Ledger(ctx context.Context, fleet string, write bool) (Rows, er
 		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
+	k.mu.Unlock()
 	return k.Rows(ctx, fleet)
 }
 

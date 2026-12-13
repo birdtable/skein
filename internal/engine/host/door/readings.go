@@ -30,13 +30,15 @@ type readings struct {
 	by  map[string]*fleetReading
 }
 
-// fleetReading is one fleet's last whole reading, and whether the next is building.
+// fleetReading is one fleet's last whole reading, whether the next is
+// building, and when a Command of the fleet was last applied.
 type fleetReading struct {
 	at         time.Time
 	report     []byte
 	world      []byte
 	rebuilding bool
 	failed     string
+	changed    time.Time
 }
 
 // put is m taken in: a build begun leaves the reading as it was, rebuilding;
@@ -55,12 +57,28 @@ func (h *readings) put(m spec.EngineReadingPut) {
 	case m.Failed != "":
 		k.rebuilding, k.failed = false, m.Failed
 	default:
-		*k = fleetReading{at: m.At, report: m.Report, world: m.World}
+		*k = fleetReading{at: m.At, report: m.Report, world: m.World, changed: k.changed}
 	}
 }
 
+// applied notes that a Command of project was applied now: a reading built
+// before it is handed out stale, so no command shows the fleet as it was
+// before the person's own last command.
+func (h *readings) applied(project string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	k := h.by[project]
+	if k == nil {
+		k = &fleetReading{}
+		h.by[project] = k
+	}
+	k.changed = h.now()
+}
+
 // read is project's reading as it is now: None where the Engine holds no
-// whole one, whatever it was told of builds begun or failed since.
+// whole one, whatever it was told of builds begun or failed since; stale
+// past the limit, or where it was built before the fleet's last applied
+// Command.
 func (h *readings) read(project string) spec.EngineReading {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -71,12 +89,13 @@ func (h *readings) read(project string) spec.EngineReading {
 		return out
 	}
 	out.At, out.Report, out.World, out.Rebuilding, out.Failed = k.at, k.report, k.world, k.rebuilding, k.failed
-	out.Stale = h.now().Sub(k.at) > spec.ReadingStaleAfter
+	out.Stale = h.now().Sub(k.at) > spec.ReadingStaleAfter || k.at.Before(k.changed)
 	return out
 }
 
-// readingRoutes adds the readings' put and read to mux, its clock now.
-func readingRoutes(mux *http.ServeMux, now func() time.Time) {
+// readingRoutes adds the readings' put and read to mux, its clock now, and
+// is what they hold, which the Commands tell of each one applied.
+func readingRoutes(mux *http.ServeMux, now func() time.Time) *readings {
 	h := &readings{now: now, by: map[string]*fleetReading{}}
 	mux.HandleFunc("POST "+ReadingPutPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineReadingPut
@@ -93,4 +112,5 @@ func readingRoutes(mux *http.ServeMux, now func() time.Time) {
 		}
 		answer(w, http.StatusOK, h.read(m.Project))
 	})
+	return h
 }

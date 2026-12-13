@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // fullAutoRestart is the restart bound's part of the full-auto case: an agent that goes down by
@@ -36,12 +37,16 @@ func fullAutoRestart(t *testing.T) {
 	}
 	hadATurn(t, env, "tidy", "lead", filepath.Join(agents, "lead"))
 	for i := 1; i < most; i++ {
+		// each start left tidy kept by the Engine, whose round would start
+		// builder again before the case's own up: the case makes each start
+		unkept(t, run)
 		downByItself(t, env, "builder", filepath.Join(agents, "builder"))
 		pauseFor(t, gap<<(i-1))
 		if r := upApplied(t, run); r.Code != 0 || !strings.Contains(r.Out(), "started 1") || strings.Contains(r.Out(), plan.RestartHeld) {
 			t.Fatalf("start %d of %d, after builder went down: exit %d:\n%s", i+1, most, r.Code, r.Out())
 		}
 	}
+	unkept(t, run)
 	downByItself(t, env, "builder", filepath.Join(agents, "builder"))
 	r := run("plan")
 	if !strings.Contains(r.Out(), plan.RestartHeld) || !strings.Contains(r.Out(), "skein start starts it") {
@@ -58,5 +63,13 @@ func fullAutoRestart(t *testing.T) {
 	}
 	if r := run("plan"); !strings.Contains(r.Out(), plan.RestartHeld) {
 		t.Errorf("the Engine's round started builder past its bound:\n%s", r.Out())
+	}
+}
+
+// unkept takes tidy back from the Engine's rounds, its agents left running.
+func unkept(t *testing.T, run func(...string) clitest.Result) {
+	t.Helper()
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 }

@@ -66,6 +66,10 @@ type Workers struct {
 	Say func(format string, a ...any)
 	// Keeping, when not nil, is told each listed fleet's keeping state.
 	Keeping *KeepingBook
+	// Ended, when not nil, is told each time a fleet's worker process
+	// returned, and how, before any run again: the Commands it took and did
+	// not answer are answered for it.
+	Ended func(f Fleet, why string)
 }
 
 // Engine is the Engine's host half, as cmd/skein wires it: the list of
