@@ -1,0 +1,2 @@
+body: '- skein-engine no longer calls a fleet''s worker gone while it is applying a Command it took: a worker asks for the next Command only after it answered this one, which at the machine''s cap takes minutes, and a command sent meanwhile was refused as "no worker has asked since 1m15s".'
+time: 2026-12-13T20:55:00.000000+01:00
