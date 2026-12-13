@@ -54,6 +54,9 @@ type held struct {
 	done    chan struct{}
 	applied spec.EngineApplied
 	ends    bool // the engine ends once this Command's answer is taken
+	// by is the queue whose worker took it, "" while none has: that
+	// worker answers it, or the door does once that worker ended (ended).
+	by string
 }
 
 // commands is the Commands the engine holds, by id and by fleet in the
@@ -196,7 +199,9 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 }
 
 // next is the next Command for fleet's worker, waiting for one as r's
-// wait says: false where none came.
+// wait says: false where none came. The Command handed out is the asker's
+// to answer (held.by); an asker gone before it is handed one leaves it
+// queued for the next.
 func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool) {
 	c.mu.Lock()
 	c.asking[fleet]++
@@ -211,8 +216,13 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 		c.mu.Lock()
 		c.expire(c.now())
 		if q := c.queue[fleet]; len(q) > 0 {
+			if r.Context().Err() != nil {
+				c.mu.Unlock()
+				return spec.EngineCommand{}, false
+			}
 			h := q[0]
 			c.queue[fleet] = q[1:]
+			h.by = fleet
 			c.mu.Unlock()
 			return h.cmd, true
 		}
@@ -252,6 +262,23 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	h.applied = m
 	close(h.done)
 	return nil
+}
+
+// ended answers each Command queue's worker took and did not answer, that
+// worker ended (why): not ready, each "not answered", since it may be
+// partly applied and nobody applies it again.
+func (c *commands) ended(queue, why string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, h := range c.byID {
+		if h.by != queue || h.applied.ID != "" {
+			continue
+		}
+		h.applied = spec.EngineApplied{Contract: spec.DoorVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
+			Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotAnswered,
+				Reason: fmt.Sprintf("its worker ended (%s) before it said it is done, so it may be partly applied", why)}}}
+		close(h.done)
+	}
 }
 
 // expire answers each Command no worker took within
