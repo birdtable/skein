@@ -115,7 +115,7 @@ func (w *gitEdge) LastCommit(ctx context.Context, dir string, paths []string) (o
 // worktree, and registers git in Linked. It holds no state of its own and
 // changes no argument and no result.
 func WrapCleanTree(read func(ctx context.Context, dir string) (tree, why string, err error), r *Recorder) func(ctx context.Context, dir string) (tree, why string, err error) {
-	_ = Register(gitLink) // the same Link every time, so it cannot be refused
+	_ = Register(gitLink) //nolint:errcheck // the same Link every time, so it cannot be refused
 	return func(ctx context.Context, dir string) (tree, why string, err error) {
 		err = r.Call("git", "cleantree", dir, func() (Sent, error) {
 			tree, why, err = read(ctx, dir)

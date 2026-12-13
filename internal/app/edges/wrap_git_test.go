@@ -96,6 +96,7 @@ func TestWrapGit(t *testing.T) {
 // The wrapped read of a clean tree returns what the read returns, and
 // appends one edge event per read, a failed one with its reason code.
 func TestWrapCleanTree(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		err    error
@@ -106,6 +107,7 @@ func TestWrapCleanTree(t *testing.T) {
 		{"failed", context.DeadlineExceeded, spec.OutcomeFailed, ReasonTimeout},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			var got []event.Event
 			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			read := WrapCleanTree(func(_ context.Context, dir string) (string, string, error) {
