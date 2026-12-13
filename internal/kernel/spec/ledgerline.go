@@ -152,6 +152,13 @@ type LedgerBook interface {
 	LedgerLines(project string) ([]LedgerLine, int, error)
 }
 
+// A LedgerTail is a LedgerBook that reads project's lines past the first
+// after, and how many there are in all, copying none before them: what a
+// poll that holds after lines asks.
+type LedgerTail interface { //nolint:iface // port: facts/ledger implements it and plan calls it, outside this package
+	LedgerLinesAfter(project string, after int) (tail []LedgerLine, total, bad int, err error)
+}
+
 // WiredLedgerBook is the ledger under the state folder state that the build
 // wired (RegisterLedger), as a LedgerBook, or ErrNotRegistered naming it.
 func WiredLedgerBook(state string) (LedgerBook, error) {
