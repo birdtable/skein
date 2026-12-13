@@ -96,14 +96,14 @@ func startIt(ctx context.Context, d paths.Dirs) error {
 // handed again; one that can't be started is NoWorker with bringUp's
 // error, which engineDown refuses.
 func handUp(ctx context.Context, fl *crew, door spec.EngineDoor, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
-	done, handed, err := hand(ctx, door, fl, c, actions)
+	done, handed, err := handKept(ctx, door, fl, c, actions)
 	if handed != enginecmd.NoWorker {
 		return done, handed, err
 	}
 	if err := BringUp(ctx, fl.Dirs, door); err != nil {
 		return done, handed, err
 	}
-	return hand(ctx, door, fl, c, actions)
+	return handKept(ctx, door, fl, c, actions)
 }
 
 // engineDown is a person's command refused, not ready, where the Engine is

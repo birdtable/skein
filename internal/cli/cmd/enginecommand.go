@@ -61,10 +61,10 @@ func projectEnv() string {
 }
 
 // tee is the run log's writer log, each line it writes kept as what the
-// worker's Command did, while one is applied.
-func tee[L any](log func(L) error) func(L) error {
+// worker's Command did, while one is applied; a round's are only written.
+func tee[L any](log func(L) error, round bool) func(L) error {
 	return func(l L) error {
-		if a := act.Load(); a != nil {
+		if a := act.Load(); a != nil && !round {
 			a.mu.Lock()
 			a.told = append(a.told, l)
 			a.mu.Unlock()
@@ -74,7 +74,7 @@ func tee[L any](log func(L) error) func(L) error {
 }
 
 // told keeps line among what the worker's Command did, with nothing written.
-func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
+func told(line any) { _ = tee(func(any) error { return nil }, false)(line) } //nolint:errcheck // it writes nothing
 
 // round takes the fleet's turn for fl's command (fleetTurn), and answers
 // its release.
@@ -94,7 +94,7 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
 	if a := act.Load(); a != nil {
 		if keep.Digest() == a.digest {
-			return apply()
+			return liftThen(fl, apply) //nolint:contextcheck // the holds' calls bound their own wait
 		}
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
@@ -103,7 +103,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if door == nil {
 		return apply()
 	}
-	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
+	c.Args[argConfig], c.Args[argRuntimeHome], c.Args[argHolds] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home), fl.HoldsArg()
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
 	if handed != enginecmd.Done {
@@ -163,13 +163,13 @@ func upArgs(o PlanOptions) map[string]string {
 	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
 }
 
-// withCommands starts the worker's Commands for fl beside its rounds, with the
-// roster at file, and is ctx: nothing where the binary has no socket.
-func withCommands(ctx context.Context, fl *crew, file string) context.Context {
-	if EngineCommands != nil {
-		go enginecmd.Serve(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
+// withCommands runs fl's rounds with its Commands beside them, the roster at
+// file, until both end (enginecmd.Beside); with no socket, the rounds alone.
+func withCommands(ctx context.Context, fl *crew, file string, rounds func(context.Context, *crew) int) int {
+	if EngineCommands == nil {
+		return rounds(ctx, fl)
 	}
-	return ctx
+	return enginecmd.Beside(ctx, enginecmd.Serving(serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned), func(ctx context.Context) int { return rounds(ctx, fl) })
 }
 
 // doCommand runs c in the worker as its caller, and is what it did.

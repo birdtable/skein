@@ -88,9 +88,11 @@ func Run(ctx context.Context, w spec.Workers) error {
 
 // match starts a worker for each fleet in fleets that has none, and ends
 // the worker of each fleet no longer in it, or listed with another file. A
-// worker on call is not ended for leaving the list: it ends itself once no
-// Command waits, so none is cut off while it applies one. A worker that
-// ended is forgotten, so its fleet listed again has one again.
+// worker on call is not ended for leaving the list, nor for its fleet's
+// being owned since, listed anew: it ends itself once no Command waits, so
+// none is cut off while it applies one, and the owned fleet's worker starts
+// after it. A worker that ended is forgotten, so its fleet listed again has
+// one again.
 func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
@@ -105,7 +107,7 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		default:
 		}
 		f, ok := listed[name]
-		if ok && f.Same(w.fleet) || !ok && w.fleet.OnCall {
+		if ok && f.Same(w.fleet) || w.fleet.OnCall {
 			continue
 		}
 		c.say("%s is off the list, or listed anew: its worker ends", name)
@@ -139,6 +141,9 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 	for {
 		c.say("%s's worker starts", f.Name)
 		why, clean := c.once(ctx, f)
+		if c.Ended != nil {
+			c.Ended(f, why) // its Commands in hand answered before a worker of f runs again
+		}
 		if ctx.Err() != nil {
 			c.forget(f.Name) // before the line, so whoever waits on the line reads it gone
 			c.say("%s's worker is ended", f.Name)
