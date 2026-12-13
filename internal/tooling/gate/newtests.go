@@ -298,7 +298,7 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 			of = " of " + strconv.FormatFloat(b.Limit, 'f', -1, 64) + "s"
 		}
 	}
-	diff, err := os.ReadFile(diffFile)
+	diff, err := os.ReadFile(diffFile) //nolint:gosec // the diff the task wrote in its own output folder
 	if err != nil {
 		e.f("gate new-tests: %v\n", err)
 		return 2
@@ -328,7 +328,7 @@ func newTests(ctx context.Context, args []string, o, e *lines) int {
 	}
 	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", ran, of, time.Since(began).Seconds())
 	if measured != "" {
-		if err := os.WriteFile(measured, []byte(strconv.FormatFloat(ran, 'f', 1, 64)+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(measured, []byte(strconv.FormatFloat(ran, 'f', 1, 64)+"\n"), 0o600); err != nil { //nolint:gosec // the file the task names in its own output folder
 			e.f("gate new-tests: %v\n", err)
 			return 2
 		}
