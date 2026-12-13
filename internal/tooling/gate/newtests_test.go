@@ -1,12 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 const newTestsFile = `package p
@@ -117,8 +123,72 @@ func TestEachNewTestPassesAllTenRunsOrIsRed(t *testing.T) {
 	} {
 		var out strings.Builder
 		o := &lines{w: &out}
-		if code := judgeNew("./p", []string{"TestA"}, readNewRun(c.stream), c.err, o); code != c.code || !strings.Contains(out.String(), c.says) {
+		if code := judgeNew("./p", []string{"TestA"}, map[string]int{"TestA": newTestRuns}, readNewRun(c.stream), c.err, o); code != c.code || !strings.Contains(out.String(), c.says) {
 			t.Errorf("%s: exit %d, want %d, saying %q:\n%s", c.name, code, c.code, c.says, out.String())
 		}
+	}
+}
+
+// Test: a changed test whose run takes longer than slowTest, an acceptance case that runs the
+// binary, runs twice and not ten times, is said with its time and its count, and that time is left
+// out of new-tests' budget (its start moves on by it); a quick one beside it in the same package
+// still runs ten times, and the budget still judges its time.
+//
+// What it costs when this fails: a push or a drain that changes an acceptance case is red over
+// new-tests' 20 s budget with no test failing, ten runs of 30 s each (drain 81), and the change
+// waits; or a slow case is repeated ten times and the push takes five minutes.
+func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "p", "p_test.go")
+	src := "package p\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) {}\n\nfunc TestSlow(t *testing.T) {}\n"
+	diff := "+++ b/" + file + "\n@@ -0,0 +1,7 @@\n"
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new-tests.diff"), []byte(diff), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new-tests.start"), []byte("1000\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pass := func(name string, secs float64, n int) []string {
+		out := make([]string, 0, n)
+		for range n {
+			out = append(out, fmt.Sprintf(`{"Action":"pass","Package":"p","Test":%q,"Elapsed":%g}`, name, secs))
+		}
+		return out
+	}
+	var asked []string
+	run := func(_ context.Context, args []string) ([]byte, error) {
+		asked = append(asked, strings.Join(args, " "))
+		switch {
+		case slices.Contains(args, "-count=2"):
+			return events(append(append(pass("TestQuick", 0.1, 2), pass("TestSlow", 30, 2)...), `{"Action":"pass","Package":"p","Elapsed":61}`)...), nil
+		case slices.Contains(args, "-count=8") && slices.Contains(args, "^(TestQuick)$"):
+			return events(append(pass("TestQuick", 0.1, 8), `{"Action":"pass","Package":"p","Elapsed":1}`)...), nil
+		}
+		return nil, fmt.Errorf("asked %v", args)
+	}
+	var out, errs strings.Builder
+	code := newTests(t.Context(), dir, []string{"-timeout", "60s", filepath.Join(dir, "new-tests.diff")}, run, &lines{w: &out}, &lines{w: &errs})
+	if code != 0 || len(asked) != 2 {
+		t.Fatalf("exit %d, go test asked %d times, want 0 and 2 (two runs of both, eight more of the quick one):\n%s\n%s\n%s", code, len(asked), strings.Join(asked, "\n"), out.String(), errs.String())
+	}
+	for _, says := range []string{
+		"slow: ./" + filepath.Dir(file) + " TestSlow took 30 s a run, over 5 s: 2 shuffled runs, not 10, and new-tests' budget leaves them out",
+		"ok: ./" + filepath.Dir(file) + " TestQuick 10, TestSlow 2 shuffled runs",
+		"new-tests: 60 s of slow tests left out of its budget",
+	} {
+		if !strings.Contains(out.String(), says) {
+			t.Errorf("new-tests does not say %q:\n%s", says, out.String())
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "new-tests.start"))
+	if at, _ := strconv.Atoi(strings.TrimSpace(string(got))); err != nil || at != 1060 {
+		t.Errorf("new-tests' start = %q (%v), want 1060: the slow test's 60 s left out of its budget", got, err)
 	}
 }
