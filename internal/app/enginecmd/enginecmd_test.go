@@ -284,14 +284,16 @@ func TestACommandInHandIsAnsweredPastTheWorkersEnd(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	c := &endsInHand{commands: commands{end: cancel, answers: []func() (spec.EngineCommand, bool, error){
+	c := &endsInHand{}
+	c.end = cancel
+	c.answers = []func() (spec.EngineCommand, bool, error){
 		func() (spec.EngineCommand, bool, error) {
 			return spec.EngineCommand{ID: "c7", Command: "stop"}, true, nil
 		},
 		func() (spec.EngineCommand, bool, error) {
 			return spec.EngineCommand{ID: "c8", Command: "park"}, true, nil
 		},
-	}}}
+	}
 	var doCtx error
 	Serve(ctx, c, "acme", func(inHand context.Context, _ spec.EngineCommand) spec.EngineApplied {
 		cancel() // the Engine ends the worker now
