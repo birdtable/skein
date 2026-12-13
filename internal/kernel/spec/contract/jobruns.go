@@ -48,6 +48,8 @@ func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 	released := taken
 	end, exit := at.Add(10*time.Minute), 1
 	released.EndedAt, released.Exit, released.LoadEnd, released.PressureEnd = &end, &exit, f(7), "elevated"
+	rss := int64(1 << 30)
+	released.CPUS, released.RSSPeak, released.LoadMax, released.LoadMean, released.LoadSuspect = f(42.5), &rss, f(30), f(20), true
 	said := released
 	said.Command, said.LoadStart = "something else", f(99) // what a take said stays
 	keep(said, time.Time{})
@@ -90,7 +92,9 @@ func sameJobRun(a, b spec.JobRun) bool {
 		a.QueuedAt.Equal(b.QueuedAt) && sameTime(a.EndedAt, b.EndedAt) && sameInt(a.Exit, b.Exit) &&
 		a.Project == b.Project && a.Agent == b.Agent && a.Kind == b.Kind && a.Priority == b.Priority && a.Command == b.Command &&
 		sameFloat(a.LoadStart, b.LoadStart) && sameFloat(a.LoadEnd, b.LoadEnd) &&
-		a.PressureStart == b.PressureStart && a.PressureEnd == b.PressureEnd
+		a.PressureStart == b.PressureStart && a.PressureEnd == b.PressureEnd &&
+		sameFloat(a.CPUS, b.CPUS) && sameFloat(a.LoadMax, b.LoadMax) && sameFloat(a.LoadMean, b.LoadMean) &&
+		(a.RSSPeak == nil) == (b.RSSPeak == nil) && (a.RSSPeak == nil || *a.RSSPeak == *b.RSSPeak) && a.LoadSuspect == b.LoadSuspect
 }
 
 // KeepJobRun is spec.JobHistory's.
@@ -109,6 +113,7 @@ func (k *Kept) KeepJobRun(_ context.Context, r spec.JobRun, before time.Time) er
 	} else {
 		o := &k.jobRuns[i]
 		o.EndedAt, o.Exit, o.LoadEnd, o.PressureEnd = r.EndedAt, r.Exit, r.LoadEnd, r.PressureEnd
+		o.CPUS, o.RSSPeak, o.LoadMax, o.LoadMean, o.LoadSuspect = r.CPUS, r.RSSPeak, r.LoadMax, r.LoadMean, r.LoadSuspect
 	}
 	if !before.IsZero() {
 		k.jobRuns = slices.DeleteFunc(k.jobRuns, func(o spec.JobRun) bool { return o.Machine == r.Machine && o.StartedAt.Before(before) })

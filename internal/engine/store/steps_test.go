@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -109,8 +110,8 @@ func TestADatabaseVersionZeroFourMadeStepsToOneAndKeepsItsRows(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if v := numberAt(t, p, "SELECT max(version) FROM "+migrate.Table); v != 1 {
-				t.Errorf("%s database v0.4.0 made is at version %d after two opens, want 1", o.name, v)
+			if v := numberAt(t, p, "SELECT max(version) FROM "+migrate.Table); v != len(all) {
+				t.Errorf("%s database v0.4.0 made is at version %d after two opens, want its last step, %d", o.name, v, len(all))
 			}
 			if n := numberAt(t, p, o.count); n != 1 {
 				t.Errorf("%s database kept %d of the row v0.4.0 wrote, want 1", o.name, n)
@@ -136,6 +137,11 @@ func TestADatabaseANewerSkeinWroteIsRefusedOnOpen(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			all, err := steps(o.sc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			newer := len(all) + 1
 			db, err := o.open(t.Context(), d)
 			if err != nil {
 				t.Fatal(err)
@@ -144,16 +150,16 @@ func TestADatabaseANewerSkeinWroteIsRefusedOnOpen(t *testing.T) {
 				t.Fatal(err)
 			}
 			raw(t, p, "CREATE TABLE IF NOT EXISTS "+migrate.Table+" (version INTEGER PRIMARY KEY)",
-				"INSERT INTO "+migrate.Table+" (version) VALUES (2)")
+				"INSERT INTO "+migrate.Table+" (version) VALUES ("+strconv.Itoa(newer)+")")
 			db, err = o.open(t.Context(), d)
 			if err == nil {
 				_ = db.Close()
-				t.Fatalf("%s database at version 2 opened, want it refused as a newer skein's", o.name)
+				t.Fatalf("%s database at version %d opened, want it refused as a newer skein's", o.name, newer)
 			}
 			said := err.Error()
 			if !errors.Is(err, ErrNewer) || !strings.Contains(said, "a newer skein wrote it") ||
-				!strings.Contains(said, "version 2") || !strings.Contains(said, "last step is 1") || !strings.Contains(said, p) {
-				t.Errorf("%s database at version 2: %v, want ErrNewer naming it, version 2 and the last step, 1", o.name, err)
+				!strings.Contains(said, "version "+strconv.Itoa(newer)) || !strings.Contains(said, "last step is "+strconv.Itoa(len(all))) || !strings.Contains(said, p) {
+				t.Errorf("%s database at version %d: %v, want ErrNewer naming it, its version and the last step, %d", o.name, newer, err, len(all))
 			}
 		})
 	}
@@ -195,8 +201,9 @@ func TestThisBuildHasTheRecordsStepsAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stepsBuilt != "" || len(all) != 1 {
-			t.Errorf("this build linked stepsBuilt %q and has %d steps, want none linked and 1", stepsBuilt, len(all))
+		want := map[scope]int{fleetScope: 1, machineScope: 2}[sc]
+		if stepsBuilt != "" || len(all) != want {
+			t.Errorf("this build linked stepsBuilt %q and has %d steps, want none linked and %d", stepsBuilt, len(all), want)
 		}
 	}
 }
