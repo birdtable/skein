@@ -77,7 +77,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     permissions:
       contents: read
-    uses: birdtable/ci/.github/workflows/go-lib.yml@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
     with:
       select: domain
       # skein's selection, gta and its policy, read from the head against the base: every file it
@@ -248,7 +248,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@ebe946b96243fc5d4f60b4a0f52837c67e805015 # main
+      - uses: birdtable/ci/actions/verdict@377ede2829b010987cf331dc7c4fa18b5e8605d9 # main
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
