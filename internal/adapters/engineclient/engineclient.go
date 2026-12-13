@@ -37,8 +37,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Timeout is the longest one call may take: the engine answers from
-// memory, so a call that takes longer has no engine behind it to wait for.
+// Timeout is the longest a call the engine answers from memory may take,
+// so one that takes longer has no engine behind it to wait for. A write
+// that waits for a fleet's writer to commit it takes OwnTimeout, and an
+// event's payload payloadWait past this.
 const Timeout = 3 * time.Second
 
 // OwnTimeout is the longest an own, a let-go or a row's write may take
@@ -407,6 +409,7 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit+wait)
 	defer cancel()
+	ctx = context.WithValue(ctx, callBound{}, limit+wait)
 	client, addr, err := c.client(0)
 	if err != nil {
 		return 0, err
