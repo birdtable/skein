@@ -8,38 +8,43 @@ import (
 )
 
 // What it costs when this fails: a person sees a full disk, and doctor does
-// not say which folder every fleet shares, or invites them to clear it.
-func TestDoctorNamesTheSharedCachesWithTheirSize(t *testing.T) {
+// not say which folder fills it, though machine.toml's [disk] watch names it.
+func TestDoctorSizesEachFolderTheWatchKeyLists(t *testing.T) {
 	t.Parallel()
-	home, cache := t.TempDir(), t.TempDir()
-	build := filepath.Join(cache, "go-build")
-	if err := os.MkdirAll(build, 0o700); err != nil {
+	root := t.TempDir()
+	planted, absent := filepath.Join(root, "planted"), filepath.Join(root, "absent")
+	if err := os.MkdirAll(planted, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(build, "a"), []byte("x"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(planted, "a"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"GOMODCACHE": "off"}
-	got := DoctorDisk([]string{"free: 1 GiB", "scratch and tmp, : 0 B"}, "", func(k string) string { return env[k] }, home, func() (string, error) { return cache, nil })
+	got := append([]string{"free: 1 GiB"}, WatchLines([]string{planted, absent, "relative"})...)
 	want := []string{
 		"free: 1 GiB",
-		"GOCACHE: ",
-		"Go module cache: not read: ",
-		"golangci-lint cache: none at ",
-		"Playwright browsers: none at ",
+		"watch " + planted + ": at " + planted + ", " + shared,
+		"watch " + absent + ": none at " + absent,
+		"watch relative: not read: no folder is known for it",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("lines %q", got)
 	}
-	for i := range want {
-		if !strings.HasPrefix(got[i], want[i]) {
-			t.Errorf("line %d is %q, want it to start %q", i, got[i], want[i])
+	for i, w := range want {
+		head, tail, _ := strings.Cut(w, ": ")
+		if !strings.HasPrefix(got[i], head+": ") || !strings.Contains(got[i], tail) {
+			t.Errorf("line %d is %q, want it to start %q and hold %q", i, got[i], head, tail)
 		}
 	}
-	if !strings.HasSuffix(got[1], build+", "+shared) {
-		t.Errorf("GOCACHE's line: %q", got[1])
-	}
-	if cut := cacheSize(cache, 1); !strings.HasPrefix(cut, "at least ") {
+	if cut := cacheSize(root, 1); !strings.HasPrefix(cut, "at least ") {
 		t.Errorf("a cut walk says %q", cut)
+	}
+}
+
+// With no key, doctor names no cache: skein holds no tool's list.
+func TestDoctorNamesNoFolderWithoutTheWatchKey(t *testing.T) {
+	t.Parallel()
+	got := WatchLines(nil)
+	if len(got) != 0 {
+		t.Fatalf("lines %q", got)
 	}
 }
