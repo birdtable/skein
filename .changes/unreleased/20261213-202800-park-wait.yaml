@@ -1,0 +1,2 @@
+body: '- `skein park` takes `--wait`, as `stop` does: it bounds the wait for the fleet''s turn, the read of what runs and the Engine''s answer, and reaches the worker that closes the agent, so on a loaded machine a park is no longer refused after a fixed 20 s. A park the Engine took and has not answered says its worker goes on and parks the agent once it is idle at its prompt.'
+time: 2026-12-13T20:28:00.000000+01:00
