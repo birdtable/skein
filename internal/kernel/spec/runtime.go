@@ -328,6 +328,11 @@ const SessionCores = 2
 // EnvCarried is the variable a start passes StartSpec.WakeMark in.
 const EnvCarried = "SKEIN_INBOX_CARRIED"
 
+// EnvCache is the variable a start passes the agent's tools' caches folder
+// in (lifecycle.AgentFolders): a repo points a linter's or a compiler's cache
+// there, and no install or rebuild of the worktree clears it.
+const EnvCache = "SKEIN_CACHE_DIR"
+
 // Env is the environment every session skein starts carries, so its hooks
 // and its binding name it.
 func Env(s StartSpec) map[string]string {

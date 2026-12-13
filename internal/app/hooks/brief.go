@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/phase"
@@ -71,6 +72,9 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 		in.Worktree = dir
 		if d.Branch != nil {
 			in.Branch = d.Branch(ctx, dir)
+		}
+		if step := f.RepoSetup(a.Repo); step != nil {
+			in.Setup = warm.Need(warm.Seat{Dirs: d.Dirs, Project: f.Project, Agent: a.Name, Repo: a.Repo}, dir, warm.Step(*step))
 		}
 	}
 	runLog(ctx, f, a, d, &in)
