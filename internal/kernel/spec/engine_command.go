@@ -86,6 +86,9 @@ const (
 	// EngineActionNotTaken is a Command no worker took within
 	// EngineCommandBound: nothing of it was applied.
 	EngineActionNotTaken = "not taken"
+	// EngineActionNotAnswered is a Command whose worker took it and ended
+	// before it said it is done: it may be partly applied.
+	EngineActionNotAnswered = "not answered"
 )
 
 // EngineApplied is what a worker did with Command ID: each action and its

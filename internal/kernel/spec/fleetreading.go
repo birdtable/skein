@@ -45,7 +45,8 @@ type EngineReadingPut struct {
 // where the Engine holds no reading for the fleet yet or since it restarted:
 // the caller reads live (R5: none, never an empty reading). Otherwise Report
 // and World are the last whole ones, built at At; Stale is that older than
-// ReadingStaleAfter with no build finished, Rebuilding that the worker is in
+// ReadingStaleAfter with no build finished, or built before the fleet's last
+// applied Command, which it shows as it was before, Rebuilding that the worker is in
 // a round that has not yet put its successor, and Failed why the last build
 // left the reading as it was. A stale or rebuilding reading is still handed
 // out, and says so; what it left unread stays unread in Report, never filled
