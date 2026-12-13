@@ -113,9 +113,11 @@ package's and after itself, and the member says it with its time and its count. 
 does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
 Each run has `NEW_TEST_TIMEOUT` (30 s) of its own, so each go test holds its runs times it: a
 loaded machine slows the check and does not fail it, and a new test's speed is held where runs are
-unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s) judges the time its quick tests took,
-each run's own as go test reports it, and not the slow tests, the package builds or `TestMain`'s
-warm-up; its last line says both, as `new-tests: tests 14s of 20s; wall 69s (builds and warm-up)`.
+unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s for each head the push carries: a
+drain's first-parent merges since its base, and 1 on a branch with none) judges the time its quick
+tests took, each run's own as go test reports it, and not the slow tests, the package builds or
+`TestMain`'s warm-up; its last line says both, as `new-tests: tests 33s of 80s (4 heads); wall 69s
+(builds and warm-up)`. The 5 s a run that makes a test slow is the same for every head.
 
 A program a test runs (skein, skein-engine, a stand-in) is built once a process by go-testkit, on
 first use, so build it in `TestMain` before `m.Run` starts the time limit (`clitest.Warm`,

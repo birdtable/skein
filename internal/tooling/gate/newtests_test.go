@@ -254,11 +254,70 @@ func TestNewTestsBudgetIsItsTestsTime(t *testing.T) {
 	if ago := time.Now().Unix() - at; err != nil || ago > 1 {
 		t.Errorf("start %q (%v), %d s ago, want the ten runs' time, under the 1 s TestMain sleeps", b, err, ago)
 	}
-	m := regexp.MustCompile(`new-tests: tests (\d+)s of 20s; wall (\d+)s \(builds and warm-up\)`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`new-tests: tests (\d+)s of 20s \(1 head\); wall (\d+)s \(builds and warm-up\)`).FindStringSubmatch(out)
 	if m == nil {
 		t.Fatalf("no line with both times:\n%s", out)
 	}
 	if wall, _ := strconv.Atoi(m[2]); wall < 1 {
 		t.Errorf("wall %ss, want at least the 1 s TestMain sleeps:\n%s", m[2], out)
+	}
+}
+
+// new-tests' budget is its row's 20 s for each head the push carries, a drain's first-parent
+// merges since its base (-heads), and a branch with none is one head: 33 s of quick tests is red on
+// a builder's branch and green in a drain of four. Its line names both numbers and the heads, and
+// the row it writes is the one hatch budget judges, read by the Taskfile's ROW pattern.
+//
+// What it costs when this fails: a drain that carries four heads, each with tests well inside its
+// own 20 s, is red over one fixed total with no test failing (drain 86: 33 s of 20 s), and batching,
+// the drain's whole point, is what fails it.
+func TestNewTestsBudgetIsTwentySecondsForEachHead(t *testing.T) {
+	t.Parallel()
+	row := regexp.MustCompile(`\{id: (?P<id>[a-z0-9-]+), limit: (?P<limit>[0-9.]+)`)
+	for _, c := range []struct {
+		heads []string
+		says  string
+		limit string
+	}{
+		{nil, "new-tests: tests 33s of 20s (1 head); wall", "20"},
+		{[]string{"-heads", "0"}, "new-tests: tests 33s of 20s (1 head); wall", "20"},
+		{[]string{"-heads", "1"}, "new-tests: tests 33s of 20s (1 head); wall", "20"},
+		{[]string{"-heads", "4"}, "new-tests: tests 33s of 80s (4 heads); wall", "80"},
+	} {
+		dir := isolate.TempDir(t)
+		file := filepath.Join(dir, "p", "p_test.go")
+		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range map[string]string{
+			file:                                  "package p\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) {}\n",
+			filepath.Join(dir, "new-tests.diff"):  "+++ b/" + file + "\n@@ -0,0 +1,5 @@\n",
+			filepath.Join(dir, "new-tests.start"): "1000\n",
+			filepath.Join(dir, "budgets.yaml"):    "format: 1\nbudgets:\n  - {id: new-tests, limit: 20, reason: \"a fixture\"}\n",
+		} {
+			if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run := func(_ context.Context, args []string) ([]byte, error) {
+			n, _ := strconv.Atoi(strings.TrimPrefix(args[slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-count=") })], "-count="))
+			out := make([]string, 0, n)
+			for range n {
+				out = append(out, `{"Action":"pass","Package":"p","Test":"TestQuick","Elapsed":3.3}`)
+			}
+			return events(out...), nil
+		}
+		args := append(append([]string{"-timeout", "30s", "-budgets", filepath.Join(dir, "budgets.yaml")}, c.heads...), filepath.Join(dir, "new-tests.diff"))
+		var out, errs strings.Builder
+		if code := newTests(t.Context(), dir, args, run, &lines{w: &out}, &lines{w: &errs}); code != 0 || !strings.Contains(out.String(), c.says) {
+			t.Errorf("%q: exit %d, want 0 saying %q:\n%s%s", c.heads, code, c.says, out.String(), errs.String())
+		}
+		got, err := os.ReadFile(filepath.Join(dir, newTestsLimit))
+		if m := row.FindStringSubmatch(string(got)); err != nil || m == nil || m[1] != "new-tests" || m[2] != c.limit {
+			t.Errorf("%q: the row hatch budget judges = %q (%v), want new-tests' limit %s", c.heads, got, err, c.limit)
+		}
+	}
+	if _, ok := newTestsArgs([]string{"-timeout", "30s", "-heads", "four", "d"}); ok {
+		t.Error("a count that is not a number is read")
 	}
 }

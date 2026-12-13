@@ -426,7 +426,7 @@ tasks:
       # The member's output goes on to the screen and into <id>.log, which the summary reads its first failing line from.
       - 'set -o pipefail; rc=0; ( {{.CMD}} ) 2>&1 | tee {{.OUT}}/{{.ID}}.log || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
       - >-
-        rc=0; {{.HATCH}} budget --budgets {{.BUDGETS}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
+        rc=0; {{.HATCH}} budget --budgets {{default .BUDGETS .JUDGE}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
         --window 1 --limit {{.LOAD}} --loaded-when either --noun {{.ID}} --excused {{shellQuote .EXCUSED}}
         > {{.OUT}}/{{.ID}}.budget 2>&1 || rc=$?; echo "exit $rc" >> {{.OUT}}/{{.ID}}.budget
       - cmd: '{{if .JSON}}{{.G}} slow {{.ID}} && {{.GOTESTSUM}} tool slowest --jsonfile {{.OUT}}/{{.ID}}.json --threshold 1s{{end}}'
@@ -518,14 +518,18 @@ tasks:
             printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
             {{.HATCH}} tests --timeout {{.REPO_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.REPO_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
   new-tests:
-    desc: The tests a branch adds or changes, each package's run ten times in a shuffled order, a test over 5 s a run twice, its time left out of the budget and said (RACE=1 adds the race detector, as the drain's hosted run does)
+    desc: The tests a branch adds or changes, each package's run ten times in a shuffled order, a test over 5 s a run twice, its time left out of the budget and said, the budget 20 s for each head a drain carries (RACE=1 adds the race detector, as the drain's hosted run does)
     cmds:
       - task: member
         vars:
           ID: new-tests
+          # Its budget is its row for each head the push carries: a drain's first-parent merges since
+          # the base, and 1 on a branch with none; the gate writes that row where hatch budget reads it.
+          JUDGE: '{{.OUT}}/new-tests.limit.yaml'
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
-            {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} {{.OUT}}/new-tests.diff
+            heads=$(git rev-list --count --first-parent --merges {{.BASE}}..HEAD) &&
+            {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
