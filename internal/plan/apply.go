@@ -21,6 +21,10 @@ type Deps struct {
 	// NoTrust is skein.toml's trust_folders = false: a start writes no
 	// folder's trust in its home and leaves the trust dialog to a person.
 	NoTrust bool
+	// ApproveMoves is machine.toml's [accounts] approve_moves: a start has
+	// the runtime approve its home's account moves first. Off, it writes
+	// none, whatever trust_folders says.
+	ApproveMoves bool
 	// Provide makes a worktree action's folder: the launcher's own
 	// workspace, or a git worktree.
 	Provide func(ctx context.Context, w workspace.Workspace) error
@@ -542,13 +546,13 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 
 // approveMoves has the runtime approve, in act's home, every move between
 // the accounts the home has known before a start there, where it can and
-// trust_folders is not off, so an account switch on the machine holds none
+// the machine's approve_moves is on, so an account switch on the machine holds none
 // of its sessions at the runtime's account dialog. It is said ready to
 // follow the start's reason, and one that fails is said and never refuses a
 // start: the session only waits at the dialog.
 func (d Deps) approveMoves(ctx context.Context, act Action) string {
 	m, ok := d.Runtime.(spec.MoveApprover)
-	if !ok || act.Home == "" || d.NoTrust {
+	if !ok || act.Home == "" || !d.ApproveMoves {
 		return ""
 	}
 	n, err := m.ApproveMoves(ctx, act.Home)

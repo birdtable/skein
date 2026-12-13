@@ -133,6 +133,25 @@ model-mid = "Large"
 	}
 }
 
+// [accounts] approve_moves is consent to share a session's history across the
+// machine's accounts, so it is off unless machine.toml says true, and a value
+// that is not a boolean is refused.
+//
+// What it costs when this fails: skein approves account moves in Claude's own
+// file on a machine whose owner never said yes.
+func TestApproveMovesIsOffUnlessSet(t *testing.T) {
+	t.Parallel()
+	for file, want := range map[string]bool{"": false, "[accounts]\n": false, "[accounts]\napprove_moves = false\n": false, "[accounts]\napprove_moves = true\n": true} {
+		c, err := ParseConfig("machine.toml", []byte(file))
+		if err != nil || c.Accounts.ApprovesMoves() != want {
+			t.Errorf("%q: approves %v, want %v (%v)", file, c.Accounts.ApprovesMoves(), want, err)
+		}
+	}
+	if _, err := ParseConfig("machine.toml", []byte("[accounts]\napprove_moves = \"yes\"\n")); err == nil {
+		t.Error(`approve_moves = "yes" was read`)
+	}
+}
+
 // FuzzParseConfig: whatever machine.toml holds, it is a config or an error,
 // never a panic.
 func FuzzParseConfig(f *testing.F) {
@@ -445,7 +464,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth", "Config.Watch",
-		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
+		"Guards.AccountGuard", "Accounts.ApprovesMoves", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Config.JobCores", "Config.CoreErrors", "JobCoreReserve", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",

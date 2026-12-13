@@ -104,7 +104,7 @@ func (fl *crew) trustWrite(label, root string) string {
 // has, which writes nothing.
 func (fl *crew) homeWrites(ctx context.Context, p plan.Plan) []string {
 	rt := fl.deps(nil).Runtime //nolint:contextcheck // only the runtime is read here: nothing is woken
-	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal, fl.Roster.Trusts()), plan.Unaccepted(ctx, rt, p, fl.Agents), plan.UnapprovedMoves(ctx, rt, p, fl.Roster.Trusts()), fl.HomeDiffers(p))
+	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal, fl.Roster.Trusts()), plan.Unaccepted(ctx, rt, p, fl.Agents), plan.UnapprovedMoves(ctx, rt, p, fl.approvesMoves()), fl.HomeDiffers(p))
 }
 
 // actingAs says, once, which caller each remote launcher has skein act as,
@@ -137,3 +137,6 @@ func (fl *crew) writeRefusal(home string) string {
 	}
 	return ""
 }
+
+// approvesMoves is machine.toml's [accounts] approve_moves: off unless set.
+func (fl *crew) approvesMoves() bool { return machineOf(fl.Tree.Machine).Accounts.ApprovesMoves() }
