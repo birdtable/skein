@@ -2,6 +2,8 @@ package acceptance
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -117,6 +119,10 @@ type protected struct {
 	work    string
 	state   string
 	entries []protectedEntry
+	// seen is the deny events denies has read, by id: the Engine takes an
+	// unsent event in and removes its file, so a deny counted once stays
+	// counted when its file is gone.
+	seen map[string]bool
 }
 
 // A protectedEntry is one PreToolUse entry of the plugin: the tools it
@@ -167,6 +173,7 @@ func protectedMachine(t *testing.T) protected {
 		work:    work,
 		state:   state,
 		entries: preToolUseEntries(t),
+		seen:    map[string]bool{},
 	}
 }
 
@@ -251,30 +258,67 @@ func (p protected) call(t *testing.T, c protectedCall) (string, bool) {
 	return "", false
 }
 
-// denies counts the guard.decision events that deny, among those the state
-// folder holds for an Engine that is not there: a file each, in a project's
-// unsent folder.
+// denies counts the guard.decision events that deny: those in a project's
+// unsent folder, a file each, and those it counted before, which the Engine
+// has taken in since and removed. A file the Engine takes in between the
+// glob and the read is gone, so it is skipped; any other read error fails t.
 func (p protected) denies(t *testing.T) int {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(p.state, "*", "*", "unsent", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := 0
 	for _, f := range files {
 		b, err := os.ReadFile(f)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		var e struct {
+			ID   string         `json:"id"`
 			Kind string         `json:"kind"`
 			Data map[string]any `json:"data"`
 		}
 		if json.Unmarshal(b, &e) == nil && e.Kind == "guard.decision" && e.Data["decision"] == "deny" {
-			n++
+			p.seen[e.ID] = true
 		}
 	}
-	return n
+	return len(p.seen)
+}
+
+// A deny the Engine took in, and so removed, between the glob and the read
+// is skipped, and one counted before stays counted; a file that can't be
+// read for another reason is still fatal.
+//
+// What it costs when this fails: TestProtectedPaths fails on a run where the
+// Engine is quick, for an event that was written and kept.
+func TestDeniesSkipsAnEventTheEngineTookIn(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	unsent := filepath.Join(state, "acme", "m", "unsent")
+	if err := os.MkdirAll(unsent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	deny := `{"id":"e1","kind":"guard.decision","data":{"decision":"deny"}}`
+	if err := os.WriteFile(filepath.Join(unsent, "e1.json"), []byte(deny), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := protected{state: state, seen: map[string]bool{}}
+	if n := p.denies(t); n != 1 {
+		t.Fatalf("one deny held, counted %d", n)
+	}
+	// The glob lists a link whose target is gone, as a file removed after it.
+	if err := os.Symlink(filepath.Join(unsent, "gone"), filepath.Join(unsent, "e2.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(unsent, "e1.json")); err != nil {
+		t.Fatal(err)
+	}
+	if n := p.denies(t); n != 1 {
+		t.Errorf("a deny taken in and a file gone: counted %d, want the 1 seen", n)
+	}
 }
 
 // quote is s as a JSON string.
