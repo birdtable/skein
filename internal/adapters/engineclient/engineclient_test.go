@@ -235,7 +235,21 @@ func TestAHungEngineIsNamedWithTheWaitItWasGiven(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 	err = AtSocket(state).PutConfig(ctx, spec.ConfigRow{Project: "acme", Agent: "hub", Kind: spec.ConfigEffective, Key: "aaaaaaaaaaaa", Body: []byte("{}"), At: time.Now()})
-	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), spec.EngineConfigPutPath) || !strings.Contains(err.Error(), "within 300ms") {
-		t.Errorf("a write to a hung Engine: %v, want it to name %s and within 300ms", err, spec.EngineConfigPutPath)
+	// The words name what the wait had left as the request went out: the
+	// 300ms given, less the work before it, which a loaded machine makes long.
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), spec.EngineConfigPutPath) || !waitedWithin(err, 300*time.Millisecond) {
+		t.Errorf("a write to a hung Engine: %v, want it to name %s and a wait within (0, 300ms]", err, spec.EngineConfigPutPath)
 	}
+}
+
+// waitedWithin is whether err names a wait, "within <d>:", of more than
+// nothing and at most given.
+func waitedWithin(err error, given time.Duration) bool {
+	_, after, ok := strings.Cut(err.Error(), " within ")
+	if !ok {
+		return false
+	}
+	word, _, _ := strings.Cut(after, ":")
+	d, perr := time.ParseDuration(word)
+	return perr == nil && d > 0 && d <= given
 }
