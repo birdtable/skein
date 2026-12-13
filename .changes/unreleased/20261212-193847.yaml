@@ -1,3 +1,0 @@
-body: |-
-  - Every session skein starts, and every `skein job` run, now carries `SKEIN_CORES`: the cores a run may use, for a test runner or a gate that sizes its own workers. Inside a job it is the job's `cores` from machine.toml, beside GOMAXPROCS and go's `-p`; a job with no `cores` runs without it, its own choice; in a session outside a job it is 2. skein itself reads it nowhere.
-time: 2026-12-12T19:38:47.000000Z

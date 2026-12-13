@@ -1,3 +1,0 @@
-body: |-
-  - A fleet clone that flipped to `core.bare = true` with a work tree, which a repo's own hook or test running `git init` under a push's `GIT_DIR` writes, is now named where it blocks the phase read, in `status` ("not synced") and in `skein doctor`, with the `git config core.bare false` that repairs it, in place of git's "not the top of its git repository". `plan` shows the repair first, and each round sets it back itself, never while another git holds the clone's config.lock, and logs `bare-repaired` with the clone.
-time: 2026-12-12T19:00:00.000000+01:00

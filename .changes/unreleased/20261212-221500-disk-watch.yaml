@@ -1,2 +1,0 @@
-body: '- `skein doctor` sizes the folders machine.toml lists under `[disk] watch`, and names no tool''s cache of its own: the Go build and module caches, golangci-lint''s and Playwright''s that its disk lines named are gone unless `watch` lists their paths. `skein check` refuses a path that is not absolute.'
-time: 2026-12-12T22:15:00.000000+01:00

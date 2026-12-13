@@ -9,6 +9,115 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.4.3 (13 December 2026)
+
+Proven with Claude Code 2.1.340.
+
+This is the first public release since v0.4.0. v0.4.1 and v0.4.2 were tagged but never published, so this release carries all three, and the notes below cover everything since v0.4.0.
+
+### Engine CPU and stability
+
+- The Engine answers commands and hooks while it takes in a long history. History goes in short jobs behind every request, so a request waits tens of milliseconds at most, where `send`, `stop` and `start` used to time out after 30 seconds.
+- A put of history that got no answer waits 30 seconds before it is sent again, so a busy Engine is not handed the same history every round.
+- The Engine reads each agent's context rise only from what its transcript gained since the last round, so a round over a fleet with high contexts takes tens of milliseconds instead of seconds.
+- The Engine reads the contexts of a fleet of any size. A fleet of about forty agents or more used to leave them unread every round, so `skein status` read that fleet live.
+- A worker round reads only the newer events of the last 24 hours, not the whole window again. Its asks for each agent's held notes, binding and config come once a round, not several times.
+- Each database is held to two threads and a memory budget: 128 MiB for the machine's database and 256 MiB for each fleet's. Workers send facts in smaller pieces and hold their Go memory to 256 MB.
+- Each fleet's database closes after ten idle minutes and opens again at the next hook, command or round, so an unused fleet gives its memory back.
+- A database has a size limit beside its age limit: `max_size` under `[store]` in machine.toml for each fleet, 256M when unset, and `machine_max_size` for the machine's, 512M when unset. Past it, the sweep deletes the oldest rows first.
+- A successful outside call is kept 2 days in the record and a failed one 30, then each day is rolled up into one row a kind. `edge_ok_days` and `edge_failed_days` set these.
+- A database file shrinks after its sweep deletes rows. Once a quarter of the file is free, a fresh copy replaces it, and a file past its size limit is compacted at the next sweep even when what it holds is under the limit.
+- The machine's database counts each quick outside call in memory and writes one sum row a minute for each kind. Errors, refusals and slow calls are still one event each.
+- skein-engine writes each event as one statement and prepares its most-run statements once per connection. A command's calls to the Engine share one connection to its socket.
+- The Engine's worker writes each fleet's NOW lines once a minute, as one commit. The Engine's watch round asks for an instance's lead only when it needs one.
+- An idle worker's end is said once as "on call ended" and no longer counted as a failure, so a few quiet commands no longer hold the worker away.
+- A reload of the Engine that meets launchd while the old one is still going away is retried up to five times over about 15 seconds.
+- `skein up --apply --watch` for a fleet the running Engine does not keep no longer unloads and reloads the Engine every fleet shares. It says the unit differs and that `skein engine restart` loads the new one.
+- A restored fleet's changes reach the page at once, and a fleet let go closes its database without holding up the other fleets.
+- The Engine's service is scheduled as interactive, so a machine busy with builds no longer throttles it below them.
+- `skein usage` reads a busy week in under 32 MiB, where it took 128 to 256 MiB, and reads only what its answer needs.
+- `skein send`, `park` and the Engine's worker read one `superset snapshot` for the sessions it shows running, and list a workspace only for one it does not, one list at a time.
+- `skein job history`, the morning report and an agent's held notes read whole, however long. Each came from the Engine in one answer that skein reads at most 1 MiB of, and a busy night's report or an inbox of several hundred notes ended with "unexpected EOF". Each now comes a page at a time.
+- A `skein log now` no longer reads as the start of a seat. The Engine's worker took the line's writer for its own round's, so a start the round made was told to the agent that wrote the line.
+- The Engine's stop no longer starts a fleet's worker once more as it ends.
+- `skein doctor --edges` counts each outside call once while a day of them is rolled up, and a rolled-up day says when its last call was.
+
+### Jobs
+
+- A job in machine.toml takes `cores`, which a run reads as `SKEIN_CORES` and nothing more: skein no longer sets GOMAXPROCS or Go's `-p` itself. A job's `env` table sets them, for example `env = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }`. `skein check` warns where the slots' cores add up to more than the machine's cores less 2. Add the `env` line to a job after you upgrade, since an older skein refuses it.
+- Every session and every job run carries `SKEIN_CORES`, so a test runner, a browser suite or a gate can size its own workers to the cores it may use.
+- `lint` and `build` can be jobs of their own in machine.toml, each taking a slot at its own `cores`. Without them nothing changes.
+- `quick_packages` on a job lets a few named packages' tests start beside a held slot. Whole-tree runs, `-race`, `-fuzz` and `-bench` still queue.
+- A job run's TMPDIR is now `/tmp/skj-<random>`, a short path. Node gates failed in a slot before, because a socket path in the longer folder passed macOS's limit.
+- A run the Engine did not answer for is kept in a file and sent again at the next take or release, so a busy Engine no longer drops runs from the job history.
+- `skein job history` shows each run's CPU time and peak memory beside the load and memory pressure at its end, and marks a run that failed at a mean load above the machine's cores as `load-suspect`. The agent and its lead are told once to rerun it alone before diagnosing. A holder whose run has used no CPU time for its job's `stall_after` (30 minutes) shows as stalled, and its lead is told.
+- A job may declare `[jobs.NAME.proves]`, and `skein proven TREE --tier TIER` then asks this machine's job history for a green run that proved the tier on that tree, so a repo's own hook can skip a tier already run.
+- `skein warm` runs a worktree's setup step under its job and records it; `--again` runs it whether due or not.
+- A repo can declare its setup step in `skein.toml` (`[repos."owner/name".setup]`): the command, the job whose slot it takes, when it runs (`create` in a worktree it has not run in, `change` when files it names change) and the environment it is given. `skein warm` says whether it is due and why. A failed run is due again: the agent and its lead are told, and the agent's next start is held as `setup failed` until a person runs `skein warm --apply` and it ends 0. With `create`, the start that makes a worktree runs the step beside the session in a tmux window of its own. Every session also carries `SKEIN_CACHE_DIR`, a folder of its own that no install clears, for a linter's or a compiler's cache.
+- `skein job <name> --shell -- <command>` runs a command through your shell, so your shell functions and aliases apply. `shell = true` on a job does it for every run, at about a second's cost each.
+
+### Hooks and clones
+
+- A tool call no longer waits out a slow Engine. The hook waits for the Engine until half a second before its limit, then answers from local files and records that it went ahead without the Engine.
+- A push past the gate and a question to a person still wait for the Engine's answer, and a stopped Engine still refuses every tool call.
+- A refused tool call names its reason, one of `engine_down`, `engine_slow`, `door_mismatch`, `engine_unread`, `event_unread` or `not_set_up`, on a line a script can read.
+- `skein doctor` says how many tool calls in the last hour went ahead without the Engine's answer, and how many were refused for want of it.
+- In an unattended phase, a permission prompt is refused before it shows, the agent is told which call nobody can approve, and the refusal is recorded. An attended phase shows the prompt as before.
+- A person's command typed in an agent's session is refused with the reason and what to do, and a person runs it from a terminal outside any agent session.
+- When the hook refuses a command of several lines, say a heredoc written before a bare `go test`, it names the one part that needs a job and shows it as it runs under `skein job`, and says every other line stays as written.
+- The push gate refuses a push it could not place, naming what it could not read, where it let the push through as another repo's: a repo that could not be read in time, a roster repo's default branch or push words it could not read, or a registry of projects that could not be read.
+- A message from a person or another agent reaches a session that is working as plain context at its stop, not as a "Stop hook blocking error". A stand-down and skein's own notes still block.
+- A branch's pre-push runs the repo's whole-tree checks only when a push changes the build, gate, hook, workflow or tool-pin files. A push of Go code, docs or change files alone stays within seconds.
+- The pre-push hook asks GitHub whether the repo's test workflow passed on a `v*` tag's tree, and skips the full tier when it did. `skein proven --hosted owner/name <tree>` asks by hand. A forge it cannot read is no proof.
+- A fleet clone whose repo flipped to `core.bare = true` is named in `status` and `skein doctor`, with the `git config core.bare false` that repairs it. Each round sets it back itself.
+- A clone whose `core.hooksPath` moved off the armed hooks is armed back under `--apply`. `skein doctor` names each repo whose default branch has no hooks folder, so its pushes run no pre-push.
+
+### Send and notes
+
+- `skein send` and `skein start` plan from the Engine's reading of the fleet a moment before, and say how old it is. A reading older than 15 seconds, or one made before a start, stop or park, is not used.
+- `skein send` to another project's agent names the form that works: `skein send --project <project> <agent> "<text>" --apply`.
+- `skein send --apply` ends by saying whether the note was delivered or is waiting in the receiver's inbox unread. `skein status` shows how many notes wait unread for each agent.
+- `skein send` waits for an agent to take its note on one call the Engine holds open, not a question every 100 ms. Against an Engine that does not hold the call, it asks every 100 ms as before.
+- `skein send` reads the inbox of the seat it sends to, and no other seat's.
+- A note sent from an agent with the command meets the same limit SendMessage meets. Past `message_max` notes to one agent in the window, the note waits in its inbox and wakes nothing. At `message_ceiling` it is refused. A person's sends are not counted.
+- A note refused for its length says its length in bytes, the unit the limit of 1000 counts.
+
+### Status
+
+- `skein report --check` names each agent still stuck at the end of the night, where it said only how many. It judges a night from skein's own records: 0 when nothing stands open, 1 when something does, 4 when something could not be read.
+- `skein report` reads each session's messages from the transcript its record holds, and shows RAM per role, since the Engine records each running agent's memory every five minutes.
+- The report gains Dialogs and Notes held sections, and `[report]` takes `note_held_after` and `night_min`.
+- `skein status` answers from the Engine's reading while it is under 15 seconds old, and says its age on the first line. `status --json` carries it as `reading`. When the reading is old because the Engine's rounds could not build another, status says why.
+- `skein status` no longer walks every agent's scratch and tmp folders. The Engine weighs them at its start and every 10 minutes after, and status says until the first weigh that they are not read, never 0 B.
+- `skein status --json` says how far the fleet's history is taken into the record, under `intake`.
+- An agent whose turn ended while Claude's background tasks still run reads `working`, not `idle`, and idle time runs from its last turn's end.
+- A wait at a permission prompt names the call it asks for, such as `Bash: git add -A`, in `skein status` and in what the agent's lead is told.
+- An agent whose context stands past its warning's share for more than 16 MB of transcript is warned, and its lead is told, once for that climb.
+- An agent burning its context fast is warned while it still has time to hand its work on: 30 minutes before its limit at the rate it climbs, or at its share (80% by default), whichever is first, and the warning says the minutes left.
+- A round whose read of a fleet's events does not come back says the events were unread. It no longer tells every lead that its seats' hooks stopped firing.
+- `skein engine` prints the Engine's state in plain words: since when it runs, how fast it answers, which fleets it keeps, and the hook's p99. Anything it could not read says unread. `--json` gives the same fields.
+- `skein engine` also shows what each database takes in memory and on disk, the Engine's own Go memory, each process's footprint, and the calls by route. The Engine's door says when it started and whether a login service or a person started it.
+- A fleet the Engine isn't keeping is named: nothing restarts its agents or brings them back after a reboot, and the command to fix it is given. `skein doctor` says the same.
+- `skein doctor --edges` reads the outside calls of the whole `skein.edge.*` family from the Engine.
+- `skein doctor` sizes the folders machine.toml lists under `[disk] watch` and names no tool's cache of its own: the Go build and module caches and golangci-lint's and Playwright's are gone from its disk lines unless `watch` lists their paths. `skein check` refuses a path that is not absolute.
+- `skein check` and `skein doctor` list what each job's commands catch among the lines the job names as `examples` in machine.toml, and no longer read a repo's package.json or Makefile.
+
+### Everything else
+
+- The build moves to Go 1.27.5 and golang.org/x/net v0.64.0, which fix GO-2026-7052. A reverse proxy in Go's standard library spent CPU without bound on a response with many trailers, and skein's Engine client and socket reach that code.
+- Every line of the Engine's log, a fleet's watch log and its watch crash log starts with its time in UTC.
+- `skein log now` retries a GitHub write that answered empty or with a 5xx, three times. A line it still cannot write is kept on the machine ("kept, not lost") and written first next time.
+- `skein --help` says in plain words what `proven`, `down` and `report` do. `assign`, which is not built, is no longer listed.
+- The menu that bare `skein` shows at a terminal asks each question once. Its agent picker says how many names are above and below the screen.
+- `skein stop` reads "held X down: a running watch leaves it down until skein up --apply", and no longer refuses work already on the remote because its branch tracks another branch.
+
+### Upgrading
+
+- Install `skein` and `skein-engine` together. They must be the same release: each refuses the other when they differ, and `skein engine restart --apply` fixes it.
+- The Engine's door is now number 31, so each fleet's Engine restarts for it. `skein engine restart --apply` restarts it.
+- Run `skein setup --apply` to rewrite the Engine's unit.
+- A machine.toml that sets `shell` is refused by an older skein, so add it once this release is installed.
+
 ## v0.4.2 (10 December 2026)
 
 Proven with Claude Code 2.1.340.

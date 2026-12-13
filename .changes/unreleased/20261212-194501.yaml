@@ -1,3 +1,0 @@
-body: |-
-  - `skein job` now records each run's CPU time, peak resident set and the load it ran under in the job history, and marks a run that ended red at a mean load above the machine's cores as load-suspect. It says so when the run ends: "rerun alone before you diagnose". `skein job history` shows them, and `--json` carries `cpu_s`, `rss_peak`, `load_max`, `load_mean` and `load_suspect`. The record schema is 1.1.0.
-time: 2026-12-12T19:45:00.000000Z

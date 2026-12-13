@@ -1,2 +1,0 @@
-body: '- The Engine''s worker writes a fleet''s NOW lines once a minute, one commit to a file for all the lines it holds, where each `skein log now` was a commit of its own and 6 to 8 calls to GitHub. `skein log now` answers that the line is held, and the line is on the run log within a minute.'
-time: 2026-12-12T20:15:00.000000+01:00
