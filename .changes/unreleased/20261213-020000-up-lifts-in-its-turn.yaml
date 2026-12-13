@@ -1,0 +1,4 @@
+body: |-
+  - `skein up --apply` and `skein start NAME --apply` after a `skein stop` no longer end "not ready" when the Engine runs a round of the fleet at the same moment. The Engine's worker now lifts the stop's hold in the same turn as the command's own start, so a round can't start the agent first and leave the command finding that the fleet moved. A stop made while the command is on its way to the Engine still holds, even a second stop of the same agent. What the Engine's rounds do while a command waits is no longer reported as that command's doing.
+  - `skein up --apply` typed while the Engine's own round starts part of its plan (after a roster edit, say) hands on what is left and ends done, instead of ending "not ready". If the fleet moved in a way the plan did not show, nothing of it is applied, and the refusal now says the fleet moved and to run it again.
+time: 2026-12-13T02:00:00.000000Z

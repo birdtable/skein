@@ -1,0 +1,3 @@
+body: |-
+  - No fleet runs without the Engine. Every command that hands the Engine work for a fleet (`up`, `start`, `run`, `send`'s wake, `park`, `stop`, `release` and `log now`) now leaves the fleet kept by the running Engine for rounds. It starts the Engine where it is down and never reloads it. A fleet the Engine keeps with another roster is refused, and nothing starts. A lone `start` brings up only the agent it names: the fleet's rounds start the rest of the roster only after a `skein up`. `skein status` and `skein engine` put a fleet the Engine does not keep, while its agents run, on a line of its own that names `skein up --apply`.
+time: 2026-12-12T21:05:00.000000Z

@@ -231,6 +231,8 @@ func (c *Crew) HoldStopped() error {
 	for i, a := range c.Agents {
 		h, ok := holds[a.Name]
 		switch {
+		case ok && c.Lifted(a.Name, h.At):
+			// lifted before the starts, in the turn the plan is applied in
 		case ok && h.Reason == plan.Asleep:
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
@@ -244,9 +246,9 @@ func (c *Crew) HoldStopped() error {
 		case ok:
 			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
-			// up --apply lifts the hold before it plans, so its dry run
+			// up --apply lifts the hold before it starts, so its dry run
 			// counts the agent as the start it will be.
-			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
+			c.Agents[i].Releases = c.Releases && !c.Watching && c.Lifts == nil
 		}
 	}
 	return nil

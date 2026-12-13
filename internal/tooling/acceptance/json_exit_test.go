@@ -154,6 +154,9 @@ func movingFleet(t *testing.T) jsonFixture {
 			t.Fatalf("park %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
+	if r := run("down", "--apply"); r.Code != 0 { // up kept it for rounds, which would wake what was parked
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
+	}
 	rewrite(t, roster, func(s string) string { return s + "\n[superset]\nworkspaces = \"session\"\n" })
 	return jsonFixture{run: run, start: "e2e", agents: []string{"builder", "e2e", "hub"}}
 }

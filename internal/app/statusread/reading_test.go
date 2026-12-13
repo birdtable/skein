@@ -43,6 +43,8 @@ func TestACommandTakesOnlyAWholeYoungReading(t *testing.T) {
 		"stale":      {planted{r: spec.EngineReading{At: now.Add(-42 * time.Second), Report: report, Stale: true}}, true, "the Engine's reading is 42s old, past 15s: read live"},
 		"stale, failed": {planted{r: spec.EngineReading{At: now.Add(-4 * time.Hour), Report: report, Stale: true, Failed: "the round's world was not read whole: the agents' contexts"}}, true,
 			"the Engine's reading is 4h0m0s old, past 15s: read live; its last build failed: the round's world was not read whole: the agents' contexts"},
+		"behind a command": {planted{r: spec.EngineReading{At: now.Add(-2 * time.Second), Report: report, Stale: true}}, true,
+			"the Engine's reading is from before the fleet's last command: read live"},
 		"old":       {planted{r: spec.EngineReading{At: now.Add(-20 * time.Second), Report: report}}, true, "the Engine's reading is 20s old, past 15s: read live"},
 		"none":      {planted{r: spec.EngineReading{None: true}}, true, ""},
 		"no report": {planted{r: spec.EngineReading{At: now}}, true, ""},
