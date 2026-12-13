@@ -92,11 +92,10 @@ type MachineKeeper interface {
 // fleet's rows (rows.go, kept.go), the write of its events (events.go),
 // the count of a send (kept.go), the Command call (commands.go) and a hook's
 // question (hookask.go). Any other call is refused.
-func Handler(k Keeper) http.Handler { return handler(k, nil) }
+func Handler(k Keeper) http.Handler { return handler(k) }
 
-// handler is Handler with stop, which ends the engine on a person's machine
-// Command (machine.go); nil takes none.
-func handler(k Keeper, stop func()) http.Handler { return serving(k, newCommands(time.Now), stop) }
+// handler is Handler over a Commands of its own, taking no machine stop.
+func handler(k Keeper) http.Handler { return serving(k, newCommands(time.Now), nil) }
 
 // serving is handler with c, the Commands the door holds, which its Door
 // keeps so a worker's end reaches them (Door.Ended).

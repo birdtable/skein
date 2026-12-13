@@ -33,7 +33,7 @@ func asked(t *testing.T, h http.Handler, path, asker string) {
 // same as a fast one.
 func TestTheEngineRunSaysEachRoutesCallsByAsker(t *testing.T) {
 	t.Parallel()
-	door := handler(&keeper{}, nil)
+	door := handler(&keeper{})
 	for range 3 {
 		asked(t, door, spec.EngineUpPath, "skein status")
 	}
@@ -108,7 +108,7 @@ func TestAskersOfOneRouteAreBounded(t *testing.T) {
 func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
 	t.Parallel()
 	k := &procKeeper{}
-	door := handler(k, nil)
+	door := handler(k)
 	c := spec.DoorVersion
 	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"go_heap_inuse_bytes":1000,"go_sys_bytes":3000}`, c))
 	if code != http.StatusOK {

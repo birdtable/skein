@@ -66,7 +66,7 @@ func newHandover(t *testing.T, full bool) *handover {
 	now := time.Date(2026, 12, 12, 23, 0, 0, 0, time.UTC)
 	h := &handover{t: t, k: &handKeeper{}, now: &now}
 	if full { // the real routes, Own and Let go among them
-		h.s = httptest.NewServer(handler(h.k, nil))
+		h.s = httptest.NewServer(handler(h.k))
 	} else {
 		h.c = newCommands(func() time.Time { return *h.now })
 		mux := http.NewServeMux()
