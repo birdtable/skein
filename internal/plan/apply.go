@@ -452,6 +452,9 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 		held, err := d.Running(ctx, d.Runtime, a.Name, sp.Dir, o.Session)
 		switch {
 		case err != nil:
+			if slow, ok := errors.AsType[*spec.SlowRead](err); ok {
+				d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("its launch check's read waited %s, its bound %s", slow.Took, slow.Bound))
+			}
 			return "", fmt.Errorf("could not read who runs %s as it launched, so it was not launched: %w", a.Name, err)
 		case held != "":
 			return "", &runningError{agent: a.Name, held: held}

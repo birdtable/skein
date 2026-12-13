@@ -96,7 +96,11 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 
 // handler is Handler with stop, which ends the engine on a person's machine
 // Command (machine.go); nil takes none.
-func handler(k Keeper, stop func()) http.Handler {
+func handler(k Keeper, stop func()) http.Handler { return serving(k, newCommands(time.Now), stop) }
+
+// serving is handler with c, the Commands the door holds, which its Door
+// keeps so a worker's end reaches them (Door.Ended).
+func serving(k Keeper, c *commands, stop func()) http.Handler {
 	mux := http.NewServeMux()
 	stats := newRouteStats(time.Now)
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -137,7 +141,6 @@ func handler(k Keeper, stop func()) http.Handler {
 	readingRoutes(mux, time.Now)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
-	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)

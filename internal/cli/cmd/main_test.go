@@ -68,7 +68,7 @@ func TestMain(m *testing.M) {
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})
-	spec.RegisterProcesses(proc.Reader{})                                         // and the process table (wire_proc.go)
+	spec.RegisterProcesses(&noClaudeRunning{})                                    // and the process table (wire_proc.go), with no claude in its command lines
 	WatchLog = daylog.Streams                                                     // and the watch's day log (wire_daylog.go)
 	AccountsAt = func(dir string, homes func() []spec.ConfigHome) spec.Accounts { // and the guard's port (wire_cswap.go)
 		return &account.Port{Src: account.Cswap{Dir: dir}, Homes: homes}

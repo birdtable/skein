@@ -12,12 +12,12 @@ internal/adapters/launcher/fake
 internal/adapters/launcher/superset
 internal/adapters/machine
 internal/adapters/notice/fake
-internal/adapters/proc
 internal/adapters/runtime/claude
 internal/adapters/runtime/claude/transcript
 internal/app/doctor
 internal/app/edges
 internal/app/engine
+internal/app/enginecmd
 internal/app/factfeed
 internal/app/observe
 internal/app/runrecord

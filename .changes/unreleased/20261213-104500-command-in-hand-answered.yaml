@@ -1,0 +1,3 @@
+body: |-
+  - A command handed to the Engine's worker gets its answer when that worker ends. A worker told to end (`skein down`, an Engine stop, an `up` with a new environment) finishes the command it holds and answers it first. A worker that dies mid-way has the command answered at once, as not ready and maybe partly applied, so nobody waits out the command's bound for it.
+time: 2026-12-13T10:45:00.000000Z

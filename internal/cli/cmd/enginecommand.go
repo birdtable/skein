@@ -163,13 +163,13 @@ func upArgs(o PlanOptions) map[string]string {
 	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
 }
 
-// withCommands starts the worker's Commands for fl beside its rounds, with the
-// roster at file, and is ctx: nothing where the binary has no socket.
-func withCommands(ctx context.Context, fl *crew, file string) context.Context {
-	if EngineCommands != nil {
-		go enginecmd.Serve(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
+// withCommands is rounds with fl's Commands beside them, the roster at file
+// (enginecmd.Beside): rounds alone where the binary has no socket.
+func withCommands(ctx context.Context, fl *crew, file string, rounds func(context.Context) int) int {
+	if EngineCommands == nil {
+		return rounds(ctx)
 	}
-	return ctx
+	return enginecmd.Beside(ctx, enginecmd.Serving(serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned), rounds)
 }
 
 // doCommand runs c in the worker as its caller, and is what it did.
