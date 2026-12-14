@@ -56,6 +56,15 @@ func (fl *crew) readLedger() ([]ledger.Line, int, error) {
 	return ledger.Read(fl.Dirs, fl.Roster.Project)
 }
 
+// folds is the fleet's index where the round took its ledger and the index
+// answers for it.
+func (fl *crew) folds() (*ledger.Index, bool) {
+	if fl.ledger == nil {
+		return nil, false
+	}
+	return fl.ledger.Folds()
+}
+
 // held is t as a plan.Ledger, read from what t holds and asking nothing.
 func held(t ledger.Taken) plan.Ledger {
 	return func(after int) ([]spec.LedgerLine, int, int, error) {

@@ -1,0 +1,2 @@
+body: '- Each round of the Engine''s worker reads only the ledger lines written since the round before, where it walked every line again for each agent: what it asks of an agent''s runs, holds and stand-downs is kept between rounds, so a fleet with a long history costs a round no more than a new one. A ledger restored from a backup is read again from its start once, beside the rounds.'
+time: 2026-12-14T14:00:00.000000+01:00

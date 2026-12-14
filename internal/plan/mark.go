@@ -1,5 +1,7 @@
 package plan
 
+import "math"
+
 // A watch's round reads the world and plans before it takes the round
 // lock, as that read asks the launchers, the forge and the process table
 // and takes seconds, and send and park wait on the lock.
@@ -13,10 +15,14 @@ type Mark struct {
 	at     where
 }
 
-// MarkNow is where read, the ledger, stands now.
+// MarkNow is where read, the ledger, stands now: asked past its end, as
+// no line of it is wanted, only how many there are.
 func MarkNow(read Ledger) Mark {
-	at, _ := since(read, where{})
-	return Mark{ledger: read, at: at}
+	_, total, bad, err := read(math.MaxInt)
+	if err != nil {
+		return Mark{ledger: read, at: where{err: err}}
+	}
+	return Mark{ledger: read, at: where{lines: total, bad: bad}}
 }
 
 // Moved says another command applied something since the mark: a line in
