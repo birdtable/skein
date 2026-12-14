@@ -98,10 +98,16 @@ func TestTheRegistersREADMEHoldsNoLineTwice(t *testing.T) {
 }
 
 // staleTestNames are the tests register rows name that no test file holds
-// any more. It is empty: every row names a test that is there, or says in
-// words that none holds it. A row that names a test renamed or removed later
-// goes back on this list until the row names one that is there.
-var staleTestNames = map[string]bool{}
+// any more. A row that names a test renamed or removed later goes on this list
+// until the row names one that is there.
+func staleTestNames() map[string]bool {
+	return map[string]bool{
+		// The repo's shape tests went to linter config or were dropped: the store's import rule is
+		// depguard's, and the acceptance suite's binary rule is no test's.
+		"TestOnlyTheStoreReachesADatabase":        true,
+		"TestOnlyTheAcceptanceSuiteRunsTheBinary": true,
+	}
+}
 
 var (
 	registerTestName = regexp.MustCompile("`((?:Test|Fuzz)[A-Za-z0-9_]+|Tested)`")
@@ -155,16 +161,17 @@ func testsTheRegisterNames(t *testing.T) map[string][]string {
 // removed in a clean-up, and nothing holds the fix.
 func TestEveryTestARegisterRowNamesExists(t *testing.T) {
 	have := testsInTheRepo(t)
+	stale := staleTestNames()
 	named := map[string]bool{}
 	for row, names := range testsTheRegisterNames(t) {
 		for _, n := range names {
 			named[n] = true
-			if !have[n] && !staleTestNames[n] {
+			if !have[n] && !stale[n] {
 				t.Errorf("%s names %s, and no test file holds it", row, n)
 			}
 		}
 	}
-	for n := range staleTestNames {
+	for n := range stale {
 		if have[n] || !named[n] {
 			t.Errorf("staleTestNames holds %s, which is a test again or named by no row: drop it", n)
 		}

@@ -1,4 +1,0 @@
-authority.go account.Pathless
-authority.go formation.Operator
-authority.go formation.Operator
-authority.go formation.Operator

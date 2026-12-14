@@ -1,6 +1,0 @@
-licence.go account.Differs
-licence.go account.FromDefault
-licence.go account.Home
-licence.go account.Home
-licence.go account.Home
-licence.go account.ReadFeatures

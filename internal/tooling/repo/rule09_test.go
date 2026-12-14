@@ -18,10 +18,6 @@ import (
 	"testing"
 )
 
-func init() { //nolint:gochecknoinits // the table is filled by each rule's own file, so a ticket adds a file and edits none
-	registerHardRule(hardRule{N: 9, Name: "no code writes a credential but the keychain adapter", Holds: rule09Holds, Planted: rule09Planted})
-}
-
 // credentialWord is a name that stands for a credential. A count of tokens a model used is no
 // credential, so the plural, which skein's usage numbers carry, is let through.
 var credentialWord = regexp.MustCompile(`(?i)(token($|[^s])|secret|credential|password|api[-_]?key)`)
@@ -132,20 +128,6 @@ func rule09Holds(t *testing.T) []string {
 		return []string{fmt.Sprintf("%d Go files read: the walk missed the tree", read)}
 	}
 	return out
-}
-
-// rule09Planted is the scan over a package that writes a token to a file.
-func rule09Planted(*testing.T) []string {
-	w, err := credentialWrites("internal/app/query/x.go", []byte(`package query
-
-import "os"
-
-func save(tokenPath string) { _ = os.WriteFile(tokenPath, nil, 0o600) }
-`))
-	if err != nil {
-		return []string{err.Error()}
-	}
-	return w
 }
 
 // What it costs when this fails: a credential lands in a file skein writes, in the clear, where

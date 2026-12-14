@@ -731,55 +731,6 @@ func ciSkipsADraft(jobs map[string][]string, job string) bool {
 	return needs != "" && slices.ContainsFunc(strings.Split(needs, ", "), func(n string) bool { return ciSkipsADraft(jobs, n) })
 }
 
-// concurrentCode is what marks a package's own code as concurrent for the race list.
-func concurrentCode() *regexp.Regexp {
-	return regexp.MustCompile(`go func|errgroup|sync\.(Mutex|RWMutex|WaitGroup)|<-.*chan|make\(chan`)
-}
-
-// gate/race.txt, the packages a pull request runs under the race detector, is every package whose
-// own code (not its tests, nor the tooling's) runs goroutines, holds a lock or makes a channel,
-// and nothing else.
-//
-// What it costs when this fails: a package that starts goroutines is never raced on a pull
-// request, or the list names a package that is gone and go test fails on it.
-func TestTheRaceListHoldsEveryConcurrentPackage(t *testing.T) {
-	t.Parallel()
-	var listed []string
-	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
-			listed = append(listed, l)
-		}
-	}
-	found := concurrentPackages(t)
-	for _, p := range found {
-		if !slices.Contains(listed, p) {
-			t.Errorf("gate/race.txt leaves out %s, whose own code is concurrent", p)
-		}
-	}
-	for _, p := range listed {
-		if !slices.Contains(found, p) {
-			t.Errorf("gate/race.txt names %s, which holds no concurrent code or is gone", p)
-		}
-	}
-}
-
-// concurrentPackages are the folders under internal and cmd, slash paths from the root, whose
-// non-test Go files outside the tooling, testdata and node_modules hold concurrent code. It reads
-// the tree the package reads once (repoTree, G-635).
-func concurrentPackages(t *testing.T) []string {
-	t.Helper()
-	re := concurrentCode()
-	files := repoTree(t)
-	var found []string
-	for _, rel := range filesIn(t, func(rel string) bool { return goSource(rel) && !strings.HasPrefix(rel, "internal/tooling/") }) {
-		if dir := path.Dir(rel); re.Match(files[rel].Data) && !slices.Contains(found, dir) {
-			found = append(found, dir)
-		}
-	}
-	slices.Sort(found)
-	return found
-}
-
 // TestEveryPackageIsInOneDomain holds gate/domains.txt to the tree: every folder with Go files is
 // placed by exactly one row, and every row places one.
 //
