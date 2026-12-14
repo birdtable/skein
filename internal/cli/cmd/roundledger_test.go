@@ -81,3 +81,58 @@ func TestARoundAsksForTheLedgerTwice(t *testing.T) { //nolint:paralleltest // se
 		t.Errorf("a round a command applied something in: asked %d times, moved %v; want 2, made again from the turn's read", n, moved)
 	}
 }
+
+// A round's readers read the fleet's index, which reads only the lines
+// new since the round before: the first round's chain is replayed beside
+// it, and the rounds after read on from there.
+//
+// What it costs when this fails: every reader of every round walks the
+// whole ledger again, per agent, and a round's cost grows with history.
+func TestARoundsReadersReadOnlyTheLinesNewSinceTheLast(t *testing.T) { //nolint:paralleltest // serial: the fleet's index is the process's
+	p := newProject(t, heldFleet(4))
+	p.worktree(t, "builder-0")
+	dryRun(t, false)
+	if err := ensurePlugin(envDirs(t)); err != nil {
+		t.Fatal(err)
+	}
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatal(code)
+	}
+	fl.AsRound()
+	for i := range 50 {
+		if err := ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, At: time.Now(), Agent: "builder-0", Action: ledger.Queued, Reason: fmt.Sprintf("history %d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := context.Background()
+	round := func() {
+		t.Helper()
+		var code int
+		fl, _, code, _ = planRound(ctx, fl, func() func() { return func() {} })
+		if code != 0 {
+			t.Fatalf("plan: exit %d", code)
+		}
+		_ = fl.deps(nil) //nolint:contextcheck // Apply's deps, as the round builds them, take no context
+	}
+	round()
+	x := ledger.IndexOf(fl.Dirs, fl.Roster.Project)
+	if replayed := x.Replayed(); replayed != nil {
+		<-replayed
+	}
+	round()
+	held, read := len(fl.ledger.Lines), x.Read()
+	if err := ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, At: time.Now(), Agent: "builder-1", Action: ledger.Parked, Reason: "new"}); err != nil {
+		t.Fatal(err)
+	}
+	round()
+	if _, ok := fl.folds(); !ok {
+		t.Fatal("a round after the replay does not read by the index")
+	}
+	if got, want := x.Read()-read, int64(len(fl.ledger.Lines)-held); got != want || want == 0 {
+		t.Errorf("the round read %d lines into the index, want the %d new since the round before", got, want)
+	}
+	if last := fl.deps(nil).LastQueued["builder-0"]; last != "history 49" {
+		t.Errorf("Apply's deps read builder-0's last queued reason as %q from the index, want the last line's", last)
+	}
+}
