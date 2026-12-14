@@ -9,6 +9,9 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.4.9 (14 December 2026)
+
+- The Engine's prune keeps what each agent's scratch and tmp folder weighed, in skein's state, and walks a folder again only where its own entry changed or the weight is a week old, keeping them as it goes so a prune ended part way loses none, where it walked every folder of every project whole at each prune. A folder the kept weights say may go is walked fresh before it is deleted, so a file written deep in it since is never lost. The worker's log says why each prune runs, how many folders it walked and how long it took. A scratch or tmp item that could not be walked is now kept, saying so, where it could be deleted beside one that went.
 ## v0.4.8 (14 December 2026)
 
 - skein keeps machine.toml once it has read and checked it, and reads it again only when the file or its folder changes, so the commands the Engine's worker serves no longer read and check it each time. A folder another account can write is still refused at once.
