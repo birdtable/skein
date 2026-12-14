@@ -1,0 +1,2 @@
+body: '- With Superset as the launcher, the Engine''s worker now reads one `superset snapshot` a round for every session''s state, where it read one for each launcher it made, and asks a session''s workspace for its terminal list only once, when it first finds that session ended, to read its exit code. A round of 17 agents, 7 of them ended, starts 3 Superset processes where it started 11.'
+time: 2026-12-13T22:00:00.000000Z
