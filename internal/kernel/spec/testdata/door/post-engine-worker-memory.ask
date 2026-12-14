@@ -1,6 +1,7 @@
 spec.EngineWorkerMemory
 contract int
 pid int
+fleet string
 go_heap_inuse_bytes int64
 go_sys_bytes int64
 rounds []spec.EngineRound

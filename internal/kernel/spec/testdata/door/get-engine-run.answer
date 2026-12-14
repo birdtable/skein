@@ -31,6 +31,7 @@ processes []spec.EngineProcess
 processes[].role string
 processes[].pid int
 processes[].name string omitempty
+processes[].fleet string omitempty
 processes[].rss_bytes *int64
 processes[].footprint_bytes *int64
 processes[].go_heap_inuse_bytes *int64

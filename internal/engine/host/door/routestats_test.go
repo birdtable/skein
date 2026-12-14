@@ -102,9 +102,9 @@ func TestAskersOfOneRouteAreBounded(t *testing.T) {
 	}
 }
 
-// What a worker says of its Go memory and its last rounds comes back in the
-// engine-run answer, in the row of the process with that pid, and a process
-// that said none says none.
+// What a worker says of its fleet, its Go memory and its last rounds comes
+// back in the engine-run answer, in the row of the process with that pid,
+// and a process that said none says none.
 func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
 	t.Parallel()
 	k := &procKeeper{}
@@ -112,7 +112,7 @@ func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
 	c := spec.DoorVersion
 	round := `{"at":"2026-12-14T13:00:00Z","why":"the ledger moved","wall_ms":80,"cpu_ms":12.5,"alloc_bytes":4096,"gc_cpu_ms":1,` +
 		`"steps":[{"step":"reading","ms":50}],"ledger_asks":3,"ledger_lines":250}`
-	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"go_heap_inuse_bytes":1000,"go_sys_bytes":3000,"rounds":[%s]}`, c, round))
+	code, out := call(t, door, http.MethodPost, spec.EngineWorkerMemoryPath, fmt.Sprintf(`{"contract":%d,"pid":4242,"fleet":"acme","go_heap_inuse_bytes":1000,"go_sys_bytes":3000,"rounds":[%s]}`, c, round))
 	if code != http.StatusOK {
 		t.Fatalf("worker memory: %d %s", code, out)
 	}
@@ -125,13 +125,13 @@ func TestAWorkersGoMemoryIsInTheEngineRun(t *testing.T) {
 		t.Fatalf("processes: %+v", run.Processes)
 	}
 	told, silent, engine := run.Processes[1], run.Processes[2], run.Processes[0]
-	if told.GoHeapInuse == nil || *told.GoHeapInuse != 1000 || *told.GoSys != 3000 {
+	if told.Fleet != "acme" || told.GoHeapInuse == nil || *told.GoHeapInuse != 1000 || *told.GoSys != 3000 {
 		t.Errorf("the worker that told: %+v", told)
 	}
 	if len(told.Rounds) != 1 || told.Rounds[0].CPUMS == nil || *told.Rounds[0].CPUMS != 12.5 || told.Rounds[0].LedgerLines != 250 || told.Rounds[0].Steps[0].MS != 50 {
 		t.Errorf("the worker's rounds: %+v", told.Rounds)
 	}
-	if silent.GoHeapInuse != nil || silent.GoSys != nil || silent.Rounds != nil {
+	if silent.Fleet != "" || silent.GoHeapInuse != nil || silent.GoSys != nil || silent.Rounds != nil {
 		t.Errorf("a worker that told nothing has a Go heap: %+v", silent)
 	}
 	if engine.GoHeapInuse != nil {

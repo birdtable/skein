@@ -31,7 +31,7 @@ func workerRounds(fl *crew) *engine.Rounds {
 // the last rounds cost keeps told beside them.
 func rowsAndMemory(ctx context.Context, fl *crew, cost *engine.Rounds) loop.RowSender {
 	if EngineTellMemory != nil {
-		engine.TellMemory(ctx, EngineTellMemory(fl.Dirs.State), cost)
+		engine.TellMemory(ctx, EngineTellMemory(fl.Dirs.State), fl.Roster.Project, cost)
 	}
 	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
 }
