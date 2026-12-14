@@ -49,8 +49,18 @@ func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload [
 
 // putEvent is PutEvent, queued on q.
 func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, payload []byte) error {
+	wr, err := w.eventWrite(e, payload)
+	if err != nil {
+		return err
+	}
+	return w.queueOn(ctx, q, l, eventsTable, wr)
+}
+
+// checkEvent is e's data fields, or why PutEvent refuses e and its payload
+// before the transaction.
+func checkEvent(e spec.SpoolEvent, payload []byte) (sql.NullString, error) {
 	if e.Project == "" {
-		return errNoProject
+		return sql.NullString{}, errNoProject
 	}
 	fields, err := eventFields(e)
 	if err == nil {
@@ -58,11 +68,21 @@ func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.Spool
 	}
 	switch {
 	case errors.Is(err, spec.ErrRefusedRow):
-		return err
+		return fields, err
 	case err != nil:
-		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+		return fields, fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
-	return w.queueOn(ctx, q, l, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
+	return fields, nil
+}
+
+// eventWrite is the write of e and its payload, or why PutEvent refuses
+// them before the transaction.
+func (w *Writer) eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
+	fields, err := checkEvent(e, payload)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, tx *sql.Tx) error {
 		if len(payload) > 0 {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
 				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
@@ -74,7 +94,7 @@ func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.Spool
 			return err
 		}
 		return insertEvent(ctx, tx, e, fields)
-	})
+	}, nil
 }
 
 var _ spec.MachineEvents = (*Writer)(nil)
