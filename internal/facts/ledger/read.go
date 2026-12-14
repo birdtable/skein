@@ -16,6 +16,27 @@ func Read(d paths.Dirs, project string) (out []Line, bad int, err error) {
 	return b.Lines(d, project)
 }
 
+// ReadAfter is project's lines past the first after, and how many there
+// are in all: the wired Book's own tail where it reads one, else Read's,
+// cut.
+func ReadAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if t, ok := b.(Tailer); ok {
+		return t.LinesAfter(d, project, after)
+	}
+	lines, bad, err := b.Lines(d, project)
+	if err != nil {
+		return nil, 0, bad, err
+	}
+	if after < len(lines) {
+		tail = lines[max(after, 0):]
+	}
+	return tail, len(lines), bad, nil
+}
+
 // QueuedSince is when each agent of project first queued in its current
 // wait: its first queued line after its last start, or nothing for an
 // agent not waiting.
