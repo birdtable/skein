@@ -28,7 +28,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
-	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, book), plan.Changed(statusPoll, fl.Roster.Path())}
+	triggers := []plan.Trigger{plan.RunsChanged(watchPoll(), book), plan.Changed(watchPoll(), fl.Roster.Path())}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor))

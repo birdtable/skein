@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -28,10 +29,12 @@ import (
 // program is the program as it is built, compiled once for the package.
 var program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
 
+// listenSaid opens the line the Engine says once it listens, before its
+// socket's path.
+const listenSaid = "skein-engine: listening at "
+
 // listening starts b bare, under a deadline, and waits for its listening
-// line: the running program and its socket's path. A system the program
-// can't start on, with no Unix socket or no cgo, skips the test; any other
-// start that ends before it listens fails it.
+// line: the running program and its socket's path (listened).
 func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
@@ -40,15 +43,66 @@ func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := bufio.NewScanner(p.Stderr())
-	if !first.Scan() || !strings.Contains(first.Text(), "skein-engine: listening at ") {
+	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
+	return p, addr
+}
+
+// listened reads s, p's error stream, to its listening line, and is the
+// socket's path and the lines said before it. A system the program can't
+// start on, with no Unix socket or no cgo, skips the test; any other start
+// that ends before it listens fails it, with what it said.
+func listened(t *testing.T, p *testkit.Running, s *bufio.Scanner) (string, []string) {
+	t.Helper()
+	addr, before, ok := listenLine(s)
+	if !ok {
 		r := p.Wait()
 		if r.Code == 1 && (strings.Contains(r.Stderr, door.ErrNotHere.Error()) || strings.Contains(r.Stderr, "built without cgo")) {
 			t.Skipf("it can't start on this system, and said why: %s", r.Stderr) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
 		}
 		t.Fatalf("a bare start: code %d, and no listening line:\n%s", r.Code, r.Out())
 	}
-	return p, strings.TrimPrefix(first.Text(), "skein-engine: listening at ")
+	return addr, before
+}
+
+// listenLine reads s to the Engine's listening line, and is the socket's path
+// in it and the lines said before it: a notice may come first, as a write
+// held past store.SlowWrite says so on a loaded machine. It is false when s
+// ends with no listening line, the Engine ended.
+func listenLine(s *bufio.Scanner) (string, []string, bool) {
+	var before []string
+	for s.Scan() {
+		if _, addr, ok := strings.Cut(s.Text(), listenSaid); ok {
+			return addr, before, true
+		}
+		before = append(before, s.Text())
+	}
+	return "", before, false
+}
+
+// The Engine's listening line is found after a notice it says first, a write
+// held past store.SlowWrite on a loaded machine, while it runs on with its
+// stream open; an Engine whose stream ends with no listening line has not
+// listened, and every line it said is kept.
+//
+// What it costs when this fails: a test of the Engine on a loaded runner
+// reads a slow write's notice as a bare start, waits out its minute for an
+// Engine that listens, and fails a drain over an Engine that did right.
+func TestTheListeningLineIsFoundAfterANotice(t *testing.T) {
+	t.Parallel()
+	r, w := io.Pipe()
+	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+	go func() {
+		_, _ = io.WriteString(w, "skein-engine: acme's writer was held 310ms by store.(*Writer).Append\n"+ // the pipe is the test's own, closed at its end
+			listenSaid+"/srv/acme/s/engine.sock\nskein-engine: Skein Web's worker starts\n")
+	}()
+	addr, before, ok := listenLine(bufio.NewScanner(r))
+	if !ok || addr != "/srv/acme/s/engine.sock" || len(before) != 1 || !strings.Contains(before[0], "writer was held") {
+		t.Errorf("a notice first: %q, said before %q, listened %t; want /srv/acme/s/engine.sock after the notice", addr, before, ok)
+	}
+	addr, before, ok = listenLine(bufio.NewScanner(strings.NewReader("skein-engine: acme's writer was held 310ms\nskein-engine: the store can't be opened\n")))
+	if ok || addr != "" || len(before) != 2 {
+		t.Errorf("an Engine that ended with no listening line: %q, said %q, listened %t; want no listening and both lines", addr, before, ok)
+	}
 }
 
 // built is the program run in a home of t's own, short enough for a socket's
@@ -182,10 +236,9 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := bufio.NewScanner(second.Stderr())
-	if line.Scan() && strings.Contains(line.Text(), "listening at") {
+	if addr, _, ok := listenLine(bufio.NewScanner(second.Stderr())); ok {
 		_ = second.Interrupt()
-		t.Fatalf("a second engine of the same user listens: %s", line.Text())
+		t.Fatalf("a second engine of the same user listens at %s", addr)
 	}
 	r := second.Wait()
 	held := filepath.Join(home, "s", "skein", process.LockName)

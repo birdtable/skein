@@ -43,6 +43,10 @@ vars:
   # The test members' timeouts: A's numbers, or SKEIN_TEST_TIMEOUT and SKEIN_ACCEPT_TIMEOUT from a
   # loaded machine's environment, never a commit; the release workflow sets 12m.
   TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
+  # new-tests' time for each of its shuffled runs, a hang's detector and a fixed number: each go test holds
+  # its runs times it, so a loaded machine slows the check and does not fail it (its budget, the quick tests'
+  # own time, and CI's unloaded runner hold the speed).
+  NEW_TEST_TIMEOUT: 30s
   # The repo-checks member's own timeout, a hang's detector and a fixed number: its packages are a build and
   # a run of tooling/repo's tests, 25 to 73 s a push under load, which the 60 s above cut off (SKEIN_REPO_TIMEOUT sets it).
   REPO_TIMEOUT: '{{default "180s" .SKEIN_REPO_TIMEOUT}}'
@@ -521,7 +525,7 @@ tasks:
           ID: new-tests
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
-            {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.TEST_TIMEOUT}} {{.OUT}}/new-tests.diff
+            {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
