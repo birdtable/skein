@@ -39,6 +39,7 @@ func idleEngineer(t *testing.T, o func(*Observed), lead Observed) Action {
 }
 
 func TestAnEngineerWhoseLeadIsWorkingIsNotStoodDown(t *testing.T) {
+	t.Parallel()
 	working := Observed{Held: true, State: contract.Working, Session: "s1"}
 	idle := Observed{Held: true, State: contract.Idle, Session: "s1", IdleSince: t0.Add(-time.Minute)}
 

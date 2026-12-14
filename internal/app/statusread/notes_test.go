@@ -18,7 +18,7 @@ import (
 //
 // What it costs when this fails: notes sit in an inbox that status shows as
 // plain, and nobody learns they are waiting on a process a person started.
-func TestStatusCountsTheNotesAnOutsideHolderKeepsWaiting(t *testing.T) {
+func TestStatusCountsTheNotesAnOutsideHolderKeepsWaiting(t *testing.T) { //nolint:paralleltest // serial: it wires the process-wide inbox port
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	home := isolate.TempDir(t)
 	d := paths.Dirs{Home: home, State: home, Data: home, Config: home}
