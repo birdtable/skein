@@ -57,8 +57,8 @@ func inboundHeld(ctx context.Context, d paths.Dirs, file string) []string {
 	if _, err := os.Stat(file); file == "" || err != nil {
 		return nil
 	}
-	fl, _ := openFleetQuiet(d, file)
-	if fl == nil {
+	fl, _, err := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if err != nil {
 		return nil
 	}
 	if fl.read(ctx); fl.World.Unread != "" {

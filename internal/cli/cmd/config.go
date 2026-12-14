@@ -49,15 +49,25 @@ func keptTree(d paths.Dirs, file string) (*config.Tree, int) {
 
 // treeBy is loadTree read through load.
 func treeBy(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, error)) (*config.Tree, int) {
+	t, kind, err := treeOr(d, file, load)
+	if err != nil {
+		return nil, ending.As(kind, ui.Die("%s", err))
+	}
+	return t, 0
+}
+
+// treeOr is treeBy saying nothing: a failure is its words, as an error, and
+// the ending it takes.
+func treeOr(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, error)) (*config.Tree, string, error) {
 	mp, err := machine.ConfigPath(d)
 	if err != nil {
-		return nil, ending.As(ending.Failed, ui.Die("could not tell where machine.toml is: %v", err))
+		return nil, ending.Failed, fmt.Errorf("could not tell where machine.toml is: %w", err)
 	}
 	t, err := load(config.Paths{Roster: file, Machine: mp, Dirs: d})
 	if err != nil {
-		return nil, ending.As(ending.NotReady, ui.Die("%s", loadMessage(d, err)))
+		return nil, ending.NotReady, errors.New(loadMessage(d, err))
 	}
-	return t, 0
+	return t, "", nil
 }
 
 // accountKey is the config key of the account.

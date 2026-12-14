@@ -302,8 +302,8 @@ func restartWrites(d paths.Dirs, file string, moves []move) []string {
 	if len(moves) == 0 {
 		return nil
 	}
-	fl, _ := openFleetQuiet(d, file)
-	if fl == nil {
+	fl, _, err := openFleetQuiet(d, file)
+	if err != nil {
 		return nil
 	}
 	ctx := context.Background()
