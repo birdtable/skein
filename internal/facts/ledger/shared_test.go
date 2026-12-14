@@ -3,7 +3,6 @@ package ledger
 import (
 	"context"
 	"runtime"
-	"slices"
 	"testing"
 	"time"
 )
@@ -12,33 +11,42 @@ import (
 // lines of it on the machine.
 const fleetLines = 45_000
 
-// A read of the whole ledger hands back the held chain with no copy: what
-// it allocates does not grow with the ledger, so 20 reads of 2,000 lines
-// allocate about what 20 of 100 do.
+// The book holds no line of the chain between reads: once a reader lets go
+// of a whole read, the live heap is what it was before it, at 100 lines as
+// at 20,000, and a read past the place the last read reached allocates as
+// much at either size.
 //
-// What it costs when this fails: each reader in a round (the plan, the
-// observed states, the capture, a served command) copies the whole chain,
-// tens of megabytes a read on a big fleet, and the worker spends its CPU in
-// GC.
-func TestAWholeReadCopiesNoLine(t *testing.T) { //nolint:paralleltest // serial: it reads the process's allocated bytes, which a test beside it would add to
-	allocated := map[int]uint64{}
-	for _, n := range []int{100, 2000} {
+// What it costs when this fails: the Engine's worker keeps the fleet's
+// whole ledger live for as long as it runs, tens of megabytes on a big
+// fleet, and the collector's work grows with the ledger's history.
+func TestTheBookHoldsNoLineBetweenReads(t *testing.T) { //nolint:paralleltest // serial: it reads the process's heap, which a test beside it would add to
+	held, polled := map[int]int64{}, map[int]uint64{}
+	for _, n := range []int{100, 20_000} {
 		e, d := sealed(t, n)
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
 		if lines, _, err := e.Lines(d, "acme"); err != nil || len(lines) != n {
 			t.Fatalf("%d lines: read %d, %v", n, len(lines), err)
 		}
-		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		held[n] = int64(after.HeapAlloc) - int64(before.HeapAlloc)
 		runtime.ReadMemStats(&before)
 		for range 20 {
-			if lines, _, err := e.Lines(d, "acme"); err != nil || len(lines) != n {
-				t.Fatalf("%d lines: read %d, %v", n, len(lines), err)
+			if tail, total, _, err := e.LinesAfter(d, "acme", n); err != nil || total != n || len(tail) != 0 {
+				t.Fatalf("%d lines: a poll read %d past %d, %v", n, len(tail), total, err)
 			}
 		}
 		runtime.ReadMemStats(&after)
-		allocated[n] = after.TotalAlloc - before.TotalAlloc
+		polled[n] = after.TotalAlloc - before.TotalAlloc
+		runtime.KeepAlive(e)
 	}
-	if allocated[2000] > 2*allocated[100]+64<<10 {
-		t.Errorf("20 reads of 2,000 lines allocate %d bytes, of 100 lines %d", allocated[2000], allocated[100])
+	if held[20_000] > held[100]+256<<10 {
+		t.Errorf("after a whole read the heap grew %d bytes at 20,000 lines and %d at 100: the book holds the chain", held[20_000], held[100])
+	}
+	if polled[20_000] > 2*polled[100]+64<<10 {
+		t.Errorf("20 polls past the end allocate %d bytes at 20,000 lines, %d at 100", polled[20_000], polled[100])
 	}
 }
 
@@ -74,39 +82,25 @@ func TestSharedLinesStayEachReadersOwn(t *testing.T) {
 	}
 }
 
-// BenchmarkARoundsLedgerReads is one round of a big fleet's worker: a line
-// recorded, then the whole ledger read by four readers (the plan, the
-// observed states, the capture and a served command), over a ledger the size
-// of a 200 MB fleet database's, held since the worker's first read. "copied"
-// is each read as it was, the whole chain copied for each reader; "shared"
-// is each read as it is now. On the Mac: 69 MB and 16 ms a round copied,
-// 57 KB and 1.8 ms shared.
-func BenchmarkARoundsLedgerReads(b *testing.B) {
-	for _, way := range []string{"copied", "shared"} {
-		b.Run(way, func(b *testing.B) {
-			e, d := sealed(b, fleetLines)
-			// the worker's first read, of the whole chain, once: the rounds after it are the cost
-			if _, _, err := e.Lines(d, "acme"); err != nil {
-				b.Fatal(err)
-			}
-			b.ReportAllocs()
-			for b.Loop() {
-				if err := e.Add(context.Background(), d, Line{Schema: Schema, At: time.Now(), Project: "acme", Agent: "hub", Action: Watch}); err != nil {
-					b.Fatal(err)
-				}
-				for range 4 {
-					lines, _, err := e.Lines(d, "acme")
-					if err != nil {
-						b.Fatal(err)
-					}
-					if way == "copied" {
-						lines = slices.Clone(lines)
-					}
-					if len(lines) < fleetLines {
-						b.Fatalf("read %d lines", len(lines))
-					}
-				}
-			}
-		})
+// BenchmarkARoundsLedgerAsk is one round of a big fleet's worker: a line
+// recorded, then the ledger asked from where the round before stopped, over a
+// ledger the size of a 200 MB fleet database's, read whole once at the
+// worker's start.
+func BenchmarkARoundsLedgerAsk(b *testing.B) {
+	e, d := sealed(b, fleetLines)
+	if _, _, err := e.Lines(d, "acme"); err != nil {
+		b.Fatal(err)
+	}
+	n := fleetLines
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := e.Add(context.Background(), d, Line{Schema: Schema, At: time.Now(), Project: "acme", Agent: "hub", Action: Watch}); err != nil {
+			b.Fatal(err)
+		}
+		tail, total, _, err := e.LinesAfter(d, "acme", n-1)
+		if err != nil || len(tail) != 2 {
+			b.Fatalf("read %d past %d of %d: %v", len(tail), n-1, total, err)
+		}
+		n = total
 	}
 }

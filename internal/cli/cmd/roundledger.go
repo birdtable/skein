@@ -68,13 +68,14 @@ func (fl *crew) folds() (*ledger.Index, bool) {
 // held is t as a plan.Ledger, read from what t holds and asking nothing.
 func held(t ledger.Taken) plan.Ledger {
 	return func(after int) ([]spec.LedgerLine, int, int, error) {
-		if t.Err != nil {
-			return nil, 0, t.Bad, t.Err
+		lines, total, bad, err := t.After(max(after, 0))
+		if err != nil {
+			return nil, 0, bad, err
 		}
 		var tail []spec.LedgerLine
-		for _, l := range t.Lines[min(max(after, 0), len(t.Lines)):] {
+		for _, l := range lines {
 			tail = append(tail, l.Spec())
 		}
-		return tail, len(t.Lines), t.Bad, nil
+		return tail, total, bad, nil
 	}
 }

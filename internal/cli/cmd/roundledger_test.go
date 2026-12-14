@@ -63,8 +63,9 @@ func TestARoundAsksForTheLedgerTwice(t *testing.T) { //nolint:paralleltest // se
 			t.Fatalf("plan: exit %d", code)
 		}
 		// made again from the turn's read: the round's ledger holds the command's line
-		if fl.ledger != nil && len(fl.ledger.Lines) > 0 {
-			moved = fl.ledger.Lines[len(fl.ledger.Lines)-1].Reason == "a command meanwhile"
+		if fl.ledger != nil {
+			last, _, _, err := fl.ledger.After(fl.ledger.Total - 1)
+			moved = err == nil && len(last) == 1 && last[0].Reason == "a command meanwhile"
 		}
 		_ = fl.deps(nil) //nolint:contextcheck // Apply's deps, as the round builds them, take no context
 		return asks.Load(), moved
@@ -121,7 +122,7 @@ func TestARoundsReadersReadOnlyTheLinesNewSinceTheLast(t *testing.T) { //nolint:
 		<-replayed
 	}
 	round()
-	held, read := len(fl.ledger.Lines), x.Read()
+	held, read := fl.ledger.Total, x.Read()
 	if err := ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, At: time.Now(), Agent: "builder-1", Action: ledger.Parked, Reason: "new"}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func TestARoundsReadersReadOnlyTheLinesNewSinceTheLast(t *testing.T) { //nolint:
 	if _, ok := fl.folds(); !ok {
 		t.Fatal("a round after the replay does not read by the index")
 	}
-	if got, want := x.Read()-read, int64(len(fl.ledger.Lines)-held); got != want || want == 0 {
+	if got, want := x.Read()-read, int64(fl.ledger.Total-held); got != want || want == 0 {
 		t.Errorf("the round read %d lines into the index, want the %d new since the round before", got, want)
 	}
 	if last := fl.deps(nil).LastQueued["builder-0"]; last != "history 49" {
