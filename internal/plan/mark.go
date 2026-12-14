@@ -27,6 +27,13 @@ func (m Mark) Moved() bool {
 	return moved || now.err != nil || m.at.err != nil
 }
 
+// MovedIn is Moved read from now, a read of the ledger made since the mark,
+// so the check asks the ledger nothing of its own.
+func (m Mark) MovedIn(now Ledger) bool {
+	at, moved := since(now, m.at)
+	return moved || at.err != nil || m.at.err != nil
+}
+
 // Taken is whether m was taken, by MarkNow.
 func (m Mark) Taken() bool { return m.ledger != nil }
 
