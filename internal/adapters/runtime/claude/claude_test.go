@@ -62,6 +62,7 @@ func TestTheCommandLineCarriesEachAgentsFlags(t *testing.T) {
 // What it costs when this fails: a re-linked session shows on the phone under
 // another name, or a bare /remote-control asks a person for one.
 func TestTheRelinkCarriesTheNameTheStartPassed(t *testing.T) {
+	t.Parallel()
 	got, err := (&Claude{}).Start(spec.StartSpec{Project: "acme", Agent: "builder-2", SessionID: sid, RemoteControl: true})
 	if err != nil {
 		t.Fatal(err)
