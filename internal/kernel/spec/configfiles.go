@@ -2,6 +2,7 @@ package spec
 
 import (
 	"fmt"
+	"io/fs"
 	"sync"
 	"time"
 
@@ -24,6 +25,9 @@ type ConfigFiles interface {
 	// Machine is machine.toml at path, read and its keys checked:
 	// ErrNoMachineFile when it is not there.
 	Machine(path string) (MachineFile, error)
+	// Stat is what the file or folder at path is now, its contents unread:
+	// what a kept tree is held to.
+	Stat(path string) (fs.FileInfo, error)
 }
 
 // MachineFile is machine.toml as the roster's own reads take it: what the

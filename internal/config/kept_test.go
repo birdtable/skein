@@ -54,9 +54,9 @@ func agedBy(t *testing.T, d time.Duration, root string) {
 	}
 }
 
-func keptLoad(t *testing.T, k *Kept, p Paths) *Tree {
+func keptLoad(t *testing.T, k *keeper, p Paths) *Tree {
 	t.Helper()
-	tr, err := k.Load(p)
+	tr, err := k.load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestAKeptTreeIsReadAgainOnlyWhenAFileItCameFromChanges(t *testing.T) {
 		"machine.toml":          "",
 	})
 	repo := filepath.Dir(p.Roster)
-	var k Kept
+	var k keeper
 	first := keptLoad(t, &k, p)
 	if keptLoad(t, &k, p) != first {
 		t.Fatal("an unchanged roster was read again")
