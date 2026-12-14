@@ -1,2 +1,0 @@
-body: '- `skein engine --json` shows what each worker''s last 20 rounds cost: wall time, CPU time, what was allocated, the collector''s CPU, the time of each step, and how often the round asked the Engine for the ledger and how many lines came back. It also shows what the Engine process has spent since it started, its calls into C among them. A CPU time this build does not read says so and is never shown as 0.'
-time: 2026-12-14T13:30:00.000000+01:00

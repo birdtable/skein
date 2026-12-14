@@ -1,2 +1,0 @@
-body: '- An `up` that the Engine''s worker applies plans from the world the worker''s last round read, as `start` and `send` do, with what the ledger answered that round, and asks the Engine only for the ledger lines written since: it no longer reads the fleet''s whole ledger, nine times, before handing the worker its plan. Every command that reads the runtime''s trust settings stops reading the ledger to do it.'
-time: 2026-12-14T14:30:00.000000+01:00

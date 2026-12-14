@@ -1,2 +1,0 @@
-body: '- Skein Web, the read-only page in the browser, is removed for now, with `skein view` and `skein engine web`: skein is a terminal program, and `skein status` and `skein tui` show the fleet. The Engine serves no page, and a build of skein needs Go alone, no Node. machine.toml''s `view_addr` is still read, so a file that sets it loads, and does nothing.'
-time: 2026-12-14T13:30:00.000000Z
