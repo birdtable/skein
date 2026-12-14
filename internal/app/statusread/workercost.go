@@ -1,0 +1,111 @@
+package statusread
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// stepsSaid is how many of a round's steps the cost line names, the
+// longest first.
+const stepsSaid = 3
+
+// Cost is what a fleet's Engine worker spent on its last rounds, as it told
+// the Engine: how many rounds over how long, the share of a core their CPU
+// took over that span (nil where a round's CPU was unread), and a round's
+// mean wall time, step times and bytes allocated.
+type Cost struct {
+	Rounds     int                    `json:"rounds"`
+	Over       time.Duration          `json:"over"`
+	CoreShare  *float64               `json:"coreShare,omitempty"`
+	RoundMS    float64                `json:"roundMs"`
+	Steps      []spec.EngineRoundStep `json:"steps"`
+	AllocBytes int64                  `json:"allocBytes"`
+}
+
+// CostOf is rounds' cost, oldest first as the worker keeps them, read at
+// now: nil where there are none. The span runs from the first round's start
+// to now, so a worker that has gone quiet reads as a small share, never as
+// its busiest minute.
+func CostOf(rounds []spec.EngineRound, now time.Time) *Cost {
+	if len(rounds) == 0 {
+		return nil
+	}
+	first := rounds[0].At.Add(-time.Duration(rounds[0].WallMS * float64(time.Millisecond)))
+	c := &Cost{Rounds: len(rounds), Over: max(now.Sub(first), 0)}
+	var wall, cpu float64
+	var alloc int64
+	cpuRead := true
+	steps := map[string]float64{}
+	for _, r := range rounds {
+		wall += r.WallMS
+		alloc += r.AllocBytes
+		if r.CPUMS == nil {
+			cpuRead = false
+		} else {
+			cpu += *r.CPUMS
+		}
+		for _, s := range r.Steps {
+			steps[s.Step] += s.MS
+		}
+	}
+	n := float64(len(rounds))
+	c.RoundMS, c.AllocBytes = wall/n, alloc/int64(len(rounds))
+	if cpuRead && c.Over > 0 {
+		share := cpu / float64(c.Over.Milliseconds())
+		c.CoreShare = &share
+	}
+	c.Steps = []spec.EngineRoundStep{}
+	for name, ms := range steps {
+		c.Steps = append(c.Steps, spec.EngineRoundStep{Step: name, MS: ms / n})
+	}
+	slices.SortFunc(c.Steps, func(a, b spec.EngineRoundStep) int {
+		return cmp.Or(cmp.Compare(b.MS, a.MS), cmp.Compare(a.Step, b.Step))
+	})
+	return c
+}
+
+// Said is c as status's line: "14 rounds in 10m0s, 6% of a core; a round
+// 210 ms (reading 120, feed 40, apply 30), 2.0 MB allocated".
+func (c Cost) Said() string {
+	share := "cpu unread"
+	if c.CoreShare != nil {
+		share = fmt.Sprintf("%.0f%% of a core", *c.CoreShare*100)
+	}
+	var steps []string
+	for _, s := range c.Steps[:min(len(c.Steps), stepsSaid)] {
+		steps = append(steps, fmt.Sprintf("%s %.0f", s.Step, s.MS))
+	}
+	inSteps := ""
+	if len(steps) > 0 {
+		inSteps = " (" + strings.Join(steps, ", ") + ")"
+	}
+	return fmt.Sprintf("%d %s in %s, %s; a round %.0f ms%s, %s allocated",
+		c.Rounds, plural(c.Rounds, "round", "rounds"), c.Over.Round(time.Second), share, c.RoundMS, inSteps, bytesSaid(c.AllocBytes))
+}
+
+// plural is one or many by n.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// bytesSaid is n bytes in the largest unit that keeps it at or above 1.
+func bytesSaid(n int64) string {
+	const k = 1024
+	switch {
+	case n >= k*k*k:
+		return fmt.Sprintf("%.1f GB", float64(n)/(k*k*k))
+	case n >= k*k:
+		return fmt.Sprintf("%.1f MB", float64(n)/(k*k))
+	case n >= k:
+		return fmt.Sprintf("%.1f KB", float64(n)/k)
+	}
+	return fmt.Sprintf("%d B", n)
+}

@@ -32,6 +32,7 @@ func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusRepor
 	}
 	markKept(ctx, d, f, &r)
 	r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
+	markWorkerCost(ctx, d.State, f.Project, &r)
 	r.Reading = &statusread.ReadingAge{At: k.Reading.At, Rebuilding: k.Reading.Rebuilding, Failed: k.Reading.Failed}
 	return r, line, 0
 }
