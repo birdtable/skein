@@ -29,7 +29,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{engineCmd(version, commit), exportCmd(), backupCmd(), restoreCmd()} {
+	for _, c := range []*cobra.Command{engineCmd(), exportCmd(), backupCmd(), restoreCmd()} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -1201,7 +1201,7 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 
 // engineCmd is the Engine, one per user on the machine; a person needs it
 // where the Engine is down, to start or restart it, and to read its log.
-func engineCmd(version, commit string) *cobra.Command {
+func engineCmd() *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   names.Engine,

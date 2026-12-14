@@ -131,7 +131,7 @@
 1 internal/cli/cmd/capacity_test.go
 2 internal/cli/cmd/check_jobs_test.go
 2 internal/cli/cmd/check_park_test.go
-7 internal/cli/cmd/cmd_test.go
+6 internal/cli/cmd/cmd_test.go
 11 internal/cli/cmd/config_test.go
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
@@ -238,7 +238,7 @@
 2 internal/tooling/acceptance/heldnote_test.go
 2 internal/tooling/acceptance/hookstate_test.go
 1 internal/tooling/acceptance/inbound_test.go
-7 internal/tooling/acceptance/install_smoke_test.go
+4 internal/tooling/acceptance/install_smoke_test.go
 7 internal/tooling/acceptance/jobstop_test.go
 1 internal/tooling/acceptance/json_exit_test.go
 4 internal/tooling/acceptance/launchd_test.go
@@ -259,23 +259,20 @@
 1 internal/tooling/gate/armed_test.go
 5 internal/tooling/gate/baseline_test.go
 2 internal/tooling/gate/checks_test.go
-1 internal/tooling/gate/embed_test.go
-4 internal/tooling/gate/fanout_test.go
+1 internal/tooling/gate/fanout_test.go
 2 internal/tooling/gate/flakes_test.go
 3 internal/tooling/gate/freezecheck_test.go
 1 internal/tooling/gate/gatefile/gatefile_test.go
 2 internal/tooling/gate/gotier_test.go
-6 internal/tooling/gate/held_test.go
+5 internal/tooling/gate/held_test.go
 1 internal/tooling/gate/linktmp_test.go
 2 internal/tooling/gate/main_test.go
-1 internal/tooling/gate/nodewalk_test.go
-1 internal/tooling/gate/overlay_test.go link
-6 internal/tooling/gate/ports_test.go
+3 internal/tooling/gate/ports_test.go
 2 internal/tooling/gate/proofmac_test.go
 7 internal/tooling/gate/push_test.go
 2 internal/tooling/gate/reach_test.go
 3 internal/tooling/gate/rebatch_test.go
-8 internal/tooling/gate/release_test.go
+7 internal/tooling/gate/release_test.go
 4 internal/tooling/gate/releasedry_test.go
 1 internal/tooling/gate/took_test.go
 4 internal/tooling/gate/tools_test.go
