@@ -12,6 +12,7 @@ import (
 	"go/token"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"os/exec"
 	"path"
@@ -22,6 +23,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
 // newTestRuns is how many times the new-tests member runs each test a branch adds or changes, in
@@ -280,23 +283,32 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 // -shuffle=on (and -race with -race first), every one of them past the first red. Each package's
 // tests run twice, and those whose runs were each under slowTest eight times more, ten in all; a
 // slow one is said, with its time and its two runs, and that time, no more than its package's run
-// took, is left out of the member's own: its start, in out, moves on by it. No test changed is
-// green at once.
+// took, is left out of the member's own: its start, in out, moves on by it. Its budget is its row
+// in the budgets file for each head the push carries (-heads, a drain's merges), written to out
+// as the row hatch budget judges it by. No test changed is green at once.
 func newTests(ctx context.Context, out string, args []string, run goStream, o, e *lines) int {
-	race := false
-	if len(args) > 0 && args[0] == "-race" {
-		race, args = true, args[1:]
-	}
-	if len(args) != 3 || args[0] != "-timeout" {
-		e.f("usage: gate new-tests [-race] -timeout <duration> <diff>\n")
+	a, ok := newTestsArgs(args)
+	if !ok {
+		e.f("usage: gate new-tests [-race] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
 		return 2
 	}
-	limit, err := time.ParseDuration(args[1])
-	if err != nil || limit <= 0 {
-		e.f("gate new-tests: -timeout %q is not a duration above zero\n", args[1])
-		return 2
+	of := ""
+	if a.budgets != "" {
+		bs, err := gatefile.Budgets(a.budgets)
+		if err != nil {
+			e.f("gate new-tests: %v\n", err)
+			return 2
+		}
+		if b, ok := bs["new-tests"]; ok {
+			limit := b.Limit * float64(a.heads)
+			of = fmt.Sprintf(" of %ss (%s)", strconv.FormatFloat(limit, 'f', -1, 64), headsSaid(a.heads))
+			if err := limitOn(out, headsRow(limit, b.Limit, a.heads)); err != nil {
+				e.f("gate new-tests: its limit: %v\n", err)
+				return 2
+			}
+		}
 	}
-	diff, err := os.ReadFile(args[2]) //nolint:gosec // the diff the task wrote in its own output folder
+	diff, err := os.ReadFile(a.diff)
 	if err != nil {
 		e.f("gate new-tests: %v\n", err)
 		return 2
@@ -311,30 +323,107 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 		return 0
 	}
 	goTest := func(names []string, count int, pkg string) ([]byte, error) {
-		a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(count), "-timeout", limit.String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
-		if race {
-			a = append(a, "-race")
-		}
-		rctx, cancel := context.WithTimeout(ctx, limit+30*time.Second)
+		rctx, cancel := context.WithTimeout(ctx, a.limit*time.Duration(count)+30*time.Second)
 		defer cancel()
-		return run(rctx, append(a, pkg))
+		return run(rctx, append(newTestArgs(names, count, a.race, a.limit), pkg))
 	}
-	code := 0
-	var left float64
+	code, began := 0, time.Now()
+	var left, quick float64
 	for _, pkg := range slices.Sorted(maps.Keys(tests)) {
-		red, slow := newTestsIn(pkg, tests[pkg], goTest, o)
-		code, left = max(code, red), left+slow
+		red, slow, fast := newTestsIn(pkg, tests[pkg], goTest, o)
+		code, left, quick = max(code, red), left+slow, quick+fast
 	}
 	if left >= 1 {
-		leaveOut(out, int64(left), o, e)
+		o.f("new-tests: %d s of slow tests left out of its budget\n", int64(left))
 	}
+	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", quick, of, time.Since(began).Seconds())
+	judgeOn(out, quick, e)
 	return code
 }
 
+// newTestsLimit is the file, in out, that holds new-tests' budget row as hatch budget judges it:
+// the budgets file's row times the heads the push carries.
+const newTestsLimit = "new-tests.limit.yaml"
+
+// limitOn writes row to newTestsLimit in out, where the member started (a run by hand has no start
+// there, and nothing judges it).
+func limitOn(out, row string) error {
+	if _, ok := readIn(out, "new-tests.start"); !ok {
+		return nil
+	}
+	return writeIn(out, newTestsLimit, row)
+}
+
+// headsRow is a budgets file of new-tests' one row, limit, each head's share times heads.
+func headsRow(limit, each float64, heads int) string {
+	return fmt.Sprintf("format: 1\nbudgets:\n  - {id: new-tests, limit: %s, reason: \"%s s a head, %s\"}\n",
+		strconv.FormatFloat(limit, 'f', -1, 64), strconv.FormatFloat(each, 'f', -1, 64), headsSaid(heads))
+}
+
+func headsSaid(n int) string {
+	if n == 1 {
+		return "1 head"
+	}
+	return strconv.Itoa(n) + " heads"
+}
+
+// newTestsWords is what new-tests' words say: its runs, the budgets file, the heads the push
+// carries and the diff.
+type newTestsWords struct {
+	race          bool
+	limit         time.Duration
+	budgets, diff string
+	heads         int
+}
+
+// newTestsArgs reads new-tests' words: -race, then -timeout and its duration, then -budgets and
+// its file, then -heads and its count, then the diff; and false for any other words. A count
+// under 1, a branch with no merge on it, is 1: one head, the branch's own.
+func newTestsArgs(args []string) (newTestsWords, bool) {
+	w := newTestsWords{heads: 1}
+	if len(args) > 0 && args[0] == "-race" {
+		w.race, args = true, args[1:]
+	}
+	if len(args) < 3 || args[0] != "-timeout" {
+		return w, false
+	}
+	limit, err := time.ParseDuration(args[1])
+	if err != nil || limit <= 0 {
+		return w, false
+	}
+	w.limit, args = limit, args[2:]
+	if len(args) > 2 && args[0] == "-budgets" && args[1] != "" {
+		w.budgets, args = args[1], args[2:]
+	}
+	if len(args) > 2 && args[0] == "-heads" {
+		n, err := strconv.Atoi(args[1])
+		if err != nil {
+			return w, false
+		}
+		w.heads, args = max(n, 1), args[2:]
+	}
+	if len(args) != 1 {
+		return w, false
+	}
+	w.diff = args[0]
+	return w, true
+}
+
+// newTestArgs is go test's arguments for count shuffled runs of names, one package's changed
+// tests, each run given perRun, so the one -timeout over them is count times it: a machine's load
+// then slows the check without using up a time limit the runs share.
+func newTestArgs(names []string, count int, race bool, perRun time.Duration) []string {
+	a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(count), "-timeout", (perRun * time.Duration(count)).String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
+	if race {
+		a = append(a, "-race")
+	}
+	return a
+}
+
 // newTestsIn runs one package's changed tests, names, through goTest: each twice, then the quick
-// ones eight times more. It is that package's verdict and the seconds of its slow tests, no more
-// than its first run took.
-func newTestsIn(pkg string, names []string, goTest func([]string, int, string) ([]byte, error), o *lines) (int, float64) {
+// ones eight times more. It is that package's verdict, the seconds of its slow tests, no more
+// than its first run took, and the seconds of its quick ones over all their runs.
+func newTestsIn(pkg string, names []string, goTest func([]string, int, string) ([]byte, error), o *lines) (int, float64, float64) {
 	stream, runErr := goTest(names, slowTestRuns, pkg)
 	first := readNewRun(stream)
 	want := map[string]int{}
@@ -359,22 +448,24 @@ func newTestsIn(pkg string, names []string, goTest func([]string, int, string) (
 			want[n] = slowTestRuns // the first runs failed: the rest are not run
 		}
 	}
-	return judgeNew(pkg, names, want, readNewRun(stream), runErr, o), min(slow, first.pkgTook)
+	all := readNewRun(stream)
+	var quick float64
+	for _, n := range fast {
+		quick += all.took[n]
+	}
+	return judgeNew(pkg, names, want, all, runErr, o), min(slow, first.pkgTook), quick
 }
 
-// leaveOut moves new-tests' start, in out, on by secs, the slow tests' time, so its budget judges
-// the rest, and says so. With no start there (a run by hand), it only says.
-func leaveOut(out string, secs int64, o, e *lines) {
-	o.f("new-tests: %d s of slow tests left out of its budget\n", secs)
-	s, ok := readIn(out, "new-tests.start")
-	if !ok {
+// judgeOn sets new-tests' start, in out, quick seconds before now, the time its quick tests took
+// as go test reports each run, so its budget judges those alone: not the package builds, not what
+// a TestMain does before m.Run, not the slow tests. With no start there (a run by hand), it does
+// nothing.
+func judgeOn(out string, quick float64, e *lines) {
+	if _, ok := readIn(out, "new-tests.start"); !ok {
 		return
 	}
-	at, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
-	if err == nil {
-		err = writeIn(out, "new-tests.start", strconv.FormatInt(at+secs, 10)+"\n")
-	}
-	if err != nil {
+	at := time.Now().Unix() - int64(math.Round(quick))
+	if err := writeIn(out, "new-tests.start", strconv.FormatInt(at, 10)+"\n"); err != nil {
 		e.f("gate new-tests: its start: %v\n", err) // the budget then judges the whole time
 	}
 }

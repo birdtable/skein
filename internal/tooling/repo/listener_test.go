@@ -246,3 +246,6 @@ func TestPlainLinksNoAdapter(t *testing.T) {
 		}
 	}
 }
+
+// repoRoot is the module's root, from this package's folder.
+const repoRoot = "../../.."

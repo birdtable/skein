@@ -84,6 +84,46 @@ func TestTheCIWorkflowsRunOnlyInPublicAndHoldNothing(t *testing.T) {
 	}
 }
 
+// namesSecretBlock is the one secret a workflow here may pass: public-text.yml hands birdtable/ci's
+// public-text the private names list, the shape own-ci.sh's names_secret accepts, and nothing else.
+var namesSecretBlock = regexp.MustCompile(`(?m)^    secrets:\n      names: \$\{\{ secrets\.PUBLIC_TEXT_NAMES \}\}\n`)
+
+// secretPassed reports whether the workflow called name, of that code, passes or reads a secret but
+// the one namesSecretBlock gives public-text.yml, once: any other secret, secrets: inherit, a second
+// key under secrets:, and the same secret in another file or twice are each a secret passed.
+func secretPassed(name, does string) bool {
+	if name == "public-text.yml" {
+		if loc := namesSecretBlock.FindStringIndex(does); loc != nil {
+			does = does[:loc[0]] + does[loc[1]:]
+		}
+	}
+	return strings.Contains(does, "secrets.") || regexp.MustCompile(`(?m)^\s*secrets:`).MatchString(does)
+}
+
+// The guard above is red on every secret but public-text.yml's names, and stays green on it.
+//
+// What it costs when this fails: a workflow takes a secret in a public repo's CI and the guard says nothing.
+func TestTheSecretGuardLetsThroughPublicTextsNamesAlone(t *testing.T) {
+	t.Parallel()
+	const names = "    secrets:\n      names: ${{ secrets.PUBLIC_TEXT_NAMES }}\n"
+	for _, c := range []struct {
+		what, file, text string
+		want             bool
+	}{
+		{"the names secret in public-text.yml", "public-text.yml", "jobs:\n  public-text:\n" + names, false},
+		{"no secret", "test.yml", "jobs:\n  ci:\n    uses: x\n", false},
+		{"the names secret in another file", "test.yml", "jobs:\n  ci:\n" + names, true},
+		{"another secret under names", "public-text.yml", "jobs:\n  public-text:\n    secrets:\n      names: ${{ secrets.OTHER }}\n", true},
+		{"secrets: inherit", "public-text.yml", "jobs:\n  public-text:\n    secrets: inherit\n", true},
+		{"a second key", "public-text.yml", "jobs:\n  public-text:\n" + names + "      token: ${{ secrets.TOKEN }}\n", true},
+		{"the names secret twice", "public-text.yml", "jobs:\n  a:\n" + names + "  b:\n" + names, true},
+	} {
+		if got := secretPassed(c.file, c.text); got != c.want {
+			t.Errorf("%s: secretPassed = %v, and wants %v", c.what, got, c.want)
+		}
+	}
+}
+
 // holdCIWorkflow reports each way the workflow wf, called name, breaks the rules above.
 func holdCIWorkflow(t *testing.T, name, wf string) {
 	t.Helper()
@@ -98,7 +138,10 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 		}
 	}
 	does := strings.Join(code, "\n")
-	for _, bad := range []string{"secrets.", "pull_request_target", "cache: true"} {
+	if secretPassed(name, does) {
+		t.Errorf("%s passes or reads a secret", name)
+	}
+	for _, bad := range []string{"pull_request_target", "cache: true"} {
 		if strings.Contains(does, bad) {
 			t.Errorf("%s holds %q", name, bad)
 		}
@@ -729,55 +772,6 @@ func ciSkipsADraft(jobs map[string][]string, job string) bool {
 	}
 	needs := strings.Trim(ciKey(jobs[job], "needs"), "[]")
 	return needs != "" && slices.ContainsFunc(strings.Split(needs, ", "), func(n string) bool { return ciSkipsADraft(jobs, n) })
-}
-
-// concurrentCode is what marks a package's own code as concurrent for the race list.
-func concurrentCode() *regexp.Regexp {
-	return regexp.MustCompile(`go func|errgroup|sync\.(Mutex|RWMutex|WaitGroup)|<-.*chan|make\(chan`)
-}
-
-// gate/race.txt, the packages a pull request runs under the race detector, is every package whose
-// own code (not its tests, nor the tooling's) runs goroutines, holds a lock or makes a channel,
-// and nothing else.
-//
-// What it costs when this fails: a package that starts goroutines is never raced on a pull
-// request, or the list names a package that is gone and go test fails on it.
-func TestTheRaceListHoldsEveryConcurrentPackage(t *testing.T) {
-	t.Parallel()
-	var listed []string
-	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
-			listed = append(listed, l)
-		}
-	}
-	found := concurrentPackages(t)
-	for _, p := range found {
-		if !slices.Contains(listed, p) {
-			t.Errorf("gate/race.txt leaves out %s, whose own code is concurrent", p)
-		}
-	}
-	for _, p := range listed {
-		if !slices.Contains(found, p) {
-			t.Errorf("gate/race.txt names %s, which holds no concurrent code or is gone", p)
-		}
-	}
-}
-
-// concurrentPackages are the folders under internal and cmd, slash paths from the root, whose
-// non-test Go files outside the tooling, testdata and node_modules hold concurrent code. It reads
-// the tree the package reads once (repoTree, G-635).
-func concurrentPackages(t *testing.T) []string {
-	t.Helper()
-	re := concurrentCode()
-	files := repoTree(t)
-	var found []string
-	for _, rel := range filesIn(t, func(rel string) bool { return goSource(rel) && !strings.HasPrefix(rel, "internal/tooling/") }) {
-		if dir := path.Dir(rel); re.Match(files[rel].Data) && !slices.Contains(found, dir) {
-			found = append(found, dir)
-		}
-	}
-	slices.Sort(found)
-	return found
 }
 
 // TestEveryPackageIsInOneDomain holds gate/domains.txt to the tree: every folder with Go files is

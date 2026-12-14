@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-shell/shell"
@@ -51,6 +52,29 @@ func TestTheCommandLineCarriesEachAgentsFlags(t *testing.T) {
 	}
 	if _, err := c.Start(spec.StartSpec{Agent: "hub", SessionID: "hub-1"}); err == nil {
 		t.Error("a session id that is not a UUID was let through")
+	}
+}
+
+// The line typed to link a session to Remote Control again after a switch of
+// account carries the name the start passed as --remote-control=, so the
+// session is listed under one name before and after.
+//
+// What it costs when this fails: a re-linked session shows on the phone under
+// another name, or a bare /remote-control asks a person for one.
+func TestTheRelinkCarriesTheNameTheStartPassed(t *testing.T) {
+	t.Parallel()
+	got, err := (&Claude{}).Start(spec.StartSpec{Project: "acme", Agent: "builder-2", SessionID: sid, RemoteControl: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var name string
+	for _, a := range got.Argv {
+		if v, ok := strings.CutPrefix(a, "--remote-control="); ok {
+			name = v
+		}
+	}
+	if name == "" || spec.RemoteControlCommand("acme", "builder-2") != "/remote-control "+name {
+		t.Errorf("start passed %q, the relink types %q", name, spec.RemoteControlCommand("acme", "builder-2"))
 	}
 }
 

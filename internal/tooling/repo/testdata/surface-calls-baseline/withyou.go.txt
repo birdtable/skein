@@ -1,3 +1,0 @@
-withyou.go formation.Operator
-withyou.go ledger.Append
-withyou.go ledger.WithYouLine

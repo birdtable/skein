@@ -161,17 +161,31 @@ func Changed(poll time.Duration, paths ...string) Trigger {
 	}
 }
 
-// A Ledger reads a fleet's ledger as it stands.
-type Ledger func() ([]spec.LedgerLine, int, error)
+// A Ledger reads a fleet's ledger as it stands: its lines past the first
+// after, how many it holds in all, and how many did not parse. A poll that
+// holds after lines is handed only the lines since.
+type Ledger func(after int) (tail []spec.LedgerLine, total, bad int, err error)
 
-// LedgerOf is project's ledger under d, as the build wired it.
+// LedgerOf is project's ledger under d, as the build wired it: its own
+// tail where the book reads one, else every line, cut.
 func LedgerOf(d paths.Dirs, project string) Ledger {
-	return func() ([]spec.LedgerLine, int, error) {
+	return func(after int) ([]spec.LedgerLine, int, int, error) {
 		b, err := spec.WiredLedgerBook(d.State)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
-		return b.LedgerLines(project)
+		if t, ok := b.(spec.LedgerTail); ok {
+			return t.LedgerLinesAfter(project, after)
+		}
+		lines, bad, err := b.LedgerLines(project)
+		if err != nil {
+			return nil, 0, bad, err
+		}
+		var tail []spec.LedgerLine
+		if after < len(lines) {
+			tail = lines[max(after, 0):]
+		}
+		return tail, len(lines), bad, nil
 	}
 }
 
@@ -186,15 +200,15 @@ type where struct {
 // something in it: a line that is not a watch's own, a ledger cut short or a
 // line that does not read.
 func since(read Ledger, was where) (where, bool) {
-	lines, bad, err := read()
+	tail, total, bad, err := read(was.lines)
 	if err != nil {
 		return where{err: err}, false
 	}
-	now := where{lines: len(lines), bad: bad}
-	if len(lines) < was.lines || bad > was.bad {
+	now := where{lines: total, bad: bad}
+	if total < was.lines || bad > was.bad {
 		return now, true
 	}
-	for _, l := range lines[was.lines:] {
+	for _, l := range tail {
 		if l.Action != spec.LedgerWatch {
 			return now, true
 		}

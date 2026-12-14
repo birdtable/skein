@@ -33,6 +33,11 @@ import (
 // Program is skein-engine as it is built, once for the process.
 var Program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
 
+// Warm builds skein-engine, as Beside does on first use, and is its path,
+// empty when the build failed, which Beside then names. A TestMain calls it
+// before m.Run starts the tests' time limit.
+func Warm() string { return Program.Path() }
+
 // beside links skein-engine beside the skein at path, once for the process.
 // A shard's child finds the link its sibling made.
 var beside struct { //nolint:gochecknoglobals // one link per process, as the build is

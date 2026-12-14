@@ -85,8 +85,8 @@ If you're looking for something, start here.
     tooling/     what only tests use, outside the architecture design's layers:
       screens/     the README's pictures, drawn from what the tests print
       repo/        tests over the repository itself: R7's guard (hatch names over r7names'
-                   list, and .gitleaks.toml's rules), the changelog, and the architecture design's layers
-                   (layers_test.go, its baseline in testdata/)
+                   list, and .gitleaks.toml's rules), the changelog, the workflows and the release;
+                   the layers are depguard's rows in .golangci.yml
       r7names/     R7's list for hatch names: the floor's digests and a real roster's names;
                    r7list/ writes it outside the tree
       register/    docs/register, one file per bug or gap: each row checked, and the table

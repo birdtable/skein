@@ -1,1 +1,0 @@
-internal/view/read/home.go 1

@@ -14,7 +14,8 @@ import (
 // down. The stop holds each agent in the fleet's holds, every round of the watch
 // after the closes plans each as held and starts nothing, and only a
 // person's up --apply releases them, which starts all three again. start
-// NAME --apply releases its one.
+// NAME --apply releases its one. A dry stop holds nothing: that is
+// TestADryStopHoldsNothing's.
 //
 // What it costs when this fails: the operator stands the fleet down for
 // the night and the watch starts every agent again seconds after its
@@ -32,15 +33,20 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	for range 3 {
+	starts := func() int { return strings.Count(calls(t, env), "new-session") }
+	// the lead starts first and the two under it once it is at its prompt:
+	// an up a round, at most three
+	for i := 0; i < 3 && starts() < 3; i++ {
 		if r := run("up", "--apply"); r.Code != 0 {
 			t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 		}
 	}
-	starts := func() int { return strings.Count(calls(t, env), "new-session") }
 	if starts() != 3 {
 		t.Fatalf("the team did not start:\n%s", calls(t, env))
 	}
+	// w reads for a change every 250 ms, not every 2 s, so its
+	// rounds come soon after the stop's closes land
+	env["SKEIN_WATCH_POLL"] = "250ms"
 	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
 	until := func(what string, ok func() bool) {
 		t.Helper()
@@ -53,12 +59,6 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	until("the watch's first round", func() bool { return strings.Contains(w.Out(), "the watch started") })
 
-	if r := run("stop", "--all"); r.Code != 0 || !strings.Contains(r.Out(), "would hold builder, e2e, lead down until skein up --apply") {
-		t.Fatalf("dry: exit %d:\n%s", r.Code, r.Out())
-	}
-	if r := run("plan"); strings.Contains(r.Out(), "held down by skein stop") {
-		t.Fatalf("a dry run held agents down:\n%s", r.Out())
-	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "--all", "--apply", "--wait", "20s")
 	done()
@@ -83,17 +83,25 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 
+	// w ends before a person releases the holds. It is run by hand
+	// for a fleet the Engine does not own, so start's and up's Commands go
+	// to the Engine's worker on call, a process apart, whose turn w's
+	// rounds do not take: the round a release triggers and the Command
+	// would each start the agent, and the second fail with a duplicate
+	// session. An owned fleet's one worker takes both in turn.
+	w.Stop()
 	if r := run("start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
 		t.Fatalf("start lead --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder, e2e, held down by a stop") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	until("the rest started again", func() bool { return starts() >= 5 })
+	if n := starts(); n != 6 {
+		t.Errorf("%d sessions started in all, not the three and the three again:\n%s", n, calls(t, env))
+	}
 	if r := run("plan"); strings.Contains(r.Out(), "held down by skein stop") {
 		t.Errorf("the holds outlived up --apply:\n%s", r.Out())
 	}
-	w.Stop()
 }
 
 // oneBuilder is a one-agent project whose builder is pushed and whose setup

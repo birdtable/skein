@@ -22,30 +22,42 @@ import (
 // wait out a fetch every round (#661's review).
 const rosterFetchAge = time.Minute
 
-// rosterBehind is the line saying the roster at file is in a clone behind
-// its origin's default branch, so the commits pushed to it are not what
-// skein runs, "" when it is current, and unread, what could not be
+// rosterBehind is the line saying the roster at file, f's, is in a clone
+// behind its origin's default branch, so the commits pushed to it are not
+// what skein runs, "" when it is current, and unread, what could not be
 // read when a reading failed. A roster in no clone, or in one whose origin
 // sets no default branch, has nothing to be behind, and says nothing; any
-// other failure is unread, never "in step" (R5). Only a roster at the top
-// of its working tree is in a roster clone: one further down is a file in
-// a repo that holds more than the roster, such as a project's own or
-// skein's testdata, and is not skein's to read so. fetch is the watch's,
+// other failure is unread, never "in step" (R5). Which clone is a roster's
+// is rosterLag's. A clean clone the round could fast-forward is named with
+// the round's own refusal where it has one (ffRefusal), so status never
+// says the round moves a clone it refuses. f is nil for a roster
+// that does not load, read as rosterLag reads one. fetch is the watch's,
 // which fetches the clone first, at most once in rosterFetchAge; the
 // commands that only read compare with the last fetch. It changes nothing,
 // and blocks nothing: a start and check go on whatever it says (R9).
-func rosterBehind(ctx context.Context, file string, fetch bool) (line, unread string) {
-	clone, l, unread := rosterLag(ctx, file, fetch)
+func rosterBehind(ctx context.Context, d paths.Dirs, f *formation.Formation, file string, fetch bool) (line, unread string) {
+	clone, l, unread := rosterLag(ctx, d, f, file, fetch)
 	if clone == "" || l.Behind == 0 {
 		return "", unread
+	}
+	if f != nil && l.FastForward() {
+		if why := ffRefusal(ctx, d, f, clone); why != "" {
+			return refusedLine(clone, l, why), ""
+		}
 	}
 	return behindLine(clone, l, ""), ""
 }
 
 // rosterLag is the roster at file's clone and its Lag, as rosterBehind
 // reads them: clone "" for a roster that is in no roster clone or has
-// nothing to be behind, and unread for a reading that failed.
-func rosterLag(ctx context.Context, file string, fetch bool) (clone string, l gitread.Lag, unread string) {
+// nothing to be behind, and unread for a reading that failed. A roster at
+// the top of its working tree is in a roster clone, and so is one further
+// down when f names that clone's repo as where its phase or run logs are
+// (ownsClone): several projects' rosters share one clone, each in a
+// folder of its own. Any other roster further down is a file in a
+// repo that holds more than the roster, such as a project's own or
+// skein's testdata, and is not skein's to read so.
+func rosterLag(ctx context.Context, d paths.Dirs, f *formation.Formation, file string, fetch bool) (clone string, l gitread.Lag, unread string) {
 	dir, err := filepath.Abs(filepath.Dir(file))
 	if err != nil {
 		return "", gitread.Lag{}, err.Error()
@@ -59,7 +71,7 @@ func rosterLag(ctx context.Context, file string, fetch bool) (clone string, l gi
 		return "", gitread.Lag{}, err.Error()
 	case serr != nil:
 		return "", l, fmt.Sprintf("whether %s is its clone %s can't be told: %v", dir, clone, serr) // l is still the zero Lag
-	case !same:
+	case !same && (f == nil || !ownsClone(d, f, clone)):
 		return "", gitread.Lag{}, ""
 	}
 	if fetch {
@@ -135,60 +147,118 @@ func rosterUnread(why string) string {
 	return "roster lag not read: " + why
 }
 
-// rosterCurrent is the watch's step on f's roster clone, after its fetch
-// (#657): a clean clone behind its
-// origin's default branch is fast-forwarded through GitWrite, the roster's
-// own clone and nothing else, and what it applied is logged to the ledger;
-// the round's reread then runs on the new roster. A diverged or dirty
-// clone, one that is also the main clone of a repo f's agents work in
-// (never a project clone), or one whose fast-forward fails, is left as it
-// is and named, as rosterBehind names it. It returns the line saying what
-// was applied, "" for none, and rosterBehind's two.
-func rosterCurrent(ctx context.Context, d paths.Dirs, f *formation.Formation, by string) (applied, line, unread string) {
-	clone, l, unread := rosterLag(ctx, f.Path(), true)
-	switch {
-	case clone == "" || l.Behind == 0:
-		return "", "", unread
-	case !l.FastForward():
-		return "", behindLine(clone, l, ""), ""
-	case agentsClone(d, f, clone):
-		return "", refusedLine(clone, l, "it is also the main clone of a repo the roster's agents work in, or holds an agent's folder, which skein does not move"), ""
-	case GitWrite == nil:
-		return "", refusedLine(clone, l, "no git writer is wired"), ""
+// A rosterStep is the round's step on its roster clone: Applied, the line
+// saying what it applied, Line, rosterBehind's line for a clone left
+// behind, and Unread, a reading that failed. For a clone left behind, Why
+// is what kept it, without the counts and commits each round changes, so
+// rounds with one cause read alike (a changed tracked path is named in
+// it), InWay the untracked files a failed merge would have overwritten,
+// and Clone and Default the clone and origin's default branch.
+type rosterStep struct {
+	Applied, Line, Unread string
+	Clone, Default, Why   string
+	InWay                 []string
+}
+
+// rosterStepOf is the watch's step on f's roster clone, after its fetch
+// (#657): a clean clone behind its origin's default branch is
+// fast-forwarded through GitWrite, the roster's own clone and nothing
+// else, and what it applied is logged to runs.jsonl; the round's reread
+// then runs on the new roster. A diverged or dirty clone, one ffRefusal
+// refuses, or one whose fast-forward fails, is left as it is and named,
+// as rosterBehind names it.
+func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by string) rosterStep {
+	clone, l, unread := rosterLag(ctx, d, f, f.Path(), true)
+	if clone == "" || l.Behind == 0 {
+		return rosterStep{Unread: unread}
 	}
-	// a checkout runs the filters and drivers the clone's own config names,
-	// as the watch's user: refused, as a fetch refuses its programs (#237;
-	// #663's proof ran a filter.<name>.smudge)
-	if err := gitread.RefuseCheckoutConfig(ctx, clone); err != nil {
-		return "", refusedLine(clone, l, "skein does not fast-forward it: "+err.Error()), ""
+	s := rosterStep{Clone: clone, Default: l.Default}
+	left := func(line, why string) rosterStep {
+		s.Line, s.Why = line, why
+		return s
+	}
+	if !l.FastForward() {
+		return left(behindLine(clone, l, ""), l.Why())
+	}
+	if why := ffRefusal(ctx, d, f, clone); why != "" {
+		return left(refusedLine(clone, l, why), why)
+	}
+	if GitWrite == nil {
+		return left(refusedLine(clone, l, "no git writer is wired"), "no git writer is wired")
 	}
 	gitDir, err := gitread.GitDir(ctx, clone)
 	if err != nil {
-		return "", behindLine(clone, l, "its git folder could not be read: "+err.Error()), ""
+		why := "its git folder could not be read: " + err.Error()
+		return left(behindLine(clone, l, why), "the fast-forward failed: "+why)
 	}
 	// read again just before the merge: still on its branch, clean, and an
 	// ancestor of origin's, as it was read above (#663's review)
 	if now, err := gitread.LagOf(ctx, clone); err != nil || !now.FastForward() || now.Behind != l.Behind {
-		return "", refusedLine(clone, l, "it changed while it was read, and is read again at the next round"), ""
+		const why = "it changed while it was read, and is read again at the next round"
+		return left(refusedLine(clone, l, why), why)
 	}
 	if err := GitWrite.FastForward(ctx, clone, l.Default, filepath.Join(gitDir, "index.lock")); err != nil {
 		why := err.Error()
 		if errors.Is(err, workspace.ErrLocked) {
 			why += ", the roster is fast-forwarded at a later round"
 		}
-		return "", behindLine(clone, l, why), ""
+		s.InWay = untrackedInTheWay(why)
+		first, _, _ := strings.Cut(why, "\n")
+		return left(behindLine(clone, l, why), "the fast-forward failed: "+strings.TrimSuffix(first, ":"))
 	}
-	applied = fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
-	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: applied, By: by}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
-	return applied, "", ""
+	s.Applied = fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
+	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: s.Applied, By: by}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+	return s
+}
+
+// ffRefusal is why the round does not fast-forward f's roster clone, clean
+// and behind: one an agent works in (agentsClone), or one whose own config
+// names a program a checkout runs, which would run as the watch's user and
+// is refused as a fetch refuses its programs (#237; #663's proof ran a
+// filter.<name>.smudge). "" when the round moves it. The round and every
+// reader of the lag ask it, so they say the same.
+func ffRefusal(ctx context.Context, d paths.Dirs, f *formation.Formation, clone string) string {
+	if agentsClone(d, f, clone) {
+		return "it is also the main clone of a repo the roster's agents work in, or holds an agent's folder, which skein does not move"
+	}
+	if err := gitread.RefuseCheckoutConfig(ctx, clone); err != nil {
+		return "skein does not fast-forward it: " + err.Error()
+	}
+	return ""
+}
+
+// ownsClone is whether f names clone's repo as where its phase or its run
+// logs are: the roster's own clone, then, wherever in it the roster sits.
+// A clone that can't be resolved is not f's.
+func ownsClone(folders paths.Dirs, f *formation.Formation, clone string) bool {
+	repos := make([]string, 0, 2)
+	if f.Phase != nil {
+		repos = append(repos, f.Phase.Repo)
+	}
+	for _, r := range f.RunLogs() {
+		repos = append(repos, r.Repo)
+	}
+	for _, repo := range repos {
+		if d, err := f.CloneDir(folders, repo); err == nil {
+			if same, err := lifecycle.SameFolder(d, clone); err == nil && same {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // agentsClone is whether clone is the main clone of a repo one of f's
 // agents works in, whose worktrees hang off it, or holds an agent's own
-// folder (a dir = pointing into it, #663's review).
+// folder (a dir = pointing into it, #663's review). The roster's own clone
+// (ownsClone) is not refused for the agents' worktrees off it, which a
+// fast-forward of its checkout never touches: several projects share it,
+// and some of their agents work in its repo. An agent's folder in
+// it still is.
 func agentsClone(folders paths.Dirs, f *formation.Formation, clone string) bool {
+	own := ownsClone(folders, f, clone)
 	for _, a := range f.Agents {
-		if d, err := f.CloneDir(folders, a.Repo); a.Repo != "" && err == nil && lifecycle.MaybeSame(d, clone) { // one that can't be told is not moved: an agent's clone is never the roster's to move
+		if d, err := f.CloneDir(folders, a.Repo); !own && a.Repo != "" && err == nil && lifecycle.MaybeSame(d, clone) { // one that can't be told is not moved: an agent's clone is never the roster's to move
 			return true
 		}
 		if d, err := f.AgentDir(folders, a); err == nil && lifecycle.MaybeWithin(clone, d) {

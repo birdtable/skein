@@ -1,0 +1,3 @@
+body: |-
+  - If the round leaves a roster clone behind its origin for the same reason three rounds in a row, the roster's top agents now get one note about it. The note names the clone, the reason (for example an untracked file where a pushed commit adds the same path), the files in the way, and the `git merge --ff-only` line that applies the commits once the way is clear. Each reason is told once; a new reason is told again, and the count ends when the round moves the clone. Before, the only sign was a line in `skein status`, and a fast-forward could keep failing for hours.
+time: 2026-12-13T22:55:00.000000Z

@@ -54,6 +54,10 @@ const (
 	// itself after each of its last starts, and no round starts it again
 	// until skein start does. Its lead is told once a hold.
 	RestartBound = "held by the restart bound"
+	// RosterStuck is a roster clone the round has left behind its origin
+	// for one cause round after round: no agent's, Agent is "roster", and
+	// the roster's top agents are told once a cause.
+	RosterStuck = "clone not fast-forwarded"
 )
 
 // Thresholds are when a quiet agent becomes a finding.
@@ -528,6 +532,18 @@ func HoldFinding(agent, parent, reason string, since *time.Time) Finding {
 		return OutsideFinding(agent, parent, reason)
 	}
 	return RestartFinding(agent, parent, reason, *since)
+}
+
+// RosterFinding is the finding for a roster clone the round leaves behind
+// for one cause, from since, its first round, with detail the cause and
+// its fix in words: told to tops, the roster's top agents, the first as
+// its lead and the rest beside, once an episode.
+func RosterFinding(tops []string, since time.Time, detail string) Finding {
+	f := Finding{Agent: "roster", Kind: RosterStuck, Since: since, Detail: detail}
+	if len(tops) > 0 {
+		f.Lead, f.Senders = tops[0], slices.Clone(tops[1:])
+	}
+	return f
 }
 
 // HostFinding is the finding for a fault of the machine itself, from

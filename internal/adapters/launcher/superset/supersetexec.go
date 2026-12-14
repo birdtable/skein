@@ -72,8 +72,11 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 }
 
 // Register registers Superset with Exec in l, as cmd/skein's wire does.
+// Every launcher it makes shares one memory of the terminals (seen.go): a
+// round's plan and status each make one, and so does the next round.
 func Register(l *spec.Launchers) error {
+	memo := &terminalMemory{}
 	return l.Add(supersetProgram, func(o spec.LauncherOptions) spec.Launcher {
-		return &Launcher{Run: o.Runner(), Project: o.SupersetProject, Records: o.Records, Folder: o.Folder, Layout: o.Layout, Alive: o.Alive}
+		return &Launcher{Run: o.Runner(), Project: o.SupersetProject, Records: o.Records, Folder: o.Folder, Layout: o.Layout, Alive: o.Alive, memo: memo}
 	}, Exec)
 }

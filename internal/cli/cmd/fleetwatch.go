@@ -28,7 +28,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
-	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, book), plan.Changed(statusPoll, fl.Roster.Path())}
+	triggers := []plan.Trigger{plan.RunsChanged(watchPoll(), book), plan.Changed(watchPoll(), fl.Roster.Path())}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor))
@@ -38,6 +38,9 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
+	// the rounds that left the roster clone behind for one cause, told to
+	// the top agents from the third
+	var stuck stuckRoster
 	// the held notes each agent was nudged for, and what its rounds could not tell
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
@@ -47,7 +50,9 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
-			applied, line, unread := roundRepairs(ctx, fl)
+			step := roundRepairs(ctx, fl)
+			applied, line, unread := step.Applied, step.Line, step.Unread
+			stuckRosterFindings := stuck.note(step, fl.Roster, fl.Now())
 			fl = reread(fl)
 			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
 			p, code := planFor(ctx, fl)
@@ -89,7 +94,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(ctx, fl.Roster, &st)
-			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx)))
+			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), stuckRosterFindings))
 			untold.Say(err, ui.Warn, con.Info)
 			return p, nil
 		}}

@@ -149,6 +149,17 @@ type Accepter interface {
 	Unaccepted(ctx context.Context, home, mode string) string
 }
 
+// A MoveApprover is a runtime that holds a running session at a dialog when
+// the machine's login moves to another account, and keeps a "don't ask
+// again" answer for a move in its own file. ApproveMoves approves, in the
+// home labelled home, every move between the accounts the home has known,
+// before a start, and says how many; UnapprovedMoves is how many it would,
+// for the plan (R1).
+type MoveApprover interface { //nolint:iface // a port: the runtime fills it and plan calls it, outside spec
+	ApproveMoves(ctx context.Context, home string) (approved int, err error)
+	UnapprovedMoves(ctx context.Context, home string) int
+}
+
 // A KeyOwner is a runtime that owns the keys of its own block,
 // [runtime.<name>] in a kind's or an agent's file (P12): the
 // core never parses them. roster/read carries the block as TOML decoded it,
@@ -371,6 +382,14 @@ func Env(s StartSpec) map[string]string {
 // the operator's phone, where a list of bare agent names cannot say which
 // project's "builder-2" is which: "<project> · <agent>".
 func RemoteName(project, agent string) string { return project + " · " + agent }
+
+// RemoteControlCommand is what is typed into a running session to link it to
+// Remote Control again, after a switch of account dropped the link: the
+// slash command with the name its start passed as --remote-control=, so the
+// phone lists it under the same name, never a bare /remote-control.
+func RemoteControlCommand(project, agent string) string {
+	return "/remote-control " + RemoteName(project, agent)
+}
 
 // NewSessionID is a random UUID, version 4, as Claude's --session-id takes:
 // the standard library's (A-18), lowercase 8-4-4-4-12 as before. Its error

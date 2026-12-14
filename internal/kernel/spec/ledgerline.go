@@ -68,6 +68,7 @@ const (
 	LedgerIncluded = "included" // the ignored files copied into an agent's folder before its start
 	LedgerArmed    = "armed"    // a main clone armed with its repo's hooks from origin's default branch
 	LedgerBlocked  = "blocked"  // refused start: its folder is a path skein does not own, or its clone is not one
+	LedgerRelinked = "relinked" // a running session linked to Remote Control again after its home's account moved: Account is the one it links on
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:
@@ -150,6 +151,13 @@ type LedgerBook interface {
 	// LedgerLines is every line of project's ledger, oldest first, and how
 	// many did not parse.
 	LedgerLines(project string) ([]LedgerLine, int, error)
+}
+
+// A LedgerTail is a LedgerBook that reads project's lines past the first
+// after, and how many there are in all, copying none before them: what a
+// poll that holds after lines asks.
+type LedgerTail interface { //nolint:iface // port: facts/ledger implements it and plan calls it, outside this package
+	LedgerLinesAfter(project string, after int) (tail []LedgerLine, total, bad int, err error)
 }
 
 // WiredLedgerBook is the ledger under the state folder state that the build

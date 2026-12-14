@@ -16,6 +16,27 @@ func Read(d paths.Dirs, project string) (out []Line, bad int, err error) {
 	return b.Lines(d, project)
 }
 
+// ReadAfter is project's lines past the first after, and how many there
+// are in all: the wired Book's own tail where it reads one, else Read's,
+// cut.
+func ReadAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if t, ok := b.(Tailer); ok {
+		return t.LinesAfter(d, project, after)
+	}
+	lines, bad, err := b.Lines(d, project)
+	if err != nil {
+		return nil, 0, bad, err
+	}
+	if after < len(lines) {
+		tail = lines[max(after, 0):]
+	}
+	return tail, len(lines), bad, nil
+}
+
 // QueuedSince is when each agent of project first queued in its current
 // wait: its first queued line after its last start, or nothing for an
 // agent not waiting.
@@ -107,7 +128,7 @@ func ClosedSince(lines []Line, agent string) bool {
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
-		if l.Agent != agent || l.Action == spec.LedgerDecision {
+		if l.Agent != agent || l.Action == spec.LedgerDecision || l.Action == Relinked {
 			continue
 		}
 		switch l.Action {
@@ -175,11 +196,31 @@ func Ending(lines []Line, agent string) (asked, finished bool) {
 // Runs is agent's LastRan and Unended in lines, the fields of the plan's
 // own Runs, which converts it.
 type Runs struct {
-	Last    time.Time
-	Unended []time.Time
+	Last     time.Time
+	Unended  []time.Time
+	Relinked string
 }
 
 // RunsOf is agent's Runs in lines.
 func RunsOf(lines []Line, agent string) Runs {
-	return Runs{Last: LastRan(lines, agent), Unended: Unended(lines, agent)}
+	return Runs{Last: LastRan(lines, agent), Unended: Unended(lines, agent), Relinked: LastRelinked(lines, agent)}
+}
+
+// LastRelinked is the account agent's run last linked to Remote Control on
+// again, from its last relinked line since its last start, resume or
+// adoption: "" when none has been sent since.
+func LastRelinked(lines []Line, agent string) string {
+	on := ""
+	for _, l := range lines {
+		if l.Agent != agent {
+			continue
+		}
+		switch l.Action {
+		case Started, Resumed, Adopted:
+			on = ""
+		case Relinked:
+			on = l.Account
+		}
+	}
+	return on
 }

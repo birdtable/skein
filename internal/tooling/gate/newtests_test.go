@@ -7,10 +7,14 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -131,8 +135,8 @@ func TestEachNewTestPassesAllTenRunsOrIsRed(t *testing.T) {
 
 // Test: a changed test whose run takes longer than slowTest, an acceptance case that runs the
 // binary, runs twice and not ten times, is said with its time and its count, and that time is left
-// out of new-tests' budget (its start moves on by it); a quick one beside it in the same package
-// still runs ten times, and the budget still judges its time.
+// out of new-tests' budget; a quick one beside it in the same package still runs ten times, and
+// the budget judges its time alone (its start is set that long before now).
 //
 // What it costs when this fails: a push or a drain that changes an acceptance case is red over
 // new-tests' 20 s budget with no test failing, ten runs of 30 s each (drain 81), and the change
@@ -188,7 +192,132 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 		}
 	}
 	got, err := os.ReadFile(filepath.Join(dir, "new-tests.start"))
-	if at, _ := strconv.Atoi(strings.TrimSpace(string(got))); err != nil || at != 1060 {
-		t.Errorf("new-tests' start = %q (%v), want 1060: the slow test's 60 s left out of its budget", got, err)
+	at, _ := strconv.ParseInt(strings.TrimSpace(string(got)), 10, 64)
+	if ago := time.Now().Unix() - at; err != nil || ago < 1 || ago > 3 {
+		t.Errorf("new-tests' start = %q (%v), %d s ago, want the quick test's 1 s: the slow test's 60 s left out of its budget", got, err, ago)
+	}
+}
+
+// Each of new-tests' runs has the time a run is given, so the go test over
+// them holds count times it: a load that slows every run slows the check,
+// and does not use up one shared time limit by the third run.
+//
+// What it costs when this fails: under load a test whose one run takes 7 s
+// fails new-tests on its own deadline, as "ran past 1s", with nothing
+// wrong in it.
+func TestEachNewTestRunHasItsOwnTime(t *testing.T) {
+	t.Parallel()
+	a := newTestArgs([]string{"TestA", "TestB"}, 10, false, 30*time.Second)
+	if i := slices.Index(a, "-timeout"); i < 0 || a[i+1] != "5m0s" {
+		t.Errorf("ten runs of 30 s: %q", a)
+	}
+	if !slices.Contains(a, "-count=10") || !slices.Contains(a, "^(TestA|TestB)$") || slices.Contains(a, "-race") {
+		t.Errorf("args: %q", a)
+	}
+	if a := newTestArgs([]string{"TestA"}, 2, true, time.Second); !slices.Contains(a, "-race") || a[slices.Index(a, "-timeout")+1] != "2s" {
+		t.Errorf("race, two runs of 1 s: %q", a)
+	}
+}
+
+// new-tests' budget is the time its tests took, the sum of each run's own
+// elapsed time as go test reports it, and not the package's build or what
+// its TestMain does before m.Run: it sets its start that long before now,
+// and says both it and the wall time, so the builds stay seen. Here a
+// TestMain sleeps 1 s before ten runs of a test that does nothing.
+//
+// What it costs when this fails: a package that builds its programs in
+// TestMain reads as over budget for the builds, and the budget says
+// nothing of how fast its new tests are.
+func TestNewTestsBudgetIsItsTestsTime(t *testing.T) {
+	t.Parallel()
+	gate := testkit.Build("./internal/tooling/gate").Path()
+	if gate == "" {
+		t.Fatal("go build the gate failed")
+	}
+	dir := isolate.TempDir(t)
+	goVersion := strings.TrimPrefix(regexp.MustCompile(`(?m)^go \S+`).FindString(read(t, "go.mod")), "go ")
+	write(t, dir, "go.mod", "module plant\n\ngo "+goVersion+"\n")
+	write(t, dir, "slow/slow_test.go", "package slow\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"+
+		"func TestMain(m *testing.M) {\n\ttime.Sleep(time.Second)\n\tos.Exit(m.Run())\n}\n\n"+
+		"func TestQuick(t *testing.T) {\n\t_ = os.Getpid()\n}\n")
+	files := isolate.TempDir(t)
+	diff := write(t, files, "new-tests.diff", "+++ b/slow/slow_test.go\n@@ -0,0 +13,3 @@\n")
+	write(t, files, "new-tests.start", "1000\n")
+	budgets := write(t, files, "budgets.yaml", "format: 1\nbudgets:\n  - {id: new-tests, limit: 20, reason: \"a fixture\"}\n")
+	env := append(testkit.Clean(os.Environ()), "GOWORK=off", "GOFLAGS=")
+	out, code := isolate.Exec(t, dir, env, "", gate, "-out", files, "new-tests", "-timeout", "30s", "-budgets", budgets, diff)
+	if code != 0 || !strings.Contains(out, "ok: ./slow TestQuick, 10 shuffled runs each") {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	b, err := os.ReadFile(filepath.Join(files, "new-tests.start"))
+	at, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	if ago := time.Now().Unix() - at; err != nil || ago > 1 {
+		t.Errorf("start %q (%v), %d s ago, want the ten runs' time, under the 1 s TestMain sleeps", b, err, ago)
+	}
+	m := regexp.MustCompile(`new-tests: tests (\d+)s of 20s \(1 head\); wall (\d+)s \(builds and warm-up\)`).FindStringSubmatch(out)
+	if m == nil {
+		t.Fatalf("no line with both times:\n%s", out)
+	}
+	if wall, _ := strconv.Atoi(m[2]); wall < 1 {
+		t.Errorf("wall %ss, want at least the 1 s TestMain sleeps:\n%s", m[2], out)
+	}
+}
+
+// new-tests' budget is its row's 20 s for each head the push carries, a drain's first-parent
+// merges since its base (-heads), and a branch with none is one head: 33 s of quick tests is red on
+// a builder's branch and green in a drain of four. Its line names both numbers and the heads, and
+// the row it writes is the one hatch budget judges, read by the Taskfile's ROW pattern.
+//
+// What it costs when this fails: a drain that carries four heads, each with tests well inside its
+// own 20 s, is red over one fixed total with no test failing (drain 86: 33 s of 20 s), and batching,
+// the drain's whole point, is what fails it.
+func TestNewTestsBudgetIsTwentySecondsForEachHead(t *testing.T) {
+	t.Parallel()
+	row := regexp.MustCompile(`\{id: (?P<id>[a-z0-9-]+), limit: (?P<limit>[0-9.]+)`)
+	for _, c := range []struct {
+		heads []string
+		says  string
+		limit string
+	}{
+		{nil, "new-tests: tests 33s of 20s (1 head); wall", "20"},
+		{[]string{"-heads", "0"}, "new-tests: tests 33s of 20s (1 head); wall", "20"},
+		{[]string{"-heads", "1"}, "new-tests: tests 33s of 20s (1 head); wall", "20"},
+		{[]string{"-heads", "4"}, "new-tests: tests 33s of 80s (4 heads); wall", "80"},
+	} {
+		dir := isolate.TempDir(t)
+		file := filepath.Join(dir, "p", "p_test.go")
+		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		for name, text := range map[string]string{
+			file:                                  "package p\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) {}\n",
+			filepath.Join(dir, "new-tests.diff"):  "+++ b/" + file + "\n@@ -0,0 +1,5 @@\n",
+			filepath.Join(dir, "new-tests.start"): "1000\n",
+			filepath.Join(dir, "budgets.yaml"):    "format: 1\nbudgets:\n  - {id: new-tests, limit: 20, reason: \"a fixture\"}\n",
+		} {
+			if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run := func(_ context.Context, args []string) ([]byte, error) {
+			n, _ := strconv.Atoi(strings.TrimPrefix(args[slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-count=") })], "-count="))
+			out := make([]string, 0, n)
+			for range n {
+				out = append(out, `{"Action":"pass","Package":"p","Test":"TestQuick","Elapsed":3.3}`)
+			}
+			return events(out...), nil
+		}
+		args := append(append([]string{"-timeout", "30s", "-budgets", filepath.Join(dir, "budgets.yaml")}, c.heads...), filepath.Join(dir, "new-tests.diff"))
+		var out, errs strings.Builder
+		if code := newTests(t.Context(), dir, args, run, &lines{w: &out}, &lines{w: &errs}); code != 0 || !strings.Contains(out.String(), c.says) {
+			t.Errorf("%q: exit %d, want 0 saying %q:\n%s%s", c.heads, code, c.says, out.String(), errs.String())
+		}
+		got, err := os.ReadFile(filepath.Join(dir, newTestsLimit))
+		if m := row.FindStringSubmatch(string(got)); err != nil || m == nil || m[1] != "new-tests" || m[2] != c.limit {
+			t.Errorf("%q: the row hatch budget judges = %q (%v), want new-tests' limit %s", c.heads, got, err, c.limit)
+		}
+	}
+	if _, ok := newTestsArgs([]string{"-timeout", "30s", "-heads", "four", "d"}); ok {
+		t.Error("a count that is not a number is read")
 	}
 }

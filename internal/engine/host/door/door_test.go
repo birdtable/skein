@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-socket/peer"
 	"github.com/birdtable/go-testkit"
 
@@ -40,10 +41,10 @@ func opened(t *testing.T) (*Door, string) {
 
 // up asks the socket at addr "are you up".
 func up(ctx context.Context, addr string) (spec.EngineUp, int, error) {
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, addr)
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+UpPath, nil)
 	if err != nil {
 		return spec.EngineUp{}, 0, err
@@ -92,7 +93,7 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	}
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+UpPath, nil)
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", d.Addr())
+		return dial.Local(ctx, d.Addr())
 	}}, Timeout: 10 * time.Second}
 	if resp, err := client.Do(req); err != nil || resp.StatusCode == http.StatusOK {
 		t.Errorf("a POST was answered: %v %v", resp, err)
@@ -206,7 +207,7 @@ func TestAnotherAccountsConnectionIsClosedBeforeAByteIsRead(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- d.Serve(ctx) }()
 		client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", d.Addr())
+			return dial.Local(ctx, d.Addr())
 		}}, Timeout: 10 * time.Second}
 		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+OwnPath, strings.NewReader(own))
 		resp, err := client.Do(req)

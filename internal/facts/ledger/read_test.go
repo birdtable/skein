@@ -77,6 +77,7 @@ func TestEndingTellsAFinishedAgentFromACrashAndAParkedOne(t *testing.T) {
 // What it costs when this fails: a session a host reboot killed after its
 // start is read as one that exited on its own, and the plan sleeps it.
 func TestLastRanIsAStartNothingEndedSince(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 28, 0, 23, 0, 0, time.UTC)
 	started := Line{Agent: "lead-1", Action: Started, At: at}
 	for _, c := range []struct {
@@ -88,10 +89,37 @@ func TestLastRanIsAStartNothingEndedSince(t *testing.T) {
 		{[]Line{started, {Agent: "lead-1", Action: Closed, At: at.Add(time.Hour)}}, time.Time{}},
 		{[]Line{started, {Agent: "lead-1", Action: Parked, At: at.Add(time.Hour)}}, time.Time{}},
 		{[]Line{started, {Agent: "builder-2", Action: Closed, At: at.Add(time.Hour)}}, at},
+		{[]Line{started, {Agent: "lead-1", Action: Relinked, At: at.Add(time.Hour)}}, at},
 		{nil, time.Time{}},
 	} {
 		if got := LastRan(c.lines, "lead-1"); !got.Equal(c.want) {
 			t.Errorf("%+v: %v, want %v", c.lines, got, c.want)
+		}
+	}
+}
+
+// A relink's account is the run's until its next start: the last relinked
+// line since the start, "" before any and after a start or resume.
+//
+// What it costs when this fails: a switch is relinked every round, or a
+// new run carries its last run's link and is never relinked.
+func TestLastRelinkedIsTheRunsLastRelink(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 10, 28, 0, 23, 0, 0, time.UTC)
+	started := Line{Agent: "lead-1", Action: Started, At: at}
+	relinked := func(acct string) Line { return Line{Agent: "lead-1", Action: Relinked, Account: acct} }
+	for _, c := range []struct {
+		lines []Line
+		want  string
+	}{
+		{[]Line{started}, ""},
+		{[]Line{started, relinked("second")}, "second"},
+		{[]Line{started, relinked("second"), relinked("first")}, "first"},
+		{[]Line{started, relinked("second"), {Agent: "lead-1", Action: Resumed}}, ""},
+		{[]Line{started, {Agent: "builder-2", Action: Relinked, Account: "second"}}, ""},
+	} {
+		if got := RunsOf(c.lines, "lead-1").Relinked; got != c.want {
+			t.Errorf("%+v: %q, want %q", c.lines, got, c.want)
 		}
 	}
 }

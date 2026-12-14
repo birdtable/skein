@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -55,10 +56,10 @@ func (s *syncBuffer) String() string {
 // and gives the answer's status.
 func ownAcme(t *testing.T, addr, file string) int {
 	t.Helper()
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, addr)
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
 	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.DoorVersion, "acme", file)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+door.OwnPath, strings.NewReader(body))
 	if err != nil {
