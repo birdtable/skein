@@ -122,6 +122,24 @@ func (t *Launcher) Send(ctx context.Context, h spec.Handle, text string) error {
 	return err
 }
 
+// Screen is the text h's pane shows, as capture-pane prints it.
+func (t *Launcher) Screen(ctx context.Context, h spec.Handle) (string, error) {
+	if err := spec.CheckHandle(t.Name(), h); err != nil {
+		return "", err
+	}
+	out, err := t.Run(ctx, []string{"tmux", "capture-pane", "-p", "-t", pane(h.Key)})
+	return string(out), err
+}
+
+// PressEnter presses Enter in h's pane.
+func (t *Launcher) PressEnter(ctx context.Context, h spec.Handle) error {
+	if err := spec.CheckHandle(t.Name(), h); err != nil {
+		return err
+	}
+	_, err := t.Run(ctx, []string{"tmux", "send-keys", "-t", pane(h.Key), "Enter"})
+	return err
+}
+
 // List is every tmux session whose @skein-project is project. A session
 // whose name looks like the project's but has no label is not skein's.
 func (t *Launcher) List(ctx context.Context, project string) ([]spec.Handle, error) {

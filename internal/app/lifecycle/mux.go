@@ -173,6 +173,32 @@ func (m *Mux) Send(ctx context.Context, h spec.Handle, text string) error {
 	return l.Send(ctx, h, text)
 }
 
+// Screen is the handle's launcher's, where it can read a pane.
+func (m *Mux) Screen(ctx context.Context, h spec.Handle) (string, error) {
+	l, err := m.of(h.Launcher)
+	if err != nil {
+		return "", err
+	}
+	s, ok := l.(spec.Screened)
+	if !ok {
+		return "", spec.ErrNotSupported
+	}
+	return s.Screen(ctx, h)
+}
+
+// PressEnter is the handle's launcher's, where it can press a key.
+func (m *Mux) PressEnter(ctx context.Context, h spec.Handle) error {
+	l, err := m.of(h.Launcher)
+	if err != nil {
+		return err
+	}
+	s, ok := l.(spec.Screened)
+	if !ok {
+		return spec.ErrNotSupported
+	}
+	return s.PressEnter(ctx, h)
+}
+
 // State is the handle's launcher's.
 func (m *Mux) State(ctx context.Context, h spec.Handle) (spec.Holding, spec.Handle, error) {
 	l, err := m.of(h.Launcher)

@@ -105,3 +105,57 @@ func TestARelinkTypesTheStartsNameAndLogsTheAccount(t *testing.T) {
 		t.Errorf("a failed send logged %+v, result %+v", x.lines, res)
 	}
 }
+
+// A relink on a session that shows Claude Code's Remote Control panel
+// presses Enter, which takes the default, Continue, reads the pane until the
+// panel is gone, and never moves to Disconnect; a panel Enter does not close
+// is said as a failure, once, and the relink is still logged so it is not
+// typed into the panel again.
+//
+// What it costs when this fails: a session stays stuck on the panel after
+// an account switch, taking every key, until a person presses Continue.
+func TestARelinkClosesTheRemotePanelWithContinue(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
+	act := Action{Do: Relink, Agent: "hub", Acct: spec.Account{Home: "work", Label: "second"}, Reason: "its home's account moved"}
+	run := func(l *fakelauncher.Launcher) (*applied, []Result) {
+		h, err := l.Start(ctx, "acme", "hub", spec.Command{Argv: []string{"claude"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := &applied{l: l}
+		return x, Apply(ctx, Plan{Project: "acme", Actions: []Action{act}}, agents, map[string]Observed{"hub": {Held: true, Handle: h}}, x.deps())
+	}
+	l := fakelauncher.New()
+	l.RemotePanel = true
+	x, res := run(l)
+	calls := strings.Join(x.l.Calls, "\n")
+	if res[0].Err != "" || strings.Count(calls, "enter hub") != 1 || strings.Contains(calls, "Disconnect") {
+		t.Errorf("calls %q, result %+v: want one Enter and no error", calls, res)
+	}
+	if scr, _ := l.Screen(ctx, mustHandle(t, l)); spec.RemotePanelOpen(scr) {
+		t.Error("the panel is still open after the relink")
+	}
+	if len(x.lines) != 1 || x.lines[0].Action != spec.LedgerRelinked {
+		t.Errorf("logged %+v, want one relinked line", x.lines)
+	}
+	stuck := fakelauncher.New()
+	stuck.RemotePanel, stuck.StuckPanel = true, true
+	x, res = run(stuck)
+	if res[0].Err == "" || len(x.lines) != 2 || x.lines[0].Action != spec.LedgerFailed || x.lines[1].Action != spec.LedgerRelinked {
+		t.Errorf("a panel that stays open: lines %+v, result %+v", x.lines, res)
+	}
+	if n := strings.Count(strings.Join(x.l.Calls, "\n"), "enter hub"); n != 1 {
+		t.Errorf("Enter pressed %d times in a stuck panel, want once", n)
+	}
+}
+
+func mustHandle(t *testing.T, l *fakelauncher.Launcher) spec.Handle {
+	t.Helper()
+	hs, err := l.List(context.Background(), "acme")
+	if err != nil || len(hs) != 1 {
+		t.Fatalf("list: %v %v", hs, err)
+	}
+	return hs[0]
+}

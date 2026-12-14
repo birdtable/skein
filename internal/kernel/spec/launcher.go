@@ -396,3 +396,13 @@ func CheckHandle(name string, h Handle) error {
 type Besider interface { //nolint:iface // a launcher role: tmux and the fake fill it, and lifecycle asks it through RoleOf, outside spec
 	Beside(ctx context.Context, h Handle, dir string, env map[string]string, argv []string) error
 }
+
+// A Screened launcher can read what a session's pane shows and press Enter
+// in it: what a relink needs to close the Remote Control panel its line
+// opens. A launcher without it leaves the panel to a person.
+type Screened interface {
+	// Screen is the text h's pane shows now.
+	Screen(ctx context.Context, h Handle) (string, error)
+	// PressEnter presses Enter in h's pane, taking what is selected.
+	PressEnter(ctx context.Context, h Handle) error
+}

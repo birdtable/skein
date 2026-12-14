@@ -15,6 +15,9 @@ import (
 // The Fake is a spec.Launcher, as every launcher is (#777).
 var _ spec.Launcher = (*Launcher)(nil)
 
+// It can read a pane and press Enter too, as tmux can.
+var _ spec.Screened = (*Launcher)(nil)
+
 // Launcher is a launcher held in memory, for tests of everything above the
 // launchers. It runs nothing. Its Caps are what the test sets.
 type Launcher struct {
@@ -39,6 +42,14 @@ type Launcher struct {
 	// Mode is a promise of the Launcher's contract the fake breaks, for the
 	// contract's own tests; Keeps, the zero Mode, breaks none.
 	Mode Mode
+	// RemotePanel is Claude Code's Remote Control panel: a session typed
+	// "/remote-control ..." opens it, and it takes Enter and nothing else
+	// until it closes. Enter on its default, Continue, closes it; Nothing here
+	// moves its selection, so nothing ever chooses Disconnect.
+	RemotePanel bool
+	// StuckPanel is a panel Enter does not close, for the failure's test.
+	StuckPanel bool
+	panels     map[string]bool
 	// pids is how many sessions have been given a pid, the last one's
 	// 4000 past it.
 	pids int
@@ -174,6 +185,41 @@ func (f *Launcher) Send(_ context.Context, h spec.Handle, text string) error {
 	}
 	if _, ok := f.sessions[h.Key]; !ok {
 		return fmt.Errorf("%s is not running", h.Key)
+	}
+	if f.panels[h.Key] {
+		return fmt.Errorf("%s's Remote Control panel took the keys: %q", h.Agent, text)
+	}
+	if f.RemotePanel && strings.HasPrefix(text, "/remote-control") {
+		if f.panels == nil {
+			f.panels = map[string]bool{}
+		}
+		f.panels[h.Key] = true
+	}
+	return nil
+}
+
+// Screen is what h's pane shows: the Remote Control panel while it is open.
+func (f *Launcher) Screen(_ context.Context, h spec.Handle) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.call("screen", h.Agent); err != nil {
+		return "", err
+	}
+	if f.panels[h.Key] {
+		return "Remote Control\n  > Continue\n    Show QR code\n    Disconnect this session\n", nil
+	}
+	return "> \n", nil
+}
+
+// PressEnter takes the panel's default, Continue, and closes it.
+func (f *Launcher) PressEnter(_ context.Context, h spec.Handle) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.call("enter", h.Agent); err != nil {
+		return err
+	}
+	if !f.StuckPanel {
+		delete(f.panels, h.Key)
 	}
 	return nil
 }
