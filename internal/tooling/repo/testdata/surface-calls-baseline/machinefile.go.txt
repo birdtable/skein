@@ -1,2 +1,0 @@
-machinefile.go machine.Config
-machinefile.go machine.Of

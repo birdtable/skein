@@ -1,2 +1,0 @@
-open.go config.Tree
-open.go contract.State

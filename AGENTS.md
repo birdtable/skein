@@ -66,7 +66,7 @@ run).
     race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
     three times in one process (`task repeat`), each `tools/*.mod` tidy (`task tool-mods`), the build
     and vet for every system skein ships or keeps building (`task vet-cross`), the tests over every
-    tracked file (R7, the layers, the register's rows), the golden files, govulncheck, the page's
+    tracked file (R7, the register's rows), the golden files, govulncheck, the page's
     unit tests, type check, layers and format, the build, and the page's DOM tests (`task
     page-tests`: the page in one headless Chromium, reading a made-up machine and held to the
     design's checker as DOM assertions, no photographs). The packages are `task select`'s: what gta
@@ -357,7 +357,7 @@ be read.
 and a runtime says what the process is. Nothing else calls tmux, Superset or
 `claude`, and nothing but a runtime names an agent's program or its flags. `gate/runs.txt`
 says, program by program, which package starts each, and `hatch runs` (`TestHatchRunsHoldsTheTreeToGateRuns`, in make
-check's tests) holds the tree to it, with the sites where it cannot see the program named; a repo test holds `os/exec` to the packages it names. Today they are
+check's tests) holds the tree to it, with the sites where it cannot see the program named; depguard's `os-exec` row holds `os/exec` to the packages it names. Today they are
 `internal/adapters/launcher/tmux` and `internal/adapters/launcher/superset` (each its own program, and tmux a heavy job's host),
 `internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
@@ -380,10 +380,9 @@ refused before gh runs, since an API write passes no hook),
 `internal/adapters/hatch` (`hatch hook arm` and `hatch hook armed`, spec.HookArmer: a main clone's hooks armed
 from origin's default branch, never a package install), and
 `internal/tooling/clitest`, the test helper
-that builds and runs skein itself and never reaches the binary. The layer test
-(`internal/tooling/repo/layers_test.go`) holds the wider rule this one is part of: each import by its
-layer, the imports against the grain in `.golangci.yml`'s layer baseline, exclusions that only
-shrink, and depguard's rows, rendered from the same table, warning as the line is typed.
+that builds and runs skein itself and never reaches the binary. depguard's rows in `.golangci.yml`
+hold the wider rule this one is part of: each import by its layer, a package taking its layer's row
+by its path, and the imports against the grain in the layer baseline, warning as the line is typed.
 
 **R9. Every guard says how it fails.** A session skein started puts its hook events to
 skein-engine. A slow Engine is not a down one: with no answer inside the entry's time limit,

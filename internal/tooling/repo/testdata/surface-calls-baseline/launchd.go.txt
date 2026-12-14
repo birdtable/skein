@@ -1,3 +1,0 @@
-launchd.go config.Load
-launchd.go config.Paths
-launchd.go machine.ConfigPath

@@ -116,10 +116,3 @@ exemptions:
     exit: internal/tooling/repo/killpattern_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-tooling-repo-machinereads-test
-    rule: arch.ports.24
-    path: internal/tooling/repo/machinereads_test.go
-    reason: "holds a /proc/ path as data, a fixture's error text or a check's own words; retired when the platform library takes them from the platform's words in one place"
-    exit: internal/tooling/repo/machinereads_test.go
-    owner: skein
-    expires: "2027-06-30"

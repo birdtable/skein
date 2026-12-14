@@ -1,6 +1,0 @@
-status_notes.go contract.State
-status_notes.go formation.Formation
-status_notes.go proc.Alive
-status_notes.go standdown.Delivered
-status_notes.go standdown.Read
-status_notes.go standdown.RefusedAt

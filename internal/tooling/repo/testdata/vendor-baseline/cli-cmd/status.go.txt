@@ -1,1 +1,0 @@
-internal/cli/cmd/status.go 4
