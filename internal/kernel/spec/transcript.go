@@ -263,6 +263,11 @@ type TranscriptReader interface {
 	// and one that will not list is the error, joined, beside every file
 	// that did.
 	List(dirs []string) (main, subs []TranscriptEntry, err error)
+	// Stat is the file or folder at path as a listing gives it, its time
+	// and size, in one look at it and with nothing read: what tells a
+	// caller that keeps a listing which folder to list again. A path that
+	// is not there is an error that is fs.ErrNotExist.
+	Stat(path string) (TranscriptEntry, error)
 	// CleanupDays is cleanupPeriodDays in the settings of the config home at
 	// home: how many days the runtime keeps a transcript, its default where
 	// the settings do not say.
