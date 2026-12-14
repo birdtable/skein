@@ -34,12 +34,10 @@ func TestAPieceRunsBesideItsCaller(t *testing.T) {
 		<-release
 		return "40 folders walked", nil
 	}
-	start := time.Now()
+	// the work blocks until release, closed only below: Start answering at
+	// all is Start not waiting on it
 	if !r.Start(context.Background(), "prune", time.Minute, slow) {
 		t.Fatal("the first start of prune was refused")
-	}
-	if took := time.Since(start); took > time.Second {
-		t.Fatalf("Start took %s, waiting on its work", took)
 	}
 	<-began
 	if r.Start(context.Background(), "prune", time.Minute, slow) {
