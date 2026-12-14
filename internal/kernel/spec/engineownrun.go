@@ -58,9 +58,12 @@ type EngineOwnRun struct {
 // Rounds a worker's last rounds as it measured them. A value not read is
 // nil, with why in Unread, never 0 (R5).
 type EngineProcess struct {
-	Role        string        `json:"role"`
-	PID         int           `json:"pid"`
-	Name        string        `json:"name,omitempty"`
+	Role string `json:"role"`
+	PID  int    `json:"pid"`
+	Name string `json:"name,omitempty"`
+	// Fleet is the fleet a worker runs the rounds of, as it said with its
+	// memory; empty for the Engine, its web and a worker that has said none.
+	Fleet       string        `json:"fleet,omitempty"`
 	RSS         *int64        `json:"rss_bytes"`
 	Footprint   *int64        `json:"footprint_bytes"`
 	GoHeapInuse *int64        `json:"go_heap_inuse_bytes"`
@@ -98,10 +101,12 @@ const EngineWorkerMemoryPath = "/engine-worker-memory"
 // EngineWorkerMemory is what a worker says of itself: its pid and its Go
 // runtime's memory.
 type EngineWorkerMemory struct {
-	Contract    int   `json:"contract"`
-	PID         int   `json:"pid"`
-	GoHeapInuse int64 `json:"go_heap_inuse_bytes"`
-	GoSys       int64 `json:"go_sys_bytes"`
+	Contract int `json:"contract"`
+	PID      int `json:"pid"`
+	// Fleet is the fleet whose rounds the worker runs.
+	Fleet       string `json:"fleet"`
+	GoHeapInuse int64  `json:"go_heap_inuse_bytes"`
+	GoSys       int64  `json:"go_sys_bytes"`
 	// Rounds is the worker's last rounds, oldest first, each as it measured
 	// it: they ride on the memory it tells, so no other call carries them.
 	Rounds []EngineRound `json:"rounds"`

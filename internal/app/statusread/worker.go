@@ -22,6 +22,17 @@ type Worker struct {
 	// beside its rounds (the Engine's prune), running or ended, as it kept
 	// them.
 	Background []beside.Piece `json:"background,omitempty"`
+	// Cost is what the worker spent on its last rounds, as it told the
+	// Engine; nil where the Engine holds none of its rounds.
+	Cost *Cost `json:"cost,omitempty"`
+}
+
+// CostLine is the worker's cost as status says it, none where it is unknown.
+func (w Worker) CostLine() []string {
+	if w.Cost == nil {
+		return nil
+	}
+	return []string{"worker " + w.Cost.Said()}
 }
 
 // Running is the line of each piece of background work that runs now.
