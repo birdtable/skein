@@ -3,7 +3,8 @@ package main
 // The process table the launch check reads through spec.Processes: the
 // liveness of a record's pid and the command lines of the runtime's
 // program, each read recorded; the Engine's start where no service
-// runs it, each start recorded; and whether this process runs as root (R6).
+// runs it, each start recorded; whether this process runs as root (R6); and its own
+// CPU time, which a worker's round reads.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -26,6 +27,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.RunEngine = run
 	cmd.Root = proc.Elevated
 	cmd.ProcFootprint = proc.Footprint
+	cmd.OwnCPU = proc.OwnCPU
 	// the view's reads of the table, as it has always made them, unrecorded
 	read.Wired.Procs, read.Wired.Alive, read.Wired.Footprint, read.Wired.ProcStart = proc.ReadTable, proc.Alive, proc.Footprint, proc.When
 }
