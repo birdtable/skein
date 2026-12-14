@@ -61,13 +61,14 @@ func TestASlowPruneLeavesTheRoundsTimeUnchanged(t *testing.T) {
 			return nil, ctx.Err()
 		}}
 	bg := beside.New(d, "tidy", time.Now, nil)
-	start := time.Now()
+	// the walk blocks until walked, closed only below: the round returning
+	// at all, the walk still kept as running, is the round not waiting on it
 	if !round(context.Background(), s, bg, time.Minute) {
 		t.Fatal("a due prune did not start")
 	}
 	<-walking
-	if took := time.Since(start); took > time.Second {
-		t.Fatalf("the round took %s, waiting on the prune's walk", took)
+	if ps, err := beside.Kept(d, "tidy"); err != nil || len(ps) != 1 || !ps[0].Running() {
+		t.Fatalf("the kept piece once the round returned: %+v, %v; want prune running", ps, err)
 	}
 	if last, err := agentdir.LastPruned(d.State); err != nil || !last.IsZero() {
 		t.Fatalf("the mark while the walk runs: %v, %v; want none until it ends", last, err)
