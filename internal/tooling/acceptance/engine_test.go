@@ -188,6 +188,7 @@ func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
 	crashed, ran := filepath.Join(starts, "crashes"), filepath.Join(starts, "steady")
 	engine := installedEngine(t, func(folder string) {
 		fake.Program(t, folder, "skein",
+			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's worker
 			fake.When("*--fleet "+crashes+"*", fake.AppendFile(crashed, "start\n"), fake.Exit(1)),
 			fake.AppendFile(ran, "start\n"), fake.Sleep(10*time.Minute))
 	})
