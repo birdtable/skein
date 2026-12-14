@@ -1,2 +1,0 @@
-body: '- The Engine''s worker''s 2-second ledger poll now reads only the ledger lines written since its last poll, where it copied the whole ledger each time: a minute of polls over a ledger of 10,000 lines allocates 7 MB, where it allocated 245 MB, so the worker spends far less of its CPU collecting garbage.'
-time: 2026-12-13T22:15:00.000000Z
