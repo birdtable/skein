@@ -604,7 +604,16 @@ type Accounts struct {
 	// One window may be named for several models. nil weighs no model's
 	// window.
 	Scoped map[string]string `toml:"scoped"`
+	// ApproveMoves is whether a start approves, in the config home it starts
+	// in, the moves between the accounts the home has known, so a switch of
+	// account holds no session at Claude's account dialog. It consents to
+	// sharing a session's history across those accounts, so unset is off and
+	// the dialog is a person's.
+	ApproveMoves *bool `toml:"approve_moves"`
 }
+
+// ApprovesMoves is whether [accounts] approve_moves is on: unset is off.
+func (a Accounts) ApprovesMoves() bool { return a.ApproveMoves != nil && *a.ApproveMoves }
 
 // Home is one [[accounts.homes]]: a config home, its label, and the cswap
 // account it runs on where it is one.

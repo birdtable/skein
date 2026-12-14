@@ -89,3 +89,34 @@ func Unaccepted(ctx context.Context, rt spec.Runtime, p Plan, agents []Agent) []
 	}
 	return out
 }
+
+// MovesOffLine is what the plan says about an account switch while the
+// machine's approve_moves is off: the runtime's dialog may appear.
+const MovesOffLine = "approve_moves is off in machine.toml, so --apply approves no account moves and a switch of account may hold a session at the account dialog until a person answers"
+
+// UnapprovedMoves is a line for each home a start of p runs in whose
+// runtime has account moves to approve, once per home: what an apply writes
+// first, so a switch of account holds none of its sessions at the runtime's
+// account dialog. With approve_moves off in machine.toml it writes none, and
+// says once that the dialog may appear.
+func UnapprovedMoves(ctx context.Context, rt spec.Runtime, p Plan, approves bool) []string {
+	m, ok := rt.(spec.MoveApprover)
+	if !ok {
+		return nil
+	}
+	var out []string
+	said := map[string]bool{}
+	for _, act := range p.Actions {
+		if !act.Starts() || act.Home == "" || said[act.Home] {
+			continue
+		}
+		if !approves {
+			return []string{MovesOffLine}
+		}
+		said[act.Home] = true
+		if n := m.UnapprovedMoves(ctx, act.Home); n > 0 {
+			out = append(out, fmt.Sprintf("%s: --apply approves %d moves between the accounts home %s has known, in the runtime's own file, so a switch of account holds no session at the account dialog", act.Agent, n, act.Home))
+		}
+	}
+	return out
+}

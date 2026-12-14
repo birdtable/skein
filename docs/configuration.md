@@ -51,6 +51,21 @@ session, the session starts anyway and its start event says the machine may slee
 **Several Claude accounts.** skein reads every Claude config home on the machine, and an
 agent may pin one by label (`account = "work"`). The plan says where each start runs.
 
+**Account switches.** When the machine's login moves to another account, Claude holds each
+running session at "This session belongs to another account" until a person answers, and
+again at a second screen after "Copy to <account> and continue". `[accounts] approve_moves =
+true` in machine.toml has a start approve, in the config home it starts in, each move between
+the accounts that home has known (Claude's `approvedAccountMoves`, beside the folder trust), so
+no dialog follows. It is the dialog's "Continue, and don't ask again" given in advance, which
+shares a conversation's history with the other account, so it is off unless you set it and it
+belongs to the machine, not to a project. Off, the plan says the dialog may appear.
+
+A switch also drops Remote Control from every session that runs with it (`remote_control`).
+The round after one, each such agent that is idle at its prompt gets one `relink`: skein types
+`/remote-control <project · agent>` into it, the name its start gave, and logs a `relinked`
+line with the account it links on, so it is typed once a switch. A busy session waits for its
+prompt, and a launcher that cannot type logs the loss once, which its next start mends.
+
 **Plans differ in their limits.** A plan has a five-hour window where it has one, a weekly window
 across every model always, and, on some plans, a weekly window of its own for one model. The
 account guard holds a start at `[guards] account_reserve` (95%) in each window it weighs: the

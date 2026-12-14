@@ -344,7 +344,13 @@ dir the roster names) and the folders it adds (add_dirs, its scratch) are marked
 a folder (Claude's `projects["<folder>"].hasTrustDialogAccepted`), every other byte kept and the
 plan saying so first, so no trust dialog waits on a person. Never a credential,
 a login or an account. `trust_folders = false` in skein.toml turns it off, and the dialog is a
-person's again.
+person's again. A second write, off unless a person sets it: `[accounts] approve_moves = true` in
+machine.toml has a start approve, in the same file, the moves between the accounts the home has
+known (Claude's `approvedAccountMoves["login:<account>:<org>>login:<account>:<org>"]`, read from its
+`knownAccounts`), the dialog's "Continue, and don't ask again" given in advance, which consents to
+sharing a session's history across those accounts. It is the machine's, not a project's, and
+`trust_folders` does not touch it. A failed approval is said and never refuses a start; off, the plan
+says the account dialog may appear.
 
 **R7. The engine names no project.** Project names, people, machines and repos live in a
 project's own config. A repo test fails if the engine or its templates name one. It keeps a

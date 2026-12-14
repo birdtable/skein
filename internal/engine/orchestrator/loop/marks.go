@@ -66,6 +66,18 @@ func MarkFresh(agents []plan.Agent, asked Asked) {
 	}
 }
 
+// MarkRelinked puts on each running session the account its run was last
+// linked to Remote Control on by a relink, so a switch of account is
+// relinked once (plan.Relink).
+func MarkRelinked(w *plan.World, log Log) {
+	for name, o := range w.Observed {
+		if o.Held && !o.Dead {
+			o.Relinked = log.Runs(name).Relinked
+			w.Observed[name] = o
+		}
+	}
+}
+
 // MarkClosed marks each exited session whose last line in the log is its
 // close, so the plan does not close it again.
 func MarkClosed(w *plan.World, asked Asked) {

@@ -29,7 +29,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 		}
 	}
-	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead), NoTrust: !fl.Roster.Trusts(),
+	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
 		Provide: fl.Provide, Running: fl.launchCheck,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },

@@ -68,6 +68,7 @@ const (
 	LedgerIncluded = "included" // the ignored files copied into an agent's folder before its start
 	LedgerArmed    = "armed"    // a main clone armed with its repo's hooks from origin's default branch
 	LedgerBlocked  = "blocked"  // refused start: its folder is a path skein does not own, or its clone is not one
+	LedgerRelinked = "relinked" // a running session linked to Remote Control again after its home's account moved: Account is the one it links on
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:
