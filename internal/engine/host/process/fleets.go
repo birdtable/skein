@@ -84,6 +84,7 @@ type Fleets struct {
 	machine io.Closer
 	files   Filer // nil reads no database's files (footprint.go)
 	procs   func() []spec.EngineProcess
+	ownCPU  func() (time.Duration, error) // nil reads no CPU time (cost.go)
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex

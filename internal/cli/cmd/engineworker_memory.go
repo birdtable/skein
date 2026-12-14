@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -13,11 +15,23 @@ import (
 // memory; nil tells none, as in a test that sets none.
 var EngineTellMemory func(state string) func(context.Context, spec.EngineWorkerMemory) error //nolint:gochecknoglobals // the binary's wiring, as EngineRows
 
-// rowsAndMemory is the sender of fl's rows, with the worker's Go memory told
-// beside them.
-func rowsAndMemory(ctx context.Context, fl *crew) loop.RowSender {
+// OwnCPU reads this process's own CPU time, user and system; nil, as in a
+// build that wires none, leaves a round's CPU unread.
+var OwnCPU func() (time.Duration, error) //nolint:gochecknoglobals // the binary's wiring, as EngineRows
+
+// workerRounds is what measures the cost of fl's worker's rounds.
+func workerRounds(fl *crew) *engine.Rounds {
+	return &engine.Rounds{CPU: OwnCPU, Now: fl.Now, Asked: func() engine.Asked {
+		asks, lines := ledger.Asked()
+		return engine.Asked{Asks: asks, Lines: lines}
+	}}
+}
+
+// rowsAndMemory is the sender of fl's rows, with the worker's Go memory and
+// the last rounds cost keeps told beside them.
+func rowsAndMemory(ctx context.Context, fl *crew, cost *engine.Rounds) loop.RowSender {
 	if EngineTellMemory != nil {
-		engine.TellMemory(ctx, EngineTellMemory(fl.Dirs.State))
+		engine.TellMemory(ctx, EngineTellMemory(fl.Dirs.State), cost)
 	}
 	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
 }

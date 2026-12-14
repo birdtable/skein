@@ -202,6 +202,21 @@ func (f *Feeder) Waiting() map[string]bool {
 	return out
 }
 
+// Refusing is each file, by its device and inode, with a refused note its
+// feeder has not yet been told of by Refused: a pass that gives the cache
+// only the files that changed gives it these too.
+func (f *Feeder) Refusing() map[[2]uint64]bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make(map[[2]uint64]bool, len(f.told))
+	for k := range f.told {
+		if k.machine == f.o.Machine {
+			out[[2]uint64{k.dev, k.ino}] = true
+		}
+	}
+	return out
+}
+
 // Refused is whether a note of the file was refused since Refused last said
 // so: its feeder reads it again from Resume.
 func (f *Feeder) Refused(id transcriptfact.FileID) bool {
@@ -245,12 +260,23 @@ func (f *Feeder) Note(id transcriptfact.FileID, path string, from, to int64, sta
 
 // Sweep queues a walk of the folders that listed them whole, seen the files
 // it found, with the next put of each fleet; a later sweep of the same
-// folders replaces it.
+// folders replaces it. A file whose note was refused and that seen does not
+// hold is no longer one to read again (Refusing).
 func (f *Feeder) Sweep(seen []transcriptfact.FileID, under []string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sweeps = slices.DeleteFunc(f.sweeps, func(s spec.FactSweep) bool { return slices.Equal(s.Under, under) })
 	f.sweeps = append(f.sweeps, spec.FactSweep{Machine: f.o.Machine, Seen: seen, Under: under, At: time.Now()})
+	// a refused file the listing no longer holds is read again by no one
+	held := make(map[key]bool, len(seen))
+	for _, id := range seen {
+		held[keyOf(f.own(id))] = true
+	}
+	for k := range f.told {
+		if !held[k] {
+			delete(f.told, k)
+		}
+	}
 	f.arm()
 }
 

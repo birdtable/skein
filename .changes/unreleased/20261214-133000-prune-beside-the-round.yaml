@@ -1,0 +1,2 @@
+body: '- The Engine''s prune runs beside a fleet''s rounds, where it ran inside one: a round that finds it due starts it and goes on, so a cold prune no longer passes `round_limit` and has the watchdog end the worker. It stops at its own bound, `round_limit`, keeping what it walked, and its mark is written when it ends, so a prune stopped part way runs again at the next round. One fleet''s worker prunes at a time for the machine. `skein status` says a prune that runs, and since when.'
+time: 2026-12-14T13:30:00.000000Z
