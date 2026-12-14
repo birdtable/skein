@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -341,11 +342,18 @@ func releaseStopped(fl *crew, agents []string) int {
 	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string
 	holds, err := h.ReadStopped()
+	step := "reading the holds"
 	if err == nil {
+		step = "taking " + heldWhom(holds, agents) + " out of the holds"
 		out, err = h.ReleaseStopped(agents)
 	}
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not release the stops that hold agents down: %v", err))
+		whom := heldWhom(holds, agents)
+		why := fmt.Sprintf("could not release the stops that hold %s down: %s: %v", whom, step, err)
+		if act.Load() != nil {
+			tell(spec.EngineActionRefused, "release "+whom, why)
+		}
+		return ending.As(ending.Failed, ui.Die("%s", why))
 	}
 	var stopped, parked []string
 	for _, a := range out {
@@ -362,6 +370,26 @@ func releaseStopped(fl *crew, agents []string) int {
 		lifted("release " + strings.Join(parked, ", ") + ", parked")
 	}
 	return 0
+}
+
+// heldWhom is who a release of agents takes out of the holds, in words:
+// agents by name, else the agents holds says a person stopped, else every
+// agent a person stopped where the holds are not read (nil).
+func heldWhom(holds map[string]plan.Stop, agents []string) string {
+	if agents != nil {
+		return strings.Join(agents, ", ")
+	}
+	var stopped []string
+	for a, s := range holds {
+		if !plan.Wakes(s.Reason) {
+			stopped = append(stopped, a)
+		}
+	}
+	if len(stopped) == 0 {
+		return "every agent a person stopped"
+	}
+	slices.Sort(stopped)
+	return strings.Join(stopped, ", ")
 }
 
 // parkedHold is whether a park holds name: start reads it before it
