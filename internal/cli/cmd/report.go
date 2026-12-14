@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -85,6 +86,26 @@ func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok
 	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
 }
 
+// splits is each fleet's events split by agent, kept between the rounds of
+// the Engine's worker, by state folder and project.
+var splits = struct { //nolint:gochecknoglobals // a long-lived reader's split, kept between its rounds, as statusread's kept rows are
+	sync.Mutex
+	by map[[2]string]*watch.ByAgent
+}{by: map[[2]string]*watch.ByAgent{}}
+
+// splitOf is project's split under the state folder state.
+func splitOf(state, project string) *watch.ByAgent {
+	splits.Lock()
+	defer splits.Unlock()
+	key := [2]string{state, project}
+	s := splits.by[key]
+	if s == nil {
+		s = &watch.ByAgent{}
+		splits.by[key] = s
+	}
+	return s
+}
+
 // fleet is what the report and the watch read.
 type fleet struct {
 	agents    []morning.Agent
@@ -113,6 +134,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	}
 	g.events, g.unread = ev, append(append(g.unread, ev.Behind...), ev.Unread...) // each Unread line names the event rows
 	eventsUnread := err != nil || len(ev.Unread) > 0
+	byAgent := splitOf(st.dirs.State, f.Project).Of(ev.Events)
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
@@ -156,7 +178,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 				}
 			}
 		}
-		g.findings = append(g.findings, watch.Assess(wa, ev.Events, now, th)...)
+		g.findings = append(g.findings, watch.Assess(wa, byAgent[a.Name], now, th)...)
 	}
 	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
 	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, After: mc.Notify.QuietDuration(), Now: now}, stalled), append(g.unread, jobsUnread...)

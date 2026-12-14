@@ -353,12 +353,24 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 }
 
 // eventsOf is a's own of events: its session's where both name one, and
-// those since its start where it has none.
+// those since its start where it has none. Its own are most often a run at
+// the end of an agent's events, its session's or those since its start,
+// and that run is handed back as it is, cut to its length, with no copy.
 func eventsOf(a Agent, events []spec.SpoolEvent) []spec.SpoolEvent {
+	own := func(e spec.SpoolEvent) bool {
+		return e.Agent == a.Name && (a.Session == "" || e.Session == "" || e.Session == a.Session) &&
+			(a.Session != "" || a.Started.IsZero() || !e.TS.Before(a.Started))
+	}
+	run := len(events)
+	for run > 0 && own(events[run-1]) {
+		run--
+	}
+	if !slices.ContainsFunc(events[:run], own) {
+		return slices.Clip(events[run:])
+	}
 	mine := events[:0:0]
 	for _, e := range events {
-		if e.Agent == a.Name && (a.Session == "" || e.Session == "" || e.Session == a.Session) &&
-			(a.Session != "" || a.Started.IsZero() || !e.TS.Before(a.Started)) {
+		if own(e) {
 			mine = append(mine, e)
 		}
 	}
