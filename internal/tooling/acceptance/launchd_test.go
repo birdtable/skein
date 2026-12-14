@@ -152,7 +152,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 // stop returned.
 func launchdsEngine(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
-	enginetest.PageOfItsOwn(t.Context(), t, env)
+	enginetest.MachineOfItsOwn(t, env)
 	return enginetest.Again(t, dir, env)
 }
 
@@ -163,7 +163,7 @@ func launchdsEngine(t *testing.T, dir string, env map[string]string) (stop func(
 // unit starts none. stop stops the Engine it started.
 func upAsLaunchdRunsIt(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result, args ...string) (r clitest.Result, stop func()) {
 	t.Helper()
-	enginetest.PageOfItsOwn(t.Context(), t, env)
+	enginetest.MachineOfItsOwn(t, env)
 	job := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "jobs", "dev.skein.engine")
 	_, err := os.Stat(job)
 	loadedBefore := err == nil

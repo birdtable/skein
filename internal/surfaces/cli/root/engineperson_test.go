@@ -18,7 +18,7 @@ import (
 // command under it that changes the Engine stays a person's.
 //
 // What it costs when this fails: an agent runs a second worker on a fleet,
-// or serves Skein Web, or stops the Engine that holds every agent's guards.
+// or stops the Engine that holds every agent's guards.
 func TestEveryEngineCommandRefusesAnAgent(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "builder")
 	// Already ended, so a command that is let in serves and waits for nothing.

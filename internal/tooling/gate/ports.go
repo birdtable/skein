@@ -2,17 +2,13 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
-	"time"
 )
 
 // The scripts these replace were shell; each is Go here, so the
@@ -97,148 +93,6 @@ func linkDone(root, link string) error {
 	return errors.Join(walked, r.RemoveAll(name), r.Close())
 }
 
-// stampFile is the full parity's stamp, and stampHeld what it holds: the
-// design's reference, its checker, the palette and the parity's matrix (its
-// sizes and themes: a size added with no full run passed as covered),
-// each by its digest.
-const stampFile = "site/test/reference/parity.stamp"
-
-func stampHeld() []string {
-	return []string{"site/test/reference/view.html", "site/test/reference/harness.html", "site/src/styles/palette.css", "e2e/parity/matrix.json"}
-}
-
-// digest is the sha256 of the file at p, in hex.
-func digest(p string) (string, error) {
-	b, err := readFile(p)
-	if err != nil {
-		return "", err
-	}
-	s := sha256.Sum256(b)
-	return hex.EncodeToString(s[:]), nil
-}
-
-// stamped is the digest the stamp's text holds for path f, or "".
-func stamped(text, f string) string {
-	for l := range strings.SplitSeq(text, "\n") {
-		if sum, ok := strings.CutSuffix(l, "  "+f); ok {
-			return sum
-		}
-	}
-	return ""
-}
-
-// stampCheck is 1 when the reference, the checker, the palette or the matrix
-// under root differs from what the last full parity pass stamped: task
-// verify's parity stamp.
-func stampCheck(root string, o *lines) int {
-	b, err := readFile(filepath.Join(root, stampFile))
-	if err != nil {
-		o.f("parity-stamp: no %s: run the full parity (task parity) and commit the stamp\n", stampFile)
-		return 1
-	}
-	bad := 0
-	for _, f := range stampHeld() {
-		if got, err := digest(filepath.Join(root, f)); err != nil || got != stamped(string(b), f) {
-			o.f("parity-stamp: %s changed since the last full parity pass: run task parity (0 differences) before merge\n", f)
-			bad = 1
-		}
-	}
-	if bad == 0 {
-		commit := ""
-		for l := range strings.SplitSeq(string(b), "\n") {
-			if strings.HasPrefix(l, "commit ") {
-				commit = l
-			}
-		}
-		o.f("parity-stamp: the reference, its checker, the palette and the matrix are those the last full parity passed (%s)\n", commit)
-	}
-	return bad
-}
-
-// pageDigest is the sha256 of every file of the built page under dir, read in
-// the order of their paths.
-func pageDigest(dir string) (string, error) {
-	var paths []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			paths = append(paths, filepath.ToSlash(p))
-		}
-		return err
-	})
-	if err != nil {
-		return "", err
-	}
-	slices.Sort(paths)
-	h := sha256.New()
-	for _, p := range paths {
-		b, err := readFile(p)
-		if err != nil {
-			return "", err
-		}
-		h.Write(b)
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
-}
-
-// stampWrite writes the stamp after a full parity pass of n comparisons at
-// commit, which the caller read from git; one that already names this
-// reference, checker, palette and matrix is left as it is.
-func stampWrite(root, n, commit string, o, e *lines) int {
-	path := filepath.Join(root, stampFile)
-	old, _ := readFile(path) //nolint:errcheck // no stamp yet is a stamp that names nothing
-	var b strings.Builder
-	b.WriteString("# The full parity passed with 0 differences. Written by gate parity-stamp; do not edit.\n")
-	same := true
-	for _, f := range stampHeld() {
-		sum, err := digest(filepath.Join(root, f))
-		if err != nil {
-			e.f("parity-stamp: %v\n", err)
-			return 1
-		}
-		same = same && stamped(string(old), f) == sum
-		b.WriteString(sum + "  " + f + "\n")
-	}
-	if same {
-		o.f("parity-stamp: %s already names this reference, checker, palette and matrix; left as it is\n", stampFile)
-		return 0
-	}
-	page, err := pageDigest(filepath.Join(root, "internal", "surfaces", "view", "web", "dist"))
-	if err != nil {
-		e.f("parity-stamp: %v\n", err)
-		return 1
-	}
-	b.WriteString("page " + page + "\ncomparisons " + n + "\ncommit " + commit + "\n")
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil { //nolint:gosec // a tracked file of the clone's, read by everyone
-		e.f("parity-stamp: %v\n", err)
-		return 1
-	}
-	o.f("parity-stamp: %s written; commit it with the change\n", stampFile)
-	return 0
-}
-
-// browsers is 1, naming the line that installs them, when a browser of names
-// has no folder under home, where Playwright keeps them: a proof never
-// installs one in its middle (X-196).
-func browsers(home string, names []string, e *lines) int {
-	var missing []string
-	for _, n := range names {
-		d := n
-		if n == "chromium" {
-			d = "chromium_headless_shell"
-		}
-		if got, err := filepath.Glob(filepath.Join(home, d+"-*")); err != nil || len(got) == 0 {
-			missing = append(missing, n)
-		}
-	}
-	if len(missing) == 0 {
-		return 0
-	}
-	e.f("browsers: Playwright's %s not installed under %s: run (cd e2e && npx playwright install --only-shell %s)\n",
-		strings.Join(missing, ", "), home, strings.Join(names, " "))
-	return 1
-}
-
-// A licenceFile is a line of go-licenses' .files report: a module's licence
 // file and the module's name.
 type licenceFile struct{ path, name string }
 
@@ -387,55 +241,5 @@ func toolmod(mod string, o, e *lines) int {
 		return 1
 	}
 	o.f("%s\n", dir)
-	return 0
-}
-
-// nodeMin is the Node the page and the journeys need (site/scripts/ts-resolve.mjs,
-// e2e/package.json).
-const nodeMin = 24
-
-// nodeOK is whether have, what node --version printed ("" for no node), is
-// nodeMin or newer; if not, it says so in one line, the Node found and the one
-// needed, before any npm runs (X-175).
-func nodeOK(have string, e *lines) int {
-	v := strings.TrimPrefix(strings.TrimSpace(have), "v")
-	major, _, _ := strings.Cut(v, ".")
-	if n, err := strconv.Atoi(major); err == nil && n >= nodeMin {
-		return 0
-	}
-	if v == "" {
-		v = "not found"
-	}
-	e.f("web-install: Node %s is on PATH, Node %d or newer is needed: put a newer Node first on PATH (AGENTS.md)\n", v, nodeMin)
-	return 1
-}
-
-// parityPass notes that the full parity passed on tree, under common, git's
-// common dir: its workers, its seconds and the time. The note is a
-// convenience of the clone, no proof line: skein proven never reads it.
-func parityPass(common, tree, workers, seconds string, e *lines) int {
-	dir := filepath.Join(common, "skein-parity")
-	err := os.MkdirAll(dir, 0o700) //nolint:gosec // G703: git's common dir and a tree hash, from the Taskfile
-	if err == nil {
-		note := "tree=" + tree + " workers=" + workers + " seconds=" + seconds + " at=" + time.Now().UTC().Format(time.RFC3339) + "\n"
-		err = os.WriteFile(filepath.Join(dir, tree), []byte(note), 0o600) //nolint:gosec // G703: as above
-	}
-	if err != nil {
-		e.f("gate parity-pass: %v\n", err)
-		return 1
-	}
-	return 0
-}
-
-// parityPassed prints tree's note and is 0 only when it reads as that tree's:
-// none, an unreadable one or another tree's is 1, so the parity runs (R9).
-func parityPassed(common, tree string, o *lines) int {
-	b, err := readFile(filepath.Join(common, "skein-parity", tree))
-	f := strings.Fields(string(b))
-	if err != nil || len(f) != 4 || f[0] != "tree="+tree || !strings.HasPrefix(f[1], "workers=") ||
-		!strings.HasPrefix(f[2], "seconds=") || !strings.HasPrefix(f[3], "at=") {
-		return 1
-	}
-	o.f("%s\n", strings.Join(f, " "))
 	return 0
 }

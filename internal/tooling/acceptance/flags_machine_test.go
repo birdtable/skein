@@ -65,19 +65,6 @@ var machineFlagRows = []flagRow{
 	{name: "job stop --apply with no job is refused", args: []string{"job", "stop", "--apply"}, flags: []string{"--apply"},
 		code: ending.Code(ending.Refused), stdout: []string{"nothing to stop: machine.toml names no job"}},
 
-	{name: "view --addr that is not loopback is usage", args: []string{"view", "--addr", "0.0.0.0:7420"}, flags: []string{"--addr"}, files: roster(),
-		code: ending.Code(ending.Usage), stdout: []string{"the view listens on loopback only", "0.0.0.0 is not loopback"}},
-	{name: "view --addr that is not host:port is usage", args: []string{"view", "--addr", "nope"}, flags: []string{"--addr"}, files: roster(),
-		code: ending.Code(ending.Usage), stdout: []string{`"nope" is not host:port`}},
-	{name: "view --project of no project is usage", args: []string{"view", "--project", "ghost"}, flags: []string{"--project"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost: not a registered project"}},
-	{name: "view --all --project of no project is usage", args: []string{"view", "--all", "--project", "ghost"}, flags: []string{"--all", "--project"},
-		code: ending.Code(ending.Usage), stdout: []string{"ghost: not a registered project"}},
-	{name: "view --agent the roster does not declare is usage", args: []string{"view", "--agent", "ghost"}, flags: []string{"--agent"}, files: roster(),
-		code: ending.Code(ending.Usage), stdout: []string{"tidy declares no agent called ghost"}},
-	{name: "view --all --agent has no project for the agent, usage", args: []string{"view", "--all", "--agent", "builder"}, flags: []string{"--all", "--agent"}, files: roster(),
-		code: ending.Code(ending.Usage), stdout: []string{"--agent needs its project"}},
-
 	{name: "proven of a tree no run log names ends failed without [runs]", args: []string{"proven", provenTree}, flags: []string{"proven"}, files: roster(),
 		code: ending.Code(ending.Failed), stdout: []string{"tree " + provenTree + " not shown proven: skein.toml has no [runs]"}},
 	// The folder holds no skein.toml, so the words are other.toml's.

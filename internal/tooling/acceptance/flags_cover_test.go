@@ -22,7 +22,7 @@ var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start",
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
-var pendingFlagCommands = []string{"status", "ps", "usage", "view", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version", "backup", "restore", "export", "engine"} //nolint:gochecknoglobals // a fixed list the tests read
+var pendingFlagCommands = []string{"status", "ps", "usage", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version", "backup", "restore", "export", "engine"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingRowsAllowed are the pending commands that hold rows already
 // (readsFlagRows), and stay pending until every flag of theirs is held: a list that only shrinks.

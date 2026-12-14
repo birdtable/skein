@@ -1,9 +1,8 @@
 # skein on Windows, through WSL
 
 skein runs on macOS and Linux, and Windows is not supported as a system. On a Windows
-machine it runs inside WSL, as Linux, in a distro such as Ubuntu. Three things go
-differently from a Linux machine: where skein is installed, where its files sit, and how
-you reach the page.
+machine it runs inside WSL, as Linux, in a distro such as Ubuntu. Two things go
+differently from a Linux machine: where skein is installed, and where its files sit.
 
 ## Install in the distro
 
@@ -57,19 +56,6 @@ runs until it is stopped or the distro stops. `skein up --apply --watch` hands i
 says the Engine runs in a terminal; to watch it there, start `skein-engine` in a shell of its
 own, such as a tmux window, where it runs until Ctrl+C. Nothing starts it again when the distro
 starts: the next of those commands does.
-
-## Reach the page from Windows
-
-The Engine serves Skein Web on loopback only, `127.0.0.1:7420` unless machine.toml's
-`view_addr` names another. WSL forwards a port the distro listens on to `localhost` in Windows,
-so with the Engine running in the distro, ask where the page is:
-
-```bash
-skein view
-```
-
-and open `http://127.0.0.1:7420` in a Windows browser. Where forwarding is off in
-`.wslconfig`, turn `localhostForwarding` back on there.
 
 `skein doctor` is the first command to run in a new distro: it names what is missing and
 the line to paste.

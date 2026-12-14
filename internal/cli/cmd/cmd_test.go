@@ -249,28 +249,6 @@ func TestTheHookNeverStopsASession(t *testing.T) {
 	}
 }
 
-// view refuses an address off loopback before it reads anything, and a roster
-// it cannot read before it listens.
-//
-// What it costs when this fails: the view is served to the network, or comes
-// up empty over a roster that does not load.
-func TestViewRefusesBeforeItListens(t *testing.T) {
-	for _, c := range []struct {
-		file, addr, says string
-		code             int
-	}{
-		{"../../formation/testdata/acme.toml", "0.0.0.0:7420", "refused", ending.Code(ending.Usage)},
-		{"../../formation/testdata/acme.toml", "192.0.2.1:7420", "refused", ending.Code(ending.Usage)},
-		{filepath.Join(t.TempDir(), "missing.toml"), "127.0.0.1:7420", "missing.toml", ending.Code(ending.NotReady)},
-	} {
-		out, code := capture(t, func() int { return View(t.Context(), envDirs(t), ViewOptions{File: c.file, Addr: c.addr}) })
-		if code != c.code {
-			t.Errorf("view %s on %s: exit %d", c.file, c.addr, code)
-		}
-		says(t, "view on "+c.addr, out, c.says)
-	}
-}
-
 // Claude's SessionStart records what binds the agent, which the Engine keeps
 // as it takes the start in (takeIn here): the session id, the transcript,
 // the cwd and $CLAUDE_PID, for a session skein started. One without

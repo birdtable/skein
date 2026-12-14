@@ -66,7 +66,6 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"roster"}, ending.Code(ending.Usage), "Did you mean check?"},
 		{[]string{"start"}, ending.Code(ending.Usage), "accepts 1 arg"},
 		{[]string{"status", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
-		{[]string{"view", "--addr", "0.0.0.0:7420", "--file", acme(t)}, ending.Code(ending.Usage), "loopback only"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release
 	}
 	check := func(env map[string]string, args []string, code int, says string) {

@@ -19,7 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -79,12 +78,12 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 	if env["XDG_CONFIG_HOME"] == "" {
 		env["XDG_CONFIG_HOME"] = testkit.ShortDir(t)
 	}
-	PageOfItsOwn(t.Context(), t, env)
+	MachineOfItsOwn(t, env)
 	return Again(t, dir, env)
 }
 
 // Again starts skein-engine on env as Start left it, its state folder and
-// its page's address kept, for a case that stopped the one Start gave it,
+// its machine.toml kept, for a case that stopped the one Start gave it,
 // and returns once it answers. It is stopped as Start's is.
 func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
@@ -101,9 +100,6 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	return func() { p.Stop() }
 }
 
-// viewAddrLine is machine.toml's view_addr, where a test already set it.
-var viewAddrLine = regexp.MustCompile(`(?m)^view_addr = "([^"]+)"$`)
-
 // DiskOff is the line an acceptance case's machine.toml starts with: the
 // disk guard's floor off, so a start never reads the free space of the
 // machine the suite runs on, which its housekeeping moves. A dotted key, so
@@ -119,47 +115,28 @@ func Machine(body string) []byte {
 	return []byte(DiskOff + "\n" + body)
 }
 
-// PageOfItsOwn gives the Engine a test starts under env a loopback port
-// of its own for Skein Web, machine.toml's view_addr, put first in the
-// file so no table holds it, with DiskOff after it where the file sets no
-// floor, and gives that address: the one already there where a test set
-// it. Without it every Engine a test starts would serve the page on this
-// machine's 127.0.0.1:7420, or wait on the view a person runs there.
-func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) string {
+// MachineOfItsOwn puts DiskOff first in the machine.toml of the Engine a
+// test starts under env, where the file sets no floor of its own.
+func MachineOfItsOwn(t *testing.T, env map[string]string) {
 	t.Helper()
 	conf := env["XDG_CONFIG_HOME"]
 	if conf == "" {
-		t.Fatal("the test's environment names no XDG_CONFIG_HOME, where machine.toml gives Skein Web its port")
+		t.Fatal("the test's environment names no XDG_CONFIG_HOME, where machine.toml is")
 	}
 	file := filepath.Join(conf, "skein", "machine.toml")
 	was, err := os.ReadFile(file) //nolint:gosec // machine.toml in the test's own config folder
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	if m := viewAddrLine.FindSubmatch(was); m != nil {
-		return string(m[1])
-	}
-	bind, cancel := context.WithTimeout(ctx, 2*time.Second) // Listen refuses a context with no deadline
-	defer cancel()
-	l, err := listen.Listen(bind, "127.0.0.1:0", listen.LoopbackOnly())
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := l.Addr().String()
-	if err := l.Close(); err != nil {
-		t.Fatal(err)
+	if floorSet.Match(was) {
+		return
 	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	lines := []string{`view_addr = "` + addr + `"`}
-	if !floorSet.Match(was) {
-		lines = append(lines, DiskOff)
-	}
-	if err := os.WriteFile(file, []byte(strings.Join(append(lines, string(was)), "\n")), 0o600); err != nil { //nolint:gosec // the same file
+	if err := os.WriteFile(file, []byte(DiskOff+"\n"+string(was)), 0o600); err != nil { //nolint:gosec // the same file
 		t.Fatal(err)
 	}
-	return addr
 }
 
 // Ledger is project's ledger on env's machine, a JSON line each, oldest

@@ -10,8 +10,7 @@
 // first, as listen asks of its caller; the peer is read by the Peer handed
 // in, osuser's, which asks go-socket's peer. This package holds only where
 // the socket is, its folder's mode, the principal handed to the handlers and
-// the words of a refusal. Who listens is the caller's: the watch, and skein view
-// while it runs.
+// the words of a refusal. Who listens is the caller's: the watch.
 package socket
 
 import (

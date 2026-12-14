@@ -25,9 +25,6 @@ type Member struct {
 	// Full is a member a branch push leaves to the push to main
 	// (HATCH_HOOK_FULL), as make check-fast leaves accept to make check.
 	Full bool
-	// Page is a member that reads the view's page in a browser, which a
-	// change the page cannot reach skips, as scripts/verify-set did.
-	Page bool
 	// GoProof is a member the Linux box's proof of a tree's Go tiers (go,
 	// race, accept, lint, fuzz) stands for, which a release on that tree
 	// skips, as scripts/release ran make release-mac without RELEASE_GO (#888).
@@ -61,7 +58,7 @@ func Members(path string) ([]Member, error) {
 // system, a cost above 0 and a weight above 0 (1 when the row has none).
 func member(r Row) (Member, error) {
 	m := Member{ID: r.Str("id"), Tier: r.Str("tier"), Kind: r.Str("kind"), Run: r.Str("run"),
-		OS: r.List("os"), After: r.List("after"), Net: r.Str("net") == yes, Full: r.Str("full") == yes, Page: r.Str("page") == yes, GoProof: r.Str("proof") == "go", Line: r.Line}
+		OS: r.List("os"), After: r.List("after"), Net: r.Str("net") == yes, Full: r.Str("full") == yes, GoProof: r.Str("proof") == "go", Line: r.Line}
 	if m.ID == "" || m.Run == "" || m.Kind == "" {
 		return m, fmt.Errorf("line %d: a member has an id, a kind and a run", r.Line)
 	}

@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-// releaseParity is the release task's run of the full parity, which a plant stands in for.
-const releaseParity = "{{.CHILD}} run {{.PASS}} IDS=parity-stamp && PARITY_STEPS= SKEIN_WORKERS=$w {{.CHILD}} run {{.PASS}} IDS=parity"
-
 // releasePlant is a plant whose Taskfile runs release-mac as a line that says
 // it ran, with GOPROVEN when it was given, and whose main holds v9.9.9's
 // CHANGELOG entry and is pushed to an origin of its own.
@@ -21,8 +18,7 @@ func releasePlant(t *testing.T, changelog string) plant {
 	p := newPlant(t, spec{
 		files: map[string]string{"CHANGELOG.md": changelog, ".changes/unreleased/.keep": ""},
 		edit: func(s string) string {
-			s = strings.Replace(s, releaseParity, `echo "parity ran"`, 1)
-			return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}", `echo "release-mac ran${g:+ GOPROVEN=1}"`, 1)
+			return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} ${g:+GOPROVEN=1}", `echo "release-mac ran${g:+ GOPROVEN=1}"`, 1)
 		},
 	})
 	commitAll(t, p.dir, "the plant")
@@ -226,9 +222,7 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 			files: map[string]string{"CHANGELOG.md": entry, ".changes/unreleased/a.yaml": "body: Words.\n"},
 			edit: func(s string) string {
 				s = strings.ReplaceAll(s, `{{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge`, `echo "## $v (batched $keep)" >> CHANGELOG.md`)
-				s = strings.Replace(s, releaseParity, `echo "parity ran"`, 1)
-				s = strings.Replace(s, releaseParity, `echo "parity ran"`, 1)
-				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
+				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
 			},
 		})
 		commitAll(t, p.dir, "the plant")
@@ -297,18 +291,18 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 // whose tree the Linux box proved, and every other member runs.
 //
 // What it costs when this fails: the Mac runs again what the box proved, or
-// skips a browser member the proof never ran.
+// skips a member the proof never ran.
 func TestTheLinuxProofSkipsOnlyTheGoTiers(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	c := cfg{out: dir, members: write(t, dir, "members.yaml", "format: 1\nmembers:\n"+
-		member("race", "verify", 120, ", proof: go")+member("smoke", "verify", 90, ", page: true"))}
+		member("race", "verify", 120, ", proof: go")+member("hook-p99", "verify", 20, ""))}
 	var out bytes.Buffer
 	if got := skip(c, "race", "darwin", push{kind: "goproven"}, &lines{w: &out}, &lines{w: io.Discard}); got != 0 || !strings.Contains(out.String(), "proved this tree's Go tiers") {
 		t.Errorf("race on a proven tree: exit %d, want 0 (skip) saying why\n%s", got, out.String())
 	}
-	if got := skip(c, "smoke", "darwin", push{kind: "goproven"}, &lines{w: io.Discard}, &lines{w: io.Discard}); got != 1 {
-		t.Errorf("smoke on a proven tree: exit %d, want 1 (run)", got)
+	if got := skip(c, "hook-p99", "darwin", push{kind: "goproven"}, &lines{w: io.Discard}, &lines{w: io.Discard}); got != 1 {
+		t.Errorf("hook-p99 on a proven tree: exit %d, want 1 (run)", got)
 	}
 	if got := skip(c, "race", "darwin", push{kind: "full"}, &lines{w: io.Discard}, &lines{w: io.Discard}); got != 1 {
 		t.Errorf("the control, race with no proof: exit %d, want 1 (run)", got)
@@ -348,103 +342,22 @@ func TestInstallReplacesTheBinaryInOneRename(t *testing.T) {
 	}
 }
 
-// Test (carried from scripts/release): a release starts the full parity as soon as its
-// tree exists: it says the tree's one Linux proof and the line that runs it, then
-// runs the stamp and the parity alone at RELEASE_PARITY_WORKERS (4 unless set) and says its
-// time, and only then reads the proof and runs release-mac, which leaves the parity out. The
-// control is a parity that fails, which tags nothing.
+// Test: the release runs no browser: its task and its tier hold no parity, Playwright or npm, so a
+// tag waits on nothing but the Go tiers and the archive.
 //
-// What it costs when this fails: the release waits for the proof before its longest step and
-// runs past its budget, or runs the parity twice, or beside release-mac's fan-out.
-func TestAReleaseRunsTheFullParityFirstAndAlone(t *testing.T) {
+// What it costs when this fails: a release stops on a browser nobody installs, for a page the
+// binary no longer carries.
+func TestTheReleaseRunsNoBrowser(t *testing.T) {
 	t.Parallel()
-	entry := "# Changelog\n\n## v9.9.9 (1 November 2026)\n\nWords.\n"
-	parity := releaseParity
-	for _, c := range []struct {
-		name, run string
-		vars      []string
-		tagged    bool
-		says      []string
-	}{
-		{"six workers unless set", `echo "parity ran SKEIN_WORKERS=$w"`, nil, true,
-			[]string{"has no Linux run", "parity ran SKEIN_WORKERS=4", "the full parity took", "so this machine runs them", "release-mac ran"}},
-		{"RELEASE_PARITY_WORKERS sets the width", `echo "parity ran SKEIN_WORKERS=$w"`, []string{"RELEASE_PARITY_WORKERS=3"}, true,
-			[]string{"parity ran SKEIN_WORKERS=3", "release-mac ran"}},
-		{"the control: a red parity tags nothing", "false", nil, false,
-			[]string{"the full parity failed, so nothing is tagged"}},
-	} {
-		p := newPlant(t, spec{
-			files: map[string]string{"CHANGELOG.md": entry, ".changes/unreleased/.keep": ""},
-			edit: func(s string) string {
-				if !strings.Contains(s, parity) {
-					t.Fatal("the release task runs no parity of its own")
-				}
-				s = strings.Replace(s, parity, c.run, 1)
-				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
-			},
-		})
-		commitAll(t, p.dir, "the plant")
-		identify(t, p.dir)
-		origin := t.TempDir()
-		gitIn(t, origin, "init", "-q", "--bare")
-		gitIn(t, p.dir, "remote", "add", "origin", origin)
-		gitIn(t, p.dir, "push", "-q", "origin", "main")
-		out, code := p.run(t, append(pushEnv(skeinSays(t, false)), c.vars...), "release", "VERSION=v9.9.9")
-		tagged := strings.TrimSpace(gitIn(t, p.dir, "tag", "--list")) == "v9.9.9"
-		if (code == 0) != c.tagged || tagged != c.tagged {
-			t.Errorf("%s: exit %d, tagged %v, want %v\n%s", c.name, code, tagged, c.tagged, out)
-		}
-		at := -1
-		for _, w := range c.says {
-			i := strings.Index(out, w)
-			if i < at {
-				t.Errorf("%s: the release does not say %q after what it said before\n%s", c.name, w, out)
-			}
-			at = i
-		}
-		if !c.tagged && strings.Contains(out, "release-mac ran") {
-			t.Errorf("%s: release-mac ran after a red parity\n%s", c.name, out)
-		}
-		if _, err := os.Stat(filepath.Join(p.dir, ".git", "skein-parity")); (err == nil) != c.tagged {
-			t.Errorf("%s: a pass noted %v, want %v: only a parity that passed is", c.name, err == nil, c.tagged)
+	text := read(t, "Taskfile.yml")
+	for _, w := range []string{"playwright", "npm ", "chromium", "webkit"} {
+		if strings.Contains(strings.ToLower(text), w) {
+			t.Errorf("the Taskfile names %q: the release runs no browser", w)
 		}
 	}
-}
-
-// Test: the release drain that carries the entry runs the full parity itself, beside
-// the Linux proof, and the release on main does not run it again for that tree. A red parity
-// is remembered for no tree, and another tree runs it again.
-//
-// What it costs when this fails: the release's longest step waits for the drain to land, or
-// runs twice, or a tree is tagged on the parity of another.
-func TestAReleaseDrainRunsTheParityOnceForItsTree(t *testing.T) {
-	t.Parallel()
-	p := releasePlant(t, "# Changelog\n\n## v9.9.9 (6 December 2026)\n\nWords.\n")
-	run := func(want bool, says string) {
-		t.Helper()
-		out, code := p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION=v9.9.9")
-		if code != 0 || strings.Contains(out, "parity ran") != want || !strings.Contains(out, says) {
-			t.Errorf("exit %d, want the parity run %v and %q\n%s", code, want, says, out)
-		}
+	i := strings.Index(text, "\n  release:\n")
+	j := strings.Index(text[i+1:], "\n  proof-go:\n")
+	if i < 0 || j < 0 || strings.Contains(text[i:i+j], "parity") {
+		t.Errorf("the release task runs a parity, or the test cannot find the task")
 	}
-	gitIn(t, p.dir, "switch", "-q", "-c", "drain-2026-12-06-9")
-	run(true, "the full parity took")
-	run(false, "the full parity already passed on tree")
-	gitIn(t, p.dir, "switch", "-q", "main")
-	run(false, "the full parity already passed on tree")
-	gitIn(t, p.dir, "tag", "-d", "v9.9.9")
-	// a note that does not read as this tree's runs the parity
-	tree := strings.TrimSpace(gitIn(t, p.dir, "rev-parse", "HEAD^{tree}"))
-	other := "tree=" + strings.Repeat("a", 40) + " workers=6 seconds=1 at=2026-12-06T00:00:00Z\n"
-	if err := os.WriteFile(filepath.Join(p.dir, ".git", "skein-parity", tree), []byte(other), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	run(true, "the full parity took")
-	gitIn(t, p.dir, "tag", "-d", "v9.9.9")
-	gitIn(t, p.dir, "switch", "-q", "drain-2026-12-06-9")
-	if err := os.WriteFile(filepath.Join(p.dir, ".changes", "unreleased", ".keep"), []byte("another tree\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	commitAll(t, p.dir, "another tree")
-	run(true, "the full parity took")
 }

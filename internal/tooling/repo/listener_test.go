@@ -170,7 +170,7 @@ func hasOption(c *ast.CallExpr, names map[string]string, opt string) bool {
 func TestGoSocketIsImportedWhereItIsHeld(t *testing.T) {
 	t.Parallel()
 	held := map[string][]string{
-		goSocketListen: {"internal/view", "internal/surfaces/api/socket", "internal/engine/host/door", "internal/tooling/acceptance/enginetest"},
+		goSocketListen: {"internal/surfaces/api/socket", "internal/engine/host/door", "internal/tooling/acceptance/enginetest"},
 		goSocketPeer:   {"internal/adapters/identity/osuser", "internal/engine/host/door", "internal/adapters/engineclient"},
 	}
 	var bad []string

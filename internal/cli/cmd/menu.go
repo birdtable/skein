@@ -38,8 +38,7 @@ const (
 var entries = []entry{
 	{name: names.Status, blurb: "every agent and its state"},
 	{name: names.Plan, blurb: "the roster against what runs, and what up would do"},
-	{name: names.Up, blurb: "start what is missing or crashed, inside the checks on a start"},
-	{name: names.View, blurb: "the live view in your browser, on this machine only", endsGroup: true},
+	{name: names.Up, blurb: "start what is missing or crashed, inside the checks on a start", endsGroup: true},
 
 	{name: names.Start, blurb: "one agent", agent: true},
 	{name: names.Stop, blurb: "stand one agent down, refusing unsaved work", agent: true},

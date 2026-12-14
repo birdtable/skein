@@ -99,11 +99,9 @@ func reset(out string, e *lines) int {
 	return 0
 }
 
-// A push is what a member is skipped for: its kind, full, branch or proven,
-// and whether the change reaches no page.
+// A push is what a member is skipped for: its kind, full, branch or proven.
 type push struct {
-	kind   string
-	nopage bool
+	kind string
 }
 
 // skip is 0 when member id does not run on goos, on a branch push for a
@@ -111,8 +109,6 @@ type push struct {
 // "proven": skein proven named it, #195), having said why in out and on o,
 // and 1 when it runs: go-task's status, which skips a task whose status
 // commands all exit 0.
-//
-// at.nopage skips a member that reads the page, when the change reaches none.
 func skip(c cfg, id, goos string, at push, o, e *lines) int {
 	ms, err := gatefile.Members(c.members)
 	if err != nil {
@@ -134,8 +130,6 @@ func skip(c cfg, id, goos string, at push, o, e *lines) int {
 		why = "a branch push; the push to main runs it"
 	case m.GoProof && at.kind == "goproven":
 		why = "the Linux box proved this tree's Go tiers (go, race, accept, lint, fuzz)"
-	case m.Page && at.nopage:
-		why = "the change reaches no page (SKEIN_VERIFY=all runs it)"
 	default:
 		return 1
 	}

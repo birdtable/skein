@@ -45,26 +45,26 @@ A row marked *dropped* has no task. Its note says what holds its fact now, and a
 | `make armed` | `task run IDS=armed` | |
 | `make cover` | `task run IDS=cover` | |
 | `make build` | `task run IDS=build` | `task build` builds it for a person |
-| `make page` | `task run IDS=build` | the page is built into the binary |
+| `make page` | *dropped* | Skein Web is removed |
 | `make install` | `task install` | |
-| `make site` | `task run IDS=site` | |
-| `make layers` | `task run IDS=layers` | |
-| `make format` | `task run IDS=format-web` | |
-| `make page-unit` | `task run IDS=page-unit` | |
-| `make page-tests` | `task run IDS=page-tests` | |
-| `make parity-stamp` | `task run IDS=parity-stamp` | |
-| `make parity` | `task run IDS=parity` | |
-| `make parity-run` | `task run IDS=parity` | |
-| `make parity-quick` | `task parity-quick` | for iterating, never enough to merge |
-| `make smoke` | `task run IDS=smoke` | |
-| `make smoke-run` | `task run IDS=smoke` | |
-| `make e2e-chromium` | `task run IDS=journeys-chromium` | |
-| `make e2e-chromium-run` | `task run IDS=journeys-chromium` | |
-| `make e2e` | `task e2e` | every journey in both engines |
+| `make site` | *dropped* | Skein Web is removed |
+| `make layers` | *dropped* | Skein Web is removed |
+| `make format` | *dropped* | Skein Web is removed |
+| `make page-unit` | *dropped* | Skein Web is removed |
+| `make page-tests` | *dropped* | Skein Web is removed |
+| `make parity-stamp` | *dropped* | Skein Web is removed |
+| `make parity` | *dropped* | Skein Web is removed |
+| `make parity-run` | *dropped* | Skein Web is removed |
+| `make parity-quick` | *dropped* | Skein Web is removed |
+| `make smoke` | *dropped* | Skein Web is removed |
+| `make smoke-run` | *dropped* | Skein Web is removed |
+| `make e2e-chromium` | *dropped* | Skein Web is removed |
+| `make e2e-chromium-run` | *dropped* | Skein Web is removed |
+| `make e2e` | *dropped* | Skein Web is removed |
 | `make screens` | `task screens` | |
 | `make register` | `task register` | |
 | `make register-split` | `task register-split` | |
-| `make deps` | `task run IDS=web-install` | it refuses a Node below 24 first (X-175) |
+| `make deps` | *dropped* | Skein Web is removed |
 | `make licences` | `task run IDS=licences` | |
 | `make licence` | `task run IDS=licences` | an older spelling |
 | `make hookbench` | `task hookbench` | |
@@ -74,12 +74,12 @@ A row marked *dropped* has no task. Its note says what holds its fact now, and a
 | `make release-snapshot` | `task release-snapshot` | |
 | `make help` | *dropped* | `task --list` |
 | `make hooks` | *dropped* | `hatch hook arm`, once a clone; skein arms each agent's worktree |
-| `make fmt` | *dropped* | `npm --prefix site run fmt` rewrites site/ |
-| `make deps-site` | *dropped* | web-install |
-| `make deps-chromium` | *dropped* | web-install, then each browser member asks `gate browsers` (X-196) |
-| `make node-ok` | *dropped* | web-install's Node check (X-175) |
-| `make browsers-ok` | *dropped* | each browser member asks `gate browsers` (X-196) |
-| `make browsers-chromium-ok` | *dropped* | each browser member asks `gate browsers` (X-196) |
+| `make fmt` | *dropped* | Skein Web is removed |
+| `make deps-site` | *dropped* | Skein Web is removed |
+| `make deps-chromium` | *dropped* | Skein Web is removed |
+| `make node-ok` | *dropped* | Skein Web is removed |
+| `make browsers-ok` | *dropped* | Skein Web is removed |
+| `make browsers-chromium-ok` | *dropped* | Skein Web is removed |
 | `make print-release-steps` | *dropped* | `task --summary release-mac` |
 | `make print-gitleaks-install` | *dropped* | gitleaks-bin (TestTheGitleaksPinAndItsInstallLineAgree) |
 | `make goreleaser` | *dropped* | `task goreleaser-bin` fetches the pinned GoReleaser |
