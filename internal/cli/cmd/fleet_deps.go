@@ -21,7 +21,9 @@ import (
 // deps are Apply's, for this fleet.
 func (fl *crew) deps(prompts map[string]string) plan.Deps {
 	last := map[string]string{}
-	if lines, _, err := fl.readLedger(); err == nil {
+	if x, ok := fl.folds(); ok {
+		last = x.LastQueued()
+	} else if lines, _, err := fl.readLedger(); err == nil {
 		for _, l := range lines {
 			switch l.Action {
 			case ledger.Queued:

@@ -140,7 +140,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 			a.BindingErr = errors.New(u)
 		}
 		if a.LedgerRead {
-			a.Ran, a.Clean = ledger.Ended(lines, m.Name)
+			a.Ran, a.Clean = in.ended(lines, m.Name)
 		}
 		if len(mine) == 1 {
 			a.Alive = observe.Alive(mine[0], r.Alive)
@@ -149,7 +149,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		d := ans.Derived
 		s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
 		if ans.Unended {
-			s.Started = LastStart(lines, m.Name)
+			s.Started = in.lastStart(lines, m.Name)
 		}
 		if ans.AdoptedDown {
 			d.Note = in.Words.AdoptedDown
@@ -260,6 +260,32 @@ func LastStart(lines []ledger.Line, agent string) time.Time {
 func StatusDrift() observed.Drift {
 	return observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true,
 		Count: func(n int) string { return english.Plural(n, "session record", "session records") }}
+}
+
+// folds is the fleet's index where in carries the round's ledger and the
+// index answers for it.
+func (in Input) folds() (*ledger.Index, bool) {
+	if in.Ledger == nil {
+		return nil, false
+	}
+	return in.Ledger.Folds()
+}
+
+// ended is what the ledger says of agent's last session: from the
+// fleet's index where it answers, else from lines.
+func (in Input) ended(lines []ledger.Line, agent string) (ran, clean spec.Tri) {
+	if x, ok := in.folds(); ok {
+		return x.Ended(agent)
+	}
+	return ledger.Ended(lines, agent)
+}
+
+// lastStart is LastStart, from the fleet's index where it answers.
+func (in Input) lastStart(lines []ledger.Line, agent string) time.Time {
+	if x, ok := in.folds(); ok {
+		return x.LastStart(agent)
+	}
+	return LastStart(lines, agent)
 }
 
 // ledger is the round's ledger where in carries one, else a read of it.

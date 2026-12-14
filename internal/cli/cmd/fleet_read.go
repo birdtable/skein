@@ -88,10 +88,27 @@ func (r reading) StandDown(agent string) (loop.StandDown, error) {
 	return loop.StandDown{Delivered: delivered, RefusedAt: standdown.RefusedAt(d, project, agent, req)}, nil
 }
 
+// Log is the round's ledger as the loop asks it: the fleet's index where
+// it answers for the round's ledger, which reads only what is new, else
+// the lines walked.
 func (r reading) Log() (loop.Log, error) {
+	if x, ok := r.fl.folds(); ok {
+		return logIndex{x}, nil
+	}
 	lines, _, err := r.fl.readLedger()
 	return logLines{lines, err}, err
 }
+
+// logIndex is the round's ledger as the fleet's index keeps it, answering
+// what logLines does.
+type logIndex struct{ x *ledger.Index }
+
+func (l logIndex) Closed(agent string) bool          { return l.x.ClosedSince(agent) }
+func (l logIndex) Fresh(agent string) bool           { return l.x.FreshAsked(agent) }
+func (l logIndex) Account(agent string) string       { return l.x.AccountAsked(agent) }
+func (l logIndex) QueuedSince() map[string]time.Time { return l.x.QueuedSince() }
+func (l logIndex) Ending(agent string) (bool, bool)  { return l.x.Ending(agent) }
+func (l logIndex) Runs(agent string) plan.Runs       { return plan.Runs(l.x.RunsOf(agent)) }
 
 // NoRelink is machine.toml's [accounts] relink = false.
 func (r reading) NoRelink() bool { return !machineOf(r.fl.Tree.Machine).Accounts.Relinks() }
