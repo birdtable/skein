@@ -61,8 +61,11 @@ type Looked struct {
 	Databases []spec.EngineDatabase `json:"databases"`
 	// GoMemory is the Engine's own Go memory, outside every database's.
 	GoMemory spec.EngineGoMemory `json:"go_memory"`
+	// Cost is what the Engine process has spent since it started.
+	Cost spec.EngineCost `json:"cost"`
 	// Processes is the Engine and each process it started, by footprint and
-	// RSS; Routes is the door's calls by route and asker.
+	// RSS, a worker with its last rounds; Routes is the door's calls by
+	// route and asker.
 	Processes []spec.EngineProcess `json:"processes"`
 	Routes    []spec.EngineRoute   `json:"routes"`
 	Unread    []string             `json:"unread,omitempty"`
@@ -85,7 +88,7 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 	if err != nil {
 		return Looked{}, err
 	}
-	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Processes: run.Processes, Routes: run.Routes, run: run}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Cost: run.Cost, Processes: run.Processes, Routes: run.Routes, run: run}
 	if out.Databases == nil {
 		out.Databases = []spec.EngineDatabase{}
 	}

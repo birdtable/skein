@@ -30,6 +30,7 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	if fl == nil {
 		return code
 	}
-	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl)
-	return withCommands(nowline.Writing(ctx, logNowForge(), nowRuns(fl, "", ""), warned), fl, o.Fleet, func(ctx context.Context) int { return watchFleet(ctx, fl) })
+	cost := workerRounds(fl)
+	fl.WatchLog, fl.Rows = o.Log, workerRows(ctx, fl, cost)
+	return withCommands(nowline.Writing(ctx, logNowForge(), nowRuns(fl, "", ""), warned), fl, o.Fleet, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
 }

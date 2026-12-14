@@ -18,10 +18,10 @@ import (
 const MemoryEvery = 15 * time.Second
 
 // TellMemory tells through tell this process's Go memory now and each
-// MemoryEvery until ctx ends; it returns at once. A process that tells its
-// memory is the Engine's worker, so its Go memory is held to its limit too
-// (HoldWorkerMemory).
-func TellMemory(ctx context.Context, tell func(context.Context, spec.EngineWorkerMemory) error) {
+// MemoryEvery until ctx ends, with the last rounds rounds keeps; it returns
+// at once. A process that tells its memory is the Engine's worker, so its Go
+// memory is held to its limit too (HoldWorkerMemory).
+func TellMemory(ctx context.Context, tell func(context.Context, spec.EngineWorkerMemory) error, rounds *Rounds) {
 	HoldWorkerMemory()
 	go func() {
 		t := time.NewTicker(MemoryEvery)
@@ -29,7 +29,7 @@ func TellMemory(ctx context.Context, tell func(context.Context, spec.EngineWorke
 		for {
 			var ms runtime.MemStats
 			runtime.ReadMemStats(&ms)
-			_ = tell(ctx, spec.EngineWorkerMemory{PID: os.Getpid(), GoHeapInuse: int64(ms.HeapInuse), GoSys: int64(ms.Sys)}) //nolint:errcheck,gosec // a reading that is not sent is tried again; a process's memory is far below 2^63
+			_ = tell(ctx, spec.EngineWorkerMemory{PID: os.Getpid(), GoHeapInuse: int64(ms.HeapInuse), GoSys: int64(ms.Sys), Rounds: rounds.Last()}) //nolint:errcheck,gosec // a reading that is not sent is tried again; a process's memory is far below 2^63
 			select {
 			case <-ctx.Done():
 				return

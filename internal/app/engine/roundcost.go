@@ -1,0 +1,141 @@
+package engine
+
+// What a worker's round cost: read at its start and at its end, and at each
+// step between, with no timer of its own, and kept for the memory the worker
+// tells the Engine every MemoryEvery, so skein engine --json shows a worker's
+// last rounds.
+
+import (
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// RoundsKept is how many of its last rounds a worker keeps and tells.
+const RoundsKept = 20
+
+// whyKept is how much of a round's trigger it keeps, in bytes, so the rounds
+// a worker tells stay far inside what the Engine's door reads.
+const whyKept = 120
+
+// Asked is what this process has asked of the ledger so far: its asks of
+// the Engine and the lines they handed back.
+type Asked struct{ Asks, Lines int64 }
+
+// Rounds keeps a worker's last rounds' cost. CPU reads the process's own
+// CPU time, nil where the build reads none; Asked reads what it asked of
+// the ledger, nil for none; Now is the clock. Its zero value, with Now set,
+// measures all but the CPU and the asks. A nil *Rounds measures nothing.
+type Rounds struct {
+	CPU   func() (time.Duration, error)
+	Asked func() Asked
+	Now   func() time.Time
+
+	mu   sync.Mutex
+	kept []spec.EngineRound
+}
+
+// Round is one round being measured, from Start to End: nil measures
+// nothing.
+type Round struct {
+	of      *Rounds
+	why     string
+	start   time.Time
+	spent   runcost.Spent
+	asked   Asked
+	step    string
+	stepAt  time.Time
+	steps   []spec.EngineRoundStep
+	stepped map[string]int
+}
+
+// Start begins measuring a round run for why.
+func (r *Rounds) Start(why string) *Round {
+	if r == nil {
+		return nil
+	}
+	if len(why) > whyKept {
+		why = strings.ToValidUTF8(why[:whyKept], "")
+	}
+	now := r.Now()
+	return &Round{of: r, why: why, start: now, spent: runcost.Read(r.CPU), asked: r.asked(), stepAt: now, stepped: map[string]int{}}
+}
+
+// Step ends the step running, if any, and begins the one named: a name the
+// round ran before adds to its time.
+func (rd *Round) Step(name string) {
+	if rd == nil {
+		return
+	}
+	now := rd.of.Now()
+	rd.endStep(now)
+	rd.step, rd.stepAt = name, now
+}
+
+// End ends the round and its step, and keeps it among the last RoundsKept.
+func (rd *Round) End() {
+	if rd == nil {
+		return
+	}
+	r := rd.of
+	now := r.Now()
+	rd.endStep(now)
+	spent, asked := runcost.Read(r.CPU).Since(rd.spent), r.asked()
+	out := spec.EngineRound{At: now.UTC(), Why: rd.why, WallMS: ms(now.Sub(rd.start)), AllocBytes: spent.AllocBytes, GCCPUMS: ms(spent.GCCPU),
+		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines}
+	if spent.CPUErr != nil {
+		out.Unread = append(out.Unread, "cpu: "+spent.CPUErr.Error())
+	} else {
+		cpu := ms(spent.CPU)
+		out.CPUMS = &cpu
+	}
+	if out.Steps == nil {
+		out.Steps = []spec.EngineRoundStep{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.kept = append(r.kept, out)
+	if len(r.kept) > RoundsKept {
+		r.kept = append(r.kept[:0:0], r.kept[len(r.kept)-RoundsKept:]...)
+	}
+}
+
+// Last is the rounds kept, oldest first, a copy of its own.
+func (r *Rounds) Last() []spec.EngineRound {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]spec.EngineRound(nil), r.kept...)
+}
+
+// endStep adds the step running, if any, its time to now.
+func (rd *Round) endStep(now time.Time) {
+	if rd.step == "" {
+		return
+	}
+	took := ms(now.Sub(rd.stepAt))
+	if i, ok := rd.stepped[rd.step]; ok {
+		rd.steps[i].MS += took
+	} else {
+		rd.stepped[rd.step] = len(rd.steps)
+		rd.steps = append(rd.steps, spec.EngineRoundStep{Step: rd.step, MS: took})
+	}
+	rd.step = ""
+}
+
+// asked is what the process has asked of the ledger so far, nothing where
+// no reader is set.
+func (r *Rounds) asked() Asked {
+	if r.Asked == nil {
+		return Asked{}
+	}
+	return r.Asked()
+}
+
+// ms is d in milliseconds.
+func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }

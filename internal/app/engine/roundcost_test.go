@@ -1,0 +1,120 @@
+package engine
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// sink keeps what a step allocated reachable, so the compiler keeps the
+// allocation.
+var sink []byte //nolint:gochecknoglobals // a test's allocation, kept from the compiler
+
+// A round's cost is read from its start to its end: its wall time and CPU
+// time, what the heap was given in it, each step's wall time, a step run
+// twice counted once with both times, and the ledger asks and lines it made.
+//
+// What it costs when this fails: a worker's round says nothing of what it
+// cost, and a round that grows with history is found only by sampling the
+// process after an install.
+func TestARoundsCPUAllocationsStepsAndCountsAreRead(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)
+	cpu, asks, lines := 2*time.Second, int64(7), int64(100)
+	r := &Rounds{
+		Now:   func() time.Time { return at },
+		CPU:   func() (time.Duration, error) { return cpu, nil },
+		Asked: func() Asked { return Asked{Asks: asks, Lines: lines} },
+	}
+	rd := r.Start("the ledger moved")
+	rd.Step("reading")
+	at = at.Add(40 * time.Millisecond)
+	sink = make([]byte, 4<<20)
+	asks, lines = asks+3, lines+250
+	rd.Step("apply")
+	at = at.Add(30 * time.Millisecond)
+	rd.Step("reading")
+	at = at.Add(10 * time.Millisecond)
+	cpu += 120 * time.Millisecond
+	rd.End()
+
+	got := r.Last()
+	if len(got) != 1 {
+		t.Fatalf("rounds kept: %+v", got)
+	}
+	g := got[0]
+	if g.Why != "the ledger moved" || !g.At.Equal(at) || g.WallMS != 80 {
+		t.Errorf("why %q, at %v, wall %v ms; want the trigger, %v and 80 ms", g.Why, g.At, g.WallMS, at)
+	}
+	if g.CPUMS == nil || *g.CPUMS != 120 || len(g.Unread) != 0 {
+		t.Errorf("cpu %v ms, unread %v; want 120 ms read", g.CPUMS, g.Unread)
+	}
+	if g.AllocBytes < 4<<20 {
+		t.Errorf("allocated %d bytes in the round, want at least the step's %d", g.AllocBytes, 4<<20)
+	}
+	if g.GCCPUMS < 0 {
+		t.Errorf("the collector's CPU is %v ms", g.GCCPUMS)
+	}
+	want := []spec.EngineRoundStep{{Step: "reading", MS: 50}, {Step: "apply", MS: 30}}
+	if len(g.Steps) != len(want) || g.Steps[0] != want[0] || g.Steps[1] != want[1] {
+		t.Errorf("steps %+v, want %+v", g.Steps, want)
+	}
+	if g.LedgerAsks != 3 || g.LedgerLines != 250 {
+		t.Errorf("ledger asks %d and lines %d, want 3 and 250: the round's, not the process's", g.LedgerAsks, g.LedgerLines)
+	}
+}
+
+// A round whose CPU time is not read says so, and holds no 0 for it (R5):
+// with no reader, and with a reader that fails.
+//
+// What it costs when this fails: a round that was not measured reads as
+// one that cost nothing.
+func TestARoundsCPUNotReadIsUnreadNotZero(t *testing.T) {
+	t.Parallel()
+	for name, cpu := range map[string]func() (time.Duration, error){
+		"no reader":       nil,
+		"a reader failed": func() (time.Duration, error) { return 0, errors.New("refused") },
+	} {
+		r := &Rounds{Now: time.Now, CPU: cpu}
+		r.Start("why").End()
+		g := r.Last()[0]
+		if g.CPUMS != nil || len(g.Unread) != 1 || !strings.HasPrefix(g.Unread[0], "cpu: ") {
+			t.Errorf("%s: cpu %v, unread %v; want none read and why", name, g.CPUMS, g.Unread)
+		}
+		if g.Steps == nil {
+			t.Errorf("%s: a round of no step has null steps", name)
+		}
+	}
+}
+
+// A worker keeps its last RoundsKept rounds, oldest first, and a nil Rounds
+// measures nothing.
+//
+// What it costs when this fails: the memory a worker tells grows with every
+// round it ran, past what the door reads.
+func TestAWorkerKeepsItsLastRounds(t *testing.T) {
+	t.Parallel()
+	r := &Rounds{Now: time.Now}
+	for i := range RoundsKept + 5 {
+		r.Start(strings.Repeat("x", i)).End()
+	}
+	got := r.Last()
+	if len(got) != RoundsKept || len(got[0].Why) != 5 || len(got[RoundsKept-1].Why) != RoundsKept+4 {
+		t.Errorf("kept %d rounds, the first's trigger %d long, want %d from the sixth", len(got), len(got[0].Why), RoundsKept)
+	}
+	long := &Rounds{Now: time.Now}
+	long.Start(strings.Repeat("é", whyKept)).End()
+	if w := long.Last()[0].Why; len(w) > whyKept || strings.ContainsRune(w, '�') {
+		t.Errorf("a long trigger is kept as %d bytes, %q", len(w), w)
+	}
+	var none *Rounds
+	rd := none.Start("why")
+	rd.Step("reading")
+	rd.End()
+	if none.Last() != nil {
+		t.Error("a nil Rounds kept a round")
+	}
+}
