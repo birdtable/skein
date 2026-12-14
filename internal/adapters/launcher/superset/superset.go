@@ -69,13 +69,12 @@ type Launcher struct {
 	snapMu  sync.Mutex
 	snapErr error
 
-	// seen is a recent snapshot's live terminals, kept seenFor, so the
-	// sessions a read asks about side by side share one snapshot; listMu
-	// lets one terminals list run at a time.
-	seenMu sync.Mutex
-	seenAt time.Time
-	seen   map[string]map[string]bool
-	listMu sync.Mutex
+	// memo is what this launcher knows of Superset's terminals, shared
+	// with every launcher its factory made (seen.go); listMu lets one
+	// terminals list run at a time.
+	memo     *terminalMemory
+	memoOnce sync.Once
+	listMu   sync.Mutex
 }
 
 // supersetState is what a Superset handle keeps beside its workspace: the
@@ -188,6 +187,7 @@ func (s *Launcher) projectID(ctx context.Context, project string) (string, error
 // A workspace that stands in another layout than agent's is moved: archived
 // once no terminal runs in it, and made again in agent's layout.
 func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
+	defer s.forgetSeen()
 	// the line goes first: one a shell cannot carry makes no workspace
 	line, err := s.line(c)
 	if err != nil {
@@ -725,7 +725,7 @@ func (s *Launcher) List(ctx context.Context, project string) ([]spec.Handle, err
 
 // ListAll is every project's workspaces skein made whose session's
 // terminal is still live, for the machine cap: one list of the
-// workspaces and one snapshot of the terminals.
+// workspaces and the snapshot State reads too (seen.go).
 func (s *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	got, err := s.workspaces(ctx, "")
 	if err != nil {
@@ -738,7 +738,7 @@ func (s *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	if len(all) == 0 {
 		return nil, nil
 	}
-	live, err := s.liveTerminals(ctx)
+	live, err := s.seenTerminals(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -785,7 +785,10 @@ func (s *Launcher) liveTerminals(ctx context.Context) (map[string]map[string]boo
 
 // State reads the workspace's terminals: held while the session's terminal
 // runs, gone once it has ended (with its status where Superset kept one) or
-// the workspace is gone, and unread when Superset could not be asked.
+// the workspace is gone, and unread when Superset could not be asked. A
+// terminal the snapshot lists is held; one it doesn't is asked of its
+// workspace's terminals list once, and that answer stands while the
+// snapshots go on not listing it (seen.go).
 func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec.Handle, error) {
 	term, err := s.terminal(h)
 	if err != nil {
@@ -794,8 +797,14 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 	if term == "" {
 		return spec.Holding{Is: spec.HoldGone}, h, nil
 	}
-	if s.seenLive(ctx, h.Key, term) {
-		return spec.Holding{Is: spec.HoldHeld}, h, nil
+	live, serr := s.seenTerminals(ctx)
+	if serr == nil {
+		if live[h.Key][term] {
+			return spec.Holding{Is: spec.HoldHeld}, h, nil
+		}
+		if hold, ok := s.mem().goneAnswer(h.Key, term); ok {
+			return hold, h, nil
+		}
 	}
 	ts, err := s.terminals(ctx, h.Key)
 	switch {
@@ -804,6 +813,7 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 	case err != nil:
 		return spec.Holding{Is: spec.HoldUnread}, h, err
 	}
+	hold := spec.Holding{Is: spec.HoldGone}
 	for _, t := range ts {
 		if t.TerminalID != term {
 			continue
@@ -812,40 +822,12 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 			return spec.Holding{Is: spec.HoldHeld}, h, nil
 		}
 		code := t.ExitCode
-		return spec.Holding{Is: spec.HoldGone, Exit: &code}, h, nil
+		hold.Exit = &code
 	}
-	return spec.Holding{Is: spec.HoldGone}, h, nil
-}
-
-// seenFor is how long State trusts a snapshot that held a terminal. A
-// terminal that ended within it still reads as held, never as gone, so a
-// wrong answer is the cautious one; one the snapshot lacks is asked of its
-// workspace's own list.
-const seenFor = time.Second
-
-// forgetSeen drops the kept snapshot, after a call that changes which
-// terminals run.
-func (s *Launcher) forgetSeen() {
-	s.seenMu.Lock()
-	s.seen = nil
-	s.seenMu.Unlock()
-}
-
-// seenLive is whether one recent snapshot holds terminal term in workspace
-// ws: one process for every session asked, where a list a workspace was up
-// to eight at once. A snapshot that can't be read says no, and the list
-// answers.
-func (s *Launcher) seenLive(ctx context.Context, ws, term string) bool {
-	s.seenMu.Lock()
-	defer s.seenMu.Unlock()
-	if s.seen == nil || time.Since(s.seenAt) >= seenFor {
-		live, err := s.liveTerminals(ctx)
-		if err != nil {
-			return false
-		}
-		s.seen, s.seenAt = live, time.Now()
+	if serr == nil {
+		s.mem().rememberGone(h.Key, term, hold)
 	}
-	return s.seen[ws][term]
+	return hold, h, nil
 }
 
 // A session is a terminal of superset terminals list.
