@@ -18,6 +18,12 @@ import (
 	"github.com/birdtable/skein/internal/standdown"
 )
 
+// runtime is the fleet's runtime, as Apply's deps carry it: what a caller
+// that wants only the runtime asks, so it reads no ledger.
+func (fl *crew) runtime() spec.Runtime {
+	return spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead)
+}
+
 // deps are Apply's, for this fleet.
 func (fl *crew) deps(prompts map[string]string) plan.Deps {
 	last := map[string]string{}
@@ -33,7 +39,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 		}
 	}
-	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
+	return plan.Deps{Launcher: fl.Launcher, Runtime: fl.runtime(), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
 		Provide: fl.Provide, Running: fl.launchCheck, Pause: pause,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },

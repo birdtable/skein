@@ -192,3 +192,43 @@ func TestAskingTheEngineForTheLedgerIsCounted(t *testing.T) { //nolint:parallelt
 		t.Errorf("two reads counted %d asks and %d lines, want 2 and 4: the whole chain, then its last line again", gotAsks-asks, gotLines-lines)
 	}
 }
+
+// A process told where the chain stood asks only from that line on, holds
+// nothing, and learns the lines past it; a chain shorter now, or another
+// that does not hold that line, is told as moved (total 0), never as
+// unchanged.
+//
+// What it costs when this fails: a served command asks the Engine for the
+// fleet's whole ledger to learn whether it moved since the worker's round,
+// or plans from that round after a restore.
+func TestAnAskPastAPlaceAsksOnlyFromIt(t *testing.T) {
+	t.Parallel()
+	f := &fakeEngine{chains: "a"}
+	e, _ := engineBook(f)
+	d := paths.Dirs{State: "state"}
+	for _, r := range []string{"one", "two", "three", "four"} {
+		if err := e.Add(t.Context(), d, Line{Schema: Schema, Project: "acme", Action: Sent, Reason: r}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tail, total, bad, err := e.LinesPast(d, "acme", 2)
+	if err != nil || bad != 0 || total != 4 || reasonsOf(tail) != "three four" {
+		t.Fatalf("past 2: %q, %d in all, %d bad, %v; want three four of 4", reasonsOf(tail), total, bad, err)
+	}
+	if !slices.Equal(f.asked, []uint64{1}) {
+		t.Errorf("asked after %v, want only after 1, the line it was told of", f.asked)
+	}
+	if tail, total, _, err := e.LinesPast(d, "acme", 4); err != nil || total != 4 || len(tail) != 0 {
+		t.Errorf("past its end: %q, %d in all, %v; want none of 4", reasonsOf(tail), total, err)
+	}
+	if _, total, _, err := e.LinesPast(d, "acme", 6); err != nil || total != 0 {
+		t.Errorf("past a place the chain no longer reaches: %d in all, %v; want 0, moved", total, err)
+	}
+	f.lines, f.chains = f.lines[:1], "b"
+	if _, total, _, err := e.LinesPast(d, "acme", 2); err != nil || total != 0 {
+		t.Errorf("a shorter chain: %d in all, %v; want 0, moved", total, err)
+	}
+	if tail, total, _, err := e.LinesPast(d, "acme", 0); err != nil || total != 1 || reasonsOf(tail) != "one" {
+		t.Errorf("past nothing: %q, %d in all, %v; want the one line", reasonsOf(tail), total, err)
+	}
+}

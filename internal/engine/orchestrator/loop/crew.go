@@ -82,8 +82,10 @@ type Crew struct {
 	// to it (snapshot.go).
 	Mark plan.Mark
 	// listed is the last read's listing, whose sessions and whether it was
-	// read whole a kept world takes.
+	// read whole a kept world takes, and log the ledger as it answered the
+	// read, whose answers a kept world takes too.
 	listed Listing
+	log    Log
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time

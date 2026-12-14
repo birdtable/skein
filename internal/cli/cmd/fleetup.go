@@ -55,7 +55,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		}
 		defer fl.round(ctx)()
 	}
-	p, code := planFor(ctx, fl)
+	p, code := upPlan(ctx, fl)
 	if code != 0 {
 		return code
 	}
@@ -87,6 +87,19 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		}
 		return applyPlan(ctx, fl, p, nil)
 	})
+}
+
+// upPlan is up's plan. One the Engine's worker will apply is planned from
+// the world its last round kept, as start's and send's are, so the asker
+// does not read the whole fleet, its ledger among it, before handing the
+// worker a plan it makes again; the worker applies only the plan it makes
+// (handAs). Any other up reads the fleet itself.
+func upPlan(ctx context.Context, fl *crew) (plan.Plan, int) {
+	if con.DryRun() || act.Load() != nil || commandDoor(fl) == nil {
+		return planFor(ctx, fl)
+	}
+	fl.readKept(ctx)
+	return planRead(ctx, fl)
 }
 
 // withMoves is p with an action for each workspace move up would apply, so
