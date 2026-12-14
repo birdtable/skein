@@ -5,49 +5,72 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/paths"
 )
+
+// prunePiece is the Engine's prune's name among a worker's background work.
+const prunePiece = "prune"
 
 // pruneRound is the Engine's prune at a round's end (prune.Scheduled): due [disk] prune_every
 // since the last, prune_floor_every on the floor, or at once for a start the round queued there (onDisk)
-// or a job that began to wait there since, it says why it runs, deletes what skein prune --apply would
-// in every project's agents' folders, walking only a folder that changed since the last prune
-// (prune.Weights), and says each deletion, what it could not do, and what it walked and in how long.
-// A round with nothing due weighs nothing.
-func pruneRound(ctx context.Context, fl *crew, onDisk []string) {
-	every, onFloor := machineOf(fl.Tree.Machine).PruneTimes()
+// or a job that began to wait there since. The round only looks: it reads the mark, takes the
+// machine's one prune, says why it runs, and hands the walk to bg, beside the round, under
+// engine.round_limit as its own bound, so a round never waits on it. The walk deletes what
+// skein prune --apply would in every project's agents' folders, each delete in the fleet's turn,
+// walking only a folder that changed since the last prune (prune.Weights), and says each
+// deletion, what it could not do, and what it walked and in how long. A round with nothing due
+// weighs nothing, and one whose prune another process runs leaves it to that one.
+func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runner) {
+	m := machineOf(fl.Tree.Machine)
+	every, onFloor := m.PruneTimes()
 	below, _ := jobs.BelowFloor(fl.Dirs) //nolint:errcheck // an unread disk is not below: the daily prune still runs
-	w, began := &prune.Weights{}, time.Time{}
-	said := func(why string) {
-		began = fl.Now()
-		con.Info("the Engine's prune runs: %s", why)
-	}
-	gone, failed := prune.Scheduled{Dirs: fl.Dirs, Roster: fl.Roster.Path(), Registry: doctor.Registry{}, Every: every, OnFloor: onFloor,
+	// the walk runs beside later rounds, which read the fleet again: it
+	// takes what it reads of this one now
+	w, dirs, now, project := &prune.Weights{}, fl.Dirs, fl.Now, fl.Roster.Project
+	s := prune.Scheduled{Dirs: fl.Dirs, Roster: fl.Roster.Path(), Registry: doctor.Registry{}, Every: every, OnFloor: onFloor,
 		Below: below != "", Now: fl.Now(), Queued: onDisk, Waits: &fl.DiskWaits, JobWait: jobs.DiskWaitBegan,
-		Plan: rosterPrune(fl, w.Weigh), Weights: w, Said: said}.Run(ctx)
-	if began.IsZero() {
+		Plan: rosterPrune(dirs, w.Weigh), Weights: w,
+		Turn: func(ctx context.Context) (func(), bool) { return loop.Turn(ctx, project) }}
+	why := s.Due()
+	if why == "" {
 		return
 	}
-	planPrune(gone)
-	for _, f := range failed {
-		con.Info("%s", con.Attn(f))
+	release, err := s.Hold()
+	if err != nil {
+		return
 	}
-	con.Info("the Engine's prune walked %d folders and took %d from the last prune's weights, in %s",
-		w.Walked, w.Reused, fl.Now().Sub(began).Round(time.Second))
+	began := s.Now
+	if !bg.Start(ctx, prunePiece, m.Engine.Rounds(), func(ctx context.Context) (string, error) {
+		defer release()
+		gone, failed := s.Prune(ctx)
+		planPrune(gone)
+		for _, f := range failed {
+			con.Info("%s", con.Attn(f))
+		}
+		return fmt.Sprintf("walked %d folders and took %d from the last prune's weights, in %s",
+			w.Walked, w.Reused, now().Sub(began).Round(time.Second)), ctx.Err()
+	}) {
+		release()
+		return
+	}
+	con.Info("the Engine's prune runs beside the round: %s", why)
 }
 
 // rosterPrune is skein prune's plan over a roster's agents' folders, with
 // that roster's own config, for the Engine's prune, each folder weighed
 // through weigh.
-func rosterPrune(fl *crew, weigh prune.Weigher) func(context.Context, string) ([]prune.Item, error) {
+func rosterPrune(dirs paths.Dirs, weigh prune.Weigher) func(context.Context, string) ([]prune.Item, error) {
 	return func(ctx context.Context, roster string) ([]prune.Item, error) {
-		t, code := loadTree(fl.Dirs, roster) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		t, code := loadTree(dirs, roster) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		if t == nil {
 			return nil, fmt.Errorf("its config did not load (exit %d)", code)
 		}
 		f := t.Formation
-		return prune.ForRoster(ctx, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path(), Weigh: weigh}, machineOf(t.Machine).ScratchAfter(), statusRead{dirs: fl.Dirs}.sessionAlive(f), declaredIn(t)))
+		return prune.ForRoster(ctx, pruneDeps(dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path(), Weigh: weigh}, machineOf(t.Machine).ScratchAfter(), statusRead{dirs: dirs}.sessionAlive(f), declaredIn(t)))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 
+	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/capture"
 	"github.com/birdtable/skein/internal/facts/derived"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -17,6 +18,21 @@ type Worker struct {
 	Intake    *capture.Progress `json:"intake,omitempty"`
 	// Reading is the Engine's reading status answered from, where it took one.
 	Reading *ReadingAge `json:"reading,omitempty"`
+	// Background is the last run of each piece of slow work the worker runs
+	// beside its rounds (the Engine's prune), running or ended, as it kept
+	// them.
+	Background []beside.Piece `json:"background,omitempty"`
+}
+
+// Running is the line of each piece of background work that runs now.
+func (w Worker) Running() []string {
+	var out []string
+	for _, p := range w.Background {
+		if p.Running() {
+			out = append(out, beside.Said(p))
+		}
+	}
+	return out
 }
 
 // WorkerOf is fleet's Worker under d, with unread and why a part of it
@@ -33,5 +49,10 @@ func WorkerOf(d paths.Dirs, fleet string, unread []string) (Worker, []string) {
 	default:
 		w.Intake = &p
 	}
+	bg, err := beside.Kept(d, fleet)
+	if err != nil {
+		unread = append(unread, "the background work's record: "+err.Error())
+	}
+	w.Background = bg
 	return w, unread
 }
