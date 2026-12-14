@@ -310,18 +310,13 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-page-tests", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}
 		if !strings.Contains(tasks, "\n  "+task+":\n") {
 			t.Errorf("Taskfile.yml has no task %s, which test.yml's ci job runs", task)
 		}
-	}
-	// the page leg runs the page's checks as well as its DOM tests: a drain would otherwise land a
-	// red format or layer unseen, and the tag's push hook then refuse it
-	if !strings.Contains(tasks, "PAGE_IDS: page-unit layers format-web page-tests\n") {
-		t.Error("Taskfile.yml's ci-page-tests does not run page-unit, layers, format-web and page-tests")
 	}
 	prepare := readRepoFile(t, ".github/ci/prepare.sh")
 	for _, want := range []string{"export GOPROXY=https://proxy.golang.org\n", "echo GOPROXY=https://proxy.golang.org\n", "GOFLAGS=-mod=mod", "SKEIN_TEST=all", "SKEIN_TEST_TIMEOUT=", "SKEIN_ACCEPT_TIMEOUT="} {
@@ -448,8 +443,8 @@ func TestTheLintTaskDropsFoldersThatHoldNoFileForTheBuild(t *testing.T) {
 	}
 }
 
-// test.yml's hook gate is an extra check of the ci call, the Taskfile's ci-hook-gate, which builds
-// the page as the release does and runs the gate's member; `verdict`, the one required check, waits
+// test.yml's hook gate is an extra check of the ci call, the Taskfile's ci-hook-gate, which runs
+// the gate's member; `verdict`, the one required check, waits
 // on the call: no second check name, and a gate the change cannot move is skipped by its paths and
 // does not fail `verdict`.
 //
@@ -459,13 +454,13 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	t.Parallel()
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
 	call := strings.Join(jobs["ci"], "\n")
-	for _, want := range []string{`"task": "ci-hook-gate"`, `"cmd/**"`, `"internal/hook/**"`, `"internal/surfaces/view/web/**"`} {
+	for _, want := range []string{`"task": "ci-hook-gate"`, `"cmd/**"`, `"internal/hook/**"`} {
 		if !strings.Contains(call, want) {
 			t.Errorf("test.yml's ci job lacks %q", want)
 		}
 	}
 	gate := ciTaskBlock(t, "ci-hook-gate")
-	for _, want := range []string{"release-page", "hook-gate", "judge hook-gate"} {
+	for _, want := range []string{"hook-gate", "judge hook-gate"} {
 		if !strings.Contains(gate, want) {
 			t.Errorf("Taskfile.yml's ci-hook-gate lacks %q", want)
 		}
@@ -479,8 +474,7 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 // birdtable/ci's go-nightly runs go test on Linux and macOS (Intel report-only), race on every
 // package, fuzz and the vulnerabilities for each system, every night in full, each test three times
 // shuffled (count 3); skein's own checks are tasks it runs: the store's writer for five minutes, the
-// licences read at HEAD (go-nightly sets no CI_BASE), every commit's secrets and the journeys in WebKit and Chromium
-// (an hour). Beside the call, the release dry run, birdtable/ci's go-release.yml with dry-run: skein-engine built on each
+// licences read at HEAD (go-nightly sets no CI_BASE), every commit's secrets. Beside the call, the release dry run, birdtable/ci's go-release.yml with dry-run: skein-engine built on each
 // system's runner and joined, twice, and the two passes compared; all of it reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
@@ -525,7 +519,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		}
 	}
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-store-long-run", "ci-licences", "ci-secrets-history", "ci-journeys"} {
+	for _, task := range []string{"ci-store-long-run", "ci-licences", "ci-secrets-history"} {
 		if !strings.Contains(call, `{"task": "`+task+`"`) {
 			t.Errorf("long-runs.yml's nightly job does not name the task %s", task)
 		}
@@ -537,8 +531,6 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"{{.CHILD}} licences {{.PASS}} BASE={{shellQuote (default \"HEAD\" .CI_BASE)}} FULL=1",
 		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
 		"{{.CHILD}} secrets-history {{.PASS}}",
-		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
-		"e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
 	} {
 		if !strings.Contains(tasks, want) {
 			t.Errorf("Taskfile.yml's long-runs tasks lack %q", want)
@@ -838,10 +830,9 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 	t.Parallel()
 	tasks := readRepoFile(t, "Taskfile.yml")
 	for _, want := range []string{
-		"CGO_ENABLED=0 go build -trimpath $o",
+		"CGO_ENABLED=0 go build -trimpath -ldflags",
 		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}})",
 		`case "$v" in *CGO_ENABLED=0*)`,
-		"{ o=; [ ! -s {{shellQuote .PAGE}} ] || o=-overlay={{shellQuote .PAGE}}; } &&",
 	} {
 		if !strings.Contains(tasks, want) {
 			t.Errorf("Taskfile.yml's hook-gate lacks %q", want)

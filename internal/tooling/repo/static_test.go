@@ -102,7 +102,7 @@ func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 	gate := hookGate(t)
 	for _, want := range []string{
 		"go list -deps", ".CgoFiles", "' ./cmd/skein ./cmd/skein-plain) &&",
-		"CGO_ENABLED=0 go build -trimpath $o -ldflags \"-s -w\" -o {{.OUT}}/hook-gate{{exeExt}} ./cmd/skein &&",
+		"CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w\" -o {{.OUT}}/hook-gate{{exeExt}} ./cmd/skein &&",
 		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}}) &&",
 		`case "$v" in *CGO_ENABLED=0*) ;;`,
 		"CGO_ENABLED=0 go build -trimpath -o {{.OUT}}/skein-plain{{exeExt}} ./cmd/skein-plain &&",

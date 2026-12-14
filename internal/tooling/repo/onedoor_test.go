@@ -18,8 +18,6 @@ import (
 // not), is in the place that serves for the Engine:
 //   - the Engine's socket: door.Open, in the Engine's process, which only
 //     skein-engine imports;
-//   - Skein Web: view.Serve in serveWeb, which only engine web (the
-//     Engine's child) calls, and skein view on a socket launchd hands it;
 //   - go-socket's listen, called only by the packages that wrap it.
 //
 // The approvals socket listens for no caller of the program.
@@ -46,20 +44,17 @@ func TestOnlyTheEngineServes(t *testing.T) {
 		}
 	}
 	if len(bad) > 0 {
-		t.Errorf("these serve outside the Engine's door and Skein Web, though no command serves from its own process: serve through the Engine instead:\n  %s", strings.Join(bad, "\n  "))
+		t.Errorf("these serve outside the Engine's door, though no command serves from its own process: serve through the Engine instead:\n  %s", strings.Join(bad, "\n  "))
 	}
 	planted := map[string]string{
-		"internal/cli/cmd/status.go":     "package cmd\nimport \"github.com/birdtable/skein/internal/view\"\nfunc Status() { view.Serve(ctx, a, nil, h) }\n",
-		"internal/cli/cmd/fleetup.go":    "package cmd\nfunc Up() { serveWeb(ctx, d, v, at, nil) }\n",
 		"internal/cli/cmd/watch.go":      "package cmd\nimport \"github.com/birdtable/skein/internal/engine/host/door\"\nfunc Watch() { door.Open(ctx, f, k) }\n",
 		"internal/plan/approve.go":       "package plan\nimport \"github.com/birdtable/skein/internal/surfaces/api/socket\"\nfunc f() { socket.Listen(ctx, c) }\n",
 		"internal/report/serve.go":       "package report\nimport gl \"github.com/birdtable/go-socket/listen\"\nfunc f() { gl.Listen(s, a) }\n",
-		"internal/cli/cmd/engineweb.go":  "package cmd\nfunc EngineWeb() { serveWeb(ctx, d, v, at, nil) }\n",
 		"internal/engine/host/process/p": "package process\nimport \"github.com/birdtable/skein/internal/engine/host/door\"\nfunc Run() { door.Open(ctx, f, k) }\n",
 	}
 	for rel, src := range planted {
 		found := len(servesOutsideTheEngine(t, rel, []byte(src))) > 0
-		if want := !strings.HasSuffix(rel, "engineweb.go") && !strings.HasSuffix(rel, "/p"); found != want {
+		if want := !strings.HasSuffix(rel, "/p"); found != want {
 			t.Errorf("the scan reads %s as serving outside the Engine: %v, want %v", rel, found, want)
 		}
 	}
@@ -67,20 +62,15 @@ func TestOnlyTheEngineServes(t *testing.T) {
 
 // serving is each call that listens or serves, by its package's import path
 // and name, and the places allowed to make it: a folder, or a folder's file
-// and the function the call is in ("internal/cli/cmd/view.go View"). A
+// and the function the call is in ("internal/cli/cmd/up.go Up"). A
 // package's own folder alone is no caller outside it.
 func serving() map[string][]string {
 	return map[string][]string{
-		goSocketListen + ".Listen":                                       {"internal/view", "internal/engine/host/door", "internal/surfaces/api/socket"},
-		goSocketListen + ".Serve":                                        {"internal/view", "internal/engine/host/door", "internal/surfaces/api/socket"},
-		goSocketListen + ".Activated":                                    {"internal/view"},
-		"github.com/birdtable/skein/internal/view.Serve":                 {"internal/cli/cmd/view.go serveWeb"},
-		"github.com/birdtable/skein/internal/view.Listen":                {"internal/view"},
-		"github.com/birdtable/skein/internal/view.Activated":             {"internal/cli/cmd/view.go View"},
+		goSocketListen + ".Listen":                                       {"internal/engine/host/door", "internal/surfaces/api/socket"},
+		goSocketListen + ".Serve":                                        {"internal/engine/host/door", "internal/surfaces/api/socket"},
+		goSocketListen + ".Activated":                                    {},
 		"github.com/birdtable/skein/internal/engine/host/door.Open":      {"internal/engine/host/process"},
 		"github.com/birdtable/skein/internal/surfaces/api/socket.Listen": {"internal/surfaces/api/socket"},
-		// serveWeb is package cmd's own, so it is called by its bare name
-		"github.com/birdtable/skein/internal/cli/cmd.serveWeb": {"internal/cli/cmd/engineweb.go EngineWeb", "internal/cli/cmd/view.go View"},
 	}
 }
 

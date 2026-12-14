@@ -28,7 +28,6 @@ var diskFloorLeft = map[string]string{ //nolint:gochecknoglobals // the table th
 	"internal/tooling/acceptance/fullauto_slot_test.go":        "appends its heavy slot to the file its Engine wrote, which holds DiskOff",
 	"internal/tooling/acceptance/fullauto_stall_test.go":       "appends [notify] to the file its Engine wrote, which holds DiskOff",
 	"internal/tooling/acceptance/unknown_launcher_test.go":     "check names machine.toml's lines by number; its plans differ only by launcher, on one disk",
-	"internal/tooling/acceptance/view_test.go":                 "the view's made-up machine: the view starts nothing",
 }
 
 // An acceptance case's machine.toml turns the disk guard's floor off,
@@ -52,8 +51,8 @@ func TestAcceptanceMachineFilesTurnTheDiskFloorOff(t *testing.T) {
 	if err != nil || c.DiskLimits() != nil {
 		t.Fatalf("enginetest.DiskOff, %q, does not turn the floor off: %v, %+v", off, err, c.DiskLimits())
 	}
-	if !strings.Contains(string(fixture.Data), "lines = append(lines, DiskOff)") {
-		t.Errorf("%s: PageOfItsOwn writes the Engine's machine.toml without DiskOff", diskFixture)
+	if !strings.Contains(string(fixture.Data), `[]byte(DiskOff+"\n"+string(was))`) {
+		t.Errorf("%s: MachineOfItsOwn writes the Engine's machine.toml without DiskOff", diskFixture)
 	}
 	var writers []string
 	for _, rel := range filesIn(t, func(rel string) bool {

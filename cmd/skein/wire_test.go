@@ -165,7 +165,7 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 // the binary wires the two ports the view and the report read through,
 // so neither is left to read as unread for want of a line here.
 //
-// What it costs when this fails: skein view answers every agent's transcript
+// What it costs when this fails: skein status reads every agent's transcript
 // as unread, and skein report counts each verdict in a message as lost.
 func TestTheBinaryWiresTheTranscriptPorts(t *testing.T) {
 	if _, err := spec.WiredTranscripts(); err != nil {

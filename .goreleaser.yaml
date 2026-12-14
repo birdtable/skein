@@ -16,15 +16,11 @@ project_name: skein
 # The licences of every module the binary links, against the list, and THIRD_PARTY_NOTICES,
 # which each archive carries: a licence off the list stops the build (the Taskfile's licences
 # member, run alone and judged).
-# The page every archive's skein carries is built here too: task release-page installs
-# it from its lock, builds it and writes go build's -overlay, which the build below reads, so
-# nothing is written where the binary embeds it. Without it, v0.2.3's archives served no page.
 # The licences run keeps its results in a folder of its own (SKEIN_GATE_DIR): inside smoke-install,
 # its reset emptied the release tier's .tools/gate, and smoke-install came out red, noting no start.
 before:
   hooks:
     - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences
-    - go tool -modfile=tools/task.mod task release-page
     - go tool -modfile=tools/task.mod task release-times
 
 builds:
@@ -39,7 +35,6 @@ builds:
     # no path of the runner in the binary, and its time the commit's, not the build's.
     flags:
       - -trimpath
-      - -overlay=.tools/page.overlay.json
     mod_timestamp: '{{ .CommitTimestamp }}'
     ldflags:
       - -s -w -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}
