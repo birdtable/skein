@@ -1,3 +1,0 @@
-body: |-
-  - The Engine's workers no longer run `git status` in every down on-demand agent's folder on every round. What a folder holds unsaved is read once after the agent's last run and kept for up to 5 minutes, since no session changes the folder while the agent is down. A change made by hand is read within those 5 minutes, and a folder that could not be read is read again the next round. On a fleet of 22 held agents, one round took 149 ms in place of 1.2 s, with less than half the memory churn.
-time: 2026-12-13T21:50:00.000000Z
