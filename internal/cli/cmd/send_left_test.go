@@ -17,7 +17,7 @@ import (
 // What it costs when this fails: a fleet's seven unanswered notes in a day
 // cannot be told from a lost write; each is a stopped agent's, held by
 // design, and the ledger names none of them.
-func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) {
+func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) { //nolint:paralleltest // serial: it swaps con.DryRun(), and the inbox is wired process-wide
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
