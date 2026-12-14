@@ -1,2 +1,0 @@
-body: '- Each reader of a fleet''s ledger in a round of the Engine''s worker (the plan, the observed states, the capture and a served command) now shares the chain the worker holds, where each copied the whole chain. On a fleet whose database is 200 MB, about 45,000 ledger lines, a round''s ledger reads allocate about 57 KB, where they allocated about 69 MB, so the worker spends far less of its CPU collecting garbage. The worker no longer keeps a second copy of the ledger''s text.'
-time: 2026-12-14T13:00:00.000000Z
