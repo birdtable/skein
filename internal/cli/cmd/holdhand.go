@@ -78,11 +78,7 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 // at once, and a round under way reads a hold it lifts as still held,
 // leaving the start to the next.
 func liftFromArgs(_ context.Context, file string, args map[string]string) int {
-	d, code := ReadFolders()
-	if code != 0 {
-		return code
-	}
-	fl, code := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := commandFleet(lifeLift, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}
