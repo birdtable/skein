@@ -121,7 +121,7 @@ func TestAnUnreadRegistryIsAnErrorNeverEmpty(t *testing.T) {
 // T-39, the scope rule: --project, --file, SKEIN_PROJECT, the walk up, then
 // every project, first match winning.
 //
-// What it costs when this fails: skein view in an agent's worktree shows
+// What it costs when this fails: a command in an agent's worktree reads
 // another project, or a mistyped folder means every project.
 func TestTheScopeIsD19sOrder(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
@@ -161,7 +161,7 @@ func TestTheScopeIsD19sOrder(t *testing.T) {
 		t.Errorf("an unknown --project: %v", err)
 	}
 	// --all decides the scope, but a --project it does not hold is
-	// still a typo, and skein view --all --project ghost served every project.
+	// still a typo, and --all --project ghost read every project.
 	if _, err := Resolve(Ask{Dirs: d, All: true, Project: "shop", Cwd: deep}); !errors.Is(err, ErrUnknownProject) {
 		t.Errorf("an unknown --project under --all: %v", err)
 	}

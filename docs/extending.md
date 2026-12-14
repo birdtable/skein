@@ -190,10 +190,10 @@ the hook loads it through.
   footprint of each running agent's process tree and records one `sample` event per agent
   (`footprint`, `processes`, `unread`); a tree it could not read gets none, and is said.
 
-## The view's contract
+## The shapes' contract
 
-The view's JSON is a contract with its own rules: every answer
-carries `schema`; a new field or a new enumeration value keeps it; a field removed, renamed
+The shapes in `internal/app/query/shape`, which the reads hand on, are a contract with its own
+rules: every answer carries `schema`; a new field or a new enumeration value keeps it; a field removed, renamed
 or retyped raises it. A change to `internal/app/query/shape` lands with its golden files (`make
 goldens`) in a commit of its own.
 

@@ -130,7 +130,7 @@ func TestTheWindowIsCappedByTheAgentsOwnHome(t *testing.T) {
 // and the finding is shared.
 //
 // What it costs when this fails: a new cswap run profile's agents are read
-// from the wrong home until skein view restarts, or every poll walks every
+// from the wrong home until the reader restarts, or every poll walks every
 // home on the machine.
 func TestHomesAppear(t *testing.T) {
 	cfg := readtest.Config(t)

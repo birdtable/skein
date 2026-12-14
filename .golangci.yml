@@ -90,7 +90,7 @@ linters:
         # cli.config.7: flag parsing lives in cmd/ and the command packages only.
         cli-flags:
           # slot cli-flags begin
-          files: ["$all", "!**/cmd/**", "!**/internal/cli/**", "!**/internal/surfaces/cli/**", "!**/internal/tooling/firstcall/**", "!**/internal/tooling/hookbench/**", "!**/internal/tooling/testsel/run/**", "!**/internal/tooling/clitest/**"]
+          files: ["$all", "!**/cmd/**", "!**/internal/cli/**", "!**/internal/surfaces/cli/**", "!**/internal/tooling/hookbench/**", "!**/internal/tooling/clitest/**"]
           # slot cli-flags end
           deny:
             - pkg: flag
@@ -819,7 +819,7 @@ linters:
             - github.com/birdtable/skein/schema
         layer-surfaces:
           list-mode: lax
-          files: ["**/internal/cli/cmd/*.go", "**/internal/hook/*.go", "**/internal/surfaces/**", "**/internal/view/*.go", "!$test"]
+          files: ["**/internal/cli/cmd/*.go", "**/internal/hook/*.go", "**/internal/surfaces/**", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L5 surface: it renders what the application returns, no store, no adapter"
@@ -840,7 +840,6 @@ linters:
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/internal/surfaces
             - github.com/birdtable/skein/internal/talk$
-            - github.com/birdtable/skein/internal/view$
             - github.com/birdtable/skein/internal/view/read$
             - github.com/birdtable/skein/internal/watch$
             - github.com/birdtable/skein/schema
@@ -1475,10 +1474,6 @@ linters:
       - path: (^|/)internal/standdown/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
-      # view -> machine
-      - path: (^|/)internal/view/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
       # layer baseline end
       # core's lint baseline: each row names the ticket whose change retires it; delete a
       # row with its finding, and warn-unused names one that matches nothing.

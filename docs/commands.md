@@ -50,7 +50,6 @@ under it; a top agent and a person act on anyone.
 |---|---|
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
 | `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
-| `skein view` | where the read-only live view of every project answers, which the Engine serves ([the view](view.md)) |
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein prune` | the agents' folders in skein's state that may go |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. With `--tier TIER` it asks this machine's job history for a green run that proves the tier on the tree (`[jobs.NAME.proves]`), which a repo's own hook can ask before its tier. It only reads |
@@ -72,7 +71,6 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
 | `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start --apply` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start --apply` does; agents are not stopped, and their tool calls are refused until it answers |
-| `skein engine web` | serve Skein Web, every project on the machine, on loopback (`--addr`, else machine.toml's `view_addr`, else `127.0.0.1:7420`), as the Engine runs it in a process of its own |
 | `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |

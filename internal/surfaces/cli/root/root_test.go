@@ -21,7 +21,7 @@ func TestTheTreeHoldsD15sCommands(t *testing.T) {
 		got[c.Name()] = c
 	}
 	for _, name := range []string{names.Init, names.Setup, names.Up, names.Plan, names.Start, names.Run,
-		names.Stop, names.Open, names.Release, names.Send, names.Assign, names.Status, names.Usage, names.View,
+		names.Stop, names.Open, names.Release, names.Send, names.Assign, names.Status, names.Usage,
 		names.Check, names.Doctor, names.Hook, names.Version} {
 		if got[name] == nil {
 			t.Errorf("no %s command", name)
@@ -98,7 +98,6 @@ func TestBannerAndHelpFollowTheCommand(t *testing.T) {
 		{[]string{"status"}, false},
 		{[]string{"plan"}, false},
 		{[]string{"up"}, false},
-		{[]string{"view"}, false},
 		{[]string{"up", "--watch"}, false},
 		{[]string{"nosuchcommand"}, false},
 		{[]string{"status", "--json"}, false},

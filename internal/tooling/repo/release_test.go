@@ -339,49 +339,6 @@ func TestAChangeToTheProgramCarriesAChangeFile(t *testing.T) {
 	}
 }
 
-// pageBeforeBuild is what in release.yml's call, text, leaves the page to be built inside
-// GoReleaser's run, or not at all, each as a line of its own; nil when none. go-release.yml runs
-// prebuild-command before build-command, in the same job.
-func pageBeforeBuild(text string) []string {
-	var out []string
-	if !slices.Contains(strings.Split(callInput(text, "prebuild-command"), "\n"), "go tool -modfile=tools/task.mod task release-page") {
-		out = append(out, "the call's prebuild-command does not build the page (task release-page)")
-	}
-	if !strings.HasPrefix(callInput(text, "build-command"), "SKEIN_PAGE_BUILT=1 ") {
-		out = append(out, "the call's build-command does not set SKEIN_PAGE_BUILT, so goreleaser's before hook would build the page again")
-	}
-	return out
-}
-
-// B-719: every archive carries the view's page. The call builds it in prebuild-command, before
-// build-command, which sets SKEIN_PAGE_BUILT, under which release-page, goreleaser's before
-// hook, takes the page already built and refuses, building nothing, where there is none. The
-// drives take the page's line out of prebuild-command, and SKEIN_PAGE_BUILT out of build-command.
-//
-// What it costs when this fails: an archive's skein view answers that it was built without its
-// page, or GoReleaser's run rebuilds it unseen.
-func TestTheReleaseBuildsThePageBeforeGoReleaser(t *testing.T) {
-	t.Parallel()
-	text := readRepoFile(t, ".github/workflows/release.yml")
-	for _, p := range pageBeforeBuild(text) {
-		t.Error(p)
-	}
-	tf := readRepoFile(t, "Taskfile.yml")
-	if !regexp.MustCompile(`(?s)\n  release-page:\n.*?\{\{if \.SKEIN_PAGE_BUILT\}\}echo "release-page: [^"]*" >&2; exit 1\{\{else\}\}[^\n]*\n[^\n]*ci --prefix site`).MatchString(tf) {
-		t.Error("release-page does not refuse, building nothing, when SKEIN_PAGE_BUILT is set: a missing page would be built inside GoReleaser's run")
-	}
-	page := "        go tool -modfile=tools/task.mod task release-page\n"
-	if !strings.Contains(text, page) {
-		t.Fatalf("no line reads %q, which the drive takes out", page)
-	}
-	if len(pageBeforeBuild(strings.Replace(text, page, "", 1))) == 0 {
-		t.Error("the drive, no page line: nothing named, so the test cannot tell")
-	}
-	if len(pageBeforeBuild(strings.Replace(text, "build-command: SKEIN_PAGE_BUILT=1 ", "build-command: ", 1))) == 0 {
-		t.Error("the drive, build-command without SKEIN_PAGE_BUILT: nothing named, so the test cannot tell")
-	}
-}
-
 // permissionGrants reads the permissions: block that opens at indent (0 for the workflow's own,
 // 4 for a job's) from lines, as scope: level; nil when there is none.
 func permissionGrants(lines []string, indent int) map[string]string {

@@ -4,7 +4,7 @@
 # target for a minute and the known vulnerabilities for each system, each test three times in a
 # shuffled order (count 3), which finds a test that passes only after another; and skein's own checks
 # as tasks of the Taskfile: the store's writer for five minutes, the licences, the secrets in every
-# commit, and the browser journeys in WebKit and Chromium (ci-journeys, an hour). Beside the call, a
+# commit. Beside the call, a
 # dry run of the release build, built twice and compared, skein-engine on each system's own runner
 # (birdtable/ci's go-release.yml, on main's head alone). Nothing waits
 # for it: on a night's run, report writes on one standing issue (birdtable/ci's nightly-report): a red
@@ -177,8 +177,6 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/jobs","test":"TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan","system":"darwin","why":"reads /proc"},
         {"package":"github.com/birdtable/skein/internal/kernel/spec/contract","test":"TestALauncherThatRunsNothingKeepsItsVariant/List_holds_what_it_started,_and_not_after_a_settled_stop","system":"darwin","why":"a launcher that runs nothing holds nothing to list"},
         {"package":"github.com/birdtable/skein/internal/kernel/spec/contract","test":"TestALauncherThatRunsNothingKeepsItsVariant/List_holds_what_it_started,_and_not_after_a_settled_stop","system":"linux","why":"a launcher that runs nothing holds nothing to list"},
-        {"package":"github.com/birdtable/skein/internal/surfaces/view/web","test":"TestTheCarriedPageHoldsNoAbsoluteURLAndNothingInline","system":"darwin","why":"this build carries no page (make page); the fixture tests above hold the serving"},
-        {"package":"github.com/birdtable/skein/internal/surfaces/view/web","test":"TestTheCarriedPageHoldsNoAbsoluteURLAndNothingInline","system":"linux","why":"this build carries no page (make page); the fixture tests above hold the serving"},
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestADryDownLeavesTheWatchAndItsPlist","system":"linux","why":"launchd is macOS's"},
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestALaunchdWatchStartsAPrivateTmuxFleetsAgents","system":"linux","why":"launchd is macOS's"},
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestConfigSet/--apply_changes_one_line_and_keeps_the_comments","system":"darwin","why":"skein config set is not built; configSetBuilt turns true with it"},
@@ -200,7 +198,7 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/tooling/repo","test":"TestGitHelpersChild","system":"linux","why":"the child of TestTheGitHelpersLeaveTheHooksRepositoryAlone"}]
       # skein's own checks, each a task of the Taskfile.
       extra-checks: >-
-        [{"task": "ci-store-long-run"}, {"task": "ci-licences"}, {"task": "ci-secrets-history"}, {"task": "ci-journeys", "timeout": 60}]
+        [{"task": "ci-store-long-run"}, {"task": "ci-licences"}, {"task": "ci-secrets-history"}]
 
   # The release's build as a snapshot, with no tag, publishing nothing: birdtable/ci's go-release.yml
   # with dry-run (docs/go-release.md, A dry run), on main's head and main's alone. skein-engine is
@@ -221,20 +219,18 @@ jobs:
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
-      node-version: '24'
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
         {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
       engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
       prebuild-command: |
-        go tool -modfile=tools/task.mod task release-page
         go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
           echo "::error::hatch could not be fetched"
           exit 1
         }
         go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
         go tool -modfile=tools/task.mod task goreleaser-bin
-      build-command: SKEIN_PAGE_BUILT=1 .tools/bin/goreleaser release --snapshot --clean
+      build-command: .tools/bin/goreleaser release --snapshot --clean
       check-command: |
         set -eu
         set --

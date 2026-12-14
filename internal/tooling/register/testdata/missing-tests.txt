@@ -1,0 +1,14 @@
+B-075 TestTheServerIsReadOnly: removed with Skein Web, whose server it held
+B-087 TestNoAnswerCarriesTheHomeFolder: removed with Skein Web, whose answers it held
+B-094 TestLocalhostIsTakenOnlyAsLoopback: removed with Skein Web, whose address it held
+B-271 TestTheViewTakesMachineTomlsAddress: removed with Skein Web, whose address it held
+B-335 TestTheBrowserRunsTakeFreePorts: removed with Skein Web's browser runs
+B-478 TestEveryRouteIsItsGoldenFile: removed with Skein Web, whose routes it held
+B-516 TestTheViewServesNoStateFolderTheRegistryLacks: removed with Skein Web, whose server it held
+B-580 TestARouteSaysWhatEachSourceCost: removed with Skein Web, whose routes it held
+B-587 TestTheParityStampHoldsTheReferenceItWasWrittenFor: removed with Skein Web's parity
+B-589 TestTheBrowserRunsStartTheBinaryWithAStateOfTheirOwn: removed with Skein Web's browser runs
+B-621 TestTheRepeatGateRunsTheScreensTestThreeTimes: removed with Skein Web's screens
+B-682 TestTheWebInstallRunsOnceForEveryWebMember: removed with Skein Web's members
+B-701 TestNoMemberInstallsABrowser: removed with Skein Web's browser members
+B-701 TestAMissingBrowserIsNamedWithItsInstall: removed with Skein Web's browser members

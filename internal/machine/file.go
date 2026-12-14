@@ -35,7 +35,9 @@ import (
 
 // Config is machine.toml: a person writes it, and skein never does (R1).
 type Config struct {
-	Cap      *int               `toml:"cap"`
+	Cap *int `toml:"cap"`
+	// ViewAddr is read and left unused: the address of a page skein no
+	// longer serves, kept so a machine.toml that still sets it loads.
 	ViewAddr string             `toml:"view_addr"`
 	Profiles map[string]Profile `toml:"profiles"`
 	// Accounts are the Claude config homes beyond cswap's profiles and the

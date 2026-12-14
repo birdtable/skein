@@ -106,6 +106,23 @@ func staleTestNames() map[string]bool {
 		// depguard's, and the acceptance suite's binary rule is no test's.
 		"TestOnlyTheStoreReachesADatabase":        true,
 		"TestOnlyTheAcceptanceSuiteRunsTheBinary": true,
+		// Skein Web was removed, and its server's, page's and browser members' tests with it.
+		"TestTheServerIsReadOnly":                              true,
+		"TestNoAnswerCarriesTheHomeFolder":                     true,
+		"TestLocalhostIsTakenOnlyAsLoopback":                   true,
+		"TestTheViewTakesMachineTomlsAddress":                  true,
+		"TestTheBrowserRunsTakeFreePorts":                      true,
+		"TestEveryRouteIsItsGoldenFile":                        true,
+		"TestTheViewServesNoStateFolderTheRegistryLacks":       true,
+		"TestARouteSaysWhatEachSourceCost":                     true,
+		"TestTheParityStampHoldsTheReferenceItWasWrittenFor":   true,
+		"TestTheBrowserRunsStartTheBinaryWithAStateOfTheirOwn": true,
+		"TestTheRepeatGateRunsTheScreensTestThreeTimes":        true,
+		"TestTheWebInstallRunsOnceForEveryWebMember":           true,
+		"TestNoMemberInstallsABrowser":                         true,
+		"TestAMissingBrowserIsNamedWithItsInstall":             true,
+		"TestEventsSayWhatToReadAgain":                         true,
+		"TestEveryFixedWaitInTheJourneysIsKeptWithItsReason":   true,
 	}
 }
 
