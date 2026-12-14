@@ -169,6 +169,36 @@ func (x *Index) Feed(lines []Line) bool {
 	return false
 }
 
+// placed is how many lines the index has read of the chain it answers
+// for, where it has read some and replays none: a read past its last line
+// (FeedPast) brings it on.
+func (x *Index) placed() (int, bool) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.at.n, x.at.n > 0 && !x.replaying
+}
+
+// FeedPast brings the index on by tail, the chain's lines from the last one
+// it read, total in all, reading only those past it, and says whether it
+// answers for the chain: false where tail does not start with that line, or
+// total does not follow from it, which is another chain for Feed.
+func (x *Index) FeedPast(tail []Line, total int) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.replaying || x.at.n == 0 || len(tail) == 0 || total != x.at.n-1+len(tail) {
+		return false
+	}
+	first := atEnd(tail[:1])
+	first.n = x.at.n
+	if !first.same(x.at) {
+		return false
+	}
+	x.read += addAll(x.agents, tail[1:])
+	x.at = atEnd(tail)
+	x.at.n = total
+	return true
+}
+
 // replay reads lines, a chain from its start, into folds of its own, and
 // makes them the index's: a later Feed reads on from them.
 func (x *Index) replay(lines []Line) {

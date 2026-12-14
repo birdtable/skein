@@ -1,9 +1,10 @@
 package ledger
 
 // The ledger skein-engine keeps: a line is sent to it unsealed, and its one
-// writer chains it. A read is this machine's chain of the fleet, held
-// between reads and asked only for what is past it, and handed to every
-// reader as it is held, with no copy.
+// writer chains it. A read is this machine's chain of the fleet. Between
+// reads only where the chain stood is kept, never its lines: a read past a
+// place asks only from there, and a read of the whole chain asks for it all
+// and hands it to its reader, which holds it no longer than it reads it.
 
 import (
 	"bytes"
@@ -31,7 +32,16 @@ type Engine struct {
 
 	mu   sync.Mutex
 	said map[string]bool
-	held map[[2]string]chain // by state folder and fleet
+	held map[[2]string]place // by state folder and fleet
+}
+
+// place is where a chain stood at its last read: its lines, those that did
+// not read, and its last line's seq and hash, which a read past it finds
+// again to know the chain is the same one.
+type place struct {
+	lines, bad int
+	seq        int64
+	hash       string
 }
 
 // chain is what was last read of one: the lines in it, and how many lines
@@ -95,16 +105,16 @@ func lostWhy(err error) string {
 	return err.Error()
 }
 
-// Lines is this machine's chain of project, oldest first. An engine that is
-// not up is an error, whatever was read before.
-//
-// The lines are the held chain's own, cut to their length: a later read
-// appends past them, never into them, and an append of the reader's own
-// makes a copy. A reader reads them and never writes into one: a copy of
-// the whole chain for each reader was most of a worker's CPU, in GC, once a
-// fleet's ledger ran to tens of thousands of lines.
+// Lines is this machine's chain of project, oldest first, asked whole. An
+// engine that is not up is an error. The lines are the caller's: nothing
+// holds them past its read.
 func (e *Engine) Lines(d paths.Dirs, project string) ([]Line, int, error) {
-	c, err := e.read(context.Background(), d, project) //nolint:forbidigo // go.concurrency.1: the client bounds the read; Book's Lines hands in no context
+	if err := named(d, project); err != nil {
+		return nil, 0, err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	c, err := e.whole(context.Background(), d, project) //nolint:forbidigo // go.concurrency.1: the client bounds the read; Book's Lines hands in no context
 	if err != nil {
 		return nil, 0, err
 	}
@@ -112,11 +122,37 @@ func (e *Engine) Lines(d paths.Dirs, project string) ([]Line, int, error) {
 }
 
 // LinesAfter is this machine's chain of project past its first after
-// lines, and how many it holds in all: what a poll that holds after lines
-// asks, the held chain's own lines as Lines hands them. A chain of no more
-// than after lines hands back none.
+// lines, and how many it holds in all: what a poll that read after lines
+// asks. It asks only from the after-th line on, or from the last line of
+// the chain's last read where that is earlier, which it finds again to know
+// the chain is the one it read: seqs run from 1 with no gap, so the after-th
+// line is seq after. A chain read last with lines that did not read, a chain
+// shorter now or another chain, is read whole, cut.
 func (e *Engine) LinesAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
-	c, err := e.read(context.Background(), d, project) //nolint:forbidigo // go.concurrency.1: the client bounds the read, as Lines'
+	if err := named(d, project); err != nil {
+		return nil, 0, 0, err
+	}
+	ctx := context.Background() //nolint:forbidigo // go.concurrency.1: the client bounds the read, as Lines'
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	key := [2]string{d.State, project}
+	was, ok := e.held[key]
+	if from := min(after, was.lines); after > 0 && (!ok || was.bad == 0) {
+		if !ok {
+			from = after
+		}
+		if from > 0 {
+			c, err := e.ask(ctx, d, project, uint64(from-1))
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			if at, ok := c.from(from, was, ok); ok {
+				e.keep(key, at)
+				return slices.Clip(c.lines[min(after-from+1, len(c.lines)):]), at.lines, 0, nil
+			}
+		}
+	}
+	c, err := e.whole(ctx, d, project)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -126,6 +162,35 @@ func (e *Engine) LinesAfter(d paths.Dirs, project string, after int) (tail []Lin
 	return tail, len(c.lines), c.bad, nil
 }
 
+// from is where the chain stands, c being its lines from the from-th on, as
+// asked: false where c does not start at seq from, holds a line that did not
+// read, or, where the chain was read before (known), does not hold its last
+// line as that read found it.
+func (c chain) from(from int, was place, known bool) (place, bool) {
+	if c.bad > 0 || len(c.lines) == 0 || c.lines[0].Seq != int64(from) {
+		return place{}, false
+	}
+	if known && was.lines >= from {
+		i := was.lines - from
+		if i >= len(c.lines) || c.lines[i].Seq != was.seq || c.lines[i].Hash != was.hash {
+			return place{}, false
+		}
+	}
+	last := c.lines[len(c.lines)-1]
+	return place{lines: from - 1 + len(c.lines), seq: last.Seq, hash: last.Hash}, true
+}
+
+// named is nil where d and project name a chain to read.
+func named(d paths.Dirs, project string) error {
+	if d.State == "" {
+		return errNoState
+	}
+	if project == "" {
+		return errNoFleet
+	}
+	return nil
+}
+
 // LinesPast is this machine's chain of project past its first after lines,
 // asked alone: from the after-th line on, holding nothing, so a process that
 // was told where the chain stood learns whether it moved without asking for
@@ -133,11 +198,8 @@ func (e *Engine) LinesAfter(d paths.Dirs, project string, after int) (tail []Lin
 // seq after. A chain shorter now, or one with a line past it that does not
 // read, is total 0: moved, for a caller to read it again.
 func (e *Engine) LinesPast(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
-	if d.State == "" {
-		return nil, 0, 0, errNoState
-	}
-	if project == "" {
-		return nil, 0, 0, errNoFleet
+	if err := named(d, project); err != nil {
+		return nil, 0, 0, err
 	}
 	ctx := context.Background() //nolint:forbidigo // go.concurrency.1: the client bounds the read, as Lines'
 	if after <= 0 {
@@ -158,41 +220,27 @@ func (e *Engine) LinesPast(d paths.Dirs, project string, after int) (tail []Line
 	return tail, after + len(tail), 0, nil
 }
 
-// read is the fleet's chain as it stands: what is held, and what is past
-// it. The engine is asked from the last line held on, and an answer that
-// does not start with that line is another chain, read from its start.
-func (e *Engine) read(ctx context.Context, d paths.Dirs, project string) (chain, error) {
-	if d.State == "" {
-		return chain{}, errNoState
-	}
-	if project == "" {
-		return chain{}, errNoFleet
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	key := [2]string{d.State, project}
-	was, ok := e.held[key]
-	if ok && was.bad == 0 && len(was.lines) > 0 {
-		last := was.lines[len(was.lines)-1]
-		got, err := e.ask(ctx, d, project, uint64(max(last.Seq-1, 0)))
-		if err != nil {
-			return chain{}, err
-		}
-		if len(got.lines) > 0 && got.lines[0].Hash == last.Hash && got.bad == 0 {
-			was.lines = append(was.lines, got.lines[1:]...)
-			e.held[key] = was
-			return was, nil
-		}
-	}
-	got, err := e.ask(ctx, d, project, 0)
+// whole is the fleet's chain, asked from its start, and where it stands
+// kept. The caller holds e.mu.
+func (e *Engine) whole(ctx context.Context, d paths.Dirs, project string) (chain, error) {
+	c, err := e.ask(ctx, d, project, 0)
 	if err != nil {
 		return chain{}, err
 	}
-	if e.held == nil {
-		e.held = map[[2]string]chain{}
+	at := place{lines: len(c.lines), bad: c.bad}
+	if n := len(c.lines); n > 0 {
+		at.seq, at.hash = c.lines[n-1].Seq, c.lines[n-1].Hash
 	}
-	e.held[key] = got
-	return got, nil
+	e.keep([2]string{d.State, project}, at)
+	return c, nil
+}
+
+// keep is where the chain key stands now. The caller holds e.mu.
+func (e *Engine) keep(key [2]string, at place) {
+	if e.held == nil {
+		e.held = map[[2]string]place{}
+	}
+	e.held[key] = at
 }
 
 // ask reads this machine's chain of project past seq after, counted in

@@ -74,8 +74,8 @@ func reasonsOf(lines []Line) string {
 }
 
 // A line added is sent with this machine's name and read back, and a later
-// read asks only from the last line held. Another database's chain, which
-// does not hold that line, is read from its start.
+// read past it asks only from the last line read. Another database's chain,
+// which does not hold that line as it was read, is read from its start.
 //
 // What it costs when this fails: every poll of a watch is sent the whole
 // ledger, or a restored database is read as the one before it.
@@ -90,25 +90,34 @@ func TestTheEngineBookReadsWhatItDoesNotHold(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	n := 0
 	read := func(want string) {
 		t.Helper()
-		lines, bad, err := e.Lines(d, "acme")
+		lines, total, bad, err := e.LinesAfter(d, "acme", n)
 		if err != nil || bad != 0 || reasonsOf(lines) != want {
-			t.Fatalf("read %q, %d bad, %v; want %q", reasonsOf(lines), bad, err, want)
+			t.Fatalf("read past %d: %q, %d bad, %v; want %q", n, reasonsOf(lines), bad, err, want)
 		}
+		n = total
 	}
 	add("one")
 	add("two")
 	read("one two")
 	add("three")
-	read("one two three")
-	read("one two three")
+	read("three")
+	read("")
 	if want := []uint64{0, 1, 2}; !slices.Equal(f.asked, want) {
 		t.Errorf("asked after %v, want %v", f.asked, want)
 	}
 	f.lines, f.chains = nil, "b"
 	add("other")
-	read("other")
+	add("and more")
+	add("past three")
+	add("a fourth")
+	n = 3
+	read("a fourth")
+	if got := f.asked[len(f.asked)-2:]; !slices.Equal(got, []uint64{2, 0}) {
+		t.Errorf("another chain asked after %v, want after 2, then 0: its third line is not the one read, so it is read whole", got)
+	}
 	if len(*lost) != 0 || f.lines[0].Machine != "box" {
 		t.Errorf("lost %q, sent as %q", *lost, f.lines[0].Machine)
 	}
@@ -165,9 +174,8 @@ func TestTheEngineBookSaysWhatItCouldNotDo(t *testing.T) {
 }
 
 // Each ask of the Engine for the ledger is counted, with the lines it
-// handed back, so a worker's round can say what it asked: a read that holds
-// the chain asks from its last line, and the line it already held comes
-// back in the count.
+// handed back, so a worker's round can say what it asked: a poll past the
+// last read asks from its last line, and that line comes back in the count.
 //
 // What it costs when this fails: a round that reads the whole ledger again
 // and again reads as one that asked nothing.
@@ -184,12 +192,12 @@ func TestAskingTheEngineForTheLedgerIsCounted(t *testing.T) { //nolint:parallelt
 	if _, _, err := e.Lines(d, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := e.Lines(d, "acme"); err != nil {
+	if _, _, _, err := e.LinesAfter(d, "acme", 3); err != nil {
 		t.Fatal(err)
 	}
 	gotAsks, gotLines := Asked()
 	if gotAsks-asks != 2 || gotLines-lines != 4 {
-		t.Errorf("two reads counted %d asks and %d lines, want 2 and 4: the whole chain, then its last line again", gotAsks-asks, gotLines-lines)
+		t.Errorf("a read and a poll counted %d asks and %d lines, want 2 and 4: the whole chain, then its last line again", gotAsks-asks, gotLines-lines)
 	}
 }
 
