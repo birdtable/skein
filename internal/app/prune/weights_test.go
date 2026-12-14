@@ -2,6 +2,7 @@ package prune
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -164,5 +165,45 @@ func TestAnItemThatCannotBeWalkedStays(t *testing.T) {
 				t.Errorf("locked, which could not be walked: delete %v (%s), want it kept, saying it could not be read", it.Delete, it.Why)
 			}
 		}
+	}
+}
+
+// A prune ended part way, by the round's limit or a restart, keeps what it
+// walked: every saveEvery fresh walks are kept as they go, so the next run
+// takes them and walks only the rest.
+//
+// What it costs when this fails: a first prune longer than the round's limit
+// is ended each day before it keeps anything, and every prune walks every
+// folder whole for good.
+func TestAPruneEndedPartWayKeepsWhatItWalked(t *testing.T) {
+	t.Parallel()
+	state, now := isolate.TempDir(t), time.Now()
+	var dirs []string
+	for i := range saveEvery + 1 {
+		p := filepath.Join(state, "tidy", "agents", "builder", "scratch", fmt.Sprintf("d%03d", i))
+		write(t, filepath.Join(p, "f"), "x", now.Add(-time.Hour))
+		dirs = append(dirs, p)
+	}
+	var first Weights
+	if err := first.Load(state, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range dirs {
+		if _, _, err := first.Weigh(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// ended here: no Save
+	var next Weights
+	if err := next.Load(state, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range dirs {
+		if _, _, err := next.Weigh(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if next.Reused != saveEvery || next.Walked != 1 {
+		t.Errorf("the run after one ended part way: reused %d, walked %d; want %d reused and 1 walked", next.Reused, next.Walked, saveEvery)
 	}
 }

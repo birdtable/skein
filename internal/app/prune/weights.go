@@ -6,6 +6,11 @@ import (
 	"github.com/birdtable/skein/internal/facts/agentdir"
 )
 
+// saveEvery is how many fresh walks a run makes between keeping what it
+// weighed so far: a prune ended part way, by the round's limit or a restart,
+// keeps its walks for the next.
+const saveEvery = 100
+
 // keptFor is how long a folder's kept weight is taken without a walk while
 // its own entry is unchanged: past it, the folder is walked again whatever
 // its entry says.
@@ -25,16 +30,18 @@ type Weights struct {
 	// from the last run's weights.
 	Walked, Reused int
 
-	kept map[string]agentdir.Weighed
-	seen map[string]bool
-	now  time.Time
+	kept  map[string]agentdir.Weighed
+	seen  map[string]bool
+	now   time.Time
+	state string
+	since int
 }
 
 // Load reads the weights the last run kept, as at now; a file that can't be
 // read leaves none, so every folder is walked, and the error says why.
 func (w *Weights) Load(state string, now time.Time) error {
 	kept, err := agentdir.LoadWeights(state)
-	w.kept, w.seen, w.now, w.Walked, w.Reused = kept, map[string]bool{}, now, 0, 0
+	w.kept, w.seen, w.now, w.state, w.Walked, w.Reused, w.since = kept, map[string]bool{}, now, state, 0, 0, 0
 	return err
 }
 
@@ -48,6 +55,17 @@ func (w *Weights) Save(state string) error {
 		}
 	}
 	return agentdir.SaveWeights(state, out)
+}
+
+// keepSoFar keeps every weight held, the last run's not yet weighed this run
+// too, once saveEvery fresh walks have passed since the last keep. A keep
+// that fails is tried again at the next, and Save says it at the end.
+func (w *Weights) keepSoFar() {
+	if w.since++; w.state == "" || w.since < saveEvery {
+		return
+	}
+	w.since = 0
+	_ = agentdir.SaveWeights(w.state, w.kept) //nolint:errcheck // tried again saveEvery walks on, and Save at the run's end says a failure
 }
 
 // Weigh is path's weight: the kept one where path is a folder whose own
@@ -77,5 +95,6 @@ func (w *Weights) Weigh(path string) (weight agentdir.Weight, kept bool, err err
 	}
 	w.Walked++
 	w.kept[path] = agentdir.Weighed{Weight: wt, Mod: mod, Size: size, At: w.now}
+	w.keepSoFar()
 	return wt, false, nil
 }
