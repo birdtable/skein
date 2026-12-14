@@ -17,8 +17,9 @@ const (
 	Requested    = "standdown requested"
 	RefusedStop  = "refused stop"
 	Closed       = spec.LedgerClosed
-	Parked       = spec.LedgerParked // closed at its prompt with no stand-down: its next start resumes it
-	Watch        = spec.LedgerWatch  // a watch round's trigger
+	Relinked     = spec.LedgerRelinked // linked to Remote Control again after its home's account moved
+	Parked       = spec.LedgerParked   // closed at its prompt with no stand-down: its next start resumes it
+	Watch        = spec.LedgerWatch    // a watch round's trigger
 	FailedAction = spec.LedgerFailed
 	Adopted      = spec.LedgerAdopted    // a session skein did not start, bound to an agent: its next start resumes it
 	Sent         = spec.LedgerSent       // a note posted to an agent's inbox by skein send: a watch round wakes it

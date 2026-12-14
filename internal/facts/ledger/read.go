@@ -107,7 +107,7 @@ func ClosedSince(lines []Line, agent string) bool {
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
-		if l.Agent != agent || l.Action == spec.LedgerDecision {
+		if l.Agent != agent || l.Action == spec.LedgerDecision || l.Action == Relinked {
 			continue
 		}
 		switch l.Action {
@@ -175,11 +175,31 @@ func Ending(lines []Line, agent string) (asked, finished bool) {
 // Runs is agent's LastRan and Unended in lines, the fields of the plan's
 // own Runs, which converts it.
 type Runs struct {
-	Last    time.Time
-	Unended []time.Time
+	Last     time.Time
+	Unended  []time.Time
+	Relinked string
 }
 
 // RunsOf is agent's Runs in lines.
 func RunsOf(lines []Line, agent string) Runs {
-	return Runs{Last: LastRan(lines, agent), Unended: Unended(lines, agent)}
+	return Runs{Last: LastRan(lines, agent), Unended: Unended(lines, agent), Relinked: LastRelinked(lines, agent)}
+}
+
+// LastRelinked is the account agent's run last linked to Remote Control on
+// again, from its last relinked line since its last start, resume or
+// adoption: "" when none has been sent since.
+func LastRelinked(lines []Line, agent string) string {
+	on := ""
+	for _, l := range lines {
+		if l.Agent != agent {
+			continue
+		}
+		switch l.Action {
+		case Started, Resumed, Adopted:
+			on = ""
+		case Relinked:
+			on = l.Account
+		}
+	}
+	return on
 }
