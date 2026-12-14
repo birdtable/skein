@@ -93,6 +93,9 @@ func (r reading) Log() (loop.Log, error) {
 	return logLines{lines, err}, err
 }
 
+// NoRelink is machine.toml's [accounts] relink = false.
+func (r reading) NoRelink() bool { return !machineOf(r.fl.Tree.Machine).Accounts.Relinks() }
+
 func (r reading) Pick(pin string) (spec.Account, error) { return r.fl.found.Account(pin) }
 
 // logLines is the ledger as read, as the loop asks of it.
