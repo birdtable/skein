@@ -39,8 +39,8 @@ func TestThePruneIsDueDailyAndHourlyOnTheFloor(t *testing.T) {
 		if c.asked != 0 {
 			asked = now.Add(-c.asked)
 		}
-		if got := Due(last, c.below, now, 24*time.Hour, time.Hour, asked); got != c.want {
-			t.Errorf("%s: due %v, want %v", c.name, got, c.want)
+		if got := Due(last, c.below, now, 24*time.Hour, time.Hour, Wait{At: asked, By: "a heavy run"}); (got != "") != c.want {
+			t.Errorf("%s: due %q, want due %v", c.name, got, c.want)
 		}
 	}
 }

@@ -42,7 +42,14 @@ type Options struct {
 	// After is how long scratch must be untouched before it goes.
 	After time.Duration
 	Now   time.Time
+	// Weigh is what a folder weighs, and whether that is a kept weight and
+	// not a fresh walk (Weights.Weigh); nil walks every folder fresh.
+	Weigh Weigher
 }
+
+// A Weigher is what path weighs, and whether the weight is a kept one, not
+// a fresh walk.
+type Weigher func(path string) (w agentdir.Weight, kept bool, err error)
 
 // An Item is one thing a plan weighed: a roster agent's scratch or tmp entry, or
 // an agent's whole folder.
@@ -57,8 +64,10 @@ type Item struct {
 	Touched time.Time
 	Delete  bool
 	Why     string
-	// repos are the repositories in it.
+	// repos are the repositories in it; kept is whether its weight is a
+	// kept one (Weights), not a fresh walk.
 	repos []string
+	kept  bool
 }
 
 // Plan is every item of o.Agents and whether it goes, and why. A missing
@@ -89,7 +98,7 @@ func agent(ctx context.Context, o Options, name string) []Item {
 	orphan := (o.Gone && o.Only == name) || (!o.Gone && (o.Named == nil || !o.Named(name)))
 	var items []Item
 	if orphan {
-		items = []Item{weigh(Item{Agent: name, Path: dir, Orphan: true})}
+		items = []Item{o.weigh(Item{Agent: name, Path: dir, Orphan: true})}
 	} else {
 		for _, sub := range held() {
 			at := filepath.Join(dir, sub)
@@ -98,7 +107,7 @@ func agent(ctx context.Context, o Options, name string) []Item {
 				return []Item{{Agent: name, Path: at, Why: "could not be read, so it stays: " + err.Error()}}
 			}
 			for _, e := range ents {
-				items = append(items, weigh(Item{Agent: name, Path: filepath.Join(at, e.Name)}))
+				items = append(items, o.weigh(Item{Agent: name, Path: filepath.Join(at, e.Name)}))
 			}
 		}
 	}
@@ -106,7 +115,7 @@ func agent(ctx context.Context, o Options, name string) []Item {
 		return items
 	}
 	if live, why := o.live(ctx, name); live || why != "" {
-		it := weigh(Item{Agent: name, Path: dir, Orphan: orphan, Why: name + " runs now, and a live agent's folder is its own (R3)"})
+		it := o.weigh(Item{Agent: name, Path: dir, Orphan: orphan, Why: name + " runs now, and a live agent's folder is its own (R3)"})
 		if why != "" {
 			it.Why = fmt.Sprintf("could not tell whether %s runs, so its folder stays (R5): %s", name, why)
 		}
@@ -114,6 +123,12 @@ func agent(ctx context.Context, o Options, name string) []Item {
 	}
 	for i := range items {
 		items[i] = o.decide(ctx, items[i])
+		if items[i].Delete && items[i].kept {
+			// a kept weight may be older than the folder's newest file: what
+			// goes is decided again on a fresh walk
+			again := Item{Agent: items[i].Agent, Path: items[i].Path, Orphan: items[i].Orphan}
+			items[i] = o.decide(ctx, Options{}.weigh(again))
+		}
 	}
 	return items
 }
@@ -126,8 +141,12 @@ func (o Options) live(ctx context.Context, name string) (bool, string) {
 }
 
 // decide is whether it goes: an orphan whatever its age, scratch once
-// untouched for After, and neither while a repository in it holds work.
+// untouched for After, and neither while a repository in it holds work, nor
+// one that already says why it stays: a folder that could not be walked (R5).
 func (o Options) decide(ctx context.Context, it Item) Item {
+	if it.Why != "" {
+		return it
+	}
 	if !it.Orphan {
 		if age := o.Now.Sub(it.Touched); age < o.After {
 			it.Why = fmt.Sprintf("touched %s ago, under the %s scratch is kept", span(age), span(o.After))
@@ -172,15 +191,26 @@ func (o Options) unsaved(ctx context.Context, it Item) string {
 }
 
 // weigh is it with its size, when its newest file was written and the
-// repositories in it; an item that can't be walked says so and stays.
-func weigh(it Item) Item {
-	w, err := agentdir.Weigh(it.Path)
+// repositories in it, through o.Weigh, else a fresh walk; an item that
+// can't be walked says so and stays.
+func (o Options) weigh(it Item) Item {
+	weigh := o.Weigh
+	if weigh == nil {
+		weigh = fresh
+	}
+	w, kept, err := weigh(it.Path)
 	if err != nil {
 		it.Why = "could not be read, so it stays: " + err.Error()
 		return it
 	}
-	it.Bytes, it.Touched, it.repos = w.Bytes, w.Touched, w.Repos
+	it.Bytes, it.Touched, it.repos, it.kept = w.Bytes, w.Touched, w.Repos, kept
 	return it
+}
+
+// fresh is path's weight from a walk of it.
+func fresh(path string) (agentdir.Weight, bool, error) {
+	w, err := agentdir.Weigh(path)
+	return w, false, err
 }
 
 // Apply deletes each item a plan said goes; what could not be deleted is
