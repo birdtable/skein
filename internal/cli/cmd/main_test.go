@@ -136,7 +136,7 @@ func TestMain(m *testing.M) {
 		for k, v := range map[string]string{
 			"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher", "XDG_CONFIG_HOME": tmp,
 			"GOCACHE": tmp + "/no-gocache", "GOMODCACHE": tmp + "/no-modcache",
-			"GOLANGCI_LINT_CACHE": tmp + "/no-lint-cache", "PLAYWRIGHT_BROWSERS_PATH": tmp + "/no-browsers",
+			"GOLANGCI_LINT_CACHE": tmp + "/no-lint-cache",
 		} {
 			if err := os.Setenv(k, v); err != nil {
 				panic(err)

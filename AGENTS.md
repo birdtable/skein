@@ -66,10 +66,7 @@ run).
     race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
     three times in one process (`task repeat`), each `tools/*.mod` tidy (`task tool-mods`), the build
     and vet for every system skein ships or keeps building (`task vet-cross`), the tests over every
-    tracked file (R7, the register's rows), the golden files, govulncheck, the page's
-    unit tests, type check, layers and format, the build, and the page's DOM tests (`task
-    page-tests`: the page in one headless Chromium, reading a made-up machine and held to the
-    design's checker as DOM assertions, no photographs). The packages are `task select`'s: what gta
+    tracked file (R7, the register's rows), the golden files, govulncheck and the build. The packages are `task select`'s: what gta
     says the change reaches, read from the branch's fork point from main, so a merge of main adds
     none of main's, and the tests that name a changed file that is not Go. A Go build input
     (`go.mod`, `tools/`) reaches every package, and so do the gate's own files (`Taskfile.yml`,
@@ -77,32 +74,16 @@ run).
     machine's `check` slot, unless a proof has covered its tree (`skein proven <tree>`, and on a push carrying a `v*` tag also `skein proven --hosted`, the drain's hosted proof of the tree), when every
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
-    linked-TMPDIR run and the parity stamp, and, where the change reaches the page, the smoke set
-    (twelve screens against their committed pictures in `docs/images`, the README's; on Linux
-    against `docs/images/linux`, which holds a picture only where its difference from the Mac's is
-    glyph edges, and a repo test fails when either set moves without the other) and the Chromium journeys. It also holds the hook's p99 under 300 ms
+    linked-TMPDIR run. It also holds the hook's p99 under 300 ms
     (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine's worker (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
-    no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`). A change
-    reaches the page when it touches `site/**`, `e2e/**`, `internal/view/**`,
-    `docs/images/**`, the command tree that builds the view's server (`internal/cli/cmd/view*`,
-    `internal/surfaces/cli/root/**`, `cmd/skein/**`), a package the view imports (`go list -deps
-    ./internal/view/...`) or a path this list does not name; docs, skills and Go the view does not
-    import reach none, and the page's members say they skipped. `SKEIN_VERIFY=all` and a release run
-    them all.
+    no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`).
   - `task release-mac`, the release tier: every member of every tier over every package, and every
     fuzz target for 10 seconds, gitleaks over the whole history, the release archive built as a
-    snapshot and run in a home of its own, the full parity and the licences (Releases, below).
-  - `task parity`, the full parity in Chromium and WebKit: when the design's reference, its
-    checker, `palette.css` or the parity's sizes and themes (`e2e/parity/matrix.json`)
-    change, and before a release (`task release-mac` runs it). A pass writes
-    `site/test/reference/parity.stamp`, to commit; `task verify` fails while the reference, the
-    checker, the palette or the matrix differs from it. **Parity has 0 differences
-    before merge** of any design change. `task parity-quick` (two sizes, light) is for
-    iterating, never enough to merge.
-  - Every browser run takes 4 workers, a fixed width (`e2e/lib/workers.mjs`), `SKEIN_WORKERS` to set it, and prints the count with the load and memory it read. Where skein is installed and machine.toml declares the jobs, `task check`, the full
-    push, `task verify` and `task release-mac` take the `check` slot (`slots = 2`), and verify,
-    release-mac, parity, smoke and the journeys take `heavy-test`, each through `skein job` and
+    snapshot and run in a home of its own, and the licences (Releases, below).
+  - Where skein is installed and machine.toml declares the jobs, `task check`, the full
+    push, `task verify` and `task release-mac` take the `check` slot (`slots = 2`), and verify and
+    release-mac take `heavy-test`, each through `skein job` and
     once; elsewhere they simply run. The Go tools,
     go-task, golangci-lint, govulncheck, gitleaks, actionlint and hatch, are pinned each in its own `tools/<tool>.mod` and
     `.sum` and run as `go tool -modfile=tools/<tool>.mod <tool>`; the tiers build
@@ -112,8 +93,7 @@ run).
     `tools.yaml` holds (`task goreleaser-bin`).
 - `go test` runs under 4m (test, race) and 5m (accept). A loaded machine sets `SKEIN_TEST_TIMEOUT` and
   `SKEIN_ACCEPT_TIMEOUT` in its environment, never in a commit; the test members and the pre-push hook take them.
-- The long runs by hand: the WebKit journeys (`task e2e`), a
-  shuffled suite (`task shuffle`) and a flake hunt (`task flake-hunt`), each with when to run
+- The long runs by hand: a shuffled suite (`task shuffle`) and a flake hunt (`task flake-hunt`), each with when to run
   it and who does, are in docs/releasing.md, "Long-run checks, by hand".
 - `task fuzz` runs every fuzz target for 10 seconds, `task fuzz-long` for a minute each.
   Every parser of something skein did not write has one: Claude's list, its records, its
@@ -125,8 +105,7 @@ run).
 - `task register` prints the register as one table from its rows in `docs/register/`; the
   register's tests refuse a row that is not whole. `task register-split` turns a `docs/register.md`
   a merge brought back into rows.
-- `task goldens` writes the view contract's golden files again: the shapes
-  and every route's answer over the fixtures. `task goldens-check` is the gate: the same packages
+- `task goldens` writes the shapes' golden files again. `task goldens-check` is the gate: the same packages
   (`GOLDEN_PKGS`) compare with `SKEIN_GOLDEN` emptied and a `git diff --exit-code` over the golden
   folders fails naming a file that moved; it never writes.
 - `task schema-ddl` writes the record schema's DDL, each dialect, into `schema/ddl/testdata`
@@ -136,19 +115,8 @@ run).
   fails naming a stale file and its first differing line.
   `postgres-expected.sql` and `schema/record`'s column files stay the separate check of the
   columns.
-- `task screens` draws the README's pictures again from what the commands print, and the
-  view's from its page on `?demo=1` (`e2e/screens/shoot.mjs`); the tests and `task parity`
+- `task screens` draws the README's pictures again from what the commands print; the tests
   fail while one is stale.
-- `scripts/firstcall [BEFORE [AFTER]]` times the view's first call, one build against another,
-  over a made-up fleet the shape of a live one (`internal/tooling/firstcall`, 840 MB), never the
-  machine's. Its times are worth reading at a
-  load under 3.
-- The view's page is an Astro site in `site/`: `task
-  build` builds it into the binary, `task site` type-checks it, `task layers` holds its
-  boundaries (`site/scripts/check-layers.mjs`; 300 lines a file, no `any` and no raw `px` are ratchets
-  against `site/scripts/layers-baseline.json`, which `--write` lowers and only `--grow` raises), `task format-web` its format, and `task page-unit`
-  runs its tests; `task page-tests`, `task smoke` and `task parity` hold it (the tiers,
-  above). `task e2e` runs every journey in both engines. Node is a build tool only.
 - `task release VERSION=vX.Y.Z` batches the change notes on the release's last drain (a `drain-*` branch), then, on main, runs the Mac's tiers and tags: the local way to the tag, which the release workflow does not need. Never pushes.
 - `task hooks` (`hatch hook arm`), once per clone, the one way to arm it: it installs
   origin/main's hooks where git runs them. A start arms the repo's main clone, whose hooks its
@@ -205,12 +173,11 @@ reason, which the repo test takes in place of a change file; a change file that 
 merged into the batch when the release runs on the drain again, keeping the opening a person
 wrote, and on main a waiting change file refuses the tag, named. With the entry, on main, `task release` runs the Mac's
 tiers, `task release-mac`, and makes an annotated tag, and stops there.
-`task release-mac` is one fan-out after one build, each step once and side by side, the full
-parity first at the width read before any step starts: every gate, race, the linked-TMPDIR run, the parity stamp, the smoke set and the journeys. Where the Linux box
+`task release-mac` is one fan-out after one build, each step once and side by side: every gate,
+race and the linked-TMPDIR run. Where the Linux box
 proved the tree's Go tiers (go, race, accept, lint, fuzz), as
 `SKEIN_GO_PROVEN=<tree>` or a verdict `skein proven <tree>` reads,
-the Mac runs `task release-mac GOPROVEN=1`: the members the proof doesn't name, the parity
-stamp, the smoke set, the journeys and the full parity. A proof of another tree, or of this one with changes
+the Mac runs `task release-mac GOPROVEN=1`: the members the proof doesn't name. A proof of another tree, or of this one with changes
 beside it, refuses, naming both trees, and so does a proof line with no `fuzz-long=<s>`. It builds and publishes nothing and never pushes. changie is pinned in
 `tools/changie.mod` and run from the clone, never installed. The release task holds the steps.
 
@@ -233,17 +200,16 @@ nothing, labelled or not. A builder's pull request, draft or not, runs no `test.
 label `ci:full`, given once to a change of `.github/`, packaging or OS-only code; each later push runs it again.
 A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
-modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
-the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 `gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
 `static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
 not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
-the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
+the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
 A drain's proof is the whole tree with race, on Linux: `ci:full` carries `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
 `label-implies`; `ci:os` (go test of every package on macOS, in one job) is a label of its own, and either label alone gives its part to a pull request. macOS and race on every package (a job a domain) are also in
-`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS on arm at the tag, and publish waits for it; Intel is built and shipped, tested only by `long-runs.yml`. `flake-hunt.yml` runs
 one test many times by hand; the week's flaky tests and the long fuzz are birdtable/ci's
 go-flake-hunt and go-nightly. `public-text.yml` is the org's
@@ -281,16 +247,14 @@ artifact. publish checks out and builds nothing: it holds the tag to the commit 
 each asset to `checksums.txt`, and `gh release create` publishes them. Its only credential is the
 workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone: every module and tool the call fetches
 is public, hatch among them, and the run fails by name when hatch can't be fetched. The token is CI's,
-and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps what a runner cannot do: `task verify` and `task parity`
-(the pictures). `task release-snapshot` is a dry build into
+and the binary holds none (R6). The call and every action in it are pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
 step, is only a draft, which a person deletes: that is the control for a change to the workflow, and the gate after a switch (`tag.yml` makes it as it makes the real tag).
 Publish then asks GitHub for the release it made, with nine assets.
 
 **The release drain.** The changelog batch
 rides the release's last drain as its final commit: `task release` on a `drain-*` branch batches
-and stops, and nothing merges onto the drain after it. With the batch committed, `task release` there runs the
-full parity beside the hosted proof, and on main skips it for the same tree. That parity never writes the stamp: a stale one stops it, and the stamp `task parity` writes then is a commit of its own, after the batch unless it was made before (docs/releasing.md, step 3). The drain lands on main with its tree, so
+and stops, and nothing merges onto the drain after it. The drain lands on main with its tree, so
 the drain's hosted proof is the tag's tree, which the release's `verdict` job finds. docs/releasing.md says each step.
 
 ## Where things are decided
@@ -329,13 +293,12 @@ couldn't read, and while claude's session list can't be read nothing starts. A r
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
 session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
-could not be read is unread, never 0. Today `status` and the view read the hook events
+could not be read is unread, never 0. Today `status` and the TUI read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
 then the records, then the ledger for an agent no live record speaks for,
-and name the source; the view's past snapshot takes each state from the hook events alone,
-the last one by then. A session with an event that has no row yet has none of its
+and name the source. A session with an event that has no row yet has none of its
 rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
-`status`, the plan and the view say the hook events were not read.
+`status` and the plan say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name. The one thing skein writes in a runtime's own file is a folder's trust: before a start,
@@ -366,7 +329,7 @@ says, program by program, which package starts each, and `hatch runs` (`TestHatc
 check's tests) holds the tree to it, with the sites where it cannot see the program named; depguard's `os-exec` row holds `os/exec` to the packages it names. Today they are
 `internal/adapters/launcher/tmux` and `internal/adapters/launcher/superset` (each its own program, and tmux a heavy job's host),
 `internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
-`git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
+`git status` and what no remote holds, read-only, for R3 and status, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
 main clone, `git worktree add` of an agent's folder under the project's agents folder, and
@@ -411,7 +374,7 @@ runtime's own switch, so a gate that can't run refuses. Every other guard fails 
 records what it could not read.
 
 **R10. Claude first.** What the runtime already does, skein calls. skein builds only what
-the runtime doesn't do, and the view. A built-in that does part of the job is wrapped,
+the runtime doesn't do. A built-in that does part of the job is wrapped,
 never rebuilt.
 
 **Messages between sessions.** Claude holds a cross-session message
@@ -432,10 +395,6 @@ deny rules and skein's `PreToolUse` guards still hold. docs/configuration.md, "P
 **Words: see [docs/agents/tone.md](./docs/agents/tone.md).** Docs can be
 funny. The CLI can't.
 
-**The view's page: see [docs/agents/view-ui.md](./docs/agents/view-ui.md)** before adding to
-`site/` or writing a view ticket: its parts, words, style, accessibility, size and gate, each
-rule with an id and what holds it. A view PR names the rules it touched.
-
 ## Repo orientation
 
     cmd/skein/             main
@@ -449,8 +408,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in the
                            machine's database so a restart owns them again, and says which,
-                           serves Skein Web, the page, through the same skein (engine
-                           web, on view_addr), stops on a signal, every worker ended and
+                           stops on a signal, every worker ended and
                            every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
@@ -530,12 +488,12 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            config home on the machine, by label
     internal/app/          L4: observe/, the one
                            gathering of what runs and its one Derive, for status, the plan
-                           and the view; its sources are handed in, never imported;
+                           and the TUI; its sources are handed in, never imported;
                            lifecycle/, a start's folder, used, made or refused;
                            logins/, a roster's accesses as findings, A-1 and A-2;
                            prune/, which of the agents' folders may go and why: old scratch,
                            orphans, never unsaved work nor a live agent's
-    internal/adapters/gitread/  a worktree's git status, read-only (R3, the view)
+    internal/adapters/gitread/  a worktree's git status, read-only (R3, status)
     internal/machine/      machine.toml, and the OS reader's names, forwarded
     kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in
                            adapters/launcher/tmux and superset, a fake in fake/, and
@@ -544,18 +502,14 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            adapters/runtime/claude, whose transcript/ reads
                            Claude's transcripts; the claude --bg
                            launcher is internal/adapters/launcher/claudebg
-    internal/view/         the read-only view, loopback only
-    internal/app/query/shape/     the view's data contract: its shapes, held by golden files
-    internal/view/read/    what fills the contract: records, transcripts, proc, git, cswap
-    internal/surfaces/view/web/  the page the binary carries, served under a strict policy
-    site/                  the page: Astro, the reference it is held to (test/reference)
-    e2e/                   the browser journeys, task parity's runner, the view's pictures
+    internal/app/query/shape/     the reads' shapes, held by golden files
+    internal/view/read/    what fills the shapes: records, transcripts, proc, git, cswap
     internal/tooling/      what only tests use, outside the layers:
                            screens/, the README's pictures, drawn from what the tests print;
                            clitest/, which builds the binary once and runs it; acceptance/,
                            the commands through the real binary; repo/, R7's guard over every
                            tracked file and the layers;
-                           readtest/, the view's made-up machine; register/, docs/register's rows, each
+                           readtest/, view/read's made-up machine; register/, docs/register's rows, each
                            checked, and task register's table; fixtures/, acme and tidy, the
                            made-up projects every config test reads
     docs/                  the register, agents/ for standards,
@@ -564,8 +518,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
     Taskfile.yml           the gate's tiers and members, as go-task runs them
     gate/                  members.yaml, each tier's members; budgets.yaml, their limits
     internal/tooling/gate/ the gate's helper: a member's verdict, the summary, the selection's
-                           policy, and the scripts' jobs in Go (the parity stamp, the notices)
-    scripts/               firstcall and live-down, the two programs a person runs by hand;
+                           policy, and the scripts' jobs in Go (the notices)
+    scripts/               live-down, a program a person runs by hand;
                            every step of the gate and the release is a task
 
 ## Workflow

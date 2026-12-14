@@ -1,15 +1,9 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/go-testkit"
-
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // goMod is a plant's module, for planted Go packages its members test.
@@ -127,89 +121,6 @@ func TestAMemberOverItsLimitIsRedAndALoadedBoxIsNotMeasured(t *testing.T) {
 			t.Errorf("the same member, with the load past its limit's: exit %d, want ok, %s\n%s", code, excused, out)
 		}
 	})
-}
-
-// fakeNPM is a program that records each run's arguments in npm.log beside
-// itself, built for the system the test runs on.
-const fakeNPM = `package main
-
-import (
-	"os"
-	"path/filepath"
-	"strings"
-)
-
-func main() {
-	self, _ := os.Executable()
-	f, _ := os.OpenFile(filepath.Join(filepath.Dir(self), "npm.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	f.WriteString(strings.Join(os.Args[1:], " ") + "\n")
-	f.Close()
-}
-`
-
-// webPlant is a plant of three web members that each need the web install,
-// with the Taskfile edited by edit.
-func webPlant(t *testing.T, edit func(string) string) plant {
-	t.Helper()
-	return newPlant(t, spec{
-		tasks: `  web-tier:
-    deps: [w1, w2, w3]
-    cmds: [{task: summary, vars: {TIER: pre-push}}]
-  w1: {deps: [web-install], cmds: [{task: member, vars: {ID: w1, CMD: 'true'}}]}
-  w2: {deps: [web-install], cmds: [{task: member, vars: {ID: w2, CMD: 'true'}}]}
-  w3: {deps: [web-install], cmds: [{task: member, vars: {ID: w3, CMD: 'true'}}]}
-`,
-		members: member("web-install", "pre-push", 9, ", full: true") + member("w1", "pre-push", 1, "") +
-			member("w2", "pre-push", 1, "") + member("w3", "pre-push", 1, ""),
-		budgets: limit("web-install", 60) + limit("w1", 9) + limit("w2", 9) + limit("w3", 9),
-		files:   map[string]string{"fakenpm/go.mod": "module example.com/fakenpm\n\ngo 1.27\n", "fakenpm/main.go": fakeNPM},
-		edit:    edit,
-	})
-}
-
-// npm builds the plant's fake npm, and is its path.
-func (p plant) npm(t *testing.T) string {
-	t.Helper()
-	bin := filepath.Join(p.dir, "npm-fake")
-	if out, code := isolate.Exec(t, filepath.Join(p.dir, "fakenpm"), nil, "", "go", "build", "-o", bin, "."); code != 0 {
-		t.Fatalf("go build the fake npm: exit %d\n%s", code, out)
-	}
-	return bin
-}
-
-// installs is the npm runs a web plant's tier made.
-func installs(t *testing.T, p plant) []string {
-	t.Helper()
-	// a Node of the plant's own, so the machine's (the Linux box's is 20) never decides it
-	node := filepath.Join(p.dir, "node-fake")
-	isolate.WriteProgram(t, node, []byte("#!/bin/sh\necho v24.0.0\n"), 0o700)
-	out, _ := p.run(t, append(testkit.Clean(os.Environ()), "HATCH_HOOK_FULL=1"), "web-tier", "LOAD=1000", "NPM="+p.npm(t), "NODE="+node)
-	log := strings.TrimSpace(textOf(t, filepath.Join(p.dir, "npm.log")))
-	if log == "" {
-		t.Fatalf("the fake npm never ran:\n%s", out)
-	}
-	return strings.Split(log, "\n")
-}
-
-// Test 7: the web install runs once a tier, however many web members
-// need it, and installs the page's packages and the journeys' from their locks.
-//
-// What it costs when this fails: four npm ci runs at once over one
-// node_modules, each a minute, and a tier past its budget before a check ran.
-func TestTheWebInstallRunsOnceForEveryWebMember(t *testing.T) {
-	t.Parallel()
-	got := installs(t, webPlant(t, nil))
-	want := []string{"ci --prefix site --no-audit --no-fund", "ci --prefix e2e --no-audit --no-fund"}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("three web members ran npm %q, want once each for site and e2e %q", got, want)
-	}
-	// The control: without run: once, each member installs again.
-	again := installs(t, webPlant(t, func(s string) string {
-		return strings.Replace(s, "    run: once\n    cmds: [{task: member, vars: {ID: web-install,", "    cmds: [{task: member, vars: {ID: web-install,", 1)
-	}))
-	if len(again) != 6 {
-		t.Errorf("with run: once taken out, npm ran %d times, want 6: the control did not take", len(again))
-	}
 }
 
 // emptyPlant is a plant whose member none tests a package with no tests,

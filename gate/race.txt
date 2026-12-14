@@ -47,6 +47,5 @@ internal/kernel/spec/hookrunner
 internal/kernel/spec/launchfake
 internal/kernel/spec/projectfake
 internal/plan
-internal/view
 internal/view/read
 internal/adapters/secret/oskeychain

@@ -64,8 +64,7 @@ const (
 	FromMachine    Source = "machine"    // the OS: memory pressure, swap, cores
 )
 
-// Health is /healthz: what answers on the port, so a second skein view
-// starts nothing.
+// Health is what a reader says of itself: its schema and version.
 type Health struct {
 	Name    string `json:"name"` // "skein"
 	Version string `json:"version"`

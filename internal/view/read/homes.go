@@ -1,7 +1,7 @@
 package read
 
-// The config homes are found again while the view runs: a home
-// made after skein view started, a new run profile of the account switcher
+// The config homes are found again while a reader runs: a home
+// made after it started, a new run profile of the account switcher
 // above all, is read in the next answer past the cache window, not at the
 // next restart. Within the window every request shares one finding, so a
 // machine that has not changed is not walked again on every poll.

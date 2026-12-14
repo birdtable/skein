@@ -57,8 +57,7 @@ func TestAReleaseDrainMergesChangeFilesThatCameAfterItsBatch(t *testing.T) {
 		p := newPlant(t, spec{
 			files: tree,
 			edit: func(s string) string {
-				s = strings.Replace(s, releaseParity, `echo "parity ran"`, 1)
-				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
+				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
 			},
 		})
 		commitAll(t, p.dir, "the plant")
@@ -73,7 +72,7 @@ func TestAReleaseDrainMergesChangeFilesThatCameAfterItsBatch(t *testing.T) {
 	release := func(t *testing.T, p plant) (string, int) {
 		t.Helper()
 		out, code := p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION=v9.9.9")
-		if strings.Contains(out, "parity ran") || strings.Contains(out, "release-mac ran") || strings.TrimSpace(gitIn(t, p.dir, "tag", "--list")) != "" {
+		if strings.Contains(out, "release-mac ran") || strings.TrimSpace(gitIn(t, p.dir, "tag", "--list")) != "" {
 			t.Errorf("a release that stops ran its tiers or made a tag\n%s", out)
 		}
 		return out, code
@@ -102,12 +101,11 @@ func TestAReleaseDrainMergesChangeFilesThatCameAfterItsBatch(t *testing.T) {
 		}
 		// committed as the drain's last commit, the drain carries the entry
 		commitAll(t, p.dir, "the batch again")
-		// and runs the full parity there, still with no tier and no tag
+		// and says so there, still with no tier and no tag
 		out, code = p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION=v9.9.9")
 		if code != 0 || !strings.Contains(out, drain+" carries v9.9.9's entry. Merge nothing onto it after") ||
-			!strings.Contains(out, "parity ran") || strings.Contains(out, "release-mac ran") ||
 			strings.TrimSpace(gitIn(t, p.dir, "tag", "--list")) != "" {
-			t.Errorf("the committed drain: exit %d, want 0, the parity alone, and saying it carries the entry\n%s", code, out)
+			t.Errorf("the committed drain: exit %d, want 0 and saying it carries the entry\n%s", code, out)
 		}
 	})
 	t.Run("on main the files refuse the tag, named", func(t *testing.T) {

@@ -4,23 +4,16 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
-
-	"github.com/birdtable/skein/internal/surfaces/view/web"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -87,35 +80,7 @@ func smoke(t *testing.T, archive string) error {
 			return fmt.Errorf("step %s: exit %d:\n%s", s.name, r.Code, r.Out())
 		}
 	}
-	if err := servesItsPage(t, bin, project); err != nil {
-		return fmt.Errorf("step page: %w", err)
-	}
 	return nil
-}
-
-// servesItsPage runs the archive's Skein Web (skein engine web) in project on a free loopback port, and is nil
-// when / answers 200 with the page: v0.2.3's archives were built without it, and their
-// view answered 404, "this skein was built without its page".
-func servesItsPage(t *testing.T, bin, project string) error {
-	t.Helper()
-	addr := freeAddr(t)
-	p := clitest.StartBinary(t, bin, project, "engine", "web", "--addr", addr) // Skein Web, as the Engine serves it
-	defer p.Stop()
-	for end := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) { //nolint:forbidigo // sleep-polls: a real child's port, which signals nothing
-		resp, err := http.Get("http://" + addr + "/") //nolint:noctx // the archive's binary, on loopback
-		if err != nil {
-			if time.Now().After(end) {
-				return fmt.Errorf("the view did not answer on %s within 30s: %w\n%s", addr, err, p.Out())
-			}
-			continue
-		}
-		b, _ := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusOK || !strings.Contains(strings.ToLower(string(b)), "<!doctype html") {
-			return fmt.Errorf("GET / answered %d, not the page:\n%s\n%s", resp.StatusCode, b, p.Out())
-		}
-		return nil
-	}
 }
 
 // unpack writes archive's files, a .zip or a .tar.gz, under dir, and is
@@ -203,15 +168,8 @@ func place(dir, name string, mode os.FileMode, r io.Reader) error {
 }
 
 // The install smoke's planted reds: an archive whose skein is cut
-// short fails at version, one whose skein has no hook command fails at the
-// hook, and one whose skein was built without its page fails at the page,
-// each by its step's name. clitest's build carries whatever the clone's
-// internal/surfaces/view/web/dist holds: only the placeholder in a fresh clone, an
-// earlier task embed's page in another, read here by the rule the binary
-// reads it by (web.HasPage). That build stands for whichever of the whole
-// skein and the one with no page it really is, and the other is built with
-// a page of the test's own or with none (built): one link more, never two,
-// and neither a stand-in.
+// short fails at version, and one whose skein has no hook command fails at
+// the hook, each by its step's name. The whole skein is clitest's build.
 //
 // What it costs when this fails: the smoke passes an archive no user can
 // run, or names a step that is not the one that broke.
@@ -225,25 +183,10 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	carried := web.HasPage(os.DirFS(dist(t)))
-	skein := func(t *testing.T, page bool) []byte {
-		t.Helper()
-		if page == carried {
-			return whole
-		}
-		return built(t, page)
-	}
 	t.Run("the whole skein passes", func(t *testing.T) {
 		t.Parallel()
-		if err := smoke(t, pack(t, skein(t, true))); err != nil {
+		if err := smoke(t, pack(t, whole)); err != nil {
 			t.Errorf("the smoke over the whole skein: %v", err)
-		}
-	})
-	t.Run("a skein built without its page fails at the page", func(t *testing.T) {
-		t.Parallel()
-		err := smoke(t, pack(t, skein(t, false)))
-		if err == nil || !strings.HasPrefix(err.Error(), "step page:") || !strings.Contains(err.Error(), "built without its page") {
-			t.Errorf("the smoke over a skein with no page: %v", err)
 		}
 	})
 	t.Run("a truncated skein fails at version", func(t *testing.T) {
@@ -267,72 +210,6 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 			t.Errorf("the smoke over a skein with no hook: %v", err)
 		}
 	})
-}
-
-// built is skein built from this tree, carrying a page of the test's own,
-// or with page false none, and nothing of what the clone's
-// internal/surfaces/view/web/dist holds but its placeholder. The page goes in through
-// go build's -overlay, as task build hands the real one to go build;
-// with page false the overlay takes every other file there out.
-func built(t *testing.T, page bool) []byte {
-	t.Helper()
-	dist, root := dist(t), repoRoot(t)
-	replace := map[string]string{}
-	if page {
-		for _, name := range []string{"index.html", "project.html"} {
-			p := filepath.Join(t.TempDir(), name)
-			if err := os.WriteFile(p, []byte("<!doctype html>\n<title>the smoke's page</title>\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			replace[filepath.Join(dist, name)] = p
-		}
-	}
-	err := filepath.WalkDir(dist, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || p == filepath.Join(dist, "placeholder.txt") {
-			return err
-		}
-		if _, planted := replace[p]; !planted {
-			replace[p] = "" // an empty replacement is a file go build reads as gone
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// go matches the keys against the folder as it reads its working directory, which may be
-	// the clone's path with its links resolved (/tmp is /private/tmp on a Mac), so name both.
-	if resolved, err := filepath.EvalSymlinks(dist); err == nil && resolved != dist {
-		for k, v := range replace {
-			if rel, err := filepath.Rel(dist, k); err == nil {
-				replace[filepath.Join(resolved, rel)] = v
-			}
-		}
-	}
-	b, err := json.Marshal(map[string]map[string]string{"Replace": replace})
-	if err != nil {
-		t.Fatal(err)
-	}
-	overlay := filepath.Join(t.TempDir(), "page.overlay.json")
-	if err := os.WriteFile(overlay, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	bin := filepath.Join(t.TempDir(), "skein")
-	c := exec.CommandContext(t.Context(), "go", "build", "-overlay", overlay, "-o", bin, "./cmd/skein") //nolint:gosec // go, building this tree with paths made here
-	c.Dir, c.Env = root, testkit.Clean(os.Environ())
-	if out, err := c.CombinedOutput(); err != nil {
-		t.Fatalf("go build with the overlay: %v\n%s", err, out)
-	}
-	body, err := os.ReadFile(bin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return body
-}
-
-// dist is the folder of this tree the binary embeds its page from.
-func dist(t *testing.T) string {
-	t.Helper()
-	return filepath.Join(repoRoot(t), "internal", "surfaces", "view", "web", "dist")
 }
 
 // repoRoot is the clone's root, from this package's folder, which is where go test runs the test.

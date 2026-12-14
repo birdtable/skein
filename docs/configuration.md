@@ -292,11 +292,10 @@ limit_resume_after = "5m"  # the default: the wait past a limit's reset
 missing channel or route to a person, `check` refuses a route with `to = "operator"`, and `config
 show` and each agent's brief say `notices to a person: none, by skein.toml`.
 
-A notice to you that can't be sent is said by `skein status`, `skein doctor` and the view, from
+A notice to you that can't be sent is said by `skein status` and `skein doctor`, from
 the first failure until one is delivered again: how many, since when, the last try and what it
 said, and when skein tries again. A notice whose ask has closed is not tried again, but it still
-counts until one is delivered. The view shows it in Needs you as `Notices to you are not getting
-through`. Where the Engine does not answer, they say whether notices reach you is unread.
+counts until one is delivered. Where the Engine does not answer, they say whether notices reach you is unread.
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's

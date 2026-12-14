@@ -52,8 +52,8 @@ func TestAcceptanceMachineFilesTurnTheDiskFloorOff(t *testing.T) {
 	if err != nil || c.DiskLimits() != nil {
 		t.Fatalf("enginetest.DiskOff, %q, does not turn the floor off: %v, %+v", off, err, c.DiskLimits())
 	}
-	if !strings.Contains(string(fixture.Data), "lines = append(lines, DiskOff)") {
-		t.Errorf("%s: PageOfItsOwn writes the Engine's machine.toml without DiskOff", diskFixture)
+	if !strings.Contains(string(fixture.Data), `[]byte(DiskOff+"\n"+string(was))`) {
+		t.Errorf("%s: MachineOfItsOwn writes the Engine's machine.toml without DiskOff", diskFixture)
 	}
 	var writers []string
 	for _, rel := range filesIn(t, func(rel string) bool {

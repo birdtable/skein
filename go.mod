@@ -2,21 +2,15 @@ module github.com/birdtable/skein
 
 go 1.27.5
 
-// The page's and the journeys' folders hold no Go. npm ci rewrites their node_modules, and
-// the page's build its dist, while go walks ./... in the same fan-out: go build, vet, test,
-// list, gta and golangci-lint read a folder npm had just removed and stopped (25q's proof 2,
-// vet-cross: "open site/node_modules/axobject-query: no such file or directory"). go never
-// reads an ignored folder, and a task's deps cannot order the walks its sh: vars make, which
-// go-task runs before the deps. go install @version allows ignore. dist is goreleaser's, which
-// smoke-install's goreleaser --clean removes and writes again beside the release tier's go members.
+// dist is goreleaser's, which smoke-install's goreleaser --clean removes and writes again
+// beside the release tier's go members, while go walks ./...: go never reads an ignored folder.
+// go install @version allows ignore.
 // internal/tooling/differential is the PostgreSQL test's, whose tagged files import modules only its
 // own differential.mod requires: go mod tidy loads every tag but "ignore", so a root tidy that read
 // it would add them here (#1573); its test is built by path with that modfile.
 ignore (
 	./dist
-	./e2e
 	./internal/tooling/differential
-	./site
 )
 
 require (
@@ -44,7 +38,6 @@ require (
 	github.com/digitorus/timestamp v0.0.0-20260914073129-b4b58b92aa51
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
 	github.com/dustin/go-humanize v1.1.0
-	github.com/go-chi/chi/v5 v5.5.0
 	github.com/gobwas/glob v1.1.0
 	github.com/hbollon/go-edlib v1.8.0
 	github.com/icza/backscanner v0.0.0-20261011082459-39f3f2531fb4
@@ -53,8 +46,6 @@ require (
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
-	github.com/tmaxmax/go-sse v0.12.0
-	github.com/unrolled/secure v1.18.0
 	github.com/zalando/go-keyring v0.2.8
 	go.opentelemetry.io/proto/otlp v1.11.0
 	golang.org/x/sync v0.25.0

@@ -100,7 +100,7 @@ func TestTheMakeToTaskTableNamesOnlyTasksThatExist(t *testing.T) {
 	for _, f := range append(faults, tableFaults(rows, members, names)...) {
 		t.Error(f)
 	}
-	for _, want := range []string{"check", "accept", "page-tests", "test", "goldens-check", "layers", "docs-tests", "e2e-chromium", "fuzz-smoke", "schema"} {
+	for _, want := range []string{"check", "accept", "test", "goldens-check", "docs-tests", "fuzz-smoke", "schema"} {
 		if !slices.ContainsFunc(rows, func(r tableRow) bool { return r.target == want }) {
 			t.Errorf("the table has no row for make %s, which the tickets' gate lines name most", want)
 		}

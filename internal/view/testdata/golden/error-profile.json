@@ -1,4 +1,0 @@
-{
-  "schema": 1,
-  "error": "machine.toml has no [profiles.studio], only [here mini]"
-}

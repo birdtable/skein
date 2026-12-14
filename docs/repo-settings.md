@@ -107,9 +107,8 @@ Named `main`, on the default branch, active, with no one to bypass it.
     that are the port itself and not a flake: go-proc refuses to start the test stand-ins (`the
     run is refused and its program was not started`, behind most of the acceptance tests), git
     fails to spawn the null device the account tests point its config at (`cannot spawn NUL`),
-    the project registry cannot be read at the path the test gives it, and the view's every route
-    answers 500. Making them pass is a port, and `long-runs.yml` does
-    not run the leg, and a repo test holds the matrix to macOS alone.
+    and the project registry cannot be read at the path the test gives it. Making them pass is a
+    port, and `long-runs.yml` does not run the leg, and a repo test holds the matrix to macOS alone.
 - **No merge queue:** a drain's pull request is the landing. `test.yml` also answers the merge
   queue's `merge_group` with the drain's checks, but `public-text.yml` runs on pull requests alone
   and would have to answer it first.

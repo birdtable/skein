@@ -63,26 +63,22 @@ jobs:
       workflow-paths: '[".github/workflows/test.yml"]'
       proof-sources: batch,merge_group
       batch-branch: drain-*
-      node-version: '24'
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
         {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
       engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
-      # task release-page installs the page from its lock, builds it and writes go build's
-      # overlay (B-719); SKEIN_PAGE_BUILT has goreleaser's before hook take that, and refuse
-      # without it. GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its
+      # GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its
       # before hook writes THIRD_PARTY_NOTICES and stops on a licence off the list.
       # go tool -n builds the tool and prints its path, with the sums the tag holds: go mod download
       # all writes the graph's sums into tools/*.sum, and a tree that is not clean is refused.
       prebuild-command: |
-        go tool -modfile=tools/task.mod task release-page
         go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
           echo "::error::hatch could not be fetched"
           exit 1
         }
         go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
         go tool -modfile=tools/task.mod task goreleaser-bin
-      build-command: SKEIN_PAGE_BUILT=1 .tools/bin/goreleaser release --clean --skip=publish
+      build-command: .tools/bin/goreleaser release --clean --skip=publish
       # Every archive held to checksums.txt, entry by entry, every package held to its line, then
       # the Linux archive's skein, unpacked alone, runs `skein version` and prints this tag (hatch
       # release check --run); every archive and package carries skein-engine, and each Linux one is

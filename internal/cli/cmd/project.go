@@ -23,7 +23,7 @@ func ProjectFile(d paths.Dirs, project, file string) (string, int) {
 	s, err := registry.Resolve(registry.Ask{Project: project, Dirs: d})
 	switch {
 	case errors.Is(err, registry.ErrUnknownProject):
-		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". skein view --all lists the projects that are")))
+		return "", ending.As(ending.Usage, ui.End(ui.Refused(err.Error()+". skein projects lists the projects that are")))
 	case err != nil:
 		return "", ending.As(ending.Failed, ui.Die("could not read the project registry: %v", err))
 	}

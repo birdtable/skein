@@ -160,7 +160,6 @@
 10 internal/cli/cmd/status_homes_test.go
 1 internal/cli/cmd/stillheld_test.go
 2 internal/cli/cmd/throwaway_test.go
-1 internal/cli/cmd/view_test.go
 1 internal/cli/cmd/watchdaylog_test.go
 3 internal/cli/cmd/watchhost_test.go
 1 internal/cli/cmd/withyou_test.go
@@ -252,13 +251,11 @@
 3 internal/tooling/acceptance/sendcalls_test.go
 1 internal/tooling/acceptance/standdown_test.go
 3 internal/tooling/acceptance/states_refused_test.go
-4 internal/tooling/acceptance/view_test.go
 3 internal/tooling/clitest/clitest_test.go
 2 internal/tooling/clitest/isolate_test.go
 1 internal/tooling/clitest/noremote_test.go
 3 internal/tooling/clitest/run_test.go
 3 internal/tooling/clitest/tmux_test.go
-1 internal/tooling/firstcall/main_test.go
 1 internal/tooling/gate/armed_test.go
 5 internal/tooling/gate/baseline_test.go
 2 internal/tooling/gate/checks_test.go
@@ -307,7 +304,6 @@
 4 internal/view/read/read_test.go
 1 internal/view/read/start_test.go
 3 internal/view/read/unwired_test.go
-4 internal/view/server_test.go
 1 internal/watch/backoff_test.go
 2 internal/watch/lead_test.go
 5 internal/watch/watch_test.go

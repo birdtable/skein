@@ -62,8 +62,7 @@ script it names must exist, and every asset it lists must be one the release bui
    may make the annotated tag by hand (`git tag -a vX.Y.Z`) on the commit the drain landed.
 3. **The tag's tree is proven by its drain's pull request.**
    - **Hosted proof:** on a `drain-*` pull request, `test.yml` runs `test` and `static`, and
-     `proof` as well: vet and build for every system, the linked-TMPDIR run and the page's
-     tests in Chromium. `proved` then records the tree as the `proved-tree-<tree>` artifact,
+     `proof` as well: vet and build for every system and the linked-TMPDIR run. `proved` then records the tree as the `proved-tree-<tree>` artifact,
      which the release's `verdict` job asks for. The drain lands on main with its tree, so the
      drain's run is the tag's proof. The pre-push hook reads it on a push that carries a `v*`
      tag (`skein proven --hosted`: the artifact, then GitHub's record of the run, a green
@@ -76,22 +75,6 @@ script it names must exist, and every asset it lists must be one the release bui
      proof line that has no `fuzz-long=<s>`, naming it. The release workflow does not read it.
      Without a proof, `task release` runs the Go tiers itself; a proof of another tree refuses,
      naming both.
-   - **Browser tiers:** the Mac runs the parity stamp, the smoke set and the journeys, which the
-     full parity, the longest step, starts first and alone as soon as the tree exists, at `RELEASE_PARITY_WORKERS` (4 unless set), and the release
-     says its time; release-mac then leaves it out. On the release drain that carries
-     the entry, `task release` runs it there, beside the Linux proof. A pass is noted for that
-     tree under git's common dir (`skein-parity/<tree>`), and `task release` on main in the same
-     clone does not run it again. The note is a convenience of that clone, not a proof line:
-     `skein proven` does not read it, and without it the parity runs.
-
-     That run never changes the parity stamp, so it never leaves the drain with a change to
-     commit after the batch. It checks the stamp first (`parity-stamp`), and a pass with a stamp
-     that already names the reference, the checker, the palette and the matrix leaves the stamp
-     as it is. A stale stamp fails that check, so the release stops before the parity runs:
-     run `task parity` on the drain, commit the stamp it writes, and run `task release` again.
-     Commit the stamp before the batch where you can. A stamp committed after the batch is a
-     second commit, so the batch is no longer the drain's last one. The drain is then proven at
-     that commit instead, and the release's parity runs on that tree.
 
 4. **`tag.yml` makes the tag on the commit the drain landed as.** A person starts it by hand,
    naming the tag and the full sha (`gh workflow run tag.yml --ref main -f tag=vX.Y.Z -f sha=<sha>`).
@@ -118,10 +101,8 @@ script it names must exist, and every asset it lists must be one the release bui
      runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
      targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
      build and once for rebuild, on hosted runners of their own;
-   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
-     joins the engine job's four `skein-engine`s, and makes the archives,
-     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (
-     v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
+   - **build:** GoReleaser builds `skein`, joins the engine job's four `skein-engine`s, and
+     makes the archives, the Linux packages and `checksums.txt`, and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
      holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
      carrying `skein-engine` and each Linux one to being static;
@@ -173,7 +154,7 @@ version you give them:
 
     task candidate VERSION=v0.4.1-rc.1
 
-It builds `skein`, with the page, and `skein-engine`, with cgo, into `.tools/candidate`, and
+It builds `skein` and `skein-engine`, with cgo, into `.tools/candidate`, and
 runs each to say its version: `skein version` and `skein-engine --version` both name
 `v0.4.1-rc.1` and the commit. Without `VERSION` the stamp is what git describes, as a plain
 `task build` gives. `INTO=<folder>` builds into another folder. It runs on any branch of a
@@ -202,14 +183,11 @@ Each long check has a place:
 
 `task machine` runs the checks for our own machines at once ([testing.md](./testing.md)).
 
-Three more run by hand. e2e runs them, on the Linux machine, at any commit, and never while
+Two more run by hand. e2e runs them, on the Linux machine, at any commit, and never while
 it proves a tree; nothing runs them on a schedule. Each is a target, and each takes the
 heavy-test slot where machine.toml declares one. A repo test fails when a command named here
 is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
 
-- **The journeys in WebKit and Chromium**: `task e2e`. Run it before a release, and after a
-  change to the page or the journeys that the Chromium-only runs could pass in WebKit's place.
-  A release's journeys are Chromium alone, so this is where WebKit runs.
 - **A shuffled suite**, which finds a test that passes only after another: `task shuffle`.
   Run it before a release, and when a test passes alone and fails in its package. A red run
   prints its seed, and `task shuffle SEED=<seed>` runs that order again.
@@ -223,7 +201,7 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
 - An archive for each system: `skein_<version>_darwin_amd64.tar.gz`,
   `skein_<version>_darwin_arm64.tar.gz`, `skein_<version>_linux_amd64.tar.gz` and
   `skein_<version>_linux_arm64.tar.gz`. `<version>` is the tag without its `v`. Each archive
-  holds the `skein` binary, which carries the view's page, `skein-engine`, `README.md`,
+  holds the `skein` binary, `skein-engine`, `README.md`,
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the two binaries link, and DuckDB's own licence files, for DuckDB's library and
   what it holds of other projects (`tools/notices-duckdb.txt`).

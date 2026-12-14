@@ -17,12 +17,11 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
-	"github.com/birdtable/skein/internal/view"
 )
 
 // addCommands is a function so the tests can build the real tree.
 func addCommands(root *cobra.Command, version, commit string) {
-	for _, c := range []*cobra.Command{initCmd(), addCmd(), teamCmd(), adoptCmd(), removeCmd(), renameCmd(), checkCmd(), statusCmd(), reportCmd(), planCmd(), upCmd(), downCmd(), startCmd(), stopCmd(), parkCmd(), runCmd(), sendCmd(), viewCmd(version, commit), tuiCmd()} {
+	for _, c := range []*cobra.Command{initCmd(), addCmd(), teamCmd(), adoptCmd(), removeCmd(), renameCmd(), checkCmd(), statusCmd(), reportCmd(), planCmd(), upCmd(), downCmd(), startCmd(), stopCmd(), parkCmd(), runCmd(), sendCmd(), tuiCmd()} {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
@@ -1244,24 +1243,7 @@ func engineCmd(version, commit string) *cobra.Command {
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
 	worker.Flags().BoolVar(&w.OnCall, "on-call", false, "Answer the fleet's Commands alone, with no round, and end once none waits: the Engine's worker for a fleet it does not own")
 	c.AddCommand(worker)
-	var web cmd.ViewOptions // engine web reads --file, --all and --addr as view does
-	page := &cobra.Command{
-		PreRunE: personsOnly("Skein Web was not served"),
-		Use:     names.Web,
-		Short:   "Serve Skein Web, every project on the machine, as the Engine runs it in a process of its own",
-		Args:    cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			web.Version = cmd.Build(version, commit).Version
-			if run.Flags().Changed("file") { // the root's --file: that project beside the registered ones, registered or not
-				web.File = file(run)
-			}
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineWeb(run.Context(), d, web, 0) })
-		},
-	}
-	page.Flags().StringVar(&web.Addr, "addr", "", "Serve on this loopback address: machine.toml's view_addr, else "+view.DefaultAddr)
-	page.Flags().BoolVar(&web.All, "all", false, "Open on every project, wherever this runs, as the Engine runs it")
-	c.AddCommand(page)
-	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each, and serves Skein Web. It
+	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. It
 runs at login, and again if it dies; with no command this prints its state, since
 when it runs and what it keeps of each fleet, and these start, stop and restart it
 by hand and read its log.
@@ -1396,41 +1378,6 @@ terminal it refuses, as there is nothing to draw on.
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error { return exitErr(cmd.TUI()) },
 	}
-}
-
-func viewCmd(version, commit string) *cobra.Command {
-	var addr, project, agent string
-	var all bool
-	c := &cobra.Command{
-		Use:   names.View,
-		Short: "Say where Skein Web, the read-only live view the Engine serves, answers",
-		Long: names.Expand(`Says where Skein Web answers, the read-only live view of every project
-on the machine, opened on the project you are in: --project, --file,
-SKEIN_PROJECT, or the first skein.toml above this folder. Outside one, or
-with --all, it opens on every project. The Engine serves Skein Web on
-machine.toml's view_addr, or ` + view.DefaultAddr + `, loopback only, while it
-runs; view serves nothing and starts nothing, and where nothing answers it
-says so and names skein engine start. To read it from a phone, put
-Tailscale in front of it, which keeps it on the tailnet:
-
-  skein {view}
-  skein {view} --all
-  skein {view} --project acme --agent builder
-  tailscale serve --bg http://` + view.DefaultAddr),
-		Args: cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			o := cmd.ViewOptions{Project: project, Agent: agent, All: all, Addr: addr, Version: cmd.Build(version, commit).Version}
-			if c.Flags().Changed("file") {
-				o.File = file(c)
-			}
-			return withDirs(func(d paths.Dirs) int { return cmd.View(c.Context(), d, o) })
-		},
-	}
-	c.Flags().StringVar(&addr, "addr", "", "Look for Skein Web on this loopback address: 127.0.0.1, [::1] or localhost (default: machine.toml's view_addr, else "+view.DefaultAddr+")")
-	c.Flags().StringVar(&project, "project", "", "Open on this registered project")
-	c.Flags().BoolVar(&all, "all", false, "Open on every project, wherever this runs")
-	c.Flags().StringVar(&agent, "agent", "", "Open on this agent of the project")
-	return c
 }
 
 func versionCmd(version, commit string) *cobra.Command {
