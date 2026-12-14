@@ -37,6 +37,9 @@ type Snapshot struct {
 	// Sessions is, by agent, the session the status the read made named:
 	// whose context a command says of the others.
 	Sessions map[string]string `json:"sessions,omitempty"`
+	// Log is what the ledger answered the read of each agent: a command
+	// planning from the world reads it in place of the ledger's lines.
+	Log *KeptLog `json:"log,omitempty"`
 }
 
 // keptRead is a session read as a snapshot keeps it: its error as words.
@@ -56,6 +59,9 @@ func (c *Crew) Snapshot(at time.Time, mark plan.Mark) (Snapshot, bool) {
 	lines, bad, _ := mark.Lines()
 	s := Snapshot{At: at.UTC(), Lines: lines, Bad: bad, Observed: w.Observed, Fleet: w.Fleet, Boot: w.Boot, Unbooted: w.BootUnread}
 	s.Sessions = c.Sessions()
+	if c.log != nil {
+		s.Log = keepLog(c.log, c.Agents)
+	}
 	roster := map[string]bool{}
 	for _, a := range c.Roster.Agents {
 		roster[a.Name] = true
@@ -102,14 +108,17 @@ func (c *Crew) NotWhole(mark plan.Mark) string {
 }
 
 // ReadFrom is Read with what costs most taken from s, at now: the
-// roster's agents, their stops, the ledger's marks and the agents' own are
-// read again. It is false, and the crew is to be read live, where s is
-// older than young or from later than now, where the ledger moved since s,
-// by read, or where an instance s names is not one now.
+// roster's agents, their stops and the agents' own are read again, and the
+// ledger's marks are made from what it answered s's read (s.Log). It is
+// false, and the crew is to be read live, where s is older than young or
+// from later than now, where the ledger moved since s, by read, where s
+// kept no answer of the ledger for an agent read now, or where an instance
+// s names is not one now.
 func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
-	if age := now.Sub(s.At); age < 0 || age > young || plan.MovedSince(read, s.Lines, s.Bad) {
+	if age := now.Sub(s.At); age < 0 || age > young || s.Log == nil || plan.MovedSince(read, s.Lines, s.Bad) {
 		return false
 	}
+	h = keptHost{h, s.Log}
 	defer c.readNotesOnce()()
 	w, _ := c.begin(h)
 	for _, name := range s.Instances {
@@ -118,6 +127,9 @@ func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, 
 			return false
 		}
 		c.Agents = append(c.Agents, in)
+	}
+	if !s.Log.answers(c.Agents) {
+		return false
 	}
 	w.Observed = make(map[string]plan.Observed, len(s.Observed))
 	for name, o := range s.Observed {
@@ -161,7 +173,7 @@ const KeptYoung = 15 * time.Second
 func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
 	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
 		now := c.Now()
-		if c.ReadFrom(h, s, now, KeptYoung, plan.LedgerOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
+		if c.ReadFrom(h, s, now, KeptYoung, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
 			return []string{"what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"}
 		}
 	}

@@ -55,7 +55,7 @@ func (fl *crew) untrustedStarts(ctx context.Context, p plan.Plan) []string {
 			continue
 		}
 		if root := untrustedIn(ctx, GitRead, fl.Homes, act.Home, dir); root != "" {
-			out = append(out, plan.UntrustedLine(act, root, fl.writeRefusal(act.Home), fl.trustWrite(act.Home, root), fl.Roster.Trusts())) //nolint:contextcheck // only the runtime is read here: nothing is woken
+			out = append(out, plan.UntrustedLine(act, root, fl.writeRefusal(act.Home), fl.trustWrite(act.Home, root), fl.Roster.Trusts()))
 		}
 	}
 	return out
@@ -88,7 +88,7 @@ func (fl *crew) adds(ctx context.Context) func(agent, home string) (root string,
 // label, as the runtime names it for the plan's line: the key and
 // the file, ", setting ... in ...", or "" for a runtime that names none.
 func (fl *crew) trustWrite(label, root string) string {
-	if n, ok := fl.deps(nil).Runtime.(spec.TrustNamer); ok {
+	if n, ok := fl.runtime().(spec.TrustNamer); ok {
 		if w := n.TrustWrite(label, root); w != "" {
 			return ", setting " + w
 		}
@@ -103,7 +103,7 @@ func (fl *crew) trustWrite(label, root string) string {
 // release and a note's wake. It adds what each home lacks that the default
 // has, which writes nothing.
 func (fl *crew) homeWrites(ctx context.Context, p plan.Plan) []string {
-	rt := fl.deps(nil).Runtime //nolint:contextcheck // only the runtime is read here: nothing is woken
+	rt := fl.runtime()
 	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal, fl.Roster.Trusts()), plan.Unaccepted(ctx, rt, p, fl.Agents), plan.UnapprovedMoves(ctx, rt, p, fl.approvesMoves()), fl.HomeDiffers(p))
 }
 
@@ -132,7 +132,7 @@ func (fl *crew) actingAs(ctx context.Context, p plan.Plan) []string {
 // writeRefusal is why --apply would refuse to write the runtime's file of
 // the home labelled home, "" when it can or the runtime does not say.
 func (fl *crew) writeRefusal(home string) string {
-	if r, ok := fl.deps(nil).Runtime.(spec.TrustRefuser); ok {
+	if r, ok := fl.runtime().(spec.TrustRefuser); ok {
 		return r.WriteRefusal(home)
 	}
 	return ""

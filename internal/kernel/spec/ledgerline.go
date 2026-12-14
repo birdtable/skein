@@ -160,6 +160,15 @@ type LedgerTail interface { //nolint:iface // port: facts/ledger implements it a
 	LedgerLinesAfter(project string, after int) (tail []LedgerLine, total, bad int, err error)
 }
 
+// A LedgerPast is a LedgerBook that reads project's lines past the first
+// after alone, holding nothing and asking for no line before the after-th:
+// what a process with nothing held of the chain asks to learn whether it
+// moved past a place it was told. total is after and the lines past it
+// where the after-th line is there, and 0 where the chain is shorter now.
+type LedgerPast interface { //nolint:iface // port: facts/ledger implements it and plan calls it, outside this package
+	LedgerLinesPast(project string, after int) (tail []LedgerLine, total, bad int, err error)
+}
+
 // WiredLedgerBook is the ledger under the state folder state that the build
 // wired (RegisterLedger), as a LedgerBook, or ErrNotRegistered naming it.
 func WiredLedgerBook(state string) (LedgerBook, error) {

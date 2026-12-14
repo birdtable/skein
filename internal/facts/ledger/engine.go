@@ -126,6 +126,38 @@ func (e *Engine) LinesAfter(d paths.Dirs, project string, after int) (tail []Lin
 	return tail, len(c.lines), c.bad, nil
 }
 
+// LinesPast is this machine's chain of project past its first after lines,
+// asked alone: from the after-th line on, holding nothing, so a process that
+// was told where the chain stood learns whether it moved without asking for
+// it whole. The chain's seqs run from 1 with no gap, so the after-th line is
+// seq after. A chain shorter now, or one with a line past it that does not
+// read, is total 0: moved, for a caller to read it again.
+func (e *Engine) LinesPast(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
+	if d.State == "" {
+		return nil, 0, 0, errNoState
+	}
+	if project == "" {
+		return nil, 0, 0, errNoFleet
+	}
+	ctx := context.Background() //nolint:forbidigo // go.concurrency.1: the client bounds the read, as Lines'
+	if after <= 0 {
+		c, err := e.ask(ctx, d, project, 0)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return slices.Clip(c.lines), len(c.lines), c.bad, nil
+	}
+	c, err := e.ask(ctx, d, project, uint64(after-1))
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if c.bad > 0 || len(c.lines) == 0 || c.lines[0].Seq != int64(after) {
+		return nil, 0, c.bad, nil
+	}
+	tail = slices.Clip(c.lines[1:])
+	return tail, after + len(tail), 0, nil
+}
+
 // read is the fleet's chain as it stands: what is held, and what is past
 // it. The engine is asked from the last line held on, and an answer that
 // does not start with that line is another chain, read from its start.
