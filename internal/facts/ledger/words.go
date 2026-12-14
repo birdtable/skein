@@ -24,6 +24,7 @@ const (
 	Adopted      = spec.LedgerAdopted    // a session skein did not start, bound to an agent: its next start resumes it
 	Sent         = spec.LedgerSent       // a note posted to an agent's inbox by skein send: a watch round wakes it
 	WithYou      = "with-you"            // a park, stop or note held because the operator focused on the agent, or a held note's release
+	NoteLeft     = "note left held"      // a note posted to an agent skein did not wake, with why: it waits in the inbox for the agent's next start
 	Dropped      = "dropped"             // a held note taken out of an agent's inbox unread: withdrawn, replaced, expired or its ticket changed
 	LastLinks    = "last answer"         // the links in a session's last answer, written just before its close
 	Cloned       = spec.LedgerCloned     // a repo's main clone made before the first start that needs it
