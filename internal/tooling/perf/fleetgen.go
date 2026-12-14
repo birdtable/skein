@@ -4,6 +4,9 @@
 // and from a seed. A test asks for ten agents and five days; a perf run for a
 // hundred agents and four hundred days. The bounds are counted in lines and
 // files, never timed, so a loaded machine cannot flake them (B-618 to B-622).
+// With cgo, it also writes a fleet's database through the store's own
+// writer (WriteFleetDB), at the size of a live fleet's (ScaleFleetDB),
+// with its build time, for the Engine's cost per round to be measured on.
 //
 // One seed writes one folder, byte for byte: nothing here reads the clock,
 // the environment or the machine, and every time is a day of the made-up
