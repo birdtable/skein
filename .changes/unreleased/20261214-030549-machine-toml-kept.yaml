@@ -1,2 +1,0 @@
-body: '- skein keeps machine.toml once it has read and checked it, and reads it again only when the file or its folder changes, so the commands the Engine''s worker serves no longer read and check it each time. A folder another account can write is still refused at once.'
-time: 2026-12-14T03:05:49.000000+01:00

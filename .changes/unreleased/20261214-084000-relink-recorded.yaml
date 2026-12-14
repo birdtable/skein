@@ -1,3 +1,0 @@
-body: |-
-  - The relinked line a Remote Control relink writes was refused by the ledger, so no round ever read it back and skein typed `/remote-control` into each idle session every round. It is recorded now, so a switch of account is relinked once per run. `[accounts] relink = false` in `machine.toml` turns the relink off; unset is on.
-time: 2026-12-14T08:40:00.000000Z

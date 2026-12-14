@@ -1,3 +1,0 @@
-body: |-
-  - After skein types `/remote-control <project · agent>` into a session, it reads the pane, and where Claude Code's Remote Control panel ("Disconnect this session", "Show QR code", "Continue") is open it presses Enter, which takes Continue, and reads the pane again until the panel is gone. It never selects Disconnect. A panel that stays open is logged as failed, naming it, and the relink is not typed again. tmux, the ssh launcher and the fake read a pane; a launcher that cannot leaves the panel to a person.
-time: 2026-12-14T08:25:00.000000Z
