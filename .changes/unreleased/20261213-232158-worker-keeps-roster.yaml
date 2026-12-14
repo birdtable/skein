@@ -1,0 +1,2 @@
+body: '- The Engine''s worker keeps a fleet''s config (the roster, its kinds'' and agents'' files and machine.toml) between the commands it serves, `skein log now`, `send` and `status` among them, and reads it again only once one of those files changes or one is added or removed: a command no longer parses and checks the whole roster. 100 NOW lines at 17 agents allocate 2.6 MB where they allocated 268 MB.'
+time: 2026-12-13T23:21:58.000000+01:00

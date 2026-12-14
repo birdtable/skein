@@ -15,6 +15,18 @@ import (
 // machineHomes is every config home on the machine (account.OnMachine),
 // as the list reads them, and the ones that could not be read.
 func machineHomes(d paths.Dirs) (account.Found, []spec.Home, []string, error) {
+	mf, err := machine.ConfigPath(d)
+	if err != nil {
+		return account.Found{}, nil, nil, err
+	}
+	cfg, cfgErr := readMachineConfig(mf)
+	return machineHomesWith(d, cfg, cfgErr)
+}
+
+// machineHomesWith is machineHomes over cfg, machine.toml as it was read,
+// or cfgErr where it could not be: a fleet open hands in its tree's, and
+// the file is not read again.
+func machineHomesWith(d paths.Dirs, cfg machine.Config, cfgErr error) (account.Found, []spec.Home, []string, error) {
 	def, err := spec.Wired.Runtime("").Homes.EnvHome(d.Home)
 	if err != nil {
 		return account.Found{}, nil, nil, err
@@ -23,11 +35,6 @@ func machineHomes(d paths.Dirs) (account.Found, []spec.Home, []string, error) {
 	if err != nil {
 		return account.Found{}, nil, nil, err
 	}
-	mf, err := machine.ConfigPath(d)
-	if err != nil {
-		return account.Found{}, nil, nil, err
-	}
-	cfg, cfgErr := readMachineConfig(mf)
 	found := account.OnMachine(d, cswap, extraHomes(cfg), def)
 	homes, unread := spec.Wired.Runtime("").Homes.HomesOf(found.Homes)
 	if cfgErr != nil {
