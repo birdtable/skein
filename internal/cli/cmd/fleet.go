@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -45,7 +46,10 @@ var (
 // what only the commands read beside it.
 type crew struct {
 	loop.Crew
-	found account.Found
+	// ledger is the fleet's ledger as the round took it (takeLedger), which
+	// every reader in the round reads; nil outside a round.
+	ledger *ledger.Taken
+	found  account.Found
 	// report is the status the world was read from, with its runtime readings.
 	report  StatusReport
 	budgets budgetsKept
