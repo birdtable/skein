@@ -283,26 +283,32 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 // -shuffle=on (and -race with -race first), every one of them past the first red. Each package's
 // tests run twice, and those whose runs were each under slowTest eight times more, ten in all; a
 // slow one is said, with its time and its two runs, and that time, no more than its package's run
-// took, is left out of the member's own: its start, in out, moves on by it. No test changed is
-// green at once.
+// took, is left out of the member's own: its start, in out, moves on by it. Its budget is its row
+// in the budgets file for each head the push carries (-heads, a drain's merges), written to out
+// as the row hatch budget judges it by. No test changed is green at once.
 func newTests(ctx context.Context, out string, args []string, run goStream, o, e *lines) int {
-	race, limit, budgets, diffFile, ok := newTestsArgs(args)
+	a, ok := newTestsArgs(args)
 	if !ok {
-		e.f("usage: gate new-tests [-race] -timeout <duration above zero> [-budgets <file>] <diff>\n")
+		e.f("usage: gate new-tests [-race] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
 		return 2
 	}
 	of := ""
-	if budgets != "" {
-		bs, err := gatefile.Budgets(budgets)
+	if a.budgets != "" {
+		bs, err := gatefile.Budgets(a.budgets)
 		if err != nil {
 			e.f("gate new-tests: %v\n", err)
 			return 2
 		}
 		if b, ok := bs["new-tests"]; ok {
-			of = " of " + strconv.FormatFloat(b.Limit, 'f', -1, 64) + "s"
+			limit := b.Limit * float64(a.heads)
+			of = fmt.Sprintf(" of %ss (%s)", strconv.FormatFloat(limit, 'f', -1, 64), headsSaid(a.heads))
+			if err := limitOn(out, headsRow(limit, b.Limit, a.heads)); err != nil {
+				e.f("gate new-tests: its limit: %v\n", err)
+				return 2
+			}
 		}
 	}
-	diff, err := os.ReadFile(diffFile) //nolint:gosec // the diff the task wrote in its own output folder
+	diff, err := os.ReadFile(a.diff)
 	if err != nil {
 		e.f("gate new-tests: %v\n", err)
 		return 2
@@ -317,9 +323,9 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 		return 0
 	}
 	goTest := func(names []string, count int, pkg string) ([]byte, error) {
-		rctx, cancel := context.WithTimeout(ctx, limit*time.Duration(count)+30*time.Second)
+		rctx, cancel := context.WithTimeout(ctx, a.limit*time.Duration(count)+30*time.Second)
 		defer cancel()
-		return run(rctx, append(newTestArgs(names, count, race, limit), pkg))
+		return run(rctx, append(newTestArgs(names, count, a.race, a.limit), pkg))
 	}
 	code, began := 0, time.Now()
 	var left, quick float64
@@ -335,20 +341,72 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 	return code
 }
 
+// newTestsLimit is the file, in out, that holds new-tests' budget row as hatch budget judges it:
+// the budgets file's row times the heads the push carries.
+const newTestsLimit = "new-tests.limit.yaml"
+
+// limitOn writes row to newTestsLimit in out, where the member started (a run by hand has no start
+// there, and nothing judges it).
+func limitOn(out, row string) error {
+	if _, ok := readIn(out, "new-tests.start"); !ok {
+		return nil
+	}
+	return writeIn(out, newTestsLimit, row)
+}
+
+// headsRow is a budgets file of new-tests' one row, limit, each head's share times heads.
+func headsRow(limit, each float64, heads int) string {
+	return fmt.Sprintf("format: 1\nbudgets:\n  - {id: new-tests, limit: %s, reason: \"%s s a head, %s\"}\n",
+		strconv.FormatFloat(limit, 'f', -1, 64), strconv.FormatFloat(each, 'f', -1, 64), headsSaid(heads))
+}
+
+func headsSaid(n int) string {
+	if n == 1 {
+		return "1 head"
+	}
+	return strconv.Itoa(n) + " heads"
+}
+
+// newTestsWords is what new-tests' words say: its runs, the budgets file, the heads the push
+// carries and the diff.
+type newTestsWords struct {
+	race          bool
+	limit         time.Duration
+	budgets, diff string
+	heads         int
+}
+
 // newTestsArgs reads new-tests' words: -race, then -timeout and its duration, then -budgets and
-// its file, then the diff; and false for any other words.
-func newTestsArgs(args []string) (race bool, limit time.Duration, budgets, diff string, ok bool) {
+// its file, then -heads and its count, then the diff; and false for any other words. A count
+// under 1, a branch with no merge on it, is 1: one head, the branch's own.
+func newTestsArgs(args []string) (newTestsWords, bool) {
+	w := newTestsWords{heads: 1}
 	if len(args) > 0 && args[0] == "-race" {
-		race, args = true, args[1:]
+		w.race, args = true, args[1:]
 	}
-	if len(args) == 5 && args[2] == "-budgets" && args[3] != "" {
-		budgets, args = args[3], []string{args[0], args[1], args[4]}
-	}
-	if len(args) != 3 || args[0] != "-timeout" {
-		return race, 0, "", "", false
+	if len(args) < 3 || args[0] != "-timeout" {
+		return w, false
 	}
 	limit, err := time.ParseDuration(args[1])
-	return race, limit, budgets, args[2], err == nil && limit > 0
+	if err != nil || limit <= 0 {
+		return w, false
+	}
+	w.limit, args = limit, args[2:]
+	if len(args) > 2 && args[0] == "-budgets" && args[1] != "" {
+		w.budgets, args = args[1], args[2:]
+	}
+	if len(args) > 2 && args[0] == "-heads" {
+		n, err := strconv.Atoi(args[1])
+		if err != nil {
+			return w, false
+		}
+		w.heads, args = max(n, 1), args[2:]
+	}
+	if len(args) != 1 {
+		return w, false
+	}
+	w.diff = args[0]
+	return w, true
 }
 
 // newTestArgs is go test's arguments for count shuffled runs of names, one package's changed
