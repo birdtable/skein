@@ -11,16 +11,18 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// trees is every tree this process loaded, each kept while the files it came
-// from stand: the Engine's worker serves command after command on one.
+// trees is every tree this process loaded through LoadKept, each kept while
+// the files it came from stand: the Engine's worker serves command after
+// command on one.
 var trees keeper //nolint:gochecknoglobals // the process's memory of what it read, guarded inside
 
-// Load reads and checks every file of the tree at p, as loadFresh does, or
-// hands back the tree an earlier Load of p read where every file it was read
-// from, and every folder it listed or looked in, reads as it did then. A
-// Tree is read only once loaded, so its callers share it. A roster handed in
-// as p.Source is read every time, and so is one that does not load.
-func Load(p Paths) (*Tree, error) { return trees.load(p) }
+// LoadKept is Load of p, or the tree an earlier LoadKept of p read where
+// every file it was read from, and every folder it listed or looked in,
+// reads as it did then. The tree is shared with every other caller of
+// LoadKept, so none may change it: a caller that changes a tree takes Load's.
+// A roster handed in as p.Source is read every time, and so is one that
+// does not load.
+func LoadKept(p Paths) (*Tree, error) { return trees.load(p) }
 
 // keeper keeps loaded trees. A file changed within settle of the read is one
 // whose next change may keep its size and its time, so a tree read from one
@@ -59,7 +61,7 @@ type seen struct {
 func (k *keeper) load(p Paths) (*Tree, error) {
 	files, err := spec.WiredConfigFiles()
 	if p.Source != nil || err != nil {
-		return loadFresh(p)
+		return Load(p)
 	}
 	key := keptKey{roster: p.Roster, machine: p.Machine, dirs: p.Dirs}
 	k.mu.Lock()
@@ -69,7 +71,7 @@ func (k *keeper) load(p Paths) (*Tree, error) {
 		return was.tree, nil
 	}
 	began := time.Now()
-	t, err := loadFresh(p)
+	t, err := Load(p)
 	if err != nil {
 		return nil, err
 	}

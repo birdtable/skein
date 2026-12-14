@@ -132,9 +132,11 @@ type kindDef struct {
 
 var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
-// loadFresh reads and checks every file of the tree. Every problem is returned,
-// each with its file and line, never the defaults in its place.
-func loadFresh(p Paths) (*Tree, error) {
+// Load reads and checks every file of the tree. Every problem is returned,
+// each with its file and line, never the defaults in its place. Each call
+// reads the files again and hands back a tree of its own, which the caller
+// may change; LoadKept hands back one shared tree.
+func Load(p Paths) (*Tree, error) {
 	reader, err := spec.WiredConfigFiles()
 	if err != nil {
 		return nil, err

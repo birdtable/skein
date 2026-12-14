@@ -53,11 +53,12 @@ type crew struct {
 	by time.Time
 }
 
-// openFleet reads the project at file: its config, its launcher and the
-// machine's config homes, with d the folders its command read at its start.
-// A failure has been printed, and code says how.
+// openFleet reads the project at file: its config, kept while its files
+// stand and shared with the commands after it (keptTree), its launcher and
+// the machine's config homes, with d the folders its command read at its
+// start. A failure has been printed, and code says how.
 func openFleet(d paths.Dirs, file string) (*crew, int) {
-	t, code := loadTree(d, file)
+	t, code := keptTree(d, file)
 	if t == nil {
 		return nil, code
 	}

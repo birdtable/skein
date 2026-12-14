@@ -163,3 +163,37 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// Load hands each caller a tree of its own, which it may change, however
+// long its files have stood; LoadKept hands back the one shared tree.
+//
+// What it costs when this fails: a change one caller makes to its tree, a
+// test's roster gate or a command's own, is read by the next caller of the
+// same roster, which runs on settings no file holds.
+func TestLoadHandsEachCallerATreeOfItsOwn(t *testing.T) {
+	t.Parallel()
+	p, _ := keptRepo(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "# Orchestrator\n", "machine.toml": ""})
+	first, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Formation.Cap = 99
+	second, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second == first || second.Formation.Cap == 99 {
+		t.Errorf("a second Load read the first caller's change: cap %d", second.Formation.Cap)
+	}
+	kept, err := LoadKept(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := LoadKept(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != kept {
+		t.Error("LoadKept read an unchanged roster again")
+	}
+}
