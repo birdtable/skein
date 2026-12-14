@@ -1,3 +1,0 @@
-body: |-
-  - After an account switch on the machine, skein links each agent that runs with Remote Control to it again: once it is idle at its prompt, the round types `/remote-control <project · agent>` into it, the same name its start gave, so the phone keeps listing it under one name. The ledger's `relinked` line names the account, and it is typed once a switch. Where the launcher cannot type into a session, the ledger says Remote Control is lost until the agent's next start.
-time: 2026-12-14T00:15:00.000000Z

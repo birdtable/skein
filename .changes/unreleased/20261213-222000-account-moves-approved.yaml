@@ -1,3 +1,0 @@
-body: |-
-  - With `[accounts] approve_moves = true` in `machine.toml`, an account switch on the machine no longer holds running sessions at "This session belongs to another account". Before a start, skein approves in the config home's `.claude.json` each move between the accounts that home has known, the same choice as the dialog's "Continue, and don't ask again". It is off unless you set it, because it lets a session's history be shared across your accounts. The plan says so first (or, with it off, that the dialog may appear), and the start's ledger line says how many moves it approved. A failed approval is said and never refuses a start.
-time: 2026-12-13T22:20:00.000000Z
