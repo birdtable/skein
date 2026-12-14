@@ -149,7 +149,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 	if why := (&Crew{Roster: &formation.Formation{}}).NotWhole(plan.MarkNow(ledgerOf(1))); why != "" {
 		t.Errorf("a whole read says %q was left unread", why)
 	}
-	if _, ok := (&Crew{Roster: &formation.Formation{}}).Snapshot(at, plan.MarkNow(func() ([]spec.LedgerLine, int, error) { return nil, 0, errors.New("down") })); ok {
+	if _, ok := (&Crew{Roster: &formation.Formation{}}).Snapshot(at, plan.MarkNow(func(int) ([]spec.LedgerLine, int, int, error) { return nil, 0, 0, errors.New("down") })); ok {
 		t.Error("a world kept by a ledger that was not read was kept")
 	}
 	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Now: func() time.Time { return at }, Mark: plan.MarkNow(ledgerOf(1))}
@@ -169,7 +169,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 		"older than young":      {at.Add(young + time.Second), ledgerOf(2)},
 		"from a later clock":    {at.Add(-time.Second), ledgerOf(2)},
 		"after the ledger move": {at.Add(time.Second), ledgerOf(3)},
-		"with the ledger down":  {at.Add(time.Second), func() ([]spec.LedgerLine, int, error) { return nil, 0, errors.New("down") }},
+		"with the ledger down":  {at.Add(time.Second), func(int) ([]spec.LedgerLine, int, int, error) { return nil, 0, 0, errors.New("down") }},
 	} {
 		if (&Crew{}).ReadFrom(nil, s, c.now, young, c.ledger) {
 			t.Errorf("a world was taken %s", name)
@@ -179,11 +179,11 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 
 // ledgerOf is a ledger of n lines, each a start.
 func ledgerOf(n int) plan.Ledger {
-	return func() ([]spec.LedgerLine, int, error) {
-		lines := make([]spec.LedgerLine, n)
-		for i := range lines {
-			lines[i].Action = "start"
+	return func(after int) ([]spec.LedgerLine, int, int, error) {
+		var tail []spec.LedgerLine
+		for range max(n-after, 0) {
+			tail = append(tail, spec.LedgerLine{Action: "start"})
 		}
-		return lines, 0, nil
+		return tail, n, 0, nil
 	}
 }
