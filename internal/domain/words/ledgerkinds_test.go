@@ -122,7 +122,7 @@ func TestTheLedgerRefusesAnUnlistedKind(t *testing.T) {
 // What it costs when this fails: a relinked line was never recorded, so
 // every round read the run as never relinked and typed /remote-control into
 // each idle session again, over the panel it had opened.
-func TestTheLedgerTakesTheRelinkedLine(t *testing.T) {
+func TestTheLedgerTakesTheRelinkedLine(t *testing.T) { //nolint:paralleltest // it swaps the ledger package's one KindOK
 	ledger.KindOK = KindOK
 	t.Cleanup(func() { ledger.KindOK = nil })
 	for _, kind := range []string{ledger.Relinked, ledger.Started, ledger.Resumed, ledger.Adopted} {
