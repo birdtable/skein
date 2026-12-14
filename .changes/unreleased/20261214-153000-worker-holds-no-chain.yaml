@@ -1,2 +1,0 @@
-body: '- The Engine''s worker no longer keeps the fleet''s whole ledger in memory between rounds: each round asks skein-engine only for the lines written since the round before, and only where the ledger stood is kept. Its memory stays the same as the ledger''s history grows, so the collector no longer works through it.'
-time: 2026-12-14T15:30:00.000000+01:00

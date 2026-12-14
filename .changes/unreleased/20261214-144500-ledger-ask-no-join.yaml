@@ -1,2 +1,0 @@
-body: '- The Engine answers a round''s ask for what is new in the ledger without reading any payload when nothing is new, and with one key lookup per line when a few lines are, where it joined the ledger to every kept payload on each ask. A longer read, such as a worker''s first, still joins them in one pass. Erasing a payload looks for ledger lines that name it by the digest as the ledger keeps it, without converting each row''s digest first.'
-time: 2026-12-14T14:45:00.000000Z
