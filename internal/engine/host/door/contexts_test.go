@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -190,7 +191,7 @@ func TestASlowContextsReadHoldsNoOtherCall(t *testing.T) { //nolint:paralleltest
 // and is the answer's status and body.
 func post(ctx context.Context, addr, path, body string) (int, string, error) {
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+		return dial.Local(ctx, addr)
 	}}}
 	method := http.MethodPost
 	if body == "" {

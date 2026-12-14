@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -90,10 +91,10 @@ func TestAnUnownedFleetRecordsAndReadsItsLedger(t *testing.T) {
 // get asks path of the engine at addr, and gives the answer's status and body.
 func get(t *testing.T, addr, path string) (int, string) {
 	t.Helper()
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, addr)
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://engine"+path, http.NoBody)
 	if err != nil {
 		t.Fatal(err)

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -25,10 +26,10 @@ import (
 // body is "", and reads its answer into v: the status.
 func ask(t *testing.T, addr, path, body string, v any) int {
 	t.Helper()
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, addr)
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
 	method := http.MethodGet
 	if body != "" {
 		method = http.MethodPost
