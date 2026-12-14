@@ -1,0 +1,4 @@
+body: |-
+  - A roster clone that several projects share now keeps up with its origin. Each project's roster sits in its own folder of the clone and names the clone's repo for its phase or run logs. The round used to refuse to fast-forward such a clone as soon as one agent worked in its repo, even from a worktree of its own, so roster changes stayed off until a person pulled the clone. The round now fast-forwards the clone when the roster names its repo for its `[phase]` or `[runs]`. It still refuses a clone that holds an agent's folder, and a project's own clone that the roster does not name.
+  - `skein status`, `check` and `doctor` now say why the round leaves a roster clone behind, in the round's own words. Before, they said the next round would fast-forward a clone the round in fact refused. A roster in a sub-folder of such a shared clone now reports the clone's lag too; before, it said nothing.
+time: 2026-12-13T22:45:00.000000Z
