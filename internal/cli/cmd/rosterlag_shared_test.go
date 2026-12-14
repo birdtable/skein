@@ -11,7 +11,6 @@ import (
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/workspace"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -97,7 +96,7 @@ func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 		}
 	}
 
-	applied, line, unread := rosterCurrent(ctx, d, ft, plan.BySkein)
+	applied, line, unread := rosterCurrent(ctx, d, ft)
 	if line != "" || unread != "" || !strings.Contains(applied, "1 commit applied (") {
 		t.Fatalf("the top project's round: %q %q %q", applied, line, unread)
 	}
@@ -117,7 +116,7 @@ func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 	if err := os.Chtimes(filepath.Join(clone, ".git", "FETCH_HEAD"), old, old); err != nil {
 		t.Fatal(err)
 	}
-	applied, line, unread = rosterCurrent(ctx, d, fs, plan.BySkein)
+	applied, line, unread = rosterCurrent(ctx, d, fs)
 	if line != "" || unread != "" || !strings.Contains(applied, "1 commit applied (") || !strings.Contains(applied, "the phase is building") {
 		t.Fatalf("the sub-folder project's round: %q %q %q", applied, line, unread)
 	}
@@ -135,7 +134,7 @@ func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 	if line, _ := rosterBehind(ctx, d, f, f.Path(), false); !strings.Contains(line, refused) {
 		t.Errorf("status, a clone only an agent's repo names: %q", line)
 	}
-	if applied, line, _ := rosterCurrent(ctx, d, f, plan.BySkein); applied != "" || !strings.Contains(line, refused) {
+	if applied, line, _ := rosterCurrent(ctx, d, f); applied != "" || !strings.Contains(line, refused) {
 		t.Errorf("the round, a clone only an agent's repo names: %q %q", applied, line)
 	}
 	sub = filepath.Join(clone, "tidy", "skein.toml")

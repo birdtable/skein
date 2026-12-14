@@ -11,8 +11,8 @@ import (
 // roundRepairs is the round's first step: a fleet clone a repo's own hook
 // wrote core.bare=true into is set back, each repair told, since its phase
 // read blocks every lane's push; then the roster clone is brought current
-// (rosterCurrent), whose three lines it returns.
-func roundRepairs(ctx context.Context, fl *crew) (applied, line, unread string) {
+// (rosterStepOf), whose step it returns.
+func roundRepairs(ctx context.Context, fl *crew) rosterStep {
 	repaired, left := bareclone.Repair(ctx, GitWrite, fl.Dirs, fl.Roster.Project, fl.By, cloneDirs(fl.Dirs, fl.Roster))
 	for _, r := range repaired {
 		con.Change("%s", r)
@@ -20,7 +20,7 @@ func roundRepairs(ctx context.Context, fl *crew) (applied, line, unread string) 
 	for _, l := range left {
 		ui.Warn("%s", l)
 	}
-	return rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
+	return rosterStepOf(ctx, fl.Dirs, fl.Roster, fl.By)
 }
 
 // bareNotes are the repairs the next round will make, shown by the plan
