@@ -223,6 +223,7 @@ func wake(fl *crew, name string, more int) int {
 		if !ok {
 			why := fmt.Sprintf("a round of %s held the fleet's turn past %s ([send] wait), so %s is not woken now: what is held for it waits in its inbox, and the fleet's next round delivers it", fl.Roster.Project, wait, name)
 			told(enginecmd.Refused(name, why))
+			leftHeld(fl.Dirs, fl.Roster.Project, name, why)
 			return ending.As(ending.Busy, ui.End(ui.Refused(why)))
 		}
 		defer release()
@@ -269,15 +270,19 @@ func wake(fl *crew, name string, more int) int {
 		return through(stepsFor(p, name), func() int { return nudge(ctx, fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
+		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
 	case heldBack(a):
+		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.Failed, ui.End(ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason))))
 	case a.Guard == guard.NameHolder && !a.Starts():
 		// the note cannot be delivered: no hook runs in a session skein did not open
+		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s: %s waits in its inbox", a.Reason, upper(notes)))))
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
+		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
 			names.Expand(names.Tool+" {up} --apply --watch")))))
 	}

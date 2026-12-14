@@ -235,6 +235,13 @@ func DropLine(at time.Time, project, agent, id, from, ticket, why, by string) Li
 		Reason: fmt.Sprintf("the note %s from %s was dropped unread: %s", id, from, why)}
 }
 
+// NoteLeftLine is the line for a note that stays in agent's inbox because
+// send did not wake it: why, and who sent it, so the sender's refusal is
+// also in the record.
+func NoteLeftLine(at time.Time, project, agent, why, by string) Line {
+	return Line{At: at, Project: project, Agent: agent, Action: NoteLeft, By: by, Reason: why}
+}
+
 // TicketOf is the ticket the first issue or pull request url in text
 // names (spec.TicketOf).
 func TicketOf(text string) string { return spec.TicketOf(text) }
