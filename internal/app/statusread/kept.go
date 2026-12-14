@@ -97,9 +97,27 @@ func (k *KeptEvents) after(key keptKey, prev kept, from, to time.Time) (spec.Spo
 	if !got.counted || got.n != len(held) {
 		return spec.SpoolRead{}, false
 	}
-	rows := append(slices.Clone(held), got.rows...)
-	k.keep(key, kept{from: from, to: to, rows: rows})
-	return spec.SpoolRead{Events: slices.Clone(rows)}, true
+	return spec.SpoolRead{Events: k.extend(key, prev, start, got.rows, from, to)}, true
+}
+
+// extend keeps prev's rows from start with past after them as key's window,
+// and is that window, its capacity cut to its length. The rows past go into
+// the room after prev's, which no reader was handed: each reader's window
+// ends where its rows do, so a later round's rows are never in an earlier
+// one's, and a round reads past no copy of the day it already holds. Where
+// another read kept key since prev, the window is a copy.
+func (k *KeptEvents) extend(key keptKey, prev kept, start int, past []spec.SpoolEvent, from, to time.Time) []spec.SpoolEvent {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	cur := k.held[key]
+	var rows []spec.SpoolEvent
+	if len(cur.rows) == len(prev.rows) && len(prev.rows) > 0 && &cur.rows[0] == &prev.rows[0] {
+		rows = append(prev.rows[start:], past...)
+	} else {
+		rows = append(slices.Clone(prev.rows[start:]), past...)
+	}
+	k.held[key] = kept{from: from, to: to, rows: rows}
+	return slices.Clip(rows)
 }
 
 // keep holds w as key's rows.

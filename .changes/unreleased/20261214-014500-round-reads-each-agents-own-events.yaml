@@ -1,0 +1,2 @@
+body: '- The Engine''s worker now reads a fleet''s day of events without copying it each round, and judges each agent on its own events, split once and kept between rounds, where it scanned every agent''s events once for each agent. At 100,000 events and 17 agents, a round''s event read and assessment allocate about 4 MB, where they allocated about 216 MB, so a big fleet''s worker spends far less of its CPU collecting garbage.'
+time: 2026-12-14T01:45:00.000000Z
