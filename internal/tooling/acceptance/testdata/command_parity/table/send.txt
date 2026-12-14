@@ -10,3 +10,4 @@ exit   5
 --- stderr
 --- ledger
 {"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"sent","reason":"a note from operator, 6 characters","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}
+{"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"note left held","reason":"machine cap 0 reached (none counted)","by":"operator","seq":2,"payload_digest":"<hash>","prev_hash":"<hash>","hash":"<hash>"}
