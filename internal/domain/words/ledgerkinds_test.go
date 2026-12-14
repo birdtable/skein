@@ -114,3 +114,20 @@ func TestTheLedgerRefusesAnUnlistedKind(t *testing.T) {
 		}
 	}
 }
+
+// Every action word skein's rounds write through the ledger passes its
+// writer's check, as the wiring fills it with KindOK. A word left out is
+// refused by name and the line is lost, which the writer's callers drop.
+//
+// What it costs when this fails: a relinked line was never recorded, so
+// every round read the run as never relinked and typed /remote-control into
+// each idle session again, over the panel it had opened.
+func TestTheLedgerTakesTheRelinkedLine(t *testing.T) { //nolint:paralleltest // it swaps the ledger package's one KindOK
+	ledger.KindOK = KindOK
+	t.Cleanup(func() { ledger.KindOK = nil })
+	for _, kind := range []string{ledger.Relinked, ledger.Started, ledger.Resumed, ledger.Adopted} {
+		if err := ledger.CheckKind(kind); err != nil {
+			t.Errorf("%q: %v", kind, err)
+		}
+	}
+}

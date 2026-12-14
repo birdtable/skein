@@ -464,7 +464,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth", "Config.Watch",
-		"Guards.AccountGuard", "Accounts.ApprovesMoves", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
+		"Guards.AccountGuard", "Accounts.ApprovesMoves", "Accounts.Relinks", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Config.JobCores", "Config.CoreErrors", "JobCoreReserve", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
@@ -823,5 +823,19 @@ func TestDiskWatchReads(t *testing.T) {
 	}
 	if got := (Config{}).Watch(); got != nil {
 		t.Errorf("unset watch %q", got)
+	}
+}
+
+// [accounts] relink is on unless it says false.
+//
+// What it costs when this fails: a person who turned the relink off still
+// has Remote Control typed into their sessions, or it never runs by default.
+func TestRelinkIsOnUnlessSetFalse(t *testing.T) {
+	t.Parallel()
+	for file, want := range map[string]bool{"": true, "[accounts]\n": true, "[accounts]\nrelink = true\n": true, "[accounts]\nrelink = false\n": false} {
+		c, err := ParseConfig("machine.toml", []byte(file))
+		if err != nil || c.Accounts.Relinks() != want {
+			t.Errorf("%q: relinks %v, want %v (%v)", file, c.Accounts.Relinks(), want, err)
+		}
 	}
 }

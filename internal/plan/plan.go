@@ -364,6 +364,9 @@ type World struct {
 	// asked once per agent per round. nil picks none: the actions carry no
 	// account, and the account guard is told so.
 	Pick func(pin string) (spec.Account, error)
+	// NoRelink is machine.toml's [accounts] relink = false: no running
+	// session is relinked after a switch of account.
+	NoRelink bool
 }
 
 // An Action is one line of the plan.
@@ -1045,7 +1048,7 @@ func relink(w World, a Agent, o Observed, act Action) Action {
 	if linked == "" {
 		linked = o.Account
 	}
-	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || linked == "" || w.Pick == nil {
+	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || linked == "" || w.Pick == nil || w.NoRelink {
 		return act
 	}
 	now, err := w.Pick(a.Pin())

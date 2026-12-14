@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -30,7 +32,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		}
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
-		Provide: fl.Provide, Running: fl.launchCheck,
+		Provide: fl.Provide, Running: fl.launchCheck, Pause: pause,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
 		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
@@ -57,4 +59,14 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 func (m standing) Asked(agent string) (loop.Request, error) {
 	r, err := standdown.Read(m.fl.Dirs, m.fl.Roster.Project, agent)
 	return asLoop(r), err
+}
+
+// pause waits d, or until ctx ends: plan.Deps.Pause.
+func pause(ctx context.Context, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	}
 }

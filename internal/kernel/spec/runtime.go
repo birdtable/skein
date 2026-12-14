@@ -391,6 +391,15 @@ func RemoteControlCommand(project, agent string) string {
 	return "/remote-control " + RemoteName(project, agent)
 }
 
+// RemotePanelOpen is whether screen, what a session's pane shows, is Claude
+// Code's Remote Control panel, which /remote-control opens on a session
+// already linked: "Disconnect this session", "Show QR code" and "Continue".
+// The panel takes every key until it closes, and Enter takes its default,
+// Continue; skein presses Enter and never moves to Disconnect.
+func RemotePanelOpen(screen string) bool {
+	return strings.Contains(screen, "Disconnect this session") && strings.Contains(screen, "Continue")
+}
+
 // NewSessionID is a random UUID, version 4, as Claude's --session-id takes:
 // the standard library's (A-18), lowercase 8-4-4-4-12 as before. Its error
 // is always nil; the callers' signature is kept.

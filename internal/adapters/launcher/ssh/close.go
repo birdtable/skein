@@ -63,6 +63,26 @@ func (l *Launcher) Send(ctx context.Context, h spec.Handle, text string) error {
 	return err
 }
 
+// Screen is the text h's pane shows, as capture-pane prints it.
+func (l *Launcher) Screen(ctx context.Context, h spec.Handle) (string, error) {
+	host, err := l.hostOf(h)
+	if err != nil {
+		return "", err
+	}
+	out, err := l.tmux(ctx, host, "capture-pane", "-p", "-t", pane(h.Key))
+	return string(out), err
+}
+
+// PressEnter presses Enter in h's pane.
+func (l *Launcher) PressEnter(ctx context.Context, h spec.Handle) error {
+	host, err := l.hostOf(h)
+	if err != nil {
+		return err
+	}
+	_, err = l.tmux(ctx, host, "send-keys", "-t", pane(h.Key), "Enter")
+	return err
+}
+
 // Open is the line a person runs to reach h: ssh with a terminal to its host,
 // and tmux attach-session there. It runs nothing, and is false for another
 // launcher's handle or one with no key or host.

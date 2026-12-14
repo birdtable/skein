@@ -178,6 +178,9 @@ func (c *Crew) finish(w *plan.World, h Host) {
 	c.MarkAccount()
 	w.Agents = c.Agents
 	w.Pick = h.Pick
+	if n, ok := h.(interface{ NoRelink() bool }); ok {
+		w.NoRelink = n.NoRelink()
+	}
 	w.Sweep.Restart, w.Sweep.After = f.SweepRestart()
 	w.Sweep.Max, w.Sweep.Window, w.Sweep.Gap = f.RestartBound()
 	c.World = *w
