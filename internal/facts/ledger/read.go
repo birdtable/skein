@@ -37,6 +37,20 @@ func ReadAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad
 	return tail, len(lines), bad, nil
 }
 
+// ReadPast is ReadAfter for a process that holds none of the chain: the
+// wired Book's own ask past after where it has one (Paster), else
+// ReadAfter's.
+func ReadPast(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if p, ok := b.(Paster); ok {
+		return p.LinesPast(d, project, after)
+	}
+	return ReadAfter(d, project, after)
+}
+
 // QueuedSince is when each agent of project first queued in its current
 // wait: its first queued line after its last start, or nothing for an
 // agent not waiting.
