@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -45,6 +46,10 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
+	// the slow work the rounds hand off, the Engine's prune: it runs beside
+	// them, and the watch ends once it has
+	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, con.Info)
+	defer bg.Wait()
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
 		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
@@ -86,7 +91,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(ctx, release, fl, nudged, p.OnDiskFloor())
+			endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg)
 			feedRound(ctx, feed, fl)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.

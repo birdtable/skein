@@ -44,47 +44,108 @@ type Scheduled struct {
 	// before it plans anything.
 	Weights *Weights
 	Said    func(why string)
+	// Turn, when not nil, takes the fleet's turn for one delete, so a
+	// round's plan never reads a folder half gone: false where ctx ended
+	// first.
+	Turn func(ctx context.Context) (release func(), ok bool)
 }
 
-// Run prunes when Due: it marks the run in skein's state first, so one round
-// on the machine prunes for every fleet, says why it runs (Said), then plans
-// each roster's agents' folders, the fleet's own and every registered
-// project's, a stopped fleet's too, and deletes what each plan says goes. It
-// returns what went and what it could not do; a run not due returns neither
-// and weighs nothing, and neither does one whose mark could not be written,
-// which would prune every round.
-func (s Scheduled) Run(ctx context.Context) (gone []Item, failed []string) {
-	last, _ := agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // a mark that does not read is zero, no prune yet, and the mark below writes it again
-	why := Due(last, s.Below, s.Now, s.Every, s.OnFloor, s.asked())
-	if why == "" || agentdir.MarkPruned(s.Dirs.State, s.Now) != nil {
-		return nil, nil
-	}
-	if s.Said != nil {
-		s.Said(why)
-	}
+// Due is why a prune is due now, "" where none is: the round's cheap look,
+// which reads the mark the last prune wrote as it ended and keeps Waits,
+// and walks nothing.
+func (s Scheduled) Due() string {
+	last, _ := agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // a mark that does not read is zero, no prune yet, and the prune's end writes it again
+	return Due(last, s.Below, s.Now, s.Every, s.OnFloor, s.asked())
+}
+
+// Hold takes the machine's one Engine's prune for a prune Due says runs:
+// agentdir.ErrPruning where another process's runs now, which this round
+// leaves to it.
+func (s Scheduled) Hold() (release func(), err error) { return agentdir.HoldPrune(s.Dirs.State) }
+
+// Prune plans each roster's agents' folders, the fleet's own and every
+// registered project's, a stopped fleet's too, and deletes what each plan
+// says goes, each delete through Turn where it is set. It returns what went
+// and what it could not do, and marks the prune as run at s.Now once it
+// ended: a prune that ctx ended first (its bound, or the worker's end)
+// writes no mark, so the next round prunes again, from the weights this one
+// kept, and so does one that died. A run whose mark could not be written
+// says so: every round would prune.
+func (s Scheduled) Prune(ctx context.Context) (gone []Item, failed []string) {
 	if s.Weights != nil {
 		if err := s.Weights.Load(s.Dirs.State, s.Now); err != nil {
 			failed = append(failed, "the weights the last prune kept could not be read, so every folder is walked: "+err.Error())
 		}
 	}
 	for _, r := range s.rosters() {
+		if ctx.Err() != nil {
+			break
+		}
 		items, err := s.Plan(ctx, r)
 		if err != nil {
 			failed = append(failed, "the prune left "+r+"'s folders: "+err.Error())
 			continue
 		}
 		items = slices.DeleteFunc(items, func(it Item) bool { return !it.Delete })
-		for _, err := range Apply(items) {
+		went, errs := s.apply(ctx, items)
+		for _, err := range errs {
 			failed = append(failed, "not deleted: "+err.Error())
 		}
-		gone = append(gone, items...)
+		gone = append(gone, went...)
 	}
 	if s.Weights != nil {
 		if err := s.Weights.Save(s.Dirs.State); err != nil {
 			failed = append(failed, "the prune's weights were not kept, so the next one walks every folder: "+err.Error())
 		}
 	}
+	if ctx.Err() != nil {
+		return gone, failed
+	}
+	if err := agentdir.MarkPruned(s.Dirs.State, s.Now); err != nil {
+		failed = append(failed, "the prune's mark was not written, so the next round prunes again: "+err.Error())
+	}
 	return gone, failed
+}
+
+// apply deletes items one at a time, each in the fleet's turn where Turn is
+// set, and stops where ctx ends: what went, and what could not.
+func (s Scheduled) apply(ctx context.Context, items []Item) (went []Item, errs []error) {
+	for _, it := range items {
+		if ctx.Err() != nil {
+			break
+		}
+		release := func() {}
+		if s.Turn != nil {
+			var ok bool
+			if release, ok = s.Turn(ctx); !ok {
+				break
+			}
+		}
+		errs = append(errs, Apply([]Item{it})...)
+		release()
+		went = append(went, it)
+	}
+	return went, errs
+}
+
+// Run prunes when Due, in the caller: it holds the machine's prune, says why
+// it runs (Said) and prunes (Prune). A run not due, or one another process
+// holds, returns neither and weighs nothing. A fleet's worker runs Due and
+// Hold in its round and Prune beside it.
+func (s Scheduled) Run(ctx context.Context) (gone []Item, failed []string) {
+	why := s.Due()
+	if why == "" {
+		return nil, nil
+	}
+	release, err := s.Hold()
+	if err != nil {
+		return nil, nil
+	}
+	defer release()
+	if s.Said != nil {
+		s.Said(why)
+	}
+	return s.Prune(ctx)
 }
 
 // rosters are the fleet's own roster and every registered project's that
