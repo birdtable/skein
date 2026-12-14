@@ -32,18 +32,19 @@ func waited(w map[string]time.Time, queued []string, now time.Time) (map[string]
 }
 
 // asked is when the latest wait on the disk floor still waiting began, a
-// start's (Queued, kept in Waits) or a job's (JobWait): zero where none
-// waits. A job queue that can't be read asks for nothing, and the floor's
-// own schedule still runs.
-func (s Scheduled) asked() time.Time {
-	var at time.Time
+// start's (Queued, kept in Waits) or a job's (JobWait), and whose: zero
+// where none waits. A job queue that can't be read asks for nothing, and the
+// floor's own schedule still runs.
+func (s Scheduled) asked() Wait {
+	var w Wait
 	if s.Waits != nil {
-		*s.Waits, at = waited(*s.Waits, s.Queued, s.Now)
+		*s.Waits, w.At = waited(*s.Waits, s.Queued, s.Now)
+		w.By = "a start the round queued"
 	}
 	if s.JobWait != nil {
-		if job, err := s.JobWait(s.Dirs); err == nil && job.After(at) {
-			at = job
+		if job, err := s.JobWait(s.Dirs); err == nil && job.After(w.At) {
+			w = Wait{At: job, By: "a heavy run"}
 		}
 	}
-	return at
+	return w
 }

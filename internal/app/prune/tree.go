@@ -39,6 +39,8 @@ type Deps struct {
 	Named func(agent string) bool
 	Git   spec.Git
 	Now   time.Time
+	// Weigh is what a folder weighs (Options.Weigh); nil walks each fresh.
+	Weigh Weigher
 }
 
 // ForRoster is the plan over every one of the roster's agents' folders.
@@ -62,7 +64,7 @@ func forRoster(ctx context.Context, only string, gone bool, d Deps) ([]Item, err
 	}
 	home, herr := d.Dirs.ProjectHome(d.Project, d.Home)
 	items, err := Plan(ctx, Options{
-		Agents: filepath.Join(d.Dirs.State, d.Project, "agents"), Named: d.Named, Only: only, Gone: gone, Git: d.Git, After: d.After, Now: d.Now,
+		Agents: filepath.Join(d.Dirs.State, d.Project, "agents"), Named: d.Named, Only: only, Gone: gone, Git: d.Git, After: d.After, Now: d.Now, Weigh: d.Weigh,
 		Live: func(ctx context.Context, agent string) (bool, string) {
 			switch {
 			case d.Alive == nil:
