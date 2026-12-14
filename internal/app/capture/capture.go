@@ -10,7 +10,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +30,9 @@ const MostNamed = 3
 type Agent struct {
 	Name    string
 	Folders []string
+	// Live is the transcript of the agent's session now, as its binding
+	// names it, "" for none: looked at each round, however long it was quiet.
+	Live string
 }
 
 // Options are a Feed's: the fleet's record, the runtime's transcripts and
@@ -42,7 +44,11 @@ type Options struct {
 	Machine string // the machine reading, the local one when empty
 	// Bound is the longest a pass reads for, the rest left to the next.
 	Bound func() time.Duration
-	Now   func() time.Time
+	// FullEvery is how often a pass lists every transcript, and HotFor how
+	// long after its last write a transcript is looked at each pass between
+	// (quick.go): FullEvery and HotFor where zero.
+	FullEvery, HotFor time.Duration
+	Now               func() time.Time
 	// After is how long the Feeder holds a note no pass flushed: FlushAfter when zero.
 	After time.Duration
 	// Cache is skein's cache folder, where each pass keeps its Progress for
@@ -65,6 +71,13 @@ type Feed struct {
 	read   map[string]stamp  // path -> the file as a pass last gave it to the cache
 	// progress is how far the last pass found the fleet's history taken in
 	progress Progress
+	// kept is what the last listing of each agent's folders found, and
+	// lastFull when the last pass listed them all (quick.go).
+	kept     map[string]*listing
+	lastFull time.Time
+	// keys is each file's device and inode, by its path, as the last full
+	// pass read them
+	keys map[string][2]uint64
 }
 
 // Progress is how much of a fleet's history its record holds, as the last
@@ -120,18 +133,35 @@ type stamp struct {
 type entry struct {
 	spec.TranscriptEntry
 	agent   string
+	sub     bool
 	changed bool
 }
 
 // Round is one pass over agents' transcripts: the files that changed since
-// it last read them, newest first, until the bound, then one put. It never
-// stops on a file it cannot read. It says, in lines for status and the
-// report, what it left unread: a file it could not read, a backlog the bound
-// cut, a put that failed. A pass that says nothing read everything there is.
+// it last read them, newest first, until the bound, then one put. Every
+// FullEvery it lists every transcript and gives each to the cache; between,
+// it looks only at what can have changed (quick.go) and gives the cache what
+// did. It never stops on a file it cannot read. It says, in lines for status
+// and the report, what it left unread: a file it could not read, a backlog
+// the bound cut, a put that failed. A pass that says nothing read
+// everything there is.
 func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
-	files, out := f.list(agents)
+	var files []entry
+	var out []string
+	now := f.o.Now()
+	full := f.fullDue(agents, now)
+	if full {
+		stamps := make([]map[string]time.Time, len(agents))
+		for i, a := range agents {
+			stamps[i], _ = f.stamps(a.Folders) //nolint:errcheck // a folder not read has no time kept, so the next pass lists it again
+		}
+		files, out = f.list(agents)
+		f.keepAll(agents, stamps, files, now)
+	} else {
+		files, out = f.quick(agents, now)
+	}
 	bound := f.o.Bound()
-	failed, later := f.feedAll(files, bound)
+	failed, later := f.feedAll(files, bound, full)
 	// the put is held to the bound too: a record that does not answer does not hold the round
 	putCtx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
 	defer cancel()
@@ -190,21 +220,21 @@ func (f *Feed) list(agents []Agent) ([]entry, []string) {
 	var seen []transcriptfact.FileID
 	var under []string
 	whole := true
+	keys := map[string][2]uint64{}
 	for _, a := range agents {
 		mains, subs, err := f.o.Reader.List(a.Folders)
 		if err != nil {
 			out = append(out, fmt.Sprintf("the transcripts of %s: %v", a.Name, err))
 		}
-		f.mu.Lock()
-		for _, m := range mains {
-			f.owner[strings.TrimSuffix(filepath.Base(m.Path), ".jsonl")] = a.Name
-		}
-		f.mu.Unlock()
-		ids, ok := f.ids(mains, subs)
+		f.own(a.Name, mains)
+		ids, ok := f.ids(keys, mains, subs)
 		whole = whole && ok && err == nil
 		seen, under = append(seen, ids...), append(under, a.Folders...)
-		for _, e := range slices.Concat(mains, subs) {
+		for _, e := range mains {
 			files = append(files, entry{TranscriptEntry: e, agent: a.Name})
+		}
+		for _, e := range subs {
+			files = append(files, entry{TranscriptEntry: e, agent: a.Name, sub: true})
 		}
 	}
 	if whole && len(under) > 0 {
@@ -212,29 +242,22 @@ func (f *Feed) list(agents []Agent) ([]entry, []string) {
 		f.feeder.Sweep(seen, slices.Compact(under))
 	}
 	f.mu.Lock()
-	for i := range files {
-		files[i].changed = f.read[files[i].Path] != stamp{files[i].Mod, files[i].Size}
-	}
+	f.keys = keys
 	f.mu.Unlock()
-	// what changed first, newest first: a bound spent on files already fed starves none
-	slices.SortStableFunc(files, func(a, b entry) int {
-		if a.changed != b.changed {
-			if a.changed {
-				return -1
-			}
-			return 1
-		}
-		return b.Mod.Compare(a.Mod)
-	})
+	f.mark(files, nil)
 	return files, out
 }
 
 // feedAll gives the cache each file until the bound, and says the files it could not read and how
 // many changed ones the bound left. The cache decides what is new in a file and learns from the
-// feeder which notes the record refused, so a file that did not change is still given to it.
-func (f *Feed) feedAll(files []entry, bound time.Duration) (failed []string, later int) {
+// feeder which notes the record refused, so in a full pass a file that did not change is still
+// given to it; between full passes only one that changed is.
+func (f *Feed) feedAll(files []entry, bound time.Duration, all bool) (failed []string, later int) {
 	end := f.o.Now().Add(bound)
 	for _, e := range files {
+		if !all && !e.changed {
+			continue
+		}
 		if !f.o.Now().Before(end) {
 			if e.changed {
 				later++
@@ -252,8 +275,9 @@ func (f *Feed) feedAll(files []entry, bound time.Duration) (failed []string, lat
 	return failed, later
 }
 
-// ids are the files' keys, whole where every one has one.
-func (f *Feed) ids(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bool) {
+// ids are the files' keys, whole where every one has one, each device and
+// inode kept in keys by its path.
+func (f *Feed) ids(keys map[string][2]uint64, lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bool) {
 	var out []transcriptfact.FileID
 	for _, l := range lists {
 		for _, e := range l {
@@ -262,6 +286,7 @@ func (f *Feed) ids(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bo
 				return nil, false
 			}
 			id.Machine = f.o.Machine // a sweep keeps the files of its machine, by their keys
+			keys[e.Path] = [2]uint64{id.Dev, id.Ino}
 			out = append(out, id)
 		}
 	}
