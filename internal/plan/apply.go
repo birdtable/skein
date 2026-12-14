@@ -334,7 +334,7 @@ const (
 // person, "" when the panel is closed or never showed, or the launcher
 // cannot read a pane.
 func (d Deps) closePanel(ctx context.Context, h spec.Handle) string {
-	sc, ok := d.Launcher.(spec.Screened)
+	sc, ok := spec.ScreenOf(d.Launcher)
 	if !ok {
 		return ""
 	}

@@ -179,7 +179,7 @@ func (m *Mux) Screen(ctx context.Context, h spec.Handle) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s, ok := l.(spec.Screened)
+	s, ok := spec.ScreenOf(l)
 	if !ok {
 		return "", spec.ErrNotSupported
 	}
@@ -192,7 +192,7 @@ func (m *Mux) PressEnter(ctx context.Context, h spec.Handle) error {
 	if err != nil {
 		return err
 	}
-	s, ok := l.(spec.Screened)
+	s, ok := spec.ScreenOf(l)
 	if !ok {
 		return spec.ErrNotSupported
 	}
