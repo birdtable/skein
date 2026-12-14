@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/identity/osuser"
@@ -91,10 +92,10 @@ func served(t *testing.T, c Config) *Socket {
 // call is a GET on the socket at path, its status and body, or the error
 // of a call refused before it was answered.
 func call(ctx context.Context, path string) (int, string, error) {
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", path)
+	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, path)
 	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://socket/approvals", nil)
 	if err != nil {
 		return 0, "", err

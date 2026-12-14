@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -148,7 +149,7 @@ func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	pass := &httputil.ReverseProxy{FlushInterval: -1,
 		Rewrite: func(r *httputil.ProxyRequest) { r.Out.URL.Scheme, r.Out.URL.Host = "http", "engine" },
 		Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", engine)
+			return dial.Local(ctx, engine)
 		}}}
 	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == spec.EngineMachineEventsPath {
