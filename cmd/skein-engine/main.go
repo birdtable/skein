@@ -40,6 +40,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -177,6 +178,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		},
 		Databases:      databases{dirs: d},
 		Processes:      processes,
+		OwnCPU:         proc.OwnCPU,
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
 		StartedBy:      startedBy(getenv),
