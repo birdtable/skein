@@ -111,7 +111,7 @@ func WriteFleetDB(ctx context.Context, state string, s FleetDB) (DBCounts, error
 // writeFleet writes s's days in order through w, counting into c: each
 // agent's events, then its ledger lines, day after day.
 func writeFleet(ctx context.Context, w *store.Writer, s FleetDB, c *DBCounts) error {
-	g := gen{r: rand.New(rand.NewPCG(s.Seed, 4982)), s: s, c: c, prev: ledger.Genesis} //nolint:gosec // a made-up fleet: one seed, one database
+	g := gen{r: rand.New(rand.NewPCG(s.Seed, 4982)), s: s, c: c, prev: ledger.Genesis, machine: Machine} //nolint:gosec // a made-up fleet: one seed, one database
 	for day := range s.Days {
 		for a := range s.Agents {
 			if err := w.PutEvents(ctx, g.events(day, a)); err != nil {
@@ -135,12 +135,13 @@ func writeFleet(ctx context.Context, w *store.Writer, s FleetDB, c *DBCounts) er
 }
 
 // gen draws a fleet's rows from one seed, in one order, counting into c;
-// prev is the ledger's head so far.
+// prev is the ledger's head so far, and machine the one its lines name.
 type gen struct {
-	r    *rand.Rand
-	s    FleetDB
-	c    *DBCounts
-	prev string
+	r       *rand.Rand
+	s       FleetDB
+	c       *DBCounts
+	prev    string
+	machine string
 }
 
 // events is agent a's hook events of day, each stamped with its run as the
@@ -175,7 +176,7 @@ func (g *gen) ledger(day, a int) ([][]byte, error) {
 	lines := make([][]byte, 0, g.s.Ledger)
 	for i := range g.s.Ledger {
 		g.c.Ledger++
-		l, err := ledger.Seal(g.prev, ledger.Line{Schema: 1, Machine: Machine, Seq: int64(g.c.Ledger), Project: Project, Agent: agentName(a),
+		l, err := ledger.Seal(g.prev, ledger.Line{Schema: 1, Machine: g.machine, Seq: int64(g.c.Ledger), Project: Project, Agent: agentName(a),
 			At:     start.Add(time.Duration(i*86400/g.s.Ledger+g.r.IntN(60)) * time.Second),
 			Action: pick(g.r, actions()), Reason: fmt.Sprintf("round %d of day %d", i, day), By: "skein"})
 		if err != nil {
@@ -226,4 +227,29 @@ func DBDigest(path string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// AppendFleetLedger appends s's ledger lines to the fleet's database at
+// path, as WriteFleetDB writes them but naming machine, a chain of its own
+// from the first line: a round reads its own machine's chain, and a host's
+// name is not known before the run. It answers how many it appended.
+func AppendFleetLedger(ctx context.Context, path string, s FleetDB, machine string) (int, error) {
+	w, err := store.OpenWriter(ctx, path)
+	if err != nil {
+		return 0, err
+	}
+	var c DBCounts
+	g := gen{r: rand.New(rand.NewPCG(s.Seed, 4983)), s: s, c: &c, prev: ledger.Genesis, machine: machine} //nolint:gosec // a made-up fleet: one seed, one chain
+	for day := range s.Days {
+		for a := range s.Agents {
+			lines, err := g.ledger(day, a)
+			if err == nil && len(lines) > 0 {
+				_, err = w.AppendLines(ctx, lines)
+			}
+			if err != nil {
+				return c.Ledger, errors.Join(fmt.Errorf("perf: %s's ledger lines of day %d: %w", agentName(a), day, err), w.Close())
+			}
+		}
+	}
+	return c.Ledger, w.Close()
 }
