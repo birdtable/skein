@@ -74,8 +74,8 @@ func reasonsOf(lines []Line) string {
 }
 
 // A line added is sent with this machine's name and read back, and a later
-// read asks only from the last line held. Another database's chain, which
-// does not hold that line, is read from its start.
+// read past it asks only from the last line read. Another database's chain,
+// which does not hold that line as it was read, is read from its start.
 //
 // What it costs when this fails: every poll of a watch is sent the whole
 // ledger, or a restored database is read as the one before it.
@@ -90,25 +90,34 @@ func TestTheEngineBookReadsWhatItDoesNotHold(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	n := 0
 	read := func(want string) {
 		t.Helper()
-		lines, bad, err := e.Lines(d, "acme")
+		lines, total, bad, err := e.LinesAfter(d, "acme", n)
 		if err != nil || bad != 0 || reasonsOf(lines) != want {
-			t.Fatalf("read %q, %d bad, %v; want %q", reasonsOf(lines), bad, err, want)
+			t.Fatalf("read past %d: %q, %d bad, %v; want %q", n, reasonsOf(lines), bad, err, want)
 		}
+		n = total
 	}
 	add("one")
 	add("two")
 	read("one two")
 	add("three")
-	read("one two three")
-	read("one two three")
+	read("three")
+	read("")
 	if want := []uint64{0, 1, 2}; !slices.Equal(f.asked, want) {
 		t.Errorf("asked after %v, want %v", f.asked, want)
 	}
 	f.lines, f.chains = nil, "b"
 	add("other")
-	read("other")
+	add("and more")
+	add("past three")
+	add("a fourth")
+	n = 3
+	read("a fourth")
+	if got := f.asked[len(f.asked)-2:]; !slices.Equal(got, []uint64{2, 0}) {
+		t.Errorf("another chain asked after %v, want after 2, then 0: its third line is not the one read, so it is read whole", got)
+	}
 	if len(*lost) != 0 || f.lines[0].Machine != "box" {
 		t.Errorf("lost %q, sent as %q", *lost, f.lines[0].Machine)
 	}
@@ -165,9 +174,8 @@ func TestTheEngineBookSaysWhatItCouldNotDo(t *testing.T) {
 }
 
 // Each ask of the Engine for the ledger is counted, with the lines it
-// handed back, so a worker's round can say what it asked: a read that holds
-// the chain asks from its last line, and the line it already held comes
-// back in the count.
+// handed back, so a worker's round can say what it asked: a poll past the
+// last read asks from its last line, and that line comes back in the count.
 //
 // What it costs when this fails: a round that reads the whole ledger again
 // and again reads as one that asked nothing.
@@ -184,11 +192,51 @@ func TestAskingTheEngineForTheLedgerIsCounted(t *testing.T) { //nolint:parallelt
 	if _, _, err := e.Lines(d, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := e.Lines(d, "acme"); err != nil {
+	if _, _, _, err := e.LinesAfter(d, "acme", 3); err != nil {
 		t.Fatal(err)
 	}
 	gotAsks, gotLines := Asked()
 	if gotAsks-asks != 2 || gotLines-lines != 4 {
-		t.Errorf("two reads counted %d asks and %d lines, want 2 and 4: the whole chain, then its last line again", gotAsks-asks, gotLines-lines)
+		t.Errorf("a read and a poll counted %d asks and %d lines, want 2 and 4: the whole chain, then its last line again", gotAsks-asks, gotLines-lines)
+	}
+}
+
+// A process told where the chain stood asks only from that line on, holds
+// nothing, and learns the lines past it; a chain shorter now, or another
+// that does not hold that line, is told as moved (total 0), never as
+// unchanged.
+//
+// What it costs when this fails: a served command asks the Engine for the
+// fleet's whole ledger to learn whether it moved since the worker's round,
+// or plans from that round after a restore.
+func TestAnAskPastAPlaceAsksOnlyFromIt(t *testing.T) {
+	t.Parallel()
+	f := &fakeEngine{chains: "a"}
+	e, _ := engineBook(f)
+	d := paths.Dirs{State: "state"}
+	for _, r := range []string{"one", "two", "three", "four"} {
+		if err := e.Add(t.Context(), d, Line{Schema: Schema, Project: "acme", Action: Sent, Reason: r}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tail, total, bad, err := e.LinesPast(d, "acme", 2)
+	if err != nil || bad != 0 || total != 4 || reasonsOf(tail) != "three four" {
+		t.Fatalf("past 2: %q, %d in all, %d bad, %v; want three four of 4", reasonsOf(tail), total, bad, err)
+	}
+	if !slices.Equal(f.asked, []uint64{1}) {
+		t.Errorf("asked after %v, want only after 1, the line it was told of", f.asked)
+	}
+	if tail, total, _, err := e.LinesPast(d, "acme", 4); err != nil || total != 4 || len(tail) != 0 {
+		t.Errorf("past its end: %q, %d in all, %v; want none of 4", reasonsOf(tail), total, err)
+	}
+	if _, total, _, err := e.LinesPast(d, "acme", 6); err != nil || total != 0 {
+		t.Errorf("past a place the chain no longer reaches: %d in all, %v; want 0, moved", total, err)
+	}
+	f.lines, f.chains = f.lines[:1], "b"
+	if _, total, _, err := e.LinesPast(d, "acme", 2); err != nil || total != 0 {
+		t.Errorf("a shorter chain: %d in all, %v; want 0, moved", total, err)
+	}
+	if tail, total, _, err := e.LinesPast(d, "acme", 0); err != nil || total != 1 || reasonsOf(tail) != "one" {
+		t.Errorf("past nothing: %q, %d in all, %v; want the one line", reasonsOf(tail), total, err)
 	}
 }

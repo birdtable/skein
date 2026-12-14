@@ -1,4 +1,0 @@
-{
-  "schema": 1,
-  "error": "bucket \"week\" is not minute, hour or day"
-}

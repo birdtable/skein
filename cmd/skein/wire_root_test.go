@@ -19,3 +19,15 @@ func TestTheBinaryReadsRootThroughTheProcessTable(t *testing.T) {
 		t.Error("cmd.Root is not proc.Elevated: R6 never reads root")
 	}
 }
+
+// A worker's rounds read the process's own CPU time through the process
+// table's adapter: the wiring sets cmd.OwnCPU to proc.OwnCPU.
+//
+// What it costs when this fails: cmd.OwnCPU stays nil, and every round's
+// CPU reads unread in skein engine --json.
+func TestTheBinaryReadsARoundsCPUThroughTheProcessTable(t *testing.T) {
+	t.Parallel()
+	if cmd.OwnCPU == nil || reflect.ValueOf(cmd.OwnCPU).Pointer() != reflect.ValueOf(proc.OwnCPU).Pointer() {
+		t.Error("cmd.OwnCPU is not proc.OwnCPU: a round's CPU is never read")
+	}
+}

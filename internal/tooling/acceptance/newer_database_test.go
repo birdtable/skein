@@ -6,9 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +19,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
-	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -30,8 +27,8 @@ import (
 const stepsBuilt = "github.com/birdtable/skein/internal/engine/store.stepsBuilt"
 
 // A fleet's database a newer skein wrote, its version past this skein's
-// last step, is refused as the running Engine opens it: status --json and
-// the view's snapshot each say the hook events are unread and that a newer
+// last step, is refused as the running Engine opens it: status --json
+// says the hook events are unread and that a newer
 // skein wrote the database, naming both versions, and status still lists
 // the agent adopted into it, its state from Claude's own list (R5: unread,
 // never empty).
@@ -91,9 +88,6 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	if len(s.Agents) != 1 || s.Agents[0].Name != "builder" || s.Agents[0].State != "idle" {
 		t.Errorf("status --json's agents: %+v, want builder, idle from the list", s.Agents)
 	}
-	if why := snapshotHooksUnread(t, dir, env); !newerSaid(why) {
-		t.Errorf("the view's snapshot: the hook events unread because %q, want a newer skein's database at version 2 and this one's last step, 1", why)
-	}
 }
 
 // newerSaid is whether said names the refusal of a newer skein's database
@@ -125,36 +119,4 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 		t.Fatal(err)
 	}
 	return db
-}
-
-// snapshotHooksUnread is why the view's snapshot of tidy says the hook
-// events are unread, "" where it does not, from Skein Web started in dir and
-// stopped.
-func snapshotHooksUnread(t *testing.T, dir string, env map[string]string) string {
-	t.Helper()
-	addr := freeAddr(t)
-	p := clitest.Start(t, dir, env, "engine", "web", "--addr", addr)
-	defer p.Stop()
-	for range 200 {
-		resp, err := http.Get("http://" + addr + "/api/v1/p/tidy/snapshot") //nolint:noctx // the binary under test, on loopback
-		if err == nil {
-			raw, _ := io.ReadAll(resp.Body)
-			_ = resp.Body.Close()
-			var snap struct {
-				Unread []struct{ What, Why string } `json:"unread"`
-			}
-			if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &snap) != nil {
-				t.Fatalf("the view's snapshot: %d:\n%s", resp.StatusCode, raw)
-			}
-			for _, u := range snap.Unread {
-				if u.What == "the hook events" {
-					return u.Why
-				}
-			}
-			return ""
-		}
-		<-time.After(50 * time.Millisecond)
-	}
-	t.Fatalf("the view never answered:\n%s", p.Out())
-	return ""
 }

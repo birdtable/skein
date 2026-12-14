@@ -189,6 +189,24 @@ func LedgerOf(d paths.Dirs, project string) Ledger {
 	}
 }
 
+// LedgerPastOf is LedgerOf for a process that holds none of the chain:
+// each read asks only for the lines past after, where the book can, so
+// learning whether the ledger moved past a kept place never asks for it
+// whole.
+func LedgerPastOf(d paths.Dirs, project string) Ledger {
+	whole := LedgerOf(d, project)
+	return func(after int) ([]spec.LedgerLine, int, int, error) {
+		b, err := spec.WiredLedgerBook(d.State)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		if p, ok := b.(spec.LedgerPast); ok {
+			return p.LedgerLinesPast(project, after)
+		}
+		return whole(after)
+	}
+}
+
 // where is how far a ledger had got at one read: its lines, those that did
 // not parse, and the error where it was not read.
 type where struct {

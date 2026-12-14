@@ -159,6 +159,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	}
 	printWarnings(r) // status_budgets.go
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
+	printEach(con.Note, "", r.CostLine())
 	printEach(con.Note, "", r.Running())
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
@@ -179,6 +180,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = lifecycle.PointsOffWired(ctx, f.ClonesIn(d))
 		r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
+		markWorkerCost(ctx, d.State, f.Project, &r)
 		markBudgets(ctx, d, f.Path(), &r)
 	}
 	return r, code

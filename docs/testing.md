@@ -6,8 +6,8 @@ from `Taskfile.yml`. go-task is pinned in `tools/task.mod`, as every tool is:
     go tool -modfile=tools/task.mod task pre-commit   # what is staged, in about a second
     go tool -modfile=tools/task.mod task pre-push     # a branch push; HATCH_HOOK_FULL=1 for main's
     go tool -modfile=tools/task.mod task check        # the push to main's, by hand, in the check slot
-    go tool -modfile=tools/task.mod task verify       # before a merge: check, race, the page's browsers
-    go tool -modfile=tools/task.mod task release-mac  # every member over every package, fuzz, parity
+    go tool -modfile=tools/task.mod task verify       # before a merge: check and race
+    go tool -modfile=tools/task.mod task release-mac  # every member over every package, and fuzz
     go tool -modfile=tools/task.mod task run IDS="race accept"   # members by themselves, judged
     go tool -modfile=tools/task.mod task --list       # the tiers, each member, and the rest
 
@@ -18,15 +18,15 @@ carries main. A push of a `v*` tag, and `SKEIN_PREPUSH=full`, is full too.
 ## By hand, on our own machines
 
 `task machine` runs every test uncached and compares each result with the cached one for the same
-tree, naming a package that differs; then the full parity, the fuzz targets for a minute each,
+tree, naming a package that differs; then the fuzz targets for a minute each,
 govulncheck, the secret scan over the history, and a build of the last tag.
 
 `hook-p99`, in `task verify`, holds `skein hook claude PreToolUse` to a p99 under 300 ms over 101
 cold starts, or says "not measured: load".
 
-`hook-gate`, in `task verify`, and in test.yml as a job `test` waits on (a drain, a tree-wide change, and a change to `cmd/`, `internal/hook/` or the page), holds the hook binary built as the release builds
-it (`CGO_ENABLED=0`, `-trimpath`, `-s -w`, and the page the release embeds where `task release-page` made it): no package it links holds C files, it is under 34 MB
-(30.6 MB for linux/amd64 with the page, 28.3 MB for darwin/arm64; about a tenth of margin), and the best of 21 cold starts is under 50 ms. The best, not a
+`hook-gate`, in `task verify`, and in test.yml as a job `test` waits on (a drain, a tree-wide change, and a change to `cmd/` or `internal/hook/`), holds the hook binary built as the release builds
+it (`CGO_ENABLED=0`, `-trimpath`, `-s -w`): no package it links holds C files, it is under 34 MB,
+and the best of 21 cold starts is under 50 ms. The best, not a
 p99, is judged because a busy runner slows a start and never speeds one, so a start over the limit
 in every run is the binary's own; 50 ms is about fifteen times the 3 ms a quiet box measures, which
 a hosted runner's noise stays under and a DuckDB init or a sleep in main does not. It says the size
@@ -35,8 +35,8 @@ and the limit by name.
 ## Slots
 
 Where machine.toml declares them, `task check`, a full push E2E did not prove, `task verify` and
-`task release-mac` take the machine's `check` slot through `skein job`, and verify, release-mac,
-`task parity`, `task smoke` and `task journeys-chromium` take `heavy-test`. Each takes a slot
+`task release-mac` take the machine's `check` slot through `skein job`, and verify and
+release-mac take `heavy-test`. Each takes a slot
 once and tells what it runs that it holds it (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`), so nothing
 inside waits on its own caller. A branch push and the commit tier take none of those.
 
@@ -70,9 +70,8 @@ A tier runs its own members and the members of every tier before it, side by sid
 one of them runs past the first red. It then prints each member's result, the red ones again,
 cheapest first, and the skipped ones with why: a member that does not run on this system, one
 marked `full` on a branch push, which the push to main runs, every member of a full push whose
-tree E2E proved, or one marked `page` for a change that reaches no page (`SKEIN_VERIFY=all` runs
-it). A member that left no result is red. `task run` runs the members it names by themselves,
-full and page ones too, and is red when one is.
+tree E2E proved. A member that left no result is red. `task run` runs the members it names by
+themselves, full ones too, and is red when one is.
 
 Each member's time is judged by `hatch budget` against its row in `gate/budgets.yaml`. A member
 over its limit is red, and a test member names its slowest tests. With the 1-minute load above
@@ -156,7 +155,7 @@ and a literal `"/tmp"`.
 ## Adding a member
 
 1. Add its line to `gate/members.yaml`: its id, tier, kind, task, cost, systems, network, and
-   `full: true` if only the push to main runs it, and `page: true` if it reads the page.
+   `full: true` if only the push to main runs it.
 2. Add its limit and reason to `gate/budgets.yaml`.
 3. Add its task to `Taskfile.yml`, calling `member` with its `ID` and `CMD` (and `JSON: '1'`
    for a test member that writes `--json`), and add it to its tier's and each later tier's

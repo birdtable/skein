@@ -8,8 +8,7 @@
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
 // `skein engine worker --apply --fleet <roster>`, and lets them go, says
-// which it owns, serves Skein Web, the page, through the same skein as
-// `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
 // hook puts its events to it, all but those only the hook's own process
@@ -41,6 +40,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -178,9 +178,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		},
 		Databases:      databases{dirs: d},
 		Processes:      processes,
+		OwnCPU:         proc.OwnCPU,
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
-		Web:            bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
 		StartedBy:      startedBy(getenv),
 		Say:            say,
 		Schedule:       backupSchedule(d),

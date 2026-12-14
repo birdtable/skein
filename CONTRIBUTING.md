@@ -5,14 +5,14 @@ fix, open an issue first, so we can agree on the shape before you build it.
 
 ## Building and testing
 
-You need Go 1.27 or later, and Node only to build the view's page.
+You need Go 1.27 or later.
 
 ```bash
 go tool -modfile=tools/hatch.mod hatch hook arm   # once per clone: the pre-commit and pre-push hooks
 go tool -modfile=tools/task.mod task build        # ./skein
 go tool -modfile=tools/task.mod task pre-push     # what a branch push runs: static checks in seconds, format, vet, lint, secrets, no test
 go tool -modfile=tools/task.mod task check        # what a push to main runs, every member marked full too
-go tool -modfile=tools/task.mod task verify       # before a merge: check, the race detector, and the view's browser checks
+go tool -modfile=tools/task.mod task verify       # before a merge: check and the race detector
 go tool -modfile=tools/task.mod task --list       # every task
 ```
 

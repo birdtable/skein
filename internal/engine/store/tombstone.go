@@ -122,8 +122,11 @@ func mayGo(ctx context.Context, tx *sql.Tx, digest string) error {
 	}
 	var machine string
 	var seq uint64
-	err := tx.QueryRowContext(ctx, `SELECT machine, seq FROM ledger WHERE lower(hex(payload_digest)) = ?
-		ORDER BY machine, seq LIMIT 1`, digest).Scan(&machine, &seq)
+	// The digest's bytes, as the ledger keeps them, so the column is matched
+	// as it is and not turned to hex row by row; content's check held it to
+	// lowercase hex above.
+	err := tx.QueryRowContext(ctx, `SELECT machine, seq FROM ledger WHERE payload_digest = ?
+		ORDER BY machine, seq LIMIT 1`, unhex(digest)).Scan(&machine, &seq)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil

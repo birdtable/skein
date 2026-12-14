@@ -33,7 +33,7 @@ has_label() { printf '%s\n' "${LABELS:-}" | tr ',' '\n' | grep -Fxq -- "$1"; }
 workflows_only='^(\.github/workflows/|internal/tooling/repo/ciworkflows_test\.go$)'
 if [ "$EVENT" = pull_request ] && [[ "${HEAD_REF:-}" != drain-* ]] && [ -n "$files" ] &&
   ! printf '%s\n' "$files" | grep -Evq "$workflows_only"; then
-  printf '%s\n' skip=true full=false docs=false test=false static=false hookgate=false pkgs= race= 'domains=[]' 'race_parts=[]' systems=false page=false linked=false >>"$out"
+  printf '%s\n' skip=true full=false docs=false test=false static=false hookgate=false pkgs= race= 'domains=[]' 'race_parts=[]' systems=false linked=false >>"$out"
   echo "changes: the workflows and their test alone: nothing runs" >&2
   exit 0
 fi
@@ -61,9 +61,9 @@ has_label ci:full && everything "labelled ci:full"
 [ -z "$files" ] && everything "the change could not be read"
 wide=$(printf '%s\n' "$files" | grep -E "$tree_wide" | tr '\n' ' ')
 [ -n "$wide" ] && everything "every package is built or run through $wide"
-# A file under no path of the map, and neither a document nor the page's, is one this cannot place.
+# A file under no path of the map, and not a document, is one this cannot place.
 if [ "$full" = false ]; then
-  lost=$(printf '%s\n' "$files" | grep -Ev "$docs_only|^(site|e2e)/" | awk '
+  lost=$(printf '%s\n' "$files" | grep -Ev "$docs_only" | awk '
     BEGIN { while ((getline l < "gate/domains.txt") > 0) if (l !~ /^#/ && split(l, f, " ") == 2) { sub(/\/\.\.\.$/, "", f[2]); row[++n] = f[2] } }
     length($0) { for (i = 1; i <= n; i++) if (index($0, row[i] "/") == 1) next; print }' | tr '\n' ' ')
   [ -n "$lost" ] && everything "no domain holds $lost"
@@ -117,11 +117,10 @@ fi
 
 # hookgate: the hook binary's size, C code and start (task run IDS=hook-gate). It runs when the
 # whole tree does (a drain, ci:full, a tree-wide change: go.mod and tools/ are in it) and when a
-# change touches cmd/, internal/hook/ (the hook's own code) or the page the binary embeds (site/
-# and its embed in internal/surfaces/view/web/).
+# change touches cmd/ or internal/hook/ (the hook's own code).
 # A change to some other package the binary links moves its size too, and is caught on the drain.
 hookgate=$full
-if [ "$hookgate" = false ] && printf '%s\n' "$files" | grep -Eq '^(cmd/|internal/hook/|internal/surfaces/view/web/|site/)'; then
+if [ "$hookgate" = false ] && printf '%s\n' "$files" | grep -Eq '^(cmd/|internal/hook/)'; then
   hookgate=true
 fi
 
@@ -155,19 +154,16 @@ parts="[${parts#,}]"
 
 # The jobs that run for some changes alone, each with what made it run.
 #   systems  vet and build for each system: a reached package, or a changed file, has OS code
-#   page     the page's tests: the view or the surfaces are reached, or the page or what serves it changed
 #   linked   the linked-TMPDIR run: a domain that touches skein's folders is reached
 reached=$(printf '%s\n' "$placed" | awk 'NF == 2 && !seen[$1]++ { print $1 }')
 joined() { sort -u | tr '\n' ' ' | sed -e 's/ $//'; }
 systems=$full
-page=$full
 linked=$full
 systems_why=everything
-page_why=everything
 linked_why=everything
 # documents alone reach the tests that read them, which the docs job runs, and nothing else
 if [ "$full" = false ] && [ "$docs" = true ]; then
-  systems_why="" page_why="" linked_why=""
+  systems_why="" linked_why=""
 elif [ "$full" = false ]; then
   os_file='_(darwin|linux|windows|unix|other|freebsd)(_(amd64|arm64))?(_test)?\.go$'
   os_code='^//go:build .*(darwin|linux|windows|unix|freebsd)|runtime\.GOOS'
@@ -178,13 +174,8 @@ elif [ "$full" = false ]; then
       git grep -l -E "$os_code" -- ":(glob)${p#./}/*.go"
     done
   } | joined)
-  page_why=$({
-    printf '%s\n' "$reached" | grep -Ex 'view|surfaces'
-    printf '%s\n' "$files" | grep -E '^(site|e2e)/|^internal/cli/cmd/view|^internal/surfaces/cli/root/|^cmd/skein/'
-  } | joined)
   linked_why=$(printf '%s\n' "$reached" | grep -Ex 'kernel|facts|adapters' | joined)
   [ -n "$systems_why" ] && systems=true
-  [ -n "$page_why" ] && page=true
   [ -n "$linked_why" ] && linked=true
 fi
 
@@ -208,16 +199,14 @@ says() {
     says "race $d" "$in" "its packages in gate/race.txt"
   done
   says "vet and build" "$systems" "$systems_why"
-  says "page tests" "$page" "$page_why"
   says "linked TMPDIR" "$linked" "$linked_why"
-  says "hook gate" "$hookgate" "the hook, the binary or its page, or everything"
+  says "hook gate" "$hookgate" "the hook, the binary, or everything"
   says "static modules and workflows" "$full" everything
   says "docs" "$docs" "documents alone"
 } >&2
 
 {
   echo "systems=$systems"
-  echo "page=$page"
   echo "linked=$linked"
   echo "skip=false"
   echo "full=$full"

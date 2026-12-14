@@ -71,6 +71,7 @@ var unwrapped = map[string]string{
 	"wire_proc.go: proc.ReadTable":                          "the view's process table, one sample every request shares, read raw as the view always has: spec.Processes's wrap would write an edge event per sample",
 	"wire_proc.go: proc.Alive":                              "the view's liveness reads, one per session it lists, read raw as the view always has: spec.Processes's wrap would write an edge event for each",
 	"wire_proc.go: proc.Footprint":                          "the view's memory figure of one process, read raw as the view always has; app/edges has no Wrap for it",
+	"wire_proc.go: proc.OwnCPU":                             "a worker's reading of its own CPU time at a round's start and end, a reading and not an action: an edge event a round would fill the record with them",
 	"wire_proc.go: proc.When":                               "parses a process's start text from the table; it calls nothing outside skein",
 	"wire_gitread.go: gitread.Read":                         "the view's worktree status, kept per worktree behind its own time, read raw as the view always has: an edge event per read would follow every page's poll",
 	"wire_engineclient.go: engineclient.WorkerMemoryTeller": "a worker tells the Engine its Go memory every 15 seconds, a reading and not an action: an edge event a beat would fill the record with them",
@@ -165,7 +166,7 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 // the binary wires the two ports the view and the report read through,
 // so neither is left to read as unread for want of a line here.
 //
-// What it costs when this fails: skein view answers every agent's transcript
+// What it costs when this fails: skein status reads every agent's transcript
 // as unread, and skein report counts each verdict in a message as lost.
 func TestTheBinaryWiresTheTranscriptPorts(t *testing.T) {
 	if _, err := spec.WiredTranscripts(); err != nil {

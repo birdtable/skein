@@ -14,7 +14,7 @@
 #   through, tree-wide) and runs what it reaches, which for a drain is the whole tree: go test a job
 #   a domain, the race list, static (gofmt, go vet, and golangci-lint for linux and darwin through
 #   task ci-lint), vet and build for every system skein builds, and skein's own checks, each a task
-#   of the Taskfile (ci-*): the hook gate, the page's tests in Chromium, the linked-TMPDIR run and
+#   of the Taskfile (ci-*): the hook gate, the linked-TMPDIR run and
 #   the licences. verdict, the one required check, reads them all, and on a drain or the merge queue
 #   whose whole tree is green uploads proved-tree-<tree>. That is the landing gate.
 # - A push to main runs nothing: the caches are written by the nightly (long-runs.yml). A tag's
@@ -102,7 +102,7 @@ jobs:
       label-implies: '{"ci:full": ["ci:race-all"]}'
       prepare: .github/ci/prepare.sh
       test-timeout: 20m
-      # ci-page-tests' members diff CI_BASE...HEAD, so every checkout holds the history.
+      # The extra checks' members diff CI_BASE...HEAD, so every checkout holds the history.
       fetch-depth: 0
       # Packages with no test files: tools, mains, fakes, contracts a test package runs.
       no-test-packages: >-
@@ -208,8 +208,6 @@ jobs:
         {"package":"github.com/birdtable/skein/internal/jobs","test":"TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan","system":"darwin","why":"reads /proc"},
         {"package":"github.com/birdtable/skein/internal/kernel/spec/contract","test":"TestALauncherThatRunsNothingKeepsItsVariant/List_holds_what_it_started,_and_not_after_a_settled_stop","system":"darwin","why":"a launcher that runs nothing holds nothing to list"},
         {"package":"github.com/birdtable/skein/internal/kernel/spec/contract","test":"TestALauncherThatRunsNothingKeepsItsVariant/List_holds_what_it_started,_and_not_after_a_settled_stop","system":"linux","why":"a launcher that runs nothing holds nothing to list"},
-        {"package":"github.com/birdtable/skein/internal/surfaces/view/web","test":"TestTheCarriedPageHoldsNoAbsoluteURLAndNothingInline","system":"darwin","why":"this build carries no page (make page); the fixture tests above hold the serving"},
-        {"package":"github.com/birdtable/skein/internal/surfaces/view/web","test":"TestTheCarriedPageHoldsNoAbsoluteURLAndNothingInline","system":"linux","why":"this build carries no page (make page); the fixture tests above hold the serving"},
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestADryDownLeavesTheWatchAndItsPlist","system":"linux","why":"launchd is macOS's"},
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestALaunchdWatchStartsAPrivateTmuxFleetsAgents","system":"linux","why":"launchd is macOS's"},
         {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestConfigSet/--apply_changes_one_line_and_keeps_the_comments","system":"darwin","why":"skein config set is not built; configSetBuilt turns true with it"},
@@ -232,11 +230,11 @@ jobs:
       lint-task: ci-lint
       build-targets: '["darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "freebsd/amd64", "freebsd/arm64", "windows/amd64", "windows/arm64"]'
       # skein's own checks, each a task of the Taskfile that runs its gate member against CI_BASE: the
-      # hook gate where its paths change, and the page, linked-TMPDIR and licences legs, which read
+      # hook gate where its paths change, and the linked-TMPDIR and licences legs, which read
       # their own reach and honour CI_FULL.
       extra-checks: >-
-        [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**", "internal/surfaces/view/web/**", "site/**"]},
-        {"task": "ci-page-tests"}, {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}]
+        [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**"]},
+        {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green. On a drain

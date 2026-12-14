@@ -438,7 +438,7 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 // cacheKeys name the shared caches doctor weighs; with none set, a run
 // looks for each under its case's HOME.
 func cacheKeys() []string {
-	return []string{"GOCACHE", "GOMODCACHE", "GOPATH", "GOLANGCI_LINT_CACHE", "PLAYWRIGHT_BROWSERS_PATH"}
+	return []string{"GOCACHE", "GOMODCACHE", "GOPATH", "GOLANGCI_LINT_CACHE"}
 }
 
 // homeKeys are the folders a run writes as its case's own: its HOME, its

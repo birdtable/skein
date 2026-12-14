@@ -29,15 +29,6 @@ func opening[T any](v T) T {
 	return v
 }
 
-// runningAt draws the running line with the view's address, once its scope
-// is read and refused nothing, and hands both on.
-func runningAt(at viewAt, code int) (viewAt, int) {
-	if code == 0 {
-		runningLine(at.where)
-	}
-	return at, code
-}
-
 // runningIf draws the running line with the fleet's project where on and the
 // fleet opened, and hands both on: run --wait and wait.
 func runningIf(on bool) func(*crew, int) (*crew, int) {

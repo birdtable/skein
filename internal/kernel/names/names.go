@@ -30,7 +30,6 @@ var (
 	Status   = "status"   // every agent and its state
 	PS       = "ps"       // status's one alias
 	Usage    = "usage"    // tokens against budget
-	View     = "view"     // serve the live view on loopback
 	TUI      = "tui"      //nolint:gochecknoglobals // the terminal app, full screen until q: a command's name, here with the rest
 	Check    = "check"    // check skein.toml and its tree. Was roster
 	Config   = "config"   // an agent's effective config: show, diff (D27, D29)
@@ -61,7 +60,6 @@ var (
 	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
 	Restart  = "restart"  //nolint:gochecknoglobals // engine restart: the Engine, stopped and started again
 	Log      = "log"      //nolint:gochecknoglobals // engine log: the end of the Engine's log
-	Web      = "web"      //nolint:gochecknoglobals // engine web: Skein Web, the page, as the Engine serves it in a process of its own
 )
 
 // byKey is what Expand reads. A key is the command's own default name, so it
@@ -70,7 +68,7 @@ func byKey() map[string]string {
 	return map[string]string{
 		"init": Init, "setup": Setup, "up": Up, "down": Down, "plan": Plan, "start": Start,
 		"run": Run, "stop": Stop, "restart": Restart, "park": Park, "open": Open, "release": Release, "send": Send, "assign": Assign,
-		"status": Status, "ps": PS, "usage": Usage, "view": View, "tui": TUI, "check": Check,
+		"status": Status, "ps": PS, "usage": Usage, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
 		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "warm": Warm, "forge": Forge,
 		"engine": Engine, "log": Log, "verify": Verify, "backup": Backup, "export": Export,

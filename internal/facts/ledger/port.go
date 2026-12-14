@@ -50,7 +50,19 @@ var _ spec.LedgerTail = Port{}
 // LedgerLinesAfter is ReadAfter of project, each line since as a
 // spec.LedgerLine.
 func (p Port) LedgerLinesAfter(project string, after int) (tail []spec.LedgerLine, total, bad int, err error) {
-	lines, total, bad, err := ReadAfter(p.Dirs, project, after)
+	return specTail(ReadAfter(p.Dirs, project, after))
+}
+
+var _ spec.LedgerPast = Port{}
+
+// LedgerLinesPast is ReadPast of project, each line past after as a
+// spec.LedgerLine.
+func (p Port) LedgerLinesPast(project string, after int) (tail []spec.LedgerLine, total, bad int, err error) {
+	return specTail(ReadPast(p.Dirs, project, after))
+}
+
+// specTail is a read's tail, each line as a spec.LedgerLine.
+func specTail(lines []Line, total, bad int, err error) (tail []spec.LedgerLine, _, _ int, _ error) {
 	if err != nil {
 		return nil, 0, bad, err
 	}

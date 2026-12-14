@@ -161,7 +161,7 @@ all the Go runtime took from the system; DuckDB's memory, allocated in C, is in 
 given, its collector's CPU as the Go runtime estimates it, and its calls into C, DuckDB's among them.
 `processes` is the Engine and each process it started, by footprint (the figure `footprint -p`
 gives, which counts what the process holds) beside RSS (which also counts memory freed and not
-taken back); a worker tells the door its Go heap every 15 seconds (`POST /engine-worker-memory`),
+taken back); a worker tells the door its fleet and its Go heap every 15 seconds (`POST /engine-worker-memory`),
 and a worker that has not told says so. With its heap a worker tells its last 20 `rounds`, each
 measured from its start to its rows sent, with no timer of its own: when it ended and why it ran,
 its wall time and CPU time, what its heap was given, its collector's CPU, each step's wall time
@@ -169,7 +169,11 @@ its wall time and CPU time, what its heap was given, its collector's CPU, each s
 a step run twice in a round counts once with both times), and its asks of the Engine for the ledger and the lines they
 handed back. The CPU, the allocations and the asks are the process's, so a Command the worker
 served in the round counts in it. A CPU time this build does not read is null, with why in
-`unread`. `routes` is the door's calls by route and by asker, the
+`unread`. `skein status` reads its fleet's worker's rounds from here and says them in one line,
+`worker 14 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB
+allocated`: the rounds' CPU over the span from the first one's start to now, and a round's mean
+wall time, its three longest steps and its bytes allocated, with `cpu unread` where a round's CPU
+was; `--json` carries them under `cost`. With the Engine down it says no cost. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
@@ -224,7 +228,7 @@ by the line and not by the file's mtime.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
-| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, which send and start plan from while it is a few seconds old; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and an `up` the Engine's worker applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

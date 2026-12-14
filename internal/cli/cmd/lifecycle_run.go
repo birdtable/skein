@@ -8,13 +8,11 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"os"
 	"strconv"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -28,9 +26,9 @@ const (
 // closes it when it is clean and pushed. A refusal is the error, with what
 // stop printed on stderr saying what is unsaved.
 func (machineLife) StandDown(ctx context.Context, t Target) error {
-	fl, code := openFleetQuiet(t.Dirs, t.Formation.Path())
+	fl, code, err := openFleetQuiet(t.Dirs, t.Formation.Path()) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
-		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
+		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
 	args := map[string]string{argAgent: t.Agent.Name, "hold": strconv.FormatBool(t.Hold)}
 	return handLife(ctx, fl, lifeStandDown, args, func() error { return standDown(ctx, fl, t) })
@@ -62,9 +60,9 @@ func standDown(ctx context.Context, fl *crew, t Target) error {
 // Start starts t through the project's launcher, inside the start checks: on its
 // recorded session when resume is true and it has one, fresh otherwise.
 func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
-	fl, code := openFleetQuiet(t.Dirs, t.Formation.Path())
+	fl, code, err := openFleetQuiet(t.Dirs, t.Formation.Path()) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
-		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
+		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
 	defer fl.round(ctx)()
 	args := map[string]string{argAgent: t.Agent.Name, "resume": strconv.FormatBool(resume)}
@@ -137,14 +135,11 @@ func handLife(ctx context.Context, fl *crew, command string, args map[string]str
 // lifeRun is one of the two acts in the worker, from its Command's args
 // against the roster at file.
 func lifeRun(ctx context.Context, command, file string, args map[string]string) int {
-	d, code := ReadFolders()
-	if code != 0 {
-		return code
-	}
-	fl, code := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := commandFleet(command, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}
+	d := fl.Dirs
 	a, ok := fl.Roster.Agent(args[argAgent])
 	if !ok {
 		told(enginecmd.Refused(args[argAgent], "it is not in the roster"))
@@ -163,16 +158,4 @@ func lifeRun(ctx context.Context, command, file string, args map[string]string) 
 		return ending.Code(ending.Refused)
 	}
 	return 0
-}
-
-// openFleetQuiet is openFleet whose failure lines go nowhere: the caller
-// returns them as its error.
-func openFleetQuiet(d paths.Dirs, file string) (*crew, int) {
-	was := os.Stderr
-	devnull, err := os.Open(os.DevNull)
-	if err == nil {
-		os.Stderr = devnull
-		defer func() { os.Stderr = was; _ = devnull.Close() }()
-	}
-	return openFleet(d, file)
 }

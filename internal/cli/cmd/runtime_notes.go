@@ -11,7 +11,7 @@ func (fl *crew) runtimeNotes() []string {
 	if len(fl.Agents) == 0 {
 		return nil
 	}
-	rt := fl.deps(nil).Runtime
+	rt := fl.runtime()
 	n, ok := rt.(spec.Noter)
 	if !ok {
 		return nil

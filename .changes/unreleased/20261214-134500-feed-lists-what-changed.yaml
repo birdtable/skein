@@ -1,2 +1,0 @@
-body: '- The Engine''s worker no longer looks at every transcript Claude keeps on each round. It lists them all every three minutes, and between those it looks only at the agents'' folders, the live sessions and what was written in the last 15 minutes, so a round costs the same however much history a fleet has. A session that went quiet and is written again is read at the next full listing.'
-time: 2026-12-14T13:45:00.000000+01:00

@@ -58,7 +58,7 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 func engineAnswering(ctx context.Context, t *testing.T, engine, dir string, env map[string]string, answer error) (*clitest.Process, engineclient.Client) {
 	t.Helper()
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
-	enginetest.PageOfItsOwn(ctx, t, env)
+	enginetest.MachineOfItsOwn(t, env)
 	p := clitest.StartOther(t, engine, dir, env)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil && (answer == nil || !errors.Is(err, answer)) {
