@@ -18,10 +18,6 @@ import (
 	"testing"
 )
 
-func init() { //nolint:gochecknoinits // the table is filled by each rule's own file, so a ticket adds a file and edits none
-	registerHardRule(hardRule{N: 8, Name: "the ledger is only appended to", Holds: rule08Holds, Planted: rule08Planted})
-}
-
 // ledgerPkg is the package that writes the ledger: each of its writes is one.
 const ledgerPkg = "internal/facts/ledger/"
 

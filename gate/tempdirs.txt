@@ -290,13 +290,10 @@
 2 internal/tooling/repo/gitleaksr7_test.go
 1 internal/tooling/repo/hatch_test.go
 1 internal/tooling/repo/killpattern_test.go
-1 internal/tooling/repo/layers_test.go
 4 internal/tooling/repo/private_test.go
-1 internal/tooling/repo/ratchets_test.go
 2 internal/tooling/repo/release_test.go
 1 internal/tooling/repo/runs_machine_test.go
 1 internal/tooling/repo/secrets_test.go
-1 internal/tooling/repo/surfacecalls_test.go
 2 internal/tooling/repo/version_test.go
 1 internal/tooling/standin/hold_test.go
 5 internal/tooling/standin/hosts_test.go

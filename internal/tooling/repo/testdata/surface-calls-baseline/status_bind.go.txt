@@ -1,4 +1,0 @@
-status_bind.go contract.Candidate
-status_bind.go formation.Formation
-status_bind.go formation.Formation
-status_bind.go proc.Alive

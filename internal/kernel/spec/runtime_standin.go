@@ -1,8 +1,7 @@
 package spec
 
-// A runtime's capabilities with no lookup at the call (#844): the commands
-// that sit at their surface-lines budgets reach a capability in the line
-// that uses it, and one nobody registered fails there, by name, as
+// A runtime's capabilities with no lookup at the call (#844): a command
+// reaches a capability in the line that uses it, and one nobody registered fails there, by name, as
 // RuntimeSettings and the rest refuse it.
 
 import (

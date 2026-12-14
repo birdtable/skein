@@ -1,4 +1,0 @@
-capacity.go machine.ErrNoConfig
-capacity.go registry.OK
-capacity.go registry.Project
-capacity.go registry.Project

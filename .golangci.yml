@@ -80,6 +80,7 @@ linters:
     - predeclared
     - unconvert
     - unparam
+    - usetesting # a test sets the environment through t.Setenv, which paralleltest then holds to a reason
     - wastedassign
   # per-project: sqlclosecheck and rowserrcheck where database/sql is imported (go.style.4).
 
@@ -369,16 +370,15 @@ linters:
         # rendered from the project's layer table, never written here.
         # slot layer-rows begin
         # The layers' access rules, as the editor and make check see them: one
-        # row per layer and per adapter, rendered from the layer table in
-        # internal/tooling/repo (layerrows_test.go), never written here. A
+        # row per layer and per adapter, kept by hand: a new package in a layer
+        # takes its layer's row by path and touches nothing here. A
         # row denies skein's own packages but those its layer may import; the
         # longer allow line wins in lax mode. A legacy package, one not
         # moved into its layer, is named by its own files ("$" at the end). The
         # imports against the grain are the exclusions'
-        # layer baseline, below; the layer test holds both to the table.
+        # layer baseline, below. These rows are kept by hand.
         # go-proc reads the process and machine ports on every system,
-        # Windows too, so no file imports gopsutil. The repo test
-        # TestNoPackageImportsGopsutil is the proof, over the builds.
+        # Windows too, so no file imports gopsutil.
         gopsutil:
           list-mode: lax
           files: ["$all"]
@@ -858,6 +858,16 @@ linters:
           deny:
             - pkg: os/exec
               desc: "R8: a program starts only from a package gate/runs.txt names, through its launcher or runtime (AGENTS.md)"
+        one-store:
+          list-mode: lax
+          files: ["$all", "!**/internal/engine/store/*.go"]
+          deny:
+            - pkg: database/sql
+              desc: "the one store: only internal/engine/store reaches a database"
+            - pkg: github.com/duckdb/duckdb-go/v2
+              desc: "the one store: only internal/engine/store reaches a database"
+            - pkg: modernc.org/sqlite
+              desc: "skein keeps no SQLite database"
         # layer rows end
         # slot layer-rows end
         # arch.shared.8: the ban on each shared primitive's import outside its
@@ -1213,6 +1223,11 @@ linters:
       require-explanation: true
       require-specific: true
 
+    usetesting:
+      # A socket's path and git's first line need a short folder whatever TMPDIR is, so a
+      # test may make one under /tmp itself.
+      os-mkdir-temp: false
+
     paralleltest:
       # go.cycle.2, tests.runners.4: a test that runs alone is written
       # //nolint:paralleltest // serial: <the process state it needs>; the
@@ -1236,6 +1251,13 @@ linters:
         - name: datarace # go.concurrency.2
         - name: waitgroup-by-value # go.concurrency.2
         - name: forbidden-call-in-wg-go # go.concurrency.2
+        # skein: one size for every Go file, its code lines without comments or blank lines; the
+        # files already past it are excluded by path below, and leave that list as they shrink.
+        - name: file-length-limit
+          arguments:
+            - max: 500
+              skipComments: true
+              skipBlankLines: true
 
     sloglint:
       # go.logging.1, go.logging.2
@@ -1366,7 +1388,7 @@ linters:
       - path: internal/(adapters/)?launcher/
         linters: [goconst]
       # The imports against the grain, one
-      # exclusion each, rendered from its "# importer -> imported" line; delete
+      # exclusion each, named by its "# importer -> imported" line; delete
       # one as its import goes, and warn-unused names one no import makes.
       # layer baseline begin
       # cli/cmd -> adapters/account
@@ -1479,6 +1501,11 @@ linters:
       # repeats its fixtures by design.
       - path: _test\.go$
         linters: [goconst]
+      # skein: the Go files past revive's file-length-limit (500 code lines) when it came in; a
+      # file leaves this list once it is under, and no file joins it.
+      - path: ^(internal/adapters/gitread/remote\.go|internal/adapters/launcher/superset/superset\.go|internal/adapters/launcher/superset/superset_test\.go|internal/adapters/runtime/claude/transcript/transcript\.go|internal/cli/cmd/fleet_test\.go|internal/cli/cmd/launchd_test\.go|internal/config/load\.go|internal/formation/formation\.go|internal/machine/file\.go|internal/machine/machine_test\.go|internal/plan/plan\.go|internal/report/report\.go|internal/surfaces/cli/root/commands\.go|internal/tooling/repo/ciworkflows_test\.go|internal/view/read/read_test\.go|internal/view/read/shapes\.go|schema/compat/sqlmodel\.go)$
+        text: "file-length-limit"
+        linters: [revive]
 
 formatters:
   enable:

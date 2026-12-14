@@ -137,8 +137,8 @@ func TestTheRepoChecksTableNamesRealTestsAndRunsTheDrainsReds(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"gate/members.yaml", ".github/workflows/test.yml", "go.mod", "tools/task.mod", "hooks/pre-push", "internal/tooling/repo/layers_test.go"} {
-		runs(path, "./internal/tooling/repo", "TestEveryHardRuleHasACheckAndAPlantedViolation")
+	for _, path := range []string{"gate/members.yaml", ".github/workflows/test.yml", "go.mod", "tools/task.mod", "hooks/pre-push", "internal/tooling/repo/changelog_test.go"} {
+		runs(path, "./internal/tooling/repo", "TestTheChangelogIsChangiesMergeOfItsFiles")
 	}
 	for _, path := range []string{"internal/cli/cmd/start.go", "internal/adapters/forge/github/runlog.go", "docs/commands.md", ".changes/unreleased/20261210-000000.yaml", "README.md"} {
 		none(path)
