@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -83,6 +84,8 @@ type Tree struct {
 	// unknown are the settings keys skein does not know, outside the
 	// security class: read past, and warned (#1780).
 	unknown []Warning
+	// launchers is Launchers, resolved the first time it is asked.
+	launchers func() Launchers
 }
 
 // source is one file read: where, what it held, and each key's line.
@@ -130,7 +133,9 @@ type kindDef struct {
 var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
 // Load reads and checks every file of the tree. Every problem is returned,
-// each with its file and line, never the defaults in its place.
+// each with its file and line, never the defaults in its place. Each call
+// reads the files again and hands back a tree of its own, which the caller
+// may change; LoadKept hands back one shared tree.
 func Load(p Paths) (*Tree, error) {
 	reader, err := spec.WiredConfigFiles()
 	if err != nil {
@@ -150,6 +155,7 @@ func Load(p Paths) (*Tree, error) {
 		kinds: map[string]*kindDef{}, agents: map[string]layer{},
 		agentMD: map[string]string{}, cards: map[string]string{}, rosterStart: map[string]bool{},
 	}
+	t.launchers = sync.OnceValue(t.pickLaunchers)
 	errs := t.readStarters()
 	errs = append(errs, t.readMachine(p.Machine)...)
 	errs = append(errs, t.readProject(p.Roster)...)

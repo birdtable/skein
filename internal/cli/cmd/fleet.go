@@ -54,9 +54,9 @@ type crew struct {
 }
 
 // openFleet reads the project at file: its config, kept while its files
-// stand (keptTree), its launcher and the machine's config homes, with d the
-// folders its command read at its start. A failure has been printed, and
-// code says how.
+// stand and shared with the commands after it (keptTree), its launcher and
+// the machine's config homes, with d the folders its command read at its
+// start. A failure has been printed, and code says how.
 func openFleet(d paths.Dirs, file string) (*crew, int) {
 	t, code := keptTree(d, file)
 	if t == nil {
@@ -66,7 +66,7 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("%s: %v", t.Formation.Path(), err))
 	}
-	found, homes, _, err := machineHomesWith(d, machine.Of(t.Machine), nil)
+	found, homes, _, err := machineHomes(d)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not find Claude's config homes: %v", err))
 	}
@@ -98,18 +98,18 @@ func rosterFolder(dirs paths.Dirs, f *formation.Formation) func(string) string {
 
 // projectLaunchers is t's launchers: the project's, and each one an agent
 // or a kind names, as one Mux, keeping their records under d's
-// state folder. Each command has launchers of its own, since a launcher
-// keeps what one command read (Superset's), and only which launcher each
-// agent and kind names is kept with t (picksOf).
+// state folder. The launchers are each command's own, since a launcher may
+// keep what one command read; which one each agent and kind names is the
+// tree's, resolved once (config.Tree.Launchers).
 func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 	f := t.Formation
 	if d.State == "" {
 		return nil, errors.New("skein's state folder is not known, where the launchers keep their records")
 	}
 	o := spec.LauncherOptions{SupersetProject: f.SupersetProject(), Records: d.State, Folder: rosterFolder(d, f), Layout: f.WorkspaceLayout, Alive: statusRead{dirs: d}.sessionAlive(f)}
-	pk := picksOf(t)
+	pk := t.Launchers()
 	by := map[string]spec.Launcher{}
-	for _, n := range pk.names {
+	for _, n := range pk.Names {
 		l, err := launcherFor(n, o)
 		if err != nil {
 			return nil, err
@@ -120,11 +120,11 @@ func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 		return by[f.Launcher], nil
 	}
 	return &lifecycle.Mux{Default: f.Launcher, By: by, Pick: func(agent string) string {
-		if n, ok := pk.agents[agent]; ok {
+		if n, ok := pk.Agents[agent]; ok {
 			return n
 		}
 		if m := instanceName.FindStringSubmatch(agent); m != nil {
-			return pk.kinds[m[1]]
+			return pk.Kinds[m[1]]
 		}
 		return ""
 	}}, nil
