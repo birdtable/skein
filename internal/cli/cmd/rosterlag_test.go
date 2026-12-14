@@ -158,22 +158,22 @@ func TestTheLagPairHoldsNoAutoMaintenance(t *testing.T) {
 func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	roster, clone := staleRoster(t)
 	ctx := context.Background()
-	if line, unread := rosterBehind(ctx, roster, false); line != "" || unread != "" {
+	if line, unread := rosterBehind(ctx, envDirs(t), nil, roster, false); line != "" || unread != "" {
 		t.Errorf("before any fetch it reads as in step, and said %q %q", line, unread)
 	}
 	head := gitAs(t, clone, "rev-parse", "HEAD")
-	line, unread := rosterBehind(ctx, roster, true)
+	line, unread := rosterBehind(ctx, envDirs(t), nil, roster, true)
 	for _, want := range []string{"roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round, or git -C ", " merge --ff-only origin/main applies them now", "the cap is 2"} {
 		if !strings.Contains(line, want) || unread != "" {
 			t.Errorf("a clean clone behind: %q %q, want %q", line, unread, want)
 		}
 	}
-	if again, _ := rosterBehind(ctx, roster, false); again != line {
+	if again, _ := rosterBehind(ctx, envDirs(t), nil, roster, false); again != line {
 		t.Errorf("a read with no fetch says %q, after the watch's %q", again, line)
 	}
 
 	_ = os.WriteFile(roster, []byte("cap = 3\n"), 0o600)
-	if line, _ := rosterBehind(ctx, roster, true); !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: skein.toml is changed and not committed") {
+	if line, _ := rosterBehind(ctx, envDirs(t), nil, roster, true); !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: skein.toml is changed and not committed") {
 		t.Errorf("a dirty clone: %q", line)
 	}
 	if b, _ := os.ReadFile(roster); string(b) != "cap = 3\n" { //nolint:gosec // the test's own roster
@@ -182,7 +182,7 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	gitAs(t, clone, "checkout", "-q", "--", "skein.toml")
 
 	gitAs(t, clone, "checkout", "-q", "--detach")
-	if line, _ := rosterBehind(ctx, roster, false); !strings.Contains(line, "not applied: its HEAD is detached") {
+	if line, _ := rosterBehind(ctx, envDirs(t), nil, roster, false); !strings.Contains(line, "not applied: its HEAD is detached") {
 		t.Errorf("a detached HEAD: %q", line)
 	}
 	gitAs(t, clone, "checkout", "-q", "main")
@@ -191,7 +191,7 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	gitAs(t, clone, "add", "notes.md")
 	gitAs(t, clone, "commit", "-q", "-m", "a local note")
 	local := gitAs(t, clone, "rev-parse", "HEAD")
-	if line, _ := rosterBehind(ctx, roster, true); !strings.HasPrefix(line, "roster has diverged from origin/main (1 ahead, 1 behind), not applied (") {
+	if line, _ := rosterBehind(ctx, envDirs(t), nil, roster, true); !strings.HasPrefix(line, "roster has diverged from origin/main (1 ahead, 1 behind), not applied (") {
 		t.Errorf("a diverged clone: %q", line)
 	}
 	if now := gitAs(t, clone, "rev-parse", "HEAD"); now != local || now == head {
@@ -199,22 +199,22 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	}
 
 	gitAs(t, clone, "reset", "-q", "--hard", "origin/main")
-	if line, unread := rosterBehind(ctx, roster, true); line != "" || unread != "" {
+	if line, unread := rosterBehind(ctx, envDirs(t), nil, roster, true); line != "" || unread != "" {
 		t.Errorf("a clone in step: %q %q", line, unread)
 	}
 	gitAs(t, clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
-	if line, unread := rosterBehind(ctx, roster, false); line != "" || unread == "" {
+	if line, unread := rosterBehind(ctx, envDirs(t), nil, roster, false); line != "" || unread == "" {
 		t.Errorf("an origin/HEAD naming no branch, a failed reading: %q %q", line, unread)
 	}
 	gitAs(t, clone, "remote", "set-head", "origin", "--delete")
-	if line, unread := rosterBehind(ctx, roster, false); line != "" || unread != "" {
+	if line, unread := rosterBehind(ctx, envDirs(t), nil, roster, false); line != "" || unread != "" {
 		t.Errorf("no origin/HEAD: %q %q", line, unread)
 	}
 	nested := filepath.Join(clone, "fleet", "skein.toml")
 	_ = os.MkdirAll(filepath.Dir(nested), 0o700)
 	_ = os.WriteFile(nested, []byte("cap = 1\n"), 0o600)
 	gitAs(t, clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
-	if line, unread := rosterBehind(ctx, nested, false); line != "" || unread != "" {
+	if line, unread := rosterBehind(ctx, envDirs(t), nil, nested, false); line != "" || unread != "" {
 		t.Errorf("a roster below the top of its repo is not a roster clone's: %q %q", line, unread)
 	}
 	// P6, live: a roster clone that can't be fetched is not read as in step
@@ -222,19 +222,19 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	gitAs(t, clone, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone.git"))
 	_ = os.Remove(filepath.Join(clone, ".git", "FETCH_HEAD"))
 	for _, fetch := range []bool{true, false} {
-		if line, unread := rosterBehind(ctx, roster, fetch); line != "" || !strings.HasPrefix(unread, "roster not fetched since ") || !strings.HasSuffix(unread, ", so its lag is not known") || rosterUnread(unread) != unread {
+		if line, unread := rosterBehind(ctx, envDirs(t), nil, roster, fetch); line != "" || !strings.HasPrefix(unread, "roster not fetched since ") || !strings.HasSuffix(unread, ", so its lag is not known") || rosterUnread(unread) != unread {
 			t.Errorf("a clone that can't be fetched (fetch %v): %q %q", fetch, line, unread)
 		}
 	}
 	alone := filepath.Join(t.TempDir(), "skein.toml")
 	_ = os.WriteFile(alone, []byte("cap = 1\n"), 0o600)
-	if line, unread := rosterBehind(ctx, alone, true); line != "" || unread != "" {
+	if line, unread := rosterBehind(ctx, envDirs(t), nil, alone, true); line != "" || unread != "" {
 		t.Errorf("a roster in no clone: %q %q", line, unread)
 	}
 }
 
 // Roster lag through its callers: doctor and check name a roster whose clone is
-// a commit behind its origin; once its reading fails, doctor lists it as
+// a commit behind its origin, with the round's own reason for leaving it; once its reading fails, doctor lists it as
 // unread ("roster lag not read: ...") and check warns so; and check passes
 // either way (R9).
 //
@@ -259,7 +259,9 @@ func TestDoctorAndCheckNameARosterBehindOrUnread(t *testing.T) {
 	gitAs(t, dir, "fetch", "-q", "origin")
 
 	r := ReadDoctor(context.Background(), time.Now, p.file)
-	if w := strings.Join(r.Warnings, "\n"); !strings.Contains(w, "roster is 1 commit behind origin/main, not applied: its checkout is clean") || !strings.Contains(w, "a later roster") {
+	// the project's agents' folders are in its roster's clone, so the round
+	// refuses it, and doctor says the round's reason, not that it moves it
+	if w := strings.Join(r.Warnings, "\n"); !strings.Contains(w, "roster is 1 commit behind origin/main, not applied: it is also the main clone of a repo the roster's agents work in, or holds an agent's folder") || !strings.Contains(w, "a later roster") {
 		t.Errorf("doctor's warnings:\n%s", w)
 	}
 	out, code := capture(t, func() int { return Check(p.file) })

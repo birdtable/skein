@@ -42,7 +42,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 		ui.Warn("%s", w.String())
 	}
 	// the roster's standing against its origin: said, never a refusal
-	switch line, unread := rosterBehind(ctx, f.Path(), false); {
+	switch line, unread := rosterBehind(ctx, d, f, f.Path(), false); {
 	case unread != "":
 		ui.Warn("%s", rosterUnread(unread))
 	case line != "":
