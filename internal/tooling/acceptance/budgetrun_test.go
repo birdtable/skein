@@ -1,0 +1,236 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+// budgetRuns is how many times the run serves each command, the cost the
+// mean of them.
+const budgetRuns = 3
+
+// The Engine's budget run: a real skein-engine and the worker it starts,
+// on the made-up fleet's database written through the store's own writer
+// (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
+// warms up, serves each command budgetRuns times (a status, a send, an up
+// that changes nothing), reading the Engine's own cost around each, and
+// then reads the worker's rounds as the worker measured them, from the
+// same skein engine --json a person reads. It prints the table of a round
+// and each command at both sizes, and fails on a limit of
+// internal/tooling/perf/budget.json broken: a count at the large size, or
+// its ratio over the small.
+//
+// It runs only with SKEIN_BENCH=1. SKEIN_BUDGET_SCALE=1 takes the epic's
+// sizes, three weeks past 200 MB against three days, built only on a
+// hosted runner; without it, a small fleet's week against its day.
+// SKEIN_BUDGET_FIXTURES names the folder the databases are kept in by
+// their key (perf.FleetDB.Key), a run's cache; without it, a folder of the
+// case's own.
+//
+// What it costs when this fails: a round or a command that does more as
+// the fleet's history grows passes the drain, and the Engine's CPU grows
+// with every day a fleet keeps.
+func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("SKEIN_BENCH") != "1" {
+		t.Log("budget run   not run: it runs a real Engine on the made-up fleet only with SKEIN_BENCH=1")
+		return
+	}
+	cache := os.Getenv("SKEIN_BUDGET_FIXTURES")
+	if cache == "" {
+		cache = isolate.TempDir(t)
+	}
+	small, large := perf.BudgetSizes(os.Getenv("SKEIN_BUDGET_SCALE") == "1", 1)
+	limits, err := perf.ReadLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
+	t.Log("\n" + perf.Table(rs, rl, limits))
+	for _, broken := range perf.Check(rs, rl, limits) {
+		t.Error(broken)
+	}
+}
+
+// budgetRun is one size's run: the fleet's database from cache, a machine
+// whose roster names its agents, the Engine owning it, and the costs read.
+func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+	defer cancel()
+	bulk := s
+	bulk.Ledger = 0 // the ledger is appended after, naming this machine, whose chain a round reads
+	db, wrote, err := perf.CachedFleetDB(ctx, cache, bulk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wrote != nil {
+		t.Logf("built %s: %d events, %d with content, %.1f MB in %s", bulk.Key(), wrote.Events, wrote.Payloads,
+			float64(wrote.Bytes)/(1<<20), wrote.Took.Round(time.Second))
+	}
+	dir, env, run := unkeptFleetMachine(t)
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
+	roster := budgetRoster(t, dir, env, run, s.Agents)
+	fleetDB := filepath.Join(env["XDG_STATE_HOME"], "skein", perf.Project, "fleet.duckdb")
+	if err := copyFile(db, fleetDB); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	if n, err := perf.AppendFleetLedger(ctx, fleetDB, s, event.LocalMachine()); err != nil || n != s.Agents*s.Days*s.Ledger {
+		t.Fatalf("the fleet's ledger: %d lines, %v", n, err)
+	}
+	t.Logf("%d agents, %d days: the ledger's %d lines appended in %s", s.Agents, s.Days, s.Agents*s.Days*s.Ledger, time.Since(began).Round(time.Second))
+	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	if _, err := client.Own(ctx, spec.Fleet{Name: perf.Project, File: roster}); err != nil {
+		t.Fatalf("own %s: %v\n%s", perf.Project, err, engine.Out())
+	}
+	warm := workerRounds(ctx, t, client, time.Time{}, 1) // the cold start's round, which a steady round is not
+	mark := warm[len(warm)-1].At
+
+	out := perf.Run{Agents: s.Agents, Days: s.Days}
+	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
+		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
+	}
+	rounds := workerRounds(ctx, t, client, mark, 1)
+	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
+	for _, r := range rounds {
+		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / float64(len(rounds))
+		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / float64(len(rounds))
+		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
+	}
+	out.Costs = append([]perf.Cost{c}, out.Costs...)
+	return out
+}
+
+// budgetRoster is the roster init writes for the made-up fleet, grown to
+// name its agents, each started on demand, and builder's worktree pushed.
+func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...string) clitest.Result, agents int) string {
+	t.Helper()
+	repo := "me/" + perf.Project
+	if r := run("init", "--project", perf.Project, "--repo", repo, "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	roster := filepath.Join(dir, "skein.toml")
+	b, _ := os.ReadFile(roster)
+	var more strings.Builder
+	for i := range agents {
+		fmt.Fprintf(&more, "agent-%03d = { kind = \"builder\", repo = %q, start = \"on-demand\" }\n", i, repo)
+	}
+	line := fmt.Sprintf("repo = %q }\n", repo)
+	grown := strings.Replace(string(b), line, fmt.Sprintf("repo = %q, start = \"on-demand\" }\n", repo)+more.String(), 1)
+	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
+		t.Fatalf("the roster init wrote:\n%s", b)
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", perf.Project, "agents", "builder"))
+	return roster
+}
+
+// served is what the Engine spent serving args, the mean of budgetRuns
+// runs: its own allocations and calls into C around each, less what the
+// reading of them costs.
+func served(ctx context.Context, t *testing.T, client engineclient.Client, run func(...string) clitest.Result, args []string) perf.Cost {
+	t.Helper()
+	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
+	c := perf.Cost{What: args[0], Runs: budgetRuns, Counts: map[string]float64{}}
+	for range budgetRuns {
+		before := engineCost(ctx, t, client)
+		if r := run(args...); r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
+			t.Fatalf("%s: exit %d:\n%s", strings.Join(args, " "), r.Code, r.Out())
+		}
+		d := costDelta(t, before, engineCost(ctx, t, client))
+		c.Counts[perf.AllocBytes] += max(d.AllocBytes-reading.AllocBytes, 0) / budgetRuns
+		c.Counts[perf.CgoCalls] += max(d.CgoCalls-reading.CgoCalls, 0) / budgetRuns
+	}
+	return c
+}
+
+// spent is an Engine's allocations and calls into C, as counts.
+type spent struct{ AllocBytes, CgoCalls float64 }
+
+// engineCost is the Engine's own cost since it started, read now.
+func engineCost(ctx context.Context, t *testing.T, client engineclient.Client) spec.EngineCost {
+	t.Helper()
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	return own.Cost
+}
+
+// costDelta is what the Engine spent from before to after.
+func costDelta(t *testing.T, before, after spec.EngineCost) spent {
+	t.Helper()
+	if after.CgoCalls < before.CgoCalls || after.AllocBytes < before.AllocBytes {
+		t.Fatalf("the Engine's cost went back: %+v then %+v", before, after)
+	}
+	return spent{AllocBytes: float64(after.AllocBytes - before.AllocBytes), CgoCalls: float64(after.CgoCalls - before.CgoCalls)}
+}
+
+// workerRounds waits, within ctx, for at least n rounds the Engine's
+// worker measured after since, which ride on the memory it tells every
+// engine.MemoryEvery, and returns them.
+func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time, n int) []spec.EngineRound {
+	t.Helper()
+	for {
+		own, err := client.OwnRun(ctx)
+		if err != nil {
+			t.Fatalf("the Engine's own run: %v", err)
+		}
+		var after []spec.EngineRound
+		for _, p := range own.Processes {
+			for _, r := range p.Rounds {
+				if r.At.After(since) {
+					after = append(after, r)
+				}
+			}
+		}
+		if len(after) >= n {
+			return after
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the worker told no %d rounds after %s: %v", n, since.Format(time.RFC3339), ctx.Err())
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// copyFile copies from to to, its folder made.
+func copyFile(from, to string) error {
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		return err
+	}
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
+}

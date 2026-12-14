@@ -4,6 +4,7 @@ package perf
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -99,5 +100,54 @@ func TestTheScaleFleetIsFortyAgentsOverThreeWeeksPast200MB(t *testing.T) {
 	}
 	if b := s.PayloadTotal(); b < 200<<20 {
 		t.Errorf("the scale fleet's payloads come to %d MB, under 200", b>>20)
+	}
+}
+
+// A cache keeps one database a key: the first ask writes it and moves it
+// into place whole, the second reads the one kept and writes nothing, and
+// another seed is another key.
+func TestTheCacheKeepsOneFleetDatabaseAKey(t *testing.T) {
+	t.Parallel()
+	cache, s := isolate.TempDir(t), smallFleetDB(3)
+	p1, wrote, err := CachedFleetDB(t.Context(), cache, s)
+	if err != nil || wrote == nil || wrote.Events != 144 {
+		t.Fatalf("the first ask: %s, %+v, %v", p1, wrote, err)
+	}
+	p2, wrote, err := CachedFleetDB(t.Context(), cache, s)
+	if err != nil || wrote != nil || p2 != p1 {
+		t.Errorf("the second ask: %s (first %s), wrote %+v, %v", p2, p1, wrote, err)
+	}
+	if other := smallFleetDB(4); other.Key() == s.Key() {
+		t.Errorf("seeds 3 and 4 share the key %s", s.Key())
+	}
+	left, _ := os.ReadDir(cache)
+	if len(left) != 1 || left[0].Name() != s.Key() {
+		t.Errorf("the cache holds %v, want only %s", left, s.Key())
+	}
+}
+
+// The ledger appended after names the machine asked, as a chain of its
+// own from the first line beside the one WriteFleetDB wrote: a round reads
+// its own machine's chain, and a host's name is known only in the run.
+func TestTheLedgerAppendedNamesTheMachineAsked(t *testing.T) {
+	t.Parallel()
+	s := smallFleetDB(5)
+	c, err := WriteFleetDB(t.Context(), isolate.TempDir(t), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := AppendFleetLedger(t.Context(), c.Path, s, "spare"); err != nil || n != 36 {
+		t.Fatalf("appended %d lines, %v; want 36", n, err)
+	}
+	w, err := store.OpenWriter(t.Context(), c.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	for machine, want := range map[string]int{"spare": 36, Machine: 36} {
+		var buf bytes.Buffer
+		if err := w.LedgerLines(t.Context(), machine, &buf); err != nil || strings.Count(buf.String(), "\n") != want {
+			t.Errorf("%s's chain: %d lines, %v; want %d", machine, strings.Count(buf.String(), "\n"), err, want)
+		}
 	}
 }
