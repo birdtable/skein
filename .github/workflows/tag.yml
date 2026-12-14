@@ -45,7 +45,7 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
-    uses: birdtable/ci/.github/workflows/tag-push.yml@be95f731873b46f25e31319effc52a7c51652f55 # main
+    uses: birdtable/ci/.github/workflows/tag-push.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
     with:
       tasks: |
         release-tag
