@@ -64,7 +64,7 @@ A switch also drops Remote Control from every session that runs with it (`remote
 The round after one, each such agent that is idle at its prompt gets one `relink`: skein types
 `/remote-control <project · agent>` into it, the name its start gave, and logs a `relinked`
 line with the account it links on, so it is typed once a switch. A busy session waits for its
-prompt, and a launcher that cannot type logs the loss once, which its next start mends.
+prompt, and a launcher that cannot type logs the loss once, which its next start mends. `[accounts] relink = false` in machine.toml turns the relink off; unset is on.
 
 **Plans differ in their limits.** A plan has a five-hour window where it has one, a weekly window
 across every model always, and, on some plans, a weekly window of its own for one model. The

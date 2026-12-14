@@ -610,7 +610,14 @@ type Accounts struct {
 	// sharing a session's history across those accounts, so unset is off and
 	// the dialog is a person's.
 	ApproveMoves *bool `toml:"approve_moves"`
+	// Relink is whether a running session that runs with Remote Control is
+	// linked to it again, once, after the machine's account moved. Unset is
+	// on; false leaves each session as the switch left it.
+	Relink *bool `toml:"relink"`
 }
+
+// Relinks is whether [accounts] relink is on: unset is on.
+func (a Accounts) Relinks() bool { return a.Relink == nil || *a.Relink }
 
 // ApprovesMoves is whether [accounts] approve_moves is on: unset is off.
 func (a Accounts) ApprovesMoves() bool { return a.ApproveMoves != nil && *a.ApproveMoves }
@@ -687,7 +694,8 @@ var ErrNoConfig = spec.ErrNoMachineFile
 
 // ReadConfig reads machine.toml from path. A key it does not know is an
 // error, as skein.toml's are: a typo read as the default is the failure
-// the check exists to rule out.
+// the check exists to rule out. What it read is kept while the file and its
+// folder stand (keepConfig), and handed back without a second read.
 func ReadConfig(path string) (Config, error) {
 	st, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -699,11 +707,19 @@ func ReadConfig(path string) (Config, error) {
 	if st.Size() > MaxConfig {
 		return Config{}, fmt.Errorf("%s: %d bytes, more than the %d this reader takes", path, st.Size(), MaxConfig)
 	}
+	if c, ok := keptConfigAt(path, st); ok {
+		return c, nil
+	}
+	began := time.Now()
 	b, err := ReadTrusted(path, MaxConfig)
 	if err != nil {
 		return Config{}, err
 	}
-	return ParseConfig(path, b)
+	c, err := ParseConfig(path, b)
+	if err == nil {
+		keepConfig(path, st, began, c)
+	}
+	return c, err
 }
 
 // keyPaths are the whole path of each key in machine.toml, by where each

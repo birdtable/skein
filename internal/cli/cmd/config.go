@@ -40,6 +40,13 @@ func loadTree(d paths.Dirs, file string) (*config.Tree, int) {
 	return treeBy(d, file, config.Load)
 }
 
+// keptTree is loadTree's tree kept while its files stand (config.LoadKept),
+// shared with every command that opens the fleet after it: a command that
+// changes its tree takes loadTree's.
+func keptTree(d paths.Dirs, file string) (*config.Tree, int) {
+	return treeBy(d, file, config.LoadKept)
+}
+
 // treeBy is loadTree read through load.
 func treeBy(d paths.Dirs, file string, load func(config.Paths) (*config.Tree, error)) (*config.Tree, int) {
 	mp, err := machine.ConfigPath(d)

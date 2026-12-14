@@ -9,6 +9,11 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.4.8 (14 December 2026)
+
+- skein keeps machine.toml once it has read and checked it, and reads it again only when the file or its folder changes, so the commands the Engine's worker serves no longer read and check it each time. A folder another account can write is still refused at once.
+- After skein types `/remote-control <project · agent>` into a session, it reads the pane, and where Claude Code's Remote Control panel ("Disconnect this session", "Show QR code", "Continue") is open it presses Enter, which takes Continue, and reads the pane again until the panel is gone. It never selects Disconnect. A panel that stays open is logged as failed, naming it, and the relink is not typed again. tmux, the ssh launcher and the fake read a pane; a launcher that cannot leaves the panel to a person.
+- The relinked line a Remote Control relink writes was refused by the ledger, so no round ever read it back and skein typed `/remote-control` into each idle session every round. It is recorded now, so a switch of account is relinked once per run. `[accounts] relink = false` in `machine.toml` turns the relink off; unset is on.
 ## v0.4.7 (14 December 2026)
 
 - `skein park` takes `--wait`, as `stop` does: it bounds the wait for the fleet's turn, the read of what runs and the Engine's answer, and reaches the worker that closes the agent, so on a loaded machine a park is no longer refused after a fixed 20 s. A park the Engine took and has not answered says its worker goes on and parks the agent once it is idle at its prompt.
