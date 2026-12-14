@@ -46,6 +46,9 @@ type Config struct {
 	// Processes reads the memory of the Engine and of each process it
 	// started, for the engine-run answer; nil reads none (footprint.go).
 	Processes func() []spec.EngineProcess
+	// OwnCPU reads the Engine process's own CPU time, user and system, for
+	// the engine-run answer's cost; nil leaves it unread (cost.go).
+	OwnCPU func() (time.Duration, error)
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
@@ -155,7 +158,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
-	fl.procs = c.Processes
+	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
 	fl.say = c.Say

@@ -38,6 +38,9 @@ type EngineOwnRun struct {
 	// GoMemory is the Engine's own Go memory as it read it for this answer:
 	// what DuckDB holds is outside it.
 	GoMemory EngineGoMemory `json:"go_memory"`
+	// Cost is what the Engine process has spent since it started, read for
+	// this answer.
+	Cost EngineCost `json:"cost"`
 	// Processes is the Engine and each process it started, each with the
 	// memory the system counts it (RSS, and the footprint D20 names), read
 	// for this answer.
@@ -51,17 +54,19 @@ type EngineOwnRun struct {
 // it: RSS, which counts memory the allocator freed and the system has not
 // taken back, and Footprint, the figure each system sums (go-proc's
 // Footprint: physical footprint, PSS, private working set). GoHeapInuse
-// and GoSys are the process's own Go runtime's, where it said them. A value
-// not read is nil, with why in Unread, never 0 (R5).
+// and GoSys are the process's own Go runtime's, where it said them, and
+// Rounds a worker's last rounds as it measured them. A value not read is
+// nil, with why in Unread, never 0 (R5).
 type EngineProcess struct {
-	Role        string   `json:"role"`
-	PID         int      `json:"pid"`
-	Name        string   `json:"name,omitempty"`
-	RSS         *int64   `json:"rss_bytes"`
-	Footprint   *int64   `json:"footprint_bytes"`
-	GoHeapInuse *int64   `json:"go_heap_inuse_bytes"`
-	GoSys       *int64   `json:"go_sys_bytes"`
-	Unread      []string `json:"unread,omitempty"`
+	Role        string        `json:"role"`
+	PID         int           `json:"pid"`
+	Name        string        `json:"name,omitempty"`
+	RSS         *int64        `json:"rss_bytes"`
+	Footprint   *int64        `json:"footprint_bytes"`
+	GoHeapInuse *int64        `json:"go_heap_inuse_bytes"`
+	GoSys       *int64        `json:"go_sys_bytes"`
+	Rounds      []EngineRound `json:"rounds,omitempty"`
+	Unread      []string      `json:"unread,omitempty"`
 }
 
 // The roles of an EngineProcess.
@@ -97,6 +102,48 @@ type EngineWorkerMemory struct {
 	PID         int   `json:"pid"`
 	GoHeapInuse int64 `json:"go_heap_inuse_bytes"`
 	GoSys       int64 `json:"go_sys_bytes"`
+	// Rounds is the worker's last rounds, oldest first, each as it measured
+	// it: they ride on the memory it tells, so no other call carries them.
+	Rounds []EngineRound `json:"rounds"`
+}
+
+// EngineRound is one round of a worker, as the worker measured it from its
+// start to its rows sent: when it ended and why it ran, its wall time, the
+// process's CPU time over it (nil where unread, with why in Unread, never
+// 0), what the heap was given, the collector's CPU as the Go runtime
+// estimates it, each step's wall time, and what it asked of the ledger. The
+// CPU, the allocations and the asks are the process's, so a Command the
+// worker served in the round counts in it.
+type EngineRound struct {
+	At          time.Time         `json:"at"`
+	Why         string            `json:"why"`
+	WallMS      float64           `json:"wall_ms"`
+	CPUMS       *float64          `json:"cpu_ms"`
+	AllocBytes  int64             `json:"alloc_bytes"`
+	GCCPUMS     float64           `json:"gc_cpu_ms"`
+	Steps       []EngineRoundStep `json:"steps"`
+	LedgerAsks  int64             `json:"ledger_asks"`
+	LedgerLines int64             `json:"ledger_lines"`
+	Unread      []string          `json:"unread,omitempty"`
+}
+
+// EngineRoundStep is one step of a round and its wall time, a step run
+// twice in a round counted once with both times.
+type EngineRoundStep struct {
+	Step string  `json:"step"`
+	MS   float64 `json:"ms"`
+}
+
+// EngineCost is what the Engine process has spent since it started: its CPU
+// time (nil where unread, with why in Unread), what its heap was given, its
+// collector's CPU as the Go runtime estimates it, and its calls into C,
+// DuckDB's among them.
+type EngineCost struct {
+	CPUMS      *float64 `json:"cpu_ms"`
+	AllocBytes int64    `json:"alloc_bytes"`
+	GCCPUMS    float64  `json:"gc_cpu_ms"`
+	CgoCalls   int64    `json:"cgo_calls"`
+	Unread     []string `json:"unread,omitempty"`
 }
 
 // EngineGoMemory is the Engine process's Go runtime memory: HeapInuse, the

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -162,14 +163,27 @@ func (e *Engine) read(ctx context.Context, d paths.Dirs, project string) (chain,
 	return got, nil
 }
 
-// ask reads this machine's chain of project past seq after.
+// ask reads this machine's chain of project past seq after, counted in
+// Asked.
 func (e *Engine) ask(ctx context.Context, d paths.Dirs, project string, after uint64) (chain, error) {
 	var b bytes.Buffer
+	engineAsks.Add(1)
 	if err := e.Reads(d.State).LedgerAfter(ctx, project, e.Machine(), after, &b); err != nil {
 		return chain{}, err
 	}
-	return chainText(b.Bytes()), nil
+	c := chainText(b.Bytes())
+	engineLines.Add(int64(len(c.lines) + c.bad))
+	return c, nil
 }
+
+// engineAsks and engineLines count this process's asks of skein-engine for the ledger
+// and the lines they handed back, since it started.
+var engineAsks, engineLines atomic.Int64 //nolint:gochecknoglobals // a process's own counts, read by what measures its rounds
+
+// Asked is how many times this process has asked skein-engine for the
+// ledger, and how many lines the asks handed back, since it started: what a
+// worker's round reads at its start and its end.
+func Asked() (asks, lines int64) { return engineAsks.Load(), engineLines.Load() }
 
 // chainText is text, a chain's lines a line each, read: a line that does not
 // parse, or of a schema this skein can't read, is counted in bad.

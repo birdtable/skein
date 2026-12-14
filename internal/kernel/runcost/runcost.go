@@ -1,0 +1,88 @@
+// Package runcost reads what this process has spent so far: the CPU time the
+// system counts it, where a reader of it is handed in, and what the Go
+// runtime counts, its heap allocations, its collector's CPU and its calls
+// into C. A reading costs one metrics read and the CPU reader's call, so a
+// round reads it at its start and at its end, and the difference is what
+// the round spent.
+package runcost
+
+import (
+	"cmp"
+	"errors"
+	"runtime/metrics"
+	"time"
+)
+
+// The Go runtime's metrics a reading takes.
+const (
+	allocs  = "/gc/heap/allocs:bytes"
+	gcTotal = "/cpu/classes/gc/total:cpu-seconds"
+	gcIdle  = "/cpu/classes/gc/mark/idle:cpu-seconds"
+	cgo     = "/cgo/go-to-c-calls:calls"
+)
+
+// ErrNoCPU is a reading made with no CPU reader: the CPU time is unread.
+var ErrNoCPU = errors.New("this build reads no process's own CPU time")
+
+// Spent is what the process has spent since it started, or, as Since
+// gives it, between two readings. CPU is user and system time as the
+// system counts it, and CPUErr why it was not read, when it was not: a
+// CPU time not read is never 0. AllocBytes is what the heap was given.
+// GCCPU is the collector's own CPU, as the Go runtime estimates it, without
+// the work it did on CPUs that had nothing else to do, and only for the
+// collections that ended by the reading. CgoCalls counts calls from Go
+// into C.
+type Spent struct {
+	CPU        time.Duration
+	CPUErr     error
+	AllocBytes int64
+	GCCPU      time.Duration
+	CgoCalls   int64
+}
+
+// Read is what the process has spent so far, its CPU time read by cpu,
+// which may be nil.
+func Read(cpu func() (time.Duration, error)) Spent {
+	s := []metrics.Sample{{Name: allocs}, {Name: gcTotal}, {Name: gcIdle}, {Name: cgo}}
+	metrics.Read(s)
+	out := Spent{
+		AllocBytes: int64(uintOf(s[0])), //nolint:gosec // a process's allocations are far below 2^63
+		GCCPU:      seconds(floatOf(s[1]) - floatOf(s[2])),
+		CgoCalls:   int64(uintOf(s[3])), //nolint:gosec // a count of calls is far below 2^63
+		CPUErr:     ErrNoCPU,
+	}
+	if cpu != nil {
+		out.CPU, out.CPUErr = cpu()
+	}
+	return out
+}
+
+// Since is what was spent from the reading was to s. A CPU time unread at
+// either end is unread in it.
+func (s Spent) Since(was Spent) Spent {
+	out := Spent{AllocBytes: s.AllocBytes - was.AllocBytes, GCCPU: s.GCCPU - was.GCCPU, CgoCalls: s.CgoCalls - was.CgoCalls,
+		CPU: s.CPU - was.CPU, CPUErr: cmp.Or(was.CPUErr, s.CPUErr)}
+	if out.CPUErr != nil {
+		out.CPU = 0
+	}
+	return out
+}
+
+// uintOf is a sample's count, 0 where the runtime does not hold the metric.
+func uintOf(s metrics.Sample) uint64 {
+	if s.Value.Kind() != metrics.KindUint64 {
+		return 0
+	}
+	return s.Value.Uint64()
+}
+
+// floatOf is a sample's figure, 0 where the runtime does not hold the metric.
+func floatOf(s metrics.Sample) float64 {
+	if s.Value.Kind() != metrics.KindFloat64 {
+		return 0
+	}
+	return s.Value.Float64()
+}
+
+// seconds is f seconds as a Duration.
+func seconds(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }

@@ -157,10 +157,19 @@ then each fleet's, read at the ask: what DuckDB holds of it in memory by DuckDB'
 write-ahead log on disk. The reads go through a connection of the pool, never the writer. A value
 not read is null with why in `unread`, never 0. `go_memory` is the Engine's own Go heap in use and
 all the Go runtime took from the system; DuckDB's memory, allocated in C, is in neither.
+`cost` is what the Engine process has spent since it started: its CPU time, what its heap was
+given, its collector's CPU as the Go runtime estimates it, and its calls into C, DuckDB's among them.
 `processes` is the Engine and each process it started, by footprint (the figure `footprint -p`
 gives, which counts what the process holds) beside RSS (which also counts memory freed and not
 taken back); a worker tells the door its Go heap every 15 seconds (`POST /engine-worker-memory`),
-and a worker that has not told says so. `routes` is the door's calls by route and by asker, the
+and a worker that has not told says so. With its heap a worker tells its last 20 `rounds`, each
+measured from its start to its rows sent, with no timer of its own: when it ended and why it ran,
+its wall time and CPU time, what its heap was given, its collector's CPU, each step's wall time
+(`repairs`, `reading`, the roster read again among it, `turn`, `apply`, `feed`, `report`, `rows`;
+a step run twice in a round counts once with both times), and its asks of the Engine for the ledger and the lines they
+handed back. The CPU, the allocations and the asks are the process's, so a Command the worker
+served in the round counts in it. A CPU time this build does not read is null, with why in
+`unread`. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
@@ -190,7 +199,8 @@ took), what waits for room, the hook's p99 (from the door's own table; `unread` 
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
-`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `processes` and `routes`, null where unread. With the Engine down it prints one line,
+`hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a worker's with its last
+`rounds`) and `routes`, null where unread. With the Engine down it prints one line,
 `skein engine start --apply`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.

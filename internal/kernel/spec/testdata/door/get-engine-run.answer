@@ -21,6 +21,12 @@ databases[].unread []string omitempty
 go_memory spec.EngineGoMemory
 go_memory.heap_inuse_bytes int64
 go_memory.sys_bytes int64
+cost spec.EngineCost
+cost.cpu_ms *float64
+cost.alloc_bytes int64
+cost.gc_cpu_ms float64
+cost.cgo_calls int64
+cost.unread []string omitempty
 processes []spec.EngineProcess
 processes[].role string
 processes[].pid int
@@ -29,6 +35,19 @@ processes[].rss_bytes *int64
 processes[].footprint_bytes *int64
 processes[].go_heap_inuse_bytes *int64
 processes[].go_sys_bytes *int64
+processes[].rounds []spec.EngineRound omitempty
+processes[].rounds[].at time.Time
+processes[].rounds[].why string
+processes[].rounds[].wall_ms float64
+processes[].rounds[].cpu_ms *float64
+processes[].rounds[].alloc_bytes int64
+processes[].rounds[].gc_cpu_ms float64
+processes[].rounds[].steps []spec.EngineRoundStep
+processes[].rounds[].steps[].step string
+processes[].rounds[].steps[].ms float64
+processes[].rounds[].ledger_asks int64
+processes[].rounds[].ledger_lines int64
+processes[].rounds[].unread []string omitempty
 processes[].unread []string omitempty
 routes []spec.EngineRoute
 routes[].route string
