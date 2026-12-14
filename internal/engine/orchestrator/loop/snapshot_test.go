@@ -84,6 +84,9 @@ func TestAKeptWorldIsTheWorldTheRoundRead(t *testing.T) {
 	c.Roster, c.Now, c.Mark = &formation.Formation{Project: "acme"}, func() time.Time { return at }, plan.MarkNow(ledgerOf(3))
 	c.Dirs = paths.Dirs{State: isolate.TempDir(t), Cache: isolate.TempDir(t)}
 	c.listed = Listing{Agents: []Seen{{Name: "builder-2", Session: "0f1e2d3c"}}}
+	c.Agents = []plan.Agent{{Name: "builder-2"}}
+	asked := filled(reflect.TypeFor[KeptAsks](), 0).Interface().(KeptAsks) //nolint:forcetypeassert // as above
+	c.log = &KeptLog{Agents: map[string]KeptAsks{"builder-2": asked, "gone": {}}, Queued: map[string]time.Time{"builder-2": at}}
 	c.keepWorld()
 	got, err := Kept(c.Dirs, "acme")
 	if err != nil {
@@ -100,6 +103,9 @@ func TestAKeptWorldIsTheWorldTheRoundRead(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Fleet, fleet) || !got.At.Equal(at) || got.Lines != 3 || !got.Boot.Equal(at) {
 		t.Errorf("the fleet kept as %+v at %s after %d lines, want %+v at %s after 3", got.Fleet, got.At, got.Lines, fleet, at)
+	}
+	if want := (&KeptLog{Agents: map[string]KeptAsks{"builder-2": asked}, Queued: map[string]time.Time{"builder-2": at}}); !reflect.DeepEqual(got.Log, want) {
+		t.Errorf("the ledger's answers kept as\n%+v\nwant builder-2's\n%+v", got.Log, want)
 	}
 	if len(got.Reads) != 1 || got.Reads[0].Err != "the record is torn" {
 		t.Fatalf("the session reads kept as %+v, want one with its error's words", got.Reads)
@@ -160,8 +166,11 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 	if _, err := Kept(c.Dirs, "acme"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("after a round read in part the world an earlier round kept is still there (%v): a command would plan from it", err)
 	}
-	s := Snapshot{At: at, Lines: 2}
+	s := Snapshot{At: at, Lines: 2, Log: &KeptLog{}}
 	young := 15 * time.Second
+	if (&Crew{}).ReadFrom(nil, Snapshot{At: at, Lines: 2}, at.Add(time.Second), young, ledgerOf(2)) {
+		t.Error("a world was taken that kept no answer of the ledger")
+	}
 	for name, c := range map[string]struct {
 		now    time.Time
 		ledger plan.Ledger

@@ -25,6 +25,13 @@ type Tailer interface {
 	LinesAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error)
 }
 
+// A Paster is a Book that reads project's lines past the first after
+// alone, holding nothing of the chain: total is after and the lines past
+// it where the after-th line is there, 0 where the chain is shorter now.
+type Paster interface {
+	LinesPast(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error)
+}
+
 // ErrUnwired is a ledger no Book was wired for: nothing is written and
 // nothing is read.
 var ErrUnwired = errors.New("the ledger is not wired: nothing was recorded or read")

@@ -195,6 +195,7 @@ func (c *Crew) markFromLog(w *plan.World, h Records) {
 		w.NoLedger, w.LedgerLater = err.Error(), c.LedgerLater
 		return
 	}
+	c.log = log
 	w.Since = log.QueuedSince()
 	MarkClosed(w, log)
 	MarkRelinked(w, log)
