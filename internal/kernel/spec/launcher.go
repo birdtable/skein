@@ -406,3 +406,9 @@ type Screened interface {
 	// PressEnter presses Enter in h's pane, taking what is selected.
 	PressEnter(ctx context.Context, h Handle) error
 }
+
+// ScreenOf is l as a Screened, where it can read a pane.
+func ScreenOf(l Launcher) (Screened, bool) {
+	s, ok := l.(Screened)
+	return s, ok
+}
