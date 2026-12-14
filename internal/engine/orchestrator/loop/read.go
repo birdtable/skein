@@ -194,6 +194,7 @@ func (c *Crew) markFromLog(w *plan.World, h Records) {
 	}
 	w.Since = log.QueuedSince()
 	MarkClosed(w, log)
+	MarkRelinked(w, log)
 	MarkFresh(c.Agents, log)
 	MarkQueuedAccount(c.Agents, log)
 }

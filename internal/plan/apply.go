@@ -21,6 +21,10 @@ type Deps struct {
 	// NoTrust is skein.toml's trust_folders = false: a start writes no
 	// folder's trust in its home and leaves the trust dialog to a person.
 	NoTrust bool
+	// ApproveMoves is machine.toml's [accounts] approve_moves: a start has
+	// the runtime approve its home's account moves first. Off, it writes
+	// none, whatever trust_folders says.
+	ApproveMoves bool
 	// Provide makes a worktree action's folder: the launcher's own
 	// workspace, or a git worktree.
 	Provide func(ctx context.Context, w workspace.Workspace) error
@@ -132,6 +136,8 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 			out = append(out, d.down(ctx, p.Project, d.Sleep, by[act.Agent], act, obs[act.Agent]))
 		case act.Do == Park && d.Park != nil:
 			out = append(out, d.down(ctx, p.Project, d.Park, by[act.Agent], act, obs[act.Agent]))
+		case act.Do == Relink && d.Launcher != nil:
+			out = append(out, d.relink(ctx, p.Project, act, obs[act.Agent]))
 		case act.Starts():
 			a := by[act.Agent]
 			did, err := d.carried(ctx, p.Project, spec.HostStart, act, func(ctx context.Context) (string, error) {
@@ -276,6 +282,28 @@ func (d Deps) include(ctx context.Context, project string, act Action) error {
 		d.log(project, act.Agent, spec.LedgerIncluded, strings.Join(copied, ", ")+" into "+act.Include.Dir)
 	}
 	return nil
+}
+
+// relink types the line that links act's session to Remote Control again
+// through its launcher, and logs it with the account it links on, so the
+// next round reads the run linked there and types nothing more. A launcher
+// that cannot type logs the same line naming the loss instead, once, and the
+// agent's next start links it; any other failure is logged, and the next
+// round tries again.
+func (d Deps) relink(ctx context.Context, project string, act Action, o Observed) Result {
+	line := spec.RemoteControlCommand(project, act.Agent)
+	r, why := Result{Agent: act.Agent, Did: "typed " + line}, act.Reason
+	switch err := d.Launcher.Send(ctx, o.Handle, line); {
+	case errors.Is(err, spec.ErrNotSupported):
+		r.Did = "Remote Control lost: its launcher cannot type into a session"
+		why = fmt.Sprintf("Remote Control lost: its home's account moved to %s, and its launcher cannot type %s into it; its next start links it again", act.Acct.Label, line)
+	case err != nil:
+		r.Did, r.Err = "", "relink: "+err.Error()
+		d.log(project, act.Agent, spec.LedgerFailed, r.Err)
+		return r
+	}
+	d.write(spec.LedgerLine{Project: project, Agent: act.Agent, Action: spec.LedgerRelinked, Reason: why, Account: act.Acct.Label})
+	return r
 }
 
 // down is a Sleep or a Park of a by do, its failure logged.
@@ -523,6 +551,7 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 	if err != nil {
 		return "", err
 	}
+	moved := d.approveMoves(ctx, act)
 	var said string
 	if trusted != "" {
 		said += "; trusted " + trusted + " first"
@@ -536,7 +565,28 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 	if notAccepted != "" {
 		said += "; " + notAccepted
 	}
-	return said, nil
+	return said + moved, nil
+}
+
+// approveMoves has the runtime approve, in act's home, every move between
+// the accounts the home has known before a start there, where it can and
+// the machine's approve_moves is on, so an account switch on the machine holds none
+// of its sessions at the runtime's account dialog. It is said ready to
+// follow the start's reason, and one that fails is said and never refuses a
+// start: the session only waits at the dialog.
+func (d Deps) approveMoves(ctx context.Context, act Action) string {
+	m, ok := d.Runtime.(spec.MoveApprover)
+	if !ok || act.Home == "" || !d.ApproveMoves {
+		return ""
+	}
+	n, err := m.ApproveMoves(ctx, act.Home)
+	switch {
+	case err != nil:
+		return "; its account moves were not approved, so a switch of account holds it at the account dialog: " + err.Error()
+	case n > 0:
+		return fmt.Sprintf("; approved %d account moves in %s first", n, act.Home)
+	}
+	return ""
 }
 
 // trust gives dir's repository its trust in act's home before a start there,
