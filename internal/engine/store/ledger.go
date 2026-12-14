@@ -244,12 +244,57 @@ func (s *Store) LedgerLines(ctx context.Context, machine string, w io.Writer) er
 
 // LedgerAfter is LedgerLines from past seq after of each chain it writes,
 // so a reader of one machine's chain asks only for the links it has not.
-func (s *Store) LedgerAfter(ctx context.Context, machine string, after uint64, w io.Writer) (err error) {
-	text := make([]string, 0, textColumns)
-	for _, c := range ledgerText() {
-		text = append(text, `l."`+c.column+`"`)
+// It reads the ledger's rows alone first, up to fewLines of them: an ask
+// past the newest line, a round's usual ask, reads no payload and joins
+// nothing, and a few lines take their payloads by digest (payloadsOf), by
+// content's key. A longer tail, a reader's first read, takes them in one
+// join as it streams (joinedAfter), which costs less a line.
+func (s *Store) LedgerAfter(ctx context.Context, machine string, after uint64, w io.Writer) error {
+	rows, err := s.ledgerRows(ctx, machine, after, fewLines+1)
+	if err != nil {
+		return err
 	}
-	q := `SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(text, ", ") + //nolint:gosec // column names from this file; the machine bound
+	if len(rows) > fewLines {
+		return s.joinedAfter(ctx, machine, after, w)
+	}
+	return s.writeLines(ctx, rows, w)
+}
+
+// fewLines is the most lines past a seq whose payloads are read by digest;
+// a tail longer than it is read in one join. A round asks for the lines
+// written since its last, a handful; on the gate's fixture, digest lookups
+// cost more a line than the join from some hundreds of lines.
+const fewLines = 64
+
+// ledgerRows is up to limit of the ledger's rows past seq after, machine's
+// or every machine's, in machine and seq order, without their payloads.
+func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, limit int) (_ []ledgerRow, err error) {
+	q := `SELECT seq, machine, "at", action, class, payload_digest, prev_hash, hash, ` + strings.Join(textColumnsOf(""), ", ") + //nolint:gosec // column names from this file; the machine bound
+		` FROM ledger WHERE (? = '' OR machine = ?) AND seq > ? ORDER BY machine, seq LIMIT ?`
+	rs, err := s.db.QueryContext(ctx, q, machine, machine, after, limit)
+	if err != nil {
+		return nil, fmt.Errorf("read %s's ledger: %w", machine, err)
+	}
+	defer func() { err = errors.Join(err, rs.Close()) }()
+	var rows []ledgerRow
+	for rs.Next() {
+		var r ledgerRow
+		to := []any{&r.seq, &r.machine, &r.at, &r.action, &r.class, &r.digest, &r.prev, &r.hash}
+		for i := range r.text {
+			to = append(to, &r.text[i])
+		}
+		if err := rs.Scan(to...); err != nil {
+			return nil, fmt.Errorf("read a row of %s's ledger: %w", machine, err)
+		}
+		rows = append(rows, r)
+	}
+	return rows, rs.Err()
+}
+
+// joinedAfter is LedgerAfter's lines with their payloads joined to them in
+// one query, written as they come.
+func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w io.Writer) (err error) {
+	q := `SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") + //nolint:gosec // column names from this file; the machine bound
 		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE (? = '' OR l.machine = ?) AND l.seq > ? ORDER BY l.machine, l.seq`
 	rs, err := s.db.QueryContext(ctx, q, machine, machine, after)
 	if err != nil {
@@ -265,15 +310,82 @@ func (s *Store) LedgerAfter(ctx context.Context, machine string, after uint64, w
 		if err := rs.Scan(to...); err != nil {
 			return fmt.Errorf("read a row of %s's ledger: %w", machine, err)
 		}
-		line, err := r.line()
-		if err != nil {
-			return err
-		}
-		if _, err := w.Write(append(line, '\n')); err != nil {
+		if err := writeLine(w, r); err != nil {
 			return err
 		}
 	}
 	return rs.Err()
+}
+
+// textColumnsOf is the ledger's text columns, quoted, each after prefix.
+func textColumnsOf(prefix string) []string {
+	out := make([]string, 0, textColumns)
+	for _, c := range ledgerText() {
+		out = append(out, prefix+`"`+c.column+`"`)
+	}
+	return out
+}
+
+// writeLine writes r to w as a line of the file.
+func writeLine(w io.Writer, r ledgerRow) error {
+	line, err := r.line()
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(append(line, '\n'))
+	return err
+}
+
+// writeLines writes rows to w as lines of the file, each with its payload
+// as content keeps it (payloadsOf); none asks nothing.
+func (s *Store) writeLines(ctx context.Context, rows []ledgerRow, w io.Writer) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	kept, err := s.payloadsOf(ctx, rows)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		r.payload = kept[hex.EncodeToString(r.digest)]
+		if err := writeLine(w, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// payloadsOf is the payload content keeps for each of rows' digests, by
+// the digest as content keys it, lowercase hex; a digest content does not
+// hold is not in it, so its line is its columns alone, as a LEFT JOIN gave.
+func (s *Store) payloadsOf(ctx context.Context, rows []ledgerRow) (_ map[string][]byte, err error) {
+	digests := make([]any, 0, len(rows))
+	seen := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		if d := hex.EncodeToString(r.digest); len(r.digest) > 0 && !seen[d] {
+			seen[d] = true
+			digests = append(digests, d)
+		}
+	}
+	kept := make(map[string][]byte, len(digests))
+	if len(digests) == 0 {
+		return kept, nil
+	}
+	q := `SELECT digest, bytes FROM content WHERE digest IN (` + strings.TrimSuffix(strings.Repeat("?, ", len(digests)), ", ") + `)` //nolint:gosec // placeholders only; the digests bound
+	rs, err := s.db.QueryContext(ctx, q, digests...)
+	if err != nil {
+		return nil, fmt.Errorf("read the ledger's payloads: %w", err)
+	}
+	defer func() { err = errors.Join(err, rs.Close()) }()
+	for rs.Next() {
+		var d string
+		var b []byte
+		if err := rs.Scan(&d, &b); err != nil {
+			return nil, fmt.Errorf("read a ledger payload: %w", err)
+		}
+		kept[d] = b
+	}
+	return kept, rs.Err()
 }
 
 // A ledgerRow is one row of the ledger and the payload kept for it.
