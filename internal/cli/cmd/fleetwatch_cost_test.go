@@ -47,7 +47,7 @@ func TestAWorkersRoundKeepsWhatEachStepCost(t *testing.T) { //nolint:paralleltes
 			t.Errorf("step %s took %v ms", s.Step, s.MS)
 		}
 	}
-	if got, want := fmt.Sprint(steps), "[repairs config reading turn apply feed report rows]"; got != want {
+	if got, want := fmt.Sprint(steps), "[repairs reading turn apply feed report rows]"; got != want {
 		t.Errorf("steps %s, want %s", got, want)
 	}
 }

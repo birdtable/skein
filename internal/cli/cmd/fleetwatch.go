@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -50,6 +51,10 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
+	// the slow work the rounds hand off, the Engine's prune: it runs beside
+	// them, and the watch ends once it has
+	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, con.Info)
+	defer bg.Wait()
 	rows := rowsAfter(ctx, &fl)
 	var rd *engine.Round
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return fl.Roster.SweepEvery() },
@@ -67,21 +72,18 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			step := roundRepairs(ctx, fl)
 			applied, line, unread := step.Applied, step.Line, step.Unread
 			stuckRosterFindings := stuck.note(step, fl.Roster, fl.Now())
-			rd.Step("config")
-			fl = reread(fl)
 			rd.Step("reading")
-			fl.Mark = plan.MarkNow(book) // before the read, which keeps its world keyed to it (loop.Crew.Mark)
-			p, code := planFor(ctx, fl)
+			var p plan.Plan
+			var code int
+			var release func()
 			// The round's line is written in its turn, so a Command that
 			// takes the turn after reading the line takes it after the round.
-			rd.Step("turn")
-			release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
-			if code == 0 && fl.Mark.Moved() {
-				rd.Step("config")
-				fl = reread(fl)
+			fl, p, code, release = planRound(ctx, fl, func() func() {
+				rd.Step("turn")
+				release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
 				rd.Step("reading")
-				p, code = planFor(ctx, fl)
-			}
+				return release
+			})
 			rd.Step("apply")
 			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {
@@ -106,7 +108,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(ctx, release, fl, nudged, p.OnDiskFloor())
+			endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg)
 			rd.Step("feed")
 			feedRound(ctx, feed, fl)
 			rd.Step("report")

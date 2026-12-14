@@ -2,7 +2,8 @@ package ledger
 
 // The ledger skein-engine keeps: a line is sent to it unsealed, and its one
 // writer chains it. A read is this machine's chain of the fleet, held
-// between reads and asked only for what is past it.
+// between reads and asked only for what is past it, and handed to every
+// reader as it is held, with no copy.
 
 import (
 	"bytes"
@@ -33,10 +34,9 @@ type Engine struct {
 	held map[[2]string]chain // by state folder and fleet
 }
 
-// chain is what was last read of one: its text as sent, a line each, and
-// the lines in it.
+// chain is what was last read of one: the lines in it, and how many lines
+// of its text did not read.
 type chain struct {
-	text  []byte
 	lines []Line
 	bad   int
 }
@@ -97,25 +97,31 @@ func lostWhy(err error) string {
 
 // Lines is this machine's chain of project, oldest first. An engine that is
 // not up is an error, whatever was read before.
+//
+// The lines are the held chain's own, cut to their length: a later read
+// appends past them, never into them, and an append of the reader's own
+// makes a copy. A reader reads them and never writes into one: a copy of
+// the whole chain for each reader was most of a worker's CPU, in GC, once a
+// fleet's ledger ran to tens of thousands of lines.
 func (e *Engine) Lines(d paths.Dirs, project string) ([]Line, int, error) {
 	c, err := e.read(context.Background(), d, project) //nolint:forbidigo // go.concurrency.1: the client bounds the read; Book's Lines hands in no context
 	if err != nil {
 		return nil, 0, err
 	}
-	return slices.Clone(c.lines), c.bad, nil
+	return slices.Clip(c.lines), c.bad, nil
 }
 
 // LinesAfter is this machine's chain of project past its first after
 // lines, and how many it holds in all: what a poll that holds after lines
-// asks, copying no more of the ledger than the lines since. A chain of no
-// more than after lines hands back none.
+// asks, the held chain's own lines as Lines hands them. A chain of no more
+// than after lines hands back none.
 func (e *Engine) LinesAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad int, err error) {
 	c, err := e.read(context.Background(), d, project) //nolint:forbidigo // go.concurrency.1: the client bounds the read, as Lines'
 	if err != nil {
 		return nil, 0, 0, err
 	}
 	if after < len(c.lines) {
-		tail = slices.Clone(c.lines[max(after, 0):])
+		tail = slices.Clip(c.lines[max(after, 0):])
 	}
 	return tail, len(c.lines), c.bad, nil
 }
@@ -141,7 +147,6 @@ func (e *Engine) read(ctx context.Context, d paths.Dirs, project string) (chain,
 			return chain{}, err
 		}
 		if len(got.lines) > 0 && got.lines[0].Hash == last.Hash && got.bad == 0 {
-			was.text = append(was.text, got.text[bytes.IndexByte(got.text, '\n')+1:]...)
 			was.lines = append(was.lines, got.lines[1:]...)
 			e.held[key] = was
 			return was, nil
@@ -183,8 +188,8 @@ func Asked() (asks, lines int64) { return engineAsks.Load(), engineLines.Load() 
 // chainText is text, a chain's lines a line each, read: a line that does not
 // parse, or of a schema this skein can't read, is counted in bad.
 func chainText(text []byte) chain {
-	c := chain{text: text}
-	for rest := c.text; len(rest) > 0; {
+	var c chain
+	for rest := text; len(rest) > 0; {
 		one, next, _ := bytes.Cut(rest, []byte{'\n'})
 		rest = next
 		var l Line

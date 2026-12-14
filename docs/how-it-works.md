@@ -136,6 +136,16 @@ Engine the same way, stacks in its log, for its unit to start again. Each is an 
 machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
 a round.
 
+**Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'
+folders, runs beside a fleet's rounds in its worker, never in one: the round that finds it due
+takes the machine's one prune (a lock in skein's state, so one fleet's worker prunes for all,
+and a prune that dies lets it go with its process), starts it, and goes on. It runs one at a
+time, under its own bound, `round_limit` again, which stops it and never ends the worker: it
+keeps the weights it walked, and the next round prunes on from them. Its mark is written when it
+ends, so a prune stopped at its bound or ended with its worker runs again at the next round.
+Each delete takes the fleet's turn. `skein status` says a prune its fleet's worker runs, and
+since when, and `--json` carries each piece's last run under `background`.
+
 **The Engine's own run.** The Engine's door answers `GET /engine-run` with since when this run
 has been going, whether the login service started it or a person did by hand (a run by hand does
 not come back at login, so the answer says `at_login: false`), and its last downtime: from when
@@ -155,8 +165,8 @@ taken back); a worker tells the door its Go heap every 15 seconds (`POST /engine
 and a worker that has not told says so. With its heap a worker tells its last 20 `rounds`, each
 measured from its start to its rows sent, with no timer of its own: when it ended and why it ran,
 its wall time and CPU time, what its heap was given, its collector's CPU, each step's wall time
-(`repairs`, `config`, `reading`, `turn`, `apply`, `feed`, `report`, `rows`; a step run twice in a
-round counts once with both times), and its asks of the Engine for the ledger and the lines they
+(`repairs`, `reading`, the roster read again among it, `turn`, `apply`, `feed`, `report`, `rows`;
+a step run twice in a round counts once with both times), and its asks of the Engine for the ledger and the lines they
 handed back. The CPU, the allocations and the asks are the process's, so a Command the worker
 served in the round counts in it. A CPU time this build does not read is null, with why in
 `unread`. `routes` is the door's calls by route and by asker, the

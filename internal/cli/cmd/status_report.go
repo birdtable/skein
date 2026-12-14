@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -12,12 +13,17 @@ import (
 
 // A statusRead reads the status report over skein's folders dirs, which its
 // command read once at its start.
-type statusRead struct{ dirs paths.Dirs }
+type statusRead struct {
+	dirs paths.Dirs
+	// ledger, when not nil, is the round's ledger, which the report reads
+	// in place of asking again.
+	ledger *ledger.Taken
+}
 
 // report is f's agents as the Host reads them (statusread), as status prints them.
 func (sr statusRead) report(ctx context.Context, f *formation.Formation, reads []spec.SessionRead) StatusReport {
 	cands, unbound := candidates(ctx, sr.dirs, f)
-	in := statusread.Input{Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
+	in := statusread.Input{Ledger: sr.ledger, Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
 		Held: stopHolds(ctx, sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
 		Words:     statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn},
 		Hooks:     readHooks,

@@ -41,6 +41,10 @@ type Words struct{ AdoptedDown, GuardsOff, GuardsOn string }
 
 // Input is what a Report is read from.
 type Input struct {
+	// Ledger, when not nil, is the fleet's ledger as the round read it,
+	// which Report reads in place of asking the ledger again.
+	Ledger *ledger.Taken
+
 	Members []Member
 	Reads   []spec.SessionRead
 	// Candidates are the members as records are matched to them, and
@@ -119,7 +123,7 @@ type Report struct {
 // others and left alone (R2).
 func (r Reader) Report(ctx context.Context, in Input) Report {
 	var out Report
-	lines, _, ledgerErr := ledger.Read(r.Dirs, r.Project)
+	lines, _, ledgerErr := in.ledger(r)
 	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
 	hooks, hooksErr := in.Hooks(r.Dirs, r.Project, p.Found)
 	if hooksErr != nil {
@@ -256,4 +260,12 @@ func LastStart(lines []ledger.Line, agent string) time.Time {
 func StatusDrift() observed.Drift {
 	return observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true,
 		Count: func(n int) string { return english.Plural(n, "session record", "session records") }}
+}
+
+// ledger is the round's ledger where in carries one, else a read of it.
+func (in Input) ledger(r Reader) ([]ledger.Line, int, error) {
+	if in.Ledger != nil {
+		return in.Ledger.Read()
+	}
+	return ledger.Read(r.Dirs, r.Project)
 }
