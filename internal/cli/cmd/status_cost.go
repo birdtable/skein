@@ -1,0 +1,32 @@
+package cmd
+
+import (
+	"context"
+
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/statusread"
+)
+
+// markWorkerCost sets r's worker cost from the last rounds the fleet's
+// worker told the Engine, read from the Engine's own run. Where no Engine is
+// wired or it is down, nothing is said here: status already says the hook
+// events were not read (R5). Any other failure is unread.
+func markWorkerCost(ctx context.Context, state, fleet string, r *StatusReport) {
+	if EngineLooks == nil || state == "" {
+		return
+	}
+	run, err := EngineLooks(state).OwnRun(ctx)
+	switch {
+	case engine.IsDown(err):
+		return
+	case err != nil:
+		r.Unread = append(r.Unread, "the worker's cost: "+err.Error())
+		return
+	}
+	for _, p := range run.Processes {
+		if p.Fleet == fleet {
+			r.Cost = statusread.CostOf(p.Rounds, fleetNow())
+			return
+		}
+	}
+}
