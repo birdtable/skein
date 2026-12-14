@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/beside"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -20,7 +22,11 @@ import (
 // watchFleet is the Engine's worker's rounds: a round now, then one on
 // each trigger, until ctx ends. The Engine runs one worker for a fleet, and
 // ends them all when skein is replaced, to run them again from the new one.
-func watchFleet(ctx context.Context, fl *crew) int {
+func watchFleet(ctx context.Context, fl *crew) int { return watchMeasured(ctx, fl, nil) }
+
+// watchMeasured is watchFleet with each round's cost kept in cost, from its
+// start to its rows sent (roundcost.go); a nil cost keeps none.
+func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	fl.AsRound()
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	// --log's day log: the Engine runs one worker for a fleet, so its file
@@ -45,23 +51,40 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
-	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
+	// the slow work the rounds hand off, the Engine's prune: it runs beside
+	// them, and the watch ends once it has
+	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, con.Info)
+	defer bg.Wait()
+	rows := rowsAfter(ctx, &fl)
+	var rd *engine.Round
+	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return fl.Roster.SweepEvery() },
+		Rounds: func(why string, p plan.Plan, err error) {
+			rd.Step("rows")
+			rows(why, p, err)
+			rd.End()
+		},
 		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
+			rd = cost.Start(why)
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
+			rd.Step("repairs")
 			step := roundRepairs(ctx, fl)
 			applied, line, unread := step.Applied, step.Line, step.Unread
 			stuckRosterFindings := stuck.note(step, fl.Roster, fl.Now())
+			rd.Step("reading")
 			var p plan.Plan
 			var code int
 			var release func()
 			// The round's line is written in its turn, so a Command that
 			// takes the turn after reading the line takes it after the round.
 			fl, p, code, release = planRound(ctx, fl, func() func() {
+				rd.Step("turn")
 				release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
+				rd.Step("reading")
 				return release
 			})
+			rd.Step("apply")
 			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {
 				con.Change("%s", applied)
@@ -85,8 +108,10 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(ctx, release, fl, nudged, p.OnDiskFloor())
+			endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg)
+			rd.Step("feed")
 			feedRound(ctx, feed, fl)
+			rd.Step("report")
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
 			// It reads the status the plan was read from, not the fleet again.

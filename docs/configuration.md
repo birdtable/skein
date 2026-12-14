@@ -292,11 +292,10 @@ limit_resume_after = "5m"  # the default: the wait past a limit's reset
 missing channel or route to a person, `check` refuses a route with `to = "operator"`, and `config
 show` and each agent's brief say `notices to a person: none, by skein.toml`.
 
-A notice to you that can't be sent is said by `skein status`, `skein doctor` and the view, from
+A notice to you that can't be sent is said by `skein status` and `skein doctor`, from
 the first failure until one is delivered again: how many, since when, the last try and what it
 said, and when skein tries again. A notice whose ask has closed is not tried again, but it still
-counts until one is delivered. The view shows it in Needs you as `Notices to you are not getting
-through`. Where the Engine does not answer, they say whether notices reach you is unread.
+counts until one is delivered. Where the Engine does not answer, they say whether notices reach you is unread.
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
@@ -567,7 +566,7 @@ feed_for = "5s"        # the longest a round reads the agents' transcripts for
 | `restart_after` | `30m` | The least time from such an agent's last start to its restart. An agent that ends as soon as it starts is not started every round. `skein check` refuses a value that is not a time. |
 | `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is held: no round starts it again, its lead is told once, and `skein start` naming it starts it. `skein check` refuses a negative count. |
 | `restart_window` | `2h` | How far back from an agent's last start its starts are counted. `skein check` refuses a value that is not a time. |
-| `feed_for` | `5s` | The longest a round spends reading the agents' transcripts into the fleet's record, which the item budgets and the context warnings are read from. Files are read newest first; what the bound leaves waits for the next round, and status says how many wait. `skein check` refuses a value that is not a time. |
+| `feed_for` | `5s` | The longest a round spends reading the agents' transcripts into the fleet's record, which the item budgets and the context warnings are read from. Files are read newest first; what the bound leaves waits for the next round, and status says how many wait. A round lists every transcript only every three minutes; between, it looks at the agents' folders, each live session's transcript, the transcripts written in the last 15 minutes and their subagents' folders, so its cost follows what the agents do, not how much history Claude keeps. A quiet session written again is read at the next full listing. `skein check` refuses a value that is not a time. |
 | `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein check` refuses a value that is not a time. |
 
 Live work is a commit or a change in the agent's folder that no remote holds.

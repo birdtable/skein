@@ -14,6 +14,7 @@ internal/adapters/machine
 internal/adapters/notice/fake
 internal/adapters/runtime/claude
 internal/adapters/runtime/claude/transcript
+internal/app/beside
 internal/app/doctor
 internal/app/edges
 internal/app/engine
@@ -47,6 +48,5 @@ internal/kernel/spec/hookrunner
 internal/kernel/spec/launchfake
 internal/kernel/spec/projectfake
 internal/plan
-internal/view
 internal/view/read
 internal/adapters/secret/oskeychain

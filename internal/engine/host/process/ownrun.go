@@ -10,8 +10,8 @@ import (
 // OwnRun is this Engine's run as the machine's database holds it: the last
 // of the machine's runs is the one this start recorded (runs.go), and the
 // one before it, where there is one, says when the Engine was last up
-// (gap.go), and each database it holds open and its own Go memory, read
-// now (footprint.go).
+// (gap.go), and each database it holds open, its own Go memory (footprint.go)
+// and what it has spent (cost.go), read now.
 // Refused where the engine opened no machine's database.
 func (f *Fleets) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
 	f.mu.Lock()
@@ -37,6 +37,7 @@ func (f *Fleets) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
 	}
 	out.Databases = f.footprints(ctx)
 	out.GoMemory = goMemory()
+	out.Cost = ownCost(f.ownCPU)
 	out.Processes = f.processes()
 	return out, nil
 }

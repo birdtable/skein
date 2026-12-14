@@ -23,7 +23,6 @@ Claude Code logins already on the machine. Reports we especially want:
 
 - a way to make skein run a command its files or a roster did not name;
 - a way for another account on the machine to change what skein reads or runs;
-- a way for a web page to read `skein view`, which listens on loopback only;
 - a way past the guards skein's Claude Code plugin installs, such as the push gate;
 - a way to make the ssh launcher reach a host machine.toml did not name, or run there a
   command the roster did not name.

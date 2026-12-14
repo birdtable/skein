@@ -282,8 +282,9 @@ func TaskSelfTaking() []string { return []string{"pre-push", "check", "verify", 
 func TaskSlotFree() []string { return []string{"pre-commit"} }
 
 // TaskHeavyTaking is HeavyTaking for the Taskfile: the members that take
-// heavy-test themselves when no caller holds it.
-func TaskHeavyTaking() []string { return []string{"smoke", "journeys-chromium", "parity"} }
+// heavy-test themselves when no caller holds it. None does since the browser
+// members left; the hold is the tiers' (held).
+func TaskHeavyTaking() []string { return nil }
 
 // taskArg are go-task's flags that take the next word as their value.
 func taskArg() []string {

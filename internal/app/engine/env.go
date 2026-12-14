@@ -44,7 +44,7 @@ func WorkerArgs(f spec.Fleet, log string) []string {
 const agentVar = "SKEIN_AGENT"
 
 // NoAgentEnv is environ with no agent named in it: what the Engine starts is
-// nobody's session, and engine worker and engine web refuse an agent.
+// nobody's session, and engine worker refuses an agent.
 func NoAgentEnv(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")

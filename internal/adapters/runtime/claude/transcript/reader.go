@@ -65,6 +65,15 @@ func (Reader) List(dirs []string) (main, subs []spec.TranscriptEntry, err error)
 	return List(dirs)
 }
 
+// Stat is the file or folder at path, its time and size, by one stat.
+func (Reader) Stat(path string) (spec.TranscriptEntry, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return spec.TranscriptEntry{}, err
+	}
+	return spec.TranscriptEntry{Path: path, Mod: st.ModTime(), Size: st.Size()}, nil
+}
+
 // Folders is the package's Folders.
 func (Reader) Folders(homes []string, dir, transcript string) []string {
 	return Folders(homes, dir, transcript)

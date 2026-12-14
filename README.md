@@ -39,7 +39,7 @@ Upgrading from v0.3? Read the [v0.4.0 upgrade steps](CHANGELOG.md#v040-9-decembe
 On Linux the same page has a `.deb` and an `.rpm`, which put all three programs in `/usr/bin`. On
 a Mac, `skein-engine` needs macOS 15 or later. The binaries are not signed.
 
-From source, with Go 1.27 or later (and Node, for the view's page):
+From source, with Go 1.27 or later:
 
 ```bash
 git clone https://github.com/birdtable/skein && cd skein
@@ -137,9 +137,6 @@ not come back at login; it stops no agent. `skein engine stop --apply` stops the
   It starts at your login, not at boot; a fleet's worker applies its plan one round at a time.
 - Gates an agent's pushes: a project's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.
-- Serves a read-only page of every project on `127.0.0.1:7420` from the Engine. `skein view`
-  tells you where to open it: the fleet as a graph or a list, the messages between agents, and the
-  fleet as it was earlier.
 
 ## How it works
 
@@ -159,7 +156,6 @@ what an agent gets and the file and line each value came from.
 - [The roster](docs/roster.md): every key in `skein.toml`, each with an example `skein check` passes.
 - [Configuration](docs/configuration.md): each file's keys, permissions, notices, the record
   and the machine's limits.
-- [The view](docs/view.md): what `skein view` shows, with pictures.
 - [Exit codes](docs/exit-codes.md), [launchers](docs/launchers.md),
   [the ledger's chain](docs/ledger-chain.md), [extending skein](docs/extending.md).
 - [Releasing](docs/releasing.md), [what changed](CHANGELOG.md) in each release, and
@@ -168,8 +164,7 @@ what an agent gets and the file and line each value came from.
 ## Security
 
 - skein never runs as root and holds no credential: it uses the git, gh and Claude logins
-  already on the machine. The view listens on loopback alone, the Engine on a socket only you
-  can reach.
+  already on the machine. The Engine listens on a socket only you can reach.
 - **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session.
 - **The ssh launcher, opt-in.** machine.toml's `[launcher]` can name it, and it is not usable
   yet: no start runs over ssh. [SECURITY.md](SECURITY.md) says what you

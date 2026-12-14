@@ -15,8 +15,8 @@ If you're looking for something, start here.
                  Alive, whether a pid is still the process that started when a record says
     app/         the architecture design's L4: observe/, the one gathering of
                  what runs, matched to a roster and derived by one Derive, which status, the
-                 plan's world and the view each read through; its Drift names, by
-                 ticket, where status and the view still decide apart; lifecycle/, what a
+                 plan's world and the TUI each read through; its Drift names, by
+                 ticket, where status and the TUI still decide apart; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
                  logins/, what a roster needs of the machine's logins, each as one finding
                  doctor prints and the plan blocks with, its readings handed in (G-603)
@@ -62,7 +62,7 @@ If you're looking for something, start here.
                  caller, read through go-files' fileid
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted, for the ledger, the spool and the watch
-    view/        the read-only live view, served on loopback only; api/ is its data contract
+    view/read/   what fills app/query/shape for status, capacity and the TUI
     domain/guard/  R4's checks on a start, each behind one interface: the cap, the share, a
                  kind's max, the phase, the machine cap, memory and the account, each handed
                  what it decides on as a value (L3)
@@ -96,7 +96,7 @@ If you're looking for something, start here.
       ask/         a person at a terminal for a test: a go-console session's questions,
                    asked as plain lines, answered
       acceptance/  the commands through that binary: exit codes, streams, dry runs
-      readtest/    the made-up machine the view's tests serve
+      readtest/    the made-up machine view/read's tests read
       fixtures/    the made-up projects every config test reads: acme (its roster, kinds,
                    agents' files, md companions and machine.toml) and tidy
 
@@ -120,7 +120,7 @@ same session.
     clock/    time as a value: the machine's, or a test's Fake
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
-    redact/   gitleaks' rules, one home: what the view serves and the logs write
+    redact/   gitleaks' rules, one home: what the reads hand on and the logs write
     logx/     skein's structured log: JSON lines, redacted, no message and no token
     names/    every command's name, in one place: a rename is one line there
     workspace/ the folder a start asks for: its clone, folder, branch and where the
@@ -224,9 +224,8 @@ same session.
                  database open (Databases, which the program hands in from engine/store) and
                  a worker of its own (worker/'s Run), kept in the machine's database's
                  engine_fleets, which a new process owns again before it listens
-    view/        view.go: the address check and the server; server.go: the contract's
-                 routes and /api/v1/events. read/ fills every shape from the readers above,
-                 over tooling/readtest's made-up machine in its tests
+    view/read/   fills every shape from the readers above, over tooling/readtest's
+                 made-up machine in its tests
 
 A runtime builds the command line, and a launcher hosts it: no launcher knows a model, an
 effort or a prompt. Every launcher hands its commands to a Runner: tmux's is

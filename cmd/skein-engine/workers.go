@@ -35,8 +35,6 @@ const (
 	// worker's stdout and stderr go, each in the fleet's state folder.
 	watchLog = "watch.log"
 	crashLog = "watch.crash.log"
-	// webLog is where Skein Web's process writes, in skein's state folder.
-	webLog = "web.log"
 )
 
 // beside is the skein program in the folder of exe, the path this program
@@ -61,21 +59,5 @@ func workers(d paths.Dirs, program string, environ []string, say func(format str
 				s, err := loop.Kept(d, fleet)
 				return s.At, err
 			}},
-	}
-}
-
-// web is how Skein Web runs: program, as `skein engine web`, in skein's
-// state folder, under environ, its lines in web.log there, started again
-// after the same pause as a fleet's worker.
-func web(d paths.Dirs, program string, environ []string, say func(format string, a ...any)) spec.Workers {
-	page := spec.Fleet{Name: "Skein Web", File: filepath.Join(d.State, webLog)}
-	return spec.Workers{
-		Program: program,
-		Args:    func(spec.Fleet) []string { return []string{names.Engine, names.Web, "--all"} },
-		Env:     func(spec.Fleet) []string { return engine.NoAgentEnv(environ) },
-		Log:     func(spec.Fleet) (string, error) { return page.File, nil },
-		Fleets:  func() ([]spec.Fleet, error) { return []spec.Fleet{page}, nil },
-		Every:   workersEvery, Again: workerAgain, Grace: workerGrace,
-		Say: say,
 	}
 }

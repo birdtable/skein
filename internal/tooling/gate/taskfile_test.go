@@ -159,8 +159,7 @@ var posix = regexp.MustCompile(`(?m)(?:^|[;&|({'"]\s*|\$\(\s*|-\s+)(sed|awk|grep
 // template is go-task's template text, which go-task, not the shell, reads.
 var template = regexp.MustCompile(`\{\{.*?\}\}`)
 
-// topScripts is a path under the clone's scripts/ (the page's site/scripts/
-// are its node programs, no shell script).
+// topScripts is a path under the clone's scripts/.
 var topScripts = regexp.MustCompile(`(?:^|[^\w/.])(?:\./)?scripts/`)
 
 // scripted is each line of text that calls a script, a .sh file or a POSIX tool.

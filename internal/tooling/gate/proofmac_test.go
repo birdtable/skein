@@ -12,8 +12,8 @@ import (
 
 // Test (carried from scripts/proof-mac): the Mac's half of a drain proof is one
 // fan-out under one heavy-test hold, which the members inside are told they hold
-// (SKEIN_HEAVY_HELD, so no browser member waits behind its own run), and its last line gives
-// each stage, the gates, the journeys, go test over every package and the race on three, its
+// (SKEIN_HEAVY_HELD, so no member waits behind its own run), and its last line gives
+// each stage, the gates, go test over every package and the race on three, its
 // seconds and names a red stage, exiting 1. armed is not among its gates: it reads the clone. Its members' runs are planted, so the test runs
 // none of them; the control is the same run with one gate red.
 //
@@ -21,8 +21,7 @@ import (
 // red=none over a red gate and e2e's verdict proves a tree a gate failed.
 func TestTheMacProofRunsEveryStepUnderOneHoldAndNamesTheRedStage(t *testing.T) {
 	t.Parallel()
-	ids := strings.Fields("build secrets vuln site layers format-web mod-verify vet-cross page-unit page-tests " +
-		"parity-stamp smoke journeys-chromium go-all race3")
+	ids := strings.Fields("build secrets vuln mod-verify vet-cross go-all race3")
 	// The proof tests the tree, and armed reads the machine's clone, armed after the tree lands
 	// (25q went red on the clone's main-style arming): it is the push tier's, never the proof's.
 	run := read(t, "Taskfile.yml")
@@ -38,8 +37,8 @@ func TestTheMacProofRunsEveryStepUnderOneHoldAndNamesTheRedStage(t *testing.T) {
 		code      bool
 		want      string
 	}{
-		{"every step green", "", true, `gates=\d+s journeys=\d+s go=\d+s race3=\d+s red=none$`},
-		{"the control: a red gate", "smoke", false, `gates=\d+s journeys=\d+s go=\d+s race3=\d+s red=gates$`},
+		{"every step green", "", true, `gates=\d+s go=\d+s race3=\d+s red=none$`},
+		{"the control: a red gate", "vuln", false, `gates=\d+s go=\d+s race3=\d+s red=gates$`},
 	} {
 		files, members := map[string]string{}, ""
 		start := strconv.FormatInt(time.Now().Unix()-30, 10) + "\n"
@@ -77,4 +76,17 @@ func TestTheMacProofRunsEveryStepUnderOneHoldAndNamesTheRedStage(t *testing.T) {
 			t.Errorf("%s: skein job ran %q, want heavy-test once, and the members told:\n%s", c.name, got, out)
 		}
 	}
+}
+
+// depsOf is the deps list of task in text, a Taskfile, or nil.
+func depsOf(text, task string) []string {
+	i := strings.Index(text, "\n  "+task+":\n")
+	if i < 0 {
+		return nil
+	}
+	m := regexp.MustCompile(`(?s)^\n  [a-z0-9-]+:\n(?:    [^\n]*\n)*?    deps: \[([^\]]*)\]`).FindStringSubmatch(text[i:])
+	if m == nil {
+		return nil
+	}
+	return strings.FieldsFunc(m[1], func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
 }

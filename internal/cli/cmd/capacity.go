@@ -17,13 +17,18 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
-	"github.com/birdtable/skein/internal/view"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
-// capacityConfig is what the plan reads the machine with: the view's own,
-// and the tests' made-up machine.
-var capacityConfig = view.ReaderConfig //nolint:gochecknoglobals // the seam the tests swap for their made-up machine
+// capacityConfig is what the plan reads the machine with: the reader's
+// defaults with machine.toml's readers handed in, and the tests' made-up machine.
+var capacityConfig = machineReaderConfig //nolint:gochecknoglobals // the seam the tests swap for their made-up machine
+
+// machineReaderConfig is the reader over this machine, under d: the reader's
+// defaults, with machine.toml's readers, the machine file's, handed in.
+func machineReaderConfig(d paths.Dirs) (read.Config, error) {
+	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: machine.ReadView})
+}
 
 // CapacityPlan prints the plan for one machine.toml profile over the
 // project's roster. Done with a cap, failed when a role's cost could not be

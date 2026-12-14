@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -43,6 +44,8 @@ func BenchmarkAHeldFleetsRound(b *testing.B) {
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	ctx := context.Background()
 	nudged := map[string]int{}
+	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, func(string, ...any) {})
+	defer bg.Wait()
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
@@ -55,6 +58,6 @@ func BenchmarkAHeldFleetsRound(b *testing.B) {
 		}
 		release, _ := loop.Turn(ctx, fl.Roster.Project)
 		plan.Apply(ctx, pl, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil)))
-		endRound(ctx, release, fl, nudged, pl.OnDiskFloor())
+		endRound(ctx, release, fl, nudged, pl.OnDiskFloor(), bg)
 	}
 }

@@ -7,7 +7,7 @@ import (
 
 // The candidate build docs/releasing.md names is one task that builds both
 // programs a release carries, from any clone, stamped with the version given
-// on the command line: skein with the page, skein-engine with cgo, into one
+// on the command line: skein, skein-engine with cgo, into one
 // folder, each then saying its version. The stamp's VERSION is a template,
 // so the command line's wins over git's.
 //
@@ -30,10 +30,8 @@ func TestTheCandidateBuildIsTheCommandTheDocsName(t *testing.T) {
 		task = task[:end]
 	}
 	for _, want := range []string{
-		"    desc: ",                    // task --list shows it
-		"deps: [release-page]",          // the page built from its lock, outside any tier
-		"vars: *page",                   // the stamp's VERSION and COMMIT
-		"-overlay {{shellQuote .PAGE}}", // skein carries the page
+		"    desc: ",   // task --list shows it
+		"vars: *build", // the stamp's VERSION and COMMIT
 		`-X main.version={{.VERSION}} -X main.commit={{.COMMIT}}`,
 		"CGO_ENABLED=1 ",                 // skein-engine's databases are DuckDB's
 		"/skein{{exeExt}} ./cmd/skein\n", // both programs, into one folder
@@ -49,6 +47,6 @@ func TestTheCandidateBuildIsTheCommandTheDocsName(t *testing.T) {
 		t.Errorf("the candidate task runs as a member, which a branch's clone skips:\n%s", task)
 	}
 	if want := "  VERSION: '{{if .VERSION}}{{.VERSION}}{{else}}{{.DESCRIBED}}{{end}}'\n"; !strings.Contains(tf, want) {
-		t.Errorf("the page's VERSION is not %q: a VERSION typed on the command line would lose to git's", strings.TrimSpace(want))
+		t.Errorf("the build's VERSION is not %q: a VERSION typed on the command line would lose to git's", strings.TrimSpace(want))
 	}
 }

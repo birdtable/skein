@@ -164,6 +164,35 @@ func TestTheEngineBookSaysWhatItCouldNotDo(t *testing.T) {
 	}
 }
 
+// Each ask of the Engine for the ledger is counted, with the lines it
+// handed back, so a worker's round can say what it asked: a read that holds
+// the chain asks from its last line, and the line it already held comes
+// back in the count.
+//
+// What it costs when this fails: a round that reads the whole ledger again
+// and again reads as one that asked nothing.
+func TestAskingTheEngineForTheLedgerIsCounted(t *testing.T) { //nolint:paralleltest // serial: the counts are the process's, and a parallel read would move them
+	f := &fakeEngine{chains: "a"}
+	e, _ := engineBook(f)
+	d := paths.Dirs{State: "state"}
+	for _, reason := range []string{"one", "two", "three"} {
+		if err := e.Add(t.Context(), d, Line{Schema: Schema, Project: "acme", Action: Sent, Reason: reason}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asks, lines := Asked()
+	if _, _, err := e.Lines(d, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.Lines(d, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	gotAsks, gotLines := Asked()
+	if gotAsks-asks != 2 || gotLines-lines != 4 {
+		t.Errorf("two reads counted %d asks and %d lines, want 2 and 4: the whole chain, then its last line again", gotAsks-asks, gotLines-lines)
+	}
+}
+
 // A process told where the chain stood asks only from that line on, holds
 // nothing, and learns the lines past it; a chain shorter now, or another
 // that does not hold that line, is told as moved (total 0), never as

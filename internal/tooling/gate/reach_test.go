@@ -21,9 +21,7 @@ import (
 
 // reachRepo is fixtureRepo with more on main: a test in internal/c planted to
 // fail; a fixture of internal/c's tests under testdata; a page internal/a
-// embeds; the view's web package, which embeds the built page under dist; the
-// command package whose tests hold the README's pictures; the page's source
-// under site/; an adapter; a package the machine-reads list names; and one
+// embeds; the command package whose tests hold the README's pictures; an adapter; a package the machine-reads list names; and one
 // with a test file under the build constraint machine.
 func reachRepo(t *testing.T) plant {
 	t.Helper()
@@ -34,11 +32,8 @@ func reachRepo(t *testing.T) plant {
 		"internal/c/testdata/deep/a.txt":                     "a\n",
 		"internal/a/page.go":                                 "package a\n\nimport _ \"embed\"\n\n//go:embed page.html\nvar Page string\n",
 		"internal/a/page.html":                               "<p>a</p>\n",
-		"internal/surfaces/view/web/web.go":                  "package web\n\nimport \"embed\"\n\n//go:embed all:dist\nvar Dist embed.FS\n",
-		"internal/surfaces/view/web/dist/index.html":         "<p>the page</p>\n",
 		"internal/cli/cmd/cmd.go":                            "package cmd\n",
 		"internal/cli/cmd/screens_test.go":                   "package cmd\n\n// It draws the README's pictures.\n",
-		"site/src/pages/index.astro":                         "<p>the page</p>\n",
 		"internal/adapters/proc/proc.go":                     "package proc\n",
 		"internal/d/d.go":                                    "package d\n",
 		"internal/tooling/repo/testdata/machine-reads/d.txt": "# package internal/d\n",
@@ -192,7 +187,7 @@ func testsOnABranchPush(ms []gatefile.Member, taskfile string) []string {
 	for _, m := range ms {
 		b := taskBlock(taskfile, m.Run)
 		if slices.Contains(fast, m.ID) && (slices.Contains(testKinds(), m.Kind) ||
-			strings.Contains(b, "go test") || strings.Contains(b, "{{.HATCH}} tests") || strings.Contains(b, "{{.NPM}}")) {
+			strings.Contains(b, "go test") || strings.Contains(b, "{{.HATCH}} tests")) {
 			out = append(out, m.ID)
 		}
 	}
@@ -261,7 +256,6 @@ func TestAChangedTestdataOrEmbedSelectsItsPackage(t *testing.T) {
 		{"a fixture of a package's tests", "internal/c/testdata/rows.json", []string{"internal/c"}, []string{"internal/a"}},
 		{"a fixture deep in testdata", "internal/c/testdata/deep/a.txt", []string{"internal/c"}, []string{"internal/a"}},
 		{"an embedded page, and its importers", "internal/a/page.html", []string{"internal/a", "internal/b", "cmd/skein"}, []string{"internal/c"}},
-		{"a page embedded from below", "internal/surfaces/view/web/dist/index.html", []string{"internal/surfaces/view/web"}, []string{"internal/a", "internal/c"}},
 	} {
 		got := p.change(t, "b"+strings.NewReplacer("/", "-", ".", "-").Replace(c.path), c.path, "changed\n")
 		for _, w := range c.want {
@@ -274,28 +268,6 @@ func TestAChangedTestdataOrEmbedSelectsItsPackage(t *testing.T) {
 				t.Errorf("%s: a change to %s selected %s, which it does not reach: %v", c.name, c.path, n, got)
 			}
 		}
-	}
-}
-
-// A change to the page's source reaches the Go test that holds the README's
-// pictures current (internal/cli/cmd) and the package that carries the built
-// page (internal/surfaces/view/web), so a page-only push cannot pass the push and fail
-// at verify (#181). No Go file names site/, so gta alone sees nothing.
-//
-// What it costs when this fails: stale pictures in the README are found at
-// task verify, minutes later, not at the push.
-func TestAPageChangeReachesTheTestOfTheREADMEsScreens(t *testing.T) {
-	t.Parallel()
-	p := reachRepo(t)
-	got := p.change(t, "page", "site/src/pages/index.astro", "<p>a new page</p>\n")
-	for _, w := range []string{"internal/cli/cmd", "internal/surfaces/view/web"} {
-		if !slices.Contains(got, w) {
-			t.Errorf("a page change did not select %s: %v", w, got)
-		}
-	}
-	// The control: what the page does not reach stays out.
-	if slices.Contains(got, "internal/c") {
-		t.Errorf("a page change selected internal/c: %v", got)
 	}
 }
 
