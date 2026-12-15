@@ -249,11 +249,13 @@ type NeedsYou struct {
 	Project string `json:"project"`
 	Agent   string `json:"agent,omitempty"`
 	// Kind is what a person can do: permission prompt, question, trust or
-	// login, refused stand-down (state.NeedOf), or notices, the project's
+	// login, refused stand-down (state.NeedFor), or notices, the project's
 	// notices to the operator not getting through (spec.FailingOf), which
 	// names no agent, or stalled, a heavy-job slot held by a run that uses
 	// no CPU time (spec.StalledSlot), named by its holder, which is "this
-	// machine"'s and no project's where it is a pid. Nothing else is a need.
+	// machine"'s and no project's where it is a pid, or guard at its limit,
+	// a queued start only a person lifts (contract.PersonGuards), or engine
+	// down, the project's, which names no agent. Nothing else is a need.
 	Kind string `json:"kind"`
 	// Since is when the need began, null when nothing said: never
 	// the zero time.
@@ -327,7 +329,7 @@ type Agent struct {
 	Desired string     `json:"desired,omitempty"` // "on demand" beside not started
 	// HeldByLimit is true while an account's limit holds the agent's start
 	// back: the page's one mark of it, a dot on the Accounts button. A limit
-	// is never a Needs you item (state.NeedOf).
+	// is never a Needs you item (state.NeedFor).
 	HeldByLimit bool     `json:"heldByLimit,omitempty"`
 	Annotate    []string `json:"annotate,omitempty"` // background, compacting, rate limit until 09:40
 	// Responsibility is the roster's summary for the agent, or its kind's,

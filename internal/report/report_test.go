@@ -276,7 +276,7 @@ func TestFailedVerdictsOnHyphenatedSubjectsAreFailuresAndNeedsYouIsUnchanged(t *
 		t.Errorf("failures: %+v", r.Failures)
 	}
 	if md := Markdown(r); !strings.Contains(md, "## Needs you: 0 items") || !strings.Contains(md, "waiting for E2E 1 (1 min)") {
-		t.Errorf("Needs you stays as NeedOf gives it, and the waiting count has its minutes:\n%s", md)
+		t.Errorf("Needs you stays as NeedFor gives it, and the waiting count has its minutes:\n%s", md)
 	}
 }
 
