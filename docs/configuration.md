@@ -561,7 +561,8 @@ round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
   but not the watch's own line or a guard's answer);
 - a session's start, end, turn's end or wait;
-- the roster changing;
+- a file the roster was read from changing: skein.toml, machine.toml, a
+  kind's or an agent's file, or one of the instruction files;
 - memory freed while a start waits on it;
 - a held start's time.
 

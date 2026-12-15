@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -33,12 +34,15 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// --log's day log: the Engine runs one worker for a fleet, so its file
 	// has one writer
 	defer WatchLog(fl.WatchLog)()
-	// The roster is a trigger too: a cap raised in the file starts what it
-	// queued, with nothing else happening.
 	// whether the last round queued a start on memory, which Freed reads
 	// memory only while it did
 	var onMemory atomic.Bool
-	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book), plan.Changed(watchPoll(), fl.Roster.Path())}
+	// The roster's tree is a trigger too: a cap raised in skein.toml,
+	// machine.toml or a kind's file starts what it queued, with nothing
+	// else happening. Each round leaves the print of the tree it read.
+	var printed atomic.Pointer[config.Fingerprint]
+	printed.Store(fl.treePrint())
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book), plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor, onMemory.Load))
@@ -93,6 +97,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 				rd.Step("reading")
 				return release
 			})
+			printed.Store(fl.treePrint())
 			rd.Step("apply")
 			if applied != "" {
 				con.Change("%s", applied)
@@ -181,4 +186,14 @@ func safetyEvery(fl *crew) time.Duration {
 		return plan.NoFloor
 	}
 	return every
+}
+
+// treePrint is the print of the tree fl was read from, nil where it has no
+// tree.
+func (fl *crew) treePrint() *config.Fingerprint {
+	if fl.Tree == nil {
+		return nil
+	}
+	p := fl.Tree.Fingerprint()
+	return &p
 }
