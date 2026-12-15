@@ -43,8 +43,8 @@ vars:
   # own time, and CI's unloaded runner hold the speed).
   NEW_TEST_TIMEOUT: 30s
   # The repo-checks member's own timeout, a hang's detector and a fixed number: its packages are a build and
-  # a run of tooling/repo's tests, 25 to 73 s a push under load, which the 60 s above cut off (SKEIN_REPO_TIMEOUT sets it).
-  REPO_TIMEOUT: '{{default "180s" .SKEIN_REPO_TIMEOUT}}'
+  # a run of tooling/repo's tests, 25 to 73 s a push under load, which the 60 s above cut off (SKEIN_REPO_TIMEOUT sets it, else SKEIN_TEST_TIMEOUT, the one a push hook passes on).
+  REPO_TIMEOUT: '{{default (default "180s" .SKEIN_TEST_TIMEOUT) .SKEIN_REPO_TIMEOUT}}'
   ACCEPT_TIMEOUT: '{{default "60s" .SKEIN_ACCEPT_TIMEOUT}}'
   # The race over every package (TESTALL: proof-go, release) takes the proof's timeout: on the
   # Linux box it took 141 to 166 s at low load (25q), past 120 s.
