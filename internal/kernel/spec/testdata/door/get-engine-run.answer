@@ -49,6 +49,7 @@ processes[].rounds[].steps[].ms float64
 processes[].rounds[].ledger_asks int64
 processes[].rounds[].ledger_lines int64
 processes[].rounds[].unread []string omitempty
+processes[].rounds[].failed string omitempty
 processes[].unread []string omitempty
 routes []spec.EngineRoute
 routes[].route string

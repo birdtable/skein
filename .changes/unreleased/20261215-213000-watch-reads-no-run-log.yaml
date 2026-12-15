@@ -1,0 +1,2 @@
+body: '- A fleet''s round in the Engine''s worker no longer reads the fleet''s run logs, which nothing in the round used: each round fetched the run logs'' clone when it was stale, listed it and read every day''s file of the last day again, about a second of git on a loaded machine and more when it fetched. The morning report still reads them.'
+time: 2026-12-15T21:30:00.000000+01:00

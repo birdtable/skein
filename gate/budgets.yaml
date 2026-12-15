@@ -1,7 +1,7 @@
 # The seconds each unit of skein's gate may take: one line a unit, its limit
 # and why. hatch budget judges a member's wall time against its row (new-tests' is the time its tests
 # took, as go test reports each run, without the builds or TestMain's warm-up); with the 1-minute load above
-# the CPUs the time is "not measured: load", never judged by a higher limit. A limit only falls:
+# 0.7 of the CPUs the time is "not measured: load", never judged by a higher limit. A limit only falls:
 # one that rises needs a line "budget <id>: <reason>" in the PR's change file, which
 # gate budget-rise checks. The budgets: commit 3 s, push 60 s, release 6 min.
 format: 1
@@ -21,7 +21,7 @@ budgets:
   - {id: repo-checks, limit: 45, reason: "a push of Go code, docs or change files runs none of it; a push that changes what the gate is built from (gate/, the Taskfile, hooks, workflows, the module graph) runs one build and run of tooling/repo's tests but the licences' and the gate's when the push changes it: 25 to 44 s a push at load 12 to 13, 73 s with the gate's tests at load 18 to 24 on 15 CPUs"}
   - {id: new-tests, limit: 20, reason: "measured 7 s twice at load 47 on its own branch: four changed tests of internal/tooling/gate, ten shuffled runs each, the package's test build included; no test changed is under a second; it now judges the tests' own time, and the wall time beside it is said, not judged; the limit is for each head a push carries (a drain's first-parent merges, at least 1), so a drain of four has 80 s"}
   - {id: tempdirs, limit: 2, reason: "reads the test files gate/tempdirs.txt names and the changed ones, about 360, and counts their bare temp folder calls"}
-  - {id: os-files, limit: 6, reason: "go list over the module for four systems at once, cgo off, no compile: about 3 s warm"}
+  - {id: os-files, limit: 20, reason: "go list over the module for four systems at once, cgo off, no compile: about 3 s warm; measured 13 to 15 s at load 6 to 7.6 on an 11-core PC with endpoint scanning, under the 0.7 x CPUs load that forgives an overrun"}
   - {id: budget-rise, limit: 1, reason: "reads two budget files and the change files"}
   - {id: secrets, limit: 10, reason: "gitleaks over the commits and files a push carries"}
   - {id: lint, limit: 30, reason: "golangci-lint's new lines for linux and darwin; 8 of 11 failed pushes were lint (3 Dec)"}

@@ -138,6 +138,9 @@ type EngineRound struct {
 	LedgerAsks  int64             `json:"ledger_asks"`
 	LedgerLines int64             `json:"ledger_lines"`
 	Unread      []string          `json:"unread,omitempty"`
+	// Failed is why the round failed, "" for one that ran: a failed round
+	// planned nothing and applied nothing.
+	Failed string `json:"failed,omitempty"`
 }
 
 // EngineRoundStep is one step of a round and its wall time, a step run

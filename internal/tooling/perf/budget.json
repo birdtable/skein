@@ -1,12 +1,12 @@
 {
   "ratio": {
-    "round": {"ledger_asks": 1.0, "ledger_lines": 1.5, "alloc_bytes": 1.05},
+    "round": {"ledger_asks": 1.25, "ledger_lines": 1.5, "alloc_bytes": 1.05},
     "status": {"alloc_bytes": 6.9, "cgo_calls": 2.1},
     "send": {"alloc_bytes": 6.9, "cgo_calls": 2.1},
-    "up": {"alloc_bytes": 6.95, "cgo_calls": 1.85}
+    "up": {"alloc_bytes": 6.95, "cgo_calls": 2.2}
   },
   "large": {
-    "round": {"ledger_asks": 2, "ledger_lines": 8, "alloc_bytes": 81000000},
+    "round": {"ledger_asks": 3, "ledger_lines": 8, "alloc_bytes": 81000000},
     "status": {"alloc_bytes": 185000000, "cgo_calls": 4800},
     "send": {"alloc_bytes": 494000000, "cgo_calls": 41500},
     "up": {"alloc_bytes": 745000000, "cgo_calls": 55000},

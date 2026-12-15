@@ -30,14 +30,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 	if x, ok := fl.folds(); ok {
 		last = x.LastQueued()
 	} else if lines, _, err := fl.readLedger(); err == nil {
-		for _, l := range lines {
-			switch l.Action {
-			case ledger.Queued:
-				last[l.Agent] = l.Reason
-			case ledger.Started, ledger.Resumed:
-				delete(last, l.Agent)
-			}
-		}
+		last = ledger.LastQueued(lines)
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: fl.runtime(), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
 		Provide: fl.Provide, Running: fl.launchCheck, Pause: pause,

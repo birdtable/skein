@@ -146,3 +146,25 @@ func TestAServedCommandIsKeptApartFromTheRounds(t *testing.T) {
 		t.Error("a nil Rounds kept a command served")
 	}
 }
+
+// A round failed keeps its error, cut to whyKept bytes, and one that ran
+// keeps none.
+//
+// What it costs when this fails: status can't tell a fleet whose every
+// round fails from one whose rounds run.
+func TestARoundKeepsWhyItFailed(t *testing.T) {
+	t.Parallel()
+	r := &Rounds{Now: time.Now}
+	rd := r.Start("the floor timer")
+	rd.Fail(errors.New(strings.Repeat("x", 2*whyKept)))
+	rd.End()
+	rd = r.Start("the floor timer")
+	rd.Fail(nil)
+	rd.End()
+	got := r.Last()
+	if len(got) != 2 || got[0].Failed != strings.Repeat("x", whyKept) || got[1].Failed != "" {
+		t.Errorf("rounds: %+v", got)
+	}
+	var none *Round
+	none.Fail(errors.New("nothing measured")) // a nil round measures nothing
+}

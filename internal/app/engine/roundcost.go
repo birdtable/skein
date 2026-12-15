@@ -54,6 +54,8 @@ type Round struct {
 	steps   []spec.EngineRoundStep
 	stepped map[string]int
 	command bool // a command served, kept among the served, not the rounds
+	// failed is why the round failed (Fail); a served command keeps it empty
+	failed string
 }
 
 // Start begins measuring a round run for why.
@@ -91,6 +93,18 @@ func (rd *Round) Step(name string) {
 	rd.step, rd.stepAt = name, now
 }
 
+// Fail marks the round failed by err, kept to whyKept bytes; a nil err
+// marks nothing.
+func (rd *Round) Fail(err error) {
+	if rd == nil || err == nil {
+		return
+	}
+	rd.failed = err.Error()
+	if len(rd.failed) > whyKept {
+		rd.failed = strings.ToValidUTF8(rd.failed[:whyKept], "")
+	}
+}
+
 // End ends the round and its step, and keeps it among the last RoundsKept.
 func (rd *Round) End() {
 	if rd == nil {
@@ -101,7 +115,7 @@ func (rd *Round) End() {
 	rd.endStep(now)
 	spent, asked := runcost.Read(r.CPU).Since(rd.spent), r.asked()
 	out := spec.EngineRound{At: now.UTC(), Why: rd.why, WallMS: ms(now.Sub(rd.start)), AllocBytes: spent.AllocBytes, GCCPUMS: ms(spent.GCCPU),
-		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines}
+		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed}
 	if spent.CPUErr != nil {
 		out.Unread = append(out.Unread, "cpu: "+spent.CPUErr.Error())
 	} else {

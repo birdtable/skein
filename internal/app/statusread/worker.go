@@ -25,6 +25,9 @@ type Worker struct {
 	// Cost is what the worker spent on its last rounds, as it told the
 	// Engine; nil where the Engine holds none of its rounds.
 	Cost *Cost `json:"cost,omitempty"`
+	// Failing is the worker's last rounds failing in a row, nil where its
+	// last round ran or none is held.
+	Failing *Failing `json:"failing,omitempty"`
 }
 
 // CostLine is the worker's cost as status says it, none where it is unknown.
