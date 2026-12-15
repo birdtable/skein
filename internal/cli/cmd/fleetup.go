@@ -200,9 +200,10 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that
-// starts them as room frees. A queue is never "needs you": what holds a
-// start is a guard's limit, which no one can lift by answering
-// (state.NeedOf), and each queued agent says what holds it.
+// starts them as room frees. A start held behind its lead or an account's
+// limit needs no one; one a guard holds at its limit that only a person
+// lifts is in Needs you (state.NeedFor), and each queued agent says what
+// holds it.
 func heldEnding(started, held int) ui.Ending {
 	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --apply --watch")+" starts them as room frees")
 }

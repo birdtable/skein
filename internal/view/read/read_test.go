@@ -414,7 +414,7 @@ func TestHomeIsEveryProjectAndTheMachine(t *testing.T) {
 		kinds += n.Kind + ","
 	}
 	// claude:work is over the switch line, and no one can lift a limit:
-	// it is told in the accounts, never as a need (state.NeedOf)
+	// it is told in the accounts, never as a need (state.NeedFor)
 	if kinds != "question," {
 		t.Errorf("needs you %s: %+v", kinds, h.NeedsYou)
 	}
