@@ -20,7 +20,7 @@ func keptRepo(t *testing.T, files map[string]string) (Paths, string) {
 	repo, mach := filepath.Join(root, "roster"), filepath.Join(root, "xdg", "skein")
 	for name, body := range files {
 		dir := repo
-		if name == "machine.toml" {
+		if name == "machine.toml" || name == MachineMD {
 			dir = mach
 		}
 		write(t, filepath.Join(dir, name), body)
