@@ -15,8 +15,11 @@ import (
 // The store's defaults.
 const (
 	// DefaultKeepDays is how many days a database keeps a session's detail
-	// (schema/record's class detail) where keep_days is unset.
-	DefaultKeepDays = 400
+	// (schema/record's class detail) where keep_days is unset. Its totals
+	// and the facts are kept for good, so a month of detail is what a
+	// person reads back; 400 days held a 30-agent fleet's file at its size
+	// limit.
+	DefaultKeepDays = 30
 	// DefaultSweepEvery is how often the Engine sweeps each database where
 	// [store] sweep_every is unset.
 	DefaultSweepEvery = 24 * time.Hour

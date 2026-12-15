@@ -3,6 +3,8 @@
 package store
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"os"
@@ -113,8 +115,78 @@ func TestSweepAgesDetailOnly(t *testing.T) {
 			t.Errorf("%s's cut-off %s, want %s", s.Table, s.Cutoff, cutoff())
 		}
 	}
-	if want := map[string]int64{"events": 3, "tool_calls": 1, "api_calls": 1, "steps": 1}; !maps.Equal(deleted, want) {
+	if want := map[string]int64{"events": 3, "tool_calls": 1, "api_calls": 1, "steps": 1, "content": 0}; !maps.Equal(deleted, want) {
 		t.Errorf("deleted %v, want %v", deleted, want)
+	}
+}
+
+// A payload goes once no event and no ledger line names it: an old,
+// totalled session's, after its event went. One a fresh event names stays,
+// so does one an old and a fresh event share, and so does a ledger line's,
+// which the chain reads back whole.
+//
+// What it costs when this fails: the events go and their payloads, the
+// bulk of a fleet's file, stay for good, so neither keep_days nor the size
+// limit shrinks the file.
+func TestSweepDeletesContentNoRowNames(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	ctx := t.Context()
+	payload := func(bytes string) string {
+		t.Helper()
+		sum := sha256.Sum256([]byte(bytes))
+		d := hex.EncodeToString(sum[:])
+		sqlExec(t, w, `INSERT INTO content (digest, bytes) VALUES (?, ?)`, d, []byte(bytes))
+		return d
+	}
+	aSession(t, w, "s-old", "old", old(), true)
+	aSession(t, w, "s-new", "new", fresh(), true)
+	gone, kept, shared := payload("gone"), payload("kept"), payload("shared")
+	for _, e := range []struct {
+		id, session, digest string
+		at                  time.Time
+	}{{"old-big", "s-old", gone, old()}, {"old-shared", "s-old", shared, old()}, {"new-big", "s-new", kept, fresh()}, {"new-shared", "s-new", shared, fresh()}} {
+		sqlExec(t, w, `INSERT INTO events (id, "at", kind, src, session_id, data_digest, data_bytes) VALUES (?, ?, 'hook', 'claude', ?, ?, 1)`,
+			e.id, e.at, e.session, e.digest)
+	}
+	head, err := w.Head(ctx, "box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, err := ledger.Next(head, ledger.Line{Machine: "box", At: old(), Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Append(ctx, line); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := w.Sweep(ctx, cutoff())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rowCount(t, w, "content", `digest = ?`, gone) != 0 {
+		t.Error("the payload only a swept event named was kept")
+	}
+	for name, d := range map[string]string{"kept": kept, "shared": shared} {
+		if rowCount(t, w, "content", `digest = ?`, d) != 1 {
+			t.Errorf("the %s payload, which a fresh event names, went", name)
+		}
+	}
+	if n := rowCount(t, w, "content", "TRUE"); n != 3 {
+		t.Errorf("content holds %d rows after the sweep, want the fresh events' 2 and the ledger line's", n)
+	}
+	if lines := chainOf(t, w); len(lines) != 1 || lines[0].Reason != "the roster" {
+		t.Errorf("the ledger after the sweep: %v", said(lines))
+	}
+	var swept *spec.Swept
+	for i := range got {
+		if got[i].Table == "content" {
+			swept = &got[i]
+		}
+	}
+	if swept == nil || swept.Deleted != 1 || !swept.Cutoff.Equal(cutoff()) {
+		t.Errorf("the sweep says of content %+v, want 1 row at %s", swept, cutoff())
 	}
 }
 

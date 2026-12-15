@@ -21,7 +21,7 @@ func readStore(t *testing.T, body string) (Config, error) {
 	return ReadConfig(p)
 }
 
-// Unset, [store] and [inbox] are retain's defaults: 400 days of detail, a
+// Unset, [store] and [inbox] are retain's defaults: 30 days of detail, a
 // sweep a day, a week of long notes; set, they are what is written.
 //
 // What it costs when this fails: a machine with no [store] keeps its detail
@@ -32,17 +32,17 @@ func TestStoreSettingsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.KeepDays() != 400 || c.SweepEvery() != 24*time.Hour || c.NoteKeepDays() != 7 {
+	if c.KeepDays() != 30 || c.SweepEvery() != 24*time.Hour || c.NoteKeepDays() != 7 {
 		t.Errorf("unset: keep %d, every %s, notes %d", c.KeepDays(), c.SweepEvery(), c.NoteKeepDays())
 	}
-	if retain.DefaultKeepDays != 400 || retain.DefaultSweepEvery != 24*time.Hour || retain.DefaultNoteKeepDays != 7 {
+	if retain.DefaultKeepDays != 30 || retain.DefaultSweepEvery != 24*time.Hour || retain.DefaultNoteKeepDays != 7 {
 		t.Errorf("the defaults moved: %d, %s, %d", retain.DefaultKeepDays, retain.DefaultSweepEvery, retain.DefaultNoteKeepDays)
 	}
-	c, err = readStore(t, "[store]\nkeep_days = 30\nsweep_every = \"6h\"\n[inbox]\nnote_keep_days = 2\n")
+	c, err = readStore(t, "[store]\nkeep_days = 90\nsweep_every = \"6h\"\n[inbox]\nnote_keep_days = 2\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.KeepDays() != 30 || c.SweepEvery() != 6*time.Hour || c.NoteKeepDays() != 2 {
+	if c.KeepDays() != 90 || c.SweepEvery() != 6*time.Hour || c.NoteKeepDays() != 2 {
 		t.Errorf("set: keep %d, every %s, notes %d", c.KeepDays(), c.SweepEvery(), c.NoteKeepDays())
 	}
 }
