@@ -54,7 +54,7 @@ func (m *Model) View() string {
 func (m *Model) fleetRows() []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	if !m.told {
-		rows = append(rows, widgets.PanelRow{Text: "A fleet is the team of Claude Code agents one skein.toml names.", Dim: true}, widgets.PanelRow{})
+		rows = append(rows, widgets.PanelRow{Text: "A fleet is the team of coding agents one skein.toml names.", Dim: true}, widgets.PanelRow{})
 	}
 	if n := m.world.open(); m.world.Engine == EngineDown && n > 0 {
 		rows = append(rows, widgets.PanelRow{Text: "The Engine is down. " + agentsOpen(n) + " still open, but every tool"},
