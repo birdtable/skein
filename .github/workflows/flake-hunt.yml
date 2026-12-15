@@ -1,41 +1,12 @@
-# One test, many times over, by hand: pick the test, its package, how many runs, the system, the
-# race detector and the commit. birdtable/ci's go-flake-hunt.yml runs it (docs/go-flake-hunt.md
-# there): count is the runs in each job, shards the jobs, and a job has 10 minutes. It holds no
-# secret and its token reads the contents alone.
+# On this branch alone, the flake hunt's dispatch runs the Engine's budget run at the epic's sizes:
+# the acceptance case that runs a real skein-engine and its worker on a made-up 40-agent fleet at
+# three days against three weeks of history (SKEIN_BUDGET_SCALE=1), on a hosted runner. Its table is
+# in the log, kept as an artifact. The branch never merges; main's flake hunt is unchanged. It holds
+# no secret and its token reads the contents alone.
 name: flake-hunt
 
 on:
   workflow_dispatch:
-    inputs:
-      test:
-        description: the test, by its whole name (TestX or FuzzX)
-        type: string
-        required: true
-      package:
-        description: its package, such as ./internal/jobs
-        type: string
-        required: true
-      count:
-        description: how many times each job runs it, from 1 to 1000
-        type: string
-        default: '200'
-      shards:
-        description: how many jobs run it, from 1 to 10
-        type: string
-        default: '1'
-      os:
-        description: the system
-        type: choice
-        options: [ubuntu-latest, macos-latest, windows-latest]
-        default: ubuntu-latest
-      race:
-        description: under the race detector
-        type: boolean
-        default: false
-      sha:
-        description: the commit, 40 hex digits (empty is the branch's head)
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -56,14 +27,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 jobs:
-  hunt:
+  budget:
     if: ${{ !github.event.repository.private }}
-    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
-    with:
-      test: ${{ format('^{0}$', inputs.test) }}
-      packages: ${{ inputs.package }}
-      count: ${{ inputs.count }}
-      shards: ${{ inputs.shards }}
-      systems: ${{ format('["{0}"]', inputs.os) }}
-      race: ${{ inputs.race }}
-      sha: ${{ inputs.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: the budget run
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOFLAGS: -mod=mod
+          SKEIN_TEST: all
+          SKEIN_ACCEPT_TIMEOUT: 60m
+          SKEIN_BENCH: '1'
+          SKEIN_BUDGET_SCALE: '1'
+        run: |
+          set -o pipefail
+          echo "tree $(git rev-parse 'HEAD^{tree}') at $(git rev-parse HEAD), $(nproc) CPUs, load $(cut -d' ' -f1 /proc/loadavg)"
+          go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$' -count=1 -v -timeout 65m 2>&1 | tee budget-run.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: budget-run-${{ github.sha }}
+          path: budget-run.log
