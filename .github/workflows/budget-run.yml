@@ -1,0 +1,176 @@
+# The Engine's budget run on a hosted runner, at the PR's head or any ref, beside the same run on main
+# (or the ref `base` names): the acceptance case that runs a real skein-engine and its worker on a
+# made-up fleet (internal/tooling/acceptance, SKEIN_BENCH=1) at the small sizes or the epic's
+# (SKEIN_BUDGET_SCALE=1, "full": three weeks past 200 MB against three days, which the operator's
+# machine cannot hold). By hand: workflow_dispatch, on the ref to measure or with `ref`. By label:
+# `ci:budget` on a pull request runs it at the head. Its tables are the job summary, kept as an
+# artifact, and a comment on the pull request when the run is for one. The fleet's databases are kept
+# in actions/cache by size and by the code that builds them. It holds no secret; the jobs that run a
+# ref's code read the contents alone, and only `comment`, which runs none, may write a pull request.
+name: budget-run
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: the sizes, small or the epic's full
+        type: choice
+        options: [small, full]
+        default: small
+      ref:
+        description: the ref to measure (empty is the ref this run was dispatched on)
+        type: string
+        default: ''
+      base:
+        description: the ref to compare it with
+        type: string
+        default: main
+      pr:
+        description: a pull request's number, to post the table on (empty posts nothing)
+        type: string
+        default: ''
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+# A newer run for a pull request's label cancels the one before it; a dispatch, main's or a tag's
+# never cancels another.
+concurrency:
+  group: budget-run-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  run:
+    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'ci:budget') }}
+    name: run ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    # the ref's table is the news, and its broken limit is red; main's own run never holds it
+    continue-on-error: ${{ matrix.side == 'base' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [head, base]
+    env:
+      SCALE: ${{ inputs.scale == 'full' && '1' || '0' }}
+      REF: ${{ matrix.side == 'base' && (inputs.base || 'main') || (inputs.ref || github.event.pull_request.head.sha || github.sha) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # the databases' key is their size and the code that builds them; a run that fails a limit still
+      # keeps them, so the save is its own step
+      - id: fixtures
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/budget-fixtures
+          key: budget-fixtures-${{ env.SCALE }}-${{ hashFiles('internal/tooling/perf/**') }}
+          restore-keys: budget-fixtures-${{ env.SCALE }}-
+      - name: the budget run
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOFLAGS: -mod=mod
+          SKEIN_TEST: all
+          SKEIN_ACCEPT_TIMEOUT: 120m
+          SKEIN_BENCH: '1'
+          SKEIN_BUDGET_SCALE: ${{ env.SCALE }}
+          SKEIN_BUDGET_FIXTURES: ${{ runner.temp }}/budget-fixtures
+          SIDE: ${{ matrix.side }}
+        run: |
+          mkdir -p "$SKEIN_BUDGET_FIXTURES" out
+          echo "$SIDE: tree $(git rev-parse 'HEAD^{tree}') at $(git rev-parse HEAD), $(nproc) CPUs, load $(cut -d' ' -f1 /proc/loadavg)" | tee out/where.txt
+          set +e
+          go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$' -count=1 -v -timeout 130m 2>&1 | tee out/budget-run.log
+          status=${PIPESTATUS[0]}
+          # the table is the log lines the case's t.Log wrote after its own marker, up to the next test line
+          awk '/budgetrun_test\.go:[0-9]+: *$/ {on=1; next} on && /^(---|===|FAIL|PASS|ok)/ {on=0} on && /budgetrun_test\.go:[0-9]+: / {on=0} on {sub(/^    /, ""); print}' out/budget-run.log > out/table.txt
+          echo "$status" > out/status.txt
+          exit "$status"
+      - name: keep the databases
+        if: ${{ always() && steps.fixtures.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/budget-fixtures
+          key: budget-fixtures-${{ env.SCALE }}-${{ hashFiles('internal/tooling/perf/**') }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: budget-run-${{ matrix.side }}
+          path: out
+
+  table:
+    if: ${{ !github.event.repository.private && always() && needs.run.result != 'skipped' }}
+    needs: run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: in
+      - name: the tables, head against base
+        env:
+          SCALE: ${{ inputs.scale || 'small' }}
+        run: |
+          {
+            echo "<!-- budget-run -->"
+            echo "## Budget run, $SCALE sizes"
+            echo
+            for side in head base; do
+              echo "**$side**: $(cat "in/budget-run-$side/where.txt" 2>/dev/null || echo 'no run')"
+              echo
+              if [ -s "in/budget-run-$side/table.txt" ]; then
+                echo '```'
+                cat "in/budget-run-$side/table.txt"
+                echo '```'
+              else
+                echo "_no table: the run stopped before it, see its log_"
+              fi
+              echo
+            done
+            if [ -s in/budget-run-head/table.txt ] && [ -s in/budget-run-base/table.txt ]; then
+              echo "**head against base** (a line starting with - is base's, with + head's)"
+              echo
+              echo '```diff'
+              diff -u in/budget-run-base/table.txt in/budget-run-head/table.txt | tail -n +3 || true
+              echo '```'
+            fi
+          } > table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: budget-run-table
+          path: table.md
+
+  # The one job that may write a pull request. It checks out and runs nothing of the ref: it posts
+  # the table the last job made, as one comment kept up to date by its marker.
+  comment:
+    if: ${{ !github.event.repository.private && needs.table.result == 'success' && (github.event_name == 'pull_request' || inputs.pr != '') }}
+    needs: table
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: budget-run-table
+      - name: post it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          case "$PR" in ''|*[!0-9]*) echo "not a pull request number: $PR"; exit 1 ;; esac
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate -q '.[] | select(.body | startswith("<!-- budget-run -->")) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@table.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@table.md > /dev/null
+          fi
