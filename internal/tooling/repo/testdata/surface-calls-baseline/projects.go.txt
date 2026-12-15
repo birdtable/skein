@@ -1,4 +1,3 @@
-projects.go formation.FileName
 projects.go formation.Load
 projects.go registry.Find
 projects.go registry.Forget
@@ -6,7 +5,6 @@ projects.go registry.Missing
 projects.go registry.OK
 projects.go registry.Project
 projects.go registry.Project
-projects.go registry.Projects
 projects.go registry.Projects
 projects.go registry.Read
 projects.go registry.Register

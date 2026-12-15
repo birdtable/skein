@@ -1332,15 +1332,17 @@ and CPU over the samples skein's sampler keeps (not built); skein {plan}
 
 func tuiCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   names.TUI,
-		Short: "Open the terminal app, full screen, until q",
-		Long: names.Expand(`Opens skein's terminal app on the alternate screen, and leaves it on q or
-ctrl+c. It reads nothing: it is the frame every screen is drawn in. Off a
-terminal it refuses, as there is nothing to draw on.
+		Use:    names.TUI,
+		Short:  "Now bare skein, which opens the app",
+		Hidden: true,
+		Long: names.Expand(`Refuses, naming bare skein: skein on its own at a terminal opens the app
+now. It exits 2 with that one line and opens nothing, for one release.
 
-  skein {tui}`),
-		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error { return exitErr(cmd.TUI()) },
+  skein`),
+		Args: cobra.ArbitraryArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return exitErr(ending.As(ending.Usage, ui.End(ui.Refused(names.Tool+" "+names.TUI+": now "+names.Tool))))
+		},
 	}
 }
 

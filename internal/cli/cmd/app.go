@@ -43,9 +43,6 @@ func App(roster string) int {
 // nobody at the keys. Every question skein asks, and the app, waits on it.
 func CanAsk() bool { return con.CanAsk() && os.Getenv("SKEIN_AGENT") == "" } //nolint:forbidigo // SKEIN_AGENT, read here as before the move to go-console, which moved only the session
 
-// TUI is App with no fleet of this folder's.
-func TUI() int { return App("") }
-
 // appLook is skein's look for the terminal, the mark's colours the banner's.
 func appLook() widgets.Look {
 	l := widgets.LookFor(os.Getenv, ui.Theme(), true) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and the look reads NO_COLOR alone
