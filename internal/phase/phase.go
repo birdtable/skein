@@ -19,6 +19,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -249,16 +250,28 @@ func (r Reading) rules(f *formation.Formation, b []byte, at time.Time) Reading {
 	return r
 }
 
+// caches keeps each phase cache file as it was read, by path, until the
+// file's stat moves (the same rule as the config's, #4998): a hook's answer
+// reads it on every tool call, and a write of it (writeCache) moves it.
+var caches fingerprint.Kept[string, cached] //nolint:gochecknoglobals // one cache for the process, safe for several goroutines
+
+// errNoCache is a cache file that is missing or holds no read.
+var errNoCache = errors.New("no phase cache")
+
 func readCache(path string) (cached, bool) {
-	b, err := os.ReadFile(path) //nolint:gosec // skein's own state folder
-	if err != nil {
-		return cached{}, false
-	}
-	var c cached
-	if json.Unmarshal(b, &c) != nil || c.At.IsZero() {
-		return cached{}, false
-	}
-	return c, true
+	c, err := caches.Get(path, func(began time.Time) (cached, fingerprint.Print, error) {
+		take := func() fingerprint.Print { return fingerprint.Take(os.Stat, began, []string{path}) }
+		b, err := os.ReadFile(path) //nolint:gosec // skein's own state folder
+		if err != nil {
+			return cached{}, take(), errNoCache
+		}
+		var c cached
+		if json.Unmarshal(b, &c) != nil || c.At.IsZero() {
+			return cached{}, take(), errNoCache
+		}
+		return c, take(), nil
+	})
+	return c, err == nil
 }
 
 func writeCache(path string, c cached) error {
