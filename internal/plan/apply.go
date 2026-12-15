@@ -84,6 +84,11 @@ type Deps struct {
 	// reading that failed, and the launch is refused (R4, R9). nil checks
 	// nothing.
 	Running func(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error)
+	// Room, when set, is the machine's turn on what its fleets share, taken
+	// as a start launches: it reads the machine's sessions and memory again
+	// under the turn, and answers a *RoomRefusal where the start no longer
+	// fits. done is told whether the launch was made, and lets the turn go.
+	Room func(ctx context.Context, a Agent, act Action) (done func(launched bool), err error)
 	// Host, when set, takes each start, sleep and park as Apply comes to
 	// it, and carry does it: the machine that hosts the agent says whether
 	// it is already so. nil calls carry.
@@ -118,6 +123,13 @@ type runningError struct{ agent, held string }
 func (e *runningError) Error() string {
 	return fmt.Sprintf("already running: %s's session is live in %s, read again as the start launched, so no second %s was launched", e.agent, e.held, e.agent)
 }
+
+// A RoomRefusal is a launch not made because the machine's room, read again
+// under its turn as the start launched, no longer fits it: Guard is the
+// guard that refused, machine or memory.
+type RoomRefusal struct{ Guard, Reason string }
+
+func (e *RoomRefusal) Error() string { return e.Reason }
 
 // A Result is what Apply did with one action.
 type Result struct {
@@ -228,7 +240,14 @@ func (d Deps) started(ctx context.Context, project string, a Agent, act Action, 
 	})
 	r := Result{Agent: a.Name, Did: did}
 	var run *runningError
+	var room *RoomRefusal
 	switch {
+	case errors.As(err, &room):
+		// queued on the machine's room, as the plan queues it: its
+		// queued line runs the fleet's next round
+		r.Err = err.Error()
+		d.held(project, Action{Do: Queued, Agent: a.Name, Guard: room.Guard, Reason: room.Reason})
+		return r
 	case errors.As(err, &run):
 		// held, as the holder guard holds it: logged once while it
 		// holds, and the next round reads again
@@ -624,7 +643,14 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", &runningError{agent: a.Name, held: held}
 		}
 	}
+	launched := func(bool) {}
+	if d.Room != nil {
+		if launched, err = d.Room(ctx, a, act); err != nil {
+			return "", err
+		}
+	}
 	h, err := d.Launcher.Start(ctx, project, a.Name, c)
+	launched(err == nil)
 	if err != nil {
 		return "", err
 	}
