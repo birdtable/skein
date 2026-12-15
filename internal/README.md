@@ -139,6 +139,8 @@ same session.
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
               a spec.Git, so it parses and never runs git; Append writes a NOW line through
               spec.Forge's RunLog and PutRunLog, read again and retried on a moved file
+    starterfile/  a new project's first files: whether a skein.toml is there, and the one
+              made only where none is (app/initfleet's plan touches no file itself)
 
 ## The rest
 
