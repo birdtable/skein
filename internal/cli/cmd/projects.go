@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -52,23 +51,6 @@ func dead(ps []registry.Project) int {
 		}
 	}
 	return n
-}
-
-// ProjectsHint is the list of projects below the help of a bare skein, when
-// skein knows any, for a person who ran it in no project's folder (#185).
-func ProjectsHint(d paths.Dirs) {
-	ps, err := registry.Projects(d)
-	if err != nil || len(ps) == 0 {
-		return
-	}
-	if _, err := os.Stat(formation.FileName); err == nil || os.Getenv("SKEIN_PROJECT") != "" || os.Getenv("SKEIN_FILE") != "" {
-		return
-	}
-	con.Log("")
-	con.Log("registered projects (run a command on one with --project <name>):")
-	for _, p := range ps {
-		con.Log("  %s", projectLine(p))
-	}
 }
 
 // ProjectsAdd registers the roster at file under name. A dry run says what it

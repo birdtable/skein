@@ -96,3 +96,19 @@ func TestKeymapMovement(t *testing.T) {
 		}
 	}
 }
+
+// No single key starts or stops an agent: s and S are bound to nothing on any
+// screen, and Start and Stop stay rows a person moves to and confirms.
+//
+// What it costs when this fails: one stray key, typed into the wrong window,
+// starts or stops a fleet's agent.
+func TestNoSingleKeyStartsOrStops(t *testing.T) {
+	t.Parallel()
+	for _, b := range keys.Table() {
+		for _, k := range b.Keys {
+			if k == "s" || k == "S" {
+				t.Errorf("%q is bound to %q (%s)", k, b.Help, b.Scope)
+			}
+		}
+	}
+}

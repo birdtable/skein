@@ -13,7 +13,7 @@ import (
 // The root model starts, takes the terminal's size, draws a frame that fills it,
 // and quits on q, through go-console's uitest.
 //
-// What it costs when this fails: skein tui opens a screen that never closes, or
+// What it costs when this fails: bare skein opens a screen that never closes, or
 // draws for a size it was never told, and every screen built on it does the same.
 func TestRootQuits(t *testing.T) {
 	t.Parallel()
