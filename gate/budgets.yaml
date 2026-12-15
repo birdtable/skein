@@ -1,7 +1,7 @@
 # The seconds each unit of skein's gate may take: one line a unit, its limit
 # and why. hatch budget judges a member's wall time against its row (new-tests' is the time its tests
 # took, as go test reports each run, without the builds or TestMain's warm-up); with the 1-minute load above
-# the CPUs the time is "not measured: load", never judged by a higher limit. A limit only falls:
+# 0.7 of the CPUs the time is "not measured: load", never judged by a higher limit. A limit only falls:
 # one that rises needs a line "budget <id>: <reason>" in the PR's change file, which
 # gate budget-rise checks. The budgets: commit 3 s, push 60 s, release 6 min.
 format: 1
