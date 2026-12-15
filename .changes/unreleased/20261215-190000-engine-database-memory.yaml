@@ -1,0 +1,2 @@
+body: '- The Engine holds each fleet''s database to 96 MiB of memory and one thread, where it was 256 MiB and two, and the machine''s to one thread. `[store] memory`, `machine_memory` and `threads` in machine.toml set them. A first read of a fleet''s whole ledger no longer holds every event''s payload in memory: on a fleet of 220 MB it peaked at 224 MB, where it took 535 MB.'
+time: 2026-12-15T19:30:00.000000+01:00

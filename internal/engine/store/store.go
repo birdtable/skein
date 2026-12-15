@@ -21,29 +21,16 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Each database's share of the machine. DuckDB's defaults are a thread per
-// core and 80% of the memory, for each database, and the Engine opens one a
-// fleet and the machine's beside them. The memory is a budget across them:
-// the machine's database a bound of its own, and each fleet's (and any other
-// the store opens) another, so the Engine's databases together take at most
-// machineMemory and fleetMemory a fleet. Measured on a fleet the shape of a
-// live one, neither bound spilled to disk nor slowed a take-in.
-const (
-	dbThreads     = 2
-	machineMemory = "128MiB"
-	fleetMemory   = "256MiB"
-)
-
 // offline is the database's configuration, in this order: the folders it
 // may read and write (the database's own, where it is a file), access to
 // any other file or the network off, extensions neither installed nor
 // loaded (built in or not, by INSTALL, LOAD or on first use, community or
 // core), / between two integers an integer as SQLite and PostgreSQL read
 // it, which the record's views are written in, its share of the machine
-// (dbThreads, and memory, its bound), and lock_configuration last,
+// (share: its threads, and its memory bound), and lock_configuration last,
 // which refuses every SET after, so no statement turns any of them back on. JSON and Parquet are built into the
 // driver's library, so they read and write inside the folders as before.
-func offline(folders []string, memory string) []string {
+func offline(folders []string, share spec.DatabaseShare) []string {
 	quoted := make([]string, len(folders))
 	for i, f := range folders {
 		quoted[i] = "'" + strings.ReplaceAll(f, "'", "''") + "'"
@@ -55,10 +42,16 @@ func offline(folders []string, memory string) []string {
 		"SET autoload_known_extensions = false",
 		"SET allow_community_extensions = false",
 		"SET GLOBAL integer_division = true",
-		"SET threads = " + strconv.Itoa(dbThreads),
-		"SET memory_limit = '" + memory + "'",
+		"SET threads = " + strconv.Itoa(share.Threads),
+		"SET memory_limit = '" + memoryLimit(share.Memory) + "'",
 		"SET lock_configuration = true",
 	}
+}
+
+// memoryLimit is bytes as DuckDB's memory_limit takes it, in whole KiB,
+// rounded up.
+func memoryLimit(bytes int64) string {
+	return strconv.FormatInt((bytes+1023)>>10, 10) + "KiB"
 }
 
 // schema is the store's tables. facts is the record's, as schema/record
@@ -125,7 +118,7 @@ var _ spec.Store = (*Store)(nil)
 // Open opens the database at path, making it and its tables where they are
 // missing; "" is a database in memory, gone at Close.
 func Open(ctx context.Context, path string) (*Store, error) {
-	db, hot, err := connectHot(ctx, path, fleetMemory)
+	db, hot, err := connectHot(ctx, path, spec.FleetShare())
 	if err != nil {
 		return nil, err
 	}
@@ -166,18 +159,18 @@ const (
 	closePoll = 5 * time.Millisecond
 )
 
-// connect opens the database at path under offline, with a fleet's memory,
+// connect opens the database at path under offline, with a fleet's share,
 // "" one in memory, which may read and write no file. The configuration is the database's, not
 // a connection's: the first connection sets it and locks it, and each one
 // after finds it locked and leaves it as it is.
 func connect(ctx context.Context, path string) (*sql.DB, error) {
-	db, _, err := connectHot(ctx, path, fleetMemory)
+	db, _, err := connectHot(ctx, path, spec.FleetShare())
 	return db, err
 }
 
-// connectHot is connect, with memory its bound, and the connector its
+// connectHot is connect, on share, and the connector its
 // connections come from, which keeps the hot statements prepared (hot.go).
-func connectHot(ctx context.Context, path, memory string) (*sql.DB, *preparing, error) {
+func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sql.DB, *preparing, error) {
 	// The driver reads a configuration from after a ? in the path, as a URL's
 	// query: this one is set by SET alone.
 	if strings.ContainsAny(path, "?#") {
@@ -193,7 +186,7 @@ func connectHot(ctx context.Context, path, memory string) (*sql.DB, *preparing, 
 		// they are absolute.
 		path, folders = abs, []string{filepath.Dir(abs)}
 	}
-	set := offline(folders, memory)
+	set := offline(folders, share)
 	// Each connection the pool opens later runs this too, after the caller
 	// may be gone: its context is the caller's, never cancelled.
 	ctx = context.WithoutCancel(ctx)

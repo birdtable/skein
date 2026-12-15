@@ -361,6 +361,9 @@ edge_ok_days     = 2      # the machine's database, and each fleet whose skein.t
 edge_failed_days = 30
 max_size         = "256M"  # each fleet's database; "unlimited" (or "0") sets no limit
 machine_max_size = "512M"  # the machine's database
+memory           = "96M"   # each fleet's database, while the Engine holds it open
+machine_memory   = "128M"  # the machine's database
+threads          = 1       # each database's threads
 
 [inbox]
 note_keep_days = 7   # a long note's file, after its delivery
@@ -401,6 +404,14 @@ the sweep, though the sweep deleted nothing. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
 or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
 and prints each database's limits as it read them, `unlimited` where one is off.
+
+While the Engine holds a database open, DuckDB is held to a share of the machine: `memory` for
+each fleet's database, 96M when unset, `machine_memory` for the machine's, 128M when unset, and
+`threads`, 1 when unset, for each. DuckDB caches the file's blocks up to its bound and gives them
+back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
+these as it opens a database, so a change takes effect when the database next opens: after its idle
+close, or when the Engine starts. `check` refuses a bound under 64M, which a fleet's whole ledger
+did not fit in, and a thread count outside 1 to 64, naming the key.
 
 A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in
 the machine's database and in each fleet's. A

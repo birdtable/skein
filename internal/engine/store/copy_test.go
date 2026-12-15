@@ -22,7 +22,7 @@ func keyedDB(t *testing.T) (*Writer, string) {
 	t.Helper()
 	ctx := t.Context()
 	path := filepath.Join(isolate.TempDir(t), "machine.duckdb")
-	made, _, err := connectHot(ctx, path, "1GiB")
+	made, _, err := connectHot(ctx, path, testShare("1GiB"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func keyedDB(t *testing.T) (*Writer, string) {
 	if err := closeOnce(made); err != nil {
 		t.Fatal(err)
 	}
-	db, hot, err := connectHot(ctx, path, keyedBound)
+	db, hot, err := connectHot(ctx, path, testShare(keyedBound))
 	if err != nil {
 		t.Fatal(err)
 	}
