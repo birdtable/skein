@@ -40,6 +40,11 @@ func HasFleet(d paths.Dirs, fleet string) (bool, error) {
 // tables the Writer writes (liveTables), stepped to the record's version
 // (steps). A database a newer skein wrote is refused with ErrNewer.
 func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) {
+	return OpenFleetOn(ctx, d, fleet, spec.FleetShare())
+}
+
+// OpenFleetOn is OpenFleet, the database run on share.
+func OpenFleetOn(ctx context.Context, d paths.Dirs, fleet string, share spec.DatabaseShare) (*Store, error) {
 	p, err := d.FleetDatabase(fleet)
 	if err != nil {
 		return nil, err
@@ -47,7 +52,7 @@ func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) 
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of %s's database: %w", fleet, err)
 	}
-	db, hot, err := connectHot(ctx, p, fleetMemory)
+	db, hot, err := connectHot(ctx, p, share)
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +173,11 @@ type Machine struct {
 // live tables where they are missing, stepped to the record's version
 // (steps). A database a newer skein wrote is refused with ErrNewer.
 func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
+	return OpenMachineOn(ctx, d, spec.MachineShare())
+}
+
+// OpenMachineOn is OpenMachine, the database run on share.
+func OpenMachineOn(ctx context.Context, d paths.Dirs, share spec.DatabaseShare) (*Machine, error) {
 	p, err := d.MachineDatabase()
 	if err != nil {
 		return nil, err
@@ -175,7 +185,7 @@ func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the machine's database: %w", err)
 	}
-	db, hot, err := connectHot(ctx, p, machineMemory)
+	db, hot, err := connectHot(ctx, p, share)
 	if err != nil {
 		return nil, err
 	}

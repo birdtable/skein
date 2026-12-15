@@ -21,12 +21,13 @@ import (
 
 // Test: the Engine's memory follows the fleets in use. Twenty fleets'
 // databases open, through the Engine's own opener, and eighteen go unused
-// past the idle time: the idle close leaves two open, each held to its 256
-// MiB bound, and what DuckDB says each holds is under it. With no idle close
-// the twenty stay open, 256 MiB each.
+// past the idle time: the idle close leaves two open, each held to a
+// fleet's bound (spec.DefaultFleetDatabaseMemory, with no machine file), and
+// what DuckDB says each holds is under it. With no idle close the twenty
+// stay open, a bound each.
 //
 // What it costs when this fails: the Engine holds every fleet's database it
-// ever opened, 256 MiB of bound each, on a machine of twenty fleets 5 GiB
+// ever opened, a bound each, on a machine of twenty fleets twenty bounds
 // for the fleets alone, or a database holds more than its bound.
 func TestTwentyFleetsStayUnderTheBudget(t *testing.T) {
 	t.Parallel()
@@ -80,7 +81,7 @@ func TestTwentyFleetsStayUnderTheBudget(t *testing.T) {
 		}
 	}
 	f.CloseIdle(now(), 10*time.Minute, func(string, ...any) {})
-	const fleetBound = 256 << 20
+	const fleetBound = spec.DefaultFleetDatabaseMemory
 	var open []string
 	var bounds, used int64
 	for i := range 20 {
@@ -91,7 +92,7 @@ func TestTwentyFleetsStayUnderTheBudget(t *testing.T) {
 		}
 		b := mebibytes(t, limit)
 		if b != fleetBound {
-			t.Errorf("%s's memory_limit is %s, want 256 MiB", name, limit)
+			t.Errorf("%s's memory_limit is %s, want %d MiB", name, limit, fleetBound>>20)
 		}
 		if bytes > b {
 			t.Errorf("%s holds %d bytes, over its bound of %s", name, bytes, limit)
