@@ -3,7 +3,7 @@ exit 0
 --- stdout
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
-store  a fleet's database: detail 400 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
+store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: skein.toml:7: capp is not a key skein knows. Did you mean cap?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
@@ -12,7 +12,7 @@ exit 0
 --- stdout
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
-store  a fleet's database: detail 400 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
+store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: kinds/builder.toml:1: modell is not a key skein knows. Did you mean model?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
@@ -21,7 +21,7 @@ exit 0
 --- stdout
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
-store  a fleet's database: detail 400 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
+store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: agents/web-builder.toml:1: contxt is not a key skein knows. Did you mean context?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
@@ -30,7 +30,7 @@ exit 0
 --- stdout
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
-store  a fleet's database: detail 400 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
+store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: machine.toml:3: capp is not a key skein knows. Did you mean cap?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
@@ -54,7 +54,7 @@ exit 0
 --- stdout
 ok  4 agents, 2 teams, 4 kinds, depth 3
 run logs  acme/hq:docs/runs  [runs]
-store  a fleet's database: detail 400 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
+store  a fleet's database: detail 30 days, up to 256 MiB; the machine's: calls 2 days (failed 30 days), up to 512 MiB
 --- stderr
 warning: skein.toml:49: widgets is not a key skein knows. Did you mean budgets?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
