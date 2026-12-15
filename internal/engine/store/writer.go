@@ -75,6 +75,9 @@ type Writer struct {
 	// before it is written out; copied, once its copy is made and before
 	// its replay: the tests write there.
 	begun, copied func()
+	// hooks is each session's hook state, kept as its events are written
+	// (hookstate.go).
+	hooks hookState
 }
 
 var _ spec.Store = (*Writer)(nil)

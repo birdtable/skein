@@ -53,7 +53,7 @@ func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.Spool
 	if err != nil {
 		return err
 	}
-	return w.queueOn(ctx, q, l, eventsTable, wr)
+	return w.queueOn(ctx, q, l, eventsTable, w.keepingHooks(wr, e))
 }
 
 // checkEvent is e's data fields, or why PutEvent refuses e and its payload
