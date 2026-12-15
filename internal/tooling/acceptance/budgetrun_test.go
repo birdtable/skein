@@ -57,11 +57,18 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 		cache = isolate.TempDir(t)
 	}
 	small, large := perf.BudgetSizes(os.Getenv("SKEIN_BUDGET_SCALE") == "1", 1)
+	rosterSmall, rosterLarge := small.Agents, large.Agents
+	if os.Getenv("SKEIN_BUDGET_ROSTER") == "1" {
+		// the roster axis, on this branch alone: the same history, written by 10 agents, with 10 rostered against 40
+		large.Agents = 10
+		small = large
+		rosterSmall, rosterLarge = 10, 40
+	}
 	limits, err := perf.ReadLimits()
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
+	rs, rl := budgetRun(t, cache, small, rosterSmall), budgetRun(t, cache, large, rosterLarge)
 	t.Log("\n" + perf.Table(rs, rl, limits))
 	for _, broken := range perf.Check(rs, rl, limits) {
 		t.Error(broken)
@@ -70,13 +77,15 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 
 // budgetRun is one size's run: the fleet's database from cache, a machine
 // whose roster names its agents, the Engine owning it, and the costs read.
-func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
+func budgetRun(t *testing.T, cache string, s perf.FleetDB, rosterN int) perf.Run {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
-	defer cancel()
+	// building the fleet's database and its ledger is a cache step, not the run: it has its own
+	// time, since the epic's sizes take longer than the run's ten minutes on a hosted runner
+	build, cancelBuild := context.WithTimeout(t.Context(), 45*time.Minute)
+	defer cancelBuild()
 	bulk := s
 	bulk.Ledger = 0 // the ledger is appended after, naming this machine, whose chain a round reads
-	db, wrote, err := perf.CachedFleetDB(ctx, cache, bulk)
+	db, wrote, err := perf.CachedFleetDB(build, cache, bulk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,16 +95,18 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	}
 	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
-	roster := budgetRoster(t, dir, env, run, s.Agents)
+	roster := budgetRoster(t, dir, env, run, rosterN)
 	fleetDB := filepath.Join(env["XDG_STATE_HOME"], "skein", perf.Project, "fleet.duckdb")
 	if err := copyFile(db, fleetDB); err != nil {
 		t.Fatal(err)
 	}
 	began := time.Now()
-	if n, err := perf.AppendFleetLedger(ctx, fleetDB, s, event.LocalMachine()); err != nil || n != s.Agents*s.Days*s.Ledger {
+	if n, err := perf.AppendFleetLedger(build, fleetDB, s, event.LocalMachine()); err != nil || n != s.Agents*s.Days*s.Ledger {
 		t.Fatalf("the fleet's ledger: %d lines, %v", n, err)
 	}
 	t.Logf("%d agents, %d days: the ledger's %d lines appended in %s", s.Agents, s.Days, s.Agents*s.Days*s.Ledger, time.Since(began).Round(time.Second))
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -106,7 +117,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	warm := workerRounds(ctx, t, client, time.Time{}, 1) // the cold start's round, which a steady round is not
 	mark := warm[len(warm)-1].At
 
-	out := perf.Run{Agents: s.Agents, Days: s.Days}
+	out := perf.Run{Agents: rosterN, Days: s.Days}
 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
 		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
 	}
