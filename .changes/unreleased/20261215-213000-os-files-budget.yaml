@@ -1,0 +1,4 @@
+body: |-
+  - A push no longer goes red for the `os-files` member on a PC with endpoint scanning: its limit is 20 s, where it was 6. It measured 13 to 15 s at load 6 to 7.6 on an 11-core PC, a load under 0.7 of the CPUs (7.7), where an overrun is not forgiven.
+    budget os-files: measured 13 to 15 s at load 6 to 7.6 on an 11-core PC with endpoint scanning (Sophos), under the 0.7 x CPUs load that forgives a member's overrun; 6 s blocked a push.
+time: 2026-12-15T21:30:00.000000+01:00
