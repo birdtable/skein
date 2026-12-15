@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"reflect"
+	"runtime"
 	"testing"
 	"time"
 
@@ -284,4 +285,63 @@ func BenchmarkLastHooks(b *testing.B) {
 			}
 		}
 	})
+}
+
+// A fleet's writer opened again, after a restart of the Engine or the
+// close of an idle database, keeps nothing from before: its first ask
+// reads the rows into the state, and the answer is the rows' for every ask,
+// and stays so as events come after the reopen.
+//
+// What it costs when this fails: after a restart, status reads every agent
+// from only the events since, and a session quiet since then has no state.
+func TestAReopenedFleetSeedsItsHookStateFromTheRows(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	events := given(7, hookStream(7, now))
+	w, err := OpenFleetWriter(t.Context(), d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	putAll(t, w, events[:len(events)/2])
+	keptMatchesRows(t, w, now, "before the close", true)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w, err = OpenFleetWriter(t.Context(), d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	if w.hooks.fleets != nil {
+		t.Fatal("a writer opened again holds hook state it was not given")
+	}
+	keptMatchesRows(t, w, now, "first ask after the reopen", true)
+	putAll(t, w, events[len(events)/2:])
+	keptMatchesRows(t, w, now, "after the rest came", true)
+}
+
+// BenchmarkKeptHookStateSize is what the kept state holds for a fleet of
+// 1,000 sessions, each with an event of every kind the hook sends, in the
+// bytes of heap it takes (B/session).
+func BenchmarkKeptHookStateSize(b *testing.B) {
+	kinds := append(append(append([]string{}, statusKinds...), statusAfter...), otherKinds...)
+	at := time.Now()
+	for b.Loop() {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		h := &hookState{}
+		for s := range 1000 {
+			for i, k := range kinds {
+				h.given(spec.SpoolEvent{ID: fmt.Sprintf("e%d-%d", s, i), Project: "acme", Src: "hook", Kind: k,
+					Session: fmt.Sprintf("0b8c2f6e-4d1a-4c3e-9f7a-%012d", s), Agent: fmt.Sprintf("builder-%d", s),
+					TS: at.Add(time.Duration(i) * time.Second), Data: map[string]any{"why": "question", "call": "Bash go test ./..."}})
+			}
+		}
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		b.ReportMetric(float64(after.HeapAlloc-before.HeapAlloc)/1000, "B/session")
+		runtime.KeepAlive(h)
+	}
 }
