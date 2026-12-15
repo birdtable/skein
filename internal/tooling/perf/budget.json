@@ -9,6 +9,7 @@
     "round": {"ledger_asks": 2, "ledger_lines": 8, "alloc_bytes": 81000000},
     "status": {"alloc_bytes": 185000000, "cgo_calls": 4800},
     "send": {"alloc_bytes": 494000000, "cgo_calls": 41500},
-    "up": {"alloc_bytes": 745000000, "cgo_calls": 55000}
+    "up": {"alloc_bytes": 745000000, "cgo_calls": 55000},
+    "park": {"ledger_lines": 100}
   }
 }

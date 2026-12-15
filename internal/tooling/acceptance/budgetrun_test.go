@@ -119,7 +119,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
 	}
 	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
-	rounds := workerRounds(ctx, t, client, mark, 1)
+	rounds := alone(ctx, t, client, mark)
 	for _, r := range rounds {
 		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Why)
 	}
@@ -338,6 +338,57 @@ func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client,
 		}
 	}
 }
+
+// alone is the worker's rounds after since that overlap no command it
+// served: a round's counts are the process's, so one that ran beside a
+// served command counts that command's asks and allocations too. Where
+// every round so far overlapped one, it waits for a round after the last
+// command ended.
+func alone(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time) []spec.EngineRound {
+	t.Helper()
+	rounds := workerRounds(ctx, t, client, since, 1)
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	var served []spec.EngineRound
+	for _, p := range own.Processes {
+		served = append(served, p.Served...)
+	}
+	last := since
+	var out []spec.EngineRound
+	for _, r := range rounds {
+		overlaps := false
+		for _, s := range served {
+			if s.At.After(last) {
+				last = s.At
+			}
+			if span(r).overlaps(span(s)) {
+				overlaps = true
+			}
+		}
+		if overlaps {
+			t.Logf("round  ended %s  left out: it ran beside a served command", r.At.Format("15:04:05.000"))
+			continue
+		}
+		out = append(out, r)
+	}
+	if len(out) > 0 {
+		return out
+	}
+	return workerRounds(ctx, t, client, last, 1)
+}
+
+// interval is a round's or a served command's time, from its start to its end.
+type interval struct{ from, to time.Time }
+
+// span is r's interval: it ended At, WallMS after it began.
+func span(r spec.EngineRound) interval {
+	return interval{from: r.At.Add(-time.Duration(r.WallMS * float64(time.Millisecond))), to: r.At}
+}
+
+// overlaps is whether i and j share any time.
+func (i interval) overlaps(j interval) bool { return i.from.Before(j.to) && j.from.Before(i.to) }
 
 // copyFile copies from to to, its folder made.
 func copyFile(from, to string) error {
