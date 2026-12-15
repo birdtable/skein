@@ -193,7 +193,7 @@ func ledgerRowText() string {
 	for _, c := range ledgerText() {
 		cols = append(cols, c.column)
 	}
-	return `INSERT INTO ledger ("` + strings.Join(cols, `", "`) + `") VALUES (` + strings.Repeat("?, ", len(cols)-1) + `?)` //nolint:gosec // column names from this file, quoted since at and by are DuckDB's words; values bound
+	return `INSERT INTO ledger ("` + strings.Join(cols, `", "`) + `") VALUES (` + strings.Repeat("?, ", len(cols)-1) + `?)`
 }
 
 // putRow writes l's payload and its ledger row.
@@ -203,7 +203,7 @@ func putRow(ctx context.Context, tx *sql.Tx, l sealedLine) error {
 		return fmt.Errorf("keep ledger line %d's payload: %w", r.seq, err)
 	}
 	vals := []any{r.machine, r.seq, r.at.UTC(), r.action, r.class, unhex(l.digest), unhex(l.prev), unhex(l.hash)}
-	for i := range ledgerText() {
+	for i := range textColumns {
 		vals = append(vals, r.text[i])
 	}
 	if _, err := tx.ExecContext(ctx, ledgerInsert, vals...); err != nil {
