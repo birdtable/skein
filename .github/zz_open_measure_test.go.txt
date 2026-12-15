@@ -1,0 +1,99 @@
+//go:build cgo
+
+package store_test
+
+// A measurement of a fleet database's open, run once on a hosted runner and
+// never merged: what opening a fleet database costs, and the memory of the
+// process with only the machine's open.
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+func zzRSS(t *testing.T) int {
+	out, _ := exec.CommandContext(t.Context(), "ps", "-o", "rss=", "-p", strconv.Itoa(os.Getpid())).Output() //nolint:gosec // a measurement
+	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	return n
+}
+
+func TestZZWriteFixture(t *testing.T) {
+	b, err := os.ReadFile("zz.params")
+	if err != nil {
+		return // the measurement's child only
+	}
+	dir, days, _ := strings.Cut(strings.TrimSpace(string(b)), " ")
+	n, _ := strconv.Atoi(days)
+	s := perf.FleetDB{Agents: 10, Days: n, Events: 300, Ledger: 5, PayloadEvery: 18, PayloadBytes: 16 << 10, Seed: 7}
+	if _, err := perf.WriteFleetDB(t.Context(), dir, s); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestZZOpenMeasure(t *testing.T) {
+	ctx := t.Context()
+	root := isolate.TempDir(t)
+	runtime.GC()
+	base := zzRSS(t)
+	m, err := store.OpenMachineWriter(ctx, paths.Dirs{State: filepath.Join(root, "machine")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.GC()
+	t.Logf("ZZ cpus %d: rss %d KB at start, %d KB with the machine's database open", runtime.NumCPU(), base, zzRSS(t))
+	for _, days := range []int{1, 14} {
+		state := filepath.Join(root, fmt.Sprintf("d%d", days))
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run", "^TestZZWriteFixture$", "-test.count", "1") //nolint:gosec // a measurement
+		if err := os.WriteFile(filepath.Join(root, "zz.params"), []byte(state+" "+strconv.Itoa(days)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd.Dir, cmd.Env = root, []string{"HOME=" + root, "PATH=" + os.Getenv("PATH"), "TMPDIR=" + root}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("the fixture: %v\n%s", err, out)
+		}
+		d := paths.Dirs{State: state}
+		path, _ := d.FleetDatabase(perf.Project)
+		size, _ := store.FileSize(path)
+		for i := range 3 {
+			runtime.GC()
+			before := zzRSS(t)
+			began := time.Now()
+			w, err := store.OpenFleetWriter(ctx, d, perf.Project)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opened := time.Since(began)
+			e := spec.SpoolEvent{V: 1, ID: fmt.Sprintf("zz-%d-%d", days, i), Project: perf.Project, Machine: perf.Machine, Agent: "agent-000", Kind: "PreToolUse", Src: "hook", TS: perf.Epoch().AddDate(0, 0, days), Data: map[string]any{"tool": "Bash"}}
+			began = time.Now()
+			if err := w.PutEvent(ctx, e, nil); err != nil {
+				t.Fatal(err)
+			}
+			wrote := time.Since(began)
+			began = time.Now()
+			got, err := w.EventsOfKind(ctx, perf.Project, "", perf.Epoch().AddDate(0, 0, days-1), perf.Epoch().AddDate(0, 0, days+1))
+			if err != nil {
+				t.Fatal(err)
+			}
+			read := time.Since(began)
+			mid := zzRSS(t)
+			_ = w.Close()
+			runtime.GC()
+			t.Logf("ZZ %d days %.1f MiB: open %s, first event %s, a day read (%d rows) %s; rss +%d KB in use, +%d KB after close",
+				days, float64(size)/(1<<20), opened.Round(time.Millisecond), wrote.Round(time.Millisecond), len(got), read.Round(time.Millisecond), mid-before, zzRSS(t)-before)
+		}
+	}
+	_ = m.Close()
+}
