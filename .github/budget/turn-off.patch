@@ -1,0 +1,11 @@
+--- a/internal/cli/cmd/fleet_deps.go
++++ b/internal/cli/cmd/fleet_deps.go
+@@ -55,7 +55,7 @@
+ 			return holdsOf(fl.Dirs, fl.Roster.Project).LetGo(a.Name)
+ 		},
+ 		Claim:   func(agent string) (func(), bool) { return loop.Claim(fl.Roster.Project, agent) },
+-		Outside: fl.outside()}
++		Outside: nil} // the control: the step out of the turn off, the old behaviour
+ }
+ 
+ // outside is Apply's step out of the fleet's turn fl's command holds, nil

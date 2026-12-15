@@ -2,7 +2,7 @@
 # for any commit the remote holds, so a measurement needs no branch of its own: ref is the commit,
 # scale takes the epic's sizes, patch applies one of the patches kept beside this file (a test's
 # extra logging), and from_main takes the paths it names from main_sha, the code a "before"
-# measures. The branch never merges. It holds no secret and its token reads the contents alone.
+# measures, and pkg and run name another test than the budget run. The branch never merges. It holds no secret and its token reads the contents alone.
 name: flake-hunt
 
 on:
@@ -28,6 +28,14 @@ on:
         description: the main commit from_main reads
         type: string
         default: ''
+      pkg:
+        description: the package to test, where it is not the budget run's
+        type: string
+        default: ./internal/tooling/acceptance
+      run:
+        description: the tests to run, where they are not the budget run
+        type: string
+        default: ^TestTheBudgetRunHoldsARoundAndEachCommand$
 
 permissions:
   contents: read
@@ -94,9 +102,12 @@ jobs:
           SKEIN_ACCEPT_TIMEOUT: 60m
           SKEIN_BENCH: '1'
           SKEIN_BUDGET_SCALE: ${{ inputs.scale && '1' || '' }}
+          PKG: ${{ inputs.pkg }}
+          RUN: ${{ inputs.run }}
         run: |
           set -o pipefail
-          go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$' -count=1 -v -timeout 65m 2>&1 | tee ../budget-run.log
+          case "$PKG" in ./internal/*) ;; *) echo "::error::pkg is a package under ./internal"; exit 1;; esac
+          go test "$PKG" -run "$RUN" -count=1 -v -timeout 65m 2>&1 | tee ../budget-run.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
