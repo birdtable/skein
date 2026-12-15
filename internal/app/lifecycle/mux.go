@@ -251,6 +251,17 @@ func (m *Mux) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	return all, nil
 }
 
+// OneAsk is whether every launcher in use is a spec.OneAsker: then
+// ListAll is List's ask over every project, and a round reads it once.
+func (m *Mux) OneAsk() bool {
+	for _, l := range m.By {
+		if _, ok := spec.RoleOf[spec.OneAsker](l); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // Orphans is every launcher's that has them, in the order of its names.
 func (m *Mux) Orphans(ctx context.Context, project string, declared func(string) bool) ([]spec.Orphan, error) {
 	var all []spec.Orphan

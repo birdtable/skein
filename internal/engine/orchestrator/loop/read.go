@@ -122,12 +122,16 @@ type Runs interface {
 func (c *Crew) Read(ctx context.Context, h Host) {
 	defer c.readNotesOnce()()
 	w, team := c.begin(h) //nolint:contextcheck // the sweep under its stops bounds its own ticket reads
-	held, listErr := c.Held(ctx)
+	held, all, listErr := c.listOnce(ctx)
 	if listErr != nil {
 		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", c.Launcher.Name(), listErr)
 	}
 	c.countHeld(ctx, &w, h, held, team)
-	c.CountMachine(ctx, &w)
+	if all != nil {
+		c.countAll(&w, all.list, all.err)
+	} else {
+		c.CountMachine(ctx, &w)
+	}
 	c.observeStates(ctx, &w, h, listErr)
 	c.finish(&w, h)
 	c.observeEnds(&c.World, h)
