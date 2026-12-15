@@ -42,8 +42,7 @@ type Words struct{ AdoptedDown, GuardsOff, GuardsOn string }
 // Input is what a Report is read from.
 type Input struct {
 	// Ledger, when not nil, is the fleet's ledger as the round read it,
-	// which Report reads in place of asking the ledger again; nil, Report
-	// takes it through the process's index (ledger.TakeNow).
+	// which Report reads in place of asking the ledger again.
 	Ledger *ledger.Taken
 
 	Members []Member
@@ -124,8 +123,7 @@ type Report struct {
 // others and left alone (R2).
 func (r Reader) Report(ctx context.Context, in Input) Report {
 	var out Report
-	in.Ledger = in.taken(r)
-	lines, _, ledgerErr := in.Ledger.Read()
+	lines, _, ledgerErr := in.ledger(r)
 	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
 	hooks, hooksErr := in.Hooks(r.Dirs, r.Project, p.Found)
 	if hooksErr != nil {
@@ -290,14 +288,10 @@ func (in Input) lastStart(lines []ledger.Line, agent string) time.Time {
 	return LastStart(lines, agent)
 }
 
-// taken is the round's ledger where in carries one, else the ledger taken
-// now through this process's index of it (ledger.TakeNow), which asks only
-// for the lines past its last read: a command the worker serves reads the
-// history its rounds have not, never all of it again.
-func (in Input) taken(r Reader) *ledger.Taken {
+// ledger is the round's ledger where in carries one, else a read of it.
+func (in Input) ledger(r Reader) ([]ledger.Line, int, error) {
 	if in.Ledger != nil {
-		return in.Ledger
+		return in.Ledger.Read()
 	}
-	t := ledger.TakeNow(r.Dirs, r.Project)
-	return &t
+	return ledger.Read(r.Dirs, r.Project)
 }
