@@ -106,7 +106,13 @@ func OpenWriter(ctx context.Context, path string) (*Writer, error) {
 // tables made where missing, and starts its one writer: the way a role
 // writes a fleet's rows, every write made by the writer's goroutine.
 func OpenFleetWriter(ctx context.Context, d paths.Dirs, fleet string) (*Writer, error) {
-	s, err := OpenFleet(ctx, d, fleet)
+	return OpenFleetWriterOn(ctx, d, fleet, spec.FleetShare())
+}
+
+// OpenFleetWriterOn is OpenFleetWriter, the database run on share: the
+// Engine's, with machine.toml's [store] share.
+func OpenFleetWriterOn(ctx context.Context, d paths.Dirs, fleet string, share spec.DatabaseShare) (*Writer, error) {
+	s, err := OpenFleetOn(ctx, d, fleet, share)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +123,12 @@ func OpenFleetWriter(ctx context.Context, d paths.Dirs, fleet string) (*Writer, 
 // live tables made where missing, and starts its one writer: the way the
 // machine's rows are written.
 func OpenMachineWriter(ctx context.Context, d paths.Dirs) (*Writer, error) {
-	m, err := OpenMachine(ctx, d)
+	return OpenMachineWriterOn(ctx, d, spec.MachineShare())
+}
+
+// OpenMachineWriterOn is OpenMachineWriter, the database run on share.
+func OpenMachineWriterOn(ctx context.Context, d paths.Dirs, share spec.DatabaseShare) (*Writer, error) {
+	m, err := OpenMachineOn(ctx, d, share)
 	if err != nil {
 		return nil, err
 	}

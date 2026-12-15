@@ -132,7 +132,7 @@ func fill(t *testing.T, path string, to time.Time, shape fleetShape) {
 // nowhere to spill, so a read that needs more than memory fails.
 func tightDB(t *testing.T, dir, path, memory string) *sql.DB {
 	t.Helper()
-	set := offline([]string{dir}, memory)
+	set := offline([]string{dir}, testShare(memory))
 	set = slices.Insert(set, 1, "SET temp_directory = ''") // before external access is off, which locks it
 	c, err := newConnector(context.WithoutCancel(t.Context()), path, set)
 	if err != nil {

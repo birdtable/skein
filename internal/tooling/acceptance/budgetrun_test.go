@@ -72,11 +72,13 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 // whose roster names its agents, the Engine owning it, and the costs read.
 func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
-	defer cancel()
+	// building the fleet's database and its ledger is a cache step, not the run: it has its own
+	// time, since the epic's sizes take longer than the run's ten minutes on a hosted runner
+	build, cancelBuild := context.WithTimeout(t.Context(), 45*time.Minute)
+	defer cancelBuild()
 	bulk := s
 	bulk.Ledger = 0 // the ledger is appended after, naming this machine, whose chain a round reads
-	db, wrote, err := perf.CachedFleetDB(ctx, cache, bulk)
+	db, wrote, err := perf.CachedFleetDB(build, cache, bulk)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,10 +94,12 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		t.Fatal(err)
 	}
 	began := time.Now()
-	if n, err := perf.AppendFleetLedger(ctx, fleetDB, s, event.LocalMachine()); err != nil || n != s.Agents*s.Days*s.Ledger {
+	if n, err := perf.AppendFleetLedger(build, fleetDB, s, event.LocalMachine()); err != nil || n != s.Agents*s.Days*s.Ledger {
 		t.Fatalf("the fleet's ledger: %d lines, %v", n, err)
 	}
 	t.Logf("%d agents, %d days: the ledger's %d lines appended in %s", s.Agents, s.Days, s.Agents*s.Days*s.Ledger, time.Since(began).Round(time.Second))
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
+	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())

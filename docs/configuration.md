@@ -340,27 +340,30 @@ ask_mode   = "record"       # the default: the hub's question is recorded and it
 
 ## What the record keeps
 
-The detail of what a session did, its events, tool calls, API calls, steps and cost lines, is
-kept `keep_days` days, 400 when unset; the facts of a run (sessions, starts, totals, decisions,
-messages, outcomes and the rest) and the ledger are never aged out. A fleet's database takes
-`keep_days` under `[record]` in its `skein.toml`, and otherwise `keep_days` under `[store]` in
-machine.toml:
+The detail of what a session did, its events, tool calls, API calls, steps and cost lines, and
+the large payloads its events carry, is kept `keep_days` days, 30 when unset; the facts of a run
+(sessions, starts, totals, decisions, messages, outcomes and the rest) and the ledger are never
+aged out. A fleet's database takes `keep_days` under `[record]` in its `skein.toml`, and
+otherwise `keep_days` under `[store]` in machine.toml:
 
 ```
 # skein.toml
 [record]
-keep_days        = 400
+keep_days        = 30
 edge_ok_days     = 2    # skein's successful outside calls, row by row
 edge_failed_days = 30   # its failed ones
 
 # machine.toml
 [store]
-keep_days        = 400    # each fleet whose skein.toml sets none
+keep_days        = 30     # each fleet whose skein.toml sets none
 sweep_every      = "24h"  # a duration of 1h or more
 edge_ok_days     = 2      # the machine's database, and each fleet whose skein.toml sets none
 edge_failed_days = 30
 max_size         = "256M"  # each fleet's database; "unlimited" (or "0") sets no limit
 machine_max_size = "512M"  # the machine's database
+memory           = "96M"   # each fleet's database, while the Engine holds it open
+machine_memory   = "128M"  # the machine's database
+threads          = 1       # each database's threads
 
 [inbox]
 note_keep_days = 7   # a long note's file, after its delivery
@@ -368,10 +371,11 @@ note_keep_days = 7   # a long note's file, after its delivery
 
 `skein-engine` sweeps each owned fleet's database at its start and once every `sweep_every`: it
 deletes the detail older than `keep_days` of each session whose total Claude has written, and of
-none, keeps a row a kept decision or message points at, and writes one ledger line, `swept`, per
-table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
-and its file's version that set the rule. Then it checkpoints, which frees the deleted rows' blocks
-inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
+none, keeps a row a kept decision or message points at, then deletes each large payload (the
+`content` table) that no remaining event and no ledger line names, and writes one ledger line,
+`swept`, per table, with the cut-off, the count, the rows kept for a session with no total yet,
+and the setting and its file's version that set the rule. Then it checkpoints, which frees the
+deleted rows' blocks inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
 the last note naming it was taken.
 
 skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
@@ -400,6 +404,14 @@ the sweep, though the sweep deleted nothing. Rows a sweep may not delete,
 a session's with no total yet and the last hour's, stay, and the Engine's log says so. `"unlimited"`
 or `"0"` sets no size limit; `check` refuses any other value that is not a size, naming the key,
 and prints each database's limits as it read them, `unlimited` where one is off.
+
+While the Engine holds a database open, DuckDB is held to a share of the machine: `memory` for
+each fleet's database, 96M when unset, `machine_memory` for the machine's, 128M when unset, and
+`threads`, 1 when unset, for each. DuckDB caches the file's blocks up to its bound and gives them
+back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
+these as it opens a database, so a change takes effect when the database next opens: after its idle
+close, or when the Engine starts. `check` refuses a bound under 64M, which a fleet's whole ledger
+did not fit in, and a thread count outside 1 to 64, naming the key.
 
 A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in
 the machine's database and in each fleet's. A

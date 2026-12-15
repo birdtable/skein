@@ -3,13 +3,15 @@
 package store
 
 // The sweep: a database's detail (schema/record's class detail) aged out at
-// a cut-off, table by table, the facts and the chain never touched.
+// a cut-off, table by table, then the large content no row names any more,
+// the facts and the chain never touched.
 
 import (
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +27,8 @@ const (
 	apiCallsTable  = "api_calls"
 	stepsTable     = "steps"
 	costLinesTable = "cost_lines"
+	contentTable   = "content"
+	ledgerTable    = "ledger"
 	sqlTrue        = "TRUE"
 	atColumn       = `"at"`
 )
@@ -108,7 +112,8 @@ const sweepChunk = 10000
 // Sweep deletes each detail table's rows dated before cutoff whose
 // session's total is written or that have no session, keeping a row a kept
 // row names, and counts the old rows kept for a session with no total yet;
-// then it checkpoints when rows went, so the file gives the space back. A
+// then the large content no event and no ledger line names; then it
+// checkpoints when rows went, so the file gives the space back. A
 // table the database does not hold is not swept and not told.
 //
 // It is the intake's: each table goes in jobs of sweepChunk rows, each in
@@ -142,6 +147,14 @@ func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, err
 		deleted += s.Deleted
 		out = append(out, s)
 	}
+	if has(contentTable) {
+		s, err := w.sweepContent(ctx, has, cutoff)
+		if err != nil {
+			return nil, fmt.Errorf("sweep %s: %w", contentTable, err)
+		}
+		deleted += s.Deleted
+		out = append(out, s)
+	}
 	if deleted == 0 {
 		return out, nil
 	}
@@ -171,6 +184,51 @@ func (w *Writer) sweepTable(ctx context.Context, sw ageOut, has func(string) boo
 		var n int64
 		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
 			n, err = sw.runChunk(ctx, tx, has, cutoff, sweepChunk)
+			return err
+		}); err != nil {
+			return s, err
+		}
+		s.Deleted += n
+		if n < sweepChunk {
+			return s, nil
+		}
+	}
+}
+
+// unnamed is a row c of content that no row of a held table names: an
+// event's data or a ledger line's payload. It is FALSE where neither table
+// is held, so a database whose namers can't be read keeps its content.
+func unnamed(has func(string) bool) string {
+	var conds []string
+	if has(eventsTable) {
+		conds = append(conds, `NOT EXISTS (SELECT 1 FROM events e WHERE e.data_digest = c.digest)`)
+	}
+	if has(ledgerTable) {
+		conds = append(conds, `NOT EXISTS (SELECT 1 FROM ledger l WHERE l.payload_digest = unhex(c.digest))`)
+	}
+	if len(conds) == 0 {
+		return "FALSE"
+	}
+	return strings.Join(conds, " AND ")
+}
+
+// sweepContent deletes the content no remaining row names, a job of the
+// intake a chunk, as sweepTable does. A payload has no date of its own: it
+// goes once the events that named it went, at cutoff, and its line names
+// that cut-off. Without this a swept event's payload, the bulk of a fleet's
+// file, stayed for good, and neither keep_days nor the size limit shrank
+// the file.
+func (w *Writer) sweepContent(ctx context.Context, has func(string) bool, cutoff time.Time) (spec.Swept, error) {
+	s := spec.Swept{Table: contentTable, Cutoff: cutoff}
+	q := `DELETE FROM content WHERE rowid IN (SELECT c.rowid FROM content c WHERE ` + unnamed(has) + ` LIMIT ` + strconv.Itoa(sweepChunk) + `)` //nolint:gosec // fixed clauses of this file and a constant; nothing bound
+	for {
+		var n int64
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
+			res, err := tx.ExecContext(ctx, q)
+			if err != nil {
+				return err
+			}
+			n, err = res.RowsAffected()
 			return err
 		}); err != nil {
 			return s, err
