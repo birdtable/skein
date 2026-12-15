@@ -58,6 +58,11 @@ const (
 	// for one cause round after round: no agent's, Agent is "roster", and
 	// the roster's top agents are told once a cause.
 	RosterStuck = "clone not fast-forwarded"
+	// RoundsFailing is a fleet whose rounds in the Engine's worker fail
+	// one after another, so nothing of it is started, stopped or told: no
+	// agent's, Agent is "rounds", and the roster's top agents are told once
+	// a spell of failures, whatever its reasons.
+	RoundsFailing = "failing"
 )
 
 // Thresholds are when a quiet agent becomes a finding.
@@ -555,6 +560,16 @@ func RosterFinding(tops []string, since time.Time, detail string) Finding {
 	if len(tops) > 0 {
 		f.Lead, f.Senders = tops[0], slices.Clone(tops[1:])
 	}
+	return f
+}
+
+// RoundsFinding is the finding for a fleet whose rounds have failed since
+// since, their first failure in a row, with detail the last one's reason:
+// told to tops, the roster's top agents, the first as its lead and the
+// rest beside, once a spell.
+func RoundsFinding(tops []string, since time.Time, detail string) Finding {
+	f := RosterFinding(tops, since, detail)
+	f.Agent, f.Kind = "rounds", RoundsFailing
 	return f
 }
 

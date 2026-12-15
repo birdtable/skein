@@ -33,7 +33,7 @@ func markPanes(ctx context.Context, f *formation.Formation, r *StatusReport) {
 		return
 	}
 	mf, _ := machine.ConfigPath(r.dirs) //nolint:errcheck // no machine.toml is no machine level
-	t, err := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
+	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
 	var l spec.Launcher
 	if err == nil {
 		l, err = projectLaunchers(r.dirs, t)
@@ -113,7 +113,7 @@ func markPane(a *AgentStatus, hold spec.Holding, err error) {
 // the roster's now. A tree that won't load leaves every mark unread.
 func markDrift(ctx context.Context, f *formation.Formation, r *StatusReport) {
 	mf, _ := machine.ConfigPath(r.dirs) //nolint:errcheck // no machine.toml is no machine level
-	t, terr := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
+	t, terr := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
 	for i := range r.Agents {
 		a := &r.Agents[i]
 		if !contract.State(a.State).Running() {

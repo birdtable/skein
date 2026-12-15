@@ -47,8 +47,8 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	if f == nil {
 		return code
 	}
-	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
-	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
+	st, code := ReadStatus(context.Background(), d, f.Path())             //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
+	g := reportGather(context.Background(), f, st, code == 0, since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
 		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(rootCtx(), d, f.Project), Disk: append(diskLines(d, f.Project, false), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
 	in.Spans, in.SpansErr = reportSpans(context.Background(), d, spec.ReportAsk{Project: f.Project, From: since, To: now, WakeWithin: f.WakeWithin()}) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
@@ -82,8 +82,26 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // the watch hands it the status its plan was read from, so a round
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
-	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
+	g := watchGather(ctx, f, st, ok, now)
 	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+}
+
+// watchGather is what a watch round reads of f: the last day's events,
+// which the Engine's kept reader and the split take past their last row,
+// and no run log. The watch tells findings alone, and the run logs are the
+// morning report's: read each round, they cost a fetch, a listing and a
+// show of each day's file, a share of a round that grew with the fleet's
+// history.
+func watchGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, now time.Time) fleet {
+	return gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
+}
+
+// reportGather is what the morning report reads of f: gatherFleet's, and
+// the run logs from since.
+func reportGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, since, now time.Time) fleet {
+	g := gatherFleet(ctx, f, st, ok, since, now)
+	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
+	return g
 }
 
 // splits is each fleet's events split by agent, kept between the rounds of
@@ -118,7 +136,8 @@ type fleet struct {
 }
 
 // gatherFleet is what the report and the watch read of f, with st its
-// status, unread where ok is false.
+// status, unread where ok is false: no run log, which only the report reads
+// (reportGather).
 func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, since, now time.Time) fleet {
 	var g fleet
 	byName := map[string]AgentStatus{}
@@ -135,7 +154,6 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	g.events, g.unread = ev, append(append(g.unread, ev.Behind...), ev.Unread...) // each Unread line names the event rows
 	eventsUnread := err != nil || len(ev.Unread) > 0
 	byAgent := splitOf(st.dirs.State, f.Project).Of(ev.Events)
-	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
 	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()}

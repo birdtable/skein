@@ -267,7 +267,7 @@ func loadAt(d paths.Dirs, name, file string) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mf, Dirs: d})
+	t, err := config.LoadKept(config.Paths{Roster: file, Machine: mf, Dirs: d}) // the Engine answers tool call after tool call on one
 	if err != nil {
 		return nil, err
 	}

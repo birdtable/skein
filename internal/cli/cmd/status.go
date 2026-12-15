@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -160,6 +161,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printWarnings(r) // status_budgets.go
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
+	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
 	printEach(con.Note, "", r.Running())
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)

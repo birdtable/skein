@@ -202,12 +202,17 @@ func (t *Tree) Kinds() []string { return sortedKeys(t.kinds) }
 
 // Resolve is name's effective config: a roster agent's, or an instance's of
 // the kind called name.
+// A kept tree resolves each name once (LoadKept), and each caller gets a
+// copy of its own.
 func (t *Tree) Resolve(name string) (Effective, error) {
+	if e, ok := t.resolved(name); ok {
+		return e.clone(), nil
+	}
 	if a, ok := t.Formation.Agent(name); ok {
-		return t.resolve(a.Name, a.Role, a.Summary, t.Formation.RuntimeOf(a.Runtime)), nil
+		return t.remember(name, t.resolve(a.Name, a.Role, a.Summary, t.Formation.RuntimeOf(a.Runtime))), nil
 	}
 	if k := t.kinds[name]; k != nil {
-		return t.resolve("", name, "", t.Formation.RuntimeOf("")), nil
+		return t.remember(name, t.resolve("", name, "", t.Formation.RuntimeOf(""))), nil
 	}
 	msg := fmt.Sprintf("%s: %s is not an agent or a kind in %s", name, name, t.rosterShow())
 	if s := suggest(name, append(t.Agents(), t.Kinds()...)); s != "" {
@@ -396,16 +401,14 @@ func (t *Tree) machineCap() *int {
 }
 
 // instructions are the Markdown files of each level that has one, general
-// first, each read for its digest.
+// first, each read for its digest: once on a kept tree (digestOf).
 func (t *Tree) instructions(e *Effective) {
 	add := func(lv Level, show, path string) {
 		in := Instruction{Level: lv.String(), Path: show, File: path}
-		b, err := t.reader.Read(path, MaxFile)
-		if err != nil {
+		if d := t.digestOf(path); d.err != nil {
 			e.Unread = append(e.Unread, show)
 		} else {
-			sum := sha256.Sum256(b)
-			in.Digest, in.Bytes = hex.EncodeToString(sum[:]), len(b)
+			in.Digest, in.Bytes = d.sum, d.bytes
 		}
 		e.Instructions = append(e.Instructions, in)
 	}

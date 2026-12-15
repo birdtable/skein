@@ -17,3 +17,4 @@ rounds[].steps[].ms float64
 rounds[].ledger_asks int64
 rounds[].ledger_lines int64
 rounds[].unread []string omitempty
+rounds[].failed string omitempty

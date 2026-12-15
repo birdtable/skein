@@ -159,6 +159,10 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 	if p.Unread != "" {
+		if fl.Watching {
+			// the watch says it once for the rounds that fail alike (failedRounds)
+			return p, ending.Code(ending.Failed)
+		}
 		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
 	}
 	place(ctx, fl, &p)

@@ -22,6 +22,7 @@ var configs configfake.ByState
 // switches pass, and the tests have a HOME of their own.
 func TestMain(m *testing.M) {
 	machine.Wire()    // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	countReads()      // each file's reads counted by its path, under the reader wired
 	Use(configs.Rows) // the configs held in this process, as the binary reaches the Engine's tables (wire_dirs.go)
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER"), testkit.SelfOnPath("skein"))
 	if err != nil {

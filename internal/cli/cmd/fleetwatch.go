@@ -57,10 +57,14 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	defer bg.Wait()
 	rows := rowsAfter(ctx, &fl)
 	var rd *engine.Round
+	// the rounds that fail one after another, said once and told once
+	var failing failedRounds
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return fl.Roster.SweepEvery() },
 		Rounds: func(why string, p plan.Plan, err error) {
 			rd.Step("rows")
 			rows(why, p, err)
+			failing.round(ctx, fl, err)
+			rd.Fail(err)
 			rd.End()
 		},
 		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
@@ -85,7 +89,6 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 				return release
 			})
 			rd.Step("apply")
-			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {
 				con.Change("%s", applied)
 			}
@@ -102,8 +105,11 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			}
 			if code != 0 {
 				release()
-				return p, fmt.Errorf("exit %d", code)
+				return p, roundFailed(p, code)
 			}
+			// a round that failed writes no line: its trigger is said in the
+			// rounds the worker keeps, and its failure once (failedRounds)
+			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			con.Log("")
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
