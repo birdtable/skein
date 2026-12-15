@@ -15,7 +15,7 @@ import (
 func chainOf(n int, seed uint64, chain string) []Line {
 	r := rand.New(rand.NewPCG(seed, seed)) //nolint:gosec // a test's lines, not a secret
 	agents := []string{"hub", "builder-1", "builder-2", "fixer", ""}
-	actions := []string{Started, Resumed, Adopted, Queued, Closed, Parked, Requested, Expired, Relinked, spec.LedgerDecision, Watch, Sent}
+	actions := []string{Started, Resumed, Adopted, Queued, Refused, Blocked, Closed, Parked, Requested, Expired, Relinked, spec.LedgerDecision, Watch, Sent}
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	out := make([]Line, n)
 	for i := range out {
@@ -57,13 +57,13 @@ func answersAsWalks(t *testing.T, x *Index, lines []Line, when string) {
 	if got, want := x.QueuedSince(), QueuedSince(lines); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("%s: queued since %v, the walk %v", when, got, want)
 	}
-	if got, want := x.LastQueued(), lastQueued(lines); fmt.Sprint(got) != fmt.Sprint(want) {
+	if got, want := x.LastQueued(), LastQueued(lines); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("%s: last queued %v, the walk %v", when, got, want)
 	}
 }
 
-// lastStart and lastQueued are the walks of statusread's LastStart and of
-// Apply's deps, which the index stands for.
+// lastStart is the walk of statusread's LastStart, which the index stands
+// for.
 func lastStart(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
@@ -72,19 +72,6 @@ func lastStart(lines []Line, agent string) time.Time {
 		}
 	}
 	return at
-}
-
-func lastQueued(lines []Line) map[string]string {
-	last := map[string]string{}
-	for _, l := range lines {
-		switch l.Action {
-		case Queued:
-			last[l.Agent] = l.Reason
-		case Started, Resumed:
-			delete(last, l.Agent)
-		}
-	}
-	return last
 }
 
 // fed is x fed lines, its first chain replayed to the end.

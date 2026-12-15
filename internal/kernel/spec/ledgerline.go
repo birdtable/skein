@@ -50,6 +50,13 @@ type LedgerRow interface {
 	LedgerAt() time.Time
 }
 
+// LedgerRefusalMark marks a refused or blocked start's reason among an
+// agent's last held reasons (plan.Deps.LastQueued, the ledger's
+// LastQueued), so a refusal reads apart from a queue's reason of the same
+// words, and a round that refuses for the reason the ledger last gave
+// writes no line again.
+const LedgerRefusalMark = "refused: "
+
 // The actions a ledger line records that the Orchestrator writes or the
 // view reads. facts/ledger names each by these.
 const (
