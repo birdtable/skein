@@ -5,16 +5,19 @@ package store
 import (
 	"context"
 	"database/sql"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Every database the store opens, a fleet's, the machine's and one in
-// memory, runs on its share of the machine: two threads, and its memory
-// bound, 128 MiB for the machine's and 256 MiB for any other, on each
-// connection of its pool, and no SET gives it more.
+// memory, runs on its share of the machine: spec's defaults, one thread
+// and the machine's bound or a fleet's, or the share it is opened on, on
+// each connection of its pool, and no SET gives it more.
 //
 // What it costs when this fails: each database takes DuckDB's defaults, a
 // thread per core and most of the machine's memory, or a bound far above
@@ -39,15 +42,29 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = scratch.Close() })
+	given := spec.DatabaseShare{Threads: 3, Memory: 40 << 20}
+	other, err := OpenFleetOn(ctx, d, "tidy", given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = other.Close() })
+	otherMachine, err := OpenMachineOn(ctx, paths.Dirs{State: isolate.TempDir(t)}, given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = otherMachine.Close() })
 
 	type bounded struct {
-		db   *sql.DB
-		want string
+		db      *sql.DB
+		threads int64
+		want    string
 	}
 	for name, b := range map[string]bounded{
-		"acme's":            {fleet.db, readBack(t, fleetMemory)},
-		"the machine's":     {machine.db, readBack(t, machineMemory)},
-		"the one in memory": {scratch.db, readBack(t, fleetMemory)},
+		"acme's":                        {fleet.db, spec.DefaultDatabaseThreads, readBack(t, memoryLimit(spec.DefaultFleetDatabaseMemory))},
+		"the machine's":                 {machine.db, spec.DefaultDatabaseThreads, readBack(t, memoryLimit(spec.DefaultMachineDatabaseMemory))},
+		"the one in memory":             {scratch.db, spec.DefaultDatabaseThreads, readBack(t, memoryLimit(spec.DefaultFleetDatabaseMemory))},
+		"tidy's, on a share":            {other.db, 3, readBack(t, "40MiB")},
+		"another machine's, on a share": {otherMachine.db, 3, readBack(t, "40MiB")},
 	} {
 		db, want := b.db, b.want
 		for i := range 2 { // the pool's first connection and one beside it
@@ -61,8 +78,8 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 			if err := c.QueryRowContext(ctx, "SELECT current_setting('threads'), current_setting('memory_limit')").Scan(&threads, &memory); err != nil {
 				t.Fatalf("%s database: %v", name, err)
 			}
-			if threads != dbThreads || memory != want {
-				t.Errorf("%s database, connection %d: threads %d and memory_limit %s, want %d and %s", name, i+1, threads, memory, dbThreads, want)
+			if threads != b.threads || memory != want {
+				t.Errorf("%s database, connection %d: threads %d and memory_limit %s, want %d and %s", name, i+1, threads, memory, b.threads, want)
 			}
 			for _, set := range []string{"SET threads = 8", "SET memory_limit = '8GB'"} {
 				if _, err := c.ExecContext(ctx, set); err == nil {
@@ -91,4 +108,19 @@ func readBack(t *testing.T, memory string) string {
 		t.Fatal(err)
 	}
 	return got
+}
+
+// testShare is a share of two threads and memory, a size in MiB or GiB as
+// DuckDB writes one ("32MiB"), as the tests bound a database before shares.
+func testShare(memory string) spec.DatabaseShare {
+	for unit, shift := range map[string]int{"MiB": 20, "GiB": 30} {
+		if n, ok := strings.CutSuffix(memory, unit); ok {
+			v, err := strconv.ParseInt(n, 10, 64)
+			if err != nil {
+				panic("testShare: " + memory + " is not a size")
+			}
+			return spec.DatabaseShare{Threads: 2, Memory: v << shift}
+		}
+	}
+	panic("testShare: " + memory + " is in neither MiB nor GiB")
 }
