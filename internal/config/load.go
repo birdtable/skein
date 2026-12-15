@@ -11,10 +11,12 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -86,6 +88,12 @@ type Tree struct {
 	unknown []Warning
 	// launchers is Launchers, resolved the first time it is asked.
 	launchers func() Launchers
+	// print is the stats of every path the load read or looked for, taken
+	// as it ended (Fingerprint).
+	print Fingerprint
+	// memo is a kept tree's agents resolved, nil for a tree of a caller's
+	// own, which it may change (LoadKept).
+	memo *memo
 }
 
 // source is one file read: where, what it held, and each key's line.
@@ -137,6 +145,7 @@ var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 // reads the files again and hands back a tree of its own, which the caller
 // may change; LoadKept hands back one shared tree.
 func Load(p Paths) (*Tree, error) {
+	began := time.Now()
 	reader, err := spec.WiredConfigFiles()
 	if err != nil {
 		return nil, err
@@ -166,6 +175,7 @@ func Load(p Paths) (*Tree, error) {
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
+	t.print = fingerprint.Take(reader.Stat, began, t.watched(p))
 	return t, nil
 }
 
