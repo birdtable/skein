@@ -1,39 +1,31 @@
-# One test, many times over, by hand: pick the test, its package, how many runs, the system, the
-# race detector and the commit. birdtable/ci's go-flake-hunt.yml runs it (docs/go-flake-hunt.md
-# there): count is the runs in each job, shards the jobs, and a job has 10 minutes. It holds no
-# secret and its token reads the contents alone.
+# On this branch alone, the flake hunt's dispatch runs the Engine's budget run on a hosted runner
+# for any commit the remote holds, so a measurement needs no branch of its own: ref is the commit,
+# scale takes the epic's sizes, patch applies one of the patches kept beside this file (a test's
+# extra logging), and from_main takes the paths it names from main_sha, the code a "before"
+# measures. The branch never merges. It holds no secret and its token reads the contents alone.
 name: flake-hunt
 
 on:
   workflow_dispatch:
     inputs:
-      test:
-        description: the test, by its whole name (TestX or FuzzX)
-        type: string
+      ref:
+        description: the commit to measure
         required: true
-      package:
-        description: its package, such as ./internal/jobs
         type: string
-        required: true
-      count:
-        description: how many times each job runs it, from 1 to 1000
-        type: string
-        default: '200'
-      shards:
-        description: how many jobs run it, from 1 to 10
-        type: string
-        default: '1'
-      os:
-        description: the system
-        type: choice
-        options: [ubuntu-latest, macos-latest, windows-latest]
-        default: ubuntu-latest
-      race:
-        description: under the race detector
+      scale:
+        description: the epic's sizes, three days against three weeks
         type: boolean
         default: false
-      sha:
-        description: the commit, 40 hex digits (empty is the branch's head)
+      patch:
+        description: a patch in .github/budget to apply, by its name
+        type: string
+        default: ''
+      from_main:
+        description: paths to take from main_sha, space-separated
+        type: string
+        default: ''
+      main_sha:
+        description: the main commit from_main reads
         type: string
         default: ''
 
@@ -56,14 +48,57 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 jobs:
-  hunt:
+  budget:
     if: ${{ !github.event.repository.private }}
-    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
-    with:
-      test: ${{ format('^{0}$', inputs.test) }}
-      packages: ${{ inputs.package }}
-      count: ${{ inputs.count }}
-      shards: ${{ inputs.shards }}
-      systems: ${{ format('["{0}"]', inputs.os) }}
-      race: ${{ inputs.race }}
-      sha: ${{ inputs.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: dispatcher
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          path: tree
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tree/go.mod
+          cache: false
+      - name: the tree to measure
+        working-directory: tree
+        env:
+          PATCH: ${{ inputs.patch }}
+          FROM_MAIN: ${{ inputs.from_main }}
+          MAIN_SHA: ${{ inputs.main_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$FROM_MAIN" ]; then
+            read -ra paths <<< "$FROM_MAIN"
+            git checkout "$MAIN_SHA" -- "${paths[@]}"
+          fi
+          if [ -n "$PATCH" ]; then
+            case "$PATCH" in *[!a-z0-9-]*) echo "::error::patch names a file of .github/budget by its letters, digits and hyphens"; exit 1;; esac
+            git apply "../dispatcher/.github/budget/$PATCH.patch"
+          fi
+          echo "measuring $(git rev-parse HEAD) with: patch '${PATCH}', from main ${MAIN_SHA:-none}: ${FROM_MAIN:-none}"
+          git status --short
+      - name: the budget run
+        working-directory: tree
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOFLAGS: -mod=mod
+          SKEIN_TEST: all
+          SKEIN_ACCEPT_TIMEOUT: 60m
+          SKEIN_BENCH: '1'
+          SKEIN_BUDGET_SCALE: ${{ inputs.scale && '1' || '' }}
+        run: |
+          set -o pipefail
+          go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$' -count=1 -v -timeout 65m 2>&1 | tee ../budget-run.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: budget-run-${{ github.run_id }}
+          path: budget-run.log

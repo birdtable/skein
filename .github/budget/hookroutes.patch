@@ -1,0 +1,57 @@
+--- a/internal/tooling/acceptance/budgetrun_test.go
++++ b/internal/tooling/acceptance/budgetrun_test.go
+@@ -6,6 +6,7 @@
+ 	"context"
+ 	"fmt"
+ 	"io"
++	"maps"
+ 	"os"
+ 	"path/filepath"
+ 	"strings"
+@@ -110,6 +111,7 @@
+ 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
+ 		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
+ 	}
++	hookRoutes(ctx, t, client, env, roster, s)
+ 	rounds := workerRounds(ctx, t, client, mark, 1)
+ 	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
+ 	for _, r := range rounds {
+@@ -234,3 +236,38 @@
+ 	}
+ 	return out.Close()
+ }
++
++// hookCalls is how many tool calls hookRoutes puts through the hook.
++const hookCalls = 50
++
++// hookRoutes puts hookCalls tool calls through skein hook claude, as
++// builder's session, and logs the door's hook route by asker as the
++// Engine's own run carries it, the same skein engine --json reads. On a
++// measurement branch only.
++func hookRoutes(ctx context.Context, t *testing.T, client engineclient.Client, env map[string]string, roster string, s perf.FleetDB) {
++	t.Helper()
++	agent := map[string]string{"SKEIN_PROJECT": perf.Project, "SKEIN_AGENT": "builder", "SKEIN_ROSTER": roster, "CLAUDE_PID": ""}
++	maps.Copy(agent, env)
++	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", perf.Project, "agents", "builder")
++	codes := map[int]int{}
++	began := time.Now()
++	for i := range hookCalls {
++		in := fmt.Sprintf(`{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls %d"},"cwd":%q}`, i, folder)
++		r := clitest.RunStdin(t, folder, agent, in, "hook", "claude", "PreToolUse") //nolint:contextcheck // a hook is run as Claude runs it, under the test's own context
++		codes[r.Code]++
++		if i == 0 {
++			t.Logf("hook route   %d agents, %d days: the first call: exit %d\n%s", s.Agents, s.Days, r.Code, r.Out())
++		}
++	}
++	took := time.Since(began)
++	own, err := client.OwnRun(ctx)
++	if err != nil {
++		t.Fatalf("the Engine's own run: %v", err)
++	}
++	t.Logf("hook route   %d agents, %d days: %d calls in %s, exits %v", s.Agents, s.Days, hookCalls, took.Round(time.Millisecond), codes)
++	for _, r := range own.Routes {
++		if strings.Contains(r.Route, spec.HookAskPath) {
++			t.Logf("hook route   %d agents, %d days: %s by %s: %d calls, mean %.2f ms, max %.2f ms", s.Agents, s.Days, r.Route, r.Asker, r.Calls, r.MeanMS, r.MaxMS)
++		}
++	}
++}
