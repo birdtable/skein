@@ -20,10 +20,23 @@ import (
 // of q.Kinds has a row with no kind, so a wait the list still holds can be set
 // against the work done since. It holds the session's last event of q.Turns
 // too, and the background tasks that event said still run.
-func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec.LastHook, err error) {
+//
+// It is answered from the hook state the writer keeps (keptHooks) where that
+// holds the whole of q, and read from the rows where it does not: an ask
+// that reaches further back, or a moment before the fleet's latest event.
+func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
 	if len(q.Kinds) == 0 {
 		return nil, nil
 	}
+	got, kept, err := w.keptHooks(ctx, q)
+	if err != nil || kept {
+		return got, err
+	}
+	return w.readLastHooks(ctx, q)
+}
+
+// readLastHooks is LastHooks read from the rows.
+func (w *Writer) readLastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec.LastHook, err error) {
 	args := []any{q.Project, q.From.UTC(), q.To.UTC()}
 	// in is the SQL that holds col to one of vals, false for none
 	in := func(col string, vals []string) string {
