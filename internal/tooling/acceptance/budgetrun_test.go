@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
-	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	clauderuntime "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
@@ -183,16 +183,9 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 // it hands anything on, so the run hands the Command itself.
 func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, env map[string]string, roster string) perf.Cost {
 	t.Helper()
-	d, err := dirs.ReadHere(func(k string) string { return env[k] })
-	if err != nil {
-		t.Fatal(err)
-	}
-	home := filepath.Join(env["HOME"], ".claude")
-	if h := env[clauderuntime.ConfigDirVar]; h != "" {
-		home = filepath.Clean(h)
-	}
-	park := spec.EngineCommand{Command: names.Park, Fleet: perf.Project, File: roster,
-		Args: map[string]string{"agent": "agent-001", "config": d.Config, "runtime-home": home}}
+	digest := plan.Plan{Project: perf.Project, Actions: []plan.Action{{Agent: "agent-001", Do: plan.Park}}}.Digest() // as park --apply's plan reads it
+	park := spec.EngineCommand{Command: names.Park, Fleet: perf.Project, File: roster, Plan: digest,
+		Args: map[string]string{"agent": "agent-001", "config": parkConfig(t, env), "runtime-home": parkRuntimeHome(t, env)}}
 	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
 	c := perf.Cost{What: names.Park, Runs: budgetRuns, Counts: map[string]float64{}}
 	since := time.Now()
@@ -210,6 +203,37 @@ func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, e
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / budgetRuns
 	}
 	return c
+}
+
+// parkConfig is the config folder the binary's runs read under env, as a
+// park --apply names it to the worker: skein's folder in the case's
+// XDG_CONFIG_HOME, which every case's environment sets absolute.
+func parkConfig(t *testing.T, env map[string]string) string {
+	t.Helper()
+	x := env["XDG_CONFIG_HOME"]
+	if !filepath.IsAbs(x) {
+		t.Fatalf("the case's XDG_CONFIG_HOME is %q, not an absolute folder", x)
+	}
+	return filepath.Join(x, "skein")
+}
+
+// parkRuntimeHome is the runtime's home the binary's runs read under env,
+// as a park --apply names it to the worker: CLAUDE_CONFIG_DIR where the
+// case sets it, else .claude in the case's HOME, which clitest makes the
+// case's own where env leaves it unset.
+func parkRuntimeHome(t *testing.T, env map[string]string) string {
+	t.Helper()
+	if h := env[clauderuntime.ConfigDirVar]; h != "" {
+		return filepath.Clean(h)
+	}
+	home := env["HOME"]
+	if home == "" {
+		home = clitest.Home(t)
+	}
+	if !filepath.IsAbs(home) {
+		t.Fatalf("the case's HOME is %q, not an absolute folder", home)
+	}
+	return filepath.Join(home, ".claude")
 }
 
 // applied is what the Engine's worker did of m, handed to the Engine and
