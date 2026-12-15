@@ -340,22 +340,22 @@ ask_mode   = "record"       # the default: the hub's question is recorded and it
 
 ## What the record keeps
 
-The detail of what a session did, its events, tool calls, API calls, steps and cost lines, is
-kept `keep_days` days, 400 when unset; the facts of a run (sessions, starts, totals, decisions,
-messages, outcomes and the rest) and the ledger are never aged out. A fleet's database takes
-`keep_days` under `[record]` in its `skein.toml`, and otherwise `keep_days` under `[store]` in
-machine.toml:
+The detail of what a session did, its events, tool calls, API calls, steps and cost lines, and
+the large payloads its events carry, is kept `keep_days` days, 30 when unset; the facts of a run
+(sessions, starts, totals, decisions, messages, outcomes and the rest) and the ledger are never
+aged out. A fleet's database takes `keep_days` under `[record]` in its `skein.toml`, and
+otherwise `keep_days` under `[store]` in machine.toml:
 
 ```
 # skein.toml
 [record]
-keep_days        = 400
+keep_days        = 30
 edge_ok_days     = 2    # skein's successful outside calls, row by row
 edge_failed_days = 30   # its failed ones
 
 # machine.toml
 [store]
-keep_days        = 400    # each fleet whose skein.toml sets none
+keep_days        = 30     # each fleet whose skein.toml sets none
 sweep_every      = "24h"  # a duration of 1h or more
 edge_ok_days     = 2      # the machine's database, and each fleet whose skein.toml sets none
 edge_failed_days = 30
@@ -368,10 +368,11 @@ note_keep_days = 7   # a long note's file, after its delivery
 
 `skein-engine` sweeps each owned fleet's database at its start and once every `sweep_every`: it
 deletes the detail older than `keep_days` of each session whose total Claude has written, and of
-none, keeps a row a kept decision or message points at, and writes one ledger line, `swept`, per
-table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
-and its file's version that set the rule. Then it checkpoints, which frees the deleted rows' blocks
-inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
+none, keeps a row a kept decision or message points at, then deletes each large payload (the
+`content` table) that no remaining event and no ledger line names, and writes one ledger line,
+`swept`, per table, with the cut-off, the count, the rows kept for a session with no total yet,
+and the setting and its file's version that set the rule. Then it checkpoints, which frees the
+deleted rows' blocks inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
 the last note naming it was taken.
 
 skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
