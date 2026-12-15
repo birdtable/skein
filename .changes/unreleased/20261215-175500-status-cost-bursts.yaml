@@ -1,0 +1,2 @@
+body: '- `skein status` shows, beside a worker''s average cost, its worst round''s wall time and CPU and the p90 of its rounds'' wall times, so a burst the average hides shows. `--json` carries them as `worstMs`, `worstCpuMs` and `p90Ms`. A CPU time unread in any round says so and is never shown as 0.'
+time: 2026-12-15T17:55:00.000000+01:00
