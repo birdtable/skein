@@ -15,6 +15,7 @@ import (
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.UserLookup = machine.UserLookup
 	cmd.WSLConf = machine.ReadWSLConf
+	cmd.RoomLocker = machine.Files{} // the machine's turn on its room, a start's launch under it
 	hook.ReadScreen = machine.Screen
 	read.Wired.Machine = machine.Read // the view's figures of this machine
 }
