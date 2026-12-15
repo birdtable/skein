@@ -54,9 +54,9 @@ type Writer struct {
 	// reading, where set, wraps what Backup writes its file from: the tests
 	// stop the process inside it.
 	reading func(io.Reader) io.Reader
-	// announce, where set, is told after each commit the tables its writes
-	// that named one moved (Announce).
-	announce atomic.Pointer[func(tables []string)]
+	// announce, where set, is told after each commit what its writes moved
+	// (Announce).
+	announce atomic.Pointer[func(moved []spec.Moved)]
 	// slow, where set, is told each transaction that held the writer past
 	// SlowWrite (TellSlow).
 	slow atomic.Pointer[func(what string, took time.Duration)]
@@ -242,10 +242,8 @@ func (w *Writer) runAlone(batch []job) {
 // job its error. While a compaction records, each committed write's
 // statements are kept in the order they committed.
 func (w *Writer) commitWrites(batch []job) {
-	ws := make([]write, len(batch))
-	for i, j := range batch {
-		ws[i] = j.w
-	}
+	marks := make([][]spec.Moved, len(batch))
+	ws := marking(batch, marks)
 	var rec *recorder
 	var logs []txLog
 	if w.s.hot != nil {
@@ -266,7 +264,7 @@ func (w *Writer) commitWrites(batch []job) {
 		}
 	}
 	w.slowWrite(batch, began)
-	w.moved(batch, errs)
+	w.moved(batch, errs, marks)
 	for i, j := range batch {
 		j.err <- errs[i]
 	}
