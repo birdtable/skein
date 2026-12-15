@@ -178,7 +178,7 @@ func TestACachedPhaseSaysSoAndAFreshReadGoesToTheSource(t *testing.T) {
 // read again.
 //
 // What it costs when this fails: either every tool call of every agent reads
-// and parses phase.json again (#5020), or a changed phase is not seen.
+// and parses phase.json again, or a changed phase is not seen.
 func TestAPhaseCacheFileIsReadOnceUntilItMoves(t *testing.T) {
 	t.Parallel()
 	dirs := stateDirs(t)

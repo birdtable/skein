@@ -251,7 +251,7 @@ func (r Reading) rules(f *formation.Formation, b []byte, at time.Time) Reading {
 }
 
 // caches keeps each phase cache file as it was read, by path, until the
-// file's stat moves (the same rule as the config's, #4998): a hook's answer
+// file's stat moves (the same rule as the config's): a hook's answer
 // reads it on every tool call, and a write of it (writeCache) moves it.
 var caches fingerprint.Kept[string, cached] //nolint:gochecknoglobals // one cache for the process, safe for several goroutines
 
