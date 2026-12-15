@@ -34,11 +34,16 @@ func (m *Model) View() string {
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
 	title, rows := fleetsTab, m.fleetRows()
+	scopes := m.scopes()
+	if m.screen == ScreenNewFleet && m.nf != nil {
+		title, rows = m.nfRows()
+		scopes = m.nfScopes()
+	}
 	if m.help {
-		title, rows = "Keys", helpRows(m.scopes())
+		title, rows = "Keys", helpRows(scopes)
 	}
 	out = append(out, widgets.Panel(m.look, title, "", window(rows, m.height-frameRows), m.width, m.height-3)...)
-	foot := widgets.KeyBar(m.look, barKeys(m.scopes()), m.typed(), m.width)
+	foot := widgets.KeyBar(m.look, barKeys(scopes), m.typed(), m.width)
 	if m.err != "" {
 		foot = widgets.Strip(m.look, []widgets.Fact{{Value: m.err, Tone: ui.ToneBad}}, m.width)
 	}

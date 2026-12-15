@@ -19,6 +19,10 @@ const (
 	Help   Scope = "help"
 	Move   Scope = "move"
 	Agents Scope = "agents"
+	// Fleets is the Fleets screen's own keys: the one that opens the new-fleet screens.
+	Fleets Scope = "fleets"
+	// Wizard is the new-fleet screens' keys: next, back and the folder's edit.
+	Wizard Scope = "wizard"
 )
 
 // An Action is what a key does.
@@ -36,6 +40,10 @@ const (
 	Right
 	Park
 	Job
+	NewFleet
+	Next
+	Back
+	Edit
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -58,6 +66,10 @@ func Table() []Binding {
 		{Keys: []string{"j", "down"}, Scope: Move, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Move, Action: Up, Help: "move up"},
 		{Keys: []string{"l", "right"}, Scope: Move, Action: Right, Help: "move right"},
+		{Keys: []string{"n"}, Scope: Fleets, Action: NewFleet, Help: "new fleet", Foot: true},
+		{Keys: []string{"enter"}, Scope: Wizard, Action: Next, Help: "next", Foot: true},
+		{Keys: []string{"esc"}, Scope: Wizard, Action: Back, Help: "back", Foot: true},
+		{Keys: []string{"e"}, Scope: Wizard, Action: Edit, Help: "edit the folder"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 	}
@@ -118,7 +130,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, NewFleet, Next, Back, Edit:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))
