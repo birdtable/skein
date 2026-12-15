@@ -29,7 +29,8 @@ const budgetRuns = 3
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
 // warms up, serves each command budgetRuns times (a status, a send, an up
-// that changes nothing), reading the Engine's own cost around each, and
+// that changes nothing), none of them running into the database's memory
+// bound, reading the Engine's own cost around each, and
 // then reads the worker's rounds as the worker measured them, from the
 // same skein engine --json a person reads. It prints the table of a round
 // and each command at both sizes, and at the epic's sizes fails on a
@@ -163,8 +164,14 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 	c := perf.Cost{What: args[0], Runs: budgetRuns, Counts: map[string]float64{}}
 	for range budgetRuns {
 		before := engineCost(ctx, t, client)
-		if r := run(args...); r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
+		r := run(args...)
+		if r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
 			t.Fatalf("%s: exit %d:\n%s", strings.Join(args, " "), r.Code, r.Out())
+		}
+		// a database at its bound is no refusal of the command's: the fleet's
+		// three weeks fit its default share, or a send wakes no agent
+		if strings.Contains(r.Out(), spec.ErrDatabaseAtBound.Error()) {
+			t.Fatalf("%s: a read ran into the database's bound:\n%s", strings.Join(args, " "), r.Out())
 		}
 		d := costDelta(t, before, engineCost(ctx, t, client))
 		c.Counts[perf.AllocBytes] += max(d.AllocBytes-reading.AllocBytes, 0) / budgetRuns
