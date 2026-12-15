@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // fakeMaker plans three lines and writes a file only in Apply, as the command's does.
@@ -34,7 +35,7 @@ func (f *fakeMaker) Apply(_ context.Context, dir string, _ int) error {
 // finds a roster in their folder that they never chose to set up.
 func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	mk := &fakeMaker{dir: dir}
 	m := New(widgets.Look{Plain: true}).Making(mk)
 	s := uitest.ModelScreen(m)

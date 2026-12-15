@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -57,9 +58,9 @@ func TestInitRefusesARepoThatIsNotOwnerName(t *testing.T) {
 func TestPlanInitWritesNothingUntilApply(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	p, err := PlanInit(InitOptions{Dir: dir, Project: "acme", Repo: "me/acme", Pin: "v0.4.1", Team: 2})
+	p, err := initfleet.Make(initfleet.Options{Dir: dir, Project: "acme", Repo: "me/acme", Pin: "v0.4.1", Team: 2})
 	if err != nil {
-		t.Fatalf("PlanInit: %v", err)
+		t.Fatalf("initfleet.Make: %v", err)
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Fatalf("the plan wrote %d entries into the folder", len(left))
@@ -75,7 +76,7 @@ func TestPlanInitWritesNothingUntilApply(t *testing.T) {
 			t.Errorf("Apply left %s unwritten: %v", f, err)
 		}
 	}
-	if _, err := PlanInit(InitOptions{Dir: dir, Project: "acme", Pin: "v0.4.1"}); err == nil {
+	if _, err := initfleet.Make(initfleet.Options{Dir: dir, Project: "acme", Pin: "v0.4.1"}); err == nil {
 		t.Error("a folder with a roster was planned over")
 	}
 }
