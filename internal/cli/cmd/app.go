@@ -35,7 +35,7 @@ func App(roster string) int {
 	d, unread := FoldersOrUnread()
 	src := appSource{d: d, unread: unread, here: samePath(roster)}
 	defer src.close()
-	return runApp(tui.New(appLook()).Reading(context.Background(), src.read)) //nolint:forbidigo // the command has no context of its own, as up's
+	return runApp(tui.New(appLook()).Reading(context.Background(), src.read).Making(fleetMaker{})) //nolint:forbidigo // the command has no context of its own, as up's
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
@@ -188,4 +188,43 @@ func realPath(p string) string {
 		return r
 	}
 	return p
+}
+
+// fleetMaker is the app's new fleet: skein init's own plan and its one writer.
+type fleetMaker struct{}
+
+func (fleetMaker) Dir() string {
+	d, err := initDir(InitOptions{})
+	if err != nil {
+		return "."
+	}
+	return d
+}
+
+func (fleetMaker) Teams() []string {
+	var out []string
+	for _, c := range teamChoices() {
+		out = append(out, c.Blurb)
+	}
+	return out
+}
+
+func (fleetMaker) plan(dir string, team int) (InitPlan, error) {
+	return PlanInit(InitOptions{Dir: dir, Team: team})
+}
+
+func (f fleetMaker) Plan(dir string, team int) ([]string, error) {
+	p, err := f.plan(dir, team)
+	if err != nil {
+		return nil, err
+	}
+	return []string{"write " + p.Toml + "  " + p.What, "write " + filepath.Join(p.Dir, p.Runlog)}, nil
+}
+
+func (f fleetMaker) Apply(_ context.Context, dir string, team int) error {
+	p, err := f.plan(dir, team)
+	if err != nil {
+		return err
+	}
+	return p.Apply()
 }

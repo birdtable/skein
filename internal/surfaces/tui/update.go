@@ -65,7 +65,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		if msg.Err != nil {
 			m.err = msg.Err.Error()
 		}
+	case appliedMsg:
+		m.nfApplied(msg.err)
 	case tea.KeyPressMsg:
+		if m.screen == ScreenNewFleet && m.nf != nil {
+			return m.nfKey(msg)
+		}
 		a := keys.Lookup(msg.String(), m.scopes()...)
 		switch a {
 		case keys.Quit:
@@ -76,7 +81,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.help = false
 		case keys.Down, keys.Up:
 			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.world.Fleets), 1).Row
-		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job:
+		case keys.NewFleet:
+			m.openNewFleet()
+		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job, keys.Next, keys.Back, keys.Edit:
 			// no screen yet takes a fleet's tab, a park or a job
 		}
 	}
