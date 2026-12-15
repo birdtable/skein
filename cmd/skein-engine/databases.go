@@ -21,24 +21,28 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 // hasDatabase is whether this build opens its databases: DuckDB needs cgo.
 const hasDatabase = true
 
 // databases opens the engine's databases in skein's state folder: the
-// machine's and each fleet's, each through its one writer.
+// machine's and each fleet's, each through its one writer, on the share
+// the machine file says as it opens (shares).
 type databases struct{ dirs paths.Dirs }
 
 func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error) {
-	return store.OpenMachineWriter(ctx, b.dirs)
+	_, share := shares(b.dirs)
+	return store.OpenMachineWriterOn(ctx, b.dirs, share)
 }
 
 // Fleet opens name's database through its one writer, which keeps each
 // session's start as its agent's binding as it takes the start's event in,
 // by the hook's rules and the process table's reading of liveness.
 func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {
-	w, err := store.OpenFleetWriter(ctx, b.dirs, name)
+	share, _ := shares(b.dirs)
+	w, err := store.OpenFleetWriterOn(ctx, b.dirs, name, share)
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +50,21 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 		return hooks.BindAtStart(e, old, err, proc.Alive)
 	})
 	return w, nil
+}
+
+// shares is [store]'s threads, memory and machine_memory as the machine
+// file under d says them now: the share each fleet's database and the
+// machine's are opened on, the defaults without a file or with one that
+// does not read, which the Engine's other reads of it say. A database
+// opened again, after its idle close, takes a change to the file.
+func shares(d paths.Dirs) (fleet, mach spec.DatabaseShare) {
+	var c machine.Config
+	if path, err := machine.ConfigPath(d); err == nil {
+		if read, err := machine.ReadConfig(path); err == nil {
+			c = read
+		}
+	}
+	return c.DatabaseShares()
 }
 
 // Has is whether name's database was made.

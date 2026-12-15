@@ -292,10 +292,15 @@ func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, li
 }
 
 // joinedAfter is LedgerAfter's lines with their payloads joined to them in
-// one query, written as they come.
+// one query, written as they come. The join is to the content its lines
+// name alone: content holds every event's payload too, and a join to all
+// of it built its hash table of every payload, the database's size in
+// memory, which a bound below it refused.
 func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w io.Writer) (err error) {
-	q := `SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") + //nolint:gosec // column names from this file; the machine bound
-		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE (? = '' OR l.machine = ?) AND l.seq > ? ORDER BY l.machine, l.seq`
+	q := `WITH l AS (SELECT * FROM ledger WHERE (? = '' OR machine = ?) AND seq > ?)` + //nolint:gosec // column names from this file; the machine bound
+		` SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") +
+		` FROM l LEFT JOIN (SELECT digest, bytes FROM content WHERE digest IN (SELECT lower(hex(payload_digest)) FROM l)) c` +
+		` ON c.digest = lower(hex(l.payload_digest)) ORDER BY l.machine, l.seq`
 	rs, err := s.db.QueryContext(ctx, q, machine, machine, after)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)
