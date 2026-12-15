@@ -16,6 +16,7 @@ import (
 // before it is set up, writes a roster the person had not yet said yes to, or
 // over one that was there.
 func TestMakeWritesNothingUntilApply(t *testing.T) {
+	t.Parallel()
 	dir := isolate.TempDir(t)
 	p, err := Make(Options{Dir: dir, Project: "acme", Repo: "me/acme", Pin: "v0.4.1", Team: 2})
 	if err != nil {
