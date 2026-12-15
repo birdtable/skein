@@ -143,6 +143,8 @@ same session.
               weight, the world a round read, the intake's progress), as files of skein's
               cache folder, never the state folder: one lost reads as not measured (R5);
               its Port is the build's spec.Measures, the Orchestrator's way to it
+    starterfile/  a new project's first files: whether a skein.toml is there, and the one
+              made only where none is (app/initfleet's plan touches no file itself)
 
 ## The rest
 

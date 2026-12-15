@@ -9,13 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
 )
 
@@ -109,24 +109,26 @@ func Make(o Options) (Plan, error) {
 		now = time.Now()
 	}
 	toml := filepath.Join(dir, formation.FileName)
-	if _, err := os.Stat(toml); err == nil {
-		return Plan{}, &Failure{Kind: FailExists, Path: toml}
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	if there, err := starterfile.Exists(toml); err != nil {
 		return Plan{}, &Failure{Kind: FailRead, Path: toml, Cause: err}
+	} else if there {
+		return Plan{}, &Failure{Kind: FailExists, Path: toml}
 	}
-	body, what := formation.Starter(project, o.Pin, repo), "1 agent (builder), launcher tmux, cap 1"
+	body, lead := formation.Starter(project, o.Pin, repo), "1 agent (builder)"
 	switch {
 	case o.Team == 0 || o.Team == 1:
 	case o.Team < 0 || o.Team > formation.MaxTeam:
 		return Plan{}, &Failure{Kind: FailTeam, Team: o.Team}
 	default:
 		body = formation.TeamStarter(project, o.Pin, repo, o.Team)
-		what = fmt.Sprintf("%d agents (a lead, %s), launcher tmux, cap %d", o.Team, TeamOf(o.Team), o.Team)
+		lead = fmt.Sprintf("%d agents (a lead, %s)", o.Team, TeamOf(o.Team))
 	}
-	if _, err := formation.Parse(toml, body); err != nil {
+	f, err := formation.Parse(toml, body)
+	if err != nil {
 		// what the check refuses is the person's flags, the starter's only parts that vary
 		return Plan{}, &Failure{Kind: FailCheck, Cause: err}
 	}
+	what := fmt.Sprintf("%s, launcher %s, cap %d", lead, f.Launcher, f.Cap)
 	return Plan{Dir: dir, Toml: toml, Body: body, What: what,
 		Runlog: filepath.Join("docs", "runs", now.Format("2006-01-02")+".md"),
 		Log:    "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"}, nil
@@ -143,13 +145,13 @@ func (e *WriteFailure) Error() string { return fmt.Sprintf("could not %s: %v", e
 // Apply writes the plan: the roster, then the run log's folder and file. It is
 // the one place init writes; a run log that is there already is left.
 func (p Plan) Apply() error {
-	if err := WriteNew(p.Toml, p.Body); err != nil {
+	if err := starterfile.WriteNew(p.Toml, p.Body); err != nil {
 		return &WriteFailure{What: "write " + p.Toml, Cause: err}
 	}
-	if err := os.MkdirAll(filepath.Join(p.Dir, "docs", "runs"), 0o750); err != nil {
+	if err := starterfile.MakeDir(filepath.Join(p.Dir, "docs", "runs")); err != nil {
 		return &WriteFailure{What: "make docs/runs", Cause: err}
 	}
-	if err := WriteNew(filepath.Join(p.Dir, p.Runlog), []byte(p.Log)); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := starterfile.WriteNew(filepath.Join(p.Dir, p.Runlog), []byte(p.Log)); err != nil && !errors.Is(err, fs.ErrExist) {
 		return &WriteFailure{What: "write " + p.Runlog, Cause: err}
 	}
 	return nil
@@ -160,7 +162,7 @@ func Dir(o Options) (string, error) {
 	if o.Dir != "" {
 		return o.Dir, nil
 	}
-	return os.Getwd()
+	return starterfile.Cwd()
 }
 
 // ProjectOf is the project name a folder gives: its name, lower case, with
@@ -207,11 +209,4 @@ func CheckRepo(s string) error {
 }
 
 // WriteNew writes a file that must not be there yet.
-func WriteNew(path string, b []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // a project file, read by people
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	return errors.Join(err, f.Close())
-}
+func WriteNew(path string, b []byte) error { return starterfile.WriteNew(path, b) }
