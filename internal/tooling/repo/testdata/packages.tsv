@@ -75,6 +75,7 @@ internal/app/hooks	HOST-7
 internal/app/hooks/teamhooks	HOST-7
 internal/app/host	HOST-1
 internal/app/incidents	ORCH-11
+internal/app/initfleet	HOST-2
 internal/app/install	HOST-1
 internal/app/jobtake	HOST-4
 internal/app/ledgercheck	HOST-9
