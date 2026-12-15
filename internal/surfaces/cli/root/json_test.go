@@ -47,7 +47,6 @@ func withoutJSON() []string {
 		"setup",
 		"stop",
 		"team",
-		"tui",
 		"warm",
 	}
 }
