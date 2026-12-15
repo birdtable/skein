@@ -1,0 +1,2 @@
+body: '- A fleet''s worker runs a round when something it reads moves, as the Engine is told it: a ledger line the plan reads, a session''s start, end, turn''s end or wait, the roster, or memory freed while a start waits on it. An agent calling tools no longer starts a round, and memory is read only while a start waits on it. machine.toml''s `[engine] safety_round` sets the round that runs anyway, or turns it off with `"off"`, and `skein engine` shows which applies.'
+time: 2026-12-15T20:40:00.000000+00:00

@@ -43,6 +43,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// question whose answer the engine records.
 	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
 	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
+	// Not recorded: a stream is one request held open for the watch's life.
+	cmd.EngineStream = func(state string) spec.EngineStream { return engineclient.AtSocket(state) }
 	registry.Up = func(ctx context.Context, d paths.Dirs) error { // a registry write starts the Engine its rows live in
 		return cmd.BringUp(ctx, d, cmd.EngineDoor(d.State))
 	}

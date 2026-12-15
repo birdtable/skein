@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/beside"
@@ -34,10 +35,13 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
-	triggers := []plan.Trigger{plan.RunsChanged(watchPoll(), book), plan.Changed(watchPoll(), fl.Roster.Path())}
+	// whether the last round queued a start on memory, which Freed reads
+	// memory only while it did
+	var onMemory atomic.Bool
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book), plan.Changed(watchPoll(), fl.Roster.Path())}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
-			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor))
+			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}
 	// the lines the round before printed, which this one does not print again
@@ -59,8 +63,9 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var rd *engine.Round
 	// the rounds that fail one after another, said once and told once
 	var failing failedRounds
-	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return fl.Roster.SweepEvery() },
+	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
+			onMemory.Store(p.OnMemory())
 			rd.Step("rows")
 			rows(why, p, err)
 			failing.round(ctx, fl, err)
@@ -162,4 +167,18 @@ func reread(fl *crew) *crew {
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark, nfl.Lived = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark, fl.Lived
 	return nfl
+}
+
+// safetyEvery is the time between fl's safety rounds: machine.toml's
+// [engine] safety_round where it is set, plan.NoFloor where it is off, and
+// else the roster's [sweep] every.
+func safetyEvery(fl *crew) time.Duration {
+	every, set := machineOf(fl.Tree.Machine).Engine.SafetyRounds()
+	switch {
+	case !set:
+		return fl.Roster.SweepEvery()
+	case every == 0:
+		return plan.NoFloor
+	}
+	return every
 }

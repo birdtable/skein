@@ -18,7 +18,7 @@ import (
 )
 
 // The watch: a trigger runs a round at once, an account's reset
-// runs one at its time, the floor timer runs one, and each round applies
+// runs one at its time, the safety round runs one, and each round applies
 // what it planned. In a synctest bubble, so nothing waits a real minute.
 //
 // What it costs when this fails: a stand-down frees a seat and the queue
@@ -63,7 +63,7 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		got := strings.Join(whys, "; ")
-		if !strings.HasPrefix(got, "the watch started; changed: runs.jsonl; the floor timer;") ||
+		if !strings.HasPrefix(got, "the watch started; changed: runs.jsonl; the safety round;") ||
 			!strings.HasSuffix(got, "; a held start's limit reset") {
 			t.Errorf("%s", got)
 		}
@@ -75,7 +75,8 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 }
 
 // The triggers: a changed file fires, memory climbing back over the floor
-// fires, and neither fires for nothing.
+// fires while a start waits on memory, and neither fires for nothing; with
+// no start waiting, memory is not read.
 func TestTheTriggersFireOnAChange(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		path := t.TempDir() + "/runs.jsonl"
@@ -85,12 +86,16 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 		go Changed(time.Second, path)(ctx, ch)
 		var avail int64 = 1 << 30
 		var mu sync.Mutex
+		reads := 0
 		go Freed(time.Second, func(string) machine.Info {
 			mu.Lock()
 			defer mu.Unlock()
+			reads++
 			a := avail
 			return machine.Info{Available: &a}
-		}, "", 2<<30)(ctx, ch)
+		}, "", 2<<30, func() bool { return true })(ctx, ch)
+		idle := 0
+		go Freed(time.Second, func(string) machine.Info { idle++; return machine.Info{} }, "", 2<<30, func() bool { return false })(ctx, ch)
 		pass(time.Second)
 		select {
 		case why := <-ch:
@@ -115,6 +120,9 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 		}
 		if !got["changed"] || !got["memory freed"] {
 			t.Errorf("%v", got)
+		}
+		if idle != 0 || reads == 0 {
+			t.Errorf("memory read %d times with no start waiting on it, %d with one", idle, reads)
 		}
 	})
 }

@@ -43,6 +43,34 @@ type Engine struct {
 	WorkerRestartGap    string `toml:"worker_restart_gap"`
 	JobHistoryDays      *int   `toml:"job_history_days"`
 	LogKeep             *int   `toml:"log_keep"`
+	SafetyRound         string `toml:"safety_round"`
+}
+
+// SafetyOff is [engine] safety_round's value that turns the safety round
+// off: a fleet's rounds then run only on what the Engine is told, the
+// roster or memory moving, and a held start's lift time.
+const SafetyOff = "off"
+
+// DefaultSafetyRound is the time between a fleet's safety rounds, the round
+// that catches what no event told, and MinSafetyRound the least
+// that check takes. The default stays a minute until the operator decides
+// another.
+const (
+	DefaultSafetyRound = time.Minute
+	MinSafetyRound     = 10 * time.Second
+)
+
+// SafetyRounds is the time between a fleet's safety rounds, 0 when
+// safety_round is off, and set false where it is unset, so the roster's
+// [sweep] every, DefaultSafetyRound unset, decides.
+func (e Engine) SafetyRounds() (every time.Duration, set bool) {
+	switch e.SafetyRound {
+	case "":
+		return DefaultSafetyRound, false
+	case SafetyOff:
+		return 0, true
+	}
+	return orDefault(e.SafetyRound, DefaultSafetyRound), true
 }
 
 // DefaultJobHistoryDays is [engine] job_history_days unset.
@@ -142,6 +170,14 @@ func (e Engine) ServiceRestart() spec.ServiceRestart {
 	return spec.ServiceRestart{Off: e.Restart == RestartOff, Pause: d}
 }
 
+// orOff is v, "" where it is SafetyOff, which needs no time read.
+func orOff(v string) string {
+	if v == SafetyOff {
+		return ""
+	}
+	return v
+}
+
 // check is what is wrong with [engine], nil for none.
 func (e Engine) check() []error {
 	var errs []error
@@ -156,6 +192,7 @@ func (e Engine) check() []error {
 		{"round_limit", e.RoundLimit, "15m", MinRoundLimit},
 		{"door_limit", e.DoorLimit, "30s", MinDoorLimit},
 		{"door_every", e.DoorEvery, "1m", MinDoorEvery},
+		{"safety_round", orOff(e.SafetyRound), "10m, or off", MinSafetyRound},
 	} {
 		if t.v == "" {
 			continue
