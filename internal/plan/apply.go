@@ -424,8 +424,9 @@ func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, 
 // were not read.
 var errNoState = errors.New("skein's state folder is not known")
 
-// refusedMark marks a refusal's reason in LastQueued.
-const refusedMark = "refused: "
+// refusedMark marks a refusal's reason in LastQueued, as the ledger's
+// LastQueued marks it.
+const refusedMark = spec.LedgerRefusalMark
 
 // held logs a queued, waiting or refused agent when its reason is new.
 func (d Deps) held(project string, act Action) {
@@ -441,7 +442,7 @@ func (d Deps) held(project string, act Action) {
 	if d.LastQueued[act.Agent] == last {
 		return
 	}
-	if _, waiting := d.LastQueued[act.Agent]; !waiting && action == spec.LedgerQueued && d.Queue != nil {
+	if was, held := d.LastQueued[act.Agent]; (!held || strings.HasPrefix(was, refusedMark)) && action == spec.LedgerQueued && d.Queue != nil {
 		d.Queue(act.Agent, act.Reason, false)
 	}
 	d.write(spec.LedgerLine{Project: project, Agent: act.Agent, Action: action, Reason: act.Reason, Fresh: act.Fresh && action == spec.LedgerQueued, Account: queuedAccount(act, action)})

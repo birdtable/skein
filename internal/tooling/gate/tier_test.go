@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -121,6 +123,33 @@ func TestAMemberOverItsLimitIsRedAndALoadedBoxIsNotMeasured(t *testing.T) {
 			t.Errorf("the same member, with the load past its limit's: exit %d, want ok, %s\n%s", code, excused, out)
 		}
 	})
+}
+
+// A member's time is forgiven with the load above 0.7 of the CPUs, not above
+// all of them: on a machine whose load sits at 9 to 16 on 11 cores while agents
+// build, a limit at the CPU count forgave nothing and a sound push was refused
+// for the machine's busyness. The benches that refuse to measure above the CPU
+// count keep the count itself. The control is the Taskfile with the old limit,
+// which says the CPU count and so fails this test.
+//
+// What it costs when this fails: a push is red for a loaded machine, and a
+// builder re-pushes until the load happens to dip.
+func TestAMembersLoadLimitIsAMarginBelowTheCPUs(t *testing.T) {
+	t.Parallel()
+	const show = `  show-load:
+    cmds: ['echo "load={{.LOAD}} cpus={{.CPUS}}"']
+`
+	want := fmt.Sprintf("load=%.1f cpus=%d", float64(runtime.NumCPU())*0.7, runtime.NumCPU())
+	out, code := newPlant(t, spec{tasks: show}).run(t, nil, "show-load")
+	if code != 0 || !strings.Contains(out, want) {
+		t.Errorf("the default limit: exit %d, want %q\n%s", code, want, out)
+	}
+	old := newPlant(t, spec{tasks: show, edit: func(s string) string {
+		return strings.Replace(s, `LOAD: '{{$t := mul (int .CPUS) 7}}{{div $t 10}}.{{mod $t 10}}'`, "LOAD: '{{.CPUS}}'", 1)
+	}})
+	if out, _ := old.run(t, nil, "show-load"); strings.Contains(out, want) {
+		t.Errorf("with the limit at the CPU count the test still passes, so it holds nothing:\n%s", out)
+	}
 }
 
 // emptyPlant is a plant whose member none tests a package with no tests,

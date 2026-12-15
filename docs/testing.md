@@ -60,7 +60,7 @@ typed. Without those jobs the runs go as before. The rows are the machine's owne
     cores = 2
     env   = { GOMAXPROCS = "${SKEIN_CORES}", GOFLAGS = "${GOFLAGS} -p=${SKEIN_CORES}" }
 
-A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` lets `skein job tests -- go test ./a ./b` of at most that many named packages start at once beside the queue, which still holds every whole-tree run, `-race`, `-fuzz` and `-bench`. The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT` (180 s unset), not the 60 s of the other test members.
+A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` lets `skein job tests -- go test ./a ./b` of at most that many named packages start at once beside the queue, which still holds every whole-tree run, `-race`, `-fuzz` and `-bench`. The `repo-checks` member's timeout is its own, `SKEIN_REPO_TIMEOUT`, else `SKEIN_TEST_TIMEOUT`, which a push hook passes on (180 s unset), not the 60 s of the other test members.
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
@@ -75,7 +75,7 @@ themselves, full ones too, and is red when one is.
 
 Each member's time is judged by `hatch budget` against its row in `gate/budgets.yaml`. A member
 over its limit is red, and a test member names its slowest tests. With the 1-minute load above
-the CPUs, the time is "not measured: load", never judged by a higher limit. A limit only falls:
+0.7 of the CPUs (7.7 on 11), the time is "not measured: load", never judged by a higher limit. A limit only falls:
 a rise needs a line `budget <id>: <reason>` in the change file, which the `budget-rise` member
 checks.
 
