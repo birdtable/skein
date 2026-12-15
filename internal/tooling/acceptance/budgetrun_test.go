@@ -32,9 +32,10 @@ const budgetRuns = 3
 // that changes nothing), reading the Engine's own cost around each, and
 // then reads the worker's rounds as the worker measured them, from the
 // same skein engine --json a person reads. It prints the table of a round
-// and each command at both sizes, and fails on a limit of
-// internal/tooling/perf/budget.json broken: a count at the large size, or
-// its ratio over the small.
+// and each command at both sizes, and at the epic's sizes fails on a
+// limit of internal/tooling/perf/budget.json broken: a count at the large
+// size, or its ratio over the small. The limits are the epic's sizes'
+// figures, so a run at the small sizes prints the table and holds none.
 //
 // It runs only with SKEIN_BENCH=1. SKEIN_BUDGET_SCALE=1 takes the epic's
 // sizes, three weeks past 200 MB against three days, built only on a
@@ -56,13 +57,18 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	if cache == "" {
 		cache = isolate.TempDir(t)
 	}
-	small, large := perf.BudgetSizes(os.Getenv("SKEIN_BUDGET_SCALE") == "1", 1)
+	scale := os.Getenv("SKEIN_BUDGET_SCALE") == "1"
+	small, large := perf.BudgetSizes(scale, 1)
 	limits, err := perf.ReadLimits()
 	if err != nil {
 		t.Fatal(err)
 	}
 	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
 	t.Log("\n" + perf.Table(rs, rl, limits))
+	if !scale {
+		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
+		return
+	}
 	for _, broken := range perf.Check(rs, rl, limits) {
 		t.Error(broken)
 	}
