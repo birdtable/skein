@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -55,6 +56,7 @@ func run(ctx context.Context, path string, argv []string, limit time.Duration, m
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
+	runcost.Started()
 	err := c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
