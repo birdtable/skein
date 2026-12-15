@@ -89,13 +89,15 @@ type Outside struct {
 	// Unattended says whether nobody watches now, and the notice kinds a
 	// person is still sent if so (lifecycle.Unattended); nil is attended.
 	Unattended func(context.Context) (bool, []string)
+	// Only is a round that read nothing but its findings (watch.Deps.Only).
+	Only bool
 }
 
 // Watch is a round's watch step: each finding told to its lead and its
 // senders and, where to.Notify routes it, to a person, once per episode as
 // to.Notices remember, so a long wait is not told again each round.
 func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, to Outside, now time.Time) ([]watch.Sent, error) {
-	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify}
+	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify, Only: to.Only}
 	if to.Unattended != nil {
 		deps.Unattended, deps.Tell = to.Unattended(ctx)
 	}

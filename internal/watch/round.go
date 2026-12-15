@@ -41,6 +41,10 @@ type Deps struct {
 	// its lead is told as ever (notice.Round).
 	Unattended bool
 	Tell       []string
+	// Only is a round that read nothing but its findings, a round of the
+	// fleet that failed: it tells them and closes no notice of anything
+	// else, which it could not see.
+	Only bool
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
@@ -100,7 +104,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	var out []Sent
 	var failed []error
 	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices, Unattended: d.Unattended, Tell: d.Tell,
-		Keep: func(n spec.Notice) bool { return kept(n.Ask, findings, now) },
+		Keep: func(n spec.Notice) bool { return d.Only || kept(n.Ask, findings, now) },
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
 			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)
 			if err != nil {
