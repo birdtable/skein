@@ -20,9 +20,11 @@ const streamRetry = 10 * time.Second
 // ledgerTrigger is the watch's trigger on what the fleet's commands and
 // hooks wrote: the Engine's stream where one is wired and the state folder
 // is a full path (plan.Pushed), else the poll of the ledger book reads.
-func ledgerTrigger(ctx context.Context, fl *crew, book plan.Ledger) plan.Trigger {
+// waiting is whether the last round queued a start on the machine's room,
+// which another fleet's end then wakes.
+func ledgerTrigger(ctx context.Context, fl *crew, book plan.Ledger, waiting func() bool) plan.Trigger {
 	if EngineStream == nil || !filepath.IsAbs(fl.Dirs.State) {
 		return plan.RunsChanged(watchPoll(), book)
 	}
-	return plan.Pushed(ctx, EngineStream(fl.Dirs.State).Follow, fl.Roster.Project, streamRetry)
+	return plan.Pushed(ctx, EngineStream(fl.Dirs.State).Follow, fl.Roster.Project, streamRetry, waiting)
 }

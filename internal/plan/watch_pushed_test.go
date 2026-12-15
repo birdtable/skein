@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -71,7 +72,7 @@ func TestTheWatchFollowsTheEnginesStreamAndFollowsItAgain(t *testing.T) {
 			streams <- s
 			return s, nil
 		}
-		trigger := Pushed(ctx, follow, "acme", time.Second)
+		trigger := Pushed(ctx, follow, "acme", time.Second, nil)
 		first := <-streams
 		first <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolToolAfter, Cursor: spec.StreamCursor{Run: "r", Seq: 1}}
 		first <- spec.Moved{Project: "tidy", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerStarted, Cursor: spec.StreamCursor{Run: "r", Seq: 2}}
@@ -123,7 +124,7 @@ func TestAFleetWhereNothingMovesRunsNoRoundBetweenSafetyRounds(t *testing.T) {
 				follow := func(context.Context, spec.StreamCursor) (<-chan spec.Moved, error) { return stream, nil }
 				var mu sync.Mutex
 				rounds := 0
-				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second)}, Gap: Gap,
+				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second, nil)}, Gap: Gap,
 					Every: func() time.Duration { return c.every },
 					Round: func(context.Context, string) (Plan, error) { mu.Lock(); rounds++; mu.Unlock(); return Plan{}, nil }}
 				done := make(chan error)
@@ -147,4 +148,106 @@ func TestAFleetWhereNothingMovesRunsNoRoundBetweenSafetyRounds(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Another fleet's move frees room on the machine where it closes or parks a
+// session, or a session ends; nothing else of another fleet's does.
+//
+// What it costs when this fails: a start queued on the machine cap waits for
+// its safety round after another fleet's agent stood down, or every fleet on
+// the machine runs a round for each line another fleet writes.
+func TestAnotherFleetsEndFreesRoomAndNothingElseDoes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		m   spec.Moved
+		why string
+	}{
+		{spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerClosed}, "room freed: acme's hub closed"},
+		{spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerParked}, "room freed: acme's hub parked"},
+		{spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolSessionEnd}, "room freed: acme's builder-2 session.end"},
+		{spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerStarted}, ""},
+		{spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolTurnEnd}, ""},
+		{spec.Moved{Project: "acme", Table: "agent_state", Agent: "hub"}, ""},
+		{spec.Moved{Project: "acme"}, ""},
+	} {
+		why, ok := Frees(c.m)
+		if why != c.why || ok != (c.why != "") {
+			t.Errorf("%+v: %q %v, want %q", c.m, why, ok, c.why)
+		}
+	}
+}
+
+// Room is the machine's: a fleet whose round queued a start on the machine
+// cap, memory or the disk runs its next round within a second of an agent of
+// another fleet closing, parking or ending, with no safety round to wait
+// for. A fleet that queued nothing there runs none for it, and neither does
+// one whose start waits on its own cap, which no other fleet's end frees.
+//
+// What it costs when this fails: an end in fleet A leaves fleet B's queued
+// start waiting for its safety round, or for ever with the safety round off;
+// or every fleet on the machine runs a round for each agent that stops
+// anywhere.
+func TestAnEndInOneFleetWakesAnotherFleetsQueueWithinASecond(t *testing.T) {
+	t.Parallel()
+	queued := func(guard string) Plan {
+		return Plan{Project: "tidy", Actions: []Action{{Agent: "builder", Do: Queued, Guard: guard}}}
+	}
+	for name, c := range map[string]struct {
+		plan Plan
+		end  spec.Moved
+		woke bool
+	}{
+		"machine cap, closed": {queued(spec.GuardMachine), spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerClosed}, true},
+		"memory, session.end": {queued(spec.GuardMemory), spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolSessionEnd}, true},
+		"disk, parked":        {queued(spec.GuardDisk), spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerParked}, true},
+		"nothing queued":      {Plan{Project: "tidy"}, spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerClosed}, false},
+		"its own cap":         {queued(spec.GuardCap), spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerClosed}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				stream := make(chan spec.Moved)
+				follow := func(context.Context, spec.StreamCursor) (<-chan spec.Moved, error) { return stream, nil }
+				var waiting atomic.Bool
+				rounds := make(chan string, 4)
+				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "tidy", time.Second, waiting.Load)}, Gap: Gap,
+					Every:  func() time.Duration { return NoFloor },
+					Rounds: func(_ string, p Plan, _ error) { waiting.Store(p.OnMachineRoom()) },
+					Round: func(_ context.Context, why string) (Plan, error) {
+						rounds <- why
+						return c.plan, nil
+					}}
+				go w.Run(ctx)
+				<-rounds // the first round, which queued
+				pass(time.Hour)
+				stream <- c.end
+				pass(time.Second) // the bubble's clock: a round taken below ran within it
+				select {
+				case why := <-rounds:
+					if !c.woke {
+						t.Fatalf("ran a round for another fleet's end: %q", why)
+					}
+					if why != mustFree(t, c.end) {
+						t.Errorf("round %q after the end, want %q", why, mustFree(t, c.end))
+					}
+				default:
+					if c.woke {
+						t.Fatal("no round within a second of another fleet's end, with a start queued on the machine's room")
+					}
+				}
+			})
+		})
+	}
+}
+
+// mustFree is Frees' why for m, which frees room.
+func mustFree(t *testing.T, m spec.Moved) string {
+	t.Helper()
+	why, ok := Frees(m)
+	if !ok {
+		t.Fatalf("%+v frees nothing", m)
+	}
+	return why
 }
