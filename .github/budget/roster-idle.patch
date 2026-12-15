@@ -1,0 +1,72 @@
+--- a/internal/tooling/acceptance/budgetrun_test.go
++++ b/internal/tooling/acceptance/budgetrun_test.go
+@@ -4,6 +4,7 @@
+ 
+ import (
+ 	"context"
++	"encoding/json"
+ 	"fmt"
+ 	"io"
+ 	"os"
+@@ -59,11 +60,14 @@
+ 	}
+ 	scale := os.Getenv("SKEIN_BUDGET_SCALE") == "1"
+ 	small, large := perf.BudgetSizes(scale, 1)
++	// the roster axis, in this measurement alone: the same history, written by 10 agents, with 10 rostered against 40
++	large.Agents = 10
++	small = large
+ 	limits, err := perf.ReadLimits()
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
++	rs, rl := budgetRun(t, cache, small, 10), budgetRun(t, cache, large, 40)
+ 	t.Log("\n" + perf.Table(rs, rl, limits))
+ 	if !scale {
+ 		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
+@@ -76,7 +80,7 @@
+ 
+ // budgetRun is one size's run: the fleet's database from cache, a machine
+ // whose roster names its agents, the Engine owning it, and the costs read.
+-func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
++func budgetRun(t *testing.T, cache string, s perf.FleetDB, rosterN int) perf.Run {
+ 	t.Helper()
+ 	// building the fleet's database and its ledger is a cache step, not the run: it has its own
+ 	// time, since the epic's sizes take longer than the run's ten minutes on a hosted runner
+@@ -94,7 +98,7 @@
+ 	}
+ 	dir, env, run := unkeptFleetMachine(t)
+ 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
+-	roster := budgetRoster(t, dir, env, run, s.Agents)
++	roster := budgetRoster(t, dir, env, run, rosterN)
+ 	fleetDB := filepath.Join(env["XDG_STATE_HOME"], "skein", perf.Project, "fleet.duckdb")
+ 	if err := copyFile(db, fleetDB); err != nil {
+ 		t.Fatal(err)
+@@ -116,7 +120,7 @@
+ 	warm := workerRounds(ctx, t, client, time.Time{}, 1) // the cold start's round, which a steady round is not
+ 	mark := warm[len(warm)-1].At
+ 
+-	out := perf.Run{Agents: s.Agents, Days: s.Days}
++	out := perf.Run{Agents: rosterN, Days: s.Days}
+ 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
+ 		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
+ 	}
+@@ -128,6 +132,18 @@
+ 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
+ 	}
+ 	out.Costs = append([]perf.Cost{c}, out.Costs...)
++	last := mark
++	for _, r := range rounds {
++		b, _ := json.Marshal(r)
++		t.Logf("round json   %d rostered, served span: %s", rosterN, b)
++		if r.At.After(last) {
++			last = r.At
++		}
++	}
++	for _, r := range workerRounds(ctx, t, client, last, 3) {
++		b, _ := json.Marshal(r)
++		t.Logf("round json   %d rostered, idle: %s", rosterN, b)
++	}
+ 	return out
+ }
+ 
