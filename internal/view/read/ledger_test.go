@@ -56,7 +56,7 @@ func TestTheViewReadsTheLedgerAsStatusDoes(t *testing.T) {
 
 // The lead the ledger says stopped unexpectedly has no live record to say
 // since when. A crash is the agent's state, and no one can answer it from
-// the list, so it is no need (state.NeedOf); and the home never serves the
+// the list, so it is no need (state.NeedFor); and the home never serves the
 // zero time, which the page drew as 1 Jan 00:17.
 //
 // What it costs when this fails: Needs you fills with what no one can act
@@ -87,7 +87,7 @@ func TestAStoppedAgentIsNoNeedAndNoZeroTime(t *testing.T) {
 // in the plan's words with the reset's time, and since its hold's first
 // queue line; the page marks it once, on the Accounts button. A start held by anything else is queued with its
 // reason and no mark. Neither is a need: no one can lift a limit or make
-// room by answering (state.NeedOf).
+// room by answering (state.NeedFor).
 //
 // What it costs when this fails: a queued agent reads not started or
 // stopped, with nothing saying it waits for 14:40, or Needs you asks the

@@ -309,16 +309,16 @@ func (r *Report) needs(in Inputs) {
 	add := func(agent, kind, what string) {
 		r.NeedsYou = append(r.NeedsYou, Need{Agent: agent, Kind: kind, What: what, Minutes: Minutes[kind]})
 	}
-	// Only what a person can do now (contract.NeedOf), the view's rule: a
+	// Only what a person can do now (contract.NeedFor), the view's rule: a
 	// stall, a crash, a failed or waiting E2E and an old config each have
 	// their own section.
 	waits := map[string]bool{}
 	for _, a := range in.Agents {
-		if _, ok := contract.NeedOf(a.State, a.Note); ok {
+		if _, ok := contract.NeedFor(contract.Seen{State: a.State, WaitingFor: a.Note}); ok {
 			waits[a.Name] = true
 		}
 	}
-	// The trust dialog is NeedOf's trust step, which no record may show.
+	// The trust dialog is NeedFor's trust step, which no record may show.
 	for _, f := range in.Findings {
 		if waits[f.Agent] || f.Kind == watch.WaitingTrust {
 			add(f.Agent, f.Kind, f.Line(in.Now))
