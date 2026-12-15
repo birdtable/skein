@@ -1,7 +1,7 @@
  :● skein  v0.5.0
  [Fleets] ╎  acme  2  shop  +2
 ╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
-│   A fleet is the team of Claude Code agents one skein.toml names.            │
+│   A fleet is the team of coding agents one skein.toml names.                 │
 │                                                                              │
 │ Needs you, every fleet                                                       │
 │   acme/hub         a permission for Bash(git push)   31 min                  │

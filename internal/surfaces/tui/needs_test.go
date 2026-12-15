@@ -79,7 +79,7 @@ func TestFleetsListsWhatNeedsYouOldestFirst(t *testing.T) {
 // or everyone else reads the line every time.
 func TestFleetsSaysOnceWhatAFleetIs(t *testing.T) {
 	t.Parallel()
-	const says = "A fleet is the team of Claude Code agents one skein.toml names."
+	const says = "A fleet is the team of coding agents one skein.toml names."
 	s := uitest.ModelScreen(New(widgets.Look{Plain: true}).Showing(fourFleets()))
 	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, says) {
 		t.Errorf("the first Fleets does not say what a fleet is:\n%s", f)
