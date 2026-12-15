@@ -38,6 +38,17 @@ func sourcesTable() (string, error) {
 	return "", errors.New("the record holds no table sources")
 }
 
+// The statements a hook's decision runs, hot (hot.go): each is prepared once
+// a connection and not planned on every call.
+var (
+	decisionSeen = hot(`SELECT count(*) FROM decisions WHERE id = ?`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	decisionRow  = hot(`INSERT INTO decisions
+			(id, run_id, kind, "by", rule_key, hook_name, outcome, asked_at, decided_at, source_id)
+			VALUES (?, ?, 'guard', 'skein', ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO NOTHING`)  //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	hookSourceRead = hot(`SELECT id FROM sources WHERE machine = ? AND kind = ?`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+)
+
 // PutDecision writes d as one row of the fleet's decisions, found by its id:
 // the same question put again changes nothing. The row, its line on its
 // machine's chain and, the first time, the machine's source it points at
@@ -54,17 +65,14 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		var put int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM decisions WHERE id = ?`, d.ID).Scan(&put); err != nil || put > 0 {
+		if err := tx.QueryRowContext(ctx, decisionSeen, d.ID).Scan(&put); err != nil || put > 0 {
 			return err
 		}
 		source, err := hookSource(ctx, tx, d)
 		if err != nil {
 			return fmt.Errorf("the source of the decision %s: %w", d.ID, err)
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO decisions
-			(id, run_id, kind, "by", rule_key, hook_name, outcome, asked_at, decided_at, source_id)
-			VALUES (?, ?, 'guard', 'skein', ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO NOTHING`,
+		_, err = tx.ExecContext(ctx, decisionRow,
 			d.ID, null(d.Run), null(d.Rule), null(d.Hook), d.Outcome, d.Asked.UTC(), nullTime(d.Decided), source)
 		if err != nil {
 			return fmt.Errorf("put the decision %s: %w", d.ID, refusedRow(err))
@@ -87,7 +95,7 @@ func AnswerID(ask string) string { return "answer:" + ask }
 func putAnswer(ctx context.Context, tx *sql.Tx, n spec.HeldNote) error {
 	id := AnswerID(n.Decides)
 	var put int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM decisions WHERE id = ?`, id).Scan(&put); err != nil || put > 0 {
+	if err := tx.QueryRowContext(ctx, decisionSeen, id).Scan(&put); err != nil || put > 0 {
 		return err
 	}
 	var asked sql.NullTime
@@ -145,7 +153,7 @@ func (w *Writer) DenyDecision(ctx context.Context, d spec.Decision) error {
 // hookSource is the id of the source row of d's machine's hook decisions,
 // made where there is none.
 func hookSource(ctx context.Context, tx *sql.Tx, d spec.Decision) (id int64, err error) {
-	err = tx.QueryRowContext(ctx, `SELECT id FROM sources WHERE machine = ? AND kind = ?`, d.Machine, sourceHook).Scan(&id)
+	err = tx.QueryRowContext(ctx, hookSourceRead, d.Machine, sourceHook).Scan(&id)
 	if !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}
