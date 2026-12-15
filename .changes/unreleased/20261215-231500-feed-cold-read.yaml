@@ -1,0 +1,2 @@
+body: '- The first read of a long transcript costs a third of the memory it did: a 50 MB transcript that allocated over 6 GB to read now allocates about 2 GB, so a worker that takes in a fleet''s history after an upgrade or a lost checkpoint no longer spends gigabytes and seconds on it every round. A transcript that only grew is read from where the last round stopped, as before.'
+time: 2026-12-15T23:15:00.000000+00:00

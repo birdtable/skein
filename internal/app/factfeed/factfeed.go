@@ -573,9 +573,78 @@ func weight(n spec.FactNote) int64 {
 	return int64(len(b))
 }
 
-// cutToFit is n as notes each under capBytes where its lines allow: cut in
-// half at a fact's line until each part fits or holds one line.
+// cutToFit is n as notes each under capBytes where its lines allow. Each
+// fact is weighed once, by its line, and the lines are cut where the next
+// would take a part past the cap, all in one pass: a note weighed and cut
+// in halves again and again marshals its facts once a level, which made a
+// first read of a large transcript cost a hundred times its size. Each part
+// but the last has no state, so the file is not counted read past a part
+// not yet put. A part the weights still leave over the cap (a line heavier
+// than the cap alone, or an estimate short of what the part marshals to) is
+// halved as before.
 func cutToFit(n *note, capBytes int64) []spec.FactNote {
+	whole := noteOf(n)
+	if weight(whole) <= capBytes {
+		return []spec.FactNote{whole}
+	}
+	return cutAtLines(n, capBytes)
+}
+
+// cutAtLines is n, which weighs over capBytes, cut at its facts' lines into
+// parts each under capBytes by the lines' weights.
+func cutAtLines(n *note, capBytes int64) []spec.FactNote {
+	room := capBytes - weight(spec.FactNote{ID: n.id, Path: n.path, From: n.from, To: n.to, State: n.state})
+	byLine := map[int64]int64{}
+	n.facts.EachLine(func(line int64, fact any) {
+		if line > n.from && line < n.to {
+			byLine[line] += factWeight(fact)
+		} else {
+			byLine[n.from] += factWeight(fact)
+		}
+	})
+	lines := slices.Sorted(maps.Keys(byLine))
+	var marks []int64
+	var size int64
+	for _, l := range lines {
+		if w := byLine[l]; size > 0 && size+w > room && l > n.from {
+			marks, size = append(marks, l), 0
+		}
+		size += byLine[l]
+	}
+	if len(marks) == 0 {
+		return halve(n, capBytes)
+	}
+	parts := n.facts.CutAll(marks)
+	var out []spec.FactNote
+	from := n.from
+	for i, facts := range parts {
+		to, state := n.to, n.state
+		if i < len(marks) {
+			to, state = marks[i], nil
+		}
+		part := &note{id: n.id, path: n.path, from: from, to: to, state: state, facts: facts}
+		if p := noteOf(part); weight(p) <= capBytes {
+			out = append(out, p)
+		} else {
+			out = append(out, halve(part, capBytes)...)
+		}
+		from = to
+	}
+	return out
+}
+
+// factWeight is a fact's JSON, and its comma, as a note's facts carry it.
+func factWeight(fact any) int64 {
+	b, err := json.Marshal(fact)
+	if err != nil {
+		return 0
+	}
+	return int64(len(b)) + 1
+}
+
+// halve is n cut in half at a fact's line until each part fits or holds one
+// line: what is left when the lines' weights do not cut n under the cap.
+func halve(n *note, capBytes int64) []spec.FactNote {
 	whole := noteOf(n)
 	if weight(whole) <= capBytes {
 		return []spec.FactNote{whole}
@@ -595,5 +664,5 @@ func cutToFit(n *note, capBytes int64) []spec.FactNote {
 	after.Sessions = nil // the first part carries them
 	first := &note{id: n.id, path: n.path, from: n.from, to: m, facts: before}
 	rest := &note{id: n.id, path: n.path, from: m, to: n.to, state: n.state, facts: after}
-	return append(cutToFit(first, capBytes), cutToFit(rest, capBytes)...)
+	return append(halve(first, capBytes), halve(rest, capBytes)...)
 }
