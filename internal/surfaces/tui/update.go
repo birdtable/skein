@@ -59,7 +59,12 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
+		if m.screen == ScreenStart {
+			return tea.Batch(m.read(true), m.readRoster())
+		}
 		return m.read(true)
+	case rosterMsg:
+		m.seeRoster(msg.roster)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
@@ -67,28 +72,75 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		a := keys.Lookup(msg.String(), m.scopes()...)
-		switch a {
-		case keys.Quit:
-			return tea.Quit
-		case keys.ToggleHelp:
-			m.help = !m.help
-		case keys.CloseHelp:
-			m.help = false
-		case keys.Down, keys.Up:
-			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row
-		case keys.Left:
-			m.tab(-1)
-		case keys.Right:
-			m.tab(1)
-		case keys.Open:
-			if f, ok := m.selected(); ok {
-				m.screen, m.fleet = ScreenFleet, f.Name
-			}
-		case keys.Back:
-			m.back()
-		case keys.None, keys.Park, keys.Job:
-			// no screen yet takes a park or a job
+		if a == keys.None && m.screen == ScreenStart && !m.help {
+			m.typeKey(msg.String(), msg.Text)
+			return nil
 		}
+		return m.press(a)
+	}
+	return nil
+}
+
+// press does what action a says on the screen on show.
+func (m *Model) press(a keys.Action) tea.Cmd {
+	switch a {
+	case keys.Quit:
+		return tea.Quit
+	case keys.ToggleHelp:
+		m.help = !m.help
+	case keys.CloseHelp:
+		m.help = false
+	case keys.Down, keys.Up:
+		m.move(a)
+	case keys.Left:
+		m.tab(-1)
+	case keys.Right:
+		m.tab(1)
+	case keys.Open:
+		return m.open()
+	case keys.Back:
+		m.back()
+	case keys.Clear:
+		if m.filter != "" {
+			m.filter = ""
+			m.pickSel = defaultPick(m.shown())
+			return nil
+		}
+		m.screen = ScreenFleet
+	case keys.None, keys.Park, keys.Job:
+		// no screen yet takes a park or a job
+	}
+	return nil
+}
+
+// move moves the selection of the screen on show by one row.
+func (m *Model) move(a keys.Action) {
+	switch m.screen {
+	case ScreenStart:
+		m.pickSel = keys.Selection{Row: m.pickSel}.Move(a, len(m.shown()), 1).Row
+	case ScreenFleet:
+		if f, ok := m.world.find(m.fleet); ok {
+			m.act = keys.Selection{Row: m.act}.Move(a, len(shownActions(f)), 1).Row
+		}
+	case ScreenFleets:
+		m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row
+	}
+}
+
+// open is ↵: on Fleets the selected row's fleet, on an overview the screen
+// its selected action opens.
+func (m *Model) open() tea.Cmd {
+	switch m.screen {
+	case ScreenFleets:
+		if f, ok := m.selected(); ok {
+			m.screen, m.fleet, m.act = ScreenFleet, f.Name, 0
+		}
+	case ScreenFleet:
+		f, ok := m.world.find(m.fleet)
+		if acts := shownActions(f); ok && m.act < len(acts) && acts[m.act].opens == ScreenStart {
+			return m.openStart(f.Name)
+		}
+	case ScreenStart:
 	}
 	return nil
 }

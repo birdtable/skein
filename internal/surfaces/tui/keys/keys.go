@@ -12,8 +12,8 @@ import "slices"
 // A Scope is a set of keys a screen takes whole.
 type Scope string
 
-// The scopes. Every screen takes All; one with a selection takes Move as well, and one
-// that lists agents takes Agents; the help overlay takes Help while it is open.
+// The scopes. Every screen takes All but one typed into, which takes Filter alone; one
+// with a selection takes Move as well, and one that lists agents takes Agents; the help overlay takes Help while it is open.
 const (
 	All    Scope = "all"
 	Help   Scope = "help"
@@ -21,6 +21,7 @@ const (
 	Tabs   Scope = "tabs"  // a screen under the tabs: ← and → move between them
 	Fleet  Scope = "fleet" // a fleet's screen: esc goes back to Fleets
 	Agents Scope = "agents"
+	Filter Scope = "filter" // a screen typed into: every character filters, so it takes no letter key
 )
 
 // An Action is what a key does.
@@ -38,8 +39,9 @@ const (
 	Right
 	Park
 	Job
-	Open // the selected row's screen
-	Back // the screen above
+	Open  // the selected row's screen
+	Back  // the screen above
+	Clear // the filter emptied, or the screen above when it is empty
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -66,6 +68,10 @@ func Table() []Binding {
 		{Keys: []string{"esc"}, Scope: Fleet, Action: Back, Help: "fleets"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
+		{Keys: []string{"down"}, Scope: Filter, Action: Down, Help: "move down"},
+		{Keys: []string{"up"}, Scope: Filter, Action: Up, Help: "move up"},
+		{Keys: []string{"esc"}, Scope: Filter, Action: Clear, Help: "clear, or back"},
+		{Keys: []string{"ctrl+c"}, Scope: Filter, Action: Quit, Help: "quit"},
 	}
 }
 
@@ -124,7 +130,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, Clear:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

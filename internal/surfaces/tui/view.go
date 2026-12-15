@@ -38,6 +38,9 @@ func (m *Model) View() string {
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = f.Name, m.world.running(f), m.fleetOverview(f)
 	}
+	if m.screen == ScreenStart {
+		title, edge, rows = "Start one agent", m.startEdge(), m.startRows(m.height-frameRows)
+	}
 	if m.help {
 		title, rows = "Keys", helpRows(m.scopes())
 	}
@@ -66,7 +69,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case m.world.Unread != "":
 		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		return append(rows, widgets.PanelRow{Text: "reading…", Dim: true})
+		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
 	case len(m.world.Fleets) == 0:
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}
@@ -116,7 +119,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if says[1] != "" {
 		rows = append(rows, widgets.PanelRow{Text: says[1], Dim: true})
 	}
-	if acts := actionRows(f, true); len(acts) > 0 {
+	if acts := actionRows(f, m.act); len(acts) > 0 {
 		rows = append(append(rows, widgets.PanelRow{}), acts...)
 	}
 	return rows
@@ -143,6 +146,14 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 func (m *Model) typed() string {
 	switch f, ok := m.selected(); {
 	case m.help:
+	case m.screen == ScreenStart && m.picked() != "":
+		// in the fleet's own folder skein start names that fleet already
+		if f, ok := m.world.find(m.fleet); ok && f.Here {
+			return "skein start " + m.picked()
+		}
+		return "skein start " + m.picked() + " --project " + m.fleet
+	case m.screen == ScreenStart:
+		return "skein status --project " + m.fleet
 	case m.screen == ScreenFleet:
 		return "skein status --project " + m.fleet
 	case ok:
@@ -157,9 +168,20 @@ func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
 	switch {
 	case m.help:
-		out = append(out, widgets.Key{Cap: "esc", Words: "close help"})
+		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
+	case m.screen == ScreenStart:
+		esc := "back"
+		if m.filter != "" {
+			esc = "clear"
+		}
+		return append(out, widgets.Key{Cap: "type", Words: "to filter"}, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: capEsc, Words: esc})
 	case m.screen == ScreenFleet:
-		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet"})
+		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet"})
+		if f, ok := m.world.find(m.fleet); ok {
+			if acts := shownActions(f); m.act < len(acts) && acts[m.act].opens != ScreenFleets {
+				out = append(out, widgets.Key{Cap: "↵", Words: "open"})
+			}
+		}
 	case len(m.world.Fleets) > 0:
 		out = append(out, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: "↵", Words: "open"})
 	}
