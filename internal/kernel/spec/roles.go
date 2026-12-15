@@ -45,6 +45,6 @@ func RoleOf[T any](l Launcher) (T, bool) {
 // filters, the machine cap's count and the project's held sessions out of
 // one list. A launcher whose List holds what ListAll leaves out (Superset's
 // workspaces with no live terminal) is not one, and is asked twice.
-type OneAsker interface {
+type OneAsker interface { //nolint:iface // a role: tmux and the fake implement it and the round asks RoleOf for it, outside spec
 	ListsAsOne()
 }
