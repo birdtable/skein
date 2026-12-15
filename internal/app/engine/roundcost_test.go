@@ -118,3 +118,31 @@ func TestAWorkerKeepsItsLastRounds(t *testing.T) {
 		t.Error("a nil Rounds kept a round")
 	}
 }
+
+// A command the worker serves is measured as a round is and kept apart,
+// named by its command, so the budget run reads what a served park asked
+// of the ledger and a round's figures hold no command's.
+//
+// What it costs when this fails: a served command's cost is either
+// unread or folded into the rounds, and a park that decodes the whole
+// history passes the budget run.
+func TestAServedCommandIsKeptApartFromTheRounds(t *testing.T) {
+	t.Parallel()
+	var asks Asked
+	r := &Rounds{Now: time.Now, Asked: func() Asked { return asks }}
+	r.Start("a round").End()
+	rd := r.Serve("park")
+	asks = Asked{Asks: 1, Lines: 3}
+	rd.End()
+	if rounds := r.Last(); len(rounds) != 1 || rounds[0].Why != "a round" {
+		t.Errorf("the rounds kept %+v, want the round alone", rounds)
+	}
+	if s := r.Served(); len(s) != 1 || s[0].Why != "park" || s[0].LedgerAsks != 1 || s[0].LedgerLines != 3 {
+		t.Errorf("the served kept %+v, want the park with 1 ask and 3 lines", s)
+	}
+	var none *Rounds
+	none.Serve("park").End()
+	if none.Served() != nil {
+		t.Error("a nil Rounds kept a command served")
+	}
+}

@@ -13,8 +13,11 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	clauderuntime "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -29,7 +32,8 @@ const budgetRuns = 3
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
 // warms up, serves each command budgetRuns times (a status, a send, an up
-// that changes nothing), reading the Engine's own cost around each, and
+// that changes nothing, and a park the worker serves and refuses),
+// reading the Engine's own cost around each, and the worker's for the park, and
 // then reads the worker's rounds as the worker measured them, from the
 // same skein engine --json a person reads. It prints the table of a round
 // and each command at both sizes, and fails on a limit of
@@ -114,6 +118,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
 		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
 	}
+	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
 	rounds := workerRounds(ctx, t, client, mark, 1)
 	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
 	for _, r := range rounds {
@@ -165,6 +170,94 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 		c.Counts[perf.CgoCalls] += max(d.CgoCalls-reading.CgoCalls, 0) / budgetRuns
 	}
 	return c
+}
+
+// servedPark is what a park the Engine's worker serves cost, the mean of
+// budgetRuns: each handed to the Engine as park --apply hands it, for an
+// agent that is not running, so the worker reads the fleet as every park
+// does, in the fleet's turn, and refuses it, changing nothing. Its ledger
+// counts are the worker's, as it measured each Command it served
+// (spec.EngineProcess.Served), so a park that reads the whole history again
+// shows it; its allocations and calls into C are the Engine's, as
+// served's are. A command line's park refuses an agent not running before
+// it hands anything on, so the run hands the Command itself.
+func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, env map[string]string, roster string) perf.Cost {
+	t.Helper()
+	d, err := dirs.ReadHere(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(env["HOME"], ".claude")
+	if h := env[clauderuntime.ConfigDirVar]; h != "" {
+		home = filepath.Clean(h)
+	}
+	park := spec.EngineCommand{Command: names.Park, Fleet: perf.Project, File: roster,
+		Args: map[string]string{"agent": "agent-001", "config": d.Config, "runtime-home": home}}
+	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
+	c := perf.Cost{What: names.Park, Runs: budgetRuns, Counts: map[string]float64{}}
+	since := time.Now()
+	for range budgetRuns {
+		before := engineCost(ctx, t, client)
+		if a := applied(ctx, t, client, park); a.Declined != "" || a.Code == 0 {
+			t.Fatalf("the worker's park of agent-001, not running: %+v, want it refused", a)
+		}
+		dd := costDelta(t, before, engineCost(ctx, t, client))
+		c.Counts[perf.AllocBytes] += max(dd.AllocBytes-reading.AllocBytes, 0) / budgetRuns
+		c.Counts[perf.CgoCalls] += max(dd.CgoCalls-reading.CgoCalls, 0) / budgetRuns
+	}
+	for _, r := range workerServed(ctx, t, client, names.Park, since, budgetRuns) {
+		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / budgetRuns
+		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / budgetRuns
+	}
+	return c
+}
+
+// applied is what the Engine's worker did of m, handed to the Engine and
+// waited for within ctx.
+func applied(ctx context.Context, t *testing.T, client engineclient.Client, m spec.EngineCommand) spec.EngineApplied {
+	t.Helper()
+	q, err := client.Apply(ctx, m)
+	if err != nil {
+		t.Fatalf("the Engine took no %s: %v", m.Command, err)
+	}
+	for {
+		a, done, err := client.Applied(ctx, q.ID, spec.EngineWaitMost)
+		if err != nil {
+			t.Fatalf("the Engine's answer to %s: %v", m.Command, err)
+		}
+		if done {
+			return a
+		}
+	}
+}
+
+// workerServed waits, within ctx, for the n last commands named command
+// the Engine's worker served after since, which ride on the memory it
+// tells every engine.MemoryEvery, and returns them.
+func workerServed(ctx context.Context, t *testing.T, client engineclient.Client, command string, since time.Time, n int) []spec.EngineRound {
+	t.Helper()
+	for {
+		own, err := client.OwnRun(ctx)
+		if err != nil {
+			t.Fatalf("the Engine's own run: %v", err)
+		}
+		var after []spec.EngineRound
+		for _, p := range own.Processes {
+			for _, r := range p.Served {
+				if r.Why == command && r.At.After(since) {
+					after = append(after, r)
+				}
+			}
+		}
+		if len(after) >= n {
+			return after[len(after)-n:]
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the worker told no %d %s commands served after %s: %v", n, command, since.Format(time.RFC3339), ctx.Err())
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 // spent is an Engine's allocations and calls into C, as counts.

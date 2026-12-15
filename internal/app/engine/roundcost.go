@@ -3,7 +3,8 @@ package engine
 // What a worker's round cost: read at its start and at its end, and at each
 // step between, with no timer of its own, and kept for the memory the worker
 // tells the Engine every MemoryEvery, so skein engine --json shows a worker's
-// last rounds.
+// last rounds. A command the worker serves is measured the same way and
+// kept apart, so its cost is its own and not a round's.
 
 import (
 	"strings"
@@ -14,7 +15,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// RoundsKept is how many of its last rounds a worker keeps and tells.
+// RoundsKept is how many of its last rounds a worker keeps and tells, and
+// how many of the commands it served.
 const RoundsKept = 20
 
 // whyKept is how much of a round's trigger it keeps, in bytes, so the rounds
@@ -34,8 +36,9 @@ type Rounds struct {
 	Asked func() Asked
 	Now   func() time.Time
 
-	mu   sync.Mutex
-	kept []spec.EngineRound
+	mu     sync.Mutex
+	kept   []spec.EngineRound
+	served []spec.EngineRound
 }
 
 // Round is one round being measured, from Start to End: nil measures
@@ -50,6 +53,7 @@ type Round struct {
 	stepAt  time.Time
 	steps   []spec.EngineRoundStep
 	stepped map[string]int
+	command bool // a command served, kept among the served, not the rounds
 }
 
 // Start begins measuring a round run for why.
@@ -62,6 +66,18 @@ func (r *Rounds) Start(why string) *Round {
 	}
 	now := r.Now()
 	return &Round{of: r, why: why, start: now, spent: runcost.Read(r.CPU), asked: r.asked(), stepAt: now, stepped: map[string]int{}}
+}
+
+// Serve begins measuring a command the worker serves, named as its Command
+// names it: its End keeps it among the commands served (Served), apart from
+// the rounds. The counts are the process's, as a round's are, so a round
+// running beside it counts in both.
+func (r *Rounds) Serve(command string) *Round {
+	rd := r.Start(command)
+	if rd != nil {
+		rd.command = true
+	}
+	return rd
 }
 
 // Step ends the step running, if any, and begins the one named: a name the
@@ -97,9 +113,13 @@ func (rd *Round) End() {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.kept = append(r.kept, out)
-	if len(r.kept) > RoundsKept {
-		r.kept = append(r.kept[:0:0], r.kept[len(r.kept)-RoundsKept:]...)
+	into := &r.kept
+	if rd.command {
+		into = &r.served
+	}
+	*into = append(*into, out)
+	if len(*into) > RoundsKept {
+		*into = append((*into)[:0:0], (*into)[len(*into)-RoundsKept:]...)
 	}
 }
 
@@ -111,6 +131,16 @@ func (r *Rounds) Last() []spec.EngineRound {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]spec.EngineRound(nil), r.kept...)
+}
+
+// Served is the commands served kept, oldest first, a copy of its own.
+func (r *Rounds) Served() []spec.EngineRound {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]spec.EngineRound(nil), r.served...)
 }
 
 // endStep adds the step running, if any, its time to now.
