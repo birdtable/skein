@@ -173,7 +173,12 @@ served in the round counts in it. A CPU time this build does not read is null, w
 `worker 14 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB
 allocated`: the rounds' CPU over the span from the first one's start to now, and a round's mean
 wall time, its three longest steps and its bytes allocated, with `cpu unread` where a round's CPU
-was; `--json` carries them under `cost`. With the Engine down it says no cost. `routes` is the door's calls by route and by asker, the
+was; `--json` carries them under `cost`. With the Engine down it says no cost. A round that
+failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
+last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
+<time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only
+when it changes, and from the third failed round in a row tells the roster's top agents once a
+spell, closing no other notice. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
