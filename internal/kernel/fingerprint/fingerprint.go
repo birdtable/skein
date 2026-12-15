@@ -1,6 +1,6 @@
 // Package fingerprint keeps a fact with the stats of the files it was read
 // from, and reads it again only when one of them moves: the one cache a
-// fleet's config and its per-agent git facts are held in (#4996). A stat
+// fleet's config and its per-agent git facts are held in. A stat
 // costs no process and no read of a file's contents, so asking whether a
 // fact still stands is cheap where reading it is not.
 package fingerprint

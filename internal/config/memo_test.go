@@ -79,7 +79,7 @@ func sum(m map[string]int) int {
 //
 // What it costs when this fails: every round and every served command reads
 // every config file and walks each one's folders for trust, for every
-// agent: the GC-bound CPU the 14 Dec watch caught (#4998).
+// agent: the GC-bound CPU the 14 Dec watch caught.
 func TestARoundReadsTheConfigOnceWhileNoFileChanges(t *testing.T) {
 	t.Parallel()
 	p, root := keptRepo(t, map[string]string{

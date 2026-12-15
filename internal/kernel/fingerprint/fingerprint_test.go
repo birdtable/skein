@@ -105,7 +105,7 @@ func TestAPrintMovesWhenAnyPathItHoldsReadsOtherwise(t *testing.T) {
 // from a read that failed; its counts say which Gets read.
 //
 // What it costs when this fails: a round reads every config file, or forks
-// git, on every pass though nothing moved, the CPU #4996 measured; or it
+// git, on every pass though nothing moved, the CPU the watch measured; or it
 // keeps a fact past the change that should have dropped it.
 func TestKeptReadsAgainOnlyWhenThePrintMoves(t *testing.T) {
 	t.Parallel()
