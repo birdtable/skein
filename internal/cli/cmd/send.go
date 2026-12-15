@@ -226,7 +226,8 @@ func wake(fl *crew, name string, more int) int {
 			leftHeld(fl.Dirs, fl.Roster.Project, name, why)
 			return ending.As(ending.Busy, ui.End(ui.Refused(why)))
 		}
-		defer release()
+		fl.turn = holding(fl.Roster.Project, release)
+		defer fl.turn.let()
 	}
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)

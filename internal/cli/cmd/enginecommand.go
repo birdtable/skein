@@ -77,9 +77,10 @@ func tee[L any](log func(L) error) func(L) error {
 func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 
 // round takes the fleet's turn for fl's command (fleetTurn), and answers
-// its release.
+// its release: the turn fl's starts step out of (fl.turn).
 func (fl *crew) round(ctx context.Context) func() {
-	return fleetTurn(ctx, fl.Roster.Project)
+	fl.turn = holding(fl.Roster.Project, fleetTurn(ctx, fl.Roster.Project))
+	return fl.turn.let
 }
 
 // handOrApply applies keep, command's plan with args, through the Engine's

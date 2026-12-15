@@ -173,6 +173,7 @@ func (c *Crew) begin(h Host) (plan.World, map[string]string) {
 func (c *Crew) finish(w *plan.World, h Host) {
 	f := c.Roster
 	c.markFromLog(w, h)
+	c.markLaunching(w)
 	c.MarkWithYou()
 	c.MarkPastLimit()
 	c.MarkAccount()

@@ -273,6 +273,11 @@ type Observed struct {
 	// process may still run: its binding's pid, started when the binding
 	// says. It is not stopped, whatever else was read (R5).
 	BoundRuns bool
+	// Launching is an agent whose start is in flight in the Engine's
+	// worker, claimed in the fleet's turn, whose launch no session of the
+	// launcher holds yet: it counts as one that runs, and nothing starts
+	// it again until its start has landed or failed.
+	Launching bool `json:"launching,omitempty"`
 	// AdoptedDown is an adopted agent that does not run: status reads it
 	// exited, its person's to end, and its start resumes its conversation
 	// as adopt promised.
@@ -732,6 +737,8 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 			act.Reason += "; " + n
 		}
 		act = relink(w, a, o, withAccountNote(idleStandDown(act, a, o, now), a, o))
+	case o.Launching:
+		act.Do, act.Reason = Leave, LaunchInFlight
 	case !o.Dead && o.State.Running():
 		// Claude's own list has its session up, and no launcher of
 		// skein's holds it: started by hand, in Superset or with --bg. A
