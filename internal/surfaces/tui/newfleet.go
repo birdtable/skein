@@ -144,7 +144,7 @@ func (m *Model) nfNext() tea.Cmd {
 		nf.step, nf.done, nf.failed = stepSetting, false, ""
 		mk, dir, team, ctx := m.maker, nf.dir, nf.team+1, m.ctx
 		if ctx == nil {
-			ctx = context.Background()
+			ctx = context.Background() //nolint:forbidigo // a model with no reading has no caller's context to take
 		}
 		return func() tea.Msg { return appliedMsg{err: mk.Apply(ctx, dir, team)} }
 	case stepSetting:
