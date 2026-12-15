@@ -81,3 +81,30 @@ func TestALauncherThatIsNotOneAskIsAskedTwice(t *testing.T) {
 		t.Errorf("the launcher was asked %v, want %v", a.calls, want)
 	}
 }
+
+// A round's launcher list calls are logged, this head's against the two the
+// round made before it, for the budget run to read (-v).
+//
+// What it costs when this fails: the round is back to asking the launcher
+// twice, and the budget's wall time no longer has the cut.
+func TestARoundsLauncherListCalls(t *testing.T) {
+	t.Parallel()
+	round := func(l spec.Launcher) {
+		c := &Crew{Launcher: l, Roster: &formation.Formation{Project: "acme"}}
+		w := plan.World{Observed: map[string]plan.Observed{}}
+		w.Fleet.MachineBy = map[string]int{}
+		_, all, _ := c.listOnce(t.Context())
+		if all != nil {
+			c.countAll(&w, all.list, all.err)
+		} else {
+			c.CountMachine(t.Context(), &w)
+		}
+	}
+	head, before := &asks{}, &asks{}
+	round(oneAsk{head})
+	round(before) // a launcher that is not one ask: the two calls every round made
+	t.Logf("launcher list calls per round: head %d %v, before %d %v", len(head.calls), head.calls, len(before.calls), before.calls)
+	if len(head.calls) != 1 || len(before.calls) != 2 {
+		t.Errorf("a round asked %d times, want 1, where the old made %d, want 2", len(head.calls), len(before.calls))
+	}
+}
