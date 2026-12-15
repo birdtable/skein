@@ -120,6 +120,9 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	}
 	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
 	rounds := workerRounds(ctx, t, client, mark, 1)
+	for _, r := range rounds {
+		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Why)
+	}
 	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
 	for _, r := range rounds {
 		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / float64(len(rounds))
@@ -199,6 +202,7 @@ func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, e
 		c.Counts[perf.CgoCalls] += max(dd.CgoCalls-reading.CgoCalls, 0) / budgetRuns
 	}
 	for _, r := range workerServed(ctx, t, client, names.Park, since, budgetRuns) {
+		t.Logf("park   ended %s  %6.0f ms  asks %d  lines %d  alloc %d", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes)
 		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / budgetRuns
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / budgetRuns
 	}
