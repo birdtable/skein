@@ -1,2 +1,0 @@
-body: '- A command the Engine''s worker serves, such as a park, a start or a stop, now reads only the fleet''s ledger lines its rounds have not read, where it decoded the whole history again each time. `skein engine --json` lists each worker''s last commands served beside its rounds, with what each asked of the ledger.'
-time: 2026-12-15T20:10:00.000000+01:00
