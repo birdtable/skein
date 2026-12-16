@@ -513,7 +513,17 @@ tasks:
             {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
-    cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
+    # A branch push lists the module for four systems only when its diff can move a Go file between them
+    # (gate osreach: a Go file added or deleted, a build constraint or the cgo import, the rows, the
+    # module graph); a full push always does.
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: os-files
+          CMD: >-
+            {{if not .FULL}}[ -n "$(git diff -U0 --no-renames {{.BASE}}...HEAD -- '*.go' gate/exemptions.yaml go.mod go.sum | {{.GATE}} osreach)" ] || { echo "os-files: no Go file added or removed, no build constraint changed"; exit 0; };{{end}}
+            {{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows
   budget-rise:
     desc: A limit in gate/budgets.yaml that rose carries its reason in the change file
     vars:
