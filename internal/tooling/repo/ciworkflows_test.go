@@ -819,7 +819,8 @@ func TestEveryPackageIsInOneDomain(t *testing.T) {
 	}
 }
 
-// The hook gate lists the C files of what cmd/skein links outside the standard library, with cgo
+// The hook gate lists the C files of what cmd/skein, cmd/skein-plain and
+// cmd/skein-hook link outside the standard library, with cgo
 // on whatever the host's default, builds with it off, and reads back from the binary that it was
 // off. A failed step ends the command: a bare `;` would drop the C-file check's exit status. The
 // list's format is templated twice, in the call to member and in member, so it is escaped twice:
@@ -839,9 +840,9 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 		}
 	}
 	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
-	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain)")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook)")
 	if !found || !closed {
-		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's and cmd/skein-plain's, with cgo on")
+		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's, cmd/skein-plain's and cmd/skein-hook's, with cgo on")
 	}
 	for pass := range 2 {
 		tmpl, err := template.New("format").Parse(format)
