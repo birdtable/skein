@@ -3,6 +3,7 @@ package perf
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"sync"
 	"testing"
@@ -122,8 +123,6 @@ func (f *fakeRows) read(context.Context) (map[string]int64, error) {
 		f.plant(f.counts)
 	}
 	out := make(map[string]int64, len(f.counts))
-	for k, v := range f.counts {
-		out[k] = v
-	}
+	maps.Copy(out, f.counts)
 	return out, nil
 }
