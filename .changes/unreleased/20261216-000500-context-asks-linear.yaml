@@ -1,0 +1,2 @@
+body: '- Status and a round read each agent''s context from one index of the sessions the agents hold, and take the candidates the report already found, where each agent rebuilt the index and the candidates were found twice.'
+time: 2026-12-16T00:05:00.000000+01:00
