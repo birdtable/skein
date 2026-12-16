@@ -7,12 +7,16 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/starter"
 )
 
 // Files is the build's spec.ConfigFiles: the trusted reads of the OS
-// reader, and machine.toml read and checked here. The roster's reader and
-// its checks take it handed in, so they import neither.
-type Files struct{}
+// reader, machine.toml read and checked here, and the starter kinds the
+// binary carries. The roster's reader and its checks take it handed in, so
+// they import none of them.
+type Files struct {
+	starter.Kinds
+}
 
 // Read is ReadTrusted.
 func (Files) Read(path string, limit int64) ([]byte, error) { return ReadTrusted(path, limit) }

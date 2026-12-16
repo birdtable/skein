@@ -53,6 +53,13 @@ func File(path, level string) (spec.Doc, error) {
 	return parse(doc, src)
 }
 
+// Parse is src, a config file's bytes, read as File reads the file at path:
+// a syntax error begins path:line. The bytes are the caller's, so a file
+// skein carries, a starter kind's, reads as one on disk does.
+func Parse(path, level string, src []byte) (spec.Doc, error) {
+	return parse(spec.Doc{Path: path, Level: level}, src)
+}
+
 // parse is doc with src, the bytes of the file doc names, read into its Root.
 func parse(doc spec.Doc, src []byte) (spec.Doc, error) {
 	path := doc.Path
