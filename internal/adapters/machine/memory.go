@@ -63,6 +63,10 @@ func fill(i *Info, r memory.Reading, err error) {
 		avail := int64(*r.Available) //nolint:gosec // bytes of memory fit
 		i.Available = &avail
 	}
+	if r.Inactive != nil {
+		inactive := int64(*r.Inactive) //nolint:gosec // bytes of memory fit
+		i.Inactive = &inactive
+	}
 	if r.InUse != nil {
 		used := int64(*r.InUse) //nolint:gosec // bytes of memory fit
 		i.Used = &used

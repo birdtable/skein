@@ -413,6 +413,7 @@ const maxOutput = 1 << 20
 // non-zero, as the error's text. The tool's whole tree ends with the run.
 func run(ctx context.Context, path string, argv []string, limit time.Duration, maxOut int) ([]byte, int, error) {
 	runcost.Started(runcost.Name(path, argv[1:]...))
+	defer runcost.Trace(filepath.Base(path) + " " + strings.Join(argv[1:min(len(argv), 2)], " "))()
 	r, err := proc.Run(ctx, proc.Cmd{
 		Path: path, Args: argv[1:],
 		Env:     os.Environ(), //nolint:forbidigo // cli.config.3: the tool is handed this process's environment, as it was through os/exec (XDG_RUNTIME_DIR, the user's bus)

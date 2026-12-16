@@ -118,7 +118,9 @@ var notYetRows = map[*regexp.Regexp]string{}
 
 // stateFile is whether rel is a file the state folder holds: a database or
 // its write-ahead log, the Engine's socket record or its lock and the note
-// beside it, an agent's wake file or stand-down request, which its
+// beside it, the machine's room lock (the turn's flock, which a start takes
+// across every fleet and which holds no row, as engine.lock holds none),
+// an agent's wake file or stand-down request, which its
 // FileChanged hook watches, the settings and MCP servers its runtime is
 // handed, a log, or one of notYetRows.
 func stateFile(rel string) bool {
@@ -126,7 +128,7 @@ func stateFile(rel string) bool {
 	inAgent := len(parts) == 4 && parts[1] == "agents"
 	switch {
 	case strings.HasSuffix(base, ".duckdb"), strings.HasSuffix(base, ".duckdb.wal"),
-		rel == "engine/socket", rel == "engine.lock", rel == "engine.lock.note",
+		rel == "engine/socket", rel == "engine.lock", rel == "engine.lock.note", rel == "_machine/room.lock",
 		inAgent && (base == "wake" || base == "standdown" || base == "settings.json" || base == "mcp.json"),
 		strings.HasSuffix(base, ".log"):
 		return true

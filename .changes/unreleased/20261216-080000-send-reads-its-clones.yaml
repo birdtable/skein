@@ -1,2 +1,0 @@
-body: '- A send, an up or a start reads the main clone only of the repos it starts an agent in, where it read every repo''s clone (its default branch, its tree and whether its hooks are armed) to arm them again: the Engine''s worker''s rounds still do that. On a fleet of 35 repos a send made about 136 fewer git calls.'
-time: 2026-12-16T08:00:00.000000+01:00

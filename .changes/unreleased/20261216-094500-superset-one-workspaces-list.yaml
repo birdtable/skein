@@ -1,2 +1,0 @@
-body: '- On Superset, a send, an up or a status lists the workspaces once, its project''s and the machine''s from one list, where it asked Superset for each: one call fewer, about 135 ms, each time.'
-time: 2026-12-16T09:45:00.000000+01:00
