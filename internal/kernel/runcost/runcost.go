@@ -9,7 +9,11 @@ package runcost
 import (
 	"cmp"
 	"errors"
+	"maps"
+	"path/filepath"
 	"runtime/metrics"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -33,7 +37,8 @@ var ErrNoCPU = errors.New("this build reads no process's own CPU time")
 // the work it did on CPUs that had nothing else to do, and only for the
 // collections that ended by the reading. CgoCalls counts calls from Go
 // into C. Children counts the processes this process started, as each
-// adapter that starts one tells Started.
+// adapter that starts one tells Started, and Starts the same by what each
+// ran ("git fetch": 1), absent what none started.
 type Spent struct {
 	CPU        time.Duration
 	CPUErr     error
@@ -41,16 +46,49 @@ type Spent struct {
 	GCCPU      time.Duration
 	CgoCalls   int64
 	Children   int64
+	Starts     map[string]int64
 }
 
 // children is how many processes this process has started, each counted by
 // the adapter that started it (Started).
 var children atomic.Int64 //nolint:gochecknoglobals // the process's own count, as the runtime's metrics are
 
-// Started counts one process started by this one: each adapter that starts
-// a program (R8) calls it once a start, whether or not the program ran
-// well, so a round's cost says how many it forked.
-func Started() { children.Add(1) }
+// starts is children by what each ran, under startsMu: a few dozen names
+// at most, a program and its first word each.
+//
+//nolint:gochecknoglobals // the process's own count, as children is
+var (
+	startsMu sync.Mutex
+	starts   = map[string]int64{}
+)
+
+// Started counts one process started by this one, what it ran as Name
+// says it: each adapter that starts a program (R8) calls it once a start,
+// whether or not the program ran well, so a round's cost says how many it
+// forked and which.
+func Started(what string) {
+	children.Add(1)
+	startsMu.Lock()
+	starts[what]++
+	startsMu.Unlock()
+}
+
+// Children is how many processes this process has started so far: a
+// reading as cheap as one atomic load, for a round's steps.
+func Children() int64 { return children.Load() }
+
+// Name is what a start ran, as Started counts it: the program's own name
+// and its first word that is not a flag, "git fetch", "tmux list-sessions",
+// "launchctl print".
+func Name(program string, args ...string) string {
+	name := strings.TrimSuffix(filepath.Base(program), ".exe")
+	for _, a := range args {
+		if a != "" && !strings.HasPrefix(a, "-") {
+			return name + " " + a
+		}
+	}
+	return name
+}
 
 // Read is what the process has spent so far, its CPU time read by cpu,
 // which may be nil.
@@ -64,6 +102,11 @@ func Read(cpu func() (time.Duration, error)) Spent {
 		Children:   children.Load(),
 		CPUErr:     ErrNoCPU,
 	}
+	startsMu.Lock()
+	if len(starts) > 0 {
+		out.Starts = maps.Clone(starts)
+	}
+	startsMu.Unlock()
 	if cpu != nil {
 		out.CPU, out.CPUErr = cpu()
 	}
@@ -75,6 +118,14 @@ func Read(cpu func() (time.Duration, error)) Spent {
 func (s Spent) Since(was Spent) Spent {
 	out := Spent{AllocBytes: s.AllocBytes - was.AllocBytes, GCCPU: s.GCCPU - was.GCCPU, CgoCalls: s.CgoCalls - was.CgoCalls,
 		Children: s.Children - was.Children, CPU: s.CPU - was.CPU, CPUErr: cmp.Or(was.CPUErr, s.CPUErr)}
+	for what, n := range s.Starts {
+		if d := n - was.Starts[what]; d > 0 {
+			if out.Starts == nil {
+				out.Starts = map[string]int64{}
+			}
+			out.Starts[what] = d
+		}
+	}
 	if out.CPUErr != nil {
 		out.CPU = 0
 	}

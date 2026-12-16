@@ -64,7 +64,7 @@ func TestTheBudgetsLimitsNameWhatTheRunMeasures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true}
+	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true, Processes: true}
 	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large, "agents": l.Agents} {
 		for what, counts := range by {
 			if !strings.Contains(" round status send up park ", " "+what+" ") {
@@ -105,5 +105,37 @@ func TestTheBudgetFailsARoundThatWalksEveryAgentForEachAgent(t *testing.T) {
 		if !strings.Contains(table, want) {
 			t.Errorf("the table has no %q:\n%s", want, table)
 		}
+	}
+}
+
+// A round's processes are held as the ratio of a long history's over a
+// short one's: a round that starts the same few at any history passes, and
+// one that starts a git for each day it reads fails, naming the round, the
+// count, the ratio and its limit, as budget.json holds it.
+//
+// What it costs when this fails: a round's processes grow unseen, as the
+// fifteen to twenty-four git processes of 16 Dec's idle fleets did, and
+// the budget run passes them.
+func TestTheBudgetFailsARoundWhoseProcessesGrow(t *testing.T) {
+	t.Parallel()
+	l, err := ReadLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, held := l.Ratio["round"][Processes]; !held {
+		t.Fatal("budget.json holds no ratio for a round's processes")
+	}
+	round := func(days int, processes float64) Run {
+		return Run{Agents: 40, Days: days, Costs: []Cost{{What: "round", Runs: 5, Counts: map[string]float64{Processes: processes}}}}
+	}
+	if got := Check(round(3, 2), round(21, 2), l); len(got) != 0 {
+		t.Errorf("a round of two processes at either history failed: %q", got)
+	}
+	got := Check(round(3, 2), round(21, 14), l)
+	if len(got) != 1 || !strings.Contains(got[0], "round processes: 7.00 times the small history's, over its limit of 1.00") {
+		t.Errorf("a round whose processes grow with the history: %q, want one line naming them", got)
+	}
+	if table := Table(round(3, 2), round(21, 2), l); !strings.Contains(table, "processes") {
+		t.Errorf("the table has no processes:\n%s", table)
 	}
 }

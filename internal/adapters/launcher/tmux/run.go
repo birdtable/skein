@@ -57,7 +57,7 @@ func run(ctx context.Context, path string, argv []string, limit time.Duration, m
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
-	runcost.Started()
+	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 	err := c.Run()
 	switch {

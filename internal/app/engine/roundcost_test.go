@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -167,4 +168,46 @@ func TestARoundKeepsWhyItFailed(t *testing.T) {
 	}
 	var none *Round
 	none.Fail(errors.New("nothing measured")) // a nil round measures nothing
+}
+
+// A round names the processes it started: each step its own count, a step
+// run twice counted once with both, and the round each by what it ran.
+//
+// What it costs when this fails: a round says it started 20 processes and
+// not which step started them or what they were, so the cost of an idle
+// fleet is found only by reading the code (16 Dec).
+func TestARoundNamesTheProcessesEachStepStarted(t *testing.T) { //nolint:paralleltest // serial: it counts the process's own starts, which a test beside it adds to
+	at := time.Date(2026, 12, 16, 7, 0, 0, 0, time.UTC)
+	r := &Rounds{Now: func() time.Time { return at }}
+	rd := r.Start("a safety round")
+	rd.Step("repairs")
+	runcost.Started("git fetch")
+	runcost.Started("git status")
+	rd.Step("reading")
+	runcost.Started("tmux list-sessions")
+	rd.Step("repairs")
+	runcost.Started("git status")
+	rd.Step("report")
+	rd.End()
+
+	g := r.Last()[0]
+	if g.Children != 4 {
+		t.Errorf("the round started %d processes, want 4", g.Children)
+	}
+	want := map[string]int64{"git fetch": 1, "git status": 2, "tmux list-sessions": 1}
+	if len(g.Starts) != len(want) {
+		t.Errorf("starts %v, want %v", g.Starts, want)
+	}
+	for what, n := range want {
+		if g.Starts[what] != n {
+			t.Errorf("starts %v, want %v", g.Starts, want)
+		}
+	}
+	steps := map[string]int64{}
+	for _, s := range g.Steps {
+		steps[s.Step] = s.Children
+	}
+	if steps["repairs"] != 3 || steps["reading"] != 1 || steps["report"] != 0 || len(steps) != 3 {
+		t.Errorf("steps %+v, want repairs 3, reading 1, report 0", g.Steps)
+	}
 }

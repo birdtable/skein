@@ -74,7 +74,7 @@ func keptGit(k gitKey) (*gitrun.Git, error) {
 	if g, ok := gits[k]; ok {
 		return g, nil
 	}
-	opts := []gitrun.Option{gitrun.WithDeadline(k.deadline), gitrun.WithOnRun(func(gitrun.Ran) { runcost.Started() })}
+	opts := []gitrun.Option{gitrun.WithDeadline(k.deadline), gitrun.WithOnRun(func(r gitrun.Ran) { runcost.Started("git " + r.Verb) })}
 	if k.home != "" {
 		opts = append(opts, gitrun.WithHome(filepath.Clean(k.home)))
 	}

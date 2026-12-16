@@ -148,7 +148,7 @@ func (CLI) Run(ctx context.Context, args []string) (int, error) {
 	if err != nil {
 		return 127, err
 	}
-	runcost.Started()
+	runcost.Started(runcost.Name("gh", args...))
 	res, err := proc.Foreground(ctx, proc.Fore{
 		Path: path,
 		Args: args,

@@ -17,10 +17,13 @@ import (
 )
 
 // rosterFetchAge is how often the watch fetches its roster's clone to read
-// how it stands against its origin: once a minute, whatever its rounds, and
-// no more often after a fetch that failed, so an offline watch does not
-// wait out a fetch every round (#661's review).
-const rosterFetchAge = time.Minute
+// how it stands against its origin: once in five minutes, whatever its
+// rounds, and no more often after a fetch that failed, so an offline watch
+// does not wait out a fetch every round (#661's review). It was a minute,
+// which fetched on every safety round of an idle fleet, four git processes
+// each time; what it buys is the line saying the roster is behind, and a
+// push to the roster is applied within five minutes all the same.
+const rosterFetchAge = 5 * time.Minute
 
 // rosterBehind is the line saying the roster at file, f's, is in a clone
 // behind its origin's default branch, so the commits pushed to it are not

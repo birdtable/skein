@@ -2,9 +2,10 @@ package gitread
 
 // What a round reads of a clone again and again, kept with the stats of the
 // git files its answer rests on (kernel/fingerprint): a round in which no
-// ref, no index and no fetch moved starts no git for them. A stat starts no
-// process, where each read here starts several. What a write needs is read
-// live just before it, never from here.
+// ref, no index and no config moved starts no git for them, a fetch that
+// brought nothing included. A stat starts no process, where each read here
+// starts several. What a write needs is read live just before it, never
+// from here.
 
 import (
 	"bytes"
@@ -69,7 +70,7 @@ func KeptToplevel(ctx context.Context, dir string) (string, error) {
 
 // KeptLag is LagOf clone, read again only once one of the git files it
 // rests on moves (gitFiles): HEAD, the branch and the default branch's
-// refs, packed refs, the index, the last fetch and the config. A tracked
+// refs, packed refs, the index and the config. A tracked
 // file changed in the work tree and not staged moves none of them, so the
 // Lag's Dirty may lag until the index or a ref moves; the fast-forward that
 // acts on a Lag reads the clone live first. A failed read is not kept.
@@ -106,15 +107,18 @@ func above(dir string) []string {
 }
 
 // gitFiles are the files of the clone at top whose stats move when its
-// refs, its index, its fetch or its config do: the clone's folder and its
-// .git, HEAD and the branch it names, the remote's HEAD and the branch that
-// names, packed refs, FETCH_HEAD, the index, the config, and the folders a
-// new ref is written in. A work tree whose .git is a file names its own git
-// folder, and its refs live in the common one.
+// refs, its index or its config do: the clone's folder and its .git, HEAD
+// and the branch it names, the remote's HEAD and the branch that names,
+// packed refs, the index, the config, and the folders a new ref is written
+// in. A work tree whose .git is a file names its own git folder, and its
+// refs live in the common one. FETCH_HEAD is not among them: every fetch
+// rewrites it, one that brought nothing too, and a fetch that moved a ref
+// moves that ref's file or its folder, so the watch's fetch of its roster
+// clone each few minutes read every fact again for nothing.
 func gitFiles(top string) []string {
 	gitDir, common := gitDirs(top)
 	out := []string{top, filepath.Join(top, ".git"), gitDir,
-		filepath.Join(gitDir, "HEAD"), filepath.Join(gitDir, "index"), filepath.Join(gitDir, "FETCH_HEAD"),
+		filepath.Join(gitDir, "HEAD"), filepath.Join(gitDir, "index"),
 		filepath.Join(common, "config"), filepath.Join(common, "packed-refs"),
 		filepath.Join(common, "refs", "heads"), filepath.Join(common, "refs", "remotes", "origin"),
 		filepath.Join(common, "refs", "remotes", "origin", "HEAD")}

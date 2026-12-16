@@ -34,7 +34,7 @@ func git() (*gitrun.Git, error) {
 	if !filepath.IsAbs(home) {
 		home = ""
 	}
-	opts := []gitrun.Option{gitrun.WithOnRun(func(gitrun.Ran) { runcost.Started() })}
+	opts := []gitrun.Option{gitrun.WithOnRun(func(r gitrun.Ran) { runcost.Started("git " + r.Verb) })}
 	if home != "" {
 		opts = append(opts, gitrun.WithHome(filepath.Clean(home)))
 	}

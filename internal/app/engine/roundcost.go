@@ -51,6 +51,7 @@ type Round struct {
 	asked   Asked
 	step    string
 	stepAt  time.Time
+	forked  int64 // the process's children when the step began
 	steps   []spec.EngineRoundStep
 	stepped map[string]int
 	command bool // a command served, kept among the served, not the rounds
@@ -90,7 +91,7 @@ func (rd *Round) Step(name string) {
 	}
 	now := rd.of.Now()
 	rd.endStep(now)
-	rd.step, rd.stepAt = name, now
+	rd.step, rd.stepAt, rd.forked = name, now, runcost.Children()
 }
 
 // Fail marks the round failed by err, kept to whyKept bytes; a nil err
@@ -115,7 +116,7 @@ func (rd *Round) End() {
 	rd.endStep(now)
 	spent, asked := runcost.Read(r.CPU).Since(rd.spent), r.asked()
 	out := spec.EngineRound{At: now.UTC(), Why: rd.why, WallMS: ms(now.Sub(rd.start)), AllocBytes: spent.AllocBytes, GCCPUMS: ms(spent.GCCPU),
-		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Children: spent.Children}
+		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Children: spent.Children, Starts: spent.Starts}
 	if spent.CPUErr != nil {
 		out.Unread = append(out.Unread, "cpu: "+spent.CPUErr.Error())
 	} else {
@@ -157,17 +158,19 @@ func (r *Rounds) Served() []spec.EngineRound {
 	return append([]spec.EngineRound(nil), r.served...)
 }
 
-// endStep adds the step running, if any, its time to now.
+// endStep adds the step running, if any, its time to now and the
+// processes it started.
 func (rd *Round) endStep(now time.Time) {
 	if rd.step == "" {
 		return
 	}
-	took := ms(now.Sub(rd.stepAt))
+	took, forked := ms(now.Sub(rd.stepAt)), runcost.Children()-rd.forked
 	if i, ok := rd.stepped[rd.step]; ok {
 		rd.steps[i].MS += took
+		rd.steps[i].Children += forked
 	} else {
 		rd.stepped[rd.step] = len(rd.steps)
-		rd.steps = append(rd.steps, spec.EngineRoundStep{Step: rd.step, MS: took})
+		rd.steps = append(rd.steps, spec.EngineRoundStep{Step: rd.step, MS: took, Children: forked})
 	}
 	rd.step = ""
 }
