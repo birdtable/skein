@@ -144,8 +144,8 @@ func (r Rows) HeldAll(d paths.Dirs, project string) (map[string][]Marked, error)
 	}
 	out := map[string][]Marked{}
 	for _, h := range got {
-		out[h.Agent] = append(out[h.Agent], Marked{Mark: int(h.Seq), Note: Note{ID: h.ID, At: h.At, From: h.From, Text: h.Text, Quiet: h.Quiet,
-			Ticket: h.Ticket, Seen: h.Seen, Hold: h.Hold, Redelivered: !h.Handed.IsZero()}})
+		out[h.Agent] = append(out[h.Agent], Marked{Mark: int(h.Seq), ID: h.ID, At: h.At, From: h.From, Text: h.Text, Quiet: h.Quiet,
+			Ticket: h.Ticket, Seen: h.Seen, Hold: h.Hold, Redelivered: !h.Handed.IsZero()})
 	}
 	return out, nil
 }

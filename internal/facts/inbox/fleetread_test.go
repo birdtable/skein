@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // countedStore is a Memory whose reads are counted: one agent's (one) and
@@ -41,7 +42,7 @@ func (c *countedStore) HeldAll(d paths.Dirs, project string) (map[string][]Marke
 // or four times an agent, or a note posted during a read is not seen by the
 // rest of it, or a list that failed reads as an empty inbox.
 func TestAReadOfAFleetReadsItsInboxesInOneList(t *testing.T) { //nolint:paralleltest // serial: it wires the package's Store
-	d := paths.Dirs{State: t.TempDir()}
+	d := paths.Dirs{State: isolate.TempDir(t)}
 	agents := []string{"builder-1", "builder-2", "hub"}
 	c := &countedStore{Memory: NewMemory()}
 	Use(c)

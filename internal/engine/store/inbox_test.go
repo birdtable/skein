@@ -134,11 +134,11 @@ func TestTheFleetsHeldNotesAreReadInOneQuery(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
 	for _, n := range []spec.HeldNote{
-		{Project: "acme", Machine: "box", Agent: "hub", InboxNote: spec.InboxNote{ID: "h-1", At: at, From: "builder", Text: "done"}},
-		{Project: "acme", Machine: "box", Agent: "builder", InboxNote: spec.InboxNote{ID: "b-1", At: at, From: "hub", Text: "take #7"}},
-		{Project: "acme", Machine: "box", Agent: "builder", InboxNote: spec.InboxNote{ID: "b-2", At: at, From: "hub", Text: "take #8"}},
-		{Project: "acme", Machine: "box", Agent: "builder", InboxNote: spec.InboxNote{ID: "b-3", At: at, From: "hub", Text: "taken"}},
-		{Project: "acme", Machine: "other", Agent: "hub", InboxNote: spec.InboxNote{ID: "o-1", At: at, From: "builder", Text: "elsewhere"}},
+		{Project: "acme", Machine: "box", Agent: "hub", ID: "h-1", At: at, From: "builder", Text: "done"},
+		{Project: "acme", Machine: "box", Agent: "builder", ID: "b-1", At: at, From: "hub", Text: "take #7"},
+		{Project: "acme", Machine: "box", Agent: "builder", ID: "b-2", At: at, From: "hub", Text: "take #8"},
+		{Project: "acme", Machine: "box", Agent: "builder", ID: "b-3", At: at, From: "hub", Text: "taken"},
+		{Project: "acme", Machine: "other", Agent: "hub", ID: "o-1", At: at, From: "builder", Text: "elsewhere"},
 	} {
 		if err := w.HoldNote(ctx, n); err != nil {
 			t.Fatal(err)
