@@ -34,10 +34,12 @@ type Model struct {
 	screen        Screen
 	width, height int
 	err           string
-	help          bool // the help overlay is open
-	sel           int  // the selected row of the screen's rows that act
-	placed        bool // the selection was put on this folder's fleet
-	seen          bool // a world was read: until then the Engine is not named
+	help          bool       // the help overlay is open
+	sel           int        // the selected row of the screen's rows that act
+	placed        bool       // the selection was put on this folder's fleet
+	seen          bool       // a world was read: until then the Engine is not named
+	maker         FleetMaker // makes a new fleet; nil, the n key does nothing
+	nf            *newFleet  // the new-fleet screens, while they are on
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -88,9 +90,9 @@ func (m *Model) scopes() []keys.Scope {
 		return []keys.Scope{keys.Help, keys.All}
 	}
 	if len(m.world.Fleets) > 0 {
-		return []keys.Scope{keys.Move, keys.All}
+		return []keys.Scope{keys.Fleets, keys.Move, keys.All}
 	}
-	return []keys.Scope{keys.All}
+	return []keys.Scope{keys.Fleets, keys.All}
 }
 
 // Screen is the screen on show.

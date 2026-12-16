@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/initfleet"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -34,7 +35,7 @@ func App(roster string) int {
 	d, unread := FoldersOrUnread()
 	src := appSource{d: d, unread: unread, here: samePath(roster)}
 	defer src.close()
-	return runApp(tui.New(appLook()).Reading(context.Background(), src.read)) //nolint:forbidigo // the command has no context of its own, as up's
+	return runApp(tui.New(appLook()).Reading(context.Background(), src.read).Making(initfleet.Maker{})) //nolint:forbidigo // the command has no context of its own, as up's
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
