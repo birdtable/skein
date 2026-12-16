@@ -181,6 +181,10 @@ func (t *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	return all, nil
 }
 
+// ListsAsOne marks ListAll as List's own ask over every project: one
+// `tmux list-sessions`, which a round reads once (spec.OneAsker).
+func (t *Launcher) ListsAsOne() {}
+
 // State reads the pane: held while its process runs, gone with its exit
 // status once remain-on-exit kept a dead one, gone when tmux has no such
 // session, and unread when tmux could not be asked.

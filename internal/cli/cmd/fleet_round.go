@@ -4,15 +4,22 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // read is the loop's Read of this fleet, over this machine; readKept is
 // send's and start's, from what the Engine's worker kept while it is young,
-// its age said (loop.Crew.ReadKept).
-func (fl *crew) read(ctx context.Context) { fl.Read(ctx, fl.reading()) }
+// its age said (loop.Crew.ReadKept). Each reads every agent's held notes
+// in one list (inbox.ReadOnce).
+func (fl *crew) read(ctx context.Context) {
+	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
+	fl.Read(ctx, fl.reading())
+}
+
 func (fl *crew) readKept(ctx context.Context) {
+	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
 	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading()))
 }
 

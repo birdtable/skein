@@ -12,6 +12,9 @@ const (
 	EngineInboxHeldPath = "/inbox/held"
 	EngineInboxHandPath = "/inbox/hand"
 	EngineInboxDropPath = "/inbox/drop"
+	// EngineInboxFleetPath reads every agent's held notes of the fleet in
+	// one call (EngineInboxAsk, its Agent the page's start).
+	EngineInboxFleetPath = "/inbox/fleet"
 )
 
 // EngineNote is a HeldNote on the socket, its fleet Project.
@@ -75,6 +78,11 @@ type EngineInboxAsk struct {
 // mark, a page of them up to DoorPageBytes unless its one note is larger.
 // More says notes follow the last of these, which the next page reads
 // after.
+//
+// POST EngineInboxFleetPath answers it too, with the held notes of every
+// agent of the fleet Project held by the Host of Machine, by agent and then
+// by mark. Its ask names no agent for the first page; the next page names
+// the last note's Agent and its mark as After, and reads the notes after it.
 type EngineInbox struct {
 	Contract int          `json:"contract"`
 	Notes    []EngineNote `json:"notes"`

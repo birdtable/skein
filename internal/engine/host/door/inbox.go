@@ -23,10 +23,11 @@ import (
 
 // The inbox's paths.
 const (
-	InboxHoldPath = spec.EngineInboxHoldPath
-	InboxHeldPath = spec.EngineInboxHeldPath
-	InboxHandPath = spec.EngineInboxHandPath
-	InboxDropPath = spec.EngineInboxDropPath
+	InboxHoldPath  = spec.EngineInboxHoldPath
+	InboxHeldPath  = spec.EngineInboxHeldPath
+	InboxHandPath  = spec.EngineInboxHandPath
+	InboxDropPath  = spec.EngineInboxDropPath
+	InboxFleetPath = spec.EngineInboxFleetPath
 )
 
 // errNoInbox is a fleet whose rows keep no inbox.
@@ -47,6 +48,21 @@ func inboxRoutes(mux *http.ServeMux, k Keeper) {
 		got, err := heldNotesWithin(r.Context(), k, &m, &wake, waitOf(r))
 		if err == nil {
 			got, err = inboxPage(got, m.After)
+		}
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, got)
+	})
+	mux.HandleFunc("POST "+InboxFleetPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineInboxAsk
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		got, err := fleetNotes(r.Context(), k, &m)
+		if err == nil {
+			got, err = fleetPage(got, m.Agent, m.After)
 		}
 		if err != nil {
 			refused(w, err)
@@ -165,6 +181,54 @@ func inboxPage(got spec.EngineInbox, after *int64) (spec.EngineInbox, error) {
 		out.Notes = append(out.Notes, n)
 	}
 	return out, nil
+}
+
+// fleetPage is the page of got, a fleet's notes by agent and then by mark,
+// that one answer holds: the notes after agent's mark after, every one where
+// agent is "", up to spec.DoorPageBytes, though never less than one note.
+func fleetPage(got spec.EngineInbox, agent string, after *int64) (spec.EngineInbox, error) {
+	out := spec.EngineInbox{Contract: got.Contract, Notes: []spec.EngineNote{}}
+	size := 0
+	for _, n := range got.Notes {
+		if agent != "" && (n.Agent < agent || (n.Agent == agent && after != nil && n.Seq <= *after)) {
+			continue
+		}
+		line, err := json.Marshal(n)
+		if err != nil {
+			return spec.EngineInbox{}, fmt.Errorf("the size of the note %s: %w", n.ID, err)
+		}
+		size += len(line) + 1
+		if len(out.Notes) > 0 && size > spec.DoorPageBytes {
+			out.More = true
+			return out, nil
+		}
+		out.Notes = append(out.Notes, n)
+	}
+	return out, nil
+}
+
+// fleetNotes is every agent's held notes of the fleet m names, none in a
+// fleet with no database.
+func fleetNotes(ctx context.Context, k Keeper, m *spec.EngineInboxAsk) (spec.EngineInbox, error) {
+	rows, err := k.Ledger(ctx, m.Project, false)
+	if err != nil || rows == nil {
+		return spec.EngineInbox{Contract: spec.DoorVersion, Notes: []spec.EngineNote{}}, err
+	}
+	in, ok := rows.(spec.InboxFleetRows)
+	if !ok {
+		return spec.EngineInbox{}, errNoInbox
+	}
+	got, err := in.FleetHeldNotes(ctx, m.Project, m.Machine)
+	if err != nil {
+		return spec.EngineInbox{}, err
+	}
+	notes := make([]spec.EngineNote, 0, len(got))
+	for _, n := range got {
+		e := spec.NoteOf(n)
+		e.Contract = 0
+		notes = append(notes, e)
+	}
+	return spec.EngineInbox{Contract: spec.DoorVersion, Notes: notes}, nil
 }
 
 // inbox is r's inbox, or why it has none.

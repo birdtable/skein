@@ -154,10 +154,12 @@ type fleet struct {
 
 // gatherFleet is what the report and the watch read of f, with st its
 // status, unread where ok is false: no run log, which only the report reads
-// (reportGather). The agents' bindings are read in one list.
+// (reportGather). The agents' bindings and held notes are each read in one
+// list.
 func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, since, now time.Time) fleet {
 	var g fleet
 	ctx = bound.Cached(ctx, st.dirs, f.Project) // every agent's binding from one list, not a call an agent
+	defer inbox.ReadOnce(st.dirs, f.Project)()  // and every agent's held notes
 	byName := map[string]AgentStatus{}
 	if !ok {
 		g.unread = append(g.unread, "the session list: every agent's state is unknown")
