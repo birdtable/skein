@@ -19,8 +19,13 @@ import (
 // last one, one deleted) or none answered, a first read and a window that
 // does not slide forward each read every row again. A read that fails is
 // unread, as Events says it, and leaves what was kept as it was (R5).
+//
+// Pare, where set, is applied to each row as it is kept, so a reader that
+// reads only some of a row's data keeps only those: the window is most of a
+// busy fleet's live heap, and a row's data is most of the row.
 type KeptEvents struct {
 	Events
+	Pare  func(spec.SpoolEvent) spec.SpoolEvent
 	mu    sync.Mutex
 	held  map[string]kept // by project
 	keeps uint64          // the keeps so far, which numbers each
@@ -99,6 +104,7 @@ func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.Spool
 		got, err := k.OfKind(project, "", from, to)
 		if err == nil && len(got.Unread) == 0 {
 			w.by = SplitByAgent(got.Events)
+			k.pareAll(w.by)
 			if n := len(got.Events); n > 0 {
 				w.last = cursorOf(got.Events[n-1])
 			}
@@ -121,7 +127,7 @@ func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.Spool
 	_, err := within(ctx, wait, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, pages.EventsEach(ctx, project, "", from, to, func(page []spec.SpoolEvent) error {
 			for _, e := range page {
-				by[e.Agent] = append(by[e.Agent], e)
+				by[e.Agent] = append(by[e.Agent], k.pare(e))
 			}
 			if n := len(page); n > 0 {
 				last = cursorOf(page[n-1])
@@ -203,12 +209,32 @@ func (k *KeptEvents) extend(project string, prev kept, from, to time.Time, past 
 		w.by[agent] = rows
 	}
 	for _, e := range past {
-		w.by[e.Agent] = append(w.by[e.Agent], e)
+		w.by[e.Agent] = append(w.by[e.Agent], k.pare(e))
 	}
 	if n := len(past); n > 0 {
 		w.last = cursorOf(past[n-1])
 	}
 	return k.keep(project, w)
+}
+
+// pare is e as k keeps it.
+func (k *KeptEvents) pare(e spec.SpoolEvent) spec.SpoolEvent {
+	if k.Pare == nil {
+		return e
+	}
+	return k.Pare(e)
+}
+
+// pareAll pares every row of by in place.
+func (k *KeptEvents) pareAll(by map[string][]spec.SpoolEvent) {
+	if k.Pare == nil {
+		return
+	}
+	for _, rows := range by {
+		for i := range rows {
+			rows[i] = k.Pare(rows[i])
+		}
+	}
 }
 
 // keep holds w as project's window, numbered past every keep before it,
@@ -252,8 +278,9 @@ var kepts = struct { //nolint:gochecknoglobals // a long-lived reader's rows, ke
 // WiredSplit is project's events from from to to by agent, for a reader
 // that reads the window again each round: through a KeptEvents of d's
 // state folder where the build wired Events, and as Wired reads it,
-// split, otherwise.
-func WiredSplit(d paths.Dirs, project string, from, to time.Time) (Split, error) {
+// split, otherwise. pare is the KeptEvents' Pare, taken where the folder's
+// is first made: one reader reads each state folder's window.
+func WiredSplit(d paths.Dirs, project string, from, to time.Time, pare func(spec.SpoolEvent) spec.SpoolEvent) (Split, error) {
 	src, err := spec.WiredEvents(d.State)
 	if err != nil {
 		return Split{}, err
@@ -266,7 +293,7 @@ func WiredSplit(d paths.Dirs, project string, from, to time.Time) (Split, error)
 	kepts.Lock()
 	k := kepts.by[d.State]
 	if k == nil {
-		k = &KeptEvents{Events: ev}
+		k = &KeptEvents{Events: ev, Pare: pare}
 		kepts.by[d.State] = k
 	}
 	kepts.Unlock()
