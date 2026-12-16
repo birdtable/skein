@@ -277,31 +277,49 @@ func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentSt
 // oldest first, every page of them: spec.ErrEngineNotOwned when it does not
 // own the fleet.
 func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
-	ask := spec.EngineEventsAsk{Contract: spec.DoorVersion, Project: project, Kind: kind, From: from, To: to}
 	var out []spec.SpoolEvent
+	err := c.EventsEach(ctx, project, kind, from, to, func(page []spec.SpoolEvent) error {
+		out = append(out, page...)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// EventsEach is EventsOfKind a page at a time: each is handed every page in
+// order, and the page is not kept by the client, so a reader that puts each
+// row where it keeps it holds one copy of the window and not three.
+func (c Client) EventsEach(ctx context.Context, project, kind string, from, to time.Time, each func(page []spec.SpoolEvent) error) error {
+	ask := spec.EngineEventsAsk{Contract: spec.DoorVersion, Project: project, Kind: kind, From: from, To: to}
 	for {
 		body, err := json.Marshal(ask)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		var got spec.EngineEventRows
 		if err := c.call(ctx, http.MethodPost, spec.EngineEventsOfKindPath, body, &got); err != nil {
-			return nil, err
+			return err
 		}
 		if err := contract(got.Contract); err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, got.Events...)
+		if err := each(got.Events); err != nil {
+			return err
+		}
 		if !got.More {
-			return out, nil
+			return nil
 		}
 		if len(got.Events) == 0 {
-			return nil, fmt.Errorf("skein-engine says more of %s's events follow an empty page", project)
+			return fmt.Errorf("skein-engine says more of %s's events follow an empty page", project)
 		}
 		last := got.Events[len(got.Events)-1]
 		ask.After = &spec.EventCursor{At: last.TS, ID: last.ID}
 	}
 }
+
+var _ spec.EngineEventPages = Client{}
 
 // EventsAfter are the fleet project's event rows of kind from from to to
 // after after, every page of them, and how many rows from from to after the
