@@ -267,8 +267,10 @@ func TestATagPushReadsTheHostedProofAndNothingElseDoes(t *testing.T) {
 	if got := b.push("refs/heads/main"); got != "full" || asked() {
 		t.Errorf("a push to main with a hosted proof: %s, forge asked %v, want full and not asked", got, asked())
 	}
-	if got := b.push("refs/heads/topic"); got != "branch" || asked() {
-		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want branch and not asked", got, asked())
+	// a branch push the hook runs is push, where the machine's push weight applies; branch is a
+	// branch's run by hand
+	if got := b.push("refs/heads/topic"); got != "push" || asked() {
+		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want push and not asked", got, asked())
 	}
 	if got := b.push("refs/tags/v0.0.1"); got != "proven" || !asked() {
 		t.Errorf("a tag's push with a hosted proof: %s, forge asked %v, want proven and asked", got, asked())
