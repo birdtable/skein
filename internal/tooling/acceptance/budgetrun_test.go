@@ -92,9 +92,11 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	}
 }
 
-// budgetRun is one size's run: the fleet's database from cache, a machine
-// whose roster names its agents, the Engine owning it, and the costs read.
-func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
+// budgetFleet is a size's fleet up: the fleet's database from cache, a
+// machine whose roster names its agents, and the Engine owning it. Where
+// profiles names a folder, the worker writes its allocation profile there
+// as each round ends (SKEIN_WORKER_PROFILE).
+func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (context.Context, engineclient.Client, func(...string) clitest.Result, map[string]string, string) {
 	t.Helper()
 	// building the fleet's database and its ledger is a cache step, not the run: it has its own
 	// time, since the epic's sizes take longer than the run's ten minutes on a hosted runner
@@ -112,6 +114,9 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	}
 	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
+	if profiles != "" {
+		env["SKEIN_WORKER_PROFILE"] = profiles
+	}
 	roster := budgetRoster(t, dir, env, run, s.Agents)
 	fleetDB := filepath.Join(env["XDG_STATE_HOME"], "skein", perf.Project, "fleet.duckdb")
 	if err := copyFile(db, fleetDB); err != nil {
@@ -126,7 +131,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		t.Fatalf("the fleet's day in the window: %d events, %v", n, err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
-	defer cancel()
+	t.Cleanup(cancel)
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -134,6 +139,13 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	if _, err := client.Own(ctx, spec.Fleet{Name: perf.Project, File: roster}); err != nil {
 		t.Fatalf("own %s: %v\n%s", perf.Project, err, engine.Out())
 	}
+	return ctx, client, run, env, roster
+}
+
+// budgetRun is one size's run: the fleet up, and the costs read.
+func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
+	t.Helper()
+	ctx, client, run, env, roster := budgetFleet(t, cache, s, "")
 	warm := workerRounds(ctx, t, client, time.Time{}) // the cold start's round, which a steady round is not
 	mark := warm[len(warm)-1].At
 

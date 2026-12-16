@@ -81,6 +81,12 @@ type Writer struct {
 	// hooks is each session's hook state, kept as its events are written
 	// (hookstate.go).
 	hooks hookState
+	// moves are each agent's marks, of which its agent_state row is the
+	// fold (agent_moves.go).
+	moves agentMoves
+	// kinds are the events of the kinds a command reads each time, kept as
+	// they are written (keptkinds.go).
+	kinds kindsState
 }
 
 var _ spec.Store = (*Writer)(nil)

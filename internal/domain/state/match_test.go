@@ -140,3 +140,26 @@ func TestWithinTakesAFolderItCantResolveAsWithin(t *testing.T) {
 		t.Error("another folder was read as within")
 	}
 }
+
+// A relative folder is the caller's to make absolute: the matcher never
+// reads it against the process's working folder, which is the Engine's or
+// a command's and not the session's. It matches no agent, and Within takes
+// it as within, as any folder it can't resolve.
+//
+// What it costs when this fails: a session is claimed by whichever agent's
+// folder the reading process happens to stand in, and status hides it as
+// another project's.
+func TestARelativeFolderIsNeverReadAgainstTheWorkingFolder(t *testing.T) {
+	t.Parallel()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cands := []contract.Candidate{{Agent: "builder", Dir: filepath.Join(wd, "builder")}}
+	if got, how := Match(spec.SessionRead{Record: spec.Session{Cwd: "builder"}}, "", cands); got != "" {
+		t.Errorf("a relative folder matched %q by %q against the working folder", got, how)
+	}
+	if !Within("builder", "/h/acme") {
+		t.Error("a relative folder was resolved and read as outside")
+	}
+}

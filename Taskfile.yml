@@ -487,7 +487,7 @@ tasks:
     vars: *select
     cmds: [{task: member, vars: {ID: tempdirs, CMD: '{{.GATE}} tempdirs gate/tempdirs.txt {{splitLines .CHANGED | join " "}}'}}]
   repo-checks:
-    desc: The repo's own checks run on a branch push only where the push changes a path gate/repotests.txt names, and on every full push (R9)
+    desc: The repo's own checks run on a branch push only where the push changes a path gate/repotests.txt names, and on every full push (R9), their packages side by side
     vars: *select
     cmds:
       - task: member
@@ -496,8 +496,9 @@ tasks:
           CMD: >-
             r=$({{.GATE}} repotests gate/repotests.txt {{if .FULL}}go.mod {{end}}{{splitLines .KEPT | join " "}}) || exit 1;
             [ -n "$r" ] || { echo "repo-checks: no changed file"; exit 0; };
-            printf '%s\n' "$r" | while IFS=$(printf '\t') read -r pkg skip; do
-            {{.HATCH}} tests --timeout {{.REPO_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.REPO_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" || exit 1; done
+            printf '%s\n' "$r" | { p=""; while IFS=$(printf '\t') read -r pkg skip; do
+            GOMAXPROCS=${GOMAXPROCS:-4} {{.HATCH}} tests --timeout {{.REPO_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.REPO_TIMEOUT}} ${skip:+-skip "^($skip)$"} "$pkg" & p="$p $!"; done;
+            f=0; for i in $p; do wait "$i" || f=1; done; exit $f; }
   new-tests:
     desc: The tests a branch adds or changes, each package's run ten times in a shuffled order, a test over 5 s a run twice, its time left out of the budget and said, the budget 20 s for each head a drain carries (RACE=1 adds the race detector, as the drain's hosted run does)
     cmds:
@@ -513,7 +514,17 @@ tasks:
             {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
-    cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
+    # A branch push lists the module for four systems only when its diff can move a Go file between them
+    # (gate osreach: a Go file added or deleted, a build constraint or the cgo import, the rows, the
+    # module graph); a full push always does.
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: os-files
+          CMD: >-
+            {{if not .FULL}}[ -n "$(git diff -U0 --no-renames {{.BASE}}...HEAD -- '*.go' gate/exemptions.yaml go.mod go.sum | {{.GATE}} osreach)" ] || { echo "os-files: no Go file added or removed, no build constraint changed"; exit 0; };{{end}}
+            {{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows
   budget-rise:
     desc: A limit in gate/budgets.yaml that rose carries its reason in the change file
     vars:
@@ -546,7 +557,7 @@ tasks:
         vars:
           ID: lint
           CMD: >-
-            {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
+            {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{if not .FULL}}-unlike linux {{end}}{{.DIRS}}) &&
             {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $l || a=$?; exit $a; } & p=$!;
             b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $d || b=$?;
             a=0; wait $p || a=$?;

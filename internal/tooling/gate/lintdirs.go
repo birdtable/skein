@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 )
@@ -21,6 +22,11 @@ const lintdirsFormat = `{{.ImportPath}} {{with .Module}}{{.Path}}{{else}}-{{end}
 // for this system, which task lint says and does not run on (go vet with no argument vets the
 // folder it stands in).
 func lintdirs(list func(args ...string) ([]byte, error), args []string, o, e *lines) int {
+	return lintdirsOnly(list, args, nil, o, e)
+}
+
+// lintdirsOnly is lintdirs keeping, when only is set, the packages whose import path it holds.
+func lintdirsOnly(list func(args ...string) ([]byte, error), args []string, only map[string]bool, o, e *lines) int {
 	out, err := list(append([]string{"list", "-e", "-f", lintdirsFormat}, args...)...)
 	if err != nil {
 		e.f("gate lintdirs: go list: %v\n%s", err, out)
@@ -28,7 +34,7 @@ func lintdirs(list func(args ...string) ([]byte, error), args []string, o, e *li
 	}
 	for line := range strings.Lines(string(out)) {
 		f := strings.Fields(line)
-		if len(f) != 3 || f[2] != "keep" {
+		if len(f) != 3 || f[2] != "keep" || (only != nil && !only[f[0]]) {
 			continue
 		}
 		path := f[0]
@@ -46,4 +52,53 @@ func lintdirs(list func(args ...string) ([]byte, error), args []string, o, e *li
 // environment, which lint's two runs set GOOS in.
 func goList(args ...string) ([]byte, error) {
 	return exec.CommandContext(context.Background(), "go", args...).Output() //nolint:gosec,forbidigo // the Go tool, as clitest starts it (gate/runs.txt), with the patterns the push changed
+}
+
+// filesFormat is go list's line for a package: its path and every Go file it builds, tests included,
+// for the system it is listed under.
+const filesFormat = `{{.ImportPath}} {{join .GoFiles ","}} {{join .CgoFiles ","}} {{join .TestGoFiles ","}} {{join .XTestGoFiles ","}}`
+
+// lintdirsUnlike is lintdirs for the system the go tool runs under, left to the packages that
+// build other files there than under other (GOOS=darwin, unlike linux): a package whose files are
+// the same on both reads the same to a linter, so the second run adds nothing to the first's
+// findings. list takes the system to list under, empty for the gate's own.
+func lintdirsUnlike(list func(goos string, args ...string) ([]byte, error), other string, args []string, o, e *lines) int {
+	files := func(goos string) (map[string]string, error) {
+		out, err := list(goos, append([]string{"list", "-e", "-f", filesFormat}, args...)...)
+		if err != nil {
+			return nil, fmt.Errorf("%w\n%s", err, out)
+		}
+		m := map[string]string{}
+		for line := range strings.Lines(string(out)) {
+			path, rest, _ := strings.Cut(strings.TrimRight(line, "\n"), " ")
+			m[path] = rest
+		}
+		return m, nil
+	}
+	here, err := files("")
+	if err != nil {
+		e.f("gate lintdirs: go list: %v\n", err)
+		return 1
+	}
+	there, err := files(other)
+	if err != nil {
+		e.f("gate lintdirs: go list: %v\n", err)
+		return 1
+	}
+	unlike := map[string]bool{}
+	for path, f := range here {
+		if g, ok := there[path]; !ok || g != f {
+			unlike[path] = true
+		}
+	}
+	return lintdirsOnly(func(a ...string) ([]byte, error) { return list("", a...) }, args, unlike, o, e)
+}
+
+// goListUnder is goList under the system goos names, the gate's own when it is empty.
+func goListUnder(goos string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(context.Background(), "go", args...) //nolint:gosec,forbidigo // the Go tool, as goList starts it (gate/runs.txt)
+	if goos != "" {
+		cmd.Env = append(cmd.Environ(), "GOOS="+goos)
+	}
+	return cmd.Output()
 }

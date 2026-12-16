@@ -59,3 +59,11 @@ type EngineEventRows struct {
 type EngineEventIncrements interface { //nolint:iface // port: the engine's client implements it and the round's kept read calls it
 	EventsAfter(ctx context.Context, project, kind string, from, to time.Time, after EventCursor) (rows []SpoolEvent, held int, counted bool, err error)
 }
+
+// EngineEventPages is the read of a fleet's event rows a page at a time, for
+// a reader that keeps each row once where it is put and has no use for the
+// whole window as one slice. EventsEach hands each in order, oldest first,
+// to each; its error ends the read, and is returned.
+type EngineEventPages interface { //nolint:iface // port: the engine's client implements it and the round's first kept read calls it
+	EventsEach(ctx context.Context, project, kind string, from, to time.Time, each func(page []SpoolEvent) error) error
+}

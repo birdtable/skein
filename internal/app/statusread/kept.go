@@ -75,17 +75,68 @@ func (k *KeptEvents) Split(project string, from, to time.Time) (Split, error) {
 			return got, nil
 		}
 	}
-	got, err := k.OfKind(project, "", from, to)
+	w, got, err := k.first(project, from, to)
 	if err != nil || len(got.Unread) > 0 {
 		return Split{Unread: got.Unread, Behind: got.Behind}, err
-	}
-	w := kept{from: from, to: to, by: SplitByAgent(got.Events)}
-	if n := len(got.Events); n > 0 {
-		w.last = cursorOf(got.Events[n-1])
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return Split{ByAgent: k.keep(project, w), Behind: got.Behind}, nil
+}
+
+// first is the window from from to to read whole, by agent. Where the Engine's
+// reads hand it a page at a time each row goes into its agent's rows as its
+// page decodes, so the window is held once; where they do not, it is
+// OfKind's one slice split by agent, a second copy of every row.
+func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.SpoolRead, error) {
+	w := kept{from: from, to: to}
+	if k.Reads == nil {
+		got, err := k.OfKind(project, "", from, to)
+		return w, got, err
+	}
+	pages, ok := k.Reads(k.State).(spec.EngineEventPages)
+	if !ok {
+		got, err := k.OfKind(project, "", from, to)
+		if err == nil && len(got.Unread) == 0 {
+			w.by = SplitByAgent(got.Events)
+			if n := len(got.Events); n > 0 {
+				w.last = cursorOf(got.Events[n-1])
+			}
+		}
+		return w, got, err
+	}
+	wait := k.Deadline
+	if wait <= 0 {
+		wait = everyKindDeadline
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the EventSource port takes no context
+	defer cancel()
+	if !asked(ctx, k.List, k.State, project) {
+		return w, spec.SpoolRead{}, nil
+	}
+	// the read runs in its own goroutine, which may outlive a deadline: it
+	// writes into by and last, which an answer too late never reads
+	by := map[string][]spec.SpoolEvent{}
+	var last spec.EventCursor
+	_, err := within(ctx, wait, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, pages.EventsEach(ctx, project, "", from, to, func(page []spec.SpoolEvent) error {
+			for _, e := range page {
+				by[e.Agent] = append(by[e.Agent], e)
+			}
+			if n := len(page); n > 0 {
+				last = cursorOf(page[n-1])
+			}
+			return nil
+		})
+	})
+	if ctx.Err() != nil {
+		err = fmt.Errorf("no answer within %s", wait)
+	}
+	if err != nil {
+		return w, spec.SpoolRead{Unread: []string{"skein-engine's event rows: " + err.Error()}}, nil
+	}
+	w.by, w.last = by, last
+	return w, spec.SpoolRead{}, nil
 }
 
 // after is the window from from to to as prev and the rows past its last

@@ -1,0 +1,347 @@
+package perf
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// The silent budget's judge holds each figure to its limit: a figure over
+// its limit fails, naming whose, the figure, the value and the limit; a
+// figure under it, or with no limit, passes; a figure not read that has a
+// limit fails, since a broken read would hold nothing; and a limit no
+// figure answers fails, since it holds nothing either. The table prints
+// each figure with its limit and target, and an unread one with why.
+//
+// What it costs when this fails: an Engine that wakes to work at rest
+// passes the drain, and a quiet fleet costs a core's share again unseen.
+func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
+	t.Parallel()
+	limits := SilentLimits{
+		SilentCPU:     {"engine": {Limit: new(0.4), Target: new(0.1)}, "worker": {Limit: new(0.4), Target: new(0.1)}},
+		SilentWakeups: {"engine": {Limit: new(2100.0)}, "worker": {Target: new(1.0)}},
+	}
+	quiet := []Figure{
+		{Name: SilentCPU, Of: "engine", Value: 0.02, Read: true},
+		{Name: SilentCPU, Of: "worker", Value: 0.4, Read: true},
+		{Name: SilentWakeups, Of: "engine", Value: 1800, Read: true},
+		{Name: SilentWakeups, Of: "worker", Unread: noSwitches},
+	}
+	if got := CheckSilent(quiet, limits); len(got) != 0 {
+		t.Errorf("a fleet at its limits failed: %q", got)
+	}
+
+	planted := []Figure{
+		{Name: SilentCPU, Of: "engine", Value: 0.52, Read: true}, // a ticker that works 5 ms a second
+		{Name: SilentCPU, Of: "worker", Value: 0.01, Read: true},
+		{Name: SilentWakeups, Of: "engine", Unread: noSwitches},
+		{Name: SilentWakeups, Of: "worker", Value: 9000, Read: true}, // no limit: printed, not held
+	}
+	got := CheckSilent(planted, limits)
+	want := []string{
+		"engine cpu_core_pct: 0.52 % of a core, over its limit of 0.4",
+		"engine wakeups_per_s: unread (go-proc gives no context switches), and its limit of 2100 holds nothing unread",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("the planted fleet's breaks:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	if got := CheckSilent(quiet[:3], limits); len(got) != 0 {
+		t.Errorf("a figure with no limit, left out, failed: %q", got)
+	}
+	got = CheckSilent(quiet[1:], limits)
+	if len(got) != 1 || got[0] != "engine cpu_core_pct: a limit of 0.4, and the run measured no such figure" {
+		t.Errorf("a limit nothing measured: %q", got)
+	}
+
+	table := SilentTable("9 agents at their prompt, 1m0s", planted, limits)
+	for _, want := range []string{"silent budget: 9 agents at their prompt", "cpu_core_pct", "0.52", "0.4", "0.1", "% of a core",
+		"unread", "(go-proc gives no context switches)", "9000", "no limit"} {
+		if !strings.Contains(table, want) {
+			t.Errorf("the table has no %q:\n%s", want, table)
+		}
+	}
+}
+
+// The silent limits read from the file beside them, and each names a
+// figure the run measures and a process it reads: a limit of a misspelled
+// figure would hold nothing.
+func TestTheSilentLimitsNameWhatTheRunMeasures(t *testing.T) {
+	t.Parallel()
+	l, err := ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range silentUnits {
+		if _, ok := l[u.figure]; !ok {
+			t.Errorf("silent.json has no row for %s, which the run measures", u.figure)
+		}
+	}
+	for figure, by := range l {
+		if _, ok := unitOf(figure); !ok {
+			t.Errorf("silent.json holds %q, a figure the run does not measure", figure)
+		}
+		for of, lim := range by {
+			if of != "engine" && of != "worker" {
+				t.Errorf("silent.json holds %s of %q, a process the run does not read", figure, of)
+			}
+			if lim.Limit != nil && *lim.Limit < 0 || lim.Target != nil && *lim.Target < 0 {
+				t.Errorf("silent.json holds %s of %s below 0: %+v", figure, of, lim)
+			}
+		}
+	}
+}
+
+// The sampler's figures from two reads: the CPU a window took as a percent
+// of one core and the context switches a second; a pid that names another
+// process by the window's end, a figure either read did not give, and a
+// count that went back each leave the figure unread with why, never 0; a
+// process gone by the second read has its figures unread, and one the
+// first read can't find is an error.
+//
+// What it costs when this fails: a quiet fleet's figure reads 0 where it
+// was not read, and the budget passes a process it never measured.
+func TestTheSamplerReadsEachFigureOverItsWindow(t *testing.T) {
+	t.Parallel()
+	born := time.Unix(1_790_000_000, 0)
+	before := PidRead{Born: born, CPU: time.Second, CPURead: true, Switches: 100, SwitchesRead: true}
+	after := PidRead{Born: born, CPU: time.Second + 50*time.Millisecond, CPURead: true, Switches: 110, SwitchesRead: true}
+	got := Rates("engine", before, after, 10*time.Second)
+	if len(got) != 2 || !got[0].Read || fmt.Sprintf("%.3f", got[0].Value) != "0.500" || !got[1].Read || got[1].Value != 1 {
+		t.Errorf("5 ms of CPU a second and a switch a second: %+v, want 0.5%% of a core and 1 a second", got)
+	}
+
+	other := after
+	other.Born = born.Add(time.Hour)
+	for _, f := range Rates("engine", before, other, 10*time.Second) {
+		if f.Read || !strings.Contains(f.Unread, "another process") {
+			t.Errorf("a pid that names another process: %+v, want unread", f)
+		}
+	}
+	unreadSwitches := after
+	unreadSwitches.SwitchesRead, unreadSwitches.SwitchesUnread = false, noSwitches
+	if got := Rates("worker", before, unreadSwitches, 10*time.Second); got[1].Read || got[1].Unread != noSwitches || !got[0].Read {
+		t.Errorf("switches not read: %+v, want the wake-ups unread with go-proc's reason and the CPU read", got)
+	}
+	back := after
+	back.CPU = 0
+	if got := Rates("worker", before, back, 10*time.Second); got[0].Read || got[0].Unread != "its CPU time went back" {
+		t.Errorf("a CPU time that went back: %+v", got[0])
+	}
+
+	reads := 0
+	read := func(pid int) (PidRead, error) {
+		reads++
+		switch {
+		case pid == 2 && reads > 2:
+			return PidRead{}, errors.New("perf: process 2: no process has the pid")
+		case reads > 2:
+			return after, nil
+		}
+		return before, nil
+	}
+	figs, err := SampleQuiet(t.Context(), []Watched{{"engine", 1}, {"worker", 2}}, time.Millisecond, read)
+	if err != nil || len(figs) != 4 {
+		t.Fatalf("a window of two processes: %+v, %v", figs, err)
+	}
+	if figs[0].Of != "engine" || !figs[0].Read || figs[2].Of != "worker" || figs[2].Read || !strings.Contains(figs[2].Unread, "ended within the window") {
+		t.Errorf("an engine read twice and a worker gone by the second read: %+v", figs)
+	}
+	if _, err := SampleQuiet(t.Context(), []Watched{{"engine", 3}}, time.Millisecond, func(int) (PidRead, error) {
+		return PidRead{}, errors.New("no process has the pid")
+	}); err == nil {
+		t.Error("a process the first read can't find gave figures")
+	}
+}
+
+// controlWindow is how long the controls sample their stand-ins: long
+// enough that one tick of Linux's CPU clock, 10 ms, stays under the
+// target's 0.1% of a core.
+const controlWindow = 15 * time.Second
+
+// The planted regressions, each a stand-in process run as this test
+// binary's child (TestTheHelperRunsOnlyWhenRerun): quiet waits for its
+// end; busy works 5 ms each second, 0.5% of a core; ticker wakes each
+// second and does nothing.
+const (
+	plantQuiet  = "quiet"
+	plantBusy   = "busy"
+	plantTicker = "ticker"
+)
+
+// Each silent figure, read by the run's own sampler from the process
+// table, goes red on its planted regression and passes on the quiet
+// stand-in: CPU against the target, 0.1% of a core, which a process that
+// works 5 ms a second breaks; wake-ups against one a second over the quiet
+// one's, which a 1 s ticker breaks. A figure this system's read does not
+// give is said, naming why, and its control holds nothing until it does.
+//
+// What it costs when this fails: the silent budget's sampler reads a
+// figure that moves with nothing, and every limit it holds is noise.
+func TestEachSilentFigureRedsItsPlantedRegression(t *testing.T) {
+	t.Parallel()
+	watched := standIns(t, plantQuiet, plantBusy, plantTicker)
+	ctx, cancel := context.WithTimeout(t.Context(), controlWindow+time.Minute)
+	defer cancel()
+	figs, err := SampleQuiet(ctx, watched, controlWindow, ReadProcess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("\n" + SilentTable("the controls' stand-ins", figs, nil))
+
+	t.Run(SilentCPU, func(t *testing.T) {
+		t.Parallel()
+		limits := SilentLimits{SilentCPU: {plantQuiet: {Limit: new(0.1)}, plantBusy: {Limit: new(0.1)}}}
+		got := CheckSilent(figs, limits)
+		if len(got) != 1 || !strings.HasPrefix(got[0], "busy cpu_core_pct: ") {
+			t.Errorf("the CPU figure's control: %q, want the busy stand-in's alone over 0.1%% of a core", got)
+		}
+	})
+	t.Run(SilentWakeups, func(t *testing.T) {
+		t.Parallel()
+		quiet := figureOf(figs, SilentWakeups, plantQuiet)
+		if !quiet.Read {
+			t.Logf("wake-ups unread on this system, so the control holds nothing yet: %s", quiet.Unread)
+			return
+		}
+		limits := SilentLimits{SilentWakeups: {plantQuiet: {Limit: new(quiet.Value + 0.5)}, plantTicker: {Limit: new(quiet.Value + 0.5)}}}
+		got := CheckSilent(figs, limits)
+		if len(got) != 1 || !strings.HasPrefix(got[0], "ticker wakeups_per_s: ") {
+			t.Errorf("the wake-up figure's control: %q, want the ticker's alone over one a second past the quiet stand-in's", got)
+		}
+	})
+}
+
+// figureOf is figs' figure name of of, the zero Figure where there is none.
+func figureOf(figs []Figure, name, of string) Figure {
+	for _, f := range figs {
+		if f.Name == name && f.Of == of {
+			return f
+		}
+	}
+	return Figure{Name: name, Of: of, Unread: "not measured"}
+}
+
+// standIns runs a stand-in for each plant, each this test binary again,
+// and is them as the sampler watches them, once each has said its pid.
+// Each runs until the test ends, which ends it.
+func standIns(t *testing.T, plants ...string) []Watched {
+	t.Helper()
+	dir := isolate.TempDir(t)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), controlWindow+2*time.Minute)
+	type ended struct {
+		plant string
+		code  int
+		out   []byte
+		err   error
+	}
+	done := make(chan ended, len(plants))
+	for _, p := range plants {
+		go func() {
+			code, out, err := testkit.Rerun(ctx, 1<<16, p, filepath.Join(dir, p), (controlWindow + 2*time.Minute).String())
+			done <- ended{p, code, out, err}
+		}()
+	}
+	t.Cleanup(func() {
+		cancel()
+		for range plants {
+			e := <-done
+			if e.err != nil && !errors.Is(e.err, testkit.ErrEnded) || e.err == nil && e.code != 0 {
+				t.Errorf("the %s stand-in: exit %d, %v:\n%s", e.plant, e.code, e.err, e.out)
+			}
+		}
+	})
+	said, stop := context.WithTimeout(t.Context(), time.Minute)
+	defer stop()
+	var out []Watched
+	for _, p := range plants {
+		pid, err := pidOf(said, filepath.Join(dir, p))
+		if err != nil {
+			t.Fatalf("the %s stand-in said no pid: %v", p, err)
+		}
+		out = append(out, Watched{Of: p, PID: pid})
+	}
+	return out
+}
+
+// pidOf waits, within ctx, for the pid a stand-in writes to file.
+func pidOf(ctx context.Context, file string) (int, error) {
+	for {
+		if b, err := os.ReadFile(file); err == nil {
+			return strconv.Atoi(strings.TrimSpace(string(b)))
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// The stand-in the controls sample, in a process of its own: it writes its
+// pid where it was told, then runs its plant until its life ends or it is
+// ended. Run by go test, it does nothing.
+func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
+	t.Parallel()
+	args, child := testkit.Helper()
+	if !child {
+		return
+	}
+	if len(args) != 3 {
+		t.Fatalf("the stand-in's arguments: %q, want a plant, a pid file and a life", args)
+	}
+	life, err := time.ParseDuration(args[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tick <-chan time.Time
+	if args[0] != plantQuiet {
+		tk := time.NewTicker(time.Second)
+		defer tk.Stop()
+		tick = tk.C
+	}
+	part := args[1] + ".part"
+	if err := os.WriteFile(part, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(part, args[1]); err != nil {
+		t.Fatal(err)
+	}
+	end := time.After(life)
+	for {
+		select {
+		case <-end:
+			return
+		case <-tick:
+			if args[0] == plantBusy {
+				if err := work(5 * time.Millisecond); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+}
+
+// work keeps a core busy until this process has spent d more of CPU, as
+// go-proc reads its own.
+func work(d time.Duration) error {
+	from, err := proc.OwnCPU()
+	for err == nil {
+		var now time.Duration
+		if now, err = proc.OwnCPU(); now-from >= d {
+			return err
+		}
+	}
+	return err
+}
