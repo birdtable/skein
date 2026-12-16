@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
@@ -57,6 +58,7 @@ func run(ctx context.Context, path string, argv []string, limit time.Duration, m
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
 	runcost.Started()
+	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 	err := c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
