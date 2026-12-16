@@ -8,8 +8,8 @@ import (
 
 // ownRunRoute answers a GET of the Engine's own run: since when it runs,
 // who started it and its last downtime, and what its door has been asked:
-// each route's calls by asker, and each process's fleet, Go memory and last
-// rounds as it said them.
+// each route's calls by asker, and each process's fleet, Go memory, last
+// rounds and last commands served as it said them.
 // No fleet need be owned for it.
 func ownRunRoute(mux *http.ServeMux, k Keeper, stats *routeStats) {
 	mux.HandleFunc("GET "+spec.EngineOwnRunPath, func(w http.ResponseWriter, r *http.Request) {
@@ -21,6 +21,7 @@ func ownRunRoute(mux *http.ServeMux, k Keeper, stats *routeStats) {
 		for i, p := range run.Processes {
 			if m, ok := stats.told(p.PID); ok && p.Role == spec.ProcessChild {
 				run.Processes[i].Fleet, run.Processes[i].GoHeapInuse, run.Processes[i].GoSys, run.Processes[i].Rounds = m.Fleet, &m.GoHeapInuse, &m.GoSys, m.Rounds
+				run.Processes[i].Served = m.Served
 			}
 		}
 		run.Routes = stats.snapshot()

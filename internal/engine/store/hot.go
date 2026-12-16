@@ -59,6 +59,9 @@ type preparing struct {
 	remake func() (driver.Connector, error)
 	// rec, while a compaction copies, is where the writer's statements go.
 	rec atomic.Pointer[recorder]
+	// bound is the memory the database is held to (its share), which a
+	// statement DuckDB refuses for want of memory is said with (atBound).
+	bound int64
 	// prepared and reused count, over every connection, the hot statements
 	// prepared and the runs that reused one, and ran every statement run
 	// without rows: the tests read them.
@@ -208,8 +211,14 @@ func (c *hotConn) ResetSession(context.Context) error {
 func (c *hotConn) IsValid() bool { return c.by.current(c.gen) }
 
 // ExecContext runs q, from its prepared statement where q is hot, recorded
-// where a compaction records the writer's.
+// where a compaction records the writer's. A refusal for want of memory
+// says the database's bound (atBound).
 func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	res, err := c.exec(ctx, q, args)
+	return res, atBound(err, c.by.bound)
+}
+
+func (c *hotConn) exec(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	recordStmt(ctx, q, args, false)
 	c.by.ran.Add(1)
 	if !hotTexts[q] {
@@ -228,39 +237,63 @@ func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.Named
 
 // QueryContext runs the read q, from its prepared statement where q is hot
 // and that statement's last rows are closed, recorded where a compaction
-// records the writer's.
+// records the writer's. A refusal for want of memory, as the read starts or
+// as its rows are read, says the database's bound (atBound).
 func (c *hotConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	rows, closed, err := c.query(ctx, q, args)
+	if err != nil {
+		return nil, atBound(err, c.by.bound)
+	}
+	return &hotRows{Rows: rows, bound: c.by.bound, closed: closed}, nil
+}
+
+// query is q's rows, and what frees its prepared statement as they close
+// where it ran from one, else nil.
+func (c *hotConn) query(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, func(), error) {
 	recordStmt(ctx, q, args, true)
 	if !hotTexts[q] || c.open[q] {
-		return c.innerConn.QueryContext(ctx, q, args)
+		rows, err := c.innerConn.QueryContext(ctx, q, args)
+		return rows, nil, err
 	}
 	st, err := c.stmt(ctx, q)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	run, ok := st.(driver.StmtQueryContext)
 	if !ok {
-		return c.innerConn.QueryContext(ctx, q, args)
+		rows, err := c.innerConn.QueryContext(ctx, q, args)
+		return rows, nil, err
 	}
 	rows, err := run.QueryContext(ctx, args)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	c.open[q] = true
-	return &hotRows{Rows: rows, closed: func() { delete(c.open, q) }}, nil
+	return rows, func() { delete(c.open, q) }, nil
 }
 
-// hotRows is a hot read's rows, which free its statement as they close.
+// hotRows is a read's rows as the connection hands them on: a refusal for
+// want of memory as a row is read says the database's bound, and a hot
+// read's rows free its statement as they close (closed, nil for a read
+// that ran from none).
 type hotRows struct {
 	driver.Rows
+	bound  int64
 	closed func()
 }
 
-// Close closes the rows, and the statement may run again.
+// Close closes the rows, and a hot statement may run again.
 func (r *hotRows) Close() error {
 	err := r.Rows.Close()
-	r.closed()
+	if r.closed != nil {
+		r.closed()
+	}
 	return err
+}
+
+// Next is the driver's, a refusal for want of memory said with the bound.
+func (r *hotRows) Next(dest []driver.Value) error {
+	return atBound(r.Rows.Next(dest), r.bound)
 }
 
 // ColumnTypeScanType is the driver's, where it says one.
