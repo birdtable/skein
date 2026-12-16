@@ -792,6 +792,14 @@ linters:
             - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/schema
+        # The domain's rules read no file and no environment: what they judge comes in as a value.
+        domain-pure:
+          files: ["**/internal/domain/**", "!$test"]
+          deny:
+            - pkg: os
+              desc: "L3 domain: a rule reads no file, folder or environment; its caller hands the value in"
+            - pkg: github.com/birdtable/go-files/write
+              desc: "L3 domain: a rule writes no file; a store under internal/facts does"
         layer-application:
           list-mode: lax
           files: ["**/internal/app/**", "**/internal/engine/orchestrator/anchoring/*.go", "**/internal/engine/orchestrator/loop/*.go", "**/internal/jobs/*.go", "**/internal/plan/*.go", "**/internal/report/*.go", "**/internal/talk/*.go", "**/internal/view/read/*.go", "**/internal/watch/*.go", "!$test"]

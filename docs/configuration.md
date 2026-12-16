@@ -567,6 +567,9 @@ round starts on:
 - a file the roster was read from changing: skein.toml, machine.toml, a
   kind's or an agent's file, or one of the instruction files;
 - memory freed while a start waits on it;
+- an agent of another fleet on the machine closed, parked or ended, while a
+  start waits on the machine cap, memory or the disk, since that room is the
+  machine's;
 - a held start's time.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,

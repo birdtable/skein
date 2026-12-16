@@ -251,6 +251,20 @@ func (w engineReadsEdge) EventsOfKind(ctx context.Context, project, kind string,
 	})
 }
 
+// EventsEach is spec.EngineEventPages' EventsEach, recorded as one read, where
+// the reads it wraps take one: an error where they do not, so the caller reads
+// the rows whole.
+func (w engineReadsEdge) EventsEach(ctx context.Context, project, kind string, from, to time.Time, each func(page []spec.SpoolEvent) error) error {
+	pages, ok := w.reads.(spec.EngineEventPages)
+	if !ok {
+		return errors.New("these engine reads take no pages")
+	}
+	_, err := recordedRead(ctx, w, "events", project, func() (struct{}, error) {
+		return struct{}{}, pages.EventsEach(ctx, project, kind, from, to, each)
+	})
+	return err
+}
+
 // EventsAfter is spec.EngineEventIncrements' EventsAfter, recorded, where
 // the reads it wraps take one: an error where they do not, so the caller
 // reads every row again.

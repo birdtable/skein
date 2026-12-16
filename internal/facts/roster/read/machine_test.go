@@ -2,8 +2,12 @@ package read
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // machine.toml's [guards] scratch_warn_bytes and scratch_warn_files are read
@@ -49,6 +53,72 @@ func TestMachineGuards(t *testing.T) {
 		}
 		if g != defaults {
 			t.Errorf("%s: %+v, want the defaults to stand", c.name, g)
+		}
+	}
+}
+
+// machine.toml is found in ${XDG_CONFIG_HOME:-~/.config}/skein: a variable
+// that is not an absolute path reads as unset; no file is a Doc that says
+// so and no error; and a syntax error is the text machine.ParseConfig gives
+// for the same bytes, path:line and all.
+//
+// What it costs when this fails: a person's machine.toml is read from the
+// wrong folder, or not at all, with no word, or a syntax error loses the
+// line that names it.
+func TestMachine(t *testing.T) {
+	t.Parallel()
+	home := isolate.TempDir(t)
+	xdg := isolate.TempDir(t)
+	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
+	write := func(dir, src string) string {
+		p := filepath.Join(dir, "skein", "machine.toml")
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	for _, c := range []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"XDG_CONFIG_HOME first", map[string]string{"XDG_CONFIG_HOME": xdg}, filepath.Join(xdg, "skein", "machine.toml")},
+		{"then ~/.config", nil, filepath.Join(home, ".config", "skein", "machine.toml")},
+		{"a relative one reads as unset", map[string]string{"XDG_CONFIG_HOME": "rel/config"}, filepath.Join(home, ".config", "skein", "machine.toml")},
+	} {
+		got, err := MachinePath("linux", home, env(c.env))
+		if err != nil || got != c.want {
+			t.Errorf("%s: %q %v, want %q", c.name, got, err, c.want)
+		}
+	}
+	if _, err := MachinePath("linux", "relative/home", env(nil)); err == nil {
+		t.Error("a home that is no absolute path names a folder")
+	}
+
+	d, err := Machine("linux", home, env(map[string]string{"XDG_CONFIG_HOME": xdg}))
+	if err != nil || !d.Missing || d.Level != MachineLevel {
+		t.Fatalf("no file: %+v %v, want Missing and no error", d, err)
+	}
+
+	p := write(xdg, "cap = 6\n[guards]\naccount = false\n")
+	d, err = Machine("linux", home, env(map[string]string{"XDG_CONFIG_HOME": xdg}))
+	if err != nil || d.Missing || d.Path != p {
+		t.Fatalf("a file: %+v %v, want %s read", d, err, p)
+	}
+	if v, ok := d.Root.Get("cap"); !ok || v.Int != 6 || v.Line != 1 {
+		t.Errorf("cap: %+v %v", v, ok)
+	}
+
+	for _, src := range []string{"cap = \n", "[guards\naccount = false\n", "cap = 1\ncap = 2\n"} {
+		p := write(xdg, src)
+		_, got := Machine("linux", home, env(map[string]string{"XDG_CONFIG_HOME": xdg}))
+		_, want := machine.ParseConfig(p, []byte(src))
+		if got == nil || want == nil || got.Error() != want.Error() {
+			t.Errorf("%q: %v, want today's %v", src, got, want)
 		}
 	}
 }

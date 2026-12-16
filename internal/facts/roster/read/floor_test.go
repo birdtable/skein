@@ -23,7 +23,7 @@ func TestFloorKey(t *testing.T) {
 		}
 		return f
 	}
-	solo, _ := ResolveFloor(read(Machine, ""), read(Project, "name = \"acme\"\n"))
+	solo, _ := ResolveFloor(read(MachineLevel, ""), read(Project, "name = \"acme\"\n"))
 	if solo.On || solo.Set {
 		t.Errorf("the solo case, floor left out everywhere: %+v, want off", solo)
 	}
@@ -31,12 +31,12 @@ func TestFloorKey(t *testing.T) {
 	if on, _ := ResolveFloor(Floor{}, set); !on.On || on.At.Line != 2 || on.At.Level != Project {
 		t.Errorf("a project that sets floor = true: %+v", on)
 	}
-	lock := read(Machine, "floor = true\n")
+	lock := read(MachineLevel, "floor = true\n")
 	if !lock.Locked {
 		t.Errorf("a machine's floor is not locked: %+v", lock)
 	}
 	got, finds := ResolveFloor(lock, read(Project, "floor = false\n"))
-	if !got.On || got.At.Level != Machine || len(finds) != 1 || finds[0].At.Level != Project || !strings.Contains(finds[0].Text, "locks it") {
+	if !got.On || got.At.Level != MachineLevel || len(finds) != 1 || finds[0].At.Level != Project || !strings.Contains(finds[0].Text, "locks it") {
 		t.Errorf("a project unsetting the machine's lock: %+v, %v", got, finds)
 	}
 	if got, finds := ResolveFloor(lock, Floor{}); !got.On || len(finds) != 0 {
