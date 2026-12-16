@@ -98,7 +98,7 @@ func (h *hookState) fleet(project string) *fleetHooks {
 // given takes in e, an event whose row has committed. Only the runtime's own
 // events of a session are kept, as LastHooks reads only those.
 func (h *hookState) given(e spec.SpoolEvent) {
-	if e.Src != "hook" || e.Session == "" || e.Project == "" {
+	if e.Src != sourceHook || e.Session == "" || e.Project == "" {
 		return
 	}
 	last := hookLast{mark: hookMark{at: rowTime(e.TS), id: e.ID}, agent: e.Agent}
@@ -382,6 +382,9 @@ func (w *Writer) keepingHooks(wr write, e spec.SpoolEvent) write {
 			return err
 		}
 		w.hooks.given(e)
+		if m, ok := sessionMark(e); ok {
+			return w.move(ctx, tx, e.Project, e.Agent, m)
+		}
 		return nil
 	}
 }

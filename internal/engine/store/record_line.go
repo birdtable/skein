@@ -35,8 +35,21 @@ func (s *Store) RecordLine(ctx context.Context, project string, line []byte) err
 
 // RecordLine is Store's RecordLine, made by the writer: lines recorded at
 // once chain in the order their writes run.
+//
+// A start, resume, adoption, park or close moves its agent's agent_state row
+// in the same transaction (agent_moves.go).
 func (w *Writer) RecordLine(ctx context.Context, project string, line []byte) error {
-	return w.queue(ctx, recordWrite(project, line))
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		members, err := unsealed(project, line)
+		if err != nil {
+			return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+		}
+		m, agent, moves := lineMark(members)
+		if err := chainMembers(ctx, tx, members); err != nil || !moves {
+			return err
+		}
+		return w.move(ctx, tx, project, agent, m)
+	})
 }
 
 func recordWrite(project string, line []byte) write {

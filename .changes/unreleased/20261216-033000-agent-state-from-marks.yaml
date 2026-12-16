@@ -1,0 +1,2 @@
+body: '- The Engine now moves each agent''s state, running, parked or stopped, on what it is told as it is told: a start, resume, adoption, park or close in the ledger, and a session''s start or end in its hooks, beside the round''s own reading. Each is ordered by its time, so a line or a hook''s event that comes late or twice leaves the state as it would be had everything come once and in order.'
+time: 2026-12-16T03:30:00.000000+01:00

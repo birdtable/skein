@@ -13,29 +13,38 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// PutAgentState writes a's agent_state row whole, replacing the one held
-// for its project and agent. A row with no project, agent, machine or
-// launcher, a state the record does not list, or no Since or Seen is
-// refused before the transaction.
+// PutAgentState is the round's sight of an agent, a: its row whole, as of
+// the later of a's Since and Seen. It writes the row the agent's marks then
+// say (agent_moves.go), a itself where nothing later was told of the agent.
+// A row with no project, agent, machine or launcher, a state the record
+// does not list, or no Since or Seen is refused before the transaction.
 func (w *Writer) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	if err := checkAgentState(a); err != nil {
 		return err
 	}
+	m := sightOf(a, fmt.Sprintf("sight:%s/%s/%s/%s/%s", a.State, a.Session, a.Launcher, a.Machine,
+		a.Since.UTC().Format(time.RFC3339Nano)+"/"+a.Seen.UTC().Format(time.RFC3339Nano)+"/"+a.Wake.UTC().Format(time.RFC3339Nano)))
 	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO agent_state
-			(project, agent, machine, state, session_id, launcher, since, seen_at, wake_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (project, agent) DO UPDATE SET
-			machine = excluded.machine, state = excluded.state, session_id = excluded.session_id,
-			launcher = excluded.launcher, since = excluded.since, seen_at = excluded.seen_at,
-			wake_at = excluded.wake_at`,
-			a.Project, a.Agent, a.Machine, a.State, nullString(a.Session), a.Launcher,
-			a.Since.UTC(), a.Seen.UTC(), nullTime(a.Wake))
-		if err != nil {
-			return fmt.Errorf("put the state of %s: %w", a.Agent, err)
-		}
-		return nil
+		return w.move(ctx, tx, a.Project, a.Agent, m)
 	})
+}
+
+// putStateRow writes a as its project and agent's agent_state row in tx,
+// replacing the one held.
+func putStateRow(ctx context.Context, tx *sql.Tx, a spec.AgentState) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO agent_state
+		(project, agent, machine, state, session_id, launcher, since, seen_at, wake_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (project, agent) DO UPDATE SET
+		machine = excluded.machine, state = excluded.state, session_id = excluded.session_id,
+		launcher = excluded.launcher, since = excluded.since, seen_at = excluded.seen_at,
+		wake_at = excluded.wake_at`,
+		a.Project, a.Agent, a.Machine, a.State, nullString(a.Session), a.Launcher,
+		a.Since.UTC(), a.Seen.UTC(), nullTime(a.Wake))
+	if err != nil {
+		return fmt.Errorf("put the state of %s: %w", a.Agent, err)
+	}
+	return nil
 }
 
 // SeeAgent is a sign of life: agent of project, hosted on machine, was seen
@@ -59,6 +68,7 @@ func (w *Writer) SeeAgent(ctx context.Context, project, machine, agent string, a
 		case n == 0:
 			return fmt.Errorf("see %s on %s: %w", agent, machine, spec.ErrNoAgentState)
 		}
+		w.saw(project, agent, at)
 		return nil
 	})
 }

@@ -98,7 +98,7 @@ func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fiel
 	starts := w.starts.Load()
 	start := e.Kind == spec.SpoolSessionStart && starts != nil
 	unstamped := e.Step == "" && e.RunID == "" && e.ConfigVer == ""
-	if e.Src != "hook" || e.Agent == "" || e.Session == "" || e.InstanceOf != "" || (!start && !unstamped) {
+	if e.Src != sourceHook || e.Agent == "" || e.Session == "" || e.InstanceOf != "" || (!start && !unstamped) {
 		return e, fields, nil
 	}
 	if start {
