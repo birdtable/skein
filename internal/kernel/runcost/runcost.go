@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"errors"
 	"runtime/metrics"
+	"sync/atomic"
 	"time"
 )
 
@@ -31,14 +32,25 @@ var ErrNoCPU = errors.New("this build reads no process's own CPU time")
 // GCCPU is the collector's own CPU, as the Go runtime estimates it, without
 // the work it did on CPUs that had nothing else to do, and only for the
 // collections that ended by the reading. CgoCalls counts calls from Go
-// into C.
+// into C. Children counts the processes this process started, as each
+// adapter that starts one tells Started.
 type Spent struct {
 	CPU        time.Duration
 	CPUErr     error
 	AllocBytes int64
 	GCCPU      time.Duration
 	CgoCalls   int64
+	Children   int64
 }
+
+// children is how many processes this process has started, each counted by
+// the adapter that started it (Started).
+var children atomic.Int64 //nolint:gochecknoglobals // the process's own count, as the runtime's metrics are
+
+// Started counts one process started by this one: each adapter that starts
+// a program (R8) calls it once a start, whether or not the program ran
+// well, so a round's cost says how many it forked.
+func Started() { children.Add(1) }
 
 // Read is what the process has spent so far, its CPU time read by cpu,
 // which may be nil.
@@ -49,6 +61,7 @@ func Read(cpu func() (time.Duration, error)) Spent {
 		AllocBytes: int64(uintOf(s[0])), //nolint:gosec // a process's allocations are far below 2^63
 		GCCPU:      seconds(floatOf(s[1]) - floatOf(s[2])),
 		CgoCalls:   int64(uintOf(s[3])), //nolint:gosec // a count of calls is far below 2^63
+		Children:   children.Load(),
 		CPUErr:     ErrNoCPU,
 	}
 	if cpu != nil {
@@ -61,7 +74,7 @@ func Read(cpu func() (time.Duration, error)) Spent {
 // either end is unread in it.
 func (s Spent) Since(was Spent) Spent {
 	out := Spent{AllocBytes: s.AllocBytes - was.AllocBytes, GCCPU: s.GCCPU - was.GCCPU, CgoCalls: s.CgoCalls - was.CgoCalls,
-		CPU: s.CPU - was.CPU, CPUErr: cmp.Or(was.CPUErr, s.CPUErr)}
+		Children: s.Children - was.Children, CPU: s.CPU - was.CPU, CPUErr: cmp.Or(was.CPUErr, s.CPUErr)}
 	if out.CPUErr != nil {
 		out.CPU = 0
 	}

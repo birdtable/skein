@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // sshProgram is the one program Exec runs.
@@ -96,6 +98,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
+	runcost.Started()
 	err = c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):

@@ -16,5 +16,21 @@ rounds[].steps[].step string
 rounds[].steps[].ms float64
 rounds[].ledger_asks int64
 rounds[].ledger_lines int64
+rounds[].children int64
 rounds[].unread []string omitempty
 rounds[].failed string omitempty
+served []spec.EngineRound omitempty
+served[].at time.Time
+served[].why string
+served[].wall_ms float64
+served[].cpu_ms *float64
+served[].alloc_bytes int64
+served[].gc_cpu_ms float64
+served[].steps []spec.EngineRoundStep
+served[].steps[].step string
+served[].steps[].ms float64
+served[].ledger_asks int64
+served[].ledger_lines int64
+served[].children int64
+served[].unread []string omitempty
+served[].failed string omitempty

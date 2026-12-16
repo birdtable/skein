@@ -67,7 +67,7 @@ func TestTheBudgetsLimitsNameWhatTheRunMeasures(t *testing.T) {
 	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true}
 	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large} {
 		for what, counts := range by {
-			if !strings.Contains(" round status send up ", " "+what+" ") {
+			if !strings.Contains(" round status send up park ", " "+what+" ") {
 				t.Errorf("%s limit for %q, which the run does not measure", kind, what)
 			}
 			for c := range counts {

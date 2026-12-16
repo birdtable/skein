@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // MaxOutput is how many bytes of each of a hook's streams are kept; a hook
@@ -61,6 +63,7 @@ type Result struct {
 
 // Run runs h in dir with event on its stdin.
 func Run(ctx context.Context, h Hook, dir string, event []byte) Result {
+	runcost.Started()
 	res, err := proc.Run(ctx, proc.Cmd{
 		Path:      h.Path,
 		Args:      h.Args,
