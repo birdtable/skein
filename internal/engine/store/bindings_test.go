@@ -5,7 +5,9 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -183,5 +185,38 @@ func TestAFleetListsItsBindingsAndInstancesInOneRead(t *testing.T) {
 	ins, err := w.Instances(ctx, "acme")
 	if err != nil || len(ins) != 1 || ins[0].Name != "builder-x1" {
 		t.Errorf("instances: %+v, %v, want builder-x1 of acme", ins, err)
+	}
+}
+
+// A fleet's list of bindings is one query whatever the fleet's size: the
+// calls into C it makes for forty agents are far fewer than four times
+// those for ten, where a query an agent made them grow with each binding.
+//
+// What it costs when this fails: every read of a fleet, a worker's round
+// and each send and up, asks the database once an agent, about 270 calls
+// into C a binding, twice the Engine's calls for a send at 40 agents.
+func TestAFleetListsItsBindingsInOneQueryWhateverItsSize(t *testing.T) { //nolint:paralleltest // serial: it counts the process's calls into C, which another test's would add to
+	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
+	calls := func(agents int) int64 {
+		for i := range agents {
+			if err := w.PutBinding(ctx, spec.Binding{Project: "acme", Agent: fmt.Sprintf("a%02d", i), SessionID: fmt.Sprintf("s-%d", i), Cwd: "/work", Source: "startup", At: at}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := w.Bindings(ctx, "acme"); err != nil { // warm: the statement prepared
+			t.Fatal(err)
+		}
+		before := runtime.NumCgoCall()
+		got, err := w.Bindings(ctx, "acme")
+		n := runtime.NumCgoCall() - before
+		if err != nil || len(got) != agents {
+			t.Fatalf("%d agents: %d bindings listed, %v", agents, len(got), err)
+		}
+		return n
+	}
+	few, many := calls(10), calls(40)
+	t.Logf("calls into C: %d for 10 bindings, %d for 40", few, many)
+	if many > 2*few {
+		t.Errorf("listing 40 bindings made %d calls into C and 10 made %d: more than twice, so the list asks once an agent", many, few)
 	}
 }

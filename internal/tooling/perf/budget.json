@@ -1,5 +1,5 @@
 {
-  "note": "large send and up cgo_calls were raised on 2026-12-16 to the count measured on bb811d65 (40 agents, 21 days: send 67,922, up 71,354) plus about 10%. The fixture now holds a binding per agent, which the old one hid (34,023 and 44,727 on the same code), so the read of each binding is in the count. To come down with the per-binding read fix.",
+  "note": "large send and up cgo_calls are back at the old fixture's limits (41,500 and 55,000) on the fixture with a binding per agent: the Engine lists the bindings in one query and the worker's watch round reads them in one list. Measured at the small sizes, 40 agents: send 40,692 to 15,704, up 40,824 to 19,641. send and up cgo_calls for one agent at 40 agents are held to 1.2 times those at 10.",
   "ratio": {
     "round": {"ledger_asks": 1.25, "ledger_lines": 1.5, "alloc_bytes": 1.05},
     "status": {"alloc_bytes": 6.9, "cgo_calls": 2.1},
@@ -9,11 +9,13 @@
   "large": {
     "round": {"ledger_asks": 3, "ledger_lines": 8, "alloc_bytes": 81000000},
     "status": {"alloc_bytes": 185000000, "cgo_calls": 4800},
-    "send": {"alloc_bytes": 494000000, "cgo_calls": 74700},
-    "up": {"alloc_bytes": 745000000, "cgo_calls": 78500},
+    "send": {"alloc_bytes": 494000000, "cgo_calls": 41500},
+    "up": {"alloc_bytes": 745000000, "cgo_calls": 55000},
     "park": {"ledger_lines": 100}
   },
   "agents": {
-    "round": {"alloc_bytes": 1.2}
+    "round": {"alloc_bytes": 1.2},
+    "send": {"cgo_calls": 1.2},
+    "up": {"cgo_calls": 1.2}
   }
 }
