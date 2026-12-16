@@ -15,7 +15,9 @@ const TraceEnv = "SKEIN_STATUS_TRACE"
 // Trace starts the clock on one read, what its line names, and returns the
 // call that ends it: `defer runcost.Trace("git status")()`. Off, it reads
 // no clock and the call it returns does nothing.
-func Trace(what string) func() { return TraceTo(os.Getenv(TraceEnv) == "1", os.Stderr, what) }
+func Trace(what string) func() {
+	return TraceTo(os.Getenv(TraceEnv) == "1", os.Stderr, what) //nolint:forbidigo // a switch for a person's own diagnosis, read where it is used and never a setting, written beside the stream it is for
+}
 
 // TraceTo is Trace with its switch and its writer handed in.
 func TraceTo(on bool, w io.Writer, what string) func() {
@@ -23,5 +25,5 @@ func TraceTo(on bool, w io.Writer, what string) func() {
 		return func() {}
 	}
 	began := time.Now()
-	return func() { fmt.Fprintf(w, "trace %s %s\n", what, time.Since(began).Round(time.Millisecond)) }
+	return func() { _, _ = fmt.Fprintf(w, "trace %s %s\n", what, time.Since(began).Round(time.Millisecond)) }
 }
