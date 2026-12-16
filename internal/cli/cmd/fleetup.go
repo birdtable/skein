@@ -98,6 +98,7 @@ func upPlan(ctx context.Context, fl *crew) (plan.Plan, int) {
 	if con.DryRun() || act.Load() != nil || commandDoor(fl) == nil {
 		return planFor(ctx, fl)
 	}
+	fl.aheadPhase(ctx)
 	fl.readKept(ctx)
 	return planRead(ctx, fl)
 }
