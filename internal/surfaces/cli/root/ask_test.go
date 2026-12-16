@@ -3,7 +3,6 @@ package root
 import (
 	"context"
 	"fmt"
-	"github.com/birdtable/skein/internal/adapters/machine"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/birdtable/go-proc/load"
 
+	"github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
