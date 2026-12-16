@@ -146,7 +146,7 @@ b = { kind = "builder", repo = "me/acme" }
 	if code != 0 || !strings.Contains(out, "a is "+"unknown") && !strings.Contains(out, "a is ") {
 		t.Errorf("start a, running: exit %d\n%s", code, out)
 	}
-	p.fake.Fail["list"] = errors.New("no server")
+	p.fake.Fail["listall"] = errors.New("no server")
 	out, code = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
 	if code != ending.Code(ending.Failed) || !strings.Contains(out, "could not list what it holds: no server") {
 		t.Errorf("unread: exit %d\n%s", code, out)
