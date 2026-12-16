@@ -14,7 +14,7 @@ import (
 // FleetDBVersion is WriteFleetDB's version: a change to what it writes
 // raises it, so a database a cache kept from the old one is never read as
 // the new.
-const FleetDBVersion = 1
+const FleetDBVersion = 2
 
 // Key names s's database in a cache: the generator's version, the record
 // schema's, and every field of s, so one key is one file.
