@@ -1,2 +1,0 @@
-body: '- `skein send`, `skein up` and `skein start` no longer ask skein-engine for the fleet''s whole ledger in their own process: they take the place in it the Engine''s worker kept with its last round and ask only for the lines past it. Each asked for the whole history once, or twice while its own replay of it ran, so a send or an up cost more with every day the fleet kept: about 6.5 times as much at three weeks as at one day.'
-time: 2026-12-16T01:22:00.000000+01:00

@@ -1,2 +1,0 @@
-body: '- The Engine lists a fleet''s bindings in one query, where it read them one agent at a time, and the worker''s watch round reads them in one list where it asked for each agent''s alone: at 40 agents a send or an up costs the Engine less than half the calls into its database it did.'
-time: 2026-12-16T04:00:00.000000+01:00

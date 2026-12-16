@@ -1,2 +1,0 @@
-body: '- A start, wake or `up` that the Engine''s worker serves no longer holds the fleet''s turn while its worktree is made and its session launches: it holds the turn to decide and to write what it did, and lets it go in between. A round, or another command, no longer waits behind a slow launch (41 s of a 64 s round on a live fleet). The agent being launched counts as running against the cap, and a second start of it in the meantime is refused, saying its start is in flight.'
-time: 2026-12-15T23:40:00.000000+01:00
