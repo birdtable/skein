@@ -546,7 +546,7 @@ tasks:
         vars:
           ID: lint
           CMD: >-
-            {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
+            {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{if not .FULL}}-unlike linux {{end}}{{.DIRS}}) &&
             {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $l || a=$?; exit $a; } & p=$!;
             b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{if .FULL}}{{.LINTJOB}}{{end}}{{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 $d || b=$?;
             a=0; wait $p || a=$?;
