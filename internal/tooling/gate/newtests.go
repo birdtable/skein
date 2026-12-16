@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/build"
@@ -230,6 +231,9 @@ func judgeNew(pkg string, names []string, want map[string]int, r newRun, runErr 
 			code = 1
 		case r.passed[n] == 0 && r.skipped[n] > 0:
 			o.f("skipped: %s %s skipped on this system\n", pkg, n)
+		case r.passed[n] < want[n] && runErr != nil:
+			o.f("%sred: %s %s ran %d of %d times: go test %v\n", r.pkgOut.String(), pkg, n, r.passed[n], want[n], runErr)
+			code = 1
 		case r.passed[n] < want[n]:
 			o.f("%sred: %s %s ran %d of %d times (none ran: the name matched no test, or the package failed)\n", r.pkgOut.String(), pkg, n, r.passed[n], want[n])
 			code = 1
@@ -310,9 +314,14 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 		return 0
 	}
 	goTest := func(names []string, count int, pkg string) ([]byte, error) {
-		rctx, cancel := context.WithTimeout(ctx, a.limit*time.Duration(count)+30*time.Second)
+		most := runsLimit(names, count, a.limit) + 30*time.Second
+		rctx, cancel := context.WithTimeout(ctx, most)
 		defer cancel()
-		return run(rctx, append(newTestArgs(names, count, a.race, a.limit), pkg))
+		stream, err := run(rctx, append(newTestArgs(names, count, a.race, a.limit), pkg))
+		if err != nil && errors.Is(rctx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("ended at its limit of %s, before every run of its tests had ended (%w)", most, err)
+		}
+		return stream, err
 	}
 	code, began := 0, time.Now()
 	var left, quick float64
@@ -397,14 +406,21 @@ func newTestsArgs(args []string) (newTestsWords, bool) {
 }
 
 // newTestArgs is go test's arguments for count shuffled runs of names, one package's changed
-// tests, each run given perRun, so the one -timeout over them is count times it: a machine's load
-// then slows the check without using up a time limit the runs share.
+// tests, each test's run given perRun, so the one -timeout over them is runsLimit's: a machine's
+// load then slows the check without using up a time limit the runs share.
 func newTestArgs(names []string, count int, race bool, perRun time.Duration) []string {
-	a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(count), "-timeout", (perRun * time.Duration(count)).String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
+	a := []string{goTestCmd, "-json", "-shuffle=on", "-count=" + strconv.Itoa(count), "-timeout", runsLimit(names, count, perRun).String(), "-run", "^(" + strings.Join(names, "|") + ")$"}
 	if race {
 		a = append(a, "-race")
 	}
 	return a
+}
+
+// runsLimit is the time count runs of each of names are given, perRun each: a package with ten
+// changed tests, or one whose TestMain runs each in a process of its own as internal/cli/cmd's
+// sharder does, has ten times the time of one, and no test is cut off by its neighbours' runs.
+func runsLimit(names []string, count int, perRun time.Duration) time.Duration {
+	return perRun * time.Duration(count*max(1, len(names)))
 }
 
 // newTestsIn runs one package's changed tests, names, through goTest: each twice, then the quick
