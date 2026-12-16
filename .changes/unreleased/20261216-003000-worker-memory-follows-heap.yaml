@@ -1,0 +1,2 @@
+body: '- A fleet''s worker no longer spends its cores in Go''s collector on a large fleet. Its memory limit was a fixed 256 MiB, which a worker whose live heap was 70 to 200 MB ran against every round. The limit now follows the worker''s live heap, four times what it keeps and never below 256 MiB. `worker_memory` under `[engine]` in machine.toml fixes it at a size such as `"1G"` or turns it `"off"`, and `worker_gc` sets the collector''s GOGC percent. `GOMEMLIMIT` and `GOGC` in the Engine''s environment still win.'
+time: 2026-12-16T00:30:00.000000+00:00

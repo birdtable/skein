@@ -20,9 +20,24 @@ import (
 
 //nolint:gochecknoglobals // the process's own reads of its clones, guarded inside
 var (
-	tops fingerprint.Kept[string, topRead]
-	lags fingerprint.Kept[string, Lag]
+	tops     fingerprint.Kept[string, topRead]
+	lags     fingerprint.Kept[string, Lag]
+	defaults fingerprint.Kept[string, defaultRead]
+	onRefs   fingerprint.Kept[string, string]
+	pointed  fingerprint.Kept[string, pointsRead]
 )
+
+// keptIn is read's answer kept in k by key, on the stats of the git files of
+// the clone at dir and of more: a failed read is not kept.
+func keptIn[V any](k *fingerprint.Kept[string, V], key, dir string, more []string, read func() (V, error)) (V, error) {
+	return k.Get(key, func(began time.Time) (V, fingerprint.Print, error) {
+		v, err := read()
+		if err != nil {
+			return v, fingerprint.Print{}, err
+		}
+		return v, fingerprint.Take(os.Stat, began, append(gitFiles(dir), more...)), nil
+	})
+}
 
 // topRead is a folder's Toplevel as read: a folder in no repository is an
 // answer too, and kept as one.
@@ -71,9 +86,11 @@ func KeptLag(ctx context.Context, clone string) (Lag, error) {
 // KeptCounts is how many reads of the kept clone facts were answered from
 // what was kept (hits) and how many ran git (misses).
 func KeptCounts() (hits, misses int64) {
-	th, tm := tops.Counts()
-	lh, lm := lags.Counts()
-	return th + lh, tm + lm
+	for _, c := range []func() (int64, int64){tops.Counts, lags.Counts, defaults.Counts, onRefs.Counts, pointed.Counts} {
+		h, m := c()
+		hits, misses = hits+h, misses+m
+	}
+	return hits, misses
 }
 
 // above is dir and the .git of dir and of each folder above it: a .git

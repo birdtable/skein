@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
@@ -28,10 +29,23 @@ func workerRounds(fl *crew) *engine.Rounds {
 }
 
 // rowsAndMemory is the sender of fl's rows, with the worker's Go memory and
-// the last rounds cost keeps told beside them.
+// the last rounds cost keeps told beside them. The worker's Go memory is
+// held to what machine.toml's [engine] says as it starts.
 func rowsAndMemory(ctx context.Context, fl *crew, cost *engine.Rounds) loop.RowSender {
 	if EngineTellMemory != nil {
 		engine.TellMemory(ctx, EngineTellMemory(fl.Dirs.State), fl.Roster.Project, cost)
+		engine.FollowWorkerMemory(ctx, workerMemory(fl))
 	}
 	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
+}
+
+// workerMemory is what fl's worker holds its Go memory to: [engine]
+// worker_memory and worker_gc, and whether its environment set GOMEMLIMIT
+// or GOGC, which it keeps.
+func workerMemory(fl *crew) engine.MemoryHold {
+	e := machineOf(fl.Tree.Machine).Engine
+	limit, off := e.WorkerMemoryLimit()
+	_, limitSet := os.LookupEnv("GOMEMLIMIT") //nolint:forbidigo // the Go runtime's own setting, which a person's GOMEMLIMIT keeps
+	_, gcSet := os.LookupEnv("GOGC")          //nolint:forbidigo // the Go runtime's own setting, which a person's GOGC keeps
+	return engine.MemoryHold{Limit: limit, Off: off, GCPercent: e.WorkerGCPercent(), LimitSet: limitSet, GCSet: gcSet}
 }
