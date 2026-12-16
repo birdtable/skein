@@ -10,8 +10,8 @@ package read
 // KeyFloor is the key that turns the floor on.
 const KeyFloor = "floor"
 
-// Machine is the config level a lock is read at: machine.toml's.
-const Machine = "machine"
+// MachineLevel is the config level a lock is read at: machine.toml's.
+const MachineLevel = "machine"
 
 // A Floor is what one file says of floor, or, resolved, whether the floor
 // is on for a project. Set is whether a file said; At is the line that said,
@@ -42,7 +42,7 @@ func FloorOf(level, show string, src []byte) (Floor, []Finding, error) {
 	if !ok {
 		return Floor{}, []Finding{{At: at, Key: KeyFloor, Text: "floor: true or false, without quotes"}}, nil
 	}
-	return Floor{On: on, Set: true, Locked: level == Machine, At: at}, nil, nil
+	return Floor{On: on, Set: true, Locked: level == MachineLevel, At: at}, nil, nil
 }
 
 // ResolveFloor is the floor a project runs with, from its machine's file
