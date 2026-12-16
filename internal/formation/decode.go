@@ -58,8 +58,14 @@ func fault(err error) error {
 		return err
 	}
 	row, _ := de.Position()
-	return &domainroster.Fault{Line: row, Key: de.Key(), Msg: strings.TrimPrefix(de.Error(), "toml: ")}
+	msg := goField.ReplaceAllString(strings.TrimPrefix(de.Error(), "toml: "), "into a value ")
+	return &domainroster.Fault{Line: row, Key: de.Key(), Msg: msg}
 }
+
+// goField is the Go struct field go-toml names where a value has the wrong
+// type ("into struct field formation.Formation.Cap of type int"): the code's
+// name, not the file's, so a person reads the key and the type alone.
+var goField = regexp.MustCompile(`into struct field \S+ `)
 
 // Keys is the keys of the TOML file at path, none where it can't be read.
 func (decoder) Keys(path string) map[string]any {
