@@ -29,8 +29,8 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 	mount := isolate.TempDir(t)
 	home := filepath.Join(mount, "c", "skein")
 	p := newProject(t, strings.Replace(twoAgentsOnTmux(), "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+home+"\"\n", 1))
-	was := machineInfo
-	swap(t, &machineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
+	was := MachineInfo
+	swap(t, &MachineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
 	read := 0
 	swap(t, &WSLConf, func(string) ([]byte, error) {
 		read++
@@ -43,7 +43,7 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 		t.Error("wsl.conf was not read under WSL")
 	}
 
-	swap(t, &machineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.No; return i })
+	swap(t, &MachineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.No; return i })
 	read = 0
 	if w := doctorWarnings(p); strings.Contains(w, "Windows drive") || read != 0 {
 		t.Errorf("off WSL: read %d times, warnings:\n%s", read, w)
@@ -56,8 +56,8 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 // for a setting that was never read.
 func TestDoctorSaysSystemdIsUnreadWhenWSLConfCannotBeRead(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams and the machine reader
 	p := newProject(t, twoAgentsOnTmux())
-	was := machineInfo
-	swap(t, &machineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
+	was := MachineInfo
+	swap(t, &MachineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
 	swap(t, &WSLConf, func(string) ([]byte, error) { return nil, errors.New("permission denied") })
 	r := ReadDoctor(context.Background(), time.Now, p.file)
 	if u := strings.Join(r.Unread, "\n"); !strings.Contains(u, "systemd: /etc/wsl.conf: permission denied") {

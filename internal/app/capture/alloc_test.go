@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,6 +24,7 @@ import (
 // count of a feed's own allocation would take in.
 type lastHeld struct {
 	mu   sync.Mutex
+	down atomic.Bool // the Engine does not answer a read of where a file is held
 	last map[[2]uint64]spec.FactNote
 }
 
@@ -42,6 +45,9 @@ func (r *lastHeld) PutFacts(_ context.Context, _ string, notes []spec.FactNote, 
 }
 
 func (r *lastHeld) FactsHeld(_ context.Context, _ string, id transcriptfact.FileID, _ spec.FactRead) (transcriptfact.Held, bool, error) {
+	if r.down.Load() {
+		return transcriptfact.Held{}, false, spec.ErrEngineDown
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n, ok := r.last[[2]uint64{id.Dev, id.Ino}]
@@ -144,5 +150,53 @@ func TestAFeedReadsOnlyWhatATranscriptGained(t *testing.T) { //nolint:parallelte
 	toolTurns(t, p, next, 1<<10)
 	if n := round(worker()); n > 1<<20 {
 		over("a restarted worker read 1 KB appended for %d KB, want under 1 MB", n>>10)
+	}
+}
+
+// A worker restarted with the Engine asks where each file is held before
+// the Engine's door answers: that round reads nothing and says so once, and
+// the next, with the door up, goes on from the record's checkpoint and reads
+// only what the file gained, so no file is skipped for good and none is read
+// from byte 0 for want of an answer.
+//
+// What it costs when this fails: every restart of the Engine has each of its
+// workers read the fleet's transcripts from their start, gigabytes a round
+// for a quarter of an hour.
+func TestARestartBeforeTheDoorAnswersReadsNothingAndThenGoesOn(t *testing.T) { //nolint:paralleltest // serial: it counts the process's allocation, which a test beside it adds to
+	size := int64(20 << 20)
+	dir := isolate.TempDir(t)
+	p := filepath.Join(dir, "s1.jsonl")
+	next := toolTurns(t, p, 0, size)
+	rows := &lastHeld{}
+	worker := func() *Feed {
+		return New(t.Context(), Options{Project: "tidy", Rows: rows, Reader: transcript.Reader{}, Machine: "box", After: time.Hour,
+			Bound: func() time.Duration { return time.Hour }, Now: time.Now})
+	}
+	agents := []Agent{{Name: "builder-2", Folders: []string{dir}, Live: p}}
+	round := func(f *Feed) (int64, []string) {
+		var said []string
+		n := allocated(func() { said = f.Round(t.Context(), agents) })
+		return n, said
+	}
+	if _, said := round(worker()); len(said) > 0 {
+		t.Fatalf("the first read said %v", said)
+	}
+	toolTurns(t, p, next, 1<<10)
+	rows.down.Store(true)
+	f := worker()
+	n, said := round(f)
+	if len(said) != 1 || !strings.Contains(said[0], "Engine did not answer") {
+		t.Errorf("the round with the door down says %q, want one line naming the Engine", said)
+	}
+	if !raceOn && n > size {
+		t.Errorf("the round with the door down allocated %d MB for a %d MB file: it read it", n>>20, size>>20)
+	}
+	rows.down.Store(false)
+	n, said = round(f)
+	if len(said) > 0 {
+		t.Errorf("the round with the door up says %q", said)
+	}
+	if !raceOn && n > 1<<20 {
+		t.Errorf("the round with the door up allocated %d KB for 1 KB gained, want under 1 MB: the file was read from its start", n>>10)
 	}
 }

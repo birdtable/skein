@@ -1,0 +1,2 @@
+body: '- A start waiting on room no longer waits for the safety round when every idle agent it could park has been idle under 30 seconds: the fleet''s worker runs its next round as the first of them reaches 30 seconds at its prompt, and its log names the start it is for.'
+time: 2026-12-16T01:30:00.000000+01:00
