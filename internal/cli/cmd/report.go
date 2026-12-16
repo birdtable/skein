@@ -89,13 +89,14 @@ type roundStatus struct {
 
 // watchRound is WatchRound on the status rs: the watch hands it the status
 // its plan was read from, so a round derives the fleet once. Its Due is the
-// first agent's stall to come due, zero where none waits on a time, which
-// the worker's round waits for.
+// first agent's finding to come due on its own, its stall, its wait on a
+// person or its held notes, zero where none waits on a time, which the
+// worker's round waits for.
 func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, plan.Due, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, now)
 	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
-	return sent, g.stallDue, err
+	return sent, g.due, err
 }
 
 // watchGather is what a watch round reads of f: the last day's events,
@@ -145,9 +146,10 @@ type fleet struct {
 	logsErr   []string
 	findings  []watch.Finding
 	unread    []string
-	// stallDue is the first agent's stall or silence to come due, zero
-	// where none waits on a time (watch.StallDue)
-	stallDue plan.Due
+	// due is the first agent's finding to come due on its own, its stall,
+	// its wait on a person or its held notes, zero where none waits on a
+	// time (watch.Due)
+	due plan.Due
 }
 
 // gatherFleet is what the report and the watch read of f, with st its
@@ -212,8 +214,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			}
 		}
 		g.findings = append(g.findings, watch.Assess(wa, byAgent[a.Name], now, th)...)
-		if at := watch.StallDue(wa, byAgent[a.Name], now, th); !at.IsZero() && (g.stallDue.At.IsZero() || at.Before(g.stallDue.At)) {
-			g.stallDue = plan.Due{At: at, Why: a.Name + " reaches stall_after with no event"}
+		if at, why := watch.Due(wa, byAgent[a.Name], now, th); !at.IsZero() && (g.due.At.IsZero() || at.Before(g.due.At)) {
+			g.due = plan.Due{At: at, Why: a.Name + " " + why}
 		}
 	}
 	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
