@@ -41,6 +41,9 @@ type Writer struct {
 	s   *Store
 	ctx context.Context // the transactions' context: no caller's, so one caller's end ends no one else's write
 	in  chan job
+	// projects is the registry of projects as last read, kept until a
+	// write moves it (projects.go).
+	projects keptProjects
 	// low is the intake's queue, and intake its one put at a time (PutFacts)
 	low    chan job
 	intake chan struct{}

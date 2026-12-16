@@ -176,7 +176,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			limit, every := doorBounds(d)
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
-		Databases:      databases{dirs: d},
+		Databases:      inProcess{databases{dirs: d}},
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
 		Traces:         engineclient.TracesAt(d.State),
