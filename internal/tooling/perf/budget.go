@@ -170,13 +170,6 @@ func num(v float64) string {
 	return fmt.Sprintf("%.2f", v)
 }
 
-// FewAgents is s with only the few agents the roster growth is measured
-// from, the same history.
-func FewAgents(s FleetDB, few int) FleetDB {
-	s.Agents = few
-	return s
-}
-
 // perAgent is a Cost's count n for one agent of a run of agents, where it
 // was read.
 func perAgent(c *Cost, n string, agents int) (float64, bool) {

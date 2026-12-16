@@ -41,6 +41,13 @@ func BudgetSizes(scale bool, seed uint64) (small, large FleetDB) {
 	return small, large
 }
 
+// FewAgents is s with only the few agents the roster growth is measured
+// from, the same history.
+func FewAgents(s FleetDB, few int) FleetDB {
+	s.Agents = few
+	return s
+}
+
 // CachedFleetDB is s's database under cache, at <cache>/<key>/<Project>/fleet.duckdb:
 // the one there, or one written there now and moved into place whole, so a
 // run that stops half way leaves no file a later run reads. It says whether
