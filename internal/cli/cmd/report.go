@@ -223,6 +223,7 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 	}
 	g.agents = append(g.agents, ra)
 	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+	wa.ContextLeft, wa.LeftRead = read.ContextLeft(s.Context, s.ContextLimit, s.ContextRise)
 	w, werr := inbox.WaitingFor(r.dirs, r.f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
 	wa.Inbox = &w.N
 	wa.Jobs, wa.JobsUnread, wa.DiskWait = r.held[a.Name], len(r.jobsUnread) > 0, r.onDisk[a.Name]
