@@ -93,7 +93,11 @@ func (w *Writer) eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
 		if err != nil {
 			return err
 		}
-		return insertEvent(ctx, tx, e, fields)
+		if err := insertEvent(ctx, tx, e, fields); err != nil {
+			return err
+		}
+		mark(ctx, spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind})
+		return nil
 	}, nil
 }
 

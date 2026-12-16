@@ -1,2 +1,0 @@
-body: '- `skein status` says how many processes a worker''s round started, beside what it allocated, and `skein engine --json` gives each round''s `children`. A round starts fewer of them: skein keeps one git per process, so git''s own answers are kept between reads, and it reads a roster clone''s lag again only when one of its refs, its index or its last fetch has moved. The Engine''s door is 35: a skein and a skein-engine of different releases refuse each other until both are the new one.'
-time: 2026-12-15T21:30:00.000000+00:00

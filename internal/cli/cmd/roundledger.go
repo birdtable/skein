@@ -56,13 +56,19 @@ func (fl *crew) readLedger() ([]ledger.Line, int, error) {
 	return ledger.Read(fl.Dirs, fl.Roster.Project)
 }
 
-// folds is the fleet's index where the round took its ledger and the index
-// answers for it.
+// folds is the fleet's index where it answers for the ledger: the round's,
+// where the round took one, else the ledger now, brought on through this
+// process's index of it (ledger.TakeNow), which asks only for the lines
+// past its last read. A command outside a round, as one the Engine's
+// worker serves, reads the history its rounds have not, never all of it
+// again; only where the index answers for none, a first read or
+// another chain, does its reader walk the lines (readLedger).
 func (fl *crew) folds() (*ledger.Index, bool) {
-	if fl.ledger == nil {
-		return nil, false
+	if fl.ledger != nil {
+		return fl.ledger.Folds()
 	}
-	return fl.ledger.Folds()
+	t := ledger.TakeNow(fl.Dirs, fl.Roster.Project)
+	return t.Folds()
 }
 
 // held is t as a plan.Ledger, read from what t holds and asking nothing.

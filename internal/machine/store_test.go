@@ -100,8 +100,8 @@ func TestASizeLimitIsADefaultASizeOrUnlimited(t *testing.T) {
 	}
 }
 
-// Each database's share is spec's defaults where [store] sets none, the
-// threads, memory and machine_memory written where it does, and a thread
+// Each database's share is spec's defaults where [store] sets none, grown
+// to fit its file (SizedShares; spec's Fit holds how), the threads, memory and machine_memory written where it does, and a thread
 // count or a size check does not take is refused, naming the key: a share
 // of no memory, of less than DuckDB holds a write's keys in, or of no
 // thread.
@@ -118,6 +118,9 @@ func TestADatabasesShareIsADefaultOrWhatTheFileSays(t *testing.T) {
 	if fleet, mach := c.DatabaseShares(); fleet != spec.FleetShare() || mach != spec.MachineShare() {
 		t.Errorf("unset: fleet %+v, machine %+v, want spec's defaults", fleet, mach)
 	}
+	if fleet, mach := c.SizedShares(267<<20, 465<<20); fleet.Memory != 534<<20 || mach.Memory != 930<<20 {
+		t.Errorf("unset, a large fleet: fleet %+v, machine %+v, want twice each file", fleet, mach)
+	}
 	c, err = readStore(t, "[store]\nthreads = 2\nmemory = \"80M\"\nmachine_memory = \"64M\"\n")
 	if err != nil {
 		t.Fatal(err)
@@ -128,6 +131,10 @@ func TestADatabasesShareIsADefaultOrWhatTheFileSays(t *testing.T) {
 	}
 	if want := (spec.DatabaseShare{Threads: 2, Memory: 64 << 20}); mach != want {
 		t.Errorf("set: machine %+v, want %+v", mach, want)
+	}
+	// a bound set stays as set, whatever the file's size
+	if fleet, mach := c.SizedShares(400<<20, 900<<20); fleet.Memory != 80<<20 || mach.Memory != 64<<20 {
+		t.Errorf("set, a large file: fleet %+v, machine %+v, want the bounds set", fleet, mach)
 	}
 	for body, want := range map[string]string{
 		"[store]\nthreads = 0\n":            "store.threads is 0",
