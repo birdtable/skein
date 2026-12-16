@@ -27,7 +27,7 @@ type recentKind struct {
 // recentKinds are a live fleet's day as its kinds share it, and each
 // kind's fields at their sizes: about 105 bytes of field JSON an event,
 // tool.before, tool.after and forge.call three in four of them, as a
-// 42-agent fleet's last 24 h held them (#5003).
+// 42-agent fleet's last 24 h held them.
 func recentKinds() []recentKind {
 	tool := func(r *rand.Rand) string { return pick(r, tools()) }
 	use := func(a, i int) string { return fmt.Sprintf("toolu_%03d%020d", a, i) }

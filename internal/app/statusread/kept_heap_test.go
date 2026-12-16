@@ -18,7 +18,7 @@ import (
 //
 // What it costs when this fails: the Engine's worker keeps a day of events
 // twice, 304 bytes a row more, about 15 MB on a fleet of 48,000 events a
-// day (#5003's platform), as it did with watch's own split beside it.
+// day (a 42-agent fleet's), as it did with watch's own split beside it.
 func TestTheKeptWindowHoldsEachRowOnce(t *testing.T) { //nolint:paralleltest // serial: it reads the process's heap, which a test beside it would add to
 	const n = 20_000
 	t0 := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
