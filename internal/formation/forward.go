@@ -13,34 +13,62 @@ import (
 
 // The roster's types, as formation named them.
 type (
-	Agent         = domainroster.Agent
+	// Agent is the roster's Agent.
+	Agent = domainroster.Agent
+	// AnchorSetting is the roster's AnchorSetting.
 	AnchorSetting = domainroster.AnchorSetting
-	Anchoring     = domainroster.Anchoring
-	Brief         = domainroster.Brief
-	Entry         = domainroster.Entry
-	Formation     = domainroster.Formation
-	Gate          = domainroster.Gate
-	Irreversible  = domainroster.Irreversible
-	Kind          = domainroster.Kind
-	Notify        = domainroster.Notify
+	// Anchoring is the roster's Anchoring.
+	Anchoring = domainroster.Anchoring
+	// Brief is the roster's Brief.
+	Brief = domainroster.Brief
+	// Entry is the roster's Entry.
+	Entry = domainroster.Entry
+	// Formation is the roster's Formation.
+	Formation = domainroster.Formation
+	// Gate is the roster's Gate.
+	Gate = domainroster.Gate
+	// Irreversible is the roster's Irreversible.
+	Irreversible = domainroster.Irreversible
+	// Kind is the roster's Kind.
+	Kind = domainroster.Kind
+	// Notify is the roster's Notify.
+	Notify = domainroster.Notify
+	// NotifyChannel is the roster's NotifyChannel.
 	NotifyChannel = domainroster.NotifyChannel
-	NotifyRoute   = domainroster.NotifyRoute
-	Phase         = domainroster.Phase
-	PhaseRules    = domainroster.PhaseRules
-	Record        = domainroster.Record
-	RepoSettings  = domainroster.RepoSettings
-	Report        = domainroster.Report
-	Rules         = domainroster.Rules
-	RunLog        = domainroster.RunLog
-	RunLogTable   = domainroster.RunLogTable
-	Runs          = domainroster.Runs
-	Send          = domainroster.Send
-	Setup         = domainroster.Setup
-	StateRules    = domainroster.StateRules
-	Superset      = domainroster.Superset
-	Sweep         = domainroster.Sweep
-	Talk          = domainroster.Talk
-	Team          = domainroster.Team
+	// NotifyRoute is the roster's NotifyRoute.
+	NotifyRoute = domainroster.NotifyRoute
+	// Phase is the roster's Phase.
+	Phase = domainroster.Phase
+	// PhaseRules is the roster's PhaseRules.
+	PhaseRules = domainroster.PhaseRules
+	// Record is the roster's Record.
+	Record = domainroster.Record
+	// RepoSettings is the roster's RepoSettings.
+	RepoSettings = domainroster.RepoSettings
+	// Report is the roster's Report.
+	Report = domainroster.Report
+	// Rules is the roster's Rules.
+	Rules = domainroster.Rules
+	// RunLog is the roster's RunLog.
+	RunLog = domainroster.RunLog
+	// RunLogTable is the roster's RunLogTable.
+	RunLogTable = domainroster.RunLogTable
+	// Runs is the roster's Runs.
+	Runs = domainroster.Runs
+	// Send is the roster's Send.
+	Send = domainroster.Send
+	// Setup is the roster's Setup.
+	Setup = domainroster.Setup
+	// StateRules is the roster's StateRules.
+	StateRules = domainroster.StateRules
+	// Superset is the roster's Superset.
+	Superset = domainroster.Superset
+	// Sweep is the roster's Sweep.
+	Sweep = domainroster.Sweep
+	// Talk is the roster's Talk.
+	Talk = domainroster.Talk
+	// Team is the roster's Team.
+	Team = domainroster.Team
 )
 
 // The roster's constants, as formation named them.

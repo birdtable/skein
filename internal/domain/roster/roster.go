@@ -65,7 +65,7 @@ const Claude = "claude"
 
 // Runtimes are the values `runtime` may take: the agent CLI behind a session.
 // Claude Code is the only one today; Codex is designed.
-var Runtimes = []string{Claude}
+var Runtimes = []string{Claude} //nolint:gochecknoglobals // a fixed list, read only
 
 // The context a Claude session may compact at: the range Claude Code accepts
 // for its auto-compact window. Out of it, Claude ignores the
@@ -77,7 +77,7 @@ const (
 
 // Starts are the values an agent's `start` may take: auto is started by
 // apply, on-demand only by spawn.
-var Starts = []string{"auto", "on-demand"}
+var Starts = []string{"auto", "on-demand"} //nolint:gochecknoglobals // a fixed list, read only
 
 // Never is the idle_timeout that never fires.
 const Never = "never"
