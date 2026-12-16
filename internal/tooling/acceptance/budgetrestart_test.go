@@ -6,12 +6,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
 )
 
@@ -36,7 +36,7 @@ func TestAWorkersFirstRoundAfterARestart(t *testing.T) {
 	}
 	cache := os.Getenv("SKEIN_BUDGET_FIXTURES")
 	if cache == "" {
-		cache = t.TempDir()
+		cache = isolate.TempDir(t)
 	}
 	s := perf.FleetDB{Agents: 42, Days: 3, Events: 30, Ledger: 40, PayloadEvery: 10, PayloadBytes: 2 << 10, Recent: 47858 / 42, Seed: 1}
 	ctx, client, _, _, _ := budgetFleet(t, cache, s, filepath.Join(keep, "live"))
@@ -48,8 +48,12 @@ func TestAWorkersFirstRoundAfterARestart(t *testing.T) {
 		t.Logf("settled       round alloc %d, wall %.0f ms", r.AllocBytes, r.WallMS)
 	}
 	pid := workerPID(ctx, t, client)
-	gone := time.Now()
-	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
+	gone := settled[len(settled)-1].At // the old worker's last round; the new worker's are after it
+	worker, err := os.FindProcess(pid)
+	if err != nil {
+		t.Fatalf("the worker %d: %v", pid, err)
+	}
+	if err := worker.Signal(os.Interrupt); err != nil {
 		t.Fatalf("ending the worker %d: %v", pid, err)
 	}
 	for {
@@ -60,7 +64,11 @@ func TestAWorkersFirstRoundAfterARestart(t *testing.T) {
 			}
 			break
 		}
-		time.Sleep(time.Second)
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the restarted worker told no 4 rounds: %v", ctx.Err())
+		case <-time.After(time.Second):
+		}
 	}
 	entries, _ := filepath.Glob(filepath.Join(keep, "live", "allocs-*.pprof"))
 	t.Logf("profiles      %v", entries)
