@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A fleet's database opens in one place, openOne, and a let-go closes it
@@ -57,7 +58,7 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 // the transactions that held it long, as the fleet name's.
 func (f *Fleets) wire(name string, db FleetDatabase) {
 	if a, ok := db.(announcer); ok {
-		a.Announce(func(tables []string) { f.stream.moved(name, tables) })
+		a.Announce(func(moved []spec.Moved) { f.stream.moved(name, moved) })
 	}
 	if t, ok := db.(slowTeller); ok && f.say != nil {
 		say := f.say

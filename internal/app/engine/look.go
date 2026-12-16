@@ -69,6 +69,10 @@ type Looked struct {
 	Processes []spec.EngineProcess `json:"processes"`
 	Routes    []spec.EngineRoute   `json:"routes"`
 	Unread    []string             `json:"unread,omitempty"`
+	// SafetyRound is how often each fleet's worker runs its safety round,
+	// the round no event started: machine.toml's [engine] safety_round in
+	// words, "off", or "" where machine.toml was not read.
+	SafetyRound string `json:"safety_round,omitempty"`
 
 	run  spec.EngineOwnRun
 	keep []spec.Keeping
@@ -143,6 +147,9 @@ func (o Looked) Lines() []string {
 	}
 	for _, k := range o.keep {
 		ls = append(ls, fmt.Sprintf("  %-8s %s", k.Fleet, o.fleetWords(k)))
+	}
+	if o.SafetyRound != "" {
+		ls = append(ls, "Safety round", "  "+o.SafetyRound)
 	}
 	ls = append(ls, o.jobLines()...)
 	ls = append(ls, processLines(o.Processes)...)

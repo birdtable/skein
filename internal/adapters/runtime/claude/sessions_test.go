@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // home is a config home for the fake: what its list prints, its record
@@ -171,11 +172,32 @@ func TestARecordTheListCouldNotReadIsKept(t *testing.T) {
 
 // Twenty requests at once cost one claude per home, and the next within the
 // TTL none; a caller that gives up stops waiting without failing the rest.
+//
+// The cancelled caller leaves a call running past its return, so the test
+// waits for it and logs to a folder of its own: a call that outlived the test
+// would otherwise run claude under the next test's environment and write
+// its line in that test's log.
 func TestManyCallersShareOneCall(t *testing.T) {
 	fake(t)
+	t.Setenv("FAKE_CLAUDE_LOG", filepath.Join(isolate.TempDir(t), "log"))
 	var calls atomic.Int32
+	var running sync.WaitGroup
+	second := make(chan struct{})
+	t.Cleanup(func() {
+		// The last List below always starts a second call, on a goroutine
+		// that may not have run yet: wait for it to count itself in.
+		select {
+		case <-second:
+		case <-time.After(10 * time.Second):
+		}
+		running.Wait()
+	})
 	slow := func(ctx context.Context, c Call) ([]byte, error) {
-		calls.Add(1)
+		running.Add(1)
+		defer running.Done()
+		if calls.Add(1) == 2 {
+			close(second)
+		}
 		time.Sleep(50 * time.Millisecond)
 		return Exec(ctx, c)
 	}

@@ -20,6 +20,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -127,6 +128,7 @@ func runProgram(ctx context.Context, program string, args ...string) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
+	runcost.Started()
 	r, err := gp.Run(ctx, gp.Cmd{Path: path, Args: args, Timeout: screenTimeout, MaxOutput: screenMaxOutput})
 	switch {
 	case err != nil:

@@ -31,7 +31,13 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
 	var mu sync.Mutex
 	var told []string
-	w.Announce(func(tables []string) { mu.Lock(); told = append(told, tables...); mu.Unlock() })
+	w.Announce(func(moved []spec.Moved) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, m := range moved {
+			told = append(told, m.Table)
+		}
+	})
 	note := func(id string, after time.Duration) spec.HeldNote {
 		return spec.HeldNote{Project: "acme", Machine: "box", Agent: "builder-2", ID: id, At: at.Add(after), From: "hub", Text: "take " + id}
 	}

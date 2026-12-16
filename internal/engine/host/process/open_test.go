@@ -23,7 +23,7 @@ type wiredDB struct {
 	began     chan struct{}
 }
 
-func (w *wiredDB) Announce(tell func([]string)) {
+func (w *wiredDB) Announce(tell func([]spec.Moved)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.announced = tell != nil

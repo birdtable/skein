@@ -86,6 +86,16 @@ func (p Print) Moved() (string, bool) {
 	return "", false
 }
 
+// Seen is p as its stats read, its young path dropped: a watch's baseline,
+// whose Moved names a path only once its stat no longer reads as p found it.
+// A file changed within Settle of the read moves a print for a cache, which
+// must read it again, but not a watch's, which would fire on every print it
+// is handed until the file is Settle old.
+func (p Print) Seen() Print {
+	p.young = ""
+	return p
+}
+
 // Paths are the paths the print holds, in the order it took them.
 func (p Print) Paths() []string {
 	out := make([]string, len(p.seen))

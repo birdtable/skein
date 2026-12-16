@@ -115,7 +115,7 @@ func (rd *Round) End() {
 	rd.endStep(now)
 	spent, asked := runcost.Read(r.CPU).Since(rd.spent), r.asked()
 	out := spec.EngineRound{At: now.UTC(), Why: rd.why, WallMS: ms(now.Sub(rd.start)), AllocBytes: spent.AllocBytes, GCCPUMS: ms(spent.GCCPU),
-		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed}
+		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Children: spent.Children}
 	if spent.CPUErr != nil {
 		out.Unread = append(out.Unread, "cpu: "+spent.CPUErr.Error())
 	} else {

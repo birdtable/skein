@@ -17,10 +17,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // Git is the gitrun.Git skein runs git through: the git on PATH, the
@@ -42,11 +45,45 @@ func gitOf(home string) (*gitrun.Git, error) {
 	if !filepath.IsAbs(home) {
 		home = ""
 	}
-	opts := []gitrun.Option{gitrun.WithDeadline(MaxStatusTimeout)}
-	if home != "" {
-		opts = append(opts, gitrun.WithHome(filepath.Clean(home)))
+	return keptGit(gitKey{path: p, home: home, deadline: MaxStatusTimeout})
+}
+
+// gitKey is what a gitrun.Git is made of here: the git, the home and the
+// deadline of its every run.
+type gitKey struct {
+	path, home string
+	deadline   time.Duration
+}
+
+// gits are the gitrun.Gits this process made, one for each gitKey. gitrun
+// keeps what it learned of its git (its version's band, a commit's tree) in
+// the Git, and a Git is safe for concurrent use, so a Git made again for
+// every read learned nothing and ran git version before each.
+//
+//nolint:gochecknoglobals // the process's own gits, as gitrun's own caches are each Git's
+var (
+	gitsMu sync.Mutex
+	gits   = map[gitKey]*gitrun.Git{}
+)
+
+// keptGit is the Git of k, made once: each run it starts counted
+// (runcost.Started).
+func keptGit(k gitKey) (*gitrun.Git, error) {
+	gitsMu.Lock()
+	defer gitsMu.Unlock()
+	if g, ok := gits[k]; ok {
+		return g, nil
 	}
-	return gitrun.New(p, opts...)
+	opts := []gitrun.Option{gitrun.WithDeadline(k.deadline), gitrun.WithOnRun(func(gitrun.Ran) { runcost.Started() })}
+	if k.home != "" {
+		opts = append(opts, gitrun.WithHome(filepath.Clean(k.home)))
+	}
+	g, err := gitrun.New(k.path, opts...)
+	if err != nil {
+		return nil, err
+	}
+	gits[k] = g
+	return g, nil
 }
 
 // within is f run through Git under limit, a race with gitAfter: when the

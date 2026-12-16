@@ -137,7 +137,10 @@ type EngineRound struct {
 	Steps       []EngineRoundStep `json:"steps"`
 	LedgerAsks  int64             `json:"ledger_asks"`
 	LedgerLines int64             `json:"ledger_lines"`
-	Unread      []string          `json:"unread,omitempty"`
+	// Children is how many processes the round started: git, a launcher,
+	// the runtime's list (runcost.Started).
+	Children int64    `json:"children"`
+	Unread   []string `json:"unread,omitempty"`
 	// Failed is why the round failed, "" for one that ran: a failed round
 	// planned nothing and applied nothing.
 	Failed string `json:"failed,omitempty"`
