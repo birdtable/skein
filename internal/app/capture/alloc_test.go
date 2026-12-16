@@ -93,7 +93,8 @@ func allocated(fn func()) int64 {
 // the history and in one restarted since, which goes on from the record's
 // checkpoint. The first read of the 50 MB is bounded too, at 60 times the
 // file: each fact is weighed once to cut its note to the put's cap, and the
-// recent calls a parser keeps cost no copy a call.
+// recent calls a parser keeps cost no copy a call. Under the race detector
+// the figures are logged and not judged.
 //
 // What it costs when this fails: a round of a fleet with long transcripts
 // allocates gigabytes, and its feed step takes seconds, every round.
@@ -120,16 +121,28 @@ func TestAFeedReadsOnlyWhatATranscriptGained(t *testing.T) { //nolint:parallelte
 		}
 		return n
 	}
+	// over says a figure past its limit: an error, and under the race
+	// detector, which allocates for its own shadow of every write, a line in
+	// the log, since bytes allocated there measure the detector.
+	// TestACutWeighsEachFactOnce holds the cut under race by what it marshals.
+	over := func(format string, args ...any) {
+		t.Helper()
+		if raceOn {
+			t.Logf("under race, not judged: "+format, args...)
+			return
+		}
+		t.Errorf(format, args...)
+	}
 	f := worker()
 	if n := round(f); n > 60*size {
-		t.Errorf("the first read of %d MB allocated %d MB, %.0f times the file; want 60 at most", size>>20, n>>20, float64(n)/float64(size))
+		over("the first read of %d MB allocated %d MB, %.0f times the file; want 60 at most", size>>20, n>>20, float64(n)/float64(size))
 	}
 	next = toolTurns(t, p, next, 1<<10)
 	if n := round(f); n > 1<<20 {
-		t.Errorf("1 KB appended allocated %d KB, want under 1 MB", n>>10)
+		over("1 KB appended allocated %d KB, want under 1 MB", n>>10)
 	}
 	toolTurns(t, p, next, 1<<10)
 	if n := round(worker()); n > 1<<20 {
-		t.Errorf("a restarted worker read 1 KB appended for %d KB, want under 1 MB", n>>10)
+		over("a restarted worker read 1 KB appended for %d KB, want under 1 MB", n>>10)
 	}
 }

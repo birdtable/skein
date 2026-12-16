@@ -561,12 +561,16 @@ func batches(notes []*note, capBytes int64) [][]spec.FactNote {
 	return out
 }
 
+// marshal is how the cut weighs a note and a fact: json.Marshal, which a
+// test counts the bytes of.
+var marshal = json.Marshal //nolint:gochecknoglobals // a seam: a test counts what a cut marshals, which allocation under race does not measure
+
 func noteOf(n *note) spec.FactNote {
 	return spec.FactNote{ID: n.id, Path: n.path, From: n.from, To: n.to, State: n.state, Facts: n.facts}
 }
 
 func weight(n spec.FactNote) int64 {
-	b, err := json.Marshal(n)
+	b, err := marshal(n)
 	if err != nil {
 		return 0
 	}
@@ -635,7 +639,7 @@ func cutAtLines(n *note, capBytes int64) []spec.FactNote {
 
 // factWeight is a fact's JSON, and its comma, as a note's facts carry it.
 func factWeight(fact any) int64 {
-	b, err := json.Marshal(fact)
+	b, err := marshal(fact)
 	if err != nil {
 		return 0
 	}
