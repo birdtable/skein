@@ -144,3 +144,22 @@ func TestTheRepoChecksTableNamesRealTestsAndRunsTheDrainsReds(t *testing.T) {
 		none(path)
 	}
 }
+
+// A push that changes the gate's code and the Taskfile runs tooling/repo's tests and the gate's, 141 s and
+// 300 s alone at load 12, and ran them one after the other: 357 s. task repo-checks starts each package's
+// run at once, each held to 4 cores unless GOMAXPROCS is set, and is red when any is.
+//
+// What it costs when this fails: such a push takes the sum of its packages' time and not the longest's,
+// or a red package is missed behind a green one.
+func TestTaskRepoChecksRunsItsPackagesSideBySideAndIsRedWhenAnyIs(t *testing.T) {
+	t.Parallel()
+	block := taskBlock(read(t, "Taskfile.yml"), "repo-checks")
+	for _, want := range []string{"GOMAXPROCS=${GOMAXPROCS:-4} ", `"$pkg" & p="$p $!"`, `wait "$i" || f=1`, "exit $f"} {
+		if !strings.Contains(block, want) {
+			t.Errorf("task repo-checks has no %q:\n%s", want, block)
+		}
+	}
+	if strings.Contains(block, `"$pkg" || exit 1`) {
+		t.Errorf("task repo-checks still runs its packages one after the other:\n%s", block)
+	}
+}
