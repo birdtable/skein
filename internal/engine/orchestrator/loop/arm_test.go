@@ -2,6 +2,7 @@ package loop
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/formation"
@@ -51,7 +52,7 @@ func TestARoundArmsARunningRepoAgainOnAPinChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := armHost{armed: map[string]bool{"acme/shop": true}, reads: map[string]int{}}
-	c := &Crew{Dirs: paths.Dirs{Home: "/box"}, Roster: f, Host: h, Words: armWords{}}
+	c := &Crew{Dirs: paths.Dirs{Home: "/box"}, Roster: f, Host: h, Words: armWords{}, Watching: true}
 	leave := func(a string) plan.Action { return plan.Action{Do: plan.Leave, Agent: a} }
 	p := &plan.Plan{}
 	out := c.arms(t.Context(), []plan.Action{leave("hub"), leave("builder-1"), leave("builder-2"), leave("builder-3"),
@@ -72,5 +73,35 @@ func TestARoundArmsARunningRepoAgainOnAPinChange(t *testing.T) {
 	}
 	if h.reads["acme/hq"] != 1 || h.reads["acme/shop"] != 1 || h.reads["acme/off"] != 0 || h.reads["acme/new"] != 1 || len(p.Warnings) != 0 {
 		t.Errorf("reads %v, warnings %q", h.reads, p.Warnings)
+	}
+}
+
+// A command's plan, a send's or an up's, reads only the clone of the repo
+// it starts in: the worker's rounds rearm the others.
+//
+// What it costs when this fails: a send to one agent reads every repo's
+// main clone, its default branch and its tree, 35 clones and over a
+// second on a fleet of 58 agents.
+func TestACommandsPlanReadsOnlyTheClonesItStartsIn(t *testing.T) {
+	t.Parallel()
+	f, err := formation.Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
+		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-1 = { kind = \"builder\", repo = \"acme/shop\" }\n"+
+		"builder-2 = { kind = \"builder\", repo = \"acme/new\" }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := armHost{reads: map[string]int{}}
+	c := &Crew{Dirs: paths.Dirs{Home: "/box"}, Roster: f, Host: h, Words: armWords{}}
+	out := c.arms(t.Context(), []plan.Action{{Do: plan.Leave, Agent: "hub"}, {Do: plan.Leave, Agent: "builder-1"},
+		{Do: plan.Start, Agent: "builder-2"}}, &plan.Plan{})
+	var got []string
+	for _, a := range out {
+		got = append(got, a.Do+" "+a.Agent)
+	}
+	if strings.Join(got, ", ") != "leave hub, leave builder-1, arm builder-2, start builder-2" {
+		t.Errorf("plan %q", got)
+	}
+	if h.reads["acme/hq"] != 0 || h.reads["acme/shop"] != 0 || h.reads["acme/new"] != 1 {
+		t.Errorf("a command's plan read the clones %v, want acme/new's alone", h.reads)
 	}
 }

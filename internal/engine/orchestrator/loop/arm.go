@@ -8,12 +8,15 @@ import (
 
 // arms puts an arm step ahead of the first start of each repo in out whose
 // main clone is not armed, and what could not be read into p's warnings.
-// Where the repo's rearm is on, as it is unset, a round with no start of
-// the repo reads its clone too, at the first of its agents the plan names,
-// and arms it again when hatch says it is not armed: a bump of the pinned
-// hatch on origin's default branch, which reads unarmed to every push until
-// then. That read arms only a clone already made and warns of nothing:
-// doctor says what it could not read. A folder a launcher makes on its own
+// Where the repo's rearm is on, as it is unset, a round of the Engine's
+// worker (Watching) with no start of the repo reads its clone too, at the
+// first of its agents the plan names, and arms it again when hatch says it
+// is not armed: a bump of the pinned hatch on origin's default branch,
+// which reads unarmed to every push until then. That read arms only a
+// clone already made and warns of nothing: doctor says what it could not
+// read. A command's plan, a send's or an up's, reads only the clones of
+// the repos it starts in: the rounds rearm the rest, and a send to one
+// agent read every repo's clone. A folder a launcher makes on its own
 // machine is not armed here.
 func (c *Crew) arms(ctx context.Context, out []plan.Action, p *plan.Plan) []plan.Action {
 	starts := map[string]bool{}
@@ -30,7 +33,7 @@ func (c *Crew) arms(ctx context.Context, out []plan.Action, p *plan.Plan) []plan
 		case act.Starts():
 			done[repo] = true
 			with = append(with, c.startArm(ctx, act, repo, p)...)
-		case !starts[repo] && c.Roster.RepoRearms(repo):
+		case !starts[repo] && c.Watching && c.Roster.RepoRearms(repo):
 			done[repo] = true
 			with = append(with, c.rearm(ctx, act, repo)...)
 		}
