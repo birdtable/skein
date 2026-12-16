@@ -25,5 +25,9 @@ func TraceTo(on bool, w io.Writer, what string) func() {
 		return func() {}
 	}
 	began := time.Now()
-	return func() { _, _ = fmt.Fprintf(w, "trace %s %s\n", what, time.Since(began).Round(time.Millisecond)) }
+	return func() {
+		if _, err := fmt.Fprintf(w, "trace %s %s\n", what, time.Since(began).Round(time.Millisecond)); err != nil {
+			return // a trace that cannot be written is left unsaid
+		}
+	}
 }
