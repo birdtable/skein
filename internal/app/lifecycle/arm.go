@@ -155,7 +155,9 @@ func PointsOff(ctx context.Context, r spec.HookReads, clones func(func(agent, re
 			return nil
 		})
 	}
-	_ = g.Wait() // each read keeps its own failure as no line, as before
+	if err := g.Wait(); err != nil { // no read returns one: each keeps its own failure as no line, as before
+		return nil
+	}
 	return slices.DeleteFunc(lines, func(l string) bool { return l == "" })
 }
 
