@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -23,9 +24,12 @@ type StatusReport struct {
 	// dirs is the folders read under, for what reads more; hooksUnread is statusread's.
 	dirs        paths.Dirs
 	hooksUnread string
-	Schema      int           `json:"schema"`
-	Project     string        `json:"project"`
-	Agents      []AgentStatus `json:"agents"`
+	// cands is the candidates the report read, which the contexts ask takes
+	// again as they are, not found twice a round.
+	cands   []contract.Candidate
+	Schema  int           `json:"schema"`
+	Project string        `json:"project"`
+	Agents  []AgentStatus `json:"agents"`
 	// Others are sessions running here, in the project's home or an agent's
 	// folder, that no agent in the roster matches. They are listed and left
 	// alone (R2).
