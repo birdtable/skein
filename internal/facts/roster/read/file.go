@@ -19,6 +19,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/tomllines"
 )
 
 // MaxFile is the most of any one config file read: a person's file of a few
@@ -67,7 +68,7 @@ func parse(doc spec.Doc, src []byte) (spec.Doc, error) {
 	if err != nil {
 		return doc, err
 	}
-	b := builder{lines: LinesOf(src).Keys}
+	b := builder{lines: tomllines.KeyLines(src)}
 	root, err := b.table("", tree, 0)
 	if err != nil {
 		return doc, fmt.Errorf("%s: %w", path, err)
@@ -110,7 +111,7 @@ type builder struct {
 // at is the line of path, or of its nearest parent the walk names, and
 // fallback where it names none.
 func (b builder) at(path string, fallback int) int {
-	if n := LineOf(b.lines, path); n > 0 {
+	if n := tomllines.LineOf(b.lines, path); n > 0 {
 		return n
 	}
 	return fallback

@@ -1,4 +1,4 @@
-package read
+package tomllines
 
 import (
 	"maps"
@@ -86,8 +86,8 @@ func TestAQuotedKeyIsNamedAsTOMLReadsIt(t *testing.T) {
 		{"x = 1\n[\"#\"]\ny = 2\n", "#", 2},
 		{"x = 1\n[t]\n\"a\\tb\" = 2\n", "t.a\tb", 3},
 	} {
-		for view, lines := range map[string]map[string]int{"KeyLines": KeyLines([]byte(c.src)), "keyLines": keyLines([]byte(c.src))} {
-			if got := lineOf(lines, c.name); got != c.line {
+		for view, lines := range map[string]map[string]int{"KeyLines": KeyLines([]byte(c.src)), "Named": LinesOf([]byte(c.src)).Named()} {
+			if got := LineOf(lines, c.name); got != c.line {
 				t.Errorf("%s of %q: %q at line %d, want %d", view, c.src, c.name, got, c.line)
 			}
 		}
