@@ -178,6 +178,7 @@ func commands() map[string]command {
 		"release-state":  {n(1), func(_ cfg, r []string, o, e *lines) int { return releaseState(".", r[0], o, e) }},
 		"clear-none":     {n(0), func(_ cfg, _ []string, _, e *lines) int { return clearNone(".", e) }},
 		"merge-subjects": {n(0), func(_ cfg, _ []string, o, e *lines) int { return mergeSubjects(os.Stdin, o, e) }},
+		"osreach":        {n(0), func(_ cfg, _ []string, o, _ *lines) int { return osreach(os.Stdin, o) }},
 		"rebatch":        {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return rebatch(".", r[0], os.Stdin, r[1:], o, e) }},
 		"toolmod":        {n(1), func(_ cfg, r []string, o, e *lines) int { return toolmod(r[0], o, e) }},
 		"install":        {n(2), func(_ cfg, r []string, o, e *lines) int { return install(r[0], r[1], o, e) }},
@@ -221,9 +222,6 @@ func more(c cfg, args []string, o, e *lines) int {
 			return 1
 		}
 		return osfiles(wd, goListFor, args[1], args[2:], o, e)
-	}
-	if len(args) == 1 && args[0] == "osreach" {
-		return osreach(os.Stdin, o)
 	}
 	if len(args) > 3 && args[0] == "lintdirs" && args[1] == "-unlike" {
 		return lintdirsUnlike(goListUnder, args[2], args[3:], o, e)

@@ -8,7 +8,7 @@ import (
 
 // osreachPaths are the files whose change alone can move a Go file between systems' builds besides the Go
 // files themselves: the exemption rows and the module graph.
-var osreachPaths = []string{"gate/exemptions.yaml", "go.mod", "go.sum"}
+func osreachPaths() []string { return []string{"gate/exemptions.yaml", "go.mod", "go.sum"} }
 
 // osreach reads git diff -U0's output over the Go files and osreachPaths from in and prints "yes" when the
 // push can change which systems build a Go file: a Go file added, deleted or renamed, a line that
@@ -32,7 +32,7 @@ func osreachLine(line string) bool {
 	case strings.HasPrefix(line, "--- /dev/null"), strings.HasPrefix(line, "+++ /dev/null"):
 		return true
 	case strings.HasPrefix(line, "diff --git "):
-		for _, p := range osreachPaths {
+		for _, p := range osreachPaths() {
 			if strings.HasSuffix(line, " b/"+p) {
 				return true
 			}
