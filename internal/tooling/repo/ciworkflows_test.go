@@ -310,7 +310,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-os-files", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}

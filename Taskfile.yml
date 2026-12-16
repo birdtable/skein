@@ -394,14 +394,15 @@ tasks:
       V: {sh: 'go -C {{.ROOT}} list -modfile=tools/gitleaks.mod -m -f "{{"{{"}}.Version{{"}}"}}" github.com/zricethezav/gitleaks/v8'}
     cmds:
       - go build -modfile=tools/gitleaks.mod -trimpath -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Version={{trimPrefix "v" .V}}" -o {{.GITLEAKS}} github.com/zricethezav/gitleaks/v8
-  # member runs CMD as member ID: skipped where gate skip says (another system, or a branch push
-  # for a full member), its exit kept, its time judged by hatch budget, and a test member's
+  # member runs CMD as member ID: skipped where gate skip says (another system, a branch push
+  # for a full member, or a branch push the hook runs, push, for a member marked compiles where this
+  # machine's push is light: machine.toml's [push] gate, or SKEIN_PUSH_GATE), its exit kept, its time judged by hatch budget, and a test member's
   # slowest tests printed when it is red or over its limit. It never fails, so every member runs.
   member:
     internal: true
     label: '{{.ID}}'
     deps: [reset, tools-bin]
-    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else}}branch{{end}}']
+    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else if .BRANCHPUSH}}push{{else}}branch{{end}}']
     vars: *tools
     cmds:
       - '{{.G}} start {{.ID}}'
@@ -1265,6 +1266,11 @@ tasks:
     cmds:
       - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1'
       - '{{.G}} judge new-tests'
+  ci-os-files:
+    desc: test.yml's OS files (a go-lib extra-check) - no Go file built on some systems and not on others without its row in gate/exemptions.yaml, go list for four systems (os-files, which a light push leaves to it)
+    cmds:
+      - '{{.CHILD}} os-files {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      - '{{.G}} judge os-files'
   ci-licences:
     desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:
