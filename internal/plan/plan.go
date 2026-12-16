@@ -470,6 +470,15 @@ type Plan struct {
 	// Changes are the keys of each running agent's config that differ from
 	// what its start recorded (ConfigChanges). Make leaves them to the caller.
 	Changes []KeyChange `json:"changes,omitempty"`
+	// due is when a rule on a clock comes due with nothing else happening,
+	// each with why: an idle agent parkable for a start that waits on room.
+	due []Due
+}
+
+// A Due is a time a rule comes due on its own, and the round's why then.
+type Due struct {
+	At  time.Time
+	Why string
 }
 
 // Schema is the plan's --json shape.
@@ -526,6 +535,21 @@ func (p Plan) Next() *time.Time {
 		}
 	}
 	return next
+}
+
+// NextDue is the earliest time the plan changes on its own, with nothing
+// else happening, and the round's why then: a held start's lift (Next), or
+// a rule on a clock (an idle agent parkable for a start that waits on
+// room). Nil where nothing waits on a time.
+func (p Plan) NextDue() (*time.Time, string) {
+	next, why := p.Next(), "a held start's limit reset"
+	for _, d := range p.due {
+		if next == nil || d.At.Before(*next) {
+			at := d.At
+			next, why = &at, d.Why
+		}
+	}
+	return next, why
 }
 
 // atPrompt is whether a parent's session is past its brief: running and
