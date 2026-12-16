@@ -19,16 +19,23 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	spec.RegisterProjectRows(func(state string) spec.ProjectRows { return engineclient.AtSocket(state) })
 }
 
-// inProcess is databases whose machine's database, each time it opens,
-// becomes the registry the Engine's own code reads.
+// inProcess is databases whose machine's database, once it opens, is the
+// registry the Engine's own code reads for its state folder.
 type inProcess struct{ databases }
 
-// Machine opens the machine's database and wires its registry of projects
-// as the build's (spec.RegisterProjectRows), the door's way left behind.
+// Machine opens the machine's database and holds its registry of projects
+// as the one under the Engine's state folder (spec.HoldProjectRows), the
+// door's way left behind; a database opened again holds in its place.
+// Another state folder's registry is what the build wired, and the Engine's
+// run lets its own go as it ends (letGo).
 func (b inProcess) Machine(ctx context.Context) (process.MachineDatabase, error) {
 	m, err := b.databases.Machine(ctx)
 	if err == nil {
-		spec.RegisterProjectRows(func(string) spec.ProjectRows { return m })
+		spec.HoldProjectRows(b.dirs.State, m)
 	}
 	return m, err
 }
+
+// letGo is the Engine's run ending: its state folder's registry is the
+// build's way again, never a database it closed.
+func (b inProcess) letGo() { spec.LetGoProjectRows(b.dirs.State) }
