@@ -48,15 +48,27 @@ const MaxDatabaseThreads = 64
 // fleet's database and the machine's run on, spec's defaults where one is
 // unset or refused by check.
 func (c Config) DatabaseShares() (fleet, machine spec.DatabaseShare) {
+	return c.SizedShares(0, 0)
+}
+
+// SizedShares is DatabaseShares for a fleet's database of fleetSize bytes on
+// disk and the machine's of machineSize: a memory or machine_memory unset,
+// or refused by check, is the default grown to fit its file (spec's Fit),
+// and one set is as set.
+func (c Config) SizedShares(fleetSize, machineSize int64) (fleet, machine spec.DatabaseShare) {
 	fleet, machine = spec.FleetShare(), spec.MachineShare()
 	if n := c.Store.Threads; n != nil && *n >= 1 && *n <= MaxDatabaseThreads {
 		fleet.Threads, machine.Threads = *n, *n
 	}
 	if b, err := ParseSize(c.Store.Memory); err == nil && b >= spec.MinDatabaseMemory {
 		fleet.Memory = b
+	} else {
+		fleet = fleet.Fit(fleetSize)
 	}
 	if b, err := ParseSize(c.Store.MachineMemory); err == nil && b >= spec.MinDatabaseMemory {
 		machine.Memory = b
+	} else {
+		machine = machine.Fit(machineSize)
 	}
 	return fleet, machine
 }

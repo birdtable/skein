@@ -18,6 +18,8 @@ import (
 	"time"
 
 	gp "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // binary is the program's name on PATH.
@@ -117,6 +119,7 @@ func run(ctx context.Context, c Call, timeout time.Duration, limit int) ([]byte,
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c, err)
 	}
+	runcost.Started()
 	r, err := gp.Run(ctx, gp.Cmd{
 		Path: path, Args: c.Args, Env: env(c.Home),
 		Timeout: timeout, MaxOutput: limit,
