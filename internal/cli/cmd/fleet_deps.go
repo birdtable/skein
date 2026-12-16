@@ -33,7 +33,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		last = ledger.LastQueued(lines)
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: fl.runtime(), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
-		Provide: fl.Provide, Running: fl.launchCheck, Room: fl.roomTurn(), Pause: pause,
+		Provide: fl.Provide, Running: fl.launchCheck, Seats: fl.seats(), Room: fl.roomTurn(), Pause: pause,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
 		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
