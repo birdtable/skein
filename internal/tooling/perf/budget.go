@@ -107,7 +107,7 @@ func Table(small, large Run, l Limits) string {
 			if !ok {
 				continue
 			}
-			s, r := "unread", "-"
+			s, r := unreadCell, "-"
 			if was != nil {
 				if w, read := was.Counts[n]; read {
 					s = num(w)
@@ -159,7 +159,7 @@ func limitOf(l Limits, what, n string) string {
 		parts = append(parts, "large "+num(m))
 	}
 	if len(parts) == 0 {
-		return "no limit"
+		return noLimitCell
 	}
 	return strings.Join(parts, ", ")
 }
@@ -223,7 +223,7 @@ func AgentsTable(few, many Run, l Limits) string {
 				continue
 			}
 			f, fok := perAgent(costOf(few, c.What), n, few.Agents)
-			fs, r, limit := "unread", "-", "no limit"
+			fs, r, limit := unreadCell, "-", noLimitCell
 			if fok {
 				fs = num(f)
 			}

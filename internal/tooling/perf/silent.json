@@ -1,0 +1,10 @@
+{
+  "cpu_core_pct": {
+    "engine": {"target": 0.1},
+    "worker": {"target": 0.1}
+  },
+  "wakeups_per_s": {
+    "engine": {},
+    "worker": {}
+  }
+}
