@@ -137,10 +137,12 @@ type fleet struct {
 
 // gatherFleet is what the report and the watch read of f, with st its
 // status, unread where ok is false: no run log, which only the report reads
-// (reportGather). The agents' held notes are read in one list.
+// (reportGather). The agents' bindings and held notes are each read in one
+// list.
 func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, since, now time.Time) fleet {
 	var g fleet
-	defer inbox.ReadOnce(st.dirs, f.Project)() // every agent's held notes from one list, not a call an agent
+	ctx = bound.Cached(ctx, st.dirs, f.Project) // every agent's binding from one list, not a call an agent
+	defer inbox.ReadOnce(st.dirs, f.Project)()  // and every agent's held notes
 	byName := map[string]AgentStatus{}
 	if !ok {
 		g.unread = append(g.unread, "the session list: every agent's state is unknown")
@@ -209,8 +211,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 // finding that it idles at its prompt: a lead while its team stands down, any other with nothing waiting in its inbox. It says what it
 // could not read: the config, an idle time, an inbox.
 func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[string]AgentStatus, watchAgents map[string]watch.Agent, members map[string]watch.Member, now time.Time) {
-	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
-	t, err := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
+	mf, _ := machine.ConfigPath(d)                                                  //nolint:errcheck // no machine.toml is no machine level
+	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d}) // the round's own kept tree: nothing here changes it
 	if err != nil {
 		g.unread = append(g.unread, "idle_notice_after: the roster's config could not be read: "+err.Error())
 		return

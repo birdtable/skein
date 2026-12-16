@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -14,8 +15,10 @@ import (
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // said is what a Run told its Say, and a signal on each line.
@@ -500,5 +503,82 @@ func TestEachEndOfAWorkerIsToldBeforeItRunsAgain(t *testing.T) {
 	}
 	if len(ends) < 2 || ends[0] != "acme: exit 3" {
 		t.Errorf("ends told %q, want each of acme's, exit 3", ends)
+	}
+}
+
+// A fleet has one worker process at a time: read again and again with the
+// same roster and environment it keeps the one it has, and listed anew with
+// another environment it has the new one only once the old is gone, so no
+// earlier worker of the fleet is ever left running beside the current one.
+//
+// What it costs when this fails: a second process with a fleet's worker
+// command line runs beside the real worker, and two of them take the same
+// fleet's Commands and sweeps.
+func TestAFleetHasOneWorkerProcessAtATime(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	runs, pidFile := filepath.Join(dir, "runs"), filepath.Join(dir, "pid")
+	var mu sync.Mutex
+	f := fleetIn(t, dir, "a")
+	f.Env = map[string]string{"GEN": "1"}
+	readings := 0
+	read := make(chan struct{}, 1)
+	list := func() ([]spec.Fleet, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		readings++
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		return []spec.Fleet{f}, nil
+	}
+	s := newSaid()
+	c := spec.Workers{
+		Program: standin.Place(t, dir, "worker"),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		// A worker that takes 300 ms to end once asked: a pool that does not wait for it has two alive.
+		Env: func(spec.Fleet) []string {
+			return append(testkit.Clean(os.Environ()), "SKEIN_STANDIN_WORKER_RUNS="+runs, "SKEIN_STANDIN_WORKER_PID="+pidFile, "SKEIN_STANDIN_WORKER_LINGER_MS=300")
+		},
+		Fleets: list,
+		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	}
+	inBackground(t, c)
+	pidNow := func() int {
+		b, _ := os.ReadFile(pidFile)
+		n, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+		return n
+	}
+	until(t, s, read, "the first worker", func() bool { return ran(runs, "a") == 1 && pidNow() > 0 })
+	mu.Lock()
+	readings = 0
+	mu.Unlock()
+	until(t, s, read, "ten readings of the same list", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return readings >= 10
+	})
+	if got := ran(runs, "a"); got != 1 {
+		t.Fatalf("the same list read again started a worker: %d runs\n%s", got, s)
+	}
+
+	pids := []int{pidNow()}
+	for gen := 2; gen <= 4; gen++ {
+		mu.Lock()
+		f.Env = map[string]string{"GEN": strconv.Itoa(gen)}
+		mu.Unlock()
+		last := pids[len(pids)-1]
+		until(t, s, read, "a worker for the new environment", func() bool { return ran(runs, "a") == gen && pidNow() != last && pidNow() > 0 })
+		pids = append(pids, pidNow())
+		for i, pid := range pids {
+			want := spec.No
+			if i == len(pids)-1 {
+				want = spec.Yes
+			}
+			if got := proc.Alive(pid, ""); got != want {
+				t.Errorf("after generation %d: worker %d (pid %d) alive = %v, want %v\n%s", gen, i+1, pid, got, want, s)
+			}
+		}
 	}
 }

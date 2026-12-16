@@ -146,39 +146,31 @@ var _ spec.BindingLister = (*Writer)(nil)
 // Bindings is spec.BindingLister's: every binding of project, read from the
 // database in one query, ordered by agent. A row that cannot be read fails
 // the list, so none is missing without saying so.
-func (w *Writer) Bindings(ctx context.Context, project string) ([]spec.Binding, error) {
-	rows, err := w.s.db.QueryContext(ctx, `SELECT agent FROM bindings WHERE project = ? ORDER BY agent`, project)
+func (w *Writer) Bindings(ctx context.Context, project string) (out []spec.Binding, err error) {
+	rows, err := w.s.db.QueryContext(ctx, bindingList, project)
 	if err != nil {
 		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
 	}
-	agents, err := agentsOf(rows)
-	if err != nil {
-		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
-	}
-	out := make([]spec.Binding, 0, len(agents))
-	for _, a := range agents {
-		b, err := bindingOf(ctx, w.s.db, project, a)
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	out = []spec.Binding{}
+	for rows.Next() {
+		var agent string
+		b, err := scanBinding(rows, project, &agent)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list %s's bindings: %w", project, err)
 		}
 		out = append(out, b)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list %s's bindings: %w", project, err)
 	}
 	return out, nil
 }
 
-// agentsOf is the agent column rows holds, read and closed.
-func agentsOf(rows *sql.Rows) ([]string, error) {
-	defer rows.Close() //nolint:errcheck // a read
-	var agents []string
-	for rows.Next() {
-		var a string
-		if err := rows.Scan(&a); err != nil {
-			return nil, err
-		}
-		agents = append(agents, a)
-	}
-	return agents, rows.Err()
-}
+// bindingList is a fleet's bindings, read whole every time the fleet is read.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var bindingList = hot(`SELECT agent, ` + bindingColumns + ` FROM bindings WHERE project = ? ORDER BY agent`)
 
 // bindingRead is an agent's binding, read for it every time the fleet is read.
 //
@@ -190,16 +182,33 @@ func bindingOf(ctx context.Context, q interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }, project, agent string,
 ) (spec.Binding, error) {
-	b := spec.Binding{Schema: 2, Project: project, Agent: agent}
-	var transcript, cwd, pidStart, source, config, home, account, accountBy, run sql.NullString
-	var pid sql.NullInt64
-	err := q.QueryRowContext(ctx, bindingRead, project, agent).
-		Scan(&b.SessionID, &transcript, &cwd, &pid, &pidStart, &source, &config, &home, &account, &accountBy, &run, &b.At, &b.Step, &b.InTurn)
+	b, err := scanBinding(q.QueryRowContext(ctx, bindingRead, project, agent), project, nil)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return spec.Binding{}, spec.ErrNoBinding
 	case err != nil:
 		return spec.Binding{}, fmt.Errorf("read %s's binding: %w", agent, err)
+	}
+	b.Agent = agent
+	return b, nil
+}
+
+// scanBinding is the binding of project in row's bindingColumns, after its
+// agent where agent is not nil: a list's rows name theirs, and one agent's
+// read knows it.
+func scanBinding(row interface{ Scan(dest ...any) error }, project string, agent *string) (spec.Binding, error) {
+	b := spec.Binding{Schema: 2, Project: project}
+	var transcript, cwd, pidStart, source, config, home, account, accountBy, run sql.NullString
+	var pid sql.NullInt64
+	dest := []any{&b.SessionID, &transcript, &cwd, &pid, &pidStart, &source, &config, &home, &account, &accountBy, &run, &b.At, &b.Step, &b.InTurn}
+	if agent != nil {
+		dest = append([]any{agent}, dest...)
+	}
+	if err := row.Scan(dest...); err != nil {
+		return spec.Binding{}, err
+	}
+	if agent != nil {
+		b.Agent = *agent
 	}
 	b.Transcript, b.Cwd, b.PIDStart, b.Source, b.Config = transcript.String, cwd.String, pidStart.String, source.String, config.String
 	b.Home, b.Account, b.AccountBy, b.RunID, b.At = home.String, account.String, accountBy.String, run.String, b.At.UTC()

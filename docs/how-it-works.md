@@ -137,6 +137,8 @@ machine.toml, a time in whole seconds. `safety_round` is another: how often a fl
 a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
 a round.
 
+**Where a worker's memory goes.** `SKEIN_WORKER_PROFILE=<folder>` in the Engine's environment makes each worker write its allocation profile into the folder as each round ends (`allocs-<time>.pprof`, the last 5 kept); unset, it writes nothing. Two profiles a round apart give that round: `go tool pprof -sample_index=alloc_space -top -base <earlier> <skein binary> <later>`.
+
 **Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'
 folders, runs beside a fleet's rounds in its worker, never in one: the round that finds it due
 takes the machine's one prune (a lock in skein's state, so one fleet's worker prunes for all,
@@ -183,6 +185,15 @@ when it changes, and from the third failed round in a row tells the roster's top
 spell, closing no other notice. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
+
+**A worker's Go memory.** A fleet's worker holds its Go heap to a soft limit, so the collector hands
+back what a first read of every transcript took. The limit follows the worker's live heap: four times
+what the last collection kept, read again every 15 seconds, and never below 256 MiB. A limit near the
+live heap saves nothing and costs CPU, because the collector runs without end against it while a
+round allocates. `worker_memory` under `[engine]` in machine.toml fixes the limit at a size (`"1G"`,
+at least `"64M"`), and `"off"` sets none. `worker_gc` is the collector's GOGC percent (Go's own 100
+unless set, at least 25). A worker reads both as it starts, and `GOMEMLIMIT` or `GOGC` in its
+environment wins over them.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its worker started, or `held` since the time it was held after N ends

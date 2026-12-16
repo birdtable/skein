@@ -1,0 +1,2 @@
+body: '- A worker can say where its memory goes: with `SKEIN_WORKER_PROFILE=<folder>` set in the Engine''s environment, each worker writes its allocation profile into the folder as a round ends, the last five kept, for `go tool pprof`. Unset, it writes nothing.'
+time: 2026-12-16T03:05:00.000000+00:00
