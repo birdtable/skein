@@ -53,7 +53,18 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
 		Woke: func(a plan.Agent) error {
 			return holdsOf(fl.Dirs, fl.Roster.Project).LetGo(a.Name)
-		}}
+		},
+		Claim:   func(agent string) (func(), bool) { return loop.Claim(fl.Roster.Project, agent) },
+		Outside: fl.outside()}
+}
+
+// outside is Apply's step out of the fleet's turn fl's command holds, nil
+// for a round's, which holds its turn through its starts.
+func (fl *crew) outside() func(context.Context, func(context.Context)) {
+	if fl.turn == nil {
+		return nil
+	}
+	return fl.turn.outside
 }
 
 // Asked reads the stand-down written for agent (loop.Requests).

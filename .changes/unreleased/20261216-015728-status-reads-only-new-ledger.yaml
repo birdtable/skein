@@ -1,2 +1,0 @@
-body: '- `skein status` no longer asks skein-engine for the fleet''s whole ledger to say which agents are queued: it takes the place the Engine''s worker kept with its reading and asks only for the lines past it. Its cost grew with every day the fleet kept, about 3.7 times as much at a week as at one day.'
-time: 2026-12-16T01:57:28.000000+01:00

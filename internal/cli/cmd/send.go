@@ -223,6 +223,17 @@ func wakeTurn(ctx context.Context, fl *crew, name string) (release func(), why s
 	return release, ""
 }
 
+// hold is the turn release lets go held as fl's (fl.turn), which a start
+// the wake applies steps out of while it launches, and what lets it go; a
+// dry run took no turn, and holds none.
+func (fl *crew) hold(release func()) func() {
+	if con.DryRun() {
+		return release
+	}
+	fl.turn = holding(fl.Roster.Project, release)
+	return fl.turn.let
+}
+
 // wake is release's work for name, with more notes taken to be held than
 // the inbox holds: a dry run's send has not posted its own. posted is a
 // send's note in the inbox, which the wake is for whether or not the rest
@@ -239,7 +250,7 @@ func wake(fl *crew, name string, more int, posted bool) int {
 		leftHeld(fl.Dirs, fl.Roster.Project, name, why)
 		return ending.As(ending.Busy, ui.End(ui.Refused(why)))
 	}
-	defer release()
+	defer fl.hold(release)()
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}

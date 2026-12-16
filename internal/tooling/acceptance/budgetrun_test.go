@@ -122,6 +122,9 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		t.Fatalf("the fleet's ledger: %d lines, %v", n, err)
 	}
 	t.Logf("%d agents, %d days: the ledger's %d lines appended in %s", s.Agents, s.Days, s.Agents*s.Days*s.Ledger, time.Since(began).Round(time.Second))
+	if n, err := perf.AppendRecentEvents(build, fleetDB, s, time.Now()); err != nil || n != s.Agents*s.Recent {
+		t.Fatalf("the fleet's day in the window: %d events, %v", n, err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
@@ -149,8 +152,28 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / float64(len(rounds))
 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
 	}
+	if heap, ok := workerHeap(ctx, t, client); ok {
+		c.Counts[perf.HeapInuse] = heap
+	}
 	out.Costs = append([]perf.Cost{c}, out.Costs...)
 	return out
+}
+
+// workerHeap is the fleet's worker's Go heap in use, as it last told the
+// Engine, once its rounds ran: what its window of the day's events keeps,
+// and what its next collection frees. false where no worker told one.
+func workerHeap(ctx context.Context, t *testing.T, client engineclient.Client) (float64, bool) {
+	t.Helper()
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	for _, p := range own.Processes {
+		if p.Fleet == perf.Project && p.GoHeapInuse != nil {
+			return float64(*p.GoHeapInuse), true
+		}
+	}
+	return 0, false
 }
 
 // budgetRoster is the roster init writes for the made-up fleet, grown to
@@ -180,8 +203,11 @@ func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...s
 // runs: its own allocations and calls into C around each, less what the
 // reading of them costs. The Engine's cost is every asker's, so a run a
 // round of the worker overlapped counts that round's door reads too: the
-// run makes up to twice budgetRuns runs and takes the mean of those no
-// round overlapped, or of every run where each was overlapped, said.
+// mean is of the runs no round the worker has told of overlapped, or of
+// every run where each was, said. It makes budgetRuns runs and waits for
+// no round after them: each send writes ledger lines a round then reads,
+// and a longer phase takes in the safety rounds that catch up on them, so
+// either would raise the rounds' lines measured beside the commands.
 func served(ctx context.Context, t *testing.T, client engineclient.Client, run func(...string) clitest.Result, args []string) perf.Cost {
 	t.Helper()
 	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
@@ -191,7 +217,7 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 	}
 	var runs []ran
 	was := engineRoutes(ctx, t, client)
-	for range 2 * budgetRuns {
+	for range budgetRuns {
 		before, from := engineCost(ctx, t, client), time.Now()
 		r := run(args...)
 		if r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
@@ -206,11 +232,10 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 		runs = append(runs, ran{interval{from, time.Now()}, spent{max(d.AllocBytes-reading.AllocBytes, 0), max(d.CgoCalls-reading.CgoCalls, 0)}})
 	}
 	logRoutes(t, args[0], was, engineRoutes(ctx, t, client), len(runs))
-	workerRounds(ctx, t, client, runs[len(runs)-1].when.to)                     // waited for: a round after the last run, so each that overlapped one is told
 	rounds := workerRounds(ctx, t, client, runs[0].when.from.Add(-time.Minute)) // every round that could overlap a run
 	var clean []ran
 	for _, r := range runs {
-		if !slices.ContainsFunc(rounds, func(x spec.EngineRound) bool { return span(x).overlaps(r.when) }) && len(clean) < budgetRuns {
+		if !slices.ContainsFunc(rounds, func(x spec.EngineRound) bool { return span(x).overlaps(r.when) }) {
 			clean = append(clean, r)
 		}
 	}

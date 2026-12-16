@@ -1,2 +1,0 @@
-body: '- A worker restarted with the Engine no longer reads every transcript from its first byte when the Engine''s door has not yet answered: that round reads nothing and says so in one line, and the next goes on from where the record holds each file. A restart had cost each large fleet gigabytes a round for a quarter of an hour.'
-time: 2026-12-16T03:15:00.000000+00:00
