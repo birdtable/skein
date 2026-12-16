@@ -3,6 +3,7 @@ package phase
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -170,5 +171,49 @@ func TestACachedPhaseSaysSoAndAFreshReadGoesToTheSource(t *testing.T) {
 	}
 	if r := Read(context.Background(), f, down, Options{Dirs: dirs, Fetch: true, Fresh: true, Now: clock(now.Add(time.Hour))}); r.Known() {
 		t.Errorf("a fresh read whose source is down and whose cache is past max_age read as known: %+v", r)
+	}
+}
+
+// A phase cache file that has not moved is read once, and one rewritten is
+// read again.
+//
+// What it costs when this fails: either every tool call of every agent reads
+// and parses phase.json again, or a changed phase is not seen.
+func TestAPhaseCacheFileIsReadOnceUntilItMoves(t *testing.T) {
+	t.Parallel()
+	dirs := stateDirs(t)
+	path, err := CachePath(dirs, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := func(body string, size int) {
+		t.Helper()
+		if err := writeCache(path, cached{At: now, Body: []byte(body + strings.Repeat(" ", size))}); err != nil {
+			t.Fatal(err)
+		}
+		old := time.Now().Add(-time.Hour)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(`{"phase":"paused"}`, 0)
+	// A hit hands back the body kept for this path, the same bytes each time;
+	// a miss reads and parses the file again, a body of its own. Counting
+	// the distinct bodies is per path: caches.Counts() is the package's, and
+	// a parallel test's reads move it.
+	bodies := map[*byte]bool{}
+	for range 5 {
+		c, ok := readCache(path)
+		if !ok || !strings.Contains(string(c.Body), "paused") {
+			t.Fatalf("read %q, %v; want paused", c.Body, ok)
+		}
+		bodies[&c.Body[0]] = true
+	}
+	if len(bodies) != 1 {
+		t.Errorf("five reads of an unmoved file gave %d bodies; want one, read once", len(bodies))
+	}
+	put(`{"phase":"building"}`, 7)
+	if c, ok := readCache(path); !ok || !strings.Contains(string(c.Body), "building") {
+		t.Errorf("after a rewrite read %q, %v; want building", c.Body, ok)
 	}
 }

@@ -1,0 +1,2 @@
+body: '- The watch''s other clocks are kept on time too, not left to the next safety round: a wait on a person reaches the operator as `wait_after` passes, a held note is told as `held_after` passes, and skein''s continue reaches an agent as `turn_retry_gap` passes after a failed turn, or as `limit_resume_after` passes after its account''s limit resets.'
+time: 2026-12-16T04:00:00.000000+01:00

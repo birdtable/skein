@@ -48,8 +48,9 @@ const NoFloor time.Duration = -1
 // that the worker's Commands wait on. Triggers within it are one round.
 const Gap = 5 * time.Second
 
-// A Watcher runs a round, then waits for a trigger, a held start's own
-// lift time, or the floor, and runs the next. Its timers are real, so a
+// A Watcher runs a round, then waits for a trigger, the time the plan comes
+// due on its own (Plan.NextDue: a held start's lift, an idle agent
+// parkable), or the floor, and runs the next. Its timers are real, so a
 // test runs it in a synctest bubble.
 type Watcher struct {
 	// Round plans and applies once, and returns the plan it applied.
@@ -101,7 +102,8 @@ func (w *Watcher) Run(ctx context.Context) error {
 		done()
 		ended := time.Now()
 		var lift <-chan time.Time
-		if next := p.Next(); next != nil {
+		next, nextWhy := p.NextDue()
+		if next != nil {
 			lift = time.After(max(time.Until(*next), time.Second))
 		}
 		if w.Every != nil {
@@ -121,7 +123,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 				return nil
 			}
 		case <-lift:
-			why = "a held start's limit reset"
+			why = nextWhy
 		case <-safety:
 			why = "the safety round"
 		}

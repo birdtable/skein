@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
@@ -143,16 +145,35 @@ func Unarmed(ctx context.Context, r spec.HookReads, armer spec.HookArmer, clones
 // naming its agents: read from the clone's config, never by running hatch.
 // What could not be read is doctor's to say.
 func PointsOff(ctx context.Context, r spec.HookReads, clones func(func(agent, repo, main, hooks string) bool)) []string {
-	var off []string
-	for _, c := range cloned(r, clones) {
-		if a, err := ArmOf(ctx, r, c.repo, c.main, c.hooks); err != nil || a == nil {
-			continue
-		}
-		if ok, where, err := r.PointsArmed(ctx, c.main); err == nil && !ok {
-			off = append(off, fmt.Sprintf("%s: %s's pushes run hooks from %s, not the armed folder; doctor reads why", c.who, c.repo, cmp.Or(where, "git's own folder")))
-		}
+	cs := cloned(r, clones)
+	lines := make([]string, len(cs))
+	var g errgroup.Group
+	g.SetLimit(pointsOffAtOnce)
+	for i, c := range cs {
+		g.Go(func() error {
+			lines[i] = pointsOff(ctx, r, c)
+			return nil
+		})
 	}
-	return off
+	if err := g.Wait(); err != nil { // no read returns one: each keeps its own failure as no line, as before
+		return nil
+	}
+	return slices.DeleteFunc(lines, func(l string) bool { return l == "" })
+}
+
+// pointsOffAtOnce is how many clones PointsOff reads at once: each read is a few
+// git runs, so a roster of 35 clones read one after another took seconds.
+const pointsOffAtOnce = 8
+
+// pointsOff is c's line for PointsOff, "" where the clone is armed or not read.
+func pointsOff(ctx context.Context, r spec.HookReads, c *armClone) string {
+	if a, err := ArmOf(ctx, r, c.repo, c.main, c.hooks); err != nil || a == nil {
+		return ""
+	}
+	if ok, where, err := r.PointsArmed(ctx, c.main); err == nil && !ok {
+		return fmt.Sprintf("%s: %s's pushes run hooks from %s, not the armed folder; doctor reads why", c.who, c.repo, cmp.Or(where, "git's own folder"))
+	}
+	return ""
 }
 
 // armClone is a main clone and the agents that start in it.

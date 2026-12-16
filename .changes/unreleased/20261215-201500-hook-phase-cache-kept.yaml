@@ -1,0 +1,2 @@
+body: '- The Engine reads the phase cache file once and keeps it until the file changes, not on every tool call of every agent.'
+time: 2026-12-15T20:15:00.000000+01:00

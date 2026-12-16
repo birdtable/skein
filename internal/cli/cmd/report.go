@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/plan"
 	morning "github.com/birdtable/skein/internal/report"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -74,15 +75,27 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 		return nil, err
 	}
 	st, code := ReadStatus(ctx, d, f.Path())
-	return watchRound(ctx, f, st, code == 0, n, now, nil)
+	sent, _, err := watchRound(ctx, f, roundStatus{st, code == 0}, n, now, nil)
+	return sent, err
 }
 
-// watchRound is WatchRound on the status st, unread where ok is false:
-// the watch hands it the status its plan was read from, so a round
-// derives the fleet once.
-func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
-	g := watchGather(ctx, f, st, ok, now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+// roundStatus is the status a watch round reads, and whether it read:
+// unread where ok is false.
+type roundStatus struct {
+	report StatusReport
+	ok     bool
+}
+
+// watchRound is WatchRound on the status rs: the watch hands it the status
+// its plan was read from, so a round derives the fleet once. Its Due is the
+// first agent's finding to come due on its own, its stall, its wait on a
+// person or its held notes, zero where none waits on a time, which the
+// worker's round waits for.
+func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, plan.Due, error) {
+	st := rs.report
+	g := watchGather(ctx, f, st, rs.ok, now)
+	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+	return sent, g.due, err
 }
 
 // watchGather is what a watch round reads of f: the last day's events by
@@ -125,14 +138,20 @@ type fleet struct {
 	logsErr   []string
 	findings  []watch.Finding
 	unread    []string
+	// due is the first agent's finding to come due on its own, its stall,
+	// its wait on a person or its held notes, zero where none waits on a
+	// time (watch.Due)
+	due plan.Due
 }
 
 // gatherFleet is what the report and the watch read of f, with st its
 // status, unread where ok is false: no run log, which only the report reads
-// (reportGather). The agents' bindings are read in one list.
+// (reportGather). The agents' bindings and held notes are each read in one
+// list.
 func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, w window, now time.Time) fleet {
 	var g fleet
 	ctx = bound.Cached(ctx, st.dirs, f.Project) // every agent's binding from one list, not a call an agent
+	defer inbox.ReadOnce(st.dirs, f.Project)()  // and every agent's held notes
 	byName := map[string]AgentStatus{}
 	if !ok {
 		g.unread = append(g.unread, "the session list: every agent's state is unknown")
@@ -184,6 +203,9 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			wa.Held, wa.HeldSince, wa.HeldFrom = w.N, w.Since, onRoster(f, w.From)
 		}
 		g.findings = append(g.findings, watch.Assess(wa, byAgent[a.Name], now, th)...)
+		if at, why := watch.Due(wa, byAgent[a.Name], now, th); !at.IsZero() && (g.due.At.IsZero() || at.Before(g.due.At)) {
+			g.due = plan.Due{At: at, Why: a.Name + " " + why}
+		}
 	}
 	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
 	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, After: mc.Notify.QuietDuration(), Now: now}, stalled), append(g.unread, jobsUnread...)

@@ -70,7 +70,7 @@ func queuedFresh(t *testing.T, fresh bool, want string) {
 		t.Fatalf("the queue line after a round: %+v %v, want fresh %v", q, ok, fresh)
 	}
 
-	swap(t, &machineInfo, func(string) machine.Info { a := int64(64 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
+	swap(t, &MachineInfo, func(string) machine.Info { a := int64(64 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
 	before = len(p.starts())
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || len(p.starts()) != before+1 {
 		t.Fatalf("up with room: exit %d starts %v\n%s", code, p.starts(), out)

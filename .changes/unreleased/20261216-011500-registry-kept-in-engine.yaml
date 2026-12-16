@@ -1,0 +1,2 @@
+body: '- A hook call answers faster. To find a fleet''s roster, the Engine read its own socket''s address from a file, made a request to itself and ran a database statement on every hook call. It now reads the registry of projects from memory, kept from the first read until a project is registered or forgotten.'
+time: 2026-12-16T01:15:00.000000+00:00

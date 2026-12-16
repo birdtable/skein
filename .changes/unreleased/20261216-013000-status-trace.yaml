@@ -1,0 +1,2 @@
+body: '- `SKEIN_STATUS_TRACE=1 skein status` prints a line on stderr for each git, claude, tmux, Superset and Engine read, with the time it took, so a slow status says where it waited.'
+time: 2026-12-16T01:30:00.000000+01:00

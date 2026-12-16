@@ -279,6 +279,10 @@ func (f *Launcher) RunsAs(_ context.Context, h spec.Handle) (int, error) {
 	return s.runs, nil
 }
 
+// ListsAsOne marks ListAll as List's ask over every project (spec.OneAsker),
+// as tmux's is.
+func (f *Launcher) ListsAsOne() {}
+
 // ListAll is every session held, of every project, and the ones the test
 // gave f that skein did not start (R2), each once.
 func (f *Launcher) ListAll(context.Context) ([]spec.Labelled, error) {

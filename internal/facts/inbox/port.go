@@ -21,7 +21,7 @@ type Port struct {
 // store is p's Store.
 func (p Port) store() Store {
 	if p.Store != nil {
-		return p.Store
+		return readOnce{p.Store}
 	}
 	return store()
 }

@@ -182,20 +182,35 @@ func appendWrite(line []byte, head *spec.Head) write {
 	}
 }
 
+// contentRow keeps a payload by its digest, and ledgerInsert is a ledger line's
+// row, both hot (hot.go): every decision a hook records writes one of each.
+var (
+	contentRow   = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	ledgerInsert = hot(ledgerRowText())                                                            //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	headRead     = hot(`SELECT seq, hash FROM ledger WHERE machine = ? ORDER BY seq DESC LIMIT 1`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+)
+
+// ledgerRowText is the insert of a ledger row: the columns putRow's values
+// follow in order.
+func ledgerRowText() string {
+	cols := []string{memberMachine, memberSeq, memberAt, memberAction, memberClass, keyDigest, keyPrev, keyHash}
+	for _, c := range ledgerText() {
+		cols = append(cols, c.column)
+	}
+	return `INSERT INTO ledger ("` + strings.Join(cols, `", "`) + `") VALUES (` + strings.Repeat("?, ", len(cols)-1) + `?)`
+}
+
 // putRow writes l's payload and its ledger row.
 func putRow(ctx context.Context, tx *sql.Tx, l sealedLine) error {
 	r := l.row
-	if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`,
-		l.digest, l.payload); err != nil {
+	if _, err := tx.ExecContext(ctx, contentRow, l.digest, l.payload); err != nil {
 		return fmt.Errorf("keep ledger line %d's payload: %w", r.seq, err)
 	}
-	cols := []string{memberMachine, memberSeq, memberAt, memberAction, memberClass, keyDigest, keyPrev, keyHash}
 	vals := []any{r.machine, r.seq, r.at.UTC(), r.action, r.class, unhex(l.digest), unhex(l.prev), unhex(l.hash)}
-	for i, c := range ledgerText() {
-		cols, vals = append(cols, c.column), append(vals, r.text[i])
+	for i := range textColumns {
+		vals = append(vals, r.text[i])
 	}
-	q := `INSERT INTO ledger ("` + strings.Join(cols, `", "`) + `") VALUES (` + strings.Repeat("?, ", len(cols)-1) + `?)` //nolint:gosec // column names from this file, quoted since at and by are DuckDB's words; values bound
-	if _, err := tx.ExecContext(ctx, q, vals...); err != nil {
+	if _, err := tx.ExecContext(ctx, ledgerInsert, vals...); err != nil {
 		return fmt.Errorf("put %s's ledger line %d: %w", r.machine, r.seq, err)
 	}
 	mark(ctx, spec.Moved{Table: spec.MovedLedger, Agent: r.text[textAgent].String, What: r.action})
@@ -210,7 +225,7 @@ func headOf(ctx context.Context, q interface {
 ) (spec.Head, error) {
 	var h spec.Head
 	var hash []byte
-	err := q.QueryRowContext(ctx, `SELECT seq, hash FROM ledger WHERE machine = ? ORDER BY seq DESC LIMIT 1`, machine).Scan(&h.Seq, &hash)
+	err := q.QueryRowContext(ctx, headRead, machine).Scan(&h.Seq, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return spec.Head{}, nil
 	}
