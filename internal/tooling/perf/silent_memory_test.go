@@ -61,13 +61,13 @@ func TestTheMemoryFiguresRedOnAHeldCopyOfTheRowsAndPassQuiet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := CheckSilent(figs, SilentLimits{SilentMemoryIdle: {"engine": {Limit: &most}}}); len(got) != 1 || !strings.Contains(got[0], "unread") {
+	if got := CheckSilent(figs, SilentLimits{SilentMemoryIdle: {"engine": {Limit: &most}}}); len(got) != 1 || !strings.Contains(got[0], unreadCell) {
 		t.Errorf("an unread figure with a limit: %q", got)
 	}
 	if got := CheckSilent(figs, nil); len(got) != 0 {
 		t.Errorf("an unread figure with no limit is red: %q", got)
 	}
-	if tab := SilentTable("quiet", figs, nil); !strings.Contains(tab, "unread") || !strings.Contains(tab, "the system gave no footprint") {
+	if tab := SilentTable("quiet", figs, nil); !strings.Contains(tab, unreadCell) || !strings.Contains(tab, "the system gave no footprint") {
 		t.Errorf("the table does not say unread:\n%s", tab)
 	}
 }
