@@ -4,11 +4,11 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 // reader is the Host's reader of project's agents, over this machine.
@@ -33,8 +33,8 @@ func markAsked(f *formation.Formation, r *StatusReport) {
 		if !contract.State(a.State).Running() || strings.Contains(a.Note, "stand-down asked") {
 			continue
 		}
-		rq, err := standdown.Read(r.dirs, f.Project, a.Name)
-		if err != nil || standdown.Delivered(r.dirs, f.Project, a.Name, rq) || !standdown.RefusedAt(r.dirs, f.Project, a.Name, rq).IsZero() {
+		rq, err := standdowns.Read(r.dirs, f.Project, a.Name)
+		if err != nil || standdowns.Delivered(r.dirs, f.Project, a.Name, rq) || !standdowns.RefusedAt(r.dirs, f.Project, a.Name, rq).IsZero() {
 			continue
 		}
 		a.Note = strings.TrimPrefix(a.Note+"; asked to stand down at "+rq.Asked.Local().Format("15:04")+
