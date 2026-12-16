@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -140,6 +141,44 @@ func fleetTurn(ctx context.Context, project string) func() {
 	}
 	release, _ := loop.Turn(ctx, project)
 	return release
+}
+
+// heldTurn is the fleet's turn as a command holds it (fleetTurn), which the
+// command's starts let go while their folders are made and they launch, and
+// take again to write what they did (plan.Deps.Outside): a round waits on
+// no git and no launcher of a start the worker serves.
+type heldTurn struct {
+	project string
+	mu      sync.Mutex
+	release func()
+}
+
+// holding is project's turn, held through release.
+func holding(project string, release func()) *heldTurn {
+	return &heldTurn{project: project, release: release}
+}
+
+// let lets the turn go, the one last taken, once.
+func (t *heldTurn) let() {
+	t.mu.Lock()
+	release := t.release
+	t.release = func() {}
+	t.mu.Unlock()
+	release()
+}
+
+// outside runs slow with the turn let go, and waits for it again before it
+// returns: one ctx ends waiting for is not held, and what follows goes on
+// alone, as fleetTurn's does.
+func (t *heldTurn) outside(ctx context.Context, slow func(context.Context)) {
+	t.let()
+	defer func() {
+		release := fleetTurn(ctx, t.project)
+		t.mu.Lock()
+		t.release = release
+		t.mu.Unlock()
+	}()
+	slow(ctx)
 }
 
 // turnWithin is the fleet's turn if it frees within d (fleetTurn), else

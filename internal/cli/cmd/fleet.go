@@ -55,6 +55,9 @@ type crew struct {
 	budgets budgetsKept
 	// by is when the command's own --wait ends, zero where it has none: no hand-off to the Engine is waited on past it and enginecmd.Margin.
 	by time.Time
+	// turn is the fleet's turn the command holds, which its starts step
+	// out of while they launch; nil for a round, which holds its own.
+	turn *heldTurn
 }
 
 // openFleet reads the project at file: its config, kept while its files
