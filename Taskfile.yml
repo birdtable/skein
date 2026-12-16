@@ -96,10 +96,13 @@ vars:
   # and the origin drain branches: a branch stacked on a drain adds a few commits to it, and read
   # against main it linted and scanned everything the drain holds, which is public already and which
   # the drain's own proof checks. Every other run, a drain's push too, reads against origin/main.
+  # Only a drain that holds one of the branch's own commits can be nearer than main, so those alone
+  # are counted (for-each-ref --contains): a count for each of the 145 drains took 36 s at load 20.
   BASE:
     sh: >-
-      {{if and .BRANCHPUSH (not .DRAIN)}}b=origin/main; if n=$(git rev-list --count "$b..HEAD" 2>/dev/null); then
-      for r in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/drain-*'); do
+      {{if and .BRANCHPUSH (not .DRAIN)}}b=origin/main; if n=$(git rev-list --count "$b..HEAD" 2>/dev/null) && [ "$n" -gt 0 ]; then
+      a=; for c in $(git rev-list "$b..HEAD"); do a="$a --contains=$c"; done;
+      for r in $(git for-each-ref --format='%(refname:short)' $a 'refs/remotes/origin/drain-*'); do
       c=$(git rev-list --count "$r..HEAD"); if [ "$c" -lt "$n" ]; then b=$r; n=$c; fi; done; fi; echo "$b"{{else}}echo origin/main{{end}}
   # A full push of a tree E2E proved with task verify skips the check:
   # skein proven's line, and empty where skein is not installed or the tree is not proven. A push
