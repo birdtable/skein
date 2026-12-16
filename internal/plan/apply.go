@@ -85,9 +85,11 @@ type Deps struct {
 	// nothing.
 	Running func(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error)
 	// Room, when set, is the machine's turn on what its fleets share, taken
-	// as a start launches: it reads the machine's sessions and memory again
-	// under the turn, and answers a *RoomRefusal where the start no longer
-	// fits. done is told whether the launch was made, and lets the turn go.
+	// just before a start launches and let go before the launch: it reads
+	// the machine's sessions and memory again under the turn and claims the
+	// start's place, or answers a *RoomRefusal where the start no longer
+	// fits. done is told whether the launch was made, and lets the claim of
+	// one not made go.
 	Room func(ctx context.Context, a Agent, act Action) (done func(launched bool), err error)
 	// Host, when set, takes each start, sleep and park as Apply comes to
 	// it, and carry does it: the machine that hosts the agent says whether

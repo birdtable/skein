@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
@@ -20,32 +21,45 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// racing is the machine's launcher, shared by two fleets, whose launch waits
-// until both fleets have counted the machine, or a moment has passed: two
-// fleets that both count before either launches both start, and the turn
-// is what keeps the second count after the first launch.
+// racing is the machine's room, shared by two fleets, whose read of the
+// starts' claims answers only once both fleets have read them, or a moment
+// has passed: two fleets that both read before either claims both start, and
+// the turn is what keeps the second read after the first claim.
 type racing struct {
-	*fakelauncher.Launcher
-	mu      sync.Mutex
-	counted int
-	both    chan struct{}
+	*speccontract.Kept
+	mu   sync.Mutex
+	read int
+	both chan struct{}
 }
 
-func (r *racing) ListAll(ctx context.Context) ([]spec.Labelled, error) {
+func (r *racing) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHolding, error) {
+	rows, err := r.Kept.RoomHeld(ctx, machine)
 	r.mu.Lock()
-	if r.counted++; r.counted == 2 {
+	if r.read++; r.read == 2 {
 		close(r.both)
 	}
 	r.mu.Unlock()
-	return r.Launcher.ListAll(ctx)
-}
-
-func (r *racing) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
 	select {
 	case <-r.both:
 	case <-time.After(200 * time.Millisecond):
 	}
-	return r.Launcher.Start(ctx, project, agent, c)
+	return rows, err
+}
+
+// slowLauncher is the machine's launcher, whose launch waits as racing's read
+// does: the first start is still launching when the second fleet counts,
+// so only its claim can stop the second.
+type slowLauncher struct {
+	*fakelauncher.Launcher
+	room *racing
+}
+
+func (l slowLauncher) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
+	select {
+	case <-l.room.both:
+	case <-time.After(200 * time.Millisecond):
+	}
+	return l.Launcher.Start(ctx, project, agent, c)
 }
 
 // fleetOf is one fleet's Apply of a start of builder, through the turn on
@@ -96,10 +110,11 @@ func TestTwoFleetsWaitingOnOneFreedPlaceStartExactlyOne(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			l := &racing{Launcher: fakelauncher.New(), both: make(chan struct{})}
+			room := &racing{Kept: &speccontract.Kept{}, both: make(chan struct{})}
+			l := slowLauncher{Launcher: fakelauncher.New(), room: room}
 			l.Hold("acme", "hub") // the one place of two the machine cap leaves
 			turn := RoomTurn{Locker: &machine.Fake{}, Path: "/state/_machine/room.lock", Wait: 5 * time.Second, Guards: c.guards,
-				Room: &speccontract.Kept{}, Machine: "box", Now: func() time.Time { return time.Now() }}
+				Room: room, Machine: "box", Now: time.Now}
 			fleets := map[string]*fleetOf{"acme": {}, "tidy": {}}
 			results := map[string][]plan.Result{}
 			var mu sync.Mutex
@@ -158,7 +173,8 @@ func TestATurnNotTakenInItsWaitQueuesTheStartAsUnread(t *testing.T) {
 	defer held.Release()
 	l := fakelauncher.New()
 	f := &fleetOf{}
-	turn := RoomTurn{Locker: lock, Path: "/state/_machine/room.lock", Wait: 50 * time.Millisecond, Guards: new(contract.Registry), Machine: "box", Now: time.Now}
+	turn := RoomTurn{Locker: lock, Path: "/state/_machine/room.lock", Wait: 50 * time.Millisecond, Guards: new(contract.Registry),
+		Room: &speccontract.Kept{}, Machine: "box", Now: time.Now}
 	agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: config.Effective{Agent: "builder", Kind: "builder"}}}
 	p := plan.Plan{Project: "tidy", Actions: []plan.Action{{Do: plan.Start, Agent: "builder", Reason: "declared, not running"}}}
 	res := plan.Apply(t.Context(), p, agents, map[string]plan.Observed{}, f.deps("tidy", l, turn))
@@ -170,10 +186,78 @@ func TestATurnNotTakenInItsWaitQueuesTheStartAsUnread(t *testing.T) {
 	}
 }
 
+// slow is a launcher whose launch takes 30 s, as a worktree and a Superset
+// workspace can. It reads whether the machine's turn is held as its launch
+// begins and a second into it, and closes done as its launch returns.
+type slow struct {
+	*fakelauncher.Launcher
+	lock *machine.Fake
+	path string
+	held []bool
+	once sync.Once
+	done chan struct{}
+}
+
+func (s *slow) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
+	defer s.once.Do(func() { close(s.done) })
+	s.held = append(s.held, s.lock.Held(s.path))
+	<-time.After(time.Second) // the bubble's clock: no real wait
+	s.held = append(s.held, s.lock.Held(s.path))
+	<-time.After(29 * time.Second)
+	return s.Launcher.Start(ctx, project, agent, c)
+}
+
+// A launch that takes 30 s holds the machine's turn for its count and its
+// claim alone, never for the launch: the turn is free as the launch begins
+// and a second into it. A second fleet's start in those 30 s takes the
+// turn, counts the first start's claim as a place taken, and is queued
+// before the first launch returns.
+//
+// What it costs when this fails: every fleet's start waits behind another
+// fleet's worktree and Superset workspace, up to tens of seconds each, and
+// a launch slower than the turn's wait queues every other start as unread.
+func TestALaunchOf30SecondsHoldsTheMachinesTurnNoMoreThanASecond(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		two, path, lock := 2, "/state/_machine/room.lock", &machine.Fake{}
+		l := &slow{Launcher: fakelauncher.New(), lock: lock, path: path, done: make(chan struct{})}
+		l.Hold("acme", "hub")
+		turn := RoomTurn{Locker: lock, Path: path, Guards: new(contract.Registry).MustAdd(guard.NameMachine, guard.Machine{Cap: &two}),
+			Room: &speccontract.Kept{}, Machine: "box", Now: time.Now}
+		agents := []plan.Agent{{Name: "builder", Kind: "builder", Effective: config.Effective{Agent: "builder", Kind: "builder"}}}
+		start := func(project string, f *fleetOf) []plan.Result {
+			p := plan.Plan{Project: project, Actions: []plan.Action{{Do: plan.Start, Agent: "builder", Reason: "declared, not running"}}}
+			return plan.Apply(t.Context(), p, agents, map[string]plan.Observed{}, f.deps(project, l, turn))
+		}
+		var first []plan.Result
+		var wg sync.WaitGroup
+		wg.Go(func() { first = start("acme", &fleetOf{}) })
+		<-time.After(2 * time.Second)
+		tidy := &fleetOf{}
+		second := start("tidy", tidy)
+		select {
+		case <-l.done:
+			t.Errorf("the second fleet's start was answered only after the first's launch returned")
+		default:
+		}
+		wg.Wait()
+		if !slices.Equal(l.held, []bool{false, false}) {
+			t.Errorf("the turn was held as the launch began and a second into it: %v, want free both times", l.held)
+		}
+		if len(first) != 1 || first[0].Did != spec.LedgerStarted {
+			t.Fatalf("the first fleet's start: %+v, want started", first)
+		}
+		if len(second) != 1 || second[0].Did != "" || len(tidy.lines) != 1 || tidy.lines[0].Action != spec.LedgerQueued ||
+			!strings.HasPrefix(tidy.lines[0].Reason, "machine cap 2 reached") {
+			t.Errorf("the second fleet's start: %+v, lines %+v, want queued on the machine cap the first's claim filled", second, tidy.lines)
+		}
+	})
+}
+
 // BenchmarkALaunchUnderTheTurnOnAMachineOf160Agents is what the turn adds to
-// one launch of a fleet of 40 on a machine of four such fleets: the lock,
+// one start of a fleet of 40 on a machine of four such fleets: the lock,
 // the machine's sessions listed, its 320 room rows (memory and a login for
-// each agent) read, the two guards, and the launch's memory row written.
+// each agent) read, the two guards, and the start's claim written.
 func BenchmarkALaunchUnderTheTurnOnAMachineOf160Agents(b *testing.B) {
 	l, room, at := fakelauncher.New(), &speccontract.Kept{}, time.Unix(1792500000, 0)
 	for f, project := range []string{"acme", "tidy", "kite", "lark"} {
