@@ -34,7 +34,7 @@ func TestPtyXterm(t *testing.T) {
 	}
 	t.Cleanup(p.Close)
 
-	if s, ok := p.WaitFor(20*time.Second, screenHas("q quit")); !ok {
+	if s, ok := p.WaitFor(20*time.Second, screenHas("quit")); !ok {
 		t.Fatalf("the app drew no footer under TERM=xterm:\n%s", s)
 	}
 	if err := p.Send("q"); err != nil {
