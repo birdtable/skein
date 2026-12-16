@@ -566,12 +566,6 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 		// again. Refused before a dead pane is closed.
 		return "", fmt.Errorf("no conversation to resume: %s has no transcript", o.Session)
 	}
-	if act.Do == Restart {
-		// The pane's process has ended: closing it ends nothing (R3).
-		if err := d.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
-			return "", fmt.Errorf("closing its dead pane: %w", err)
-		}
-	}
 	e := a.Effective
 	if a.Instance {
 		e.Agent = a.Name
@@ -622,6 +616,13 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", fmt.Errorf("could not read who runs %s as it launched, so it was not launched: %w", a.Name, err)
 		case held != "":
 			return "", &runningError{agent: a.Name, held: held}
+		}
+	}
+	if act.Do == Restart {
+		// The pane's process has ended, and no session of the agent's runs,
+		// read again just now (Running): closing it ends nothing (R3).
+		if err := d.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+			return "", fmt.Errorf("closing its dead pane: %w", err)
 		}
 	}
 	h, err := d.Launcher.Start(ctx, project, a.Name, c)
