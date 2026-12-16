@@ -65,3 +65,24 @@ func RowFigures(before, after map[string]int64, took time.Duration) []Figure {
 	}
 	return out
 }
+
+// RowFiguresNet is RowFigures with the cold start's rows taken off: cold is
+// what each table gained in one restart of the Engine with no window, which
+// a window that began with a restart carries too. A table whose gain is
+// below its cold start's is unread, saying so, never a clamped 0 (R5): the
+// cold start was not the same twice, or a prune ran in the window.
+func RowFiguresNet(before, after, cold map[string]int64, took time.Duration) []Figure {
+	if took <= 0 {
+		return []Figure{{Name: SilentRows, Of: "fleet", Unread: "the window took no time"}}
+	}
+	out := RowFigures(before, after, took)
+	for i, f := range out {
+		net := after[f.Of] - before[f.Of] - cold[f.Of]
+		if net < 0 {
+			out[i] = Figure{Name: SilentRows, Of: f.Of, Unread: fmt.Sprintf("the window gained %d rows, fewer than the cold start's %d", after[f.Of]-before[f.Of], cold[f.Of])}
+			continue
+		}
+		out[i].Value = float64(net) * float64(time.Hour) / float64(took)
+	}
+	return out
+}

@@ -126,3 +126,28 @@ func (f *fakeRows) read(context.Context) (map[string]int64, error) {
 	maps.Copy(out, f.counts)
 	return out, nil
 }
+
+// A window that began with a restart gains the restart's rows too: the net
+// figure takes the cold start's off, and a table that gained fewer than the
+// cold start did is unread, never 0.
+func TestRowsNetOfTheColdStartAreUnreadWhenTheyGoBelowIt(t *testing.T) {
+	t.Parallel()
+	got := RowFiguresNet(
+		map[string]int64{"ledger": 10, "events": 10, "steps": 10},
+		map[string]int64{"ledger": 17, "events": 12, "steps": 10},
+		map[string]int64{"ledger": 5, "events": 5, "steps": 0},
+		10*time.Minute)
+	want := map[string]struct {
+		read  bool
+		value float64
+	}{"events": {false, 0}, "ledger": {true, 12}, "steps": {true, 0}}
+	for _, f := range got {
+		w := want[f.Of]
+		if f.Read != w.read || (f.Read && f.Value != w.value) || (!f.Read && f.Unread == "") {
+			t.Errorf("%s: %+v, want read=%v value %v", f.Of, f, w.read, w.value)
+		}
+	}
+	if f := RowFiguresNet(nil, nil, nil, 0); len(f) != 1 || f[0].Read || f[0].Unread == "" {
+		t.Errorf("a window of no time: %+v, want the fleet's figure unread", f)
+	}
+}
