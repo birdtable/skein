@@ -18,24 +18,11 @@ import (
 )
 
 // folds is one agent's answer to each reader, as its lines so far leave
-// it: each field is the walk of read.go it stands for, line by line.
-type folds struct {
-	closed          bool        // ClosedSince
-	lastRan         time.Time   // LastRan
-	unended         []time.Time // Unended
-	relinked        string      // LastRelinked
-	asked, finished bool        // Ending, before its last word
-	fresh           bool        // FreshAsked
-	account         string      // AccountAsked
-	queued          bool        // QueuedSince: whether it waits,
-	queuedAt        time.Time   // and since when
-	ran, clean      spec.Tri    // Ended
-	lastStart       time.Time   // statusread's LastStart
-	reason          string      // the reason of its last queued, refused or blocked line, a refusal's marked,
-	hasReason       bool        // since its last start or resume (Apply's deps)
-}
+// it: each field is the walk of read.go it stands for, line by line, as
+// AgentFolds names them, the shape an IndexState hands on.
+type folds AgentFolds
 
-func newFolds() *folds { return &folds{ran: spec.No, clean: spec.Unread} }
+func newFolds() *folds { return &folds{Ran: spec.No, Clean: spec.Unread} }
 
 // add is f with l, one of its agent's lines, read.
 func (f *folds) add(l Line) {
@@ -43,10 +30,10 @@ func (f *folds) add(l Line) {
 	f.runs(l, start)
 	f.holds(l)
 	if l.Action == Started || l.Action == Resumed || l.Action == Expired {
-		f.queued = false
+		f.Queued = false
 	}
 	if l.Action == Started || l.Action == Resumed {
-		f.hasReason = false
+		f.HasReason = false
 	}
 }
 
@@ -54,24 +41,24 @@ func (f *folds) add(l Line) {
 // what was asked of it since.
 func (f *folds) runs(l Line, start bool) {
 	if l.Action != spec.LedgerDecision {
-		f.closed = l.Action == Closed
+		f.Closed = l.Action == Closed
 		if l.Action != Relinked {
-			f.lastRan = time.Time{}
+			f.LastRan = time.Time{}
 			if start {
-				f.lastRan = l.At
+				f.LastRan = l.At
 			}
 		}
 	}
 	switch {
 	case start:
-		f.unended = append(f.unended, l.At)
-		f.relinked, f.asked, f.finished, f.fresh, f.account = "", false, false, false, ""
-		f.ran, f.clean, f.lastStart = spec.Yes, spec.No, l.At
+		f.Unended = append(f.Unended, l.At)
+		f.Relinked, f.Asked, f.Finished, f.Fresh, f.Account = "", false, false, false, ""
+		f.Ran, f.Clean, f.LastStart = spec.Yes, spec.No, l.At
 	case l.Action == Closed || l.Action == Parked || l.Action == Requested || l.Action == Expired:
-		f.unended = nil
+		f.Unended = nil
 	}
-	if (l.Action == Closed || l.Action == Parked) && f.ran == spec.Yes {
-		f.clean = spec.Yes
+	if (l.Action == Closed || l.Action == Parked) && f.Ran == spec.Yes {
+		f.Clean = spec.Yes
 	}
 }
 
@@ -80,26 +67,26 @@ func (f *folds) runs(l Line, start bool) {
 func (f *folds) holds(l Line) {
 	switch l.Action {
 	case Relinked:
-		f.relinked = l.Account
+		f.Relinked = l.Account
 	case Requested, Parked:
-		f.asked = true
+		f.Asked = true
 	case Closed:
 		if l.Exit != nil && *l.Exit == 0 {
-			f.finished = true
+			f.Finished = true
 		}
 	case Queued:
-		f.fresh = f.fresh || l.Fresh
+		f.Fresh = f.Fresh || l.Fresh
 		if l.Account != "" {
-			f.account = l.Account
+			f.Account = l.Account
 		}
-		if !f.queued {
-			f.queued, f.queuedAt = true, l.At
+		if !f.Queued {
+			f.Queued, f.QueuedAt = true, l.At
 		}
-		f.reason, f.hasReason = l.Reason, true
+		f.Reason, f.HasReason = l.Reason, true
 	case Refused, Blocked:
-		f.reason, f.hasReason = spec.LedgerRefusalMark+l.Reason, true
+		f.Reason, f.HasReason = spec.LedgerRefusalMark+l.Reason, true
 	case Expired:
-		f.fresh, f.account = false, ""
+		f.Fresh, f.Account = false, ""
 	}
 }
 
@@ -252,34 +239,34 @@ func (x *Index) of(agent string) folds {
 }
 
 // ClosedSince is ClosedSince of the lines fed.
-func (x *Index) ClosedSince(agent string) bool { return x.of(agent).closed }
+func (x *Index) ClosedSince(agent string) bool { return x.of(agent).Closed }
 
 // FreshAsked is FreshAsked of the lines fed.
-func (x *Index) FreshAsked(agent string) bool { return x.of(agent).fresh }
+func (x *Index) FreshAsked(agent string) bool { return x.of(agent).Fresh }
 
 // AccountAsked is AccountAsked of the lines fed.
-func (x *Index) AccountAsked(agent string) string { return x.of(agent).account }
+func (x *Index) AccountAsked(agent string) string { return x.of(agent).Account }
 
 // Ending is Ending of the lines fed.
 func (x *Index) Ending(agent string) (asked, finished bool) {
 	f := x.of(agent)
-	return f.asked, f.finished && !f.asked
+	return f.Asked, f.Finished && !f.Asked
 }
 
 // RunsOf is RunsOf of the lines fed, its Unended a slice of its own.
 func (x *Index) RunsOf(agent string) Runs {
 	f := x.of(agent)
-	return Runs{Last: f.lastRan, Unended: slices.Clone(f.unended), Relinked: f.relinked}
+	return Runs{Last: f.LastRan, Unended: slices.Clone(f.Unended), Relinked: f.Relinked}
 }
 
 // Ended is Ended of the lines fed.
 func (x *Index) Ended(agent string) (ran, clean spec.Tri) {
 	f := x.of(agent)
-	return f.ran, f.clean
+	return f.Ran, f.Clean
 }
 
 // LastStart is when the lines fed last started, resumed or adopted agent.
-func (x *Index) LastStart(agent string) time.Time { return x.of(agent).lastStart }
+func (x *Index) LastStart(agent string) time.Time { return x.of(agent).LastStart }
 
 // QueuedSince is QueuedSince of the lines fed, a map of its own.
 func (x *Index) QueuedSince() map[string]time.Time {
@@ -287,8 +274,8 @@ func (x *Index) QueuedSince() map[string]time.Time {
 	defer x.mu.Unlock()
 	out := map[string]time.Time{}
 	for a, f := range x.agents {
-		if f.queued {
-			out[a] = f.queuedAt
+		if f.Queued {
+			out[a] = f.QueuedAt
 		}
 	}
 	return out
@@ -302,8 +289,8 @@ func (x *Index) LastQueued() map[string]string {
 	defer x.mu.Unlock()
 	out := map[string]string{}
 	for a, f := range x.agents {
-		if f.hasReason {
-			out[a] = f.reason
+		if f.HasReason {
+			out[a] = f.Reason
 		}
 	}
 	return out
