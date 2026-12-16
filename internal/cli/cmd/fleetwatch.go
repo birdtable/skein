@@ -45,7 +45,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book), plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
-			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor, onMemory.Load))
+			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}
 	// the lines the round before printed, which this one does not print again

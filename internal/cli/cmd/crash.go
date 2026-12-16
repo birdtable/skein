@@ -9,7 +9,7 @@ import (
 
 // Boot is the machine's boot time, which tells a host crash from an exit.
 func (r reading) Boot() (*time.Time, []string) {
-	info := machineInfo(r.fl.Dirs.State)
+	info := MachineInfo(r.fl.Dirs.State)
 	return info.Boot, info.Unread
 }
 

@@ -190,7 +190,7 @@ func TestTheMachineHoldsAStart(t *testing.T) {
 	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 2\n[memory]\navailable = \"6G\"\n"), 0o600)
-	swap(t, &machineInfo, func(string) machine.Info {
+	swap(t, &MachineInfo, func(string) machine.Info {
 		a := int64(6<<30 + 100<<20)
 		return machine.Info{Available: &a, Disk: roomyDisk}
 	})
@@ -198,7 +198,7 @@ func TestTheMachineHoldsAStart(t *testing.T) {
 	if code != ending.Code(ending.Failed) || !strings.Contains(out, "memory: 150 MiB short of the 6G floor") {
 		t.Errorf("memory: exit %d\n%s", code, out)
 	}
-	swap(t, &machineInfo, func(string) machine.Info { a := int64(60 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
+	swap(t, &MachineInfo, func(string) machine.Info { a := int64(60 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
 	p.fake.Hold("tidy", "x")
 	p.fake.Hold("tidy", "y")
 	out, _ = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
