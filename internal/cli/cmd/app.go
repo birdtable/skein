@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -108,40 +107,6 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		s.count(ctx, &w)
 	}
 	return w
-}
-
-// count fills each fleet's counts from the view's home, or says why not.
-func (s *appSource) count(ctx context.Context, w *tui.World) {
-	s.once.Do(func() {
-		cfg, err := machineReaderConfig(s.d)
-		if err != nil {
-			s.rdErr = err
-			return
-		}
-		cfg.Observe, cfg.Projects = observe.Port{}, s.projects
-		s.rd = read.New(cfg)
-	})
-	if s.rdErr != nil {
-		for i := range w.Fleets {
-			w.Fleets[i].Why = s.rdErr.Error()
-		}
-		return
-	}
-	h, err := s.rd.Home(ctx)
-	if err != nil {
-		for i := range w.Fleets {
-			w.Fleets[i].Why = err.Error()
-		}
-		return
-	}
-	for _, p := range h.Projects {
-		for i := range w.Fleets {
-			if w.Fleets[i].Name == p.Name {
-				f := &w.Fleets[i]
-				f.Agents, f.Running, f.NeedsYou, f.Read = p.Total, p.Running, p.NeedsYou, true
-			}
-		}
-	}
 }
 
 // projects is every fleet skein knows, as the registry opens them.

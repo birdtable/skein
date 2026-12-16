@@ -75,7 +75,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		case keys.CloseHelp:
 			m.help = false
 		case keys.Down, keys.Up:
-			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.world.Fleets), 1).Row
+			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row
 		case keys.Left:
 			m.tab(-1)
 		case keys.Right:
