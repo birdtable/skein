@@ -64,8 +64,8 @@ func TestTheBudgetsLimitsNameWhatTheRunMeasures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true, Processes: true}
-	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large, "agents": l.Agents} {
+	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true, Processes: true, LauncherCalls: true, GitReads: true}
+	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large, "agents": l.Agents, "each": l.Each} {
 		for what, counts := range by {
 			if !strings.Contains(" round status send up park ", " "+what+" ") {
 				t.Errorf("%s limit for %q, which the run does not measure", kind, what)
@@ -137,5 +137,49 @@ func TestTheBudgetFailsARoundWhoseProcessesGrow(t *testing.T) {
 	}
 	if table := Table(round(3, 2), round(21, 2), l); !strings.Contains(table, "processes") {
 		t.Errorf("the table has no processes:\n%s", table)
+	}
+}
+
+// A command line's calls to the launcher and git's reads are counted from
+// its trace, a line a call, and held at every size the run measures: a
+// send that asks tmux once a clone fails at the small size too, naming the
+// command, the count, the size and the limit; a stderr with no trace line
+// is a count not read, absent and never 0, and holds nothing.
+//
+// What it costs when this fails: a send that runs a program once an agent
+// or once a clone passes the drain, and a person's skein send on a fleet
+// of forty takes seconds.
+func TestTheBudgetHoldsACommandsLauncherCallsAndGitReadsAtEverySize(t *testing.T) {
+	t.Parallel()
+	trace := "trace engine GET /x 2ms\ntrace tmux list-sessions -F 4ms\nsent\ntrace git ls-tree 3ms\ntrace git status 1ms\ntrace superset terminals list 9ms\n"
+	got := TraceCounts(trace)
+	if got[LauncherCalls] != 2 || got[GitReads] != 2 || len(got) != 2 {
+		t.Errorf("the trace's counts: %v, want 2 launcher calls and 2 git reads", got)
+	}
+	if got := TraceCounts("trace engine GET /x 2ms\n"); got[LauncherCalls] != 0 || got[GitReads] != 0 || len(got) != 2 {
+		t.Errorf("a trace with no launcher call nor git read: %v, want both read as 0", got)
+	}
+	if got := TraceCounts("sent\n"); len(got) != 0 {
+		t.Errorf("a stderr with no trace: %v, want nothing read", got)
+	}
+
+	limits := Limits{Each: map[string]map[string]float64{"send": {LauncherCalls: 2, GitReads: 0}}}
+	at := func(agents, launcher, git float64) Run {
+		return Run{Agents: int(agents), Days: 3, Costs: []Cost{{What: "send", Runs: 3, Counts: map[string]float64{LauncherCalls: launcher, GitReads: git}}}}
+	}
+	if got := CheckEach([]Run{at(10, 2, 0), at(40, 2, 0)}, limits); len(got) != 0 {
+		t.Errorf("a send within its limits failed: %q", got)
+	}
+	got2 := CheckEach([]Run{at(10, 2, 0), at(40, 19, 35)}, limits)
+	want := []string{"send launcher_calls: 19 at 40 agents, 3 days, over its limit of 2", "send git_reads: 35 at 40 agents, 3 days, over its limit of 0"}
+	if strings.Join(got2, "\n") != strings.Join(want, "\n") {
+		t.Errorf("a send that asks once a clone: %q, want %q", got2, want)
+	}
+	unread := Run{Agents: 40, Days: 3, Costs: []Cost{{What: "send", Runs: 3, Counts: map[string]float64{}}}}
+	if got := CheckEach([]Run{unread}, limits); len(got) != 0 {
+		t.Errorf("a send whose trace was not read: %q, want nothing held", got)
+	}
+	if table := Table(at(40, 2, 0), at(40, 2, 0), limits); !strings.Contains(table, "launcher_calls") || !strings.Contains(table, "each 2") {
+		t.Errorf("the table says no launcher calls nor their limit:\n%s", table)
 	}
 }

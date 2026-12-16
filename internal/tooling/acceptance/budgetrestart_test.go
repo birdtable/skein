@@ -39,7 +39,7 @@ func TestAWorkersFirstRoundAfterARestart(t *testing.T) {
 		cache = isolate.TempDir(t)
 	}
 	s := perf.FleetDB{Agents: 42, Days: 3, Events: 30, Ledger: 40, PayloadEvery: 10, PayloadBytes: 2 << 10, Recent: 47858 / 42, Seed: 1}
-	ctx, client, _, _, _ := budgetFleet(t, cache, s, filepath.Join(keep, "live"))
+	ctx, client, _, _ := budgetFleet(t, cache, s, filepath.Join(keep, "live"))
 	first := workerRounds(ctx, t, client, time.Time{})
 	t.Logf("first start   first round alloc %d, wall %.0f ms", first[0].AllocBytes, first[0].WallMS)
 	mark := first[len(first)-1].At
