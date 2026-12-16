@@ -705,7 +705,7 @@ func (s *Launcher) workspaces(ctx context.Context, project string) (map[string]w
 // List is every workspace skein made for project and still holds: tagged
 // skein:<project>, named for the agent, and the one its record names.
 func (s *Launcher) List(ctx context.Context, project string) ([]spec.Handle, error) {
-	got, err := s.workspaces(ctx, project)
+	got, err := s.listedWorkspaces(ctx, project)
 	if err != nil {
 		return nil, err
 	}
@@ -724,10 +724,10 @@ func (s *Launcher) List(ctx context.Context, project string) ([]spec.Handle, err
 }
 
 // ListAll is every project's workspaces skein made whose session's
-// terminal is still live, for the machine cap: one list of the
-// workspaces and the snapshot State reads too (seen.go).
+// terminal is still live, for the machine cap: the list of the
+// workspaces List reads too, and the snapshot State reads (seen.go).
 func (s *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
-	got, err := s.workspaces(ctx, "")
+	got, err := s.listedWorkspaces(ctx, "")
 	if err != nil {
 		return nil, err
 	}

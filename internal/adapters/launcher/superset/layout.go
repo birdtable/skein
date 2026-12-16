@@ -96,6 +96,7 @@ func recorded(rec supersetRecord, got map[string]workspace, name string) string 
 // folder agent's record names), whoever asked for the archive: a clean
 // stop, a move or the sweep. One held is kept, and ErrKept says why.
 func (s *Launcher) archive(ctx context.Context, project, agent string, w workspace) error {
+	defer s.forgetSeen() // a sweep archives outside a start or a close: the readers' kept list goes too
 	dir := ""
 	if rec, err := s.readRecord(project, agent); err == nil && rec.Workspace == w.ID {
 		dir = rec.Dir
