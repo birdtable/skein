@@ -75,3 +75,38 @@ func TestAWaitParksTheLongestIdleInItsScope(t *testing.T) {
 		t.Errorf("idle 5s, under the floor: %q", got["builder-1"].Reason)
 	}
 }
+
+// A start waiting on the cap, with every idle agent in its scope under
+// ParkFloor, is a time the plan comes due on its own: the first of them to
+// reach the floor, named for the waiter. A plan that parked for its waiter,
+// or that has no waiter, comes due at no time of this rule.
+//
+// What it costs when this fails: with no other trigger, the park that makes
+// room waits for the safety round, a minute or more past the floor, or for
+// ever where the safety round is off.
+func TestAWaitComesDueWhenAnIdleAgentReachesTheFloor(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	idle := func(d time.Duration) Observed {
+		return Observed{Held: true, State: statecontract.Idle, Session: "s", IdleSince: t0.Add(-d)}
+	}
+	hub, b1, b2, b3 := agent("hub", "lead", "", "", 0, 0), agent("builder-1", "builder", "", "hub", 2, 0),
+		agent("builder-2", "builder", "", "hub", 3, 0), agent("builder-3", "builder", "", "hub", 4, 0)
+	make4 := func(o1, o2 Observed) Plan {
+		return Make(ctx, World{Project: "acme", Agents: []Agent{hub, b1, b2, b3},
+			Observed: map[string]Observed{"hub": idle(time.Hour), "builder-1": o1, "builder-2": o2},
+			Fleet:    contract.Fleet{Running: 3, Machine: 3}}, guards(3), t0)
+	}
+	p := make4(idle(5*time.Second), idle(20*time.Second))
+	next, why := p.NextDue()
+	if next == nil || !next.Equal(t0.Add(ParkFloor-20*time.Second)) || why != "an idle agent becomes parkable for builder-3's start" {
+		t.Errorf("both under the floor: %v %q, want %s and the waiter named", next, why, t0.Add(ParkFloor-20*time.Second))
+	}
+	if next, _ := make4(idle(time.Minute), idle(20*time.Second)).NextDue(); next != nil {
+		t.Errorf("a park made room this round, and the plan comes due at %s", next)
+	}
+	busy := Observed{Held: true, State: statecontract.Working, Session: "s"}
+	if next, _ := make4(busy, busy).NextDue(); next != nil {
+		t.Errorf("nobody idle, and the plan comes due at %s", next)
+	}
+}

@@ -50,12 +50,12 @@ func TestARunWhoseAccountMovedIsRelinkedOnce(t *testing.T) {
 		{"no pick", rc, idle, pick("second", errors.New("cswap's list is unread")), Leave},
 	} {
 		w := World{Project: "acme", Pick: c.picked}
-		act, _ := classify(w, c.a, c.o, now)
+		act, _, _ := classify(w, c.a, c.o, now)
 		if act.Do != c.want {
 			t.Errorf("%s: %s (%s), want %s", c.name, act.Do, act.Reason, c.want)
 		}
 	}
-	act, _ := classify(World{Project: "acme", Pick: pick("second", nil)}, rc, idle, now)
+	act, _, _ := classify(World{Project: "acme", Pick: pick("second", nil)}, rc, idle, now)
 	if want := "its home's account moved from first to second, which drops Remote Control: types /remote-control acme · hub once"; !strings.Contains(act.Reason, want) || act.Acct.Label != "second" {
 		t.Errorf("the relink says %q on %q, want %q on second", act.Reason, act.Acct.Label, want)
 	}
