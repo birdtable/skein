@@ -21,6 +21,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -42,6 +43,7 @@ func GPU(ctx context.Context) spec.GPUMemory {
 	if err != nil {
 		return spec.GPUMemory{Unread: err.Error()}
 	}
+	runcost.Started()
 	r, err := gp.Run(ctx, gp.Cmd{
 		Path: path, Args: gpuQuery,
 		Env:     os.Environ(), //nolint:forbidigo // cli.config.3: nvidia-smi is handed this process's environment, as it was through os/exec (CUDA's own variables)

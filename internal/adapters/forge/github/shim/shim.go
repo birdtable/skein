@@ -21,6 +21,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -147,6 +148,7 @@ func (CLI) Run(ctx context.Context, args []string) (int, error) {
 	if err != nil {
 		return 127, err
 	}
+	runcost.Started()
 	res, err := proc.Foreground(ctx, proc.Fore{
 		Path: path,
 		Args: args,

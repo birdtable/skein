@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -165,12 +166,23 @@ func upArgs(o PlanOptions) map[string]string {
 }
 
 // withCommands is rounds with fl's Commands beside them, the roster at file
-// (enginecmd.Beside): rounds alone where the binary has no socket.
-func withCommands(ctx context.Context, fl *crew, file string, rounds func(context.Context) int) int {
+// (enginecmd.Beside), each Command's cost measured into cost as one served
+// (engine.Rounds.Serve): rounds alone where the binary has no socket.
+func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Rounds, rounds func(context.Context) int) int {
 	if EngineCommands == nil {
 		return rounds(ctx)
 	}
-	return enginecmd.Beside(ctx, enginecmd.Serving(serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned), rounds)
+	return enginecmd.Beside(ctx, enginecmd.Serving(serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, measured(cost, commandDo(fl, file)), statusPoll, warned), rounds)
+}
+
+// measured is do, each Command it does measured into cost as one served,
+// named by its command.
+func measured(cost *engine.Rounds, do func(context.Context, spec.EngineCommand) spec.EngineApplied) func(context.Context, spec.EngineCommand) spec.EngineApplied {
+	return func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
+		rd := cost.Serve(c.Command)
+		defer rd.End()
+		return do(ctx, c)
+	}
 }
 
 // doCommand runs c in the worker as its caller, and is what it did.

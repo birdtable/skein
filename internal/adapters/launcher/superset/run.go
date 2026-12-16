@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os/exec"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // ExitError is a command that ran and exited non-zero, with its status, as
@@ -42,6 +44,7 @@ func run(ctx context.Context, path string, argv []string, limit time.Duration, m
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
+	runcost.Started()
 	err := c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):

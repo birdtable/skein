@@ -58,7 +58,7 @@ func Release(o ReleaseOptions) int {
 	if code := declared(fl, o.Name); code != 0 {
 		return code
 	}
-	return wake(fl, o.Name, 0)
+	return wake(fl, o.Name, 0, false)
 }
 
 // Send posts a note to one agent's inbox, from whoever runs it, and wakes
@@ -136,7 +136,7 @@ func Send(o SendOptions) int {
 			con.Info("%s", heldWords(o.Name, with))
 			return 0
 		}
-		return wake(fl, o.Name, 1)
+		return wake(fl, o.Name, 1, false)
 	}
 	if n.Ticket != "" {
 		if code := replaceHeld(fl.Dirs, fl.Roster.Project, o.Name, &n); code != 0 {
@@ -159,7 +159,7 @@ func Send(o SendOptions) int {
 	if rate.KeptHeld(context.Background(), fl.Dirs, v, text, n.Ticket) { //nolint:forbidigo // as the count's
 		return 0
 	}
-	return wake(fl, o.Name, 0)
+	return wake(fl, o.Name, 0, true)
 }
 
 // wouldReplace says, in a dry run, which held notes from the same sender on
@@ -208,32 +208,54 @@ func declared(fl *crew, name string) int {
 	return ending.As(ending.Usage, ui.Die("%s declares no agent called %s", fl.Roster.Project, name))
 }
 
-// wake is release's work for name, with more notes taken to be held than
-// the inbox holds: a dry run's send has not posted its own. What it applies
-// goes to the Engine's worker as release's Command, send's wake too.
-func wake(fl *crew, name string, more int) int {
-	ctx := context.Background()
-	if !con.DryRun() {
-		// The fleet's turn, waited for no longer than [send] wait: a note
-		// left in the inbox is the fleet's next round's to deliver, which
-		// nudges a running agent and starts a stopped one, so nobody
-		// releases it by hand.
-		wait := fl.Roster.SendWait()
-		release, ok := turnWithin(ctx, fl.Roster.Project, wait)
-		if !ok {
-			why := fmt.Sprintf("a round of %s held the fleet's turn past %s ([send] wait), so %s is not woken now: what is held for it waits in its inbox, and the fleet's next round delivers it", fl.Roster.Project, wait, name)
-			told(enginecmd.Refused(name, why))
-			leftHeld(fl.Dirs, fl.Roster.Project, name, why)
-			return ending.As(ending.Busy, ui.End(ui.Refused(why)))
-		}
-		fl.turn = holding(fl.Roster.Project, release)
-		defer fl.turn.let()
+// wakeTurn is the fleet's turn for a wake of name, waited for no longer
+// than [send] wait, and what lets it go; a dry run takes none. A turn not
+// had in time is why name is not woken now, handed back for wake to say.
+func wakeTurn(ctx context.Context, fl *crew, name string) (release func(), why string) {
+	if con.DryRun() {
+		return func() {}, ""
 	}
+	wait := fl.Roster.SendWait()
+	release, ok := turnWithin(ctx, fl.Roster.Project, wait)
+	if !ok {
+		return nil, fmt.Sprintf("a round of %s held the fleet's turn past %s ([send] wait), so %s is not woken now: what is held for it waits in its inbox, and the fleet's next round delivers it", fl.Roster.Project, wait, name)
+	}
+	return release, ""
+}
+
+// hold is the turn release lets go held as fl's (fl.turn), which a start
+// the wake applies steps out of while it launches, and what lets it go; a
+// dry run took no turn, and holds none.
+func (fl *crew) hold(release func()) func() {
+	if con.DryRun() {
+		return release
+	}
+	fl.turn = holding(fl.Roster.Project, release)
+	return fl.turn.let
+}
+
+// wake is release's work for name, with more notes taken to be held than
+// the inbox holds: a dry run's send has not posted its own. posted is a
+// send's note in the inbox, which the wake is for whether or not the rest
+// can be counted (pendingRead). What it applies goes to the Engine's worker
+// as release's Command, send's wake too.
+func wake(fl *crew, name string, more int, posted bool) int {
+	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	// A note left in the inbox is the fleet's next round's to deliver,
+	// which nudges a running agent and starts a stopped one, so nobody
+	// releases it by hand.
+	release, why := wakeTurn(ctx, fl, name)
+	if why != "" {
+		told(enginecmd.Refused(name, why))
+		leftHeld(fl.Dirs, fl.Roster.Project, name, why)
+		return ending.As(ending.Busy, ui.End(ui.Refused(why)))
+	}
+	defer fl.hold(release)()
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}
 	_, held, err := fl.SweepFor(name) // the send's one read of name's notes
-	if code := pendingRead(err, name, more, &held); code != 0 {
+	if code := pendingRead(err, name, more, posted, &held); code != 0 {
 		return code
 	}
 	held += more
