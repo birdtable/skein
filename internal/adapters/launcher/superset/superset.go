@@ -81,6 +81,9 @@ type Launcher struct {
 // terminal the session runs in, which lives until the session ends.
 type supersetState struct {
 	Terminal string `json:"terminal,omitempty"`
+	// Project is the fleet whose records hold the agent, where the
+	// handle's maker knew it: State keeps an ended terminal's answer there.
+	Project string `json:"project,omitempty"`
 }
 
 // A supersetRecord is what skein keeps of a workspace it made.
@@ -99,6 +102,18 @@ type supersetRecord struct {
 	// Unseen is when a listing first did not hold the workspace; zero while
 	// every listing has.
 	Unseen time.Time `json:"unseen,omitzero"`
+	// Ended is the record's terminal as terminals list last read it, ended
+	// with its exit code: an ended terminal never runs again, so a command
+	// in a process of its own answers it from here and asks Superset
+	// nothing. Nil while no list has read it ended.
+	Ended *endedTerminal `json:"ended,omitempty"`
+}
+
+// An endedTerminal is a terminal terminals list read as exited, and its
+// exit code.
+type endedTerminal struct {
+	Terminal string `json:"terminal"`
+	Exit     int    `json:"exit"`
 }
 
 // layoutName is the layout that made the workspace r names.
@@ -260,7 +275,7 @@ func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 		return spec.Handle{}, fmt.Errorf("recording terminal %s for %s: %w", term.TerminalID, agent, err)
 	}
 	s.show(ctx, ws, term.TerminalID)
-	return spec.NewHandle(s.Name(), agent, ws, supersetState{Terminal: term.TerminalID}), nil
+	return spec.NewHandle(s.Name(), agent, ws, supersetState{Terminal: term.TerminalID, Project: project}), nil
 }
 
 // ErrSharedFolder is a start refused because another agent's session runs
@@ -611,16 +626,51 @@ func (s *Launcher) Send(ctx context.Context, h spec.Handle, text string) error {
 }
 
 func (s *Launcher) terminal(h spec.Handle) (string, error) {
+	st, err := s.handleState(h)
+	return st.Terminal, err
+}
+
+// handleState is what h holds of Superset's.
+func (s *Launcher) handleState(h spec.Handle) (supersetState, error) {
 	if err := spec.CheckHandle(s.Name(), h); err != nil {
-		return "", err
+		return supersetState{}, err
 	}
 	var st supersetState
 	if len(h.State) > 0 {
 		if err := json.Unmarshal(h.State, &st); err != nil {
-			return "", fmt.Errorf("superset's handle for %s: %w", h.Agent, err)
+			return supersetState{}, fmt.Errorf("superset's handle for %s: %w", h.Agent, err)
 		}
 	}
-	return st.Terminal, nil
+	return st, nil
+}
+
+// keptEnd is the ended answer h's record keeps for term, its exit code
+// read by an earlier terminals list, and false where it keeps none.
+func (s *Launcher) keptEnd(st supersetState, h spec.Handle, term string) (spec.Holding, bool) {
+	if st.Project == "" {
+		return spec.Holding{}, false
+	}
+	r, err := s.readRecord(st.Project, h.Agent)
+	if err != nil || r.Workspace != h.Key || r.Ended == nil || r.Ended.Terminal != term {
+		return spec.Holding{}, false
+	}
+	code := r.Ended.Exit
+	return spec.Holding{Is: spec.HoldGone, Exit: &code}, true
+}
+
+// keepEnd keeps on h's record that term ended with code, where the record
+// is still term's: a record a later start wrote names its own terminal. A
+// write that fails is left: the next command asks Superset again.
+func (s *Launcher) keepEnd(st supersetState, h spec.Handle, term string, code int) {
+	if st.Project == "" {
+		return
+	}
+	r, err := s.readRecord(st.Project, h.Agent)
+	if err != nil || r.Workspace != h.Key || r.Terminal != term {
+		return
+	}
+	r.Ended = &endedTerminal{Terminal: term, Exit: code}
+	_ = s.writeRecord(st.Project, h.Agent, r) //nolint:errcheck // a cache: a lost write asks Superset again
 }
 
 // A workspace is the part of superset workspaces list skein reads.
@@ -717,7 +767,7 @@ func (s *Launcher) List(ctx context.Context, project string) ([]spec.Handle, err
 	for _, agent := range sortedKeys(recs) {
 		r := recs[agent]
 		if w, ok := got[r.Workspace]; ok && w.Name == WorkspaceName(project, agent) {
-			hs = append(hs, spec.NewHandle(s.Name(), agent, w.ID, supersetState{Terminal: r.Terminal}))
+			hs = append(hs, spec.NewHandle(s.Name(), agent, w.ID, supersetState{Terminal: r.Terminal, Project: project}))
 		}
 	}
 	return hs, nil
@@ -750,7 +800,7 @@ func (s *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 			if !ok || !w.tagged(Tag(project)) || w.Name != WorkspaceName(project, agent) || !live[r.Workspace][r.Terminal] {
 				continue
 			}
-			out = append(out, spec.Labelled{Project: project, Handle: spec.NewHandle(s.Name(), agent, w.ID, supersetState{Terminal: r.Terminal})})
+			out = append(out, spec.Labelled{Project: project, Handle: spec.NewHandle(s.Name(), agent, w.ID, supersetState{Terminal: r.Terminal, Project: project})})
 		}
 	}
 	return out, nil
@@ -788,12 +838,16 @@ func (s *Launcher) liveTerminals(ctx context.Context) (map[string]map[string]boo
 // the workspace is gone, and unread when Superset could not be asked. A
 // terminal the snapshot lists is held; one it doesn't is asked of its
 // workspace's terminals list once, and that answer stands while the
-// snapshots go on not listing it (seen.go).
+// snapshots go on not listing it (seen.go). An ended terminal's answer,
+// with its exit code, is kept on the agent's record too (keepEnd), so a
+// command in a process of its own reads it there; a live, unread or
+// unknown terminal is asked as before.
 func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec.Handle, error) {
-	term, err := s.terminal(h)
+	st, err := s.handleState(h)
 	if err != nil {
 		return spec.Holding{}, h, err
 	}
+	term := st.Terminal
 	if term == "" {
 		return spec.Holding{Is: spec.HoldGone}, h, nil
 	}
@@ -803,6 +857,10 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 			return spec.Holding{Is: spec.HoldHeld}, h, nil
 		}
 		if hold, ok := s.mem().goneAnswer(h.Key, term); ok {
+			return hold, h, nil
+		}
+		if hold, ok := s.keptEnd(st, h, term); ok {
+			s.mem().rememberGone(h.Key, term, hold)
 			return hold, h, nil
 		}
 	}
@@ -823,6 +881,7 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 		}
 		code := t.ExitCode
 		hold.Exit = &code
+		s.keepEnd(st, h, term, code)
 	}
 	if serr == nil {
 		s.mem().rememberGone(h.Key, term, hold)

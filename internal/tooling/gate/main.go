@@ -34,7 +34,10 @@
 //	baseline <tree> --results <dir>      the tree's results file: 0 with its path, 1 none, 2 unreadable
 //	compare <base.json> <head.json>      the tests red on head and not on base
 //	differs <cached.json> <fresh.json>   the packages whose two results for a tree are not the same
-//	lintdirs <pattern>...                the packages among them that hold a Go file for GOOS and cgo as set
+//	lintdirs [-unlike <goos>] <pattern>...
+//	                                     the packages among them that hold a Go file for GOOS and cgo as set,
+//	                                     with -unlike only those whose files differ from <goos>'s
+//	osreach                              "yes" when the git diff -U0 on stdin can move a Go file between systems' builds
 //	osfiles <exemptions> <goos>...       a Go file built on some of the systems and left out on others, with no row in <exemptions>
 //
 // -out is the results folder (default .tools/gate), -members the members file
@@ -81,7 +84,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|new-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|new-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -175,6 +178,7 @@ func commands() map[string]command {
 		"release-state":  {n(1), func(_ cfg, r []string, o, e *lines) int { return releaseState(".", r[0], o, e) }},
 		"clear-none":     {n(0), func(_ cfg, _ []string, _, e *lines) int { return clearNone(".", e) }},
 		"merge-subjects": {n(0), func(_ cfg, _ []string, o, e *lines) int { return mergeSubjects(os.Stdin, o, e) }},
+		"osreach":        {n(0), func(_ cfg, _ []string, o, _ *lines) int { return osreach(os.Stdin, o) }},
 		"rebatch":        {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return rebatch(".", r[0], os.Stdin, r[1:], o, e) }},
 		"toolmod":        {n(1), func(_ cfg, r []string, o, e *lines) int { return toolmod(r[0], o, e) }},
 		"install":        {n(2), func(_ cfg, r []string, o, e *lines) int { return install(r[0], r[1], o, e) }},
@@ -218,6 +222,9 @@ func more(c cfg, args []string, o, e *lines) int {
 			return 1
 		}
 		return osfiles(wd, goListFor, args[1], args[2:], o, e)
+	}
+	if len(args) > 3 && args[0] == "lintdirs" && args[1] == "-unlike" {
+		return lintdirsUnlike(goListUnder, args[2], args[3:], o, e)
 	}
 	if len(args) > 1 && args[0] == "lintdirs" {
 		return lintdirs(goList, args[1:], o, e)
