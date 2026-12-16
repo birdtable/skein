@@ -7,6 +7,7 @@ package main
 // again; status reads when the last one finished.
 
 import (
+	"fmt"
 	"os"
 	"time"
 
@@ -22,7 +23,10 @@ import (
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.Engine = spec.Engine{List: doorList, Host: hosting.One, Hold: hosting.Hold, Room: hosting.Room}
 	plan.RoundWatchdog = func(state, fleet string, limit time.Duration) func(string) func() {
-		return worker.Rounds(state, fleet, limit, os.Stderr) //nolint:forbidigo // cli.errors.3: a hung round's stacks, written as it ends, to the stream WatchLog takes into the worker's day log
+		rounds := worker.Rounds(state, fleet, limit, os.Stderr)                                       //nolint:forbidigo // cli.errors.3: a hung round's stacks, written as it ends, to the stream WatchLog takes into the worker's day log
+		return worker.Profiled(rounds, os.Getenv("SKEIN_WORKER_PROFILE"), time.Now, func(err error) { //nolint:forbidigo // a tuning knob of this wiring file alone, off when unset
+			fmt.Fprintf(os.Stderr, "SKEIN_WORKER_PROFILE: %v\n", err) //nolint:forbidigo // cli.errors.3: into the worker's day log, as a hung round's stacks are
+		})
 	}
 	statusread.Rounds = worker.LastRound
 }
