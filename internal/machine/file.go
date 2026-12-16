@@ -103,6 +103,8 @@ type Config struct {
 	Store Store `toml:"store"`
 	// Inbox is [inbox]: how long a long note's file is kept once delivered.
 	Inbox Inbox `toml:"inbox"`
+	// Push is [push]: how much a repo's push hook runs here (push.go).
+	Push Push `toml:"push"`
 }
 
 // Forge is [forge]. Share is how many calls of the forge's program
@@ -871,6 +873,7 @@ func (c Config) check() error {
 	errs = append(errs, c.Disk.check()...)
 	errs = append(errs, c.Forge.check()...)
 	errs = append(errs, c.Engine.check()...)
+	errs = append(errs, c.Push.check()...)
 	errs = append(errs, c.Backup.check()...)
 	errs = append(errs, c.checkStore()...)
 	if n := c.Notify; n != nil {
