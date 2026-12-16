@@ -41,6 +41,7 @@ type Engine struct {
 	RestartPause        string `toml:"restart_pause"`
 	WorkerMemory        string `toml:"worker_memory"`
 	WorkerGC            *int   `toml:"worker_gc"`
+	WorkerProfile       string `toml:"worker_profile"`
 	RoundLimit          string `toml:"round_limit"`
 	DoorLimit           string `toml:"door_limit"`
 	DoorEvery           string `toml:"door_every"`
