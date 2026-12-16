@@ -558,10 +558,23 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 ## `[sweep]`
 
-The Engine's worker runs a round of the plan whenever something changes:
-the ledger, the roster, memory freed. `[sweep]` says how often it runs one
-anyway, and whether that round starts again an on-demand agent that went
-down with its work unfinished.
+The Engine's worker runs a round of the plan whenever something it reads
+changes. It follows what the Engine is told rather than polling it, and a
+round starts on:
+- a ledger line the plan reads (a start, stop, park, note or queue change,
+  but not the watch's own line or a guard's answer);
+- a session's start, end, turn's end or wait;
+- a file the roster was read from changing: skein.toml, machine.toml, a
+  kind's or an agent's file, or one of the instruction files;
+- memory freed while a start waits on it;
+- a held start's time.
+
+A tool call starts no round. `[sweep]` says how often it runs one anyway,
+the safety round, and whether that round starts again an on-demand agent
+that went down with its work unfinished. machine.toml's `[engine]
+safety_round` sets the safety round for every fleet on the machine (a time
+of `"10s"` or more), and `"off"` turns it off. Unset, `[sweep] every`
+decides. `skein engine` says which applies.
 
 ```toml
 [sweep]
