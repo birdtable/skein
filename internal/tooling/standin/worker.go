@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"syscall"
 	"time"
 )
 
@@ -20,7 +19,7 @@ func worker(s sys, args []string) (int, bool) {
 		}
 	}
 	end := make(chan os.Signal, 1)
-	signal.Notify(end, syscall.SIGTERM, os.Interrupt)
+	signal.Notify(end, os.Interrupt)
 	if pid := s.env("SKEIN_STANDIN_WORKER_PID"); pid != "" {
 		if err := os.WriteFile(pid, []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
 			return failed(s, err)
