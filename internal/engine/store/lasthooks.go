@@ -37,6 +37,7 @@ func (w *Writer) LastHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.Las
 
 // readLastHooks is LastHooks read from the rows.
 func (w *Writer) readLastHooks(ctx context.Context, q spec.LastHooksAsk) (out []spec.LastHook, err error) {
+	w.kinds.eventReads.Add(1)
 	args := []any{q.Project, q.From.UTC(), q.To.UTC()}
 	// in is the SQL that holds col to one of vals, false for none
 	in := func(col string, vals []string) string {

@@ -25,6 +25,12 @@ import (
 // further is read from the rows.
 const hookReach = 8 * 24 * time.Hour
 
+// askedNow is how far before the writer's own clock an ask's moment may be
+// and still mean now: the asker's clock and the hook's may differ by this
+// much, and an event the hook stamped after the asker's now is the agent's
+// latest all the same.
+const askedNow = 10 * time.Second
+
 // hookPrune is how far the kept state's reach moves before what it no
 // longer reaches is dropped.
 const hookPrune = time.Hour
@@ -176,7 +182,7 @@ func (w *Writer) keptHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.Las
 		f.prune(from)
 	}
 	from, to := rowTime(q.From), rowTime(q.To)
-	if from.Before(f.from) || to.Before(f.newest) {
+	if from.Before(f.from) || (to.Before(f.newest) && now.Sub(to) > askedNow) {
 		return nil, false, nil
 	}
 	got, err := f.answer(q, from)
@@ -196,6 +202,7 @@ func (w *Writer) seedHooks(ctx context.Context, project string, now time.Time) (
 		return nil
 	}
 	from := rowTime(now.Add(-hookReach))
+	w.kinds.eventReads.Add(1)
 	rows, err := w.s.db.QueryContext(ctx, `SELECT session_id, kind, id, "at", agent, fields::VARCHAR, named FROM (
 			SELECT *, row_number() OVER (PARTITION BY session_id, kind ORDER BY "at" DESC, id DESC) = 1 AS latest,
 				agent IS NOT NULL AND row_number() OVER (PARTITION BY session_id, kind, agent IS NULL ORDER BY "at" DESC, id DESC) = 1 AS named
@@ -382,6 +389,7 @@ func (w *Writer) keepingHooks(wr write, e spec.SpoolEvent) write {
 			return err
 		}
 		w.hooks.given(e)
+		w.kinds.given(e)
 		if m, ok := sessionMark(e); ok {
 			return w.move(ctx, tx, e.Project, e.Agent, m)
 		}

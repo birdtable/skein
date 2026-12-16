@@ -19,18 +19,27 @@ const eventPageRows = 2000
 // EventsOfKind are project's event rows of kind, of every kind when "", from
 // from to to, inclusive, oldest first, with the keys a reader of the spool's lines counts by: id,
 // time, machine, agent, session, kind, source, native name and data.
-func (w *Writer) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) (out []spec.SpoolEvent, err error) {
+func (w *Writer) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	return pagesOf(ctx, w.EventPage, project, kind, from, to)
+}
+
+// A pageRead reads one page of a fleet's events of kind from from to to,
+// after after, and says whether more follow.
+type pageRead func(ctx context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) ([]spec.SpoolEvent, bool, error)
+
+// pagesOf are the events of every page read gives, from the first on.
+func pagesOf(ctx context.Context, read pageRead, project, kind string, from, to time.Time) (out []spec.SpoolEvent, err error) {
 	var after *spec.EventCursor
 	for {
-		page, more, err := w.EventPage(ctx, project, kind, from, to, after)
+		got, more, err := read(ctx, project, kind, from, to, after)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, page...)
+		out = append(out, got...)
 		if !more {
 			return out, nil
 		}
-		last := page[len(page)-1]
+		last := got[len(got)-1]
 		after = &spec.EventCursor{At: last.TS, ID: last.ID}
 	}
 }
@@ -38,7 +47,13 @@ func (w *Writer) EventsOfKind(ctx context.Context, project, kind string, from, t
 // EventsHeld is how many of project's event rows of kind, of every kind
 // when "", are from from to after, after's own row among them, and at or
 // before to: the rows a reader that read up to after holds.
+//
+// A kind the writer keeps (keptkinds.go) is counted from memory.
 func (w *Writer) EventsHeld(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (n int, err error) {
+	if n, ok, err := w.keptHeld(ctx, project, kind, from, to, after); err != nil || ok {
+		return n, err
+	}
+	w.kinds.eventReads.Add(1)
 	err = w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM events
 		WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
 			AND ("at" < ? OR ("at" = ? AND id <= ?))`,
@@ -51,7 +66,19 @@ func (w *Writer) EventsHeld(ctx context.Context, project, kind string, from, to 
 
 // EventPage is one page of EventsOfKind: the rows after after, from the
 // start when nil, up to spec.EventPageBytes, and whether more follow.
-func (w *Writer) EventPage(ctx context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) (out []spec.SpoolEvent, more bool, err error) {
+//
+// A kind the writer keeps (keptkinds.go) is read from memory, as the rows
+// would give it.
+func (w *Writer) EventPage(ctx context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	if page, more, ok, err := w.keptPage(ctx, project, kind, from, to, after); err != nil || ok {
+		return page, more, err
+	}
+	return w.rowPage(ctx, project, kind, from, to, after)
+}
+
+// rowPage is EventPage read from the rows.
+func (w *Writer) rowPage(ctx context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) (out []spec.SpoolEvent, more bool, err error) {
+	w.kinds.eventReads.Add(1)
 	var last spec.EventCursor
 	if after != nil {
 		last = *after
