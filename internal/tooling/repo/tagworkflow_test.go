@@ -9,12 +9,13 @@ import (
 // tag.yml is a thin caller of birdtable/ci's tag-push.yml: a run a person starts naming the tag and the
 // commit, from main, and nothing else. The tag is made by the Taskfile's release-tag, in a clone of the
 // commit, under a token that reads; tag-push.yml's push job alone writes, and refuses a tag the remote
-// has. It makes an annotated tag (release.yml's guard refuses a lightweight one), never moves one, and
-// holds no job or step of its own.
+// has. The call grants pull-requests: write as well, which tag-push.yml's records-pr job asks for, and
+// names no records, so that job never runs. It makes an annotated tag (release.yml's guard refuses a
+// lightweight one), never moves one, and holds no job or step of its own.
 //
-// What it costs when this fails: a lightweight tag that release.yml's guard refuses, a tag on a commit
-// main does not hold, a version tag moved after the proxy has seen it, or a write token under code of
-// the tree.
+// What it costs when this fails: a tag run that never starts, a lightweight tag that release.yml's
+// guard refuses, a tag on a commit main does not hold, a version tag moved after the proxy has seen
+// it, or a write token under code of the tree.
 func TestTheTagWorkflowIsACallerOfTagPushAndTheTaskMakesTheAnnotatedTag(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/tag.yml")
@@ -37,8 +38,14 @@ func TestTheTagWorkflowIsACallerOfTagPushAndTheTaskMakesTheAnnotatedTag(t *testi
 	if !strings.Contains(wf, "\npermissions:\n  contents: read\n") {
 		t.Error("tag.yml's token is not contents: read at the top")
 	}
-	if n := strings.Count(does, ": write"); n != 1 || !strings.Contains(job, "\n      contents: write") {
-		t.Errorf("tag.yml holds %d write permissions, want contents: write on the tag job alone", n)
+	// GitHub holds each job of tag-push.yml to what the call grants before the run starts, its
+	// records-pr job's pull-requests: write too, though that job runs only for records: a call
+	// granting contents: write alone never starts (its first run, a startup failure).
+	if n := strings.Count(does, ": write"); n != 2 || !strings.Contains(job, "\n    permissions:\n      contents: write\n      pull-requests: write\n") {
+		t.Errorf("tag.yml holds %d write permissions, want contents: write and pull-requests: write on the tag job alone", n)
+	}
+	if strings.Contains(does, "records:") {
+		t.Error("tag.yml names records: tag-push.yml's records-pr would open a pull request")
 	}
 	if !regexp.MustCompile(`(?m)^    uses: birdtable/ci/\.github/workflows/tag-push\.yml@[0-9a-f]{40} # main$`).MatchString(job) {
 		t.Error("tag.yml's job does not call tag-push.yml pinned at a full commit")
