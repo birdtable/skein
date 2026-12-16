@@ -97,7 +97,22 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 		}
 		t.Fatalf("skein-engine did not answer: %v\n%s", err, out)
 	}
+	engines.Store(env["XDG_STATE_HOME"], p)
 	return func() { p.Stop() }
+}
+
+// engines is the Engine each state folder's Start or Again last started,
+// for Output.
+var engines sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
+
+// Output is what the Engine on env's state folder has printed so far, for a
+// case that fails and wants the Engine's own words in its message: none
+// where no Engine was started there.
+func Output(env map[string]string) string {
+	if p, ok := engines.Load(env["XDG_STATE_HOME"]); ok {
+		return p.(*clitest.Process).Out() //nolint:forcetypeassert // Again stores only *clitest.Process
+	}
+	return ""
 }
 
 // DiskOff is the line an acceptance case's machine.toml starts with: the
