@@ -112,6 +112,14 @@ func WriteFleetDB(ctx context.Context, state string, s FleetDB) (DBCounts, error
 // agent's events, then its ledger lines, day after day.
 func writeFleet(ctx context.Context, w *store.Writer, s FleetDB, c *DBCounts) error {
 	g := gen{r: rand.New(rand.NewPCG(s.Seed, 4982)), s: s, c: c, prev: ledger.Genesis, machine: Machine} //nolint:gosec // a made-up fleet: one seed, one database
+	// each agent has a session bound, as a fleet of started agents has, so
+	// what a read does for each agent's session is in the run
+	for a := range s.Agents {
+		b := spec.Binding{Schema: 2, At: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Project: Project, Agent: agentName(a), SessionID: fmt.Sprintf("00000000-0000-4000-8000-%012d", a), Source: "startup", Cwd: "/work/" + agentName(a)}
+		if err := w.PutBinding(ctx, b); err != nil {
+			return fmt.Errorf("perf: %s's binding: %w", agentName(a), err)
+		}
+	}
 	for day := range s.Days {
 		for a := range s.Agents {
 			if err := w.PutEvents(ctx, g.events(day, a)); err != nil {
