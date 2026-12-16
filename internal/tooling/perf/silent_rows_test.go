@@ -102,7 +102,7 @@ func TestARowsReadThatFailsIsUnreadNeverZero(t *testing.T) {
 		t.Fatalf("%+v, %v, want the fleet's figure unread", figs, err)
 	}
 	one := 1.0
-	if got := CheckSilent(figs, SilentLimits{SilentRows: {"fleet": {Limit: &one}}}); len(got) != 1 || !strings.Contains(got[0], "unread") {
+	if got := CheckSilent(figs, SilentLimits{SilentRows: {"fleet": {Limit: &one}}}); len(got) != 1 || !strings.Contains(got[0], unreadCell) {
 		t.Errorf("%q, want the unread figure to break its limit", got)
 	}
 }
