@@ -133,7 +133,8 @@ least `"1m"`) writes every goroutine's stack to the worker's log and ends the wo
 Engine runs again. The Engine asks its own door "are you up" every `door_every` (`"1m"`, at least
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
-machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
+machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's worker runs
+a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
 a round.
 
 **Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'

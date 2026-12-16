@@ -361,8 +361,8 @@ edge_ok_days     = 2      # the machine's database, and each fleet whose skein.t
 edge_failed_days = 30
 max_size         = "256M"  # each fleet's database; "unlimited" (or "0") sets no limit
 machine_max_size = "512M"  # the machine's database
-memory           = "96M"   # each fleet's database, while the Engine holds it open
-machine_memory   = "128M"  # the machine's database
+memory           = "512M"  # each fleet's database while the Engine holds it open; unset, twice its file (96M to 1G)
+machine_memory   = "1G"    # the machine's database; unset, twice its file (128M to 1G)
 threads          = 1       # each database's threads
 
 [inbox]
@@ -406,8 +406,11 @@ or `"0"` sets no size limit; `check` refuses any other value that is not a size,
 and prints each database's limits as it read them, `unlimited` where one is off.
 
 While the Engine holds a database open, DuckDB is held to a share of the machine: `memory` for
-each fleet's database, 96M when unset, `machine_memory` for the machine's, 128M when unset, and
-`threads`, 1 when unset, for each. DuckDB caches the file's blocks up to its bound and gives them
+each fleet's database, `machine_memory` for the machine's, and `threads`, 1 when unset, for each.
+Unset, a bound fits the database's file as the Engine opens it: twice the file's size, never under
+96M for a fleet's or 128M for the machine's, and never over 1G, so a fleet with three weeks of
+history gets the room its reads need without a line in machine.toml. A bound that is set is held
+as set, whatever the file's size. DuckDB caches the file's blocks up to its bound and gives them
 back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
 these as it opens a database, so a change takes effect when the database next opens: after its idle
 close, or when the Engine starts. `check` refuses a bound under 64M, which a fleet's whole ledger
@@ -555,10 +558,23 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 ## `[sweep]`
 
-The Engine's worker runs a round of the plan whenever something changes:
-the ledger, the roster, memory freed. `[sweep]` says how often it runs one
-anyway, and whether that round starts again an on-demand agent that went
-down with its work unfinished.
+The Engine's worker runs a round of the plan whenever something it reads
+changes. It follows what the Engine is told rather than polling it, and a
+round starts on:
+- a ledger line the plan reads (a start, stop, park, note or queue change,
+  but not the watch's own line or a guard's answer);
+- a session's start, end, turn's end or wait;
+- a file the roster was read from changing: skein.toml, machine.toml, a
+  kind's or an agent's file, or one of the instruction files;
+- memory freed while a start waits on it;
+- a held start's time.
+
+A tool call starts no round. `[sweep]` says how often it runs one anyway,
+the safety round, and whether that round starts again an on-demand agent
+that went down with its work unfinished. machine.toml's `[engine]
+safety_round` sets the safety round for every fleet on the machine (a time
+of `"10s"` or more), and `"off"` turns it off. Unset, `[sweep] every`
+decides. `skein engine` says which applies.
 
 ```toml
 [sweep]

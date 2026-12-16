@@ -1,11 +1,13 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -38,12 +40,17 @@ type stream struct {
 	stopped bool
 }
 
-// A reader is one Follow's commits not yet taken, one per fleet and table,
-// the latest, and its wake, set when one is added.
+// A reader is one Follow's commits not yet taken, one per fleet, table,
+// agent and what, the latest, and its wake, set when one is added.
 type reader struct {
-	pending map[[2]string]spec.Moved
+	pending map[foldKey]spec.Moved
 	wake    chan struct{}
 }
+
+// foldKey is what a reader's commits not yet taken fold by.
+type foldKey struct{ project, table, agent, what string }
+
+func keyOf(m spec.Moved) foldKey { return foldKey{m.Project, m.Table, m.Agent, m.What} }
 
 // newStream is a stream with nothing committed yet, its run a name of its
 // own, so a cursor from another process is never resumed.
@@ -54,24 +61,25 @@ func newStream(owned func() []string) *stream {
 }
 
 func (r *reader) add(m spec.Moved) {
-	r.pending[[2]string{m.Project, m.Table}] = m
+	r.pending[keyOf(m)] = m
 	select {
 	case r.wake <- struct{}{}:
 	default:
 	}
 }
 
-// moved is a commit of project's that moved tables: each the next Moved,
-// kept and handed to every reader. It never waits on a reader.
-func (s *stream) moved(project string, tables []string) {
+// moved is a commit of project's and what it moved (its Table, Agent and
+// What): each the next Moved, kept and handed to every reader. It never
+// waits on a reader.
+func (s *stream) moved(project string, moved []spec.Moved) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopped {
 		return
 	}
-	for _, t := range tables {
+	for _, t := range moved {
 		s.seq++
-		m := spec.Moved{Project: project, Table: t, Cursor: spec.StreamCursor{Run: s.run, Seq: s.seq}}
+		m := spec.Moved{Project: project, Table: t.Table, Agent: t.Agent, What: t.What, Cursor: spec.StreamCursor{Run: s.run, Seq: s.seq}}
 		if len(s.kept) == keepMoved {
 			s.kept = slices.Delete(s.kept, 0, 1)
 		}
@@ -93,7 +101,7 @@ func (s *stream) Follow(ctx context.Context, after spec.StreamCursor) (<-chan sp
 		s.mu.Unlock()
 		return nil, errStreamStopped
 	}
-	r := &reader{pending: map[[2]string]spec.Moved{}, wake: make(chan struct{}, 1)}
+	r := &reader{pending: map[foldKey]spec.Moved{}, wake: make(chan struct{}, 1)}
 	switch {
 	case after == spec.StreamCursor{}:
 	case after.Run == s.run && after.Seq <= s.seq && after.Seq >= s.seq-int64(len(s.kept)):
@@ -153,7 +161,7 @@ func (s *stream) take(r *reader) (spec.Moved, bool) {
 		}
 	}
 	if found {
-		delete(r.pending, [2]string{first.Project, first.Table})
+		delete(r.pending, keyOf(first))
 	}
 	return first, found
 }
@@ -164,10 +172,9 @@ func before(a, b spec.Moved) bool {
 	if a.Cursor.Seq != b.Cursor.Seq {
 		return a.Cursor.Seq < b.Cursor.Seq
 	}
-	if a.Project != b.Project {
-		return a.Project < b.Project
-	}
-	return a.Table < b.Table
+	ka, kb := keyOf(a), keyOf(b)
+	return cmp.Or(strings.Compare(ka.project, kb.project), strings.Compare(ka.table, kb.table),
+		strings.Compare(ka.agent, kb.agent), strings.Compare(ka.what, kb.what)) < 0
 }
 
 func (s *stream) drop(r *reader) {
@@ -189,7 +196,7 @@ func (s *stream) stop() {
 // An announcer is a fleet's database whose writer tells which tables each
 // commit moved: the store's Writer.
 type announcer interface {
-	Announce(tell func(tables []string))
+	Announce(tell func(moved []spec.Moved))
 }
 
 // slowTeller is a fleet's database that says the transactions that held its
