@@ -25,6 +25,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -165,7 +166,9 @@ func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcri
 		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts):
 			continue // a fleet the engine does not keep, or keeps no facts of, holds no file
 		case errors.Is(err, spec.ErrEngineDown):
-			return transcriptfact.Held{}, false, nil // nothing is held while it is down: the file is read from its start
+			// A worker with no Engine has nowhere to put what it reads, so a read from the start is cost with
+			// no result, and the worker restarts with the Engine: its first calls can land before the door answers.
+			return transcriptfact.Held{}, false, fmt.Errorf("not read from its start, the Engine did not answer: %w", err)
 		case err != nil:
 			return transcriptfact.Held{}, false, err
 		}
