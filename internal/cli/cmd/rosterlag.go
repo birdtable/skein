@@ -62,7 +62,7 @@ func rosterLag(ctx context.Context, d paths.Dirs, f *formation.Formation, file s
 	if err != nil {
 		return "", gitread.Lag{}, err.Error()
 	}
-	clone, err = gitread.Toplevel(ctx, dir)
+	clone, err = gitread.KeptToplevel(ctx, dir)
 	same, serr := lifecycle.SameFolder(clone, dir)
 	switch {
 	case errors.Is(err, gitread.ErrNotARepo):
@@ -84,7 +84,7 @@ func rosterLag(ctx context.Context, d paths.Dirs, f *formation.Formation, file s
 		why, _, _ := strings.Cut(ff.Err, "\n")
 		return "", gitread.Lag{}, fmt.Sprintf("roster not fetched since %s: %s, so its lag is not known", ff.At.Local().Format("2006-01-02 15:04"), why)
 	}
-	l, err = gitread.LagOf(ctx, clone)
+	l, err = gitread.KeptLag(ctx, clone)
 	switch {
 	case errors.Is(err, gitread.ErrNoDefault):
 		return "", gitread.Lag{}, ""
