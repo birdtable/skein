@@ -34,6 +34,7 @@ import (
 	"github.com/birdtable/go-files/trust"
 
 	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -403,6 +404,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 // returns; a status outs does not name is the engine's refusal. A status
 // whose value is nil carries no message.
 func (c Client) exchange(ctx context.Context, method, path string, body []byte, wait time.Duration, outs map[int]any) (int, error) {
+	defer runcost.Trace("engine " + method + " " + path)()
 	limit := c.timeout
 	if limit == 0 {
 		limit = Timeout
