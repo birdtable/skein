@@ -109,8 +109,9 @@ var engines sync.Map //nolint:gochecknoglobals // one table per process, keyed b
 // case that fails and wants the Engine's own words in its message: none
 // where no Engine was started there.
 func Output(env map[string]string) string {
-	if p, ok := engines.Load(env["XDG_STATE_HOME"]); ok {
-		return p.(*clitest.Process).Out() //nolint:forcetypeassert // Again stores only *clitest.Process
+	v, _ := engines.Load(env["XDG_STATE_HOME"])
+	if p, ok := v.(*clitest.Process); ok {
+		return p.Out()
 	}
 	return ""
 }
