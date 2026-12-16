@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -93,8 +94,8 @@ func TestTheSilentLimitsNameWhatTheRunMeasures(t *testing.T) {
 			t.Errorf("silent.json holds %q, a figure the run does not measure", figure)
 		}
 		for of, lim := range by {
-			if of != "engine" && of != "worker" {
-				t.Errorf("silent.json holds %s of %q, a process the run does not read", figure, of)
+			if !silentOf(figure, of) {
+				t.Errorf("silent.json holds %s of %q, which the run does not read", figure, of)
 			}
 			if lim.Limit != nil && *lim.Limit < 0 || lim.Target != nil && *lim.Target < 0 {
 				t.Errorf("silent.json holds %s of %s below 0: %+v", figure, of, lim)
@@ -344,4 +345,17 @@ func work(d time.Duration) error {
 		}
 	}
 	return err
+}
+
+// silentOf is whether the run reads figure of of: a process for the CPU and
+// the wake-ups, a tool for the calls', and for the rows a table, any name
+// the database gives.
+func silentOf(figure, of string) bool {
+	switch figure {
+	case SilentCallsPre, SilentCallsPost:
+		return slices.Contains(SilentTools, of)
+	case SilentRows:
+		return of != ""
+	}
+	return of == "engine" || of == "worker"
 }
