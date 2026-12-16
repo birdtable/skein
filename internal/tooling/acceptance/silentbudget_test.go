@@ -54,13 +54,22 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 	if scale {
 		window = 10 * time.Minute
 	}
-	watched := quietFleet(t)
-	ctx, cancel := context.WithTimeout(t.Context(), window+time.Minute)
+	watched, client := quietFleet(t)
+	ctx, cancel := context.WithTimeout(t.Context(), window+idleWait+time.Minute)
 	defer cancel()
+	rest, err := perf.SampleMemory(perf.SilentMemory, watched, perf.ReadProcess)
+	if err != nil {
+		t.Fatal(err)
+	}
 	figs, err := perf.SampleQuiet(ctx, watched, window, perf.ReadProcess)
 	if err != nil {
 		t.Fatal(err)
 	}
+	idle, err := idleMemory(ctx, t, client, watched)
+	if err != nil {
+		t.Fatal(err)
+	}
+	figs = append(figs, append(rest, idle...)...)
 	t.Log("\n" + perf.SilentTable(fmt.Sprintf("%d agents at their prompt, a window of %s", silentAgents, window), figs, limits))
 	if !scale {
 		t.Log("silent budget   limits not held: a minute's window prints them, and SKEIN_BUDGET_SCALE=1 holds them over ten")
@@ -76,7 +85,7 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 // fleet, and a round ended after its first, a cold start's, which the
 // window leaves out. It is the Engine and the fleet's worker, as the sampler
 // watches them.
-func quietFleet(t *testing.T) []perf.Watched {
+func quietFleet(t *testing.T) ([]perf.Watched, engineclient.Client) {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
@@ -112,7 +121,48 @@ func quietFleet(t *testing.T) []perf.Watched {
 	}
 	cold := workerRounds(ctx, t, client, time.Time{})
 	_ = workerRounds(ctx, t, client, cold[len(cold)-1].At)
-	return engineAndWorker(ctx, t, client, "tidy")
+	return engineAndWorker(ctx, t, client, "tidy"), client
+}
+
+// idleWait is how long after the window the run waits for the fleet's
+// database to close from disuse (the Engine's idle close) before it reads
+// the memory a closed one leaves.
+const idleWait = 2 * time.Minute
+
+// idleMemory is the memory figures after the database's idle close: read
+// once the Engine no longer lists the fleet's database among those it holds
+// open, waiting up to idleWait for that. A database still open then did not
+// close within the run (a worker's rounds use it), and the figures say so,
+// unread, since a reading with it open is the at-rest figure again.
+func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, watched []perf.Watched) ([]perf.Figure, error) {
+	t.Helper()
+	deadline := time.Now().Add(idleWait)
+	for {
+		own, err := client.OwnRun(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("the Engine's own run: %w", err)
+		}
+		open := false
+		for _, d := range own.Databases {
+			open = open || d.Name == "tidy"
+		}
+		if !open {
+			return perf.SampleMemory(perf.SilentMemoryIdle, watched, perf.ReadProcess)
+		}
+		if time.Now().After(deadline) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(10 * time.Second):
+		}
+	}
+	var out []perf.Figure
+	for _, w := range watched {
+		out = append(out, perf.MemoryFigure(perf.SilentMemoryIdle, w.Of, perf.PidRead{MemoryUnread: "the fleet's database did not close from disuse within the run"}))
+	}
+	return out, nil
 }
 
 // engineAndWorker is the Engine's process and fleet's worker, as the

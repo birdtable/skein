@@ -28,6 +28,8 @@ const (
 var silentUnits = []struct{ figure, unit string }{ //nolint:gochecknoglobals // the figures' order and units, read only
 	{SilentCPU, "% of a core"},
 	{SilentWakeups, "a second"},
+	{SilentMemory, "MB"},
+	{SilentMemoryIdle, "MB"},
 }
 
 // The cells a table of perf's prints for a figure not read and for one
@@ -67,7 +69,11 @@ type SilentLimit struct {
 	Target *float64 `json:"target,omitempty"`
 }
 
-// SilentLimits are the silent budget's limits, by figure, then by whose.
+// SilentLimits are the silent budget's limits, by figure, then by whose. A
+// figure has one number, and it holds only on the hosted Linux run, the
+// run that sets and holds the limits; a reading on macOS or on another
+// machine prints beside its target and is not held (the limits are Linux's
+// numbers, as RSS and Pss differ between systems).
 type SilentLimits map[string]map[string]SilentLimit
 
 //go:embed silent.json
