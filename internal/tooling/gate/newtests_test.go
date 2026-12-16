@@ -321,3 +321,38 @@ func TestNewTestsBudgetIsTwentySecondsForEachHead(t *testing.T) {
 		t.Error("a count that is not a number is read")
 	}
 }
+
+// Test: a callee renamed everywhere shows in each test that calls it as a changed line, and the
+// member leaves those tests out: a hunk that only swaps one identifier for another, the same swap
+// in two hunks of the diff, is no change to the test. A swap made once, a changed literal or
+// argument, and a line added or removed are changes.
+//
+// What it costs when this fails: one renamed helper puts every test that calls it through ten
+// shuffled runs (246 s against 20 s on a branch), or a changed test goes unrun until the drain.
+func TestARenamedCalleeIsNoChangeToItsCallers(t *testing.T) {
+	t.Parallel()
+	hunks := func(pairs ...[2]string) string {
+		d := []string{"+++ b/p/p_test.go"}
+		for i, p := range pairs {
+			d = append(d, "@@ -"+strconv.Itoa(i)+" +"+strconv.Itoa(i)+" @@", "-\t"+p[0], "+\t"+p[1])
+		}
+		return strings.Join(d, "\n")
+	}
+	cases := []struct {
+		name string
+		diff string
+		want int // spans left
+	}{
+		{"one rename in two hunks", hunks([2]string{"old(1)", "fresh(1)"}, [2]string{"old(2)", "fresh(2)"}), 0},
+		{"a rename made once", hunks([2]string{"old(1)", "fresh(1)"}), 1},
+		{"an argument changed beside the rename", hunks([2]string{"old(1)", "fresh(1)"}, [2]string{"old(2)", "fresh(9)"}), 2},
+		{"one name given two new names", hunks([2]string{"old(1)", "fresh(1)"}, [2]string{"old(2)", "other(2)"}), 2},
+		{"a line added", "+++ b/p/p_test.go\n@@ -1,0 +2 @@\n+\tfresh(1)", 1},
+	}
+	for _, c := range cases {
+		got := changedSpans(c.diff)["p/p_test.go"]
+		if len(got) != c.want {
+			t.Errorf("%s: %d spans %v, want %d", c.name, len(got), got, c.want)
+		}
+	}
+}
