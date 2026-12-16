@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -119,6 +120,34 @@ func (r Rows) Held(d paths.Dirs, project, agent string, past int) ([]Note, int, 
 			Redelivered: !h.Handed.IsZero()})
 	}
 	return out, mark, nil
+}
+
+var _ Lister = Rows{}
+
+// HeldAll is Lister's: every agent's held notes of project in one call,
+// ErrNoList where the table's rows read one agent's a call.
+func (r Rows) HeldAll(d paths.Dirs, project string) (map[string][]Marked, error) {
+	var got []spec.HeldNote
+	err := r.call(d, project, func(ctx context.Context, in spec.InboxRows) (err error) {
+		l, ok := in.(spec.InboxFleetRows)
+		if !ok {
+			return ErrNoList
+		}
+		got, err = l.FleetHeldNotes(ctx, project, r.Machine())
+		return err
+	})
+	if errors.Is(err, spec.ErrNoFleetNotes) {
+		err = ErrNoList
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]Marked{}
+	for _, h := range got {
+		out[h.Agent] = append(out[h.Agent], Marked{Mark: int(h.Seq), Note: Note{ID: h.ID, At: h.At, From: h.From, Text: h.Text, Quiet: h.Quiet,
+			Ticket: h.Ticket, Seen: h.Seen, Hold: h.Hold, Redelivered: !h.Handed.IsZero()}})
+	}
+	return out, nil
 }
 
 // upTo is the ids of the agent's notes up to seq mark that keep says to.
