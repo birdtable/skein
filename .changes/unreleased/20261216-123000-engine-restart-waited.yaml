@@ -1,0 +1,2 @@
+body: '- A tool call that meets skein''s Engine mid-restart, as every install''s swap is, waits up to 10 s for it to answer instead of being refused at once as `engine_down`; one it still doesn''t answer is refused as `engine_restarting`, saying to try again, and only a stopped Engine asks for a person.'
+time: 2026-12-16T12:30:00.000000+01:00
