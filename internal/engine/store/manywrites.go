@@ -32,7 +32,7 @@ func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
 		if err != nil {
 			return err
 		}
-		writes = append(writes, wr)
+		writes = append(writes, w.keepingHooks(wr, p.Event))
 	}
 	return w.queueTo(ctx, eventsTable, inOrder(writes))
 }

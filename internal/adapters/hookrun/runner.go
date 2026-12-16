@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/hookrunner"
 )
@@ -42,6 +43,7 @@ func (r Runner) Run(ctx context.Context, h hookrunner.Hook, e spec.Event) hookru
 		limit = min(time.Until(at), MaxTimeout)
 	}
 	start := time.Now()
+	runcost.Started()
 	res, err := proc.Run(ctx, proc.Cmd{
 		Path:      h.Argv[0],
 		Args:      h.Argv[1:],

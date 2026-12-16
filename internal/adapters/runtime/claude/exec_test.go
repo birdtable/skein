@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -118,10 +119,10 @@ func TestACallLeavesNoProcessBehind(t *testing.T) {
 // set to it, or taken out of the environment for the default home.
 func TestACallRunsInItsOwnHome(t *testing.T) {
 	fake(t)
-	log := filepath.Join(t.TempDir(), "log")
+	log := filepath.Join(isolate.TempDir(t), "log")
 	t.Setenv("FAKE_CLAUDE_LOG", log)
 	t.Setenv("CLAUDE_CONFIG_DIR", "/somewhere/else")
-	work := t.TempDir()
+	work := isolate.TempDir(t)
 	for _, c := range []Call{{Args: []string{"agents", "--json"}, ConfigDir: work}, {Args: []string{"agents", "--json"}}} {
 		if _, err := Exec(context.Background(), c); err != nil {
 			t.Fatal(err)

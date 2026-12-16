@@ -1,2 +1,0 @@
-body: '- A fleet''s worker and the Engine read its config files once and keep what they resolved until a file changes, where each round, each served command and each tool call read them all again. Instruction files (`skein.md`, `machine.md`, a kind''s or an agent''s card) count as config files: editing one is read at the next round.'
-time: 2026-12-15T20:00:00.000000+00:00

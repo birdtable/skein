@@ -23,6 +23,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -174,6 +175,7 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	if stdin != nil {
 		c.Stdin = bytes.NewReader(stdin)
 	}
+	runcost.Started()
 	r, err := proc.Run(ctx, c)
 	var ended proc.Ended
 	switch {
