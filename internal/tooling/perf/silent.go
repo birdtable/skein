@@ -28,6 +28,8 @@ const (
 var silentUnits = []struct{ figure, unit string }{ //nolint:gochecknoglobals // the figures' order and units, read only
 	{SilentCPU, "% of a core"},
 	{SilentWakeups, "a second"},
+	{SilentMemory, "MB"},
+	{SilentMemoryIdle, "MB"},
 }
 
 // The cells a table of perf's prints for a figure not read and for one
