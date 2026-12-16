@@ -20,8 +20,10 @@ func TestAWorkersCostIsSaidFromItsRounds(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 14, 10, 0, 0, time.UTC)
 	cpu := func(ms float64) *float64 { return &ms }
+	forks := int64(2)
 	round := func(at time.Time, wall float64, c *float64, steps ...spec.EngineRoundStep) spec.EngineRound {
-		return spec.EngineRound{At: at, WallMS: wall, CPUMS: c, AllocBytes: 2 << 20, Steps: steps}
+		forks++
+		return spec.EngineRound{At: at, WallMS: wall, CPUMS: c, AllocBytes: 2 << 20, Children: forks, Steps: steps}
 	}
 	step := func(name string, ms float64) spec.EngineRoundStep { return spec.EngineRoundStep{Step: name, MS: ms} }
 	rounds := []spec.EngineRound{
@@ -32,7 +34,7 @@ func TestAWorkersCostIsSaidFromItsRounds(t *testing.T) {
 	if c == nil || c.Rounds != 2 || c.Over != 10*time.Minute || c.CoreShare == nil {
 		t.Fatalf("the cost: %+v", c)
 	}
-	want := "2 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB allocated; worst round 220 ms with 18000 ms cpu, p90 220 ms"
+	want := "2 rounds in 10m0s, 6% of a core; a round 210 ms (reading 120, feed 40, apply 30), 2.0 MB allocated, 3.5 processes started; worst round 220 ms with 18000 ms cpu, p90 220 ms"
 	if got := c.Said(); got != want {
 		t.Errorf("the line:\n got %s\nwant %s", got, want)
 	}
@@ -55,6 +57,10 @@ func TestAWorkersCostIsSaidFromItsRounds(t *testing.T) {
 		t.Errorf("the line with the CPU unread: %s", got.Said())
 	} else if got.WorstCPUMS != nil || !strings.Contains(got.Said(), "worst round 220 ms with cpu unread") {
 		t.Errorf("the worst round's CPU, one round unread: %s", got.Said())
+	}
+	rounds[0].Children, rounds[1].Children = 0, 0
+	if got := CostOf(rounds, now).Said(); !strings.Contains(got, ", no process started;") {
+		t.Errorf("rounds that started none: %s", got)
 	}
 	if CostOf(nil, now) != nil {
 		t.Error("a worker with no rounds has a cost")

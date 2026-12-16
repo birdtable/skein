@@ -38,7 +38,7 @@ func statusGit(limit time.Duration) (*gitrun.Git, error) {
 	if err != nil {
 		return nil, fmt.Errorf("git status: %w", err)
 	}
-	return gitrun.New(p, gitrun.WithDeadline(min(limit, MaxStatusTimeout)))
+	return keptGit(gitKey{path: p, deadline: min(limit, MaxStatusTimeout)})
 }
 
 // readStatus is dir's State through g: gitrun.Status first, which refuses a

@@ -67,8 +67,12 @@ func ledgerText() [textColumns]struct{ member, column string } {
 	}
 }
 
-// textColumns is how many text members the ledger row keeps.
-const textColumns = 8
+// textColumns is how many text members the ledger row keeps, and textAgent
+// the place of the line's agent among them.
+const (
+	textColumns = 8
+	textAgent   = 1
+)
 
 // A sealedLine is a ledger line as Append reads it: its payload in
 // canonical form, its three hashes, and what its row's columns hold.
@@ -194,6 +198,7 @@ func putRow(ctx context.Context, tx *sql.Tx, l sealedLine) error {
 	if _, err := tx.ExecContext(ctx, q, vals...); err != nil {
 		return fmt.Errorf("put %s's ledger line %d: %w", r.machine, r.seq, err)
 	}
+	mark(ctx, spec.Moved{Table: spec.MovedLedger, Agent: r.text[textAgent].String, What: r.action})
 	return nil
 }
 

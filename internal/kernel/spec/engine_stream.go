@@ -20,11 +20,25 @@ type StreamCursor struct {
 // Table of "" is "read the whole fleet again": what a reader is told for
 // each fleet the engine owns when its cursor can't be resumed, as after the
 // engine restarted, or past what the engine still keeps.
+//
+// Agent and What name what moved where the write knows it, so a reader can
+// tell a move that concerns it from one that does not without reading a
+// row: a ledger line's agent and action (Table "ledger"), an event's agent
+// and kind (Table "events"). Both are "" where the write names neither, and
+// Agent is "" for a fleet's own line or event.
 type Moved struct {
 	Project string       `json:"project"`
 	Table   string       `json:"table"`
+	Agent   string       `json:"agent,omitempty"`
+	What    string       `json:"what,omitempty"`
 	Cursor  StreamCursor `json:"cursor"`
 }
+
+// The tables a Moved names that a reader tells apart by What.
+const (
+	MovedLedger = "ledger" // What is the line's action
+	MovedEvents = "events" // What is the event's kind
+)
 
 // EngineStream follows skein-engine's commits after a cursor: a Moved for
 // each table of each owned fleet that moved, in order, on a channel closed
