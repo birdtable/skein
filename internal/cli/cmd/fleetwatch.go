@@ -77,7 +77,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.End()
 		},
-		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			rd = cost.Start(why)
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a

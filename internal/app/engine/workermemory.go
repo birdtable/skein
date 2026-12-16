@@ -14,10 +14,11 @@ import (
 	"time"
 )
 
-// WorkerMemory is the least soft limit a worker's Go memory is held to,
-// and its limit before its first collection, where GOMEMLIMIT and [engine]
-// worker_memory set none.
-const WorkerMemory = 256 << 20
+// WorkerMemoryFloor is the least soft limit a worker's Go memory is held to
+// where it follows its live heap, the least [engine] worker_memory takes. A
+// worker holds no limit before its first collection has said what its heap
+// is, so no size of a fleet is a fault.
+const WorkerMemoryFloor = 64 << 20
 
 // WorkerMemoryTimes is how far above its live heap a worker's soft limit
 // sits where it follows it. GOGC's own 100 collects at twice the live heap,
@@ -37,19 +38,6 @@ type MemoryHold struct {
 	GCPercent int
 	// LimitSet and GCSet are GOMEMLIMIT and GOGC in the environment.
 	LimitSet, GCSet bool
-}
-
-// HoldWorkerMemory sets the limit a worker starts under: GOMEMLIMIT's where
-// it set one, else WorkerMemory, until FollowWorkerMemory holds its own.
-func HoldWorkerMemory() { debug.SetMemoryLimit(memoryLimit(debug.SetMemoryLimit(-1))) }
-
-// memoryLimit is the limit a worker starts under, given the one the
-// runtime has.
-func memoryLimit(set int64) int64 {
-	if set != math.MaxInt64 {
-		return set
-	}
-	return WorkerMemory
 }
 
 // FollowWorkerMemory holds this process's Go memory to h now and, where
@@ -91,7 +79,10 @@ func workerLimit(h MemoryHold, live int64) int64 {
 	case live > math.MaxInt64/WorkerMemoryTimes:
 		return math.MaxInt64
 	}
-	return max(WorkerMemory, WorkerMemoryTimes*live)
+	if live == 0 {
+		return math.MaxInt64
+	}
+	return max(WorkerMemoryFloor, WorkerMemoryTimes*live)
 }
 
 // liveHeap is the heap the last collection marked live, 0 before the first

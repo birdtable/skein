@@ -20,10 +20,8 @@ const MemoryEvery = 15 * time.Second
 // TellMemory tells through tell this process's Go memory now and each
 // MemoryEvery until ctx ends, with the fleet it runs the rounds of and the
 // last rounds and commands served rounds keeps; it returns
-// at once. A process that tells its memory is the Engine's worker, so its Go
-// memory is held to its limit too (HoldWorkerMemory).
+// at once.
 func TellMemory(ctx context.Context, tell func(context.Context, spec.EngineWorkerMemory) error, fleet string, rounds *Rounds) {
-	HoldWorkerMemory()
 	go func() {
 		t := time.NewTicker(MemoryEvery)
 		defer t.Stop()
