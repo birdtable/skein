@@ -29,6 +29,10 @@ type terminalMemory struct {
 	at   time.Time
 	live map[string]map[string]bool
 	gone map[goneKey]goneAnswer
+	// listed is every project's workspaces, by id, as a list read at
+	// listedAt gave them, for the readers within seenFor (listedWorkspaces).
+	listed   map[string]workspace
+	listedAt time.Time
 }
 
 // goneKey is a terminal of a workspace.
@@ -82,12 +86,39 @@ func (s *Launcher) seenTerminals(ctx context.Context) (map[string]map[string]boo
 	return live, nil
 }
 
-// forgetSeen drops the kept snapshot, after a call that changes which
-// terminals run.
+// listedWorkspaces is the workspaces tagged for project, "" every
+// project's, for the readers of skein's sessions (List, ListAll), from one
+// list of every project's workspaces read within seenFor: a command's plan
+// lists its project's and the machine's, which were a list each. A start,
+// a close or an archive in this process drops it, as it drops the
+// snapshot. A list that fails is not kept, and the next reader asks again.
+// Outside, a person's workspaces for R2, lists them fresh.
+func (s *Launcher) listedWorkspaces(ctx context.Context, project string) (map[string]workspace, error) {
+	m := s.mem()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.listed == nil || m.clock().Sub(m.listedAt) >= seenFor {
+		all, err := s.workspaces(ctx, "")
+		if err != nil {
+			return nil, err
+		}
+		m.listed, m.listedAt = all, m.clock()
+	}
+	out := map[string]workspace{}
+	for id, w := range m.listed {
+		if project == "" || w.tagged(Tag(project)) {
+			out[id] = w
+		}
+	}
+	return out, nil
+}
+
+// forgetSeen drops the kept snapshot and the kept list of workspaces,
+// after a call that changes which terminals run or which workspaces stand.
 func (s *Launcher) forgetSeen() {
 	m := s.mem()
 	m.mu.Lock()
-	m.live = nil
+	m.live, m.listed = nil, nil
 	m.mu.Unlock()
 }
 

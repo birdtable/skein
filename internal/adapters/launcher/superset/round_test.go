@@ -16,14 +16,15 @@ import (
 // A watch round at 17 agents, 10 running and 7 ended, as the Engine's
 // worker runs it: one launcher reads every project's live sessions for the
 // machine cap, another lists the project's and reads each one's state, and
-// the next round, 5 s on, makes both again. Each round reads one snapshot,
-// and an ended session's terminals list runs once, in the round that first
+// the next round, 5 s on, makes both again. Each round reads one snapshot
+// and one list of the workspaces, and an ended session's terminals list runs once, in the round that first
 // finds it ended, for its exit code; a session that ends later costs one
 // more, in its round.
 //
 // What it costs when this fails: the worker starts a terminals list for
-// every ended session each round, beside a snapshot for each launcher, and
-// a fleet of 17 holds one core and more on Superset alone.
+// every ended session each round, beside a snapshot and a workspaces list
+// for each launcher, and a fleet of 17 holds one core and more on Superset
+// alone; a person's send pays for two workspaces lists, about 270 ms.
 func TestARoundReadsOneSnapshotAndAnEndedSessionsListOnce(t *testing.T) { //nolint:paralleltest // serial: fakeSuperset sets SKEIN_SUPERSET in the environment
 	dir := fakeSuperset(t)
 	ctx := context.Background()
@@ -92,6 +93,9 @@ func TestARoundReadsOneSnapshotAndAnEndedSessionsListOnce(t *testing.T) { //noli
 		if n := strings.Count(ran, "snapshot"); n != 1 {
 			t.Errorf("round %d: %d snapshots, want 1:\n%s", r+1, n, ran)
 		}
+		if n := strings.Count(ran, "workspaces list"); n != 1 {
+			t.Errorf("round %d: %d workspaces lists, want 1, the machine's and the project's from one:\n%s", r+1, n, ran)
+		}
 		if n := strings.Count(ran, "terminals list"); n != want.lists {
 			t.Errorf("round %d: %d terminals lists, want %d:\n%s", r+1, n, want.lists, ran)
 		}
@@ -159,5 +163,62 @@ func TestRegistersLaunchersShareOneMemory(t *testing.T) {
 	a, b := f(spec.LauncherOptions{}).(*Launcher), f(spec.LauncherOptions{}).(*Launcher)
 	if a.mem() != b.mem() {
 		t.Error("two launchers of one factory keep two memories")
+	}
+}
+
+// The readers share one list of the workspaces within seenFor, and a start
+// in the process drops it: a List just after a Start lists the workspace
+// the start made, and a List past seenFor asks again.
+//
+// What it costs when this fails: a plan that starts an agent then lists
+// the project's sessions reads the list from before the start, misses the
+// session it just made, and starts it again beside itself.
+func TestAStartDropsTheKeptListOfWorkspaces(t *testing.T) { //nolint:paralleltest // serial: fakeSuperset sets SKEIN_SUPERSET in the environment
+	dir := fakeSuperset(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	s := &Launcher{Run: Exec, Records: isolate.TempDir(t), Env: func(string) string { return "" },
+		memo: &terminalMemory{now: func() time.Time { return now }}}
+	first := cmd
+	first.Dir = "/w/builder-1"
+	if _, err := s.Start(ctx, "acme", "builder-1", first); err != nil {
+		t.Fatal(err)
+	}
+	lists := func() int { return strings.Count(calledSuperset(t, dir), "workspaces list") }
+	listed := func() []string {
+		t.Helper()
+		hs, err := s.List(ctx, "acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var agents []string
+		for _, h := range hs {
+			agents = append(agents, h.Agent)
+		}
+		return agents
+	}
+	if got := listed(); strings.Join(got, " ") != "builder-1" {
+		t.Fatalf("listed %q, want builder-1", got)
+	}
+	was := lists()
+	if _, err := s.ListAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := lists() - was; n != 0 {
+		t.Errorf("ListAll just after List asked %d workspaces lists, want the kept one", n)
+	}
+	c := cmd
+	c.Dir = "/w/builder-2"
+	if _, err := s.Start(ctx, "acme", "builder-2", c); err != nil {
+		t.Fatal(err)
+	}
+	if got := listed(); strings.Join(got, " ") != "builder-1 builder-2" {
+		t.Errorf("listed %q just after a start, want builder-1 builder-2", got)
+	}
+	was = lists()
+	now = now.Add(seenFor)
+	listed()
+	if n := lists() - was; n != 1 {
+		t.Errorf("a List past seenFor asked %d workspaces lists, want 1", n)
 	}
 }

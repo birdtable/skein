@@ -20,19 +20,23 @@ import (
 // back, the bytes allocated, the Engine's calls into C, the processes a
 // round started (git, a launcher, the runtime's list), and, of a round,
 // the worker's Go heap in use once its rounds ran, what a day of events
-// in its window keeps.
+// in its window keeps. Of a command line, too, the calls its own process
+// made to the launcher, tmux or Superset, and git's reads, as its trace
+// says them (TraceCounts).
 const (
-	LedgerAsks  = "ledger_asks"
-	LedgerLines = "ledger_lines"
-	AllocBytes  = "alloc_bytes"
-	CgoCalls    = "cgo_calls"
-	Processes   = "processes"
-	HeapInuse   = "heap_inuse_bytes"
+	LedgerAsks    = "ledger_asks"
+	LedgerLines   = "ledger_lines"
+	AllocBytes    = "alloc_bytes"
+	CgoCalls      = "cgo_calls"
+	Processes     = "processes"
+	HeapInuse     = "heap_inuse_bytes"
+	LauncherCalls = "launcher_calls"
+	GitReads      = "git_reads"
 )
 
 // counts is the order the table prints them in.
 func counts() []string {
-	return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls, Processes, HeapInuse}
+	return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls, Processes, HeapInuse, LauncherCalls, GitReads}
 }
 
 // A Cost is what one thing the Engine does spent, the mean over its Runs:
@@ -61,6 +65,10 @@ type Limits struct {
 	// many-agent size over the few-agent one (CheckAgents): the cost of an
 	// agent growing with the roster.
 	Agents map[string]map[string]float64 `json:"agents"`
+	// Each is the most a count may be at every size the run measures, the
+	// small one too (CheckEach): the programs a command line runs, which no
+	// history grows, so a run at any size holds them.
+	Each map[string]map[string]float64 `json:"each"`
 }
 
 //go:embed budget.json
@@ -94,6 +102,50 @@ func Check(small, large Run, l Limits) []string {
 				out = append(out, fmt.Sprintf("%s %s: %.2f times the small history's, over its limit of %.2f", c.What, n, r, most))
 			}
 		}
+	}
+	return out
+}
+
+// CheckEach is each limit of l.Each a run breaks, at any size, one line
+// each: none is a pass.
+func CheckEach(runs []Run, l Limits) []string {
+	var out []string
+	for _, r := range runs {
+		for _, c := range r.Costs {
+			for _, n := range counts() {
+				v, ok := c.Counts[n]
+				if most, held := l.Each[c.What][n]; held && ok && v > most {
+					out = append(out, fmt.Sprintf("%s %s: %s at %d agents, %d days, over its limit of %s", c.What, n, num(v), r.Agents, r.Days, num(most)))
+				}
+			}
+		}
+	}
+	return out
+}
+
+// TraceCounts is a command line's launcher calls and git reads, from what
+// it wrote on stderr with its trace on (runcost.TraceEnv): a line a call,
+// "trace tmux ...", "trace superset ..." or "trace git ...". A stderr with
+// no trace line at all is a trace not read, and its counts are absent,
+// never 0 (R5).
+func TraceCounts(stderr string) map[string]float64 {
+	out := map[string]float64{LauncherCalls: 0, GitReads: 0}
+	traced := false
+	for line := range strings.Lines(stderr) {
+		what, ok := strings.CutPrefix(line, "trace ")
+		if !ok {
+			continue
+		}
+		traced = true
+		switch {
+		case strings.HasPrefix(what, "tmux "), strings.HasPrefix(what, "superset "):
+			out[LauncherCalls]++
+		case strings.HasPrefix(what, "git "):
+			out[GitReads]++
+		}
+	}
+	if !traced {
+		return map[string]float64{}
 	}
 	return out
 }
@@ -161,6 +213,9 @@ func limitOf(l Limits, what, n string) string {
 	}
 	if m, ok := l.Large[what][n]; ok {
 		parts = append(parts, "large "+num(m))
+	}
+	if m, ok := l.Each[what][n]; ok {
+		parts = append(parts, "each "+num(m))
 	}
 	if len(parts) == 0 {
 		return noLimitCell
