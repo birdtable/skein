@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -44,6 +45,7 @@ func (r Runner) Run(ctx context.Context, h hookrunner.Hook, e spec.Event) hookru
 	}
 	start := time.Now()
 	runcost.Started(runcost.Name(h.Argv[0])) // the program alone: its arguments are the roster's
+	defer runcost.Trace("hook " + filepath.Base(h.Argv[0]))()
 	res, err := proc.Run(ctx, proc.Cmd{
 		Path:      h.Argv[0],
 		Args:      h.Argv[1:],

@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -151,13 +152,18 @@ func where(a plan.Action) string {
 // planFor reads fl and plans, with the home and account of every start and
 // queued one; an unread plan has been printed, failed.
 func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
+	end := runcost.Trace("step fleet read")
 	fl.readAndPut(ctx)
+	end()
 	return planRead(ctx, fl)
 }
 
 // planRead is planFor's plan of what fl has read.
+// With the trace on, each of its steps is a line, "trace step plan <what>".
 func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
+	end := runcost.Trace("step plan make")
 	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
+	end()
 	if p.Unread != "" {
 		if fl.Watching {
 			// the watch says it once for the rounds that fail alike (failedRounds)
@@ -165,11 +171,22 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 		}
 		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
 	}
-	place(ctx, fl, &p)
-	p.Warnings = append(append(append(p.Warnings, fl.inbound(ctx)...), fl.homeWrites(ctx, p)...), fl.bareNotes(ctx)...)
-	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), append(fl.runtimeNotes(), fl.hooksNote()...)
-	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
+	planStep("place", func() { place(ctx, fl, &p) })
+	planStep("inbound", func() { p.Warnings = append(p.Warnings, fl.inbound(ctx)...) })
+	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
+	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
+	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
+	planStep("notes", func() { p.Notes = append(fl.runtimeNotes(), fl.hooksNote()...) })
+	planStep("changes", func() {
+		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
+	})
 	return p, 0
+}
+
+// planStep runs f, a step of a plan, its time a trace line "step plan <what>".
+func planStep(what string, f func()) {
+	defer runcost.Trace("step plan " + what)()
+	f()
 }
 
 // place puts on each start and queued one of p the home and account it

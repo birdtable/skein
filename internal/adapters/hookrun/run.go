@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -64,6 +65,7 @@ type Result struct {
 // Run runs h in dir with event on its stdin.
 func Run(ctx context.Context, h Hook, dir string, event []byte) Result {
 	runcost.Started(runcost.Name(h.Path)) // the program alone: its arguments are the roster's
+	defer runcost.Trace("hook " + filepath.Base(h.Path))()
 	res, err := proc.Run(ctx, proc.Cmd{
 		Path:      h.Path,
 		Args:      h.Args,

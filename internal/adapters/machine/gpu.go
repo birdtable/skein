@@ -44,6 +44,7 @@ func GPU(ctx context.Context) spec.GPUMemory {
 		return spec.GPUMemory{Unread: err.Error()}
 	}
 	runcost.Started(runcost.Name(path))
+	defer runcost.Trace("nvidia-smi")()
 	r, err := gp.Run(ctx, gp.Cmd{
 		Path: path, Args: gpuQuery,
 		Env:     os.Environ(), //nolint:forbidigo // cli.config.3: nvidia-smi is handed this process's environment, as it was through os/exec (CUDA's own variables)
