@@ -389,7 +389,7 @@ func (e *emitter) assistant(l line, fl *factLine, at time.Time, off int64) (call
 	}
 	e.s.Calls = append(e.s.Calls, kept(c))
 	if len(e.s.Calls) > recentCalls {
-		e.s.Calls = append(e.s.Calls[:0:0], e.s.Calls[1:]...)
+		e.s.Calls = e.s.Calls[1:] // the oldest dropped; append moves the window to a new array as it fills, so a call costs no copy of it
 	}
 	e.queue[c.ID] = len(e.out.Calls)
 	e.out.Calls = append(e.out.Calls, c)
@@ -449,7 +449,7 @@ func (e *emitter) action(l line, fl *factLine, call string, bl block, in input, 
 	}
 	e.s.Open = append(e.s.Open, k)
 	if len(e.s.Open) > MaxOpen {
-		e.s.Open = append(e.s.Open[:0:0], e.s.Open[1:]...)
+		e.s.Open = e.s.Open[1:] // as Calls' window
 	}
 }
 

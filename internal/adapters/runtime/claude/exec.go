@@ -21,6 +21,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -143,6 +144,7 @@ func run(ctx context.Context, c Call, timeout time.Duration, limit int) ([]byte,
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c, err)
 	}
+	runcost.Started()
 	r, err := gp.Run(ctx, gp.Cmd{
 		Path: path, Args: c.Args, Env: env(c.ConfigDir),
 		Timeout: timeout, MaxOutput: limit,

@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // git is the gitrun.Git a write runs through: the git on PATH and the
@@ -32,7 +34,7 @@ func git() (*gitrun.Git, error) {
 	if !filepath.IsAbs(home) {
 		home = ""
 	}
-	var opts []gitrun.Option
+	opts := []gitrun.Option{gitrun.WithOnRun(func(gitrun.Ran) { runcost.Started() })}
 	if home != "" {
 		opts = append(opts, gitrun.WithHome(filepath.Clean(home)))
 	}

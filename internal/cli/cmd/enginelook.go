@@ -35,11 +35,30 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 		return ending.Code(ending.NotReady)
 	case err != nil:
 		return ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err))
-	case asJSON:
+	}
+	got.SafetyRound = safetyWords(d)
+	if asJSON {
 		return printJSON(got)
 	}
 	for _, l := range got.Lines() {
 		con.Log("%s", l)
 	}
 	return 0
+}
+
+// safetyWords is machine.toml's [engine] safety_round as skein engine says
+// it, "" where machine.toml can't be read.
+func safetyWords(d paths.Dirs) string {
+	c, err := thisMachineConfig(d)
+	if err != nil {
+		return ""
+	}
+	every, set := c.Engine.SafetyRounds()
+	switch {
+	case every == 0:
+		return "off: engine.safety_round in machine.toml; the rounds run only on what the Engine is told"
+	case !set:
+		return "every " + every.String() + " unless the roster's [sweep] every says otherwise; engine.safety_round in machine.toml sets it, off turns it off"
+	}
+	return "every " + every.String() + ": engine.safety_round in machine.toml"
 }

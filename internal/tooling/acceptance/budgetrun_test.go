@@ -30,13 +30,18 @@ import (
 // mean of them.
 const budgetRuns = 3
 
+// budgetFewAgents is the roster the growth is measured from, against the
+// fleet's 40.
+const budgetFewAgents = 10
+
 // The Engine's budget run: a real skein-engine and the worker it starts,
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
 // warms up, serves each command budgetRuns times (a status, a send and an
 // up that changes nothing, each the mean of the runs no round of the
-// worker overlapped, and a park the worker serves and refuses), reading
-// the Engine's own cost around each, and the worker's for the park, and
+// worker overlapped, and a park the worker serves and refuses), none of
+// them running into the database's memory bound, reading the Engine's own
+// cost around each, and the worker's for the park, and
 // then reads the worker's rounds as the worker measured them, from the
 // same skein engine --json a person reads. Around each command line it
 // logs the door's routes each asker called and their time: a reader whose
@@ -75,11 +80,14 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	}
 	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
 	t.Log("\n" + perf.Table(rs, rl, limits))
+	// the roster's growth: the small history's agents again, 10 of them against its 40
+	few := budgetRun(t, cache, perf.FewAgents(small, budgetFewAgents))
+	t.Log("\n" + perf.AgentsTable(few, rs, limits))
 	if !scale {
 		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
 		return
 	}
-	for _, broken := range perf.Check(rs, rl, limits) {
+	for _, broken := range append(perf.Check(rs, rl, limits), perf.CheckAgents(few, rs, limits)...) {
 		t.Error(broken)
 	}
 }
@@ -185,8 +193,14 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 	was := engineRoutes(ctx, t, client)
 	for range 2 * budgetRuns {
 		before, from := engineCost(ctx, t, client), time.Now()
-		if r := run(args...); r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
+		r := run(args...)
+		if r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
 			t.Fatalf("%s: exit %d:\n%s", strings.Join(args, " "), r.Code, r.Out())
+		}
+		// a database at its bound is no refusal of the command's: the fleet's
+		// three weeks fit its default share, or a send wakes no agent
+		if strings.Contains(r.Out(), spec.ErrDatabaseAtBound.Error()) {
+			t.Fatalf("%s: a read ran into the database's bound:\n%s", strings.Join(args, " "), r.Out())
 		}
 		d := costDelta(t, before, engineCost(ctx, t, client))
 		runs = append(runs, ran{interval{from, time.Now()}, spent{max(d.AllocBytes-reading.AllocBytes, 0), max(d.CgoCalls-reading.CgoCalls, 0)}})

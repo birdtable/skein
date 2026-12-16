@@ -74,15 +74,50 @@ func ContextAskOf(c contract.Candidate, session string, others map[string]bool, 
 // sessions, agent to session, or its binding in cands: agents that share a
 // dir share its transcripts, and each reads only its own.
 func Others(sessions map[string]string, cands []contract.Candidate, name string) map[string]bool {
-	out := map[string]bool{}
+	return NewSessionIndex(sessions, cands).Others(name)
+}
+
+// manyHolders marks a session id two agents hold in a SessionIndex.
+const manyHolders = "\x00"
+
+// A SessionIndex is every session id the agents hold and who holds it, built
+// once in one pass over the agents and candidates, so each agent's Others is
+// a walk of the ids, not a rebuild of them.
+type SessionIndex struct {
+	holder map[string]string
+}
+
+// NewSessionIndex indexes sessions, agent to session, and the bindings in cands.
+func NewSessionIndex(sessions map[string]string, cands []contract.Candidate) *SessionIndex {
+	x := &SessionIndex{holder: make(map[string]string, len(sessions)+len(cands))}
 	for agent, s := range sessions {
-		if agent != name && s != "" {
-			out[s] = true
-		}
+		x.add(s, agent)
 	}
 	for _, c := range cands {
-		if c.Agent != name && c.Binding != nil && c.Binding.SessionID != "" {
-			out[c.Binding.SessionID] = true
+		if c.Binding != nil {
+			x.add(c.Binding.SessionID, c.Agent)
+		}
+	}
+	return x
+}
+
+func (x *SessionIndex) add(id, agent string) {
+	if id == "" {
+		return
+	}
+	if h, ok := x.holder[id]; ok && h != agent {
+		x.holder[id] = manyHolders
+		return
+	}
+	x.holder[id] = agent
+}
+
+// Others is the session ids some agent but name holds.
+func (x *SessionIndex) Others(name string) map[string]bool {
+	out := make(map[string]bool, len(x.holder))
+	for id, h := range x.holder {
+		if h != name {
+			out[id] = true
 		}
 	}
 	return out

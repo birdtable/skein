@@ -72,3 +72,56 @@ func TestTheEngineOpensItsDatabasesOnTheMachineFilesShare(t *testing.T) {
 		}
 	}
 }
+
+// With no bound in the machine file, a database opens on a share that fits
+// its file as it is: twice its size over the default, read from the file at
+// the database's own path, and the default for a database not made yet. A
+// bound the file sets is the bound, whatever the size.
+//
+// What it costs when this fails: a fleet whose history passed the default
+// fills its bound, and a send can't wake its agent until a person sets
+// [store] memory by hand.
+func TestAnUnsetShareFitsTheDatabasesFile(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	d := paths.Dirs{Home: root, Config: root, State: filepath.Join(root, "state")}
+	sparse := func(path string, size int64) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = f.Close() }()
+		if err := f.Truncate(size); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if fleet, mach := shares(d, "acme"); fleet != spec.FleetShare() || mach != spec.MachineShare() {
+		t.Errorf("no database made: %+v, %+v, want the defaults", fleet, mach)
+	}
+	fp, err := d.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mp, err := d.MachineDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sparse(fp, 267<<20)
+	sparse(mp, 465<<20)
+	if fleet, mach := shares(d, "acme"); fleet.Memory != 534<<20 || mach.Memory != 930<<20 {
+		t.Errorf("a fleet's 267 MiB file and the machine's 465: %d and %d MiB, want 534 and 930", fleet.Memory>>20, mach.Memory>>20)
+	}
+	if fleet, _ := shares(d, "other"); fleet != spec.FleetShare() {
+		t.Errorf("another fleet, no file: %+v, want the default", fleet)
+	}
+	if err := os.WriteFile(filepath.Join(root, "machine.toml"), []byte("[store]\nmemory = \"72M\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if fleet, mach := shares(d, "acme"); fleet.Memory != 72<<20 || mach.Memory != 930<<20 {
+		t.Errorf("memory set: %d and %d MiB, want 72 as set and 930 fitted", fleet.Memory>>20, mach.Memory>>20)
+	}
+}
