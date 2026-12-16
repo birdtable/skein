@@ -1,4 +1,4 @@
-package formation
+package roster
 
 import "github.com/birdtable/skein/internal/kernel/spec"
 

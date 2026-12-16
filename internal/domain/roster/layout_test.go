@@ -1,8 +1,10 @@
-package formation
+package roster_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/formation"
 )
 
 // A project sets its agents' Superset workspace layout once, in
@@ -15,7 +17,7 @@ import (
 // What it costs when this fails: a fleet set to session starts in clone, so
 // its Superset git cost never falls, or a typo is read as the default.
 func TestALayoutIsSetForTheProjectAndOverriddenByAnAgent(t *testing.T) {
-	f, err := Parse("skein.toml", []byte(base+"\n[superset]\nworkspaces = \"session\"\n"+builder+"superset_workspaces = \"clone\"\n"+
+	f, err := formation.Parse("skein.toml", []byte(base+"\n[superset]\nworkspaces = \"session\"\n"+builder+"superset_workspaces = \"clone\"\n"+
 		"\n[agents]\nhub = { kind = \"orchestrator\", repo = \"acme/hq\" }\n"+
 		"web = { kind = \"builder\", repo = \"acme/web\", superset_workspaces = \"clone\" }\n"))
 	if err != nil {
@@ -26,7 +28,7 @@ func TestALayoutIsSetForTheProjectAndOverriddenByAnAgent(t *testing.T) {
 			t.Errorf("%s: %q, want %q", agent, got, want)
 		}
 	}
-	if f, err := Parse("skein.toml", []byte(base+builder)); err != nil || f.WorkspaceLayout("builder") != "clone" {
+	if f, err := formation.Parse("skein.toml", []byte(base+builder)); err != nil || f.WorkspaceLayout("builder") != "clone" {
 		t.Errorf("unset: %v %q, want clone", err, f.WorkspaceLayout("builder"))
 	}
 
@@ -40,7 +42,7 @@ func TestALayoutIsSetForTheProjectAndOverriddenByAnAgent(t *testing.T) {
 		{"an agents line", base + builder + "\n[agents]\nhub = { kind = \"b\", repo = \"acme/x\", superset_workspaces = \"tmux\" }\n",
 			`agent hub: superset_workspaces "tmux" is not a layout skein knows`},
 	} {
-		_, err := Parse("skein.toml", []byte(c.toml))
+		_, err := formation.Parse("skein.toml", []byte(c.toml))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v\nwant %q", c.name, err, c.want)
 		}

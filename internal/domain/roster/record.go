@@ -1,4 +1,4 @@
-package formation
+package roster
 
 // [record]: what the record does beyond keeping what happened.
 
