@@ -24,3 +24,15 @@ func (p Plan) OnMemory() bool {
 	}
 	return false
 }
+
+// OnMachineRoom is whether p queued a start on what the machine's fleets
+// share, the machine cap, memory or the disk, so another fleet's end may make
+// its room.
+func (p Plan) OnMachineRoom() bool {
+	for _, a := range p.Actions {
+		if a.Do == Queued && (a.Guard == spec.GuardMachine || a.Guard == spec.GuardMemory || a.Guard == spec.GuardDisk) {
+			return true
+		}
+	}
+	return false
+}

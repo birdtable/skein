@@ -35,14 +35,14 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// has one writer
 	defer WatchLog(fl.WatchLog)()
 	// whether the last round queued a start on memory, which Freed reads
-	// memory only while it did
-	var onMemory atomic.Bool
+	// memory only while it did, or on the machine's room, which another fleet's end wakes
+	var onMemory, onRoom atomic.Bool
 	// The roster's tree is a trigger too: a cap raised in skein.toml,
 	// machine.toml or a kind's file starts what it queued, with nothing
 	// else happening. Each round leaves the print of the tree it read.
 	var printed atomic.Pointer[config.Fingerprint]
 	printed.Store(fl.treePrint())
-	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book), plan.Moves(watchPoll(), printed.Load)}
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load), plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
@@ -70,6 +70,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
+			onRoom.Store(p.OnMachineRoom())
 			rd.Step("rows")
 			rows(why, p, err)
 			failing.round(ctx, fl, err)

@@ -7,6 +7,10 @@ package plan
 // Engine says to read the whole fleet again. A tool call, a guard's answer,
 // a sample and the round's own rows start none: an agent at work wrote a
 // line or an event for each, and each ran a round.
+//
+// Room is the machine's: while a fleet holds a start queued on the machine
+// cap, memory or the disk, an end in any other fleet on the machine starts
+// its round too, so the queue does not wait for its safety round.
 
 import (
 	"context"
@@ -69,6 +73,19 @@ func Reads(m spec.Moved) (string, bool) {
 	return "", false
 }
 
+// Frees is why a fleet with a start queued on the machine's room should run
+// a round for m, a move of another fleet's, and false when m frees nothing
+// of the machine's: a session closed or parked through its launcher, its
+// place on the machine let go, or a session that ended, its memory let go.
+func Frees(m spec.Moved) (string, bool) {
+	switch {
+	case m.Table == spec.MovedLedger && (m.What == spec.LedgerClosed || m.What == spec.LedgerParked),
+		m.Table == spec.MovedEvents && m.What == spec.SpoolSessionEnd:
+		return "room freed: " + m.Project + "'s " + agentOr(m.Agent) + " " + m.What, true
+	}
+	return "", false
+}
+
 // agentOr is agent, or "the fleet" for a line or event of the fleet's own.
 func agentOr(agent string) string {
 	if agent == "" {
@@ -84,15 +101,17 @@ func agentOr(agent string) string {
 // lost. A stream that can't be followed, or that ends, as when the Engine
 // restarts, fires a round, since what moved meanwhile is not known, and is
 // followed again after retry from where it stood: the Engine hands what it
-// kept since, or a word to read the whole fleet again.
-func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration) Trigger {
+// kept since, or a word to read the whole fleet again. While waiting says
+// the fleet holds a start queued on the machine's room (Plan.OnMachineRoom),
+// another fleet's move that Frees takes fires too; nil is never.
+func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration, waiting func() bool) Trigger {
 	moved, err := follow(ctx, spec.StreamCursor{})
 	return func(ctx context.Context, ch chan<- string) {
 		var at spec.StreamCursor
 		for {
 			if err != nil {
 				send(ctx, ch, "the Engine's stream could not be followed: "+err.Error())
-			} else if !relay(ctx, moved, project, &at, ch) {
+			} else if !relay(ctx, moved, project, waiting, &at, ch) {
 				return
 			}
 			select {
@@ -106,9 +125,10 @@ func Pushed(ctx context.Context, follow Follow, project string, retry time.Durat
 }
 
 // relay sends on ch why a round should run for each of project's moves on
-// moved that Reads takes, keeping in at the cursor of the last move seen,
-// until moved ends, which it sends too. false when ctx ends first.
-func relay(ctx context.Context, moved <-chan spec.Moved, project string, at *spec.StreamCursor, ch chan<- string) bool {
+// moved that Reads takes, and each other fleet's that Frees takes while
+// waiting, keeping in at the cursor of the last move seen, until moved ends,
+// which it sends too. false when ctx ends first.
+func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting func() bool, at *spec.StreamCursor, ch chan<- string) bool {
 	for {
 		select {
 		case <-ctx.Done():
@@ -119,9 +139,21 @@ func relay(ctx context.Context, moved <-chan spec.Moved, project string, at *spe
 				return true
 			}
 			*at = m.Cursor
-			if why, reads := Reads(m); reads && m.Project == project {
+			if why, ok := wakes(m, project, waiting); ok {
 				send(ctx, ch, why)
 			}
 		}
 	}
+}
+
+// wakes is why m starts a round of project's: a move of its own that Reads
+// takes, or another fleet's that Frees takes while waiting.
+func wakes(m spec.Moved, project string, waiting func() bool) (string, bool) {
+	if m.Project == project {
+		return Reads(m)
+	}
+	if waiting == nil || !waiting() {
+		return "", false
+	}
+	return Frees(m)
 }
