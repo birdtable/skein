@@ -1,2 +1,0 @@
-body: '- One freed place on the machine, or one start''s worth of memory, starts one waiting agent, whichever fleet it is in. Each start reads the machine cap and memory again just before it launches, one fleet at a time, and claims its place and its memory, which holds them while it launches and its memory for 2 minutes; no fleet waits for another''s launch. A start that no longer fits is queued, not failed.'
-time: 2026-12-15T23:00:00.000000+00:00

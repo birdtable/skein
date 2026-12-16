@@ -1,2 +1,0 @@
-body: '- Status and a send no longer read the fleet''s events table each time: the Engine keeps the last day of turn starts, guard decisions and forge calls in memory as they are written, and answers talk''s focus, today''s refusals and the forge''s spend from there, and each session''s last hook events too when a person''s clock runs a few seconds behind the hook''s. A read of a moment in the past still reads the rows.'
-time: 2026-12-16T04:30:00.000000+01:00

@@ -1,2 +1,0 @@
-body: '- `skein status`, read live, asks skein''s Engine for its agents'' bindings and held notes in one call each, not one or two calls an agent: about 24 calls on a fleet of 67, down from 151.'
-time: 2026-12-16T14:05:00.000000+01:00

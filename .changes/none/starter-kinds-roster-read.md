@@ -1,1 +1,0 @@
-- The starter kinds are carried by the roster reader and handed to config through the config files' port: a person running skein notices nothing.
