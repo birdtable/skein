@@ -36,10 +36,13 @@ func SampleRows(ctx context.Context, read ReadRows, window time.Duration) ([]Fig
 	took := time.Since(began)
 	after, err := read(ctx)
 	if err != nil {
-		return []Figure{{Name: SilentRows, Of: "fleet", Unread: fmt.Sprintf("the second read failed: %v", err)}}, nil
+		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: fmt.Sprintf("the second read failed: %v", err)}}, nil
 	}
 	return RowFigures(before, after, took), nil
 }
+
+// ofFleet is the Of of a rows figure that is the whole fleet's, which no table names.
+const ofFleet = "fleet"
 
 // RowFigures is a figure for each table either read holds, in name order:
 // the rows it gained over took, scaled to an hour. A table that lost rows
@@ -48,7 +51,7 @@ func SampleRows(ctx context.Context, read ReadRows, window time.Duration) ([]Fig
 // fleet's figure unread.
 func RowFigures(before, after map[string]int64, took time.Duration) []Figure {
 	if took <= 0 {
-		return []Figure{{Name: SilentRows, Of: "fleet", Unread: "the window took no time"}}
+		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: "the window took no time"}}
 	}
 	names := slices.Sorted(maps.Keys(before))
 	for t := range after {
@@ -73,7 +76,7 @@ func RowFigures(before, after map[string]int64, took time.Duration) []Figure {
 // cold start was not the same twice, or a prune ran in the window.
 func RowFiguresNet(before, after, cold map[string]int64, took time.Duration) []Figure {
 	if took <= 0 {
-		return []Figure{{Name: SilentRows, Of: "fleet", Unread: "the window took no time"}}
+		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: "the window took no time"}}
 	}
 	out := RowFigures(before, after, took)
 	for i, f := range out {
