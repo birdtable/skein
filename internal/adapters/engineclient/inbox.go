@@ -70,6 +70,41 @@ func (c Client) heldNotes(ctx context.Context, ask spec.EngineInboxAsk, wait *ti
 	}
 }
 
+var _ spec.InboxFleetRows = Client{}
+
+// FleetHeldNotes is spec.InboxFleetRows': every agent's held notes of
+// project, by agent and then by mark, every page of them in as few calls as
+// the door's pages take.
+func (c Client) FleetHeldNotes(ctx context.Context, project, machine string) ([]spec.HeldNote, error) {
+	ask := spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine}
+	out := []spec.HeldNote{}
+	for {
+		body, err := json.Marshal(ask)
+		if err != nil {
+			return nil, err
+		}
+		var got spec.EngineInbox
+		err = c.call(ctx, http.MethodPost, spec.EngineInboxFleetPath, body, &got)
+		if err == nil {
+			err = contract(got.Contract)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range got.Notes {
+			out = append(out, n.Note())
+		}
+		if !got.More {
+			return out, nil
+		}
+		if len(got.Notes) == 0 {
+			return nil, fmt.Errorf("skein-engine says more of %s's notes follow an empty page", project)
+		}
+		last := got.Notes[len(got.Notes)-1]
+		ask.Agent, ask.After = last.Agent, new(last.Seq)
+	}
+}
+
 // HandNotes is spec.InboxRows': ids of agent's notes marked handed out at
 // at, the first time kept.
 func (c Client) HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error {

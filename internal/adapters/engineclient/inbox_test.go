@@ -69,3 +69,38 @@ func TestTheClientReadsAnInboxPastOneAnswer(t *testing.T) {
 		}
 	}
 }
+
+func (k *fullInbox) FleetHeldNotes(context.Context, string, string) ([]spec.HeldNote, error) {
+	return k.notes, nil
+}
+
+// A fleet's inboxes longer than one answer come back whole, by agent and
+// then by mark, a page at a time, though two agents hold notes of the same
+// mark and a page ends inside an agent's notes.
+//
+// What it costs when this fails: a read of the fleet's held notes loses or
+// repeats the notes at each page's end, and an agent is woken twice for one
+// note or never for another.
+func TestTheClientReadsAFleetsInboxesPastOneAnswer(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	k := &fullInbox{}
+	for _, agent := range []string{"builder-1", "builder-2", "hub"} {
+		for i := range 400 {
+			k.notes = append(k.notes, spec.HeldNote{Project: "acme", Machine: "box", Agent: agent, ID: fmt.Sprintf("%s-%04d", agent, i),
+				At: at, From: "hub", Text: strings.Repeat("x", spec.InboxMaxText), Seq: int64(i), Quiet: true})
+		}
+	}
+	got, err := servedQueue(t, k).FleetHeldNotes(t.Context(), "acme", "box")
+	if err != nil {
+		t.Fatalf("FleetHeldNotes of %d notes: %v", len(k.notes), err)
+	}
+	if len(got) != len(k.notes) {
+		t.Fatalf("FleetHeldNotes: %d notes, want %d", len(got), len(k.notes))
+	}
+	for i, n := range got {
+		if n.ID != k.notes[i].ID || n.Agent != k.notes[i].Agent {
+			t.Fatalf("FleetHeldNotes: note %d is %s's %s, want %s's %s", i, n.Agent, n.ID, k.notes[i].Agent, k.notes[i].ID)
+		}
+	}
+}

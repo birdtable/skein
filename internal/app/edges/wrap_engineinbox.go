@@ -65,6 +65,24 @@ func (w inboxRowsEdge) HeldNotesWithin(ctx context.Context, project, machine, ag
 	return notes, err
 }
 
+// FleetHeldNotes is spec.InboxFleetRows', recorded where it fails; over
+// rows that cannot list a fleet's notes it says so, and the inbox reads
+// each agent's instead.
+func (w inboxRowsEdge) FleetHeldNotes(ctx context.Context, project, machine string) (notes []spec.HeldNote, err error) {
+	fleet, ok := w.rows.(spec.InboxFleetRows)
+	if !ok {
+		return nil, spec.ErrNoFleetNotes
+	}
+	e, err := w.r.run(w.adapter, "inbox-held", project, func() (Sent, error) {
+		notes, err = fleet.FleetHeldNotes(ctx, project, machine)
+		return Sent{}, err
+	})
+	if err != nil {
+		w.r.record(e)
+	}
+	return notes, err
+}
+
 // HandNotes is spec.InboxRows' HandNotes, recorded.
 func (w inboxRowsEdge) HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error {
 	return w.call(ctx, "inbox-hand", project, func() error { return w.rows.HandNotes(ctx, project, machine, agent, ids, at) })

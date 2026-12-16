@@ -60,18 +60,55 @@ var heldNotes = hot(`SELECT id, from_agent, "text", quiet, ticket, seen, hold, s
 
 // HeldNotes is spec.InboxRows', read from the database directly, by mark,
 // leaving out the notes taken or dropped.
-func (w *Writer) HeldNotes(ctx context.Context, project, machine, agent string) (out []spec.HeldNote, err error) {
-	rows, err := w.s.db.QueryContext(ctx, heldNotes, project, machine, agent)
+func (w *Writer) HeldNotes(ctx context.Context, project, machine, agent string) ([]spec.HeldNote, error) {
+	out, err := w.readNotes(ctx, project, machine, heldNotes, agent)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's inbox: %w", agent, err)
+	}
+	return out, nil
+}
+
+var _ spec.InboxFleetRows = (*Writer)(nil)
+
+// fleetNotes is every agent's notes not taken or dropped, read once for
+// each read of the fleet.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var fleetNotes = hot(`SELECT agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at FROM inbox
+		WHERE project = ? AND machine = ? AND taken_at IS NULL ORDER BY agent, seq`)
+
+// FleetHeldNotes is spec.InboxFleetRows': every agent's held notes of the
+// fleet in one query, by agent and then by mark.
+func (w *Writer) FleetHeldNotes(ctx context.Context, project, machine string) ([]spec.HeldNote, error) {
+	out, err := w.readNotes(ctx, project, machine, fleetNotes, "")
+	if err != nil {
+		return nil, fmt.Errorf("read %s's inboxes: %w", project, err)
+	}
+	return out, nil
+}
+
+// readNotes is the notes query reads of project's machine: one agent's
+// where agent is given, each row naming its own where it is "".
+func (w *Writer) readNotes(ctx context.Context, project, machine, query, agent string) (out []spec.HeldNote, err error) {
+	args := []any{project, machine}
+	if agent != "" {
+		args = append(args, agent)
+	}
+	rows, err := w.s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		n := spec.HeldNote{Project: project, Machine: machine, Agent: agent}
 		var ticket, seen, hold sql.NullString
 		var handed sql.NullTime
-		if err := rows.Scan(&n.ID, &n.From, &n.Text, &n.Quiet, &ticket, &seen, &hold, &n.Seq, &n.At, &handed); err != nil {
-			return nil, fmt.Errorf("read %s's inbox: %w", agent, err)
+		dest := []any{&n.ID, &n.From, &n.Text, &n.Quiet, &ticket, &seen, &hold, &n.Seq, &n.At, &handed}
+		if agent == "" {
+			dest = append([]any{&n.Agent}, dest...)
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, err
 		}
 		n.Ticket, n.Seen, n.Hold, n.At = ticket.String, seen.String, hold.String, n.At.UTC()
 		if handed.Valid {

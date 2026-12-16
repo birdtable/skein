@@ -80,6 +80,7 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineMessagePath, Ask: EngineMessage{}, Answer: EngineDelivered{}},
 		{Method: post, Path: EngineInboxHoldPath, Ask: EngineNote{}, Answer: done},
 		{Method: post, Path: EngineInboxHeldPath, Ask: EngineInboxAsk{}, Answer: EngineInbox{}},
+		{Method: post, Path: EngineInboxFleetPath, Ask: EngineInboxAsk{}, Answer: EngineInbox{}},
 		{Method: post, Path: EngineInboxHandPath, Ask: EngineInboxAsk{}, Answer: done},
 		{Method: post, Path: EngineInboxDropPath, Ask: EngineInboxAsk{}, Answer: done},
 		{Method: post, Path: EngineLaunchPutPath, Ask: EngineLaunch{}, Answer: done},

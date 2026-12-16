@@ -89,6 +89,26 @@ func (m *Memory) Held(d paths.Dirs, project, agent string, past int) ([]Note, in
 	return out, mark, nil
 }
 
+var _ Lister = (*Memory)(nil)
+
+// HeldAll is Lister's: every agent's held notes of project under d.
+func (m *Memory) HeldAll(d paths.Dirs, project string) (map[string][]Marked, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string][]Marked{}
+	for k, b := range m.boxes {
+		if k[0] != d.State || k[1] != project {
+			continue
+		}
+		for _, h := range b.notes {
+			n := h.Note
+			n.Redelivered = h.mark <= b.handed
+			out[k[2]] = append(out[k[2]], Marked{Note: n, Mark: h.mark})
+		}
+	}
+	return out, nil
+}
+
 // Handed is Store's.
 func (m *Memory) Handed(d paths.Dirs, project, agent string, mark int) error {
 	m.mu.Lock()

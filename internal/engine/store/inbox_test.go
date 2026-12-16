@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -120,5 +121,41 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	defer mu.Unlock()
 	if len(told) != 11 || slices.ContainsFunc(told, func(s string) bool { return s != inboxTable }) {
 		t.Errorf("the inbox's writes told %v, want inbox for each of 11 commits", told)
+	}
+}
+
+// A fleet's held notes are read in one query, each agent's by mark, its
+// taken notes left out and another machine's and another fleet's not read.
+//
+// What it costs when this fails: a read of the fleet's inboxes hands an
+// agent a note it took, or one held for another, or the reads go back to
+// one an agent.
+func TestTheFleetsHeldNotesAreReadInOneQuery(t *testing.T) {
+	t.Parallel()
+	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
+	for _, n := range []spec.HeldNote{
+		{Project: "acme", Machine: "box", Agent: "hub", ID: "h-1", At: at, From: "builder", Text: "done"},
+		{Project: "acme", Machine: "box", Agent: "builder", ID: "b-1", At: at, From: "hub", Text: "take #7"},
+		{Project: "acme", Machine: "box", Agent: "builder", ID: "b-2", At: at, From: "hub", Text: "take #8"},
+		{Project: "acme", Machine: "box", Agent: "builder", ID: "b-3", At: at, From: "hub", Text: "taken"},
+		{Project: "acme", Machine: "other", Agent: "hub", ID: "o-1", At: at, From: "builder", Text: "elsewhere"},
+	} {
+		if err := w.HoldNote(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.DropNotes(ctx, "acme", "box", "builder", spec.LetGo{IDs: []string{"b-3"}, At: at}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := w.FleetHeldNotes(ctx, "acme", "box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, n := range got {
+		ids = append(ids, n.Agent+"/"+n.ID)
+	}
+	if want := "builder/b-1 builder/b-2 hub/h-1"; strings.Join(ids, " ") != want {
+		t.Errorf("the fleet's held notes: %v, want %s", ids, want)
 	}
 }
