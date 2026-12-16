@@ -475,6 +475,17 @@ type Plan struct {
 	// Changes are the keys of each running agent's config that differ from
 	// what its start recorded (ConfigChanges). Make leaves them to the caller.
 	Changes []KeyChange `json:"changes,omitempty"`
+	// due is when a rule on a clock comes due with nothing else happening,
+	// each with why: an idle agent parkable for a start that waits on room,
+	// a restart that restart_after or the restart gap holds back, and what
+	// a caller adds (AddDue).
+	due []Due
+}
+
+// A Due is a time a rule comes due on its own, and the round's why then.
+type Due struct {
+	At  time.Time
+	Why string
 }
 
 // Schema is the plan's --json shape.
@@ -532,6 +543,26 @@ func (p Plan) Next() *time.Time {
 	}
 	return next
 }
+
+// NextDue is the earliest time the plan changes on its own, with nothing
+// else happening, and the round's why then: a held start's lift (Next), or
+// a rule on a clock (an idle agent parkable for a start that waits on
+// room, a restart held back by restart_after or the restart gap, an
+// agent's stall). Nil where nothing waits on a time.
+func (p Plan) NextDue() (*time.Time, string) {
+	next, why := p.Next(), "a held start's limit reset"
+	for _, d := range p.due {
+		if next == nil || d.At.Before(*next) {
+			at := d.At
+			next, why = &at, d.Why
+		}
+	}
+	return next, why
+}
+
+// AddDue keeps d in p's due, for a rule on a clock a caller weighs after
+// the plan is made: a stall the watch finds once StallAfter has passed.
+func (p *Plan) AddDue(d Due) { p.due = append(p.due, d) }
 
 // atPrompt is whether a parent's session is past its brief: running and
 // not starting. Unknown is not at its prompt (R5).
@@ -618,8 +649,14 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 func (p *Plan) sorted(w World, now time.Time) []Action {
 	var cands []Action
 	for _, a := range w.Agents {
-		act, ok := classify(w, a, w.Observed[a.Name], now)
-		act = w.bound(act, a, w.Observed[a.Name], now)
+		act, ok, revival := classify(w, a, w.Observed[a.Name], now)
+		act, gapEnds := w.bound(act, a, w.Observed[a.Name], now)
+		if !revival.IsZero() {
+			p.due = append(p.due, Due{At: revival, Why: a.Name + " reaches restart_after, down with live work"})
+		}
+		if !gapEnds.IsZero() {
+			p.due = append(p.due, Due{At: gapEnds, Why: a.Name + "'s restart gap ends"})
+		}
 		switch {
 		case !ok:
 		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
@@ -716,9 +753,19 @@ func carryAccounts(p *Plan, w World, pick func(string) picked) {
 
 // classify is a's action before the guards: leave what runs, restart a
 // dead pane, start what is declared and missing. false is an instance
-// that ran and is done.
-func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
-	act := Action{Agent: a.Name, Kind: a.Kind}
+// that ran and is done. revival is when a down on-demand agent with live
+// work, left down this round only for restart_after, starts again: zero
+// where no clock of [sweep] restart holds it.
+func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool, revival time.Time) { //nolint:gocognit,gocyclo // its switch is as on main; the signature only hands back the revival's time
+	act = Action{Agent: a.Name, Kind: a.Kind}
+	// revives is revivalAt's now, keeping its time where it is still to come
+	revives := func() bool {
+		at, can := revivalAt(w, a, o)
+		if can && at.After(now) {
+			revival = at
+		}
+		return can && !at.After(now)
+	}
 	switch {
 	case o.Held && a.Asleep && o.Settled:
 		act.Do, act.Reason = Sleep, "asked to stand down, and it has: closes it, once clean and pushed (R3), and leaves it asleep"
@@ -763,7 +810,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 	case a.Instance && a.Run:
 		act.Do, act.Reason = Start, "run: "+a.Why
 	case a.Instance:
-		return act, false // an instance not running is done; run starts one
+		return act, false, revival // an instance not running is done; run starts one
 	case o.Dead && a.OnDemand && a.Held > 0:
 		// A note held wakes it as it would one with no pane (#90's way):
 		// the pane goes first.
@@ -778,7 +825,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		act.Then, act.Reason = restart(w, a, o)
 		act.Reason = fmt.Sprintf("the host rebooted at %s after its last start at %s, with no end recorded: a crash, not an exit; %s",
 			w.Boot.UTC().Format("15:04Z"), o.RanAt.UTC().Format("15:04Z"), act.Reason)
-	case o.Dead && !o.Closed && a.OnDemand && revives(w, a, o, now):
+	case o.Dead && !o.Closed && a.OnDemand && revives():
 		act.Do = Restart
 		act.Then, act.Reason = restart(w, a, o)
 		act.Reason = "on-demand, down with live work (" + o.Live + "): [sweep] restart; " + act.Reason
@@ -806,7 +853,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 	case a.OnDemand && a.Held > 0:
 		act.Do, act.Reason = woken(w, a, o)
 		act.Dispatch = true
-	case a.OnDemand && revives(w, a, o, now):
+	case a.OnDemand && revives():
 		act.Do, act.Reason = comes(w, a, o, "on-demand, down with live work ("+o.Live+"): [sweep] restart")
 	case a.OnDemand && a.HeldUnread != "":
 		act.Do, act.Reason = Leave, "on-demand; its inbox is unread, so nothing wakes it: "+a.HeldUnread
@@ -828,7 +875,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 	if a.Stopped != "" && a.Releases && !a.Instance && act.Do != Leave {
 		act.Reason += "; " + a.Stopped
 	}
-	return act, true
+	return act, true, revival
 }
 
 // A Sweep is the roster's [sweep] restart, as the plan reads it: Max,
@@ -857,10 +904,11 @@ const (
 // is told once (Bounded); else its next start waits Gap, doubled for each
 // other start in the window, from its last. An agent skein ended last, one
 // skein start names (a person or a lead is the go), or a bound unset passes
-// as it was.
-func (w World) bound(act Action, a Agent, o Observed, now time.Time) Action {
+// as it was. gapEnds is when a start its gap holds back goes ahead, zero
+// where none waits on it.
+func (w World) bound(act Action, a Agent, o Observed, now time.Time) (bounded Action, gapEnds time.Time) {
 	if !act.Starts() || a.Named || len(o.Unended) == 0 || w.Sweep.Max <= 0 {
-		return act
+		return act, time.Time{}
 	}
 	last := o.Unended[len(o.Unended)-1]
 	n := 0
@@ -872,31 +920,37 @@ func (w World) bound(act Action, a Agent, o Observed, now time.Time) Action {
 	if n >= w.Sweep.Max {
 		act.Do, act.Then, act.Bounded, act.Since = Leave, "", true, &last
 		act.Reason = fmt.Sprintf("%s %d starts in %s, the last at %s; skein start starts it", RestartHeld, n, w.Sweep.Window, last.UTC().Format("15:04Z"))
-		return act
+		return act, time.Time{}
 	}
 	if n < 2 {
-		return act // one start that went down restarts at once, as before the bound
+		return act, time.Time{} // one start that went down restarts at once, as before the bound
 	}
 	gap := w.Sweep.Gap << min(n-2, 20)
 	if until := last.Add(gap); now.Before(until) {
 		act.Do, act.Then = Leave, ""
 		act.Reason = fmt.Sprintf("%s until %s: %d of its starts in %s went down by themselves, so it waits %s after the last", RestartWaits, until.UTC().Format("15:04Z"), n, w.Sweep.Window, gap)
+		return act, until
 	}
-	return act
+	return act, time.Time{}
 }
 
-// revives is whether a down on-demand agent starts again for the work it
-// still holds: it went down by a crash or an exit of its own, not by a stop,
-// a park or a stand-down a person or a lead asked since its last start, and
-// not so soon after that start that it would start every round.
-func revives(w World, a Agent, o Observed, now time.Time) bool {
+// revivalAt is when a down on-demand agent starts again for the work it
+// still holds, and whether it does: it went down by a crash or an exit of
+// its own, not by a stop, a park or a stand-down a person or a lead asked
+// since its last start, and not so soon after that start that it would
+// start every round, so restart_after past its last start (any time for
+// one with none).
+func revivalAt(w World, a Agent, o Observed) (time.Time, bool) {
 	if !w.Sweep.Restart || o.Live == "" || a.Instance || a.Adopted || a.Asleep || a.Parked || a.Stopped != "" {
-		return false
+		return time.Time{}, false
 	}
 	if o.Ended == EndedAsked {
-		return false
+		return time.Time{}, false
 	}
-	return o.RanAt.IsZero() || now.Sub(o.RanAt) >= w.Sweep.After
+	if o.RanAt.IsZero() {
+		return time.Time{}, true
+	}
+	return o.RanAt.Add(w.Sweep.After), true
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.

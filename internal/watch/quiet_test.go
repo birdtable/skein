@@ -2,6 +2,7 @@ package watch
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -101,4 +102,41 @@ func TestAQuietAgentOnLiveWorkIsToldToItsLeadOnceASpell(t *testing.T) {
 		t.Errorf("a new idle spell after the agent moved: %v, posted %v", err, posted)
 	}
 
+}
+
+// An idle agent's folder is read once for its idle period: the rounds after
+// read no git status for it until it works and idles again.
+//
+// What it costs when this fails: every round of a fleet at rest runs a git
+// status, several git processes, for each agent idle past quiet_after.
+func TestAQuietAgentsFolderIsReadOnceAnIdlePeriod(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)}
+	f := &formation.Formation{Project: "acme", Agents: []formation.Agent{{Name: "dirty", ReportsTo: "lead-b", Repo: "acme/shop"}}}
+	a, _ := f.Agent("dirty")
+	dir, err := f.AgentDir(d, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := 2
+	var reads atomic.Int64
+	now := t0.Add(time.Hour)
+	r := QuietReads{Dirs: d, Git: statusGit{at: map[string]spec.Worktree{dir: {Branch: "skein/dirty", Dirty: &two}}, reads: &reads}, After: 30 * time.Minute, Now: now}
+	round := func(since time.Time) {
+		t.Helper()
+		if found := Quiet(context.Background(), f, map[string]Agent{"dirty": {Name: "dirty", State: contract.Idle, IdleSince: since}}, r, nil); len(found) != 1 {
+			t.Fatalf("found %+v", found)
+		}
+	}
+	spell := now.Add(-40 * time.Minute)
+	for range 3 {
+		round(spell)
+	}
+	if n := reads.Load(); n != 1 {
+		t.Errorf("three rounds of one idle period read the folder %d times", n)
+	}
+	round(now.Add(-35 * time.Minute))
+	if n := reads.Load(); n != 2 {
+		t.Errorf("a new idle period was not read: %d reads", n)
+	}
 }

@@ -73,7 +73,7 @@ func TestApplyLaunchesOutsideTheTurnOnlyWhatItClaimed(t *testing.T) {
 func TestAStartInFlightIsLeftToIt(t *testing.T) {
 	t.Parallel()
 	for name, o := range map[string]Observed{"not running": {Launching: true}, "dead pane": {Launching: true, Dead: true}} {
-		act, ok := classify(World{}, agent("b1", "builder", "", "", 0, 0), o, t0)
+		act, ok, _ := classify(World{}, agent("b1", "builder", "", "", 0, 0), o, t0)
 		if !ok || act.Do != Leave || act.Reason != LaunchInFlight {
 			t.Errorf("%s: %+v", name, act)
 		}

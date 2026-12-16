@@ -1,0 +1,2 @@
+body: '- A stalled or silent agent is told as `stall_after` passes, not at the next safety round: the fleet''s worker runs its rounds when something moves, and a stall is the absence of an event, so its next round now runs at the first agent''s `stall_after`, and its log names the agent.'
+time: 2026-12-16T03:00:00.000000+01:00

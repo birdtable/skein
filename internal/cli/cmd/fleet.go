@@ -35,7 +35,7 @@ var (
 		o.Run = spec.Wired.Runner(name)
 		return f(o), nil
 	}
-	machineInfo          = machine.Read         //nolint:gochecknoglobals // test seam: a test puts its own in its place
+	MachineInfo          = machine.Read         //nolint:gochecknoglobals // test seam: a test puts its own in its place, as the root walk of every command does
 	phaseSource          = phase.SourceOf       //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	fleetNow, fleetAfter = time.Now, time.After //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	newID                = spec.NewSessionID    //nolint:gochecknoglobals // test seam: a test puts its own in its place
