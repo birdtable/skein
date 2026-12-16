@@ -25,14 +25,22 @@ on:
   pull_request:
     types: [labeled]
 
+# birdtable/ci's standard concurrency block: a superseded run of a drain or a ci:full pull request is
+# cancelled, and no other run ever is, a ci:budget label's included. What it reads: birdtable/ci
+# docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('budget-run-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('budget-run-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('budget-run-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('budget-run-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('budget-run-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('budget-run-ci-full-{0}', github.ref)
+    || format('budget-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
 permissions:
   contents: read
-
-# A newer run for a pull request's label cancels the one before it; a dispatch, main's or a tag's
-# never cancels another.
-concurrency:
-  group: budget-run-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   table:
