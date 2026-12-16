@@ -275,14 +275,16 @@ with no terminal, or `SKEIN_AGENT` set, nothing is asked.
 kind, and skein never starts anything else. A session skein did not start is listed and
 left alone.
 
-**R3. An agent stops only after it stands down.** Never with a dirty or unpushed tree, and
-never killed. A refused stop says what is unsaved.
+**R3. An agent stops only after it stands down, and after every stop hook says nothing is
+unsaved.** A stop with no stop hook says so every time (`unsaved: not checked, no stop hook`),
+and `skein init`'s git template installs the git stop hook. Never killed. A refused stop says
+what is unsaved.
 Closing a settled, clean, pushed session through its launcher is a stop; a kill is ending a
 session before a verified clean stand-down.
 A park is neither: `skein park` closes a session idle at its
 prompt, never mid turn, with no stand-down, and keeps its worktree as it is and its
 conversation, which the agent's next start resumes. Nothing it holds is touched, so nothing
-is lost, and R3's clean and pushed is a stand-down's, not a park's.
+is lost, and R3's stop hooks are a stand-down's, not a park's.
 
 **R4. Every start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory, the disk and the account, then no live holder of the session it resumes, then no failed

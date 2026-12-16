@@ -1,0 +1,1 @@
+- AGENTS.md's R3 now says a stop waits on every stop hook and that a stop with none says so each time: a rule in the repo's own guide, so a person running skein notices nothing.
