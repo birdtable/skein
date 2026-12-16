@@ -16,12 +16,13 @@ import (
 func TestEveryRefusalEndsOnItsReasonLine(t *testing.T) {
 	t.Parallel()
 	want := map[reasons.Token]string{
-		reasons.CauseEngineDown:   "reason: engine_down · retry: no",
-		reasons.CauseEngineSlow:   "reason: engine_slow · retry: safe",
-		reasons.CauseEngineUnread: "reason: engine_unread · retry: safe",
-		reasons.CauseDoorMismatch: "reason: door_mismatch · retry: no",
-		reasons.CauseNotSetUp:     "reason: not_set_up · retry: no",
-		reasons.CauseEventUnread:  "reason: event_unread · retry: no",
+		reasons.CauseEngineDown:       "reason: engine_down · retry: no",
+		reasons.CauseEngineSlow:       "reason: engine_slow · retry: safe",
+		reasons.CauseEngineRestarting: "reason: engine_restarting · retry: safe",
+		reasons.CauseEngineUnread:     "reason: engine_unread · retry: safe",
+		reasons.CauseDoorMismatch:     "reason: door_mismatch · retry: no",
+		reasons.CauseNotSetUp:         "reason: not_set_up · retry: no",
+		reasons.CauseEventUnread:      "reason: event_unread · retry: no",
 	}
 	if len(want) != len(Tokens()) {
 		t.Errorf("the set has %d tokens and the test names %d", len(Tokens()), len(want))

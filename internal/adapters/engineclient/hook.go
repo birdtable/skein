@@ -21,6 +21,8 @@ var _ spec.EngineHook = Client{}
 // question the engine says is not its own is spec.ErrEngineNotAsked. A
 // call that ends at its deadline is spec.ErrEngineSlow while the engine's
 // lock is held, and spec.ErrEngineDown while nothing holds it (slowOrDown).
+// A socket that takes no call while the lock is held is
+// spec.ErrEngineRestarting (downOrRestarting).
 func (c Client) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	body, err := json.Marshal(ask)
 	if err != nil {
@@ -37,6 +39,8 @@ func (c Client) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		return spec.HookAnswer{}, fmt.Errorf("%w: %w", spec.ErrEngineNotAsked, err)
 	case errors.Is(err, context.DeadlineExceeded):
 		return spec.HookAnswer{}, c.slowOrDown(err)
+	case errors.Is(err, spec.ErrEngineDown):
+		return spec.HookAnswer{}, c.downOrRestarting(err)
 	case err != nil:
 		return spec.HookAnswer{}, err
 	}
@@ -63,4 +67,23 @@ func (c Client) slowOrDown(err error) error {
 		return fmt.Errorf("%w (its lock is held by process %d): %w", spec.ErrEngineSlow, h.By, err)
 	}
 	return fmt.Errorf("%w: nothing holds its lock %s: %w", spec.ErrEngineDown, p.Lock, err)
+}
+
+// downOrRestarting is err, a socket that took no call, named by the engine's
+// lock: an engine that holds it is starting (it takes the lock, opens its
+// databases, then listens) or stopping (it closes its socket, ends its
+// workers and closes its databases, then lets go), so it is
+// spec.ErrEngineRestarting. A lock nobody holds, a socket not shown to be
+// the engine's, a dial that is not a Proven one, and a lock that could not
+// be read leave err as it is: down.
+func (c Client) downOrRestarting(err error) error {
+	p, ok := c.dial.(Proven)
+	if !ok || p.Lock == "" || errors.Is(err, ErrNotTheEngine) {
+		return err
+	}
+	h, held, perr := lock.Probe(p.Lock, p.Lock+".note")
+	if perr != nil || !held {
+		return err
+	}
+	return fmt.Errorf("%w (its lock is held by process %d, and its socket takes no call): %w", spec.ErrEngineRestarting, h.By, err)
 }
