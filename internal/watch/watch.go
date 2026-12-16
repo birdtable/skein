@@ -447,6 +447,36 @@ func silent(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Findin
 	return Finding{Agent: a.Name, Kind: Silent, Since: last.TS, Operator: true, Detail: "working, and nothing since: " + step}, true
 }
 
+// StallDue is when a's stall or silence comes due with nothing else
+// happening: the unanswered instruction's time, or the last event's for a
+// working agent, plus th.StallAfter, as assessState would find it. Zero
+// where neither waits on a time after now: an event that comes first moves
+// the round anyway, and one already due has been found.
+func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) time.Time {
+	if a.State == contract.WaitingOnYou || !a.State.Running() || a.EventsUnread || Limited(a) {
+		return time.Time{}
+	}
+	mine := eventsOf(a, events)
+	if len(mine) == 0 {
+		return time.Time{}
+	}
+	// with no threshold, each says whether its episode is open at all, and
+	// from when
+	var due time.Time
+	if f, ok := stalled(a, mine, now, Thresholds{}); ok && !waitingIdle(a) {
+		due = f.Since.Add(th.StallAfter)
+	}
+	if f, ok := silent(a, mine, now, Thresholds{}); ok {
+		if t := f.Since.Add(th.StallAfter); due.IsZero() || t.Before(due) {
+			due = t
+		}
+	}
+	if !due.After(now) {
+		return time.Time{}
+	}
+	return due
+}
+
 func lastOf(ev []spec.SpoolEvent, kind string) *spec.SpoolEvent {
 	for i := len(ev) - 1; i >= 0; i-- {
 		if ev[i].Kind == kind {

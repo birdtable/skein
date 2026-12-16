@@ -471,7 +471,8 @@ type Plan struct {
 	// what its start recorded (ConfigChanges). Make leaves them to the caller.
 	Changes []KeyChange `json:"changes,omitempty"`
 	// due is when a rule on a clock comes due with nothing else happening,
-	// each with why: an idle agent parkable for a start that waits on room.
+	// each with why: an idle agent parkable for a start that waits on room,
+	// and what a caller adds (AddDue).
 	due []Due
 }
 
@@ -540,7 +541,7 @@ func (p Plan) Next() *time.Time {
 // NextDue is the earliest time the plan changes on its own, with nothing
 // else happening, and the round's why then: a held start's lift (Next), or
 // a rule on a clock (an idle agent parkable for a start that waits on
-// room). Nil where nothing waits on a time.
+// room, an agent's stall). Nil where nothing waits on a time.
 func (p Plan) NextDue() (*time.Time, string) {
 	next, why := p.Next(), "a held start's limit reset"
 	for _, d := range p.due {
@@ -551,6 +552,10 @@ func (p Plan) NextDue() (*time.Time, string) {
 	}
 	return next, why
 }
+
+// AddDue keeps d in p's due, for a rule on a clock a caller weighs after
+// the plan is made: a stall the watch finds once StallAfter has passed.
+func (p *Plan) AddDue(d Due) { p.due = append(p.due, d) }
 
 // atPrompt is whether a parent's session is past its brief: running and
 // not starting. Unknown is not at its prompt (R5).
