@@ -47,7 +47,7 @@ func TestPointsOffReadsTheClonesAtOnceInTheirOrder(t *testing.T) {
 		there[main] = true
 		rows = append(rows, [4]string{fmt.Sprintf("agent-%02d", i), fmt.Sprintf("acme/repo-%02d", i), main, ""})
 	}
-	h := &heldRead{clonesRead: clonesRead{there: there, onRef: []string{"hooks"}}, began: make(chan struct{}, n), release: make(chan struct{})}
+	h := &heldRead{clonesRead: {there: there, onRef: []string{"hooks"}}, began: make(chan struct{}, n), release: make(chan struct{})}
 	done := make(chan []string)
 	go func() { done <- PointsOff(t.Context(), h, clones(rows...)) }()
 	for range atOnce { // read one after another, the first read would never let the second begin
