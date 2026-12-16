@@ -278,7 +278,7 @@ func (n *Notify) QuietDuration() time.Duration {
 type Memory struct {
 	Pressure  string `toml:"pressure"`  // refuse at this or worse: normal, warn, critical
 	SwapUsed  string `toml:"swap_used"` // refuse while swap in use is above this
-	Available string `toml:"available"` // the floor what is available must stay above
+	Available string `toml:"available"` // the floor what is available must stay above; on macOS, under normal pressure, the inactive pages beside it let a start past it
 	PerStart  string `toml:"per_start"` // what one new session is taken to need
 
 	// The rule a cap and a floor are derived by where machine.toml names

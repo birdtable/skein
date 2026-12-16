@@ -1,0 +1,2 @@
+body: '- On macOS, the memory guard reads the pressure first: while macOS reports its pressure normal, a start goes ahead under machine.toml''s `[memory] available` floor, which counts no inactive memory, and the plan says how much inactive memory stood beside what was available. Under warn or critical pressure, or where the pressure can''t be read, the floor holds as before, and the refusal names the pressure. Linux, whose available figure already counts what it can take back, is unchanged.'
+time: 2026-12-16T12:30:00.000000+01:00
