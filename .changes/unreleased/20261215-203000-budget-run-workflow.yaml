@@ -1,0 +1,2 @@
+body: '- The Engine''s budget run can be started on a hosted runner at any ref: `budget-run.yml` by hand (small or the epic''s full sizes, against main or another ref) or by the label `ci:budget` on a pull request, and puts its tables for the ref and its base in the job summary and on the pull request.'
+time: 2026-12-15T20:30:00.000000+01:00
