@@ -137,6 +137,8 @@ machine.toml, a time in whole seconds. `safety_round` is another: how often a fl
 a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
 a round.
 
+**Where a worker's memory goes.** `SKEIN_WORKER_PROFILE=<folder>` in the Engine's environment makes each worker write its allocation profile into the folder as each round ends (`allocs-<time>.pprof`, the last 5 kept); unset, it writes nothing. Two profiles a round apart give that round: `go tool pprof -sample_index=alloc_space -top -base <earlier> <skein binary> <later>`.
+
 **Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'
 folders, runs beside a fleet's rounds in its worker, never in one: the round that finds it due
 takes the machine's one prune (a lock in skein's state, so one fleet's worker prunes for all,
