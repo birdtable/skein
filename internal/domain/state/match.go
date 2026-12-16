@@ -7,7 +7,6 @@ package state
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -96,23 +95,23 @@ func boundTo(b Binding, r spec.Session) bool {
 // errFromHome is a folder written from ~ that reached the matcher unexpanded.
 var errFromHome = errors.New("a folder from ~ reached the matcher unexpanded: the home folder is skein's Dirs' to expand")
 
+// errRelative is a folder that reached the matcher relative to nothing it names.
+var errRelative = errors.New("a relative folder reached the matcher: it is the caller's to make absolute")
+
 // resolved is path with its links followed, so /tmp/x and /private/tmp/x
 // on macOS are one folder; a folder not there yet keeps its linked parent's
 // real path. A folder it may not read, a loop of links, or a ..
 // among the names not made yet is an error, never the spelling (go-files
-// confine.Resolve). A path from ~ is an error: every folder an agent is
-// matched by comes expanded from Dirs, and a ~ left is never read
-// against the working folder.
+// confine.Resolve). A path from ~ or a relative one is an error: every
+// folder an agent is matched by comes from a session record or from Dirs,
+// absolute, and the matcher never reads the process's working folder, which
+// is the Engine's or a command's, not the session's.
 func resolved(path string) (string, error) {
 	if path == "~" || strings.HasPrefix(path, "~/") {
 		return "", errFromHome
 	}
 	if !filepath.IsAbs(path) {
-		wd, err := os.Getwd()
-		if err != nil {
-			return "", err
-		}
-		path = wd + string(filepath.Separator) + path // not filepath.Abs, which cleans a .. by its spelling
+		return "", errRelative
 	}
 	return confine.Resolve(path)
 }
