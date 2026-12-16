@@ -29,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
@@ -91,9 +92,13 @@ func Send(o SendOptions) int {
 			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file> --apply"),
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
+	end := runcost.Trace("step fleet open")
 	fl, code := openFleet(d, o.File)
+	end()
 	if fl != nil {
+		end = runcost.Trace("step fleet woken")
 		fl, code = woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own; a wake plans, and the plan reads the ledger, which the Engine keeps
+		end()
 	}
 	if fl == nil {
 		return code
@@ -109,7 +114,9 @@ func Send(o SendOptions) int {
 		return ending.As(ending.Usage, ui.Die("%q is not a ticket: give its url, https://github.com/<owner>/<repo>/issues/<number>, or owner/repo#<number>", o.Ticket))
 	}
 	rate := hooks.SendRate{Project: fl.Roster.Project, From: from, To: o.Name, Tree: fl.Tree, At: fleetNow(), Sends: engineKept(fl.Dirs.State), DryRun: con.DryRun()}
+	end = runcost.Trace("step send rate")
 	v := rate.Count(context.Background()) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	end()
 	if v.Refused != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(v.Refused)))
 	}

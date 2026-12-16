@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/registry"
@@ -38,7 +39,9 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if o.JSON && !con.DryRun() {
 		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
 	}
+	end := runcost.Trace("step fleet open")
 	fl, code := upsFleet(o)
+	end()
 	if fl == nil {
 		return code
 	}
@@ -65,7 +68,9 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		}
 		return ending.Code(ending.Failed)
 	}
+	end = runcost.Trace("step up moves")
 	moves := fl.moves(ctx)
+	end()
 	printPlan(p)
 	if err := pluginFor(fl, p); err != nil {
 		return ui.Die("could not write skein's plugin: %v", err)

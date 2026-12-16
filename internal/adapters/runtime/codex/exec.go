@@ -120,6 +120,7 @@ func run(ctx context.Context, c Call, timeout time.Duration, limit int) ([]byte,
 		return nil, fmt.Errorf("%s: %w", c, err)
 	}
 	runcost.Started(runcost.Name("codex", c.Args...))
+	defer runcost.Trace("codex " + strings.Join(c.Args[:min(len(c.Args), 2)], " "))()
 	r, err := gp.Run(ctx, gp.Cmd{
 		Path: path, Args: c.Args, Env: env(c.Home),
 		Timeout: timeout, MaxOutput: limit,

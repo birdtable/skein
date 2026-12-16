@@ -149,6 +149,7 @@ func (CLI) Run(ctx context.Context, args []string) (int, error) {
 		return 127, err
 	}
 	runcost.Started(runcost.Name("gh", args...))
+	defer runcost.Trace("gh " + strings.Join(args[:min(len(args), 2)], " "))()
 	res, err := proc.Foreground(ctx, proc.Fore{
 		Path: path,
 		Args: args,

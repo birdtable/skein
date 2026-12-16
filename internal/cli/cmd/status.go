@@ -8,12 +8,14 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -172,11 +174,15 @@ func Status(d paths.Dirs, o StatusOptions) int {
 }
 
 // ReadStatus is the report read live, every config home's sessions under d.
+// The agents' bindings and held notes are each read in one list, as the
+// report's are (gatherFleet), not one call an agent.
 func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, int) {
 	f, code := load(d, file)
 	if f == nil {
 		return StatusReport{}, code
 	}
+	ctx = bound.Cached(ctx, d, f.Project)
+	defer inbox.ReadOnce(d, f.Project)()
 	r, _, code := statusRead{dirs: d}.readStatus(ctx, f)
 	if code == 0 {
 		markDrift(ctx, f, &r)

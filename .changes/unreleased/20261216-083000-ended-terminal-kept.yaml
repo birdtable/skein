@@ -1,2 +1,0 @@
-body: '- On Superset, a send, an up or a status reads a stopped agent''s ended terminal, and its exit code, from what skein keeps of the agent''s workspace, where it asked Superset for that workspace''s terminals each time: on a fleet with 19 stopped agents, a send asks Superset 19 times fewer, about 2.6 s.'
-time: 2026-12-16T08:30:00.000000+01:00

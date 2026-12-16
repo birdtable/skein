@@ -84,7 +84,10 @@ type MemoryLimits struct {
 // Word, where it said nothing.
 type MemoryReading struct {
 	Available, Swap *int64
-	Pressure        Pressure
+	// Inactive is MachineInfo's: the pages Available leaves out that the
+	// kernel takes back before its pressure rises, nil where it gives none.
+	Inactive *int64
+	Pressure Pressure
 }
 
 // DiskLimits is machine.toml's [disk] as the disk guard is handed it:

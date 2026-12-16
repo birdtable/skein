@@ -103,17 +103,21 @@ type supersetRecord struct {
 	// every listing has.
 	Unseen time.Time `json:"unseen,omitzero"`
 	// Ended is the record's terminal as terminals list last read it, ended
-	// with its exit code: an ended terminal never runs again, so a command
-	// in a process of its own answers it from here and asks Superset
-	// nothing. Nil while no list has read it ended.
+	// with its exit code, or no longer listed: an ended terminal never runs
+	// again, so a command in a process of its own answers it from here and
+	// asks Superset nothing. Nil while no list has read it ended.
 	Ended *endedTerminal `json:"ended,omitempty"`
 }
 
 // An endedTerminal is a terminal terminals list read as exited, and its
-// exit code.
+// exit code, or listed no more.
 type endedTerminal struct {
 	Terminal string `json:"terminal"`
 	Exit     int    `json:"exit"`
+	// NoExit is a terminal its workspace's list no longer named, or a
+	// workspace gone: ended, with no exit code Superset kept. Superset 2
+	// lists live terminals alone, so an ended one reads so every time.
+	NoExit bool `json:"noExit,omitempty"`
 }
 
 // layoutName is the layout that made the workspace r names.
@@ -654,14 +658,18 @@ func (s *Launcher) keptEnd(st supersetState, h spec.Handle, term string) (spec.H
 	if err != nil || r.Workspace != h.Key || r.Ended == nil || r.Ended.Terminal != term {
 		return spec.Holding{}, false
 	}
+	if r.Ended.NoExit {
+		return spec.Holding{Is: spec.HoldGone}, true
+	}
 	code := r.Ended.Exit
 	return spec.Holding{Is: spec.HoldGone, Exit: &code}, true
 }
 
-// keepEnd keeps on h's record that term ended with code, where the record
-// is still term's: a record a later start wrote names its own terminal. A
-// write that fails is left: the next command asks Superset again.
-func (s *Launcher) keepEnd(st supersetState, h spec.Handle, term string, code int) {
+// keepEnd keeps on h's record that term ended with code, nil where
+// Superset kept none, where the record is still term's: a record a later
+// start wrote names its own terminal. A write that fails is left: the next
+// command asks Superset again.
+func (s *Launcher) keepEnd(st supersetState, h spec.Handle, term string, code *int) {
 	if st.Project == "" {
 		return
 	}
@@ -669,7 +677,10 @@ func (s *Launcher) keepEnd(st supersetState, h spec.Handle, term string, code in
 	if err != nil || r.Workspace != h.Key || r.Terminal != term {
 		return
 	}
-	r.Ended = &endedTerminal{Terminal: term, Exit: code}
+	r.Ended = &endedTerminal{Terminal: term, NoExit: code == nil}
+	if code != nil {
+		r.Ended.Exit = *code
+	}
 	_ = s.writeRecord(st.Project, h.Agent, r) //nolint:errcheck // a cache: a lost write asks Superset again
 }
 
@@ -839,9 +850,10 @@ func (s *Launcher) liveTerminals(ctx context.Context) (map[string]map[string]boo
 // terminal the snapshot lists is held; one it doesn't is asked of its
 // workspace's terminals list once, and that answer stands while the
 // snapshots go on not listing it (seen.go). An ended terminal's answer,
-// with its exit code, is kept on the agent's record too (keepEnd), so a
-// command in a process of its own reads it there; a live, unread or
-// unknown terminal is asked as before.
+// with its exit code, is kept on the agent's record too (keepEnd), and so
+// is a terminal the list names no more, or a workspace gone, with no code:
+// Superset 2 lists live terminals alone. A command in a process of its own
+// reads it there; a live or unread terminal is asked as before.
 func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec.Handle, error) {
 	st, err := s.handleState(h)
 	if err != nil {
@@ -867,6 +879,7 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 	ts, err := s.terminals(ctx, h.Key)
 	switch {
 	case notFound(err):
+		s.keepEnd(st, h, term, nil)
 		return spec.Holding{Is: spec.HoldGone}, h, nil
 	case err != nil:
 		return spec.Holding{Is: spec.HoldUnread}, h, err
@@ -881,8 +894,8 @@ func (s *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 		}
 		code := t.ExitCode
 		hold.Exit = &code
-		s.keepEnd(st, h, term, code)
 	}
+	s.keepEnd(st, h, term, hold.Exit) // ended with its code, or listed no more: gone either way, and kept
 	if serr == nil {
 		s.mem().rememberGone(h.Key, term, hold)
 	}

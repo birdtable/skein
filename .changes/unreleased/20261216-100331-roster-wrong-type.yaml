@@ -1,2 +1,0 @@
-body: '- `skein check` tells a value of the wrong type in skein.toml by its key and the type it wants, as `cap: cannot decode TOML string into a value of type int`, and no longer names the Go struct field that holds it.'
-time: 2026-12-16T10:03:31.000000+01:00
