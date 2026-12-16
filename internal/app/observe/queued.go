@@ -17,11 +17,21 @@ import (
 // which its restart reads. A person's stop, a live session, an unread state
 // and a pane the launcher read are left as they are, and so is every row
 // while the ledger is unread. row is a row's name, and its state, why and
-// note to write in place.
+// note to write in place. The ledger is taken through this process's index
+// (ledger.TakeNow), which asks only for the lines past its last read, or
+// past the state it was seeded with; only where it answers for none are
+// the lines walked.
 func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (name string, state, why, note *string)) {
-	lines, _, err := ledger.Read(d, project)
-	if err != nil {
+	t := ledger.TakeNow(d, project)
+	if t.Err != nil {
 		return
+	}
+	holding := func(agent string) (string, bool) {
+		hold, ok := ledger.Holding(t.Lines, agent)
+		return hold.Reason, ok
+	}
+	if x, ok := t.Folds(); ok {
+		holding = x.Holding
 	}
 	for i := range rows {
 		name, st, why, note := row(&rows[i])
@@ -30,8 +40,8 @@ func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (nam
 		default:
 			continue
 		}
-		if hold, ok := ledger.Holding(lines, name); ok {
-			*st, *why, *note = string(contract.Queued), StatusWhy(hold.Reason), ""
+		if reason, ok := holding(name); ok {
+			*st, *why, *note = string(contract.Queued), StatusWhy(reason), ""
 		}
 	}
 }

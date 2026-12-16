@@ -179,6 +179,19 @@ func (c *Crew) seedIndex(s Snapshot) {
 	}
 }
 
+// SeedIndex is seedIndex from world, a kept world as the Engine's reading
+// hands it on: status, which plans nothing from the world, still takes its
+// index of the ledger from it. A world that does not decode, or keeps no
+// index, seeds nothing, and the ledger is read as before.
+func SeedIndex(d paths.Dirs, project string, world json.RawMessage) {
+	var s struct {
+		Index *ledger.IndexState `json:"index"`
+	}
+	if len(world) > 0 && json.Unmarshal(world, &s) == nil && s.Index != nil {
+		ledger.IndexOf(d, project).Seed(*s.Index)
+	}
+}
+
 // seedFromKept is seedIndex from the world the Engine's worker kept last,
 // asked only where this process's index has read nothing: a command's
 // first read, never a round of a worker whose index is warm.

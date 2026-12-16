@@ -39,21 +39,23 @@ type IndexAt struct {
 // AgentFolds is one agent's folds, each field the walk of read.go it
 // stands for, as an IndexState carries them.
 type AgentFolds struct {
-	Closed    bool        `json:"closed,omitempty"`     // ClosedSince
-	LastRan   time.Time   `json:"last_ran,omitzero"`    // LastRan
-	Unended   []time.Time `json:"unended,omitempty"`    // Unended
-	Relinked  string      `json:"relinked,omitempty"`   // LastRelinked
-	Asked     bool        `json:"asked,omitempty"`      // Ending, before its last word
-	Finished  bool        `json:"finished,omitempty"`   // and its last word
-	Fresh     bool        `json:"fresh,omitempty"`      // FreshAsked
-	Account   string      `json:"account,omitempty"`    // AccountAsked
-	Queued    bool        `json:"queued,omitempty"`     // QueuedSince: whether it waits,
-	QueuedAt  time.Time   `json:"queued_at,omitzero"`   // and since when
-	Ran       spec.Tri    `json:"ran"`                  // Ended
-	Clean     spec.Tri    `json:"clean"`                // Ended
-	LastStart time.Time   `json:"last_start,omitzero"`  // statusread's LastStart
-	Reason    string      `json:"reason,omitempty"`     // the reason of its last queued, refused or blocked line, a refusal's marked,
-	HasReason bool        `json:"has_reason,omitempty"` // since its last start or resume (Apply's deps)
+	Closed     bool        `json:"closed,omitempty"`      // ClosedSince
+	LastRan    time.Time   `json:"last_ran,omitzero"`     // LastRan
+	Unended    []time.Time `json:"unended,omitempty"`     // Unended
+	Relinked   string      `json:"relinked,omitempty"`    // LastRelinked
+	Asked      bool        `json:"asked,omitempty"`       // Ending, before its last word
+	Finished   bool        `json:"finished,omitempty"`    // and its last word
+	Fresh      bool        `json:"fresh,omitempty"`       // FreshAsked
+	Account    string      `json:"account,omitempty"`     // AccountAsked
+	Queued     bool        `json:"queued,omitempty"`      // QueuedSince: whether it waits,
+	QueuedAt   time.Time   `json:"queued_at,omitzero"`    // and since when
+	Ran        spec.Tri    `json:"ran"`                   // Ended
+	Clean      spec.Tri    `json:"clean"`                 // Ended
+	LastStart  time.Time   `json:"last_start,omitzero"`   // statusread's LastStart
+	Reason     string      `json:"reason,omitempty"`      // the reason of its last queued, refused or blocked line, a refusal's marked,
+	HasReason  bool        `json:"has_reason,omitempty"`  // since its last start or resume (Apply's deps)
+	Holding    bool        `json:"holding,omitempty"`     // Holding: whether a hold stands,
+	HoldReason string      `json:"hold_reason,omitempty"` // and its last queue line's reason
 }
 
 // State is x as another process starts from it, and whether it has one: an
