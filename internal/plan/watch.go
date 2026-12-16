@@ -38,6 +38,10 @@ type Trigger func(ctx context.Context, ch chan<- string)
 // often, whatever else fires.
 const Floor = 60 * time.Second
 
+// NoFloor is a Watcher's Every for no floor at all: [engine] safety_round
+// off, the rounds run only on a trigger or a held start's lift time.
+const NoFloor time.Duration = -1
+
 // Gap is the least time between a round's end and the next one a trigger
 // starts: the fleet's agents write the ledger all the time, and a round
 // started by each line ran rounds back to back, holding the fleet's turn
@@ -53,7 +57,9 @@ type Watcher struct {
 	Triggers []Trigger
 	Floor    time.Duration
 	// Every, when set, is the floor read again before each wait: the
+	// safety round, machine.toml's [engine] safety_round or else the
 	// roster's [sweep] every, which a person may change while it runs.
+	// NoFloor turns the floor off; 0 keeps it as it was.
 	Every func() time.Duration
 	// Gap, when set, is the least time from a round's end to the next
 	// round a trigger starts (Gap, the const); the floor and a held
@@ -99,9 +105,13 @@ func (w *Watcher) Run(ctx context.Context) error {
 			lift = time.After(max(time.Until(*next), time.Second))
 		}
 		if w.Every != nil {
-			if d := w.Every(); d > 0 {
+			if d := w.Every(); d != 0 {
 				floor = d
 			}
+		}
+		var safety <-chan time.Time
+		if floor > 0 {
+			safety = time.After(floor)
 		}
 		select {
 		case <-ctx.Done():
@@ -112,8 +122,8 @@ func (w *Watcher) Run(ctx context.Context) error {
 			}
 		case <-lift:
 			why = "a held start's limit reset"
-		case <-time.After(floor):
-			why = "the floor timer"
+		case <-safety:
+			why = "the safety round"
 		}
 	}
 }
@@ -293,18 +303,24 @@ func send(ctx context.Context, ch chan<- string, why string) {
 }
 
 // Freed is a trigger that fires when what is available climbs back over
-// floor: the memory sample crossing back, read every poll.
-func Freed(poll time.Duration, read func(state string) spec.MachineInfo, state string, floor int64) Trigger {
+// floor: the memory sample crossing back, read every poll, and only while
+// waiting says a start waits on memory (Plan.OnMemory): a fleet with no
+// start queued on memory reads none.
+func Freed(poll time.Duration, read func(state string) spec.MachineInfo, state string, floor int64, waiting func() bool) Trigger {
 	return func(ctx context.Context, ch chan<- string) {
 		below := false
 		for {
-			in := read(state)
-			if in.Available != nil {
-				now := *in.Available < floor
-				if below && !now {
-					send(ctx, ch, "memory freed: back above the floor")
+			if waiting() {
+				in := read(state)
+				if in.Available != nil {
+					now := *in.Available < floor
+					if below && !now {
+						send(ctx, ch, "memory freed: back above the floor")
+					}
+					below = now
 				}
-				below = now
+			} else {
+				below = false
 			}
 			select {
 			case <-ctx.Done():

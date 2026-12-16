@@ -140,3 +140,33 @@ func TestTheWorkerBoundIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// [engine] safety_round is the time between a fleet's safety rounds: unset,
+// a minute and the roster's [sweep] every decides; a time of 10s or more;
+// off for none; anything else refused, naming the key.
+//
+// What it costs when this fails: a machine's owner turns the safety round
+// off or slows it, and every fleet still runs a round a minute; or a typo
+// turns it off.
+func TestTheSafetyRoundIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]struct {
+		every time.Duration
+		set   bool
+	}{
+		"":                                   {DefaultSafetyRound, false},
+		"[engine]\nsafety_round = \"10m\"\n": {10 * time.Minute, true},
+		"[engine]\nsafety_round = \"off\"\n": {0, true},
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if every, set := c.Engine.SafetyRounds(); err != nil || every != want.every || set != want.set {
+			t.Errorf("%q: %s %v %v, want %s %v", body, every, set, err, want.every, want.set)
+		}
+	}
+	for _, v := range []string{"5s", "never", "Off", "10500ms"} {
+		body := "[engine]\nsafety_round = \"" + v + "\"\n"
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), `engine.safety_round "`+v+`"`) {
+			t.Errorf("%q: %v, want it refused", body, err)
+		}
+	}
+}

@@ -55,7 +55,8 @@ type EngineOwnRun struct {
 // taken back, and Footprint, the figure each system sums (go-proc's
 // Footprint: physical footprint, PSS, private working set). GoHeapInuse
 // and GoSys are the process's own Go runtime's, where it said them, and
-// Rounds a worker's last rounds as it measured them. A value not read is
+// Rounds a worker's last rounds as it measured them, and Served the last
+// commands it served. A value not read is
 // nil, with why in Unread, never 0 (R5).
 type EngineProcess struct {
 	Role string `json:"role"`
@@ -69,7 +70,10 @@ type EngineProcess struct {
 	GoHeapInuse *int64        `json:"go_heap_inuse_bytes"`
 	GoSys       *int64        `json:"go_sys_bytes"`
 	Rounds      []EngineRound `json:"rounds,omitempty"`
-	Unread      []string      `json:"unread,omitempty"`
+	// Served is the last commands the worker served, each measured as a
+	// round is, Why its command's name.
+	Served []EngineRound `json:"served,omitempty"`
+	Unread []string      `json:"unread,omitempty"`
 }
 
 // The roles of an EngineProcess.
@@ -110,6 +114,10 @@ type EngineWorkerMemory struct {
 	// Rounds is the worker's last rounds, oldest first, each as it measured
 	// it: they ride on the memory it tells, so no other call carries them.
 	Rounds []EngineRound `json:"rounds"`
+	// Served is the last commands it served, oldest first, each measured as
+	// a round is, Why its command's name: absent from a worker that serves
+	// none, and from one of a release before.
+	Served []EngineRound `json:"served,omitempty"`
 }
 
 // EngineRound is one round of a worker, as the worker measured it from its

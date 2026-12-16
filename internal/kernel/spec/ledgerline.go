@@ -76,6 +76,11 @@ const (
 	LedgerArmed    = "armed"    // a main clone armed with its repo's hooks from origin's default branch
 	LedgerBlocked  = "blocked"  // refused start: its folder is a path skein does not own, or its clone is not one
 	LedgerRelinked = "relinked" // a running session linked to Remote Control again after its home's account moved: Account is the one it links on
+	// LedgerSwept and LedgerCompacted are the Engine's keeping of a fleet's
+	// database, a sweep and a compaction of its file: facts/ledger's Swept
+	// and Compacted. No plan reads either.
+	LedgerSwept     = "swept"
+	LedgerCompacted = "compacted"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:

@@ -51,6 +51,21 @@ processes[].rounds[].ledger_lines int64
 processes[].rounds[].children int64
 processes[].rounds[].unread []string omitempty
 processes[].rounds[].failed string omitempty
+processes[].served []spec.EngineRound omitempty
+processes[].served[].at time.Time
+processes[].served[].why string
+processes[].served[].wall_ms float64
+processes[].served[].cpu_ms *float64
+processes[].served[].alloc_bytes int64
+processes[].served[].gc_cpu_ms float64
+processes[].served[].steps []spec.EngineRoundStep
+processes[].served[].steps[].step string
+processes[].served[].steps[].ms float64
+processes[].served[].ledger_asks int64
+processes[].served[].ledger_lines int64
+processes[].served[].children int64
+processes[].served[].unread []string omitempty
+processes[].served[].failed string omitempty
 processes[].unread []string omitempty
 routes []spec.EngineRoute
 routes[].route string
