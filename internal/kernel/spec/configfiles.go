@@ -18,6 +18,7 @@ import (
 // machine file's package fills it.
 type ConfigFiles interface {
 	StarterKinds
+	KeyLines
 	// Read is the file at path, no more than limit bytes, once no other
 	// account can write it or a folder on its way. A file that is not
 	// there matches fs.ErrNotExist, and one past limit is a *TooBig.
@@ -41,6 +42,17 @@ type StarterKinds interface {
 	Starters() []string
 	// Starter is the starter kind's file, false when name is not one.
 	Starter(name string) ([]byte, bool)
+}
+
+// KeyLines is where a roster file's keys are, from one walk of its TOML,
+// so config shows and checks the line that sets a key without reading the
+// parser itself.
+type KeyLines interface {
+	// KeyLines maps each key's dotted path in src to the line that sets it.
+	KeyLines(src []byte) map[string]int
+	// TableLines counts src's lines of keys by the top-level table they sit
+	// in.
+	TableLines(src []byte) map[string]int
 }
 
 // MachineFile is machine.toml as the roster's own reads take it: what the

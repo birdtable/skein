@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/starter"
+	"github.com/birdtable/skein/internal/kernel/tomllines"
 )
 
 // Files is the build's spec.ConfigFiles: the trusted reads of the OS
@@ -16,6 +17,7 @@ import (
 // they import none of them.
 type Files struct {
 	starter.Kinds
+	tomllines.Reader
 }
 
 // Read is ReadTrusted.

@@ -2,12 +2,7 @@ package formation
 
 import (
 	"maps"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
-
-	"github.com/pelletier/go-toml/v2"
 )
 
 // The one test file of the line walk. go-toml's parser package is
@@ -42,7 +37,7 @@ idle = "1h"
 // person to a comment, or to another key's value, for the line of a key.
 func TestKeyLinesNamesTheLineThatSetsEachKey(t *testing.T) {
 	t.Parallel()
-	got := KeyLines([]byte(planted))
+	got := readLines([]byte(planted)).keys
 	for path, want := range map[string]int{
 		"project": 2, "skein": 3, "quoted.key": 4, "summary": 5, "cap": 8, "a": 9, "a.b": 9,
 		"agents": 11, "agents.hub": 12, "agents.hub.kind": 12, "agents.hub.repo": 13,
@@ -55,18 +50,18 @@ func TestKeyLinesNamesTheLineThatSetsEachKey(t *testing.T) {
 	if LineOf(got, "agents.hub.dir") != 12 || LineOf(got, "nothing.here") != 0 {
 		t.Errorf("a key the file leaves out has its nearest parent's line: %d, %d", LineOf(got, "agents.hub.dir"), LineOf(got, "nothing.here"))
 	}
-	tables := TableLines([]byte(planted))
+	tables := readLines([]byte(planted)).tables
 	want := map[string]int{"project": 1, "skein": 1, "quoted.key": 1, "summary": 3, "cap": 1, "a": 1, "agents": 3, "agent": 5}
 	if !maps.Equal(tables, want) {
 		t.Errorf("table lines %v, want %v", tables, want)
 	}
 	// A quoted key's escapes are read as TOML reads them, so "a\tb"
 	// is the key a, a tab, b, and has its line.
-	if got := KeyLines([]byte("x = 1\n\"a\\tb\" = 2\n")); got["a\tb"] != 2 {
+	if got := readLines([]byte("x = 1\n\"a\\tb\" = 2\n")).keys; got["a\tb"] != 2 {
 		t.Errorf("an escaped key: %v", got)
 	}
 	// A file the parser refuses keeps the lines read before the fault.
-	if got := KeyLines([]byte("cap = 4\n[x\n")); got["cap"] != 1 {
+	if got := readLines([]byte("cap = 4\n[x\n")).keys; got["cap"] != 1 {
 		t.Errorf("before a fault: %v", got)
 	}
 }
@@ -85,46 +80,4 @@ func TestAnUnknownKeyIsToldWithItsLine(t *testing.T) {
 	if err == nil || err.Error() != "skein.toml:8: agents.hub.scop is not a key skein knows" {
 		t.Errorf("refused: %v", err)
 	}
-}
-
-// KeyLines never panics, and on any file TOML reads it finds a line for
-// every top-level key the decoder found, a line inside the file.
-//
-// What it costs when this fails: config show names the wrong line, or
-// check panics on a file a person wrote by hand.
-func FuzzKeyLines(f *testing.F) {
-	seeds, _ := filepath.Glob("testdata/*.toml")
-	more, _ := filepath.Glob("../config/testdata/acme/*.toml")
-	kinds, _ := filepath.Glob("../config/testdata/acme/*/*.toml")
-	for _, p := range append(append(seeds, more...), append(kinds, "../config/testdata/xdg/skein/machine.toml")...) {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			f.Fatal(err)
-		}
-		f.Add(b)
-	}
-	f.Add([]byte(planted))
-	f.Add([]byte("a = \"\"\"\nb = 1\n\"\"\"\n[t]\nc = [\n 1,\n 2 ]\n'd.e' = 3\n"))
-	f.Add([]byte("x = 'it''s'\n\"q\\\"k\" = 1\n[[y]]\n[[y]]\nz = { a = 1 }\n"))
-	f.Fuzz(func(t *testing.T, b []byte) {
-		lines := readLines(b)
-		n := strings.Count(string(b), "\n") + 1
-		for k, l := range lines.keys {
-			if l < 1 || l > n {
-				t.Fatalf("%s at line %d of %d", k, l, n)
-			}
-		}
-		m := map[string]any{}
-		if err := toml.Unmarshal(b, &m); err != nil {
-			return
-		}
-		for k := range m {
-			if strings.ContainsAny(k, ".[") {
-				continue // a quoted key with a dot or a bracket reads as a path
-			}
-			if lines.keys[k] == 0 {
-				t.Fatalf("no line for %q in:\n%s", k, b)
-			}
-		}
-	})
 }
