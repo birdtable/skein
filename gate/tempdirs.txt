@@ -81,7 +81,7 @@
 1 internal/adapters/runtime/claude/contract_test.go
 8 internal/adapters/runtime/claude/conversation_test.go link
 2 internal/adapters/runtime/claude/envfile_test.go
-6 internal/adapters/runtime/claude/exec_test.go
+4 internal/adapters/runtime/claude/exec_test.go
 1 internal/adapters/runtime/claude/flags_record_test.go
 1 internal/adapters/runtime/claude/login_test.go
 1 internal/adapters/runtime/claude/pin/pin_test.go

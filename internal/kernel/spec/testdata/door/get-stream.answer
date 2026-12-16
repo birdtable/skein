@@ -6,6 +6,8 @@ each:
 spec.Moved
 project string
 table string
+agent string omitempty
+what string omitempty
 cursor spec.StreamCursor
 cursor.run string omitempty
 cursor.seq int64 omitempty

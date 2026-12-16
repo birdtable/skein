@@ -1,0 +1,127 @@
+package plan
+
+// The watch's trigger on what the Engine is told: the Engine's
+// stream of commits, followed for one fleet, in place of a poll of its
+// ledger. A round starts on a ledger line whose action the plan reads, on a
+// session's event that moves what the plan reads of the agent, and when the
+// Engine says to read the whole fleet again. A tool call, a guard's answer,
+// a sample and the round's own rows start none: an agent at work wrote a
+// line or an event for each, and each ran a round.
+
+import (
+	"context"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A Follow is the Engine's stream of commits after a cursor, as
+// spec.EngineStream has it.
+type Follow func(ctx context.Context, after spec.StreamCursor) (<-chan spec.Moved, error)
+
+// quietLines are the ledger actions no reader of the plan reads, so a line
+// of one starts no round: the watch's own line, a guard's answer to a hook
+// (passed over by every fold in facts/ledger's index), and the Engine's
+// keeping of the database. Every other action starts one, the Engine's gap
+// among them: facts/ledger's folds read each
+// line of an agent, whatever its action, for ClosedSince and LastRan, so an
+// action the plan seems not to read is read there.
+var quietLines = map[string]bool{ //nolint:gochecknoglobals // a fixed list, read only
+	spec.LedgerWatch:     true,
+	spec.LedgerDecision:  true,
+	spec.LedgerSwept:     true,
+	spec.LedgerCompacted: true,
+}
+
+// sessionEvents are the event kinds that move what a round reads of an
+// agent: its session began or ended, its turn ended, by itself or in an
+// error, or it waits on a person. A turn's start, a tool call, a guard's
+// answer, a sample and the rest move nothing a round acts on.
+var sessionEvents = map[string]bool{ //nolint:gochecknoglobals // a fixed list, read only
+	spec.SpoolSessionStart: true,
+	spec.SpoolSessionEnd:   true,
+	spec.SpoolTurnEnd:      true,
+	spec.SpoolTurnError:    true,
+	spec.SpoolAttention:    true,
+}
+
+// Reads is why a round should run for m, a move of the fleet's on the
+// Engine's stream, and false when nothing the plan reads moved: a ledger
+// line of a quiet action, an event of a kind no round acts on, or a row the
+// rounds write themselves (agent_state, holds, the queue and the rest, each
+// sent after a round and each a round's own result). A Table of "" is the
+// Engine's word to read the whole fleet again, and always runs one.
+func Reads(m spec.Moved) (string, bool) {
+	switch m.Table {
+	case "":
+		return "the Engine: read the whole fleet again", true
+	case spec.MovedLedger:
+		if quietLines[m.What] {
+			return "", false
+		}
+		return "changed: " + agentOr(m.Agent) + " " + m.What, true
+	case spec.MovedEvents:
+		if !sessionEvents[m.What] {
+			return "", false
+		}
+		return "changed: the session of " + agentOr(m.Agent) + ", " + m.What, true
+	}
+	return "", false
+}
+
+// agentOr is agent, or "the fleet" for a line or event of the fleet's own.
+func agentOr(agent string) string {
+	if agent == "" {
+		return "the fleet"
+	}
+	return agent
+}
+
+// Pushed is the watch's trigger on the Engine's stream: it follows project's
+// commits and fires on each that Reads takes, naming its agent and what
+// moved. The stream is followed from the moment Pushed is called, before
+// the first round, so a line that lands while the first round reads is not
+// lost. A stream that can't be followed, or that ends, as when the Engine
+// restarts, fires a round, since what moved meanwhile is not known, and is
+// followed again after retry from where it stood: the Engine hands what it
+// kept since, or a word to read the whole fleet again.
+func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration) Trigger {
+	moved, err := follow(ctx, spec.StreamCursor{})
+	return func(ctx context.Context, ch chan<- string) {
+		var at spec.StreamCursor
+		for {
+			if err != nil {
+				send(ctx, ch, "the Engine's stream could not be followed: "+err.Error())
+			} else if !relay(ctx, moved, project, &at, ch) {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(retry):
+			}
+			moved, err = follow(ctx, at)
+		}
+	}
+}
+
+// relay sends on ch why a round should run for each of project's moves on
+// moved that Reads takes, keeping in at the cursor of the last move seen,
+// until moved ends, which it sends too. false when ctx ends first.
+func relay(ctx context.Context, moved <-chan spec.Moved, project string, at *spec.StreamCursor, ch chan<- string) bool {
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case m, ok := <-moved:
+			if !ok {
+				send(ctx, ch, "the Engine's stream ended")
+				return true
+			}
+			*at = m.Cursor
+			if why, reads := Reads(m); reads && m.Project == project {
+				send(ctx, ch, why)
+			}
+		}
+	}
+}

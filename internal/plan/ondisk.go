@@ -13,3 +13,14 @@ func (p Plan) OnDiskFloor() []string {
 	}
 	return on
 }
+
+// OnMemory is whether p queued a start on the memory guard, so a watch
+// reads memory until it frees.
+func (p Plan) OnMemory() bool {
+	for _, a := range p.Actions {
+		if a.Do == Queued && a.Guard == spec.GuardMemory {
+			return true
+		}
+	}
+	return false
+}

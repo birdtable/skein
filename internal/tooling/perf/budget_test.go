@@ -65,9 +65,9 @@ func TestTheBudgetsLimitsNameWhatTheRunMeasures(t *testing.T) {
 		t.Fatal(err)
 	}
 	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true}
-	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large} {
+	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large, "agents": l.Agents} {
 		for what, counts := range by {
-			if !strings.Contains(" round status send up ", " "+what+" ") {
+			if !strings.Contains(" round status send up park ", " "+what+" ") {
 				t.Errorf("%s limit for %q, which the run does not measure", kind, what)
 			}
 			for c := range counts {
@@ -75,6 +75,35 @@ func TestTheBudgetsLimitsNameWhatTheRunMeasures(t *testing.T) {
 					t.Errorf("%s limit of %s's %q, a count the run does not read", kind, what, c)
 				}
 			}
+		}
+	}
+}
+
+// The roster's growth is held as what a count costs each agent at many
+// agents over few: a round that costs each agent the same passes, one whose
+// agents each walk every agent fails, naming the count, the ratio and its
+// limit, and the table says both sizes for one agent.
+//
+// What it costs when this fails: a round's allocation grows with the square
+// of the roster, and a fleet of forty agents pays four times for each
+// agent what a fleet of ten does, unseen by a ratio over the history.
+func TestTheBudgetFailsARoundThatWalksEveryAgentForEachAgent(t *testing.T) {
+	t.Parallel()
+	limits := Limits{Agents: map[string]map[string]float64{"round": {AllocBytes: 1.2}}}
+	at := func(agents int, bytes float64) Run {
+		return Run{Agents: agents, Days: 1, Costs: []Cost{{What: "round", Runs: 1, Counts: map[string]float64{AllocBytes: bytes}}}}
+	}
+	if got := CheckAgents(at(10, 10<<20), at(40, 40<<20), limits); len(got) != 0 {
+		t.Errorf("a round linear in the roster failed: %q", got)
+	}
+	got := CheckAgents(at(10, 10<<20), at(40, 160<<20), limits)
+	if len(got) != 1 || !strings.Contains(got[0], "round alloc_bytes: 4.00 times as much for each agent at 40 agents as at 10, over its limit of 1.20") {
+		t.Errorf("a round that is quadratic in the roster: %q", got)
+	}
+	table := AgentsTable(at(10, 10<<20), at(40, 160<<20), limits)
+	for _, want := range []string{"10 agents against 40 agents", "alloc_bytes", "4.00", "ratio 1.20"} {
+		if !strings.Contains(table, want) {
+			t.Errorf("the table has no %q:\n%s", want, table)
 		}
 	}
 }

@@ -195,7 +195,7 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sq
 	if err != nil {
 		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
-	hot := &preparing{inner: c, remake: remake, open: map[uint64]int{}}
+	hot := &preparing{inner: c, remake: remake, open: map[uint64]int{}, bound: share.Memory}
 	return sql.OpenDB(hot), hot, nil
 }
 

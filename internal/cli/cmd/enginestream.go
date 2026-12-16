@@ -1,0 +1,28 @@
+package cmd
+
+import (
+	"context"
+	"path/filepath"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+)
+
+// EngineStream is the client of skein-engine's stream of commits in a state
+// folder, set by the binary; nil follows none, as in a test that sets none.
+var EngineStream func(state string) spec.EngineStream //nolint:gochecknoglobals // the binary's wiring, as EngineRows
+
+// streamRetry is how long the watch waits to follow the Engine's stream
+// again after it could not, or it ended.
+const streamRetry = 10 * time.Second
+
+// ledgerTrigger is the watch's trigger on what the fleet's commands and
+// hooks wrote: the Engine's stream where one is wired and the state folder
+// is a full path (plan.Pushed), else the poll of the ledger book reads.
+func ledgerTrigger(ctx context.Context, fl *crew, book plan.Ledger) plan.Trigger {
+	if EngineStream == nil || !filepath.IsAbs(fl.Dirs.State) {
+		return plan.RunsChanged(watchPoll(), book)
+	}
+	return plan.Pushed(ctx, EngineStream(fl.Dirs.State).Follow, fl.Roster.Project, streamRetry)
+}

@@ -165,3 +165,30 @@ func TestKeptReadsAgainOnlyWhenThePrintMoves(t *testing.T) {
 		t.Errorf("counts %d hits %d misses, want 4 and 6", hits, misses)
 	}
 }
+
+// A print as it was seen drops its young path and moves only once a stat
+// reads otherwise, while the print itself has still moved at that path.
+//
+// What it costs when this fails: a watch on a fleet's config runs a round
+// on every print it is handed for a file written just before its read, back
+// to back, and the rounds a real move starts are lost among them.
+func TestAPrintAsSeenMovesOnlyOnAStat(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 15, 22, 0, 0, 0, time.UTC)
+	f := &files{by: map[string]info{"/r/skein.toml": {size: 1, mod: now}}}
+	p := Take(f.stat, now, []string{"/r/skein.toml"})
+	if path, moved := p.Moved(); !moved || path != "/r/skein.toml" {
+		t.Fatalf("the young print: Moved = %q, %v", path, moved)
+	}
+	seen := p.Seen()
+	if !seen.Settled() {
+		t.Error("the print as seen is not settled")
+	}
+	if path, moved := seen.Moved(); moved {
+		t.Fatalf("the print as seen moved at %q with no stat changed", path)
+	}
+	f.set("/r/skein.toml", info{size: 2, mod: now})
+	if path, moved := seen.Moved(); !moved || path != "/r/skein.toml" {
+		t.Errorf("after a write: Moved = %q, %v", path, moved)
+	}
+}
