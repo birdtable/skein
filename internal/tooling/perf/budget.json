@@ -2,7 +2,7 @@
   "note": "large send and up cgo_calls are back at the old fixture's limits (41,500 and 55,000) on the fixture with a binding per agent: the Engine lists the bindings in one query and the worker's watch round reads them in one list. Measured at the small sizes, 40 agents: send 40,692 to 15,704, up 40,824 to 19,641. send and up cgo_calls for one agent at 40 agents are held to 1.2 times those at 10.",
   "ratio": {
     "round": {"ledger_asks": 1.25, "ledger_lines": 1.5, "alloc_bytes": 1.05},
-    "status": {"alloc_bytes": 6.9, "cgo_calls": 2.1},
+    "status": {"alloc_bytes": 1.5, "cgo_calls": 2.1},
     "send": {"alloc_bytes": 1.5, "cgo_calls": 2.1},
     "up": {"alloc_bytes": 1.5, "cgo_calls": 2.2}
   },

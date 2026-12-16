@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -22,6 +23,7 @@ func readStatusKept(ctx context.Context, d paths.Dirs, file string) (StatusRepor
 		return StatusReport{}, nil, code
 	}
 	k, r := keptReading(ctx, d, f.Project), StatusReport{}
+	loop.SeedIndex(d, f.Project, k.World) // stale or young: the ledger is read past the worker's index either way
 	if err := json.Unmarshal(k.Reading.Report, &r); !k.Live && err != nil {
 		k = statusread.Kept{Live: true, Line: "the Engine's reading did not decode: " + err.Error() + ": read live"}
 	}

@@ -35,6 +35,12 @@ func (f *folds) add(l Line) {
 	if l.Action == Started || l.Action == Resumed {
 		f.HasReason = false
 	}
+	switch l.Action {
+	case Queued:
+		f.Holding, f.HoldReason = true, l.Reason
+	case Started, Resumed, Adopted, Expired:
+		f.Holding = false
+	}
 }
 
 // runs is f with l read for its runs: how the last began and ended, and
@@ -263,6 +269,15 @@ func (x *Index) RunsOf(agent string) Runs {
 func (x *Index) Ended(agent string) (ran, clean spec.Tri) {
 	f := x.of(agent)
 	return f.Ran, f.Clean
+}
+
+// Holding is the reason of the hold on agent the lines fed say still
+// stands, and whether one does: Holding's of the lines (spec.LedgerHoldingAt).
+func (x *Index) Holding(agent string) (string, bool) {
+	if f := x.of(agent); f.Holding {
+		return f.HoldReason, true
+	}
+	return "", false
 }
 
 // LastStart is when the lines fed last started, resumed or adopted agent.
