@@ -98,3 +98,21 @@ func i0(r memory.Reading) Info {
 	fill(&i, r, nil)
 	return i
 }
+
+// macOS's inactive pages, which go-proc gives apart from Available, reach
+// the memory guard's reading, and a system that gives none, Linux's, leaves
+// them nil there, so the guard's floor holds as before.
+//
+// What it costs when this fails: the guard never sees the 4 GB a Mac takes
+// back before its pressure rises, and holds starts the Mac has room for.
+func TestTheInactivePagesReachTheGuardsReading(t *testing.T) {
+	t.Parallel()
+	mac := i0(memory.Reading{Total: 16 << 30, Available: u64(100 << 20), Inactive: u64(4 << 30), Pressure: memory.Pressure{Known: true, Level: 1}})
+	if r := mac.Reading(); r.Inactive == nil || *r.Inactive != 4<<30 || r.Pressure.Word != PressureNormal {
+		t.Errorf("a Mac's reading: %+v", r)
+	}
+	linux := i0(memory.Reading{Total: 16 << 30, Available: u64(100 << 20), Pressure: memory.Pressure{Known: true}})
+	if r := linux.Reading(); r.Inactive != nil {
+		t.Errorf("a reading with no inactive figure: inactive %d, want nil", *r.Inactive)
+	}
+}

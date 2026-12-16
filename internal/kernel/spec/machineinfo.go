@@ -16,6 +16,11 @@ type MachineInfo struct {
 	// purgeable and file-backed pages, an estimate C-52 checks against
 	// Activity Monitor.
 	Available *int64
+	// Inactive is the pages on macOS's inactive queue, which Available
+	// leaves out and the kernel takes back, by compressing the anonymous
+	// ones, before it raises the pressure: nil where the system gives none,
+	// as Linux and Windows count what they can take back in Available.
+	Inactive *int64
 	// Pressure is normal, elevated or high, "" when not read.
 	Pressure string
 	// Load is the one-minute load average, through go-proc, nil when not
@@ -67,5 +72,5 @@ func PressureOf(s string) Pressure { return Pressure{Word: s, Level: PressureLev
 
 // Reading is what the memory guard reads of i.
 func (i MachineInfo) Reading() MemoryReading {
-	return MemoryReading{Available: i.Available, Swap: i.Swap, Pressure: PressureOf(i.Pressure)}
+	return MemoryReading{Available: i.Available, Inactive: i.Inactive, Swap: i.Swap, Pressure: PressureOf(i.Pressure)}
 }
