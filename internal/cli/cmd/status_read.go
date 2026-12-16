@@ -101,15 +101,11 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 // readContexts fills each agent's context and its rise as skein-engine reads
 // them from its transcripts; with no answer every one is unread, never 0.
 func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
-	cands, _ := candidates(ctx, r.dirs, f)
-	q := spec.ContextsAsk{Project: f.Project, At: now, Homes: statusread.HomeDirs(homes)}
-	for _, a := range r.Agents {
-		for _, c := range cands {
-			if c.Agent == a.Name && c.Dir != "" {
-				q.Agents = append(q.Agents, statusread.ContextAskOf(c, a.Session, othersSessions(r, cands, a.Name), limits[a.Name]))
-			}
-		}
+	cands := r.cands
+	if cands == nil {
+		cands, _ = candidates(ctx, r.dirs, f)
 	}
+	q := spec.ContextsAsk{Project: f.Project, At: now, Homes: statusread.HomeDirs(homes), Agents: contextAsks(r, cands, limits)}
 	got, unread := statusread.Contexts(ctx, EngineReads, r.dirs.State, q)
 	for i := range r.Agents {
 		r.Agents[i].Context, r.Agents[i].ContextRise = got[r.Agents[i].Name].Context, got[r.Agents[i].Name].Rise
@@ -117,14 +113,28 @@ func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, 
 	r.Unread = append(r.Unread, unread...)
 }
 
-// othersSessions is the session ids every agent of r but name holds
-// (statusread.Others).
-func othersSessions(r *StatusReport, cands []contract.Candidate, name string) map[string]bool {
-	sessions := map[string]string{}
+// contextAsks is each agent's ask for its context, its candidates found by
+// agent and the sessions every agent holds indexed once, so it grows with
+// the roster, not with its square.
+func contextAsks(r *StatusReport, cands []contract.Candidate, limits map[string]statusread.ContextLimit) []spec.ContextAsk {
+	sessions := make(map[string]string, len(r.Agents))
 	for _, a := range r.Agents {
 		sessions[a.Name] = a.Session
 	}
-	return statusread.Others(sessions, cands, name)
+	index := statusread.NewSessionIndex(sessions, cands)
+	byAgent := make(map[string][]contract.Candidate, len(r.Agents))
+	for _, c := range cands {
+		if c.Dir != "" {
+			byAgent[c.Agent] = append(byAgent[c.Agent], c)
+		}
+	}
+	var asks []spec.ContextAsk
+	for _, a := range r.Agents {
+		for _, c := range byAgent[a.Name] {
+			asks = append(asks, statusread.ContextAskOf(c, a.Session, index.Others(a.Name), limits[a.Name]))
+		}
+	}
+	return asks
 }
 
 // blind marks r when a home's own list could not be read: NoList says

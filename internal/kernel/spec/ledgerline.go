@@ -50,6 +50,13 @@ type LedgerRow interface {
 	LedgerAt() time.Time
 }
 
+// LedgerRefusalMark marks a refused or blocked start's reason among an
+// agent's last held reasons (plan.Deps.LastQueued, the ledger's
+// LastQueued), so a refusal reads apart from a queue's reason of the same
+// words, and a round that refuses for the reason the ledger last gave
+// writes no line again.
+const LedgerRefusalMark = "refused: "
+
 // The actions a ledger line records that the Orchestrator writes or the
 // view reads. facts/ledger names each by these.
 const (
@@ -69,6 +76,11 @@ const (
 	LedgerArmed    = "armed"    // a main clone armed with its repo's hooks from origin's default branch
 	LedgerBlocked  = "blocked"  // refused start: its folder is a path skein does not own, or its clone is not one
 	LedgerRelinked = "relinked" // a running session linked to Remote Control again after its home's account moved: Account is the one it links on
+	// LedgerSwept and LedgerCompacted are the Engine's keeping of a fleet's
+	// database, a sweep and a compaction of its file: facts/ledger's Swept
+	// and Compacted. No plan reads either.
+	LedgerSwept     = "swept"
+	LedgerCompacted = "compacted"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:

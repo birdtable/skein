@@ -24,7 +24,7 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	if err != nil {
 		return nil
 	}
-	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: sr.dirs})
+	t, err := config.LoadKept(config.Paths{Roster: file, Machine: mp, Dirs: sr.dirs})
 	if err != nil {
 		return nil
 	}
@@ -60,7 +60,7 @@ func stopHolds(ctx context.Context, d paths.Dirs, project string) map[string]boo
 func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.ContextLimit {
 	out := map[string]statusread.ContextLimit{}
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
-	t, err := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
+	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
 	for _, a := range f.Agents {
 		out[a.Name] = statusread.ContextLimit{Tokens: a.Context}
 		if err != nil {

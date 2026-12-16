@@ -8,10 +8,12 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -22,9 +24,12 @@ type StatusReport struct {
 	// dirs is the folders read under, for what reads more; hooksUnread is statusread's.
 	dirs        paths.Dirs
 	hooksUnread string
-	Schema      int           `json:"schema"`
-	Project     string        `json:"project"`
-	Agents      []AgentStatus `json:"agents"`
+	// cands is the candidates the report read, which the contexts ask takes
+	// again as they are, not found twice a round.
+	cands   []contract.Candidate
+	Schema  int           `json:"schema"`
+	Project string        `json:"project"`
+	Agents  []AgentStatus `json:"agents"`
 	// Others are sessions running here, in the project's home or an agent's
 	// folder, that no agent in the roster matches. They are listed and left
 	// alone (R2).
@@ -160,6 +165,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printWarnings(r) // status_budgets.go
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
+	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
 	printEach(con.Note, "", r.Running())
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)

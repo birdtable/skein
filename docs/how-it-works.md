@@ -133,7 +133,8 @@ least `"1m"`) writes every goroutine's stack to the worker's log and ends the wo
 Engine runs again. The Engine asks its own door "are you up" every `door_every` (`"1m"`, at least
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
-machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
+machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's worker runs
+a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
 a round.
 
 **Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'
@@ -174,7 +175,12 @@ served in the round counts in it. A CPU time this build does not read is null, w
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
-mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost. `routes` is the door's calls by route and by asker, the
+mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost. A round that
+failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
+last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
+<time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only
+when it changes, and from the third failed round in a row tells the roster's top agents once a
+spell, closing no other notice. `routes` is the door's calls by route and by asker, the
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 

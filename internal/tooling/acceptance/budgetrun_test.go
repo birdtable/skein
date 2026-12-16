@@ -14,8 +14,11 @@ import (
 
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	clauderuntime "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
@@ -25,16 +28,23 @@ import (
 // mean of them.
 const budgetRuns = 3
 
+// budgetFewAgents is the roster the growth is measured from, against the
+// fleet's 40.
+const budgetFewAgents = 10
+
 // The Engine's budget run: a real skein-engine and the worker it starts,
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
 // warms up, serves each command budgetRuns times (a status, a send, an up
-// that changes nothing), reading the Engine's own cost around each, and
+// that changes nothing, and a park the worker serves and refuses), none of
+// them running into the database's memory bound, reading the Engine's own
+// cost around each, and the worker's for the park, and
 // then reads the worker's rounds as the worker measured them, from the
 // same skein engine --json a person reads. It prints the table of a round
-// and each command at both sizes, and fails on a limit of
-// internal/tooling/perf/budget.json broken: a count at the large size, or
-// its ratio over the small.
+// and each command at both sizes, and at the epic's sizes fails on a
+// limit of internal/tooling/perf/budget.json broken: a count at the large
+// size, or its ratio over the small. The limits are the epic's sizes'
+// figures, so a run at the small sizes prints the table and holds none.
 //
 // It runs only with SKEIN_BENCH=1. SKEIN_BUDGET_SCALE=1 takes the epic's
 // sizes, three weeks past 200 MB against three days, built only on a
@@ -56,14 +66,22 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	if cache == "" {
 		cache = isolate.TempDir(t)
 	}
-	small, large := perf.BudgetSizes(os.Getenv("SKEIN_BUDGET_SCALE") == "1", 1)
+	scale := os.Getenv("SKEIN_BUDGET_SCALE") == "1"
+	small, large := perf.BudgetSizes(scale, 1)
 	limits, err := perf.ReadLimits()
 	if err != nil {
 		t.Fatal(err)
 	}
 	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
 	t.Log("\n" + perf.Table(rs, rl, limits))
-	for _, broken := range perf.Check(rs, rl, limits) {
+	// the roster's growth: the small history's agents again, 10 of them against its 40
+	few := budgetRun(t, cache, perf.FewAgents(small, budgetFewAgents))
+	t.Log("\n" + perf.AgentsTable(few, rs, limits))
+	if !scale {
+		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
+		return
+	}
+	for _, broken := range append(perf.Check(rs, rl, limits), perf.CheckAgents(few, rs, limits)...) {
 		t.Error(broken)
 	}
 }
@@ -114,7 +132,11 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
 		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
 	}
-	rounds := workerRounds(ctx, t, client, mark, 1)
+	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
+	rounds := alone(ctx, t, client, mark)
+	for _, r := range rounds {
+		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Why)
+	}
 	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
 	for _, r := range rounds {
 		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / float64(len(rounds))
@@ -157,14 +179,133 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 	c := perf.Cost{What: args[0], Runs: budgetRuns, Counts: map[string]float64{}}
 	for range budgetRuns {
 		before := engineCost(ctx, t, client)
-		if r := run(args...); r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
+		r := run(args...)
+		if r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
 			t.Fatalf("%s: exit %d:\n%s", strings.Join(args, " "), r.Code, r.Out())
+		}
+		// a database at its bound is no refusal of the command's: the fleet's
+		// three weeks fit its default share, or a send wakes no agent
+		if strings.Contains(r.Out(), spec.ErrDatabaseAtBound.Error()) {
+			t.Fatalf("%s: a read ran into the database's bound:\n%s", strings.Join(args, " "), r.Out())
 		}
 		d := costDelta(t, before, engineCost(ctx, t, client))
 		c.Counts[perf.AllocBytes] += max(d.AllocBytes-reading.AllocBytes, 0) / budgetRuns
 		c.Counts[perf.CgoCalls] += max(d.CgoCalls-reading.CgoCalls, 0) / budgetRuns
 	}
 	return c
+}
+
+// servedPark is what a park the Engine's worker serves cost, the mean of
+// budgetRuns: each handed to the Engine as park --apply hands it, for an
+// agent that is not running, so the worker reads the fleet as every park
+// does, in the fleet's turn, and refuses it, changing nothing. Its ledger
+// counts are the worker's, as it measured each Command it served
+// (spec.EngineProcess.Served), so a park that reads the whole history again
+// shows it; its allocations and calls into C are the Engine's, as
+// served's are. A command line's park refuses an agent not running before
+// it hands anything on, so the run hands the Command itself.
+func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, env map[string]string, roster string) perf.Cost {
+	t.Helper()
+	digest := plan.Plan{Project: perf.Project, Actions: []plan.Action{{Agent: "agent-001", Do: plan.Park}}}.Digest() // as park --apply's plan reads it
+	park := spec.EngineCommand{Command: names.Park, Fleet: perf.Project, File: roster, Plan: digest,
+		Args: map[string]string{"agent": "agent-001", "config": parkConfig(t, env), "runtime-home": parkRuntimeHome(t, env)}}
+	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
+	c := perf.Cost{What: names.Park, Runs: budgetRuns, Counts: map[string]float64{}}
+	since := time.Now()
+	for range budgetRuns {
+		before := engineCost(ctx, t, client)
+		if a := applied(ctx, t, client, park); a.Declined != "" || a.Code == 0 {
+			t.Fatalf("the worker's park of agent-001, not running: %+v, want it refused", a)
+		}
+		dd := costDelta(t, before, engineCost(ctx, t, client))
+		c.Counts[perf.AllocBytes] += max(dd.AllocBytes-reading.AllocBytes, 0) / budgetRuns
+		c.Counts[perf.CgoCalls] += max(dd.CgoCalls-reading.CgoCalls, 0) / budgetRuns
+	}
+	for _, r := range workerServed(ctx, t, client, names.Park, since, budgetRuns) {
+		t.Logf("park   ended %s  %6.0f ms  asks %d  lines %d  alloc %d", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes)
+		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / budgetRuns
+		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / budgetRuns
+	}
+	return c
+}
+
+// parkConfig is the config folder the binary's runs read under env, as a
+// park --apply names it to the worker: skein's folder in the case's
+// XDG_CONFIG_HOME, which every case's environment sets absolute.
+func parkConfig(t *testing.T, env map[string]string) string {
+	t.Helper()
+	x := env["XDG_CONFIG_HOME"]
+	if !filepath.IsAbs(x) {
+		t.Fatalf("the case's XDG_CONFIG_HOME is %q, not an absolute folder", x)
+	}
+	return filepath.Join(x, "skein")
+}
+
+// parkRuntimeHome is the runtime's home the binary's runs read under env,
+// as a park --apply names it to the worker: CLAUDE_CONFIG_DIR where the
+// case sets it, else .claude in the case's HOME, which clitest makes the
+// case's own where env leaves it unset.
+func parkRuntimeHome(t *testing.T, env map[string]string) string {
+	t.Helper()
+	if h := env[clauderuntime.ConfigDirVar]; h != "" {
+		return filepath.Clean(h)
+	}
+	home := env["HOME"]
+	if home == "" {
+		home = clitest.Home(t)
+	}
+	if !filepath.IsAbs(home) {
+		t.Fatalf("the case's HOME is %q, not an absolute folder", home)
+	}
+	return filepath.Join(home, ".claude")
+}
+
+// applied is what the Engine's worker did of m, handed to the Engine and
+// waited for within ctx.
+func applied(ctx context.Context, t *testing.T, client engineclient.Client, m spec.EngineCommand) spec.EngineApplied {
+	t.Helper()
+	q, err := client.Apply(ctx, m)
+	if err != nil {
+		t.Fatalf("the Engine took no %s: %v", m.Command, err)
+	}
+	for {
+		a, done, err := client.Applied(ctx, q.ID, spec.EngineWaitMost)
+		if err != nil {
+			t.Fatalf("the Engine's answer to %s: %v", m.Command, err)
+		}
+		if done {
+			return a
+		}
+	}
+}
+
+// workerServed waits, within ctx, for the n last commands named command
+// the Engine's worker served after since, which ride on the memory it
+// tells every engine.MemoryEvery, and returns them.
+func workerServed(ctx context.Context, t *testing.T, client engineclient.Client, command string, since time.Time, n int) []spec.EngineRound {
+	t.Helper()
+	for {
+		own, err := client.OwnRun(ctx)
+		if err != nil {
+			t.Fatalf("the Engine's own run: %v", err)
+		}
+		var after []spec.EngineRound
+		for _, p := range own.Processes {
+			for _, r := range p.Served {
+				if r.Why == command && r.At.After(since) {
+					after = append(after, r)
+				}
+			}
+		}
+		if len(after) >= n {
+			return after[len(after)-n:]
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the worker told no %d %s commands served after %s: %v", n, command, since.Format(time.RFC3339), ctx.Err())
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 // spent is an Engine's allocations and calls into C, as counts.
@@ -217,6 +358,57 @@ func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client,
 		}
 	}
 }
+
+// alone is the worker's rounds after since that overlap no command it
+// served: a round's counts are the process's, so one that ran beside a
+// served command counts that command's asks and allocations too. Where
+// every round so far overlapped one, it waits for a round after the last
+// command ended.
+func alone(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time) []spec.EngineRound {
+	t.Helper()
+	rounds := workerRounds(ctx, t, client, since, 1)
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	var served []spec.EngineRound
+	for _, p := range own.Processes {
+		served = append(served, p.Served...)
+	}
+	last := since
+	var out []spec.EngineRound
+	for _, r := range rounds {
+		overlaps := false
+		for _, s := range served {
+			if s.At.After(last) {
+				last = s.At
+			}
+			if span(r).overlaps(span(s)) {
+				overlaps = true
+			}
+		}
+		if overlaps {
+			t.Logf("round  ended %s  left out: it ran beside a served command", r.At.Format("15:04:05.000"))
+			continue
+		}
+		out = append(out, r)
+	}
+	if len(out) > 0 {
+		return out
+	}
+	return workerRounds(ctx, t, client, last, 1)
+}
+
+// interval is a round's or a served command's time, from its start to its end.
+type interval struct{ from, to time.Time }
+
+// span is r's interval: it ended At, WallMS after it began.
+func span(r spec.EngineRound) interval {
+	return interval{from: r.At.Add(-time.Duration(r.WallMS * float64(time.Millisecond))), to: r.At}
+}
+
+// overlaps is whether i and j share any time.
+func (i interval) overlaps(j interval) bool { return i.from.Before(j.to) && j.from.Before(i.to) }
 
 // copyFile copies from to to, its folder made.
 func copyFile(from, to string) error {

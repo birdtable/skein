@@ -30,6 +30,8 @@ type Cost struct {
 	WorstMS    float64                `json:"worstMs"`
 	WorstCPUMS *float64               `json:"worstCpuMs,omitempty"`
 	P90MS      float64                `json:"p90Ms"`
+	// Children is the processes a round started, on average.
+	Children float64 `json:"children"`
 }
 
 // CostOf is rounds' cost, oldest first as the worker keeps them, read at
@@ -43,7 +45,7 @@ func CostOf(rounds []spec.EngineRound, now time.Time) *Cost {
 	first := rounds[0].At.Add(-time.Duration(rounds[0].WallMS * float64(time.Millisecond)))
 	c := &Cost{Rounds: len(rounds), Over: max(now.Sub(first), 0)}
 	var wall, cpu float64
-	var alloc int64
+	var alloc, forks int64
 	cpuRead := true
 	var worstCPU float64
 	walls := make([]float64, 0, len(rounds))
@@ -52,6 +54,7 @@ func CostOf(rounds []spec.EngineRound, now time.Time) *Cost {
 		wall += r.WallMS
 		walls = append(walls, r.WallMS)
 		alloc += r.AllocBytes
+		forks += r.Children
 		if r.CPUMS == nil {
 			cpuRead = false
 		} else {
@@ -63,7 +66,7 @@ func CostOf(rounds []spec.EngineRound, now time.Time) *Cost {
 		}
 	}
 	n := float64(len(rounds))
-	c.RoundMS, c.AllocBytes = wall/n, alloc/int64(len(rounds))
+	c.RoundMS, c.AllocBytes, c.Children = wall/n, alloc/int64(len(rounds)), float64(forks)/n
 	slices.Sort(walls)
 	c.WorstMS = walls[len(walls)-1]
 	// Nearest rank: the smallest wall time that 90% of the rounds are at or under.
@@ -86,9 +89,10 @@ func CostOf(rounds []spec.EngineRound, now time.Time) *Cost {
 }
 
 // Said is c as status's line: "14 rounds in 10m0s, 6% of a core; a round
-// 210 ms (reading 120, feed 40, apply 30), 2.0 MB allocated; worst round 220
-// ms with 18000 ms cpu, p90 220 ms". A worst round whose CPU any round left
-// unread says "cpu unread", never a smaller figure (R5).
+// 210 ms (reading 120, feed 40, apply 30), 2.0 MB allocated, 3 processes
+// started; worst round 220 ms with 18000 ms cpu, p90 220 ms". A worst round
+// whose CPU any round left unread says "cpu unread", never a smaller figure
+// (R5).
 func (c Cost) Said() string {
 	share := "cpu unread"
 	if c.CoreShare != nil {
@@ -106,9 +110,23 @@ func (c Cost) Said() string {
 	if c.WorstCPUMS != nil {
 		worstCPU = fmt.Sprintf("%.0f ms cpu", *c.WorstCPUMS)
 	}
-	return fmt.Sprintf("%d %s in %s, %s; a round %.0f ms%s, %s allocated; worst round %.0f ms with %s, p90 %.0f ms",
-		c.Rounds, plural(c.Rounds, "round", "rounds"), c.Over.Round(time.Second), share, c.RoundMS, inSteps, bytesSaid(c.AllocBytes),
+	return fmt.Sprintf("%d %s in %s, %s; a round %.0f ms%s, %s allocated, %s started; worst round %.0f ms with %s, p90 %.0f ms",
+		c.Rounds, plural(c.Rounds, "round", "rounds"), c.Over.Round(time.Second), share, c.RoundMS, inSteps, bytesSaid(c.AllocBytes), processesSaid(c.Children),
 		c.WorstMS, worstCPU, c.P90MS)
+}
+
+// processesSaid is n processes a round, whole where it is whole: "no
+// process", "1 process", "2.5 processes".
+func processesSaid(n float64) string {
+	switch {
+	case n == 0:
+		return "no process"
+	case n == 1:
+		return "1 process"
+	case n == float64(int64(n)):
+		return fmt.Sprintf("%d processes", int64(n))
+	}
+	return fmt.Sprintf("%.1f processes", n)
 }
 
 // plural is one or many by n.

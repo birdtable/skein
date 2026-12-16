@@ -33,7 +33,7 @@ const hasDatabase = true
 type databases struct{ dirs paths.Dirs }
 
 func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error) {
-	_, share := shares(b.dirs)
+	_, share := shares(b.dirs, "")
 	return store.OpenMachineWriterOn(ctx, b.dirs, share)
 }
 
@@ -41,7 +41,7 @@ func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error)
 // session's start as its agent's binding as it takes the start's event in,
 // by the hook's rules and the process table's reading of liveness.
 func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {
-	share, _ := shares(b.dirs)
+	share, _ := shares(b.dirs, name)
 	w, err := store.OpenFleetWriterOn(ctx, b.dirs, name, share)
 	if err != nil {
 		return nil, err
@@ -53,18 +53,37 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 }
 
 // shares is [store]'s threads, memory and machine_memory as the machine
-// file under d says them now: the share each fleet's database and the
-// machine's are opened on, the defaults without a file or with one that
-// does not read, which the Engine's other reads of it say. A database
-// opened again, after its idle close, takes a change to the file.
-func shares(d paths.Dirs) (fleet, mach spec.DatabaseShare) {
+// file under d says them now: the share fleet's database ("" for none) and
+// the machine's are opened on, the defaults without a file or with one that
+// does not read, which the Engine's other reads of it say. A bound the file
+// leaves unset fits the database's file as it is now (spec's Fit), so a
+// database opened again, after its idle close, takes a change to the file
+// and the size it grew to.
+func shares(d paths.Dirs, fleet string) (fl, mach spec.DatabaseShare) {
 	var c machine.Config
 	if path, err := machine.ConfigPath(d); err == nil {
 		if read, err := machine.ReadConfig(path); err == nil {
 			c = read
 		}
 	}
-	return c.DatabaseShares()
+	return c.SizedShares(sizeOf(d.FleetDatabase, fleet), sizeOf(func(string) (string, error) { return d.MachineDatabase() }, "machine"))
+}
+
+// sizeOf is the bytes on disk of the database at at(name), 0 for no name,
+// a database not made yet, or a size that does not read: Fit's floor.
+func sizeOf(at func(string) (string, error), name string) int64 {
+	if name == "" {
+		return 0
+	}
+	p, err := at(name)
+	if err != nil {
+		return 0
+	}
+	n, err := store.FileSize(p)
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // Has is whether name's database was made.

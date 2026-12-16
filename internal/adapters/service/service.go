@@ -25,6 +25,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 	gp "github.com/birdtable/go-proc/service"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -411,6 +412,7 @@ const maxOutput = 1 << 20
 // go-proc's Run: what it printed, and its stderr after that when it exited
 // non-zero, as the error's text. The tool's whole tree ends with the run.
 func run(ctx context.Context, path string, argv []string, limit time.Duration, maxOut int) ([]byte, int, error) {
+	runcost.Started()
 	r, err := proc.Run(ctx, proc.Cmd{
 		Path: path, Args: argv[1:],
 		Env:     os.Environ(), //nolint:forbidigo // cli.config.3: the tool is handed this process's environment, as it was through os/exec (XDG_RUNTIME_DIR, the user's bus)

@@ -31,7 +31,7 @@ type folds struct {
 	queuedAt        time.Time   // and since when
 	ran, clean      spec.Tri    // Ended
 	lastStart       time.Time   // statusread's LastStart
-	reason          string      // the reason of its last queued line,
+	reason          string      // the reason of its last queued, refused or blocked line, a refusal's marked,
 	hasReason       bool        // since its last start or resume (Apply's deps)
 }
 
@@ -96,6 +96,8 @@ func (f *folds) holds(l Line) {
 			f.queued, f.queuedAt = true, l.At
 		}
 		f.reason, f.hasReason = l.Reason, true
+	case Refused, Blocked:
+		f.reason, f.hasReason = spec.LedgerRefusalMark+l.Reason, true
 	case Expired:
 		f.fresh, f.account = false, ""
 	}
@@ -293,7 +295,8 @@ func (x *Index) QueuedSince() map[string]time.Time {
 }
 
 // LastQueued is each agent's last queued reason since its last start or
-// resume, a map of its own the caller may change.
+// resume, a refusal's marked (spec.LedgerRefusalMark), a map of its own
+// the caller may change: what LastQueued of the lines gives.
 func (x *Index) LastQueued() map[string]string {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -304,4 +307,24 @@ func (x *Index) LastQueued() map[string]string {
 		}
 	}
 	return out
+}
+
+// LastQueued is each agent's last held reason in lines since its last
+// start or resume: a queued line's reason, or a refused or blocked line's
+// marked with spec.LedgerRefusalMark. A round holds a start to it, so a
+// start refused or queued for one reason writes its line once, and a new
+// reason writes a new one. The Index answers the same.
+func LastQueued(lines []Line) map[string]string {
+	last := map[string]string{}
+	for _, l := range lines {
+		switch l.Action {
+		case Queued:
+			last[l.Agent] = l.Reason
+		case Refused, Blocked:
+			last[l.Agent] = spec.LedgerRefusalMark + l.Reason
+		case Started, Resumed:
+			delete(last, l.Agent)
+		}
+	}
+	return last
 }
