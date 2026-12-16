@@ -114,6 +114,11 @@ func Run(m *Model) error {
 		return ErrNoTerminal
 	}
 	_, err := tea.NewProgram(program{m}).Run()
+	if errors.Is(err, tea.ErrInterrupted) {
+		// a SIGINT leaves as q does, the terminal restored by bubbletea:
+		// nil, so no line lands under the prompt after the app
+		return nil
+	}
 	return err
 }
 
