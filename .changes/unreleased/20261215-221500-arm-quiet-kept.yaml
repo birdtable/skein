@@ -1,0 +1,2 @@
+body: '- A round at rest starts fewer git processes: what decides a repo''s hooks (its default branch, the hooks folder on it, where git runs hooks from) is read again only when the clone''s refs or config, or your own git config, change, and an idle agent''s folder is read once for each time it goes idle, not every round. A round''s idle checks no longer read the whole config again.'
+time: 2026-12-15T22:15:00.000000+00:00

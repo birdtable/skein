@@ -32,9 +32,15 @@ import (
 // many days of skein job's runs are kept, 90 unset.
 // LogKeep is how many day files of its log the Engine keeps, today's
 // among them, DefaultEngineLogKeep unless set.
+//
+// WorkerMemory and WorkerGC are what a fleet's worker holds its Go memory
+// to (workermemory.go): its soft limit, which follows its live heap unless
+// set, and the collector's GOGC percent, Go's own unless set.
 type Engine struct {
 	Restart             string `toml:"restart"`
 	RestartPause        string `toml:"restart_pause"`
+	WorkerMemory        string `toml:"worker_memory"`
+	WorkerGC            *int   `toml:"worker_gc"`
 	RoundLimit          string `toml:"round_limit"`
 	DoorLimit           string `toml:"door_limit"`
 	DoorEvery           string `toml:"door_every"`
@@ -215,5 +221,5 @@ func (e Engine) check() []error {
 	if k := e.LogKeep; k != nil && *k < 1 {
 		errs = append(errs, fmt.Errorf("engine.log_keep is %d, and 1 or more day files are kept", *k))
 	}
-	return errs
+	return append(errs, e.checkWorker()...)
 }
