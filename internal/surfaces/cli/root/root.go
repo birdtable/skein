@@ -25,6 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -110,6 +111,9 @@ func Execute(stamped, commit string) int {
 	// (cmd.SetConsole's one writer here), its changes told to the run log
 	cmd.SetConsole(session(terminal()))
 	args := os.Args[1:]
+	// with the trace on, the command's whole time is its last line: what the
+	// lines above it leave of it is work no line times
+	total := runcost.Trace("command " + strings.Join(args[:min(len(args), 1)], " "))
 	cmd.SetBuild(stamped, commit)
 	tree := newRoot(stamped, commit)
 	// --version is version's, alone: a script checking an install runs it,
@@ -148,6 +152,7 @@ func Execute(stamped, commit string) int {
 		code = ending.Code(ending.Failed)
 	}
 	j.finish(code)
+	total()
 	return code
 }
 

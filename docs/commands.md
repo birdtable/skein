@@ -118,10 +118,13 @@ skein status --project acme
 SKEIN_PROJECT=acme skein park builder-2 --apply
 ```
 
-## Where a slow status spent its time
+## Where a slow command spent its time
 
-`SKEIN_STATUS_TRACE=1 skein status` prints one `trace <read> <elapsed>` line on stderr for each git, claude,
-tmux, Superset and Engine read it made; unset, it prints nothing.
+`SKEIN_STATUS_TRACE=1 skein status` (or `send`, `up` or any command) prints one `trace <what> <elapsed>`
+line on stderr for each program it started (git, claude, tmux, Superset, ssh, hatch, gh, a hook and the
+rest), each Engine call, each start guard it asked (`guard <name> <agent>`) and each step of its plan
+(`step ...`), and ends with `trace command <name> <elapsed>`, the whole run: what the lines above leave
+of it is work no line times. Unset, it prints nothing.
 
 ## Exit codes
 
