@@ -1,2 +1,2 @@
-body: '- Status reads each repo clone'"'"'s hooks eight clones at once, where it read them one after another, so a roster of dozens of repos no longer waits on each clone in turn.'
+body: '- Status reads each repo clone''s hooks eight clones at once, where it read them one after another, so a roster of dozens of repos no longer waits on each clone in turn.'
 time: 2026-12-16T02:15:00.000000+01:00
