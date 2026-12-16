@@ -1,4 +1,4 @@
-package formation
+package roster
 
 // [states], [phases], [gate] and [runs]: what each state allows, the gated lines,
 // and where the run logs are.
@@ -233,7 +233,7 @@ func (f *Formation) checkGateAndRuns() []error {
 		// One form for a team's run logs, inside its own table: a
 		// [teams.<team>.runs] header is refused, as it was when RemoveTeam
 		// took a team's table only up to the next header.
-		if at, ok := f.lines.headers["teams."+name+".runs"]; ok {
+		if at, ok := f.lines.Headers["teams."+name+".runs"]; ok {
 			bad(at, "team %s: write its run logs in [teams.%s] as runs = { repo = %q, dir = %q }, so the team's table holds them", name, name, r.Repo, r.Folder())
 			continue
 		}

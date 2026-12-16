@@ -1,4 +1,4 @@
-package formation
+package roster
 
 // The roster's [sweep] table: how often the Engine's worker runs a round
 // when nothing else asks for one, and whether that round starts again an

@@ -178,7 +178,7 @@
 1 internal/facts/ledger/runbook_test.go
 3 internal/facts/ledger/runlog_test.go
 5 internal/facts/runlog/git_test.go
-1 internal/formation/formation_test.go
+1 internal/domain/roster/roster_test.go
 4 internal/hook/brief_test.go
 1 internal/hook/deny_test.go
 1 internal/hook/guards_test.go

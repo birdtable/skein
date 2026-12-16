@@ -1,4 +1,4 @@
-package formation
+package roster
 
 // The roster's [report] table: how the morning report reads what happened
 // over its window, and how many of an agent's restarts and failed turns in

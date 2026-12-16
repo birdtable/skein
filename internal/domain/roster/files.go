@@ -1,10 +1,8 @@
-package formation
+package roster
 
 import (
 	"path/filepath"
 	"strings"
-
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The folders beside skein.toml that hold a kind's and an agent's files.
@@ -18,14 +16,7 @@ const (
 // declares a kind too. A file config refuses is read for what it holds and
 // no more: config says what is wrong with it.
 func (f *Formation) fileKinds() []Kind {
-	reader, err := spec.WiredConfigFiles()
-	if err != nil {
-		return nil // no reader wired reads nothing, as an unreadable folder; config.Load refuses it
-	}
-	files, err := reader.List(filepath.Join(filepath.Dir(f.path), KindsDir))
-	if err != nil {
-		return nil
-	}
+	files := f.decode.List(filepath.Join(filepath.Dir(f.path), KindsDir))
 	var out []Kind
 	at := map[string]int{}
 	for _, file := range files {
@@ -40,7 +31,7 @@ func (f *Formation) fileKinds() []Kind {
 			out = append(out, Kind{Name: name, filed: true})
 		}
 		if ext == ".toml" {
-			m := ownKeys(filepath.Join(filepath.Dir(f.path), KindsDir, file))
+			m := f.decode.Keys(filepath.Join(filepath.Dir(f.path), KindsDir, file))
 			k := &out[i]
 			k.Summary, k.Model, k.Runtime, k.Account = fileStr(m, "summary"), fileStr(m, "model"), fileStr(m, "runtime"), fileStr(m, "account")
 			k.Context, k.Max = fileNum(m, "context"), fileNum(m, "max")
@@ -61,7 +52,7 @@ func (f *Formation) agentFiles() {
 		if !names.MatchString(a.Name) {
 			continue
 		}
-		m := ownKeys(filepath.Join(filepath.Dir(f.path), AgentsDir, a.Name+".toml"))
+		m := f.decode.Keys(filepath.Join(filepath.Dir(f.path), AgentsDir, a.Name+".toml"))
 		if a.Model == "" {
 			a.Model = fileStr(m, "model")
 		}

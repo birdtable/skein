@@ -1383,6 +1383,15 @@ linters:
       - path: (^|/)internal/tooling/clitest/[^/]+\.go$
         linters: [forbidigo]
         text: "cli\\.(config\\.3|errors\\.3):"
+      # formation's checks and their tests, moved whole into domain/roster: the lint
+      # held their lines as older than its revision, and a move makes every line new.
+      # The findings are the old code's, not the move's; each row goes as its function
+      # is split or its test made parallel.
+      - path: ^internal/domain/roster/(roster|phases)\.go$
+        linters: [gocognit]
+        text: "of func `(\\(\\*Formation\\)\\.(checkPhaseTables|checkTop|checkAgents)|Read)` is high"
+      - path: ^internal/domain/roster/roster_test\.go$
+        linters: [paralleltest]
       # skein's lint baseline: a finding on a line no ticket can fix in place, each row
       # Cmd's one read of skein's folders, a global that cmd/skein wires, until the
       # commands are handed a Dirs by the root.
@@ -1506,7 +1515,7 @@ linters:
         linters: [goconst]
       # skein: the Go files past revive's file-length-limit (500 code lines) when it came in; a
       # file leaves this list once it is under, and no file joins it.
-      - path: ^(internal/adapters/gitread/remote\.go|internal/adapters/launcher/superset/superset\.go|internal/adapters/launcher/superset/superset_test\.go|internal/adapters/runtime/claude/transcript/transcript\.go|internal/cli/cmd/fleet_test\.go|internal/cli/cmd/launchd_test\.go|internal/config/load\.go|internal/formation/formation\.go|internal/machine/file\.go|internal/machine/machine_test\.go|internal/plan/plan\.go|internal/report/report\.go|internal/surfaces/cli/root/commands\.go|internal/tooling/repo/ciworkflows_test\.go|internal/view/read/read_test\.go|internal/view/read/shapes\.go|schema/compat/sqlmodel\.go)$
+      - path: ^(internal/adapters/gitread/remote\.go|internal/adapters/launcher/superset/superset\.go|internal/adapters/launcher/superset/superset_test\.go|internal/adapters/runtime/claude/transcript/transcript\.go|internal/cli/cmd/fleet_test\.go|internal/cli/cmd/launchd_test\.go|internal/config/load\.go|internal/domain/roster/roster\.go|internal/machine/file\.go|internal/machine/machine_test\.go|internal/plan/plan\.go|internal/report/report\.go|internal/surfaces/cli/root/commands\.go|internal/tooling/repo/ciworkflows_test\.go|internal/view/read/read_test\.go|internal/view/read/shapes\.go|schema/compat/sqlmodel\.go)$
         text: "file-length-limit"
         linters: [revive]
 

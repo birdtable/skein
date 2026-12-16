@@ -416,7 +416,7 @@ funny. The CLI can't.
                            the go-console session every command prints through
     internal/surfaces/cli/ui/  skein's style layer: its theme, words, error page and closing words,
                            drawn by go-console
-    internal/formation/    skein.toml: parse and check
+    internal/formation/    skein.toml read from its file; its types and checks are domain/roster's
     internal/config/       machine, project, kind and agent files into one effective config
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/registry/     the projects on the machine, read only
