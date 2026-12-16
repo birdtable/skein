@@ -1,0 +1,2 @@
+body: '- The Engine keeps each session''s latest hook events in memory as they are written, and answers status''s and the round''s read of them from there: about 40 microseconds where the query over a fleet''s events took about 14 milliseconds. An event sent twice, or late from the unsent files, changes nothing it should not, and a read of a moment in the past still reads the rows.'
+time: 2026-12-15T23:30:00.000000+01:00
