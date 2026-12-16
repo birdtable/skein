@@ -50,6 +50,10 @@ type Run struct {
 type Limits struct {
 	Ratio map[string]map[string]float64 `json:"ratio"`
 	Large map[string]map[string]float64 `json:"large"`
+	// Agents is the most a count's mean for one agent may be over at the
+	// many-agent size over the few-agent one (CheckAgents): the cost of an
+	// agent growing with the roster.
+	Agents map[string]map[string]float64 `json:"agents"`
 }
 
 //go:embed budget.json
@@ -164,4 +168,70 @@ func num(v float64) string {
 		return fmt.Sprintf("%d", int64(v))
 	}
 	return fmt.Sprintf("%.2f", v)
+}
+
+// perAgent is a Cost's count n for one agent of a run of agents, where it
+// was read.
+func perAgent(c *Cost, n string, agents int) (float64, bool) {
+	if c == nil || agents <= 0 {
+		return 0, false
+	}
+	v, ok := c.Counts[n]
+	return v / float64(agents), ok
+}
+
+// agentRatio is what many's count n costs each agent over what few's does,
+// where both read one: 1 is a cost that grows only as the roster does.
+func agentRatio(few, many Run, what, n string) (float64, bool) {
+	f, ok := perAgent(costOf(few, what), n, few.Agents)
+	m, okm := perAgent(costOf(many, what), n, many.Agents)
+	if !ok || !okm || f == 0 {
+		return 0, false
+	}
+	return m / f, true
+}
+
+// CheckAgents is each limit of l.Agents many breaks against few, one line
+// each: a count that costs each agent more as the roster grows, because
+// something in it walks every agent for each agent.
+func CheckAgents(few, many Run, l Limits) []string {
+	var out []string
+	for _, c := range many.Costs {
+		for _, n := range counts() {
+			most, held := l.Agents[c.What][n]
+			if r, rated := agentRatio(few, many, c.What, n); held && rated && r > most {
+				out = append(out, fmt.Sprintf("%s %s: %.2f times as much for each agent at %d agents as at %d, over its limit of %.2f", c.What, n, r, many.Agents, few.Agents, most))
+			}
+		}
+	}
+	return out
+}
+
+// AgentsTable is few and many side by side, each count for one agent, the
+// ratio of the two and its limit: the table of the roster's growth.
+func AgentsTable(few, many Run, l Limits) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "budget run, roster growth: %d agents against %d agents, %d days each, a count for one agent\n", few.Agents, many.Agents, many.Days)
+	fmt.Fprintf(&b, "%-8s %-13s %14s %14s %8s  %s\n", "what", "count", "few", "many", "ratio", "limit")
+	for _, c := range many.Costs {
+		for _, n := range counts() {
+			m, ok := perAgent(&c, n, many.Agents)
+			if !ok {
+				continue
+			}
+			f, fok := perAgent(costOf(few, c.What), n, few.Agents)
+			fs, r, limit := "unread", "-", "no limit"
+			if fok {
+				fs = num(f)
+			}
+			if x, rated := agentRatio(few, many, c.What, n); rated {
+				r = fmt.Sprintf("%.2f", x)
+			}
+			if most, held := l.Agents[c.What][n]; held {
+				limit = fmt.Sprintf("ratio %.2f", most)
+			}
+			fmt.Fprintf(&b, "%-8s %-13s %14s %14s %8s  %s\n", c.What, n, fs, num(m), r, limit)
+		}
+	}
+	return b.String()
 }
