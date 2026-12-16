@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,7 +80,8 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatalf("the prune for the wait left the mark at %q", after)
+			t.Fatalf("the prune for the wait left the mark at %q\nwhat the Engine kept of its pieces (beside.json):\n%s\nwhat the Engine printed:\n%s",
+				after, besideKept(env), enginetest.Output(env))
 		}
 		select {
 		case <-t.Context().Done():
@@ -87,4 +89,30 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
+}
+
+// besideKept is every beside.json under the case's cache folder, each with
+// its path: the Engine's record of when its prune began and ended, and
+// whether its bound cut it, which is what a red wait on the mark needs to
+// name its cause. A folder that does not read is said, never left out.
+func besideKept(env map[string]string) string {
+	root := env["XDG_CACHE_HOME"]
+	if root == "" {
+		return "(XDG_CACHE_HOME is not set)"
+	}
+	var b strings.Builder
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "beside.json" {
+			return err
+		}
+		b.WriteString(path + ": " + readFile(path) + "\n")
+		return nil
+	})
+	if err != nil {
+		b.WriteString("(the cache folder did not read: " + err.Error() + ")")
+	}
+	if b.Len() == 0 {
+		return "(none kept)"
+	}
+	return b.String()
 }

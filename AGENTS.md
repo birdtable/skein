@@ -362,8 +362,12 @@ alone from local files and lets the call through where a guard needs the Engine'
 keeping its lines, each marked answered alone with why, for the Engine to take in. Only the
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
 guards, gate and ask), saying what failed with its reason token, and any other event passes.
+A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's entry alone,
+which records the step and asks the plain entry's guards first, so each tool call is asked once.
 An Engine that is down refuses every tool call, saying skein is not up and `skein engine
-start`; so do a fleet with no database and a tool call that can't be read. Nothing is
+start`; so do a fleet with no database and a tool call that can't be read. One restarting,
+its lock held while its socket takes no call, is waited for up to 10 s, and a tool call it
+does not answer then is refused as restarting (`engine_restarting`), not as down. Nothing is
 started. An answer ready too near that limit is not given, and its record never says allow,
 and `skein doctor` counts the last hour's tool calls answered alone and refused for want of
 an answer. The engine

@@ -126,9 +126,10 @@ func (okHook) Run(context.Context, hookrunner.Hook, spec.Event) hookrunner.Resul
 }
 
 // A matcher takes a tool by its whole name, plain names joined by | are each
-// an exact match, none takes every tool, and one that does not compile is
-// an error, never an entry not counted; a call not answered leaves its Pre
-// figure unread with why and holds the Post figure it did read.
+// an exact match, ^(?!(A|B)$) every tool but those named, none takes every
+// tool, and one that does not compile is an error, never an entry not
+// counted; a call not answered leaves its Pre figure unread with why and
+// holds the Post figure it did read.
 //
 // What it costs when this fails: a tool whose name only starts like a
 // matcher's is counted as another's, or a broken file counts as no entry.
@@ -137,8 +138,9 @@ func TestTheEntriesReadAMatcherAsClaudeDoes(t *testing.T) {
 	file := []byte(`{"hooks": {"PreToolUse": [
 	  {"hooks": [{}]},
 	  {"matcher": "Bash|Edit", "hooks": [{}, {}]},
-	  {"matcher": "Re", "hooks": [{}]}]}}`)
-	for tool, want := range map[string]int{"Bash": 3, "Edit": 3, "Read": 1, "Re": 2, "Bashful": 1} {
+	  {"matcher": "Re", "hooks": [{}]},
+	  {"matcher": "^(?!(Bash|Re)$)", "hooks": [{}]}]}}`)
+	for tool, want := range map[string]int{"Bash": 3, "Edit": 4, "Read": 2, "Re": 2, "Bashful": 2} {
 		if got, err := HookEntries(file, "PreToolUse", tool); err != nil || got != want {
 			t.Errorf("%s: %d, %v, want %d", tool, got, err, want)
 		}

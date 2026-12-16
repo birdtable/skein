@@ -10,6 +10,7 @@ import (
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	ws "github.com/birdtable/skein/internal/kernel/workspace"
@@ -86,8 +87,8 @@ type roleCase struct {
 	none func(err error) bool
 }
 
-// roleCases are the roles app/lifecycle's callers and cli/cmd's ask a
-// launcher for, each through the caller that asks.
+// roleCases are the roles app/lifecycle's, app/observe's and cli/cmd's
+// callers ask a launcher for, each through the caller that asks.
 func roleCases() []roleCase {
 	isNil := func(err error) bool { return err == nil }
 	is := func(want error) func(error) bool { return func(err error) bool { return errors.Is(err, want) } }
@@ -111,7 +112,7 @@ func roleCases() []roleCase {
 			return len(u), err
 		}, isNil},
 		{"moves", func(ctx context.Context, l spec.Launcher) (int, error) {
-			m, err := lifecycle.Moves(ctx, l, "acme", []string{"builder-2"})
+			m, err := observe.Moves(ctx, l, "acme", []string{"builder-2"})
 			return len(m), err
 		}, isNil},
 		{"move", func(ctx context.Context, l spec.Launcher) (int, error) {
@@ -122,7 +123,7 @@ func roleCases() []roleCase {
 			return len(u), err
 		}, isNil},
 		{"orphans", func(ctx context.Context, l spec.Launcher) (int, error) {
-			o, err := lifecycle.Orphans(ctx, l, "acme", func(string) bool { return true })
+			o, err := observe.Orphans(ctx, l, "acme", func(string) bool { return true })
 			return len(o), err
 		}, isNil},
 		{"archive orphan", func(ctx context.Context, l spec.Launcher) (int, error) {

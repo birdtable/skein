@@ -180,6 +180,7 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "^(?!(AskUserQuestion|Bash|Monitor|PowerShell)$)",
         "hooks": [
           {
             "type": "command",
@@ -189,7 +190,7 @@
               "claude",
               "PreToolUse"
             ],
-            "timeout": 2
+            "timeout": 12
           }
         ]
       },

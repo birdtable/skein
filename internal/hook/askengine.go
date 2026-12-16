@@ -12,7 +12,10 @@ package hook
 // need the Engine (needsTheEngine: the closed guards, gate and ask) refuse
 // then, since a push or an answer past them cannot be taken back; any other
 // event passes (R9). An Engine that is down, a fleet it keeps no database
-// for and an event that can't be read refuse every tool call.
+// for and an event that can't be read refuse every tool call. An Engine that
+// is restarting (its lock held while its socket takes no call) is asked
+// again, up to restartWait from the call's start, before a tool call is
+// refused, and the refusal then says it is restarting, not stopped.
 
 import (
 	"bytes"
@@ -68,10 +71,31 @@ const (
 	eventUnread = "skein couldn't read this tool call, so it can't let it through. Retrying won't help: tell your lead."
 	// notSetUp: the engine keeps no database for the fleet on this machine.
 	notSetUp = "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead."
+	// restarting: the Engine held its lock but took no call for the whole
+	// wait, in seconds: an install's swap or a start that outlasted it.
+	restarting = "skein's Engine is restarting and didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again in a minute; if it keeps failing, tell your lead."
 	// hooksNotAnswered: the engine answers no hook's question, so it is of
 	// a release older than the hook's.
 	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s --apply"
 )
+
+// restartWait is how long from the call's start a tool call waits for an
+// Engine that is restarting before it is refused; restartPoll is how often
+// it asks again meanwhile, and downAgain how long after a first down it
+// asks once more, so the moment between one Engine's let-go of its lock
+// and the next one's take is not read as stopped. Vars so a test can move
+// them.
+var (
+	restartWait = 10 * time.Second       //nolint:gochecknoglobals // a test moves it
+	restartPoll = 250 * time.Millisecond //nolint:gochecknoglobals // a test moves it
+	downAgain   = 500 * time.Millisecond //nolint:gochecknoglobals // a test moves it
+)
+
+// plainAsk is how long the plain PreToolUse entry waits for one answer
+// before it answers alone: the record entry's 2 s less its margin and the
+// reserve to answer alone, the window it had before its budget held a
+// restart's wait.
+const plainAsk = time.Second
 
 // beforeTheDeadline is how long before the entry's own deadline the ask is
 // given up, so that the hook says why once, itself.
@@ -115,26 +139,30 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	}
 	ctx := d.ctx()
 	began := time.Now()
-	var by time.Time
-	if end, ok := ctx.Deadline(); ok {
+	var by, end time.Time
+	if dl, ok := ctx.Deadline(); ok {
 		keep := beforeTheDeadline
 		if alone(event, guard) {
 			keep = aloneReserve
 		}
-		by = end.Add(-keep)
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, by)
-		defer cancel()
+		end = dl.Add(-keep)
+		by = askBy(event, guard, began, end)
 	}
 	e, id := d.Env, hooks.NewID(d.Now())
-	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
+	ask := spec.HookAsk{
 		Contract: spec.DoorVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
 		Payload: bytes.Clone(payload), Started: d.Now(), By: by,
 		Caller: spec.HookCaller{Project: e.Project, Agent: e.Agent, Run: e.Run, StartID: e.StartID, InstanceOf: e.InstanceOf,
 			Config: e.Config, LaunchContract: e.Contract, Home: e.Home, Account: e.Account, AccountBy: e.AccountBy,
 			PID: e.PID, Carried: e.Carried},
-	})
+	}
+	a, err := askOnce(ctx, d.Engine, ask)
+	if event == EvPreToolUse {
+		a, err = throughARestart(ctx, d.Engine, ask, a, err, earliest(end, began.Add(restartWait)))
+	}
 	switch {
+	case errors.Is(err, spec.ErrEngineRestarting):
+		return unanswered(event, guard, reasons.CauseEngineRestarting, fmt.Sprintf(restarting, int(restartWait/time.Second)), payload, d)
 	case errors.Is(err, spec.ErrEngineDown):
 		return unanswered(event, guard, reasons.CauseEngineDown, reasons.NotUp(), payload, d) // the command is a person's to type: the hook starts nothing
 	case errors.Is(err, spec.ErrFleetNotSetUp):
@@ -156,6 +184,71 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
 	return a.Exit
+}
+
+// askBy is when the first ask of the entry for event and guard gives up,
+// for a call that began at began and must end by end: the plain PreToolUse
+// entry keeps the record entry's window, so a slow Engine is answered alone
+// as soon as before though the entry's budget holds a restart's wait; any
+// other entry asks until end. Zero where end is.
+func askBy(event, guard string, began, end time.Time) time.Time {
+	if end.IsZero() || event != EvPreToolUse || guard != "" {
+		return end
+	}
+	return earliest(end, began.Add(plainAsk))
+}
+
+// askOnce is ask put to engine once, given up at ask.By where it is set.
+func askOnce(ctx context.Context, engine spec.EngineHook, ask spec.HookAsk) (spec.HookAnswer, error) {
+	if !ask.By.IsZero() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, ask.By)
+		defer cancel()
+	}
+	return engine.AskHook(ctx, ask)
+}
+
+// throughARestart is a and err, the first ask's, or the answer of an Engine
+// that came back by until: one that is restarting is asked again every
+// restartPoll, and one that is down is asked once more after downAgain,
+// at the first down and at the first after each restarting, since an
+// install's swap leaves a moment when no Engine holds the lock. Each ask
+// again gives up by its own window from the moment it is put. What it
+// returns past until is the last ask's: still restarting, down, or the
+// answer.
+func throughARestart(ctx context.Context, engine spec.EngineHook, ask spec.HookAsk, a spec.HookAnswer, err error, until time.Time) (spec.HookAnswer, error) {
+	again := true
+	for errors.Is(err, spec.ErrEngineDown) {
+		pause := restartPoll
+		if errors.Is(err, spec.ErrEngineRestarting) {
+			again = true
+		} else {
+			if !again {
+				break
+			}
+			again, pause = false, downAgain
+		}
+		if until.IsZero() || !time.Now().Add(pause).Before(until) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return a, err
+		case <-time.After(pause):
+		}
+		now := time.Now()
+		ask.By = askBy(ask.Event, ask.Guard, now, until)
+		a, err = askOnce(ctx, engine, ask)
+	}
+	return a, err
+}
+
+// earliest is the earlier of a and b, the one that is not zero where one is.
+func earliest(a, b time.Time) time.Time {
+	if a.IsZero() || (!b.IsZero() && b.Before(a)) {
+		return b
+	}
+	return a
 }
 
 // unasked is a question the engine gave no answer: its id, how long it was

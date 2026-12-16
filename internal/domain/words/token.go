@@ -35,16 +35,17 @@ func (r Retry) String() string {
 }
 
 // Tokens is every token of kernel/reasons with its retry: the one set the
-// CLI and the hook say. An Engine slow to answer, or one whose lock could
-// not be read, is safe to ask again; the rest wait on a person.
+// CLI and the hook say. An Engine slow to answer, restarting, or one whose
+// lock could not be read, is safe to ask again; the rest wait on a person.
 func Tokens() map[reasons.Token]Retry {
 	return map[reasons.Token]Retry{
-		reasons.CauseEngineDown:   RetryNo,
-		reasons.CauseEngineSlow:   RetrySafe,
-		reasons.CauseEngineUnread: RetrySafe,
-		reasons.CauseDoorMismatch: RetryNo,
-		reasons.CauseNotSetUp:     RetryNo,
-		reasons.CauseEventUnread:  RetryNo,
+		reasons.CauseEngineDown:       RetryNo,
+		reasons.CauseEngineSlow:       RetrySafe,
+		reasons.CauseEngineRestarting: RetrySafe,
+		reasons.CauseEngineUnread:     RetrySafe,
+		reasons.CauseDoorMismatch:     RetryNo,
+		reasons.CauseNotSetUp:         RetryNo,
+		reasons.CauseEventUnread:      RetryNo,
 	}
 }
 
@@ -58,6 +59,8 @@ func TokenMeaning(t reasons.Token) string {
 		return "skein's Engine is not running, and a person starts it"
 	case reasons.CauseEngineSlow:
 		return "skein's Engine runs and did not answer in time"
+	case reasons.CauseEngineRestarting:
+		return "skein's Engine is restarting and did not answer in the wait, and nothing needs starting"
 	case reasons.CauseEngineUnread:
 		return "skein's Engine did not answer, and whether it runs could not be read"
 	case reasons.CauseDoorMismatch:
