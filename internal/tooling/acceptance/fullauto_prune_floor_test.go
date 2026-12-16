@@ -71,7 +71,20 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
-	if after := readFile(filepath.Join(state, "pruned")); after == mark {
-		t.Errorf("the prune for the wait left the mark at %q", after)
+	// The prune marks after it deletes, so the file going is not yet the mark:
+	// wait for it inside the same bound, as the file's wait did.
+	for end := time.Now().Add(45 * time.Second); ; {
+		after := readFile(filepath.Join(state, "pruned"))
+		if after != mark {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the prune for the wait left the mark at %q", after)
+		}
+		select {
+		case <-t.Context().Done():
+			t.Fatal(t.Context().Err())
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 }

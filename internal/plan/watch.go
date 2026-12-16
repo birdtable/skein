@@ -19,15 +19,15 @@ import (
 // RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
 // wires it: it writes every goroutine's stack to the worker's log and ends
 // the worker past that (engine/host/worker).
-var RoundWatchdog func(state, fleet string, limit time.Duration) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
+var RoundWatchdog func(state, fleet string, limit time.Duration, profile string) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
 
 // Watchdog is RoundWatchdog for one fleet, nil where the binary wires none,
 // as in a test, so the Watcher runs its rounds unbounded.
-func Watchdog(state, fleet string, limit time.Duration) func(why string) (done func()) {
+func Watchdog(state, fleet string, limit time.Duration, profile string) func(why string) (done func()) {
 	if RoundWatchdog == nil {
 		return nil
 	}
-	return RoundWatchdog(state, fleet, limit)
+	return RoundWatchdog(state, fleet, limit, profile)
 }
 
 // A Trigger watches one thing and says, on ch, why a round should run.

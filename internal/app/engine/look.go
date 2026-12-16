@@ -73,6 +73,11 @@ type Looked struct {
 	// the round no event started: machine.toml's [engine] safety_round in
 	// words, "off", or "" where machine.toml was not read.
 	SafetyRound string `json:"safety_round,omitempty"`
+	// Worker is each setting of a fleet's worker that machine.toml's [engine]
+	// holds (its Go memory limit, its collector percent, its profile
+	// folder), each with its value and where it came from; empty where
+	// machine.toml was not read.
+	Worker []string `json:"worker,omitempty"`
 
 	run  spec.EngineOwnRun
 	keep []spec.Keeping
@@ -150,6 +155,12 @@ func (o Looked) Lines() []string {
 	}
 	if o.SafetyRound != "" {
 		ls = append(ls, "Safety round", "  "+o.SafetyRound)
+	}
+	if len(o.Worker) > 0 {
+		ls = append(ls, "Worker settings")
+		for _, w := range o.Worker {
+			ls = append(ls, "  "+w)
+		}
 	}
 	ls = append(ls, o.jobLines()...)
 	ls = append(ls, processLines(o.Processes)...)

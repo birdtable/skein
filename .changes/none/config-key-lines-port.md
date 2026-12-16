@@ -1,0 +1,1 @@
+- The config tree takes each key's line through the config files' port from the key-line walk the roster reader shares, and formation's copy of it is gone: a person running skein notices nothing.

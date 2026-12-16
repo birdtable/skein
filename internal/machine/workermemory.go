@@ -4,8 +4,10 @@ package machine
 // memory to. Unset, the soft limit follows the worker's live heap, far
 // enough above it that the collector paces by GOGC and the limit only
 // stops a heap that runs away; a size holds it there; off sets none.
-// worker_gc is the collector's GOGC percent. A worker reads both as it
-// starts, and GOMEMLIMIT or GOGC in its environment wins over them.
+// worker_gc is the collector's GOGC percent, and worker_profile a folder
+// each worker writes its allocation profile into as a round ends. A worker
+// reads them as it starts, and GOMEMLIMIT, GOGC or SKEIN_WORKER_PROFILE in
+// its environment wins over them.
 
 import "fmt"
 
@@ -42,6 +44,21 @@ func (e Engine) WorkerGCPercent() int {
 		return 0
 	}
 	return *e.WorkerGC
+}
+
+// WorkerProfileEnv is the environment variable of the Engine that sets the
+// folder a worker writes its allocation profile into; it wins over
+// [engine] worker_profile.
+const WorkerProfileEnv = "SKEIN_WORKER_PROFILE"
+
+// WorkerProfileDir is the folder a worker writes its allocation profile
+// into, "" for none: env, the variable's value, where set, else [engine]
+// worker_profile.
+func (e Engine) WorkerProfileDir(env string) string {
+	if env != "" {
+		return env
+	}
+	return e.WorkerProfile
 }
 
 // checkWorker is what is wrong with worker_memory and worker_gc.

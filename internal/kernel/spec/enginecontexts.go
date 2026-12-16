@@ -75,6 +75,10 @@ type ContextRise struct {
 // told while it has the time to hand its work on.
 const ContextWarnLead = 30 * time.Minute
 
+// ContextWarnSpan is the least stretch of replies a rate is read over for
+// that warning: a climb over less is a burst, and warns of nothing.
+const ContextWarnSpan = 10 * time.Minute
+
 // PastSince is when r's warning began: zero for a nil r or one not
 // warned.
 func (r *ContextRise) PastSince() time.Time {

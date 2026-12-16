@@ -74,7 +74,8 @@ func climbOf(rs []spec.TranscriptReading) []spec.TranscriptReading {
 // soonOf is when the climb of rs, newest first, first came within
 // spec.ContextWarnLead of limit at the rate it rose then: at the first reply,
 // oldest first, from which what was left of limit was no more than the
-// lead at the rate over window up to that reply. Only the replies of the
+// lead at the rate over window up to that reply, the rate read over
+// spec.ContextWarnSpan at least (the window, where it is shorter). Only the replies of the
 // climb's newest run at half of limit or more are read, which the read back
 // always holds whole, so the time it gives does not move from one round to
 // the next. Zero where none came that near, or limit is 0.
@@ -90,13 +91,17 @@ func soonOf(rs []spec.TranscriptReading, window time.Duration, limit int64) time
 		}
 	}
 	lead := spec.ContextWarnLead.Minutes()
+	// Replies close together say a burst, not a rate: a seat reading its brief
+	// climbs thousands of tokens a minute for a minute. Only a stretch of
+	// spec.ContextWarnSpan, or the whole window where it is shorter, is a rate.
+	span := min(window, spec.ContextWarnSpan).Seconds()
 	first := len(run) - 1
 	for j, r := range slices.Backward(run) {
 		for first > j && run[first].At.Before(r.At.Add(-window)) {
 			first--
 		}
 		secs := r.At.Sub(run[first].At).Seconds()
-		if first == j || secs <= 0 {
+		if first == j || secs <= 0 || secs < span {
 			continue
 		}
 		perMinute := float64(r.Context-run[first].Context) * 60 / secs
