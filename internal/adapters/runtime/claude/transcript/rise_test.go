@@ -90,3 +90,35 @@ func TestAClimbIsWarnedOfByItsShareOrItsMinutesLeftWhicheverComesFirst(t *testin
 		t.Errorf("flat use under the share is warned of: %+v", r)
 	}
 }
+
+// A rate is read over ten minutes of replies at least: a seat reading its
+// brief climbs 15,600 tokens a minute for a minute, and that is no warning.
+// 100,000 of 200,000 at 400 a minute is never warned of; 190,000 at 500 a
+// minute is, and a burst of a minute at the top of a slow climb is not.
+//
+// What it costs when this fails: a seat is told it has minutes left on a
+// start-up reading, with hours left, and its lead acts on it.
+func TestARateIsReadOverTenMinutesBeforeItWarns(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	const limit, window = 200_000, 30 * time.Minute
+	// climb is a reply a minute up to now, ending at end and rising perMinute.
+	climb := func(minutes int, end, perMinute int64) []spec.TranscriptReading {
+		var rs []spec.TranscriptReading
+		for m := 0; m <= minutes; m++ {
+			rs = append(rs, spec.TranscriptReading{At: now.Add(-time.Duration(m) * time.Minute), Context: end - int64(m)*perMinute})
+		}
+		return rs
+	}
+	if r := warnedRise(climb(20, 100_000, 400), now, window, 0, limit); !r.Since.IsZero() {
+		t.Errorf("100,000 of 200,000 at 400 a minute is warned of: %+v", r)
+	}
+	if r := warnedRise(climb(20, 190_000, 500), now, window, 0, limit); r.Since.IsZero() {
+		t.Errorf("190,000 of 200,000 at 500 a minute is not warned of: %+v", r)
+	}
+	burst := climb(20, 100_000, 400)
+	burst[0].Context += 14_000 // one reply 14,000 up, 14,000 a minute over the minute
+	if r := warnedRise(burst, now, window, 0, limit); !r.Since.IsZero() {
+		t.Errorf("a burst of one minute is warned of: %+v", r)
+	}
+}

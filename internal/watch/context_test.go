@@ -80,7 +80,7 @@ func TestAContextWarnedOfByItsMinutesSaysThemAndItsShareLaterTellsNoOneAgain(t *
 	t.Parallel()
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	a := Agent{Name: "builder-2", Parent: "hub", State: contract.Working, ContextPast: now.Add(-2 * time.Minute), WarnShare: 80,
-		ContextWords: "context 235,800 of 300,000, rising 2,200 a minute, about 29m left"}
+		ContextWords: "context 235,800 of 300,000, rising 2,200 a minute, about 29m left", ContextLeft: 29 * time.Minute, LeftRead: true}
 	near := func(a Agent) []Finding {
 		return slices.DeleteFunc(Assess(a, nil, now, Defaults), func(f Finding) bool { return f.Kind != ContextNear })
 	}
@@ -93,5 +93,39 @@ func TestAContextWarnedOfByItsMinutesSaysThemAndItsShareLaterTellsNoOneAgain(t *
 	again := near(past)
 	if len(again) != 1 || again[0].Key() != fs[0].Key() || !strings.Contains(again[0].Detail, "past its 80% warning") {
 		t.Errorf("its share later is another episode or says no share: %+v, then %+v", fs, again)
+	}
+}
+
+// A climb dated by its minutes left says "within its 30m warning at this
+// rate" only while the minutes left now are within the 30: 100,000 of 200,000
+// at 400 a minute has four hours left, and says when it was warned instead;
+// 190,000 at 500 a minute has 20 minutes, and says the minutes.
+//
+// What it costs when this fails: a lead reads "within its 30m warning" beside
+// "about 4h04m left" and trusts neither, or sends the seat to hand over its
+// work with hours to spare.
+func TestTheThirtyMinuteWordsAreSaidOnlyWhileThirtyMinutesRemain(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	a := Agent{Name: "builder-2", Parent: "hub", State: contract.Working, ContextPast: now.Add(-4 * time.Minute), WarnShare: 80, ContextWords: "context"}
+	detail := func(a Agent) string {
+		for _, f := range Assess(a, nil, now, Defaults) {
+			if f.Kind == ContextNear {
+				return f.Detail
+			}
+		}
+		return ""
+	}
+	a.ContextLeft, a.LeftRead = 250*time.Minute, true // 100,000 of 200,000 at 400 a minute
+	if d := detail(a); strings.Contains(d, "30m warning") || !strings.Contains(d, "came within 30m of its limit at an earlier rate") {
+		t.Errorf("hours left: %q", d)
+	}
+	a.ContextLeft = 20 * time.Minute // 190,000 of 200,000 at 500 a minute
+	if d := detail(a); !strings.Contains(d, "within its 30m warning at this rate") {
+		t.Errorf("20 minutes left: %q", d)
+	}
+	a.LeftRead = false // a rate not read says nothing of the minutes now
+	if d := detail(a); strings.Contains(d, "30m warning") {
+		t.Errorf("minutes unread: %q", d)
 	}
 }
