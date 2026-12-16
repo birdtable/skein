@@ -1,0 +1,2 @@
+body: '- On Superset 2, which lists a workspace''s live terminals alone, a send, an up or a status reads a stopped agent''s ended terminal from what skein keeps of its workspace, where it asked Superset for that workspace''s terminals every time: on a fleet with 19 stopped agents, a send asks Superset 19 times fewer, about 2.9 s.'
+time: 2026-12-16T13:30:00.000000+01:00
