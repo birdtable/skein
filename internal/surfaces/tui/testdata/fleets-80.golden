@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↑↓  move   q  quit   ?  help                    $ skein status --project acme
+  ↑↓  move   ↵  open   q  quit   ?  help          $ skein status --project acme

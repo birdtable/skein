@@ -76,8 +76,18 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.help = false
 		case keys.Down, keys.Up:
 			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.world.Fleets), 1).Row
-		case keys.None, keys.Left, keys.Right, keys.Park, keys.Job:
-			// no screen yet takes a fleet's tab, a park or a job
+		case keys.Left:
+			m.tab(-1)
+		case keys.Right:
+			m.tab(1)
+		case keys.Open:
+			if f, ok := m.selected(); ok {
+				m.screen, m.fleet = ScreenFleet, f.Name
+			}
+		case keys.Back:
+			m.back()
+		case keys.None, keys.Park, keys.Job:
+			// no screen yet takes a park or a job
 		}
 	}
 	return nil
