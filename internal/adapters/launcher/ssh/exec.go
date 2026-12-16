@@ -98,7 +98,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
-	runcost.Started()
+	runcost.Started("ssh") // the host it reaches is the roster's, not the count's
 	err = c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):

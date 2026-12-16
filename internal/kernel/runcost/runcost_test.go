@@ -36,3 +36,26 @@ func TestWhatWasSpentBetweenTwoReadingsIsTheirDifference(t *testing.T) {
 		t.Errorf("a failed start: cpu %v (%v), want unread", got.CPU, got.CPUErr)
 	}
 }
+
+// Name is the program's own name and its first word that is not a flag:
+// what a round's starts are counted by, never a path or a value.
+//
+// What it costs when this fails: a round's starts are keyed by a person's
+// paths, or one key a command line, so the counts never add up.
+func TestAStartIsNamedByItsProgramAndItsFirstWord(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		prog string
+		args []string
+		want string
+	}{
+		{"/usr/bin/tmux", []string{"list-sessions", "-F", "x"}, "tmux list-sessions"},
+		{"/bin/launchctl", []string{"print", "gui/501/x"}, "launchctl print"},
+		{"claude", []string{"--json", "agents"}, "claude agents"},
+		{"/opt/bin/nvidia-smi", nil, "nvidia-smi"},
+	} {
+		if got := Name(c.prog, c.args...); got != c.want {
+			t.Errorf("Name(%q, %q) = %q, want %q", c.prog, c.args, got, c.want)
+		}
+	}
+}

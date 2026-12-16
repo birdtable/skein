@@ -46,9 +46,11 @@ processes[].rounds[].gc_cpu_ms float64
 processes[].rounds[].steps []spec.EngineRoundStep
 processes[].rounds[].steps[].step string
 processes[].rounds[].steps[].ms float64
+processes[].rounds[].steps[].children int64 omitempty
 processes[].rounds[].ledger_asks int64
 processes[].rounds[].ledger_lines int64
 processes[].rounds[].children int64
+processes[].rounds[].starts map[string]int64 omitempty
 processes[].rounds[].unread []string omitempty
 processes[].rounds[].failed string omitempty
 processes[].served []spec.EngineRound omitempty
@@ -61,9 +63,11 @@ processes[].served[].gc_cpu_ms float64
 processes[].served[].steps []spec.EngineRoundStep
 processes[].served[].steps[].step string
 processes[].served[].steps[].ms float64
+processes[].served[].steps[].children int64 omitempty
 processes[].served[].ledger_asks int64
 processes[].served[].ledger_lines int64
 processes[].served[].children int64
+processes[].served[].starts map[string]int64 omitempty
 processes[].served[].unread []string omitempty
 processes[].served[].failed string omitempty
 processes[].unread []string omitempty

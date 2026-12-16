@@ -49,6 +49,7 @@ func refClone(t *testing.T) (clone string, move func()) {
 	gitIn(t, clone, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	fetched := gitIn(t, clone, "rev-parse", "HEAD")
 	gitIn(t, clone, "reset", "-q", "--hard", "HEAD~2")
+	must(t, os.WriteFile(filepath.Join(clone, ".git", "FETCH_HEAD"), nil, 0o600)) // a clone fetched before
 	agedBack(t, clone)
 	return clone, func() {
 		t.Helper()
@@ -67,8 +68,9 @@ func misses(f func()) int64 {
 // What a round reads of a clone again and again, its toplevel and lag and
 // what decides its hooks (its default branch, the hooks folder on it, where
 // git runs hooks from), is read once and read again without a git started
-// while none of its refs, its index, its fetch or its config moves; a fetch
-// that moved origin, and a fast-forward, are read at the next ask. Every git
+// while none of its refs, its index or its config moves, a fetch that
+// brought nothing included; a fetch that moved origin, and a fast-forward,
+// are read at the next ask. Every git
 // a read starts is counted in the process's cost.
 //
 // What it costs when this fails: every round of a fleet starts a dozen git
@@ -122,6 +124,12 @@ func TestAClonesKeptGitFactsAreReadAgainOnlyWhenItsGitFilesMove(t *testing.T) { 
 	}); n != 0 {
 		t.Errorf("three reads with nothing moved read %d facts with git", n)
 	}
+	// a fetch that brought nothing rewrites FETCH_HEAD alone: the round's
+	// own fetch of its roster clone must not make every fact read again
+	must(t, os.WriteFile(filepath.Join(clone, ".git", "FETCH_HEAD"), []byte("0000000000000000000000000000000000000000\t\tbranch 'main' of origin\n"), 0o600))
+	if n := misses(func() { read() }); n != 0 {
+		t.Errorf("a fetch that brought nothing read %d facts with git again", n)
+	}
 
 	move()
 	if l, _, on := read(); l.Behind != 2 || on != "hooks" {
@@ -137,5 +145,51 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A fetch that brought nothing, a real one against its origin, leaves what
+// the round keeps of its clone kept: its toplevel, its lag and the branch
+// the fetch names are read again only once a ref moves. A fetch that moved
+// origin is read at the next ask.
+//
+// What it costs when this fails: the watch's fetch of its roster clone makes
+// every safety round of an idle fleet start about fifteen git processes,
+// as 16 Dec's idle fleets did.
+func TestAFetchThatBroughtNothingKeepsTheClonesFacts(t *testing.T) { //nolint:paralleltest // serial: it counts the process's kept git reads, which a test beside it adds to
+	clone, seed := behindClone(t, 0)
+	agedBack(t, clone)
+	ctx := context.Background()
+	read := func() Lag {
+		t.Helper()
+		if _, err := KeptToplevel(ctx, clone); err != nil {
+			t.Fatal(err)
+		}
+		l, err := KeptLag(ctx, clone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l
+	}
+	must(t, Fetch(ctx, clone))
+	read()
+	was := runcost.Read(nil)
+	if n := misses(func() {
+		must(t, Fetch(ctx, clone))
+		if l := read(); l.Behind != 0 {
+			t.Errorf("in step, read %+v", l)
+		}
+	}); n != 0 {
+		t.Errorf("a fetch that brought nothing, and the reads after it, read %d facts with git again", n)
+	}
+	if started := runcost.Read(nil).Since(was).Starts; started["git fetch"] != 1 || started["git for-each-ref"] != 0 || started["git status"] != 0 {
+		t.Errorf("a fetch whose refs stand, and the kept reads after it, started %v: want the fetch, and no read of the branch it names or of the clone's status", started)
+	}
+	must(t, os.WriteFile(filepath.Join(seed, "skein.toml"), []byte("cap = 9\n"), 0o600))
+	gitIn(t, seed, "commit", "-q", "-am", "cap 9")
+	gitIn(t, seed, "push", "-q", "origin", "main")
+	must(t, Fetch(ctx, clone))
+	if l := read(); l.Behind != 1 {
+		t.Errorf("a fetch that moved origin reads %+v, want one behind", l)
 	}
 }

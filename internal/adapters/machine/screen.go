@@ -128,7 +128,7 @@ func runProgram(ctx context.Context, program string, args ...string) ([]byte, er
 	if err != nil {
 		return nil, err
 	}
-	runcost.Started()
+	runcost.Started(runcost.Name(path, args...))
 	r, err := gp.Run(ctx, gp.Cmd{Path: path, Args: args, Timeout: screenTimeout, MaxOutput: screenMaxOutput})
 	switch {
 	case err != nil:

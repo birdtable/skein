@@ -156,13 +156,14 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
 	rounds := alone(ctx, t, client, mark)
 	for _, r := range rounds {
-		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Why)
+		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  processes %d %v  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Children, r.Starts, r.Why)
 	}
 	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
 	for _, r := range rounds {
 		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / float64(len(rounds))
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / float64(len(rounds))
 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
+		c.Counts[perf.Processes] += float64(r.Children) / float64(len(rounds))
 	}
 	if heap, ok := workerHeap(ctx, t, client); ok {
 		c.Counts[perf.HeapInuse] = heap
