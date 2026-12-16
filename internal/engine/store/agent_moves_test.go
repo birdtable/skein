@@ -1,0 +1,197 @@
+//go:build cgo
+
+package store
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// A told is one thing the Engine is told of an agent: the round's sight of
+// it, a ledger line or a hook's event, at its time.
+type told struct {
+	at    time.Time
+	sight *spec.AgentState
+	line  []byte
+	event *spec.SpoolEvent
+}
+
+// give tells w t.
+func give(t *testing.T, w *Writer, t1 told) {
+	t.Helper()
+	var err error
+	switch {
+	case t1.sight != nil:
+		err = w.PutAgentState(t.Context(), *t1.sight)
+	case t1.line != nil:
+		err = w.RecordLine(t.Context(), "acme", t1.line)
+	default:
+		err = w.PutEvent(t.Context(), *t1.event, nil)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// lifeStream is a made-up fleet's lives, from seed: four agents on one
+// machine, each seen by the round now and then, started, resumed, parked and
+// closed by the ledger, and its sessions started and ended by its hooks,
+// each at its own time in the last hours.
+func lifeStream(seed uint64, now time.Time) []told {
+	r := rand.New(rand.NewPCG(seed, seed^0x5012)) //nolint:gosec // a made-up stream, the same for a seed
+	var out []told
+	used := map[time.Time]bool{}
+	when := func() time.Time {
+		for {
+			at := rowTime(now.Add(-time.Duration(r.Int64N(int64(4 * time.Hour)))))
+			if !used[at] {
+				used[at] = true
+				return at
+			}
+		}
+	}
+	states := []string{spec.AgentRunning, spec.AgentParked, spec.AgentStopped}
+	actions := []string{spec.LedgerStarted, spec.LedgerResumed, spec.LedgerAdopted, spec.LedgerParked, spec.LedgerClosed, spec.LedgerQueued}
+	for i := range 90 {
+		agent := fmt.Sprintf("builder-%d", r.IntN(4))
+		session := fmt.Sprintf("s-%s-%d", agent, r.IntN(3))
+		at := when()
+		switch r.IntN(3) {
+		case 0:
+			a := spec.AgentState{Project: "acme", Agent: agent, Machine: "box", State: states[r.IntN(len(states))],
+				Launcher: "tmux", Since: at.Add(-time.Duration(r.IntN(10)) * time.Minute), Seen: at}
+			if a.State != spec.AgentStopped {
+				a.Session = session
+			}
+			if a.State == spec.AgentParked && r.IntN(2) == 0 {
+				a.Wake = at.Add(time.Hour)
+			}
+			out = append(out, told{at: at, sight: &a})
+		case 1:
+			b, _ := json.Marshal(map[string]any{"project": "acme", "machine": "box", "agent": agent, "session": session, //nolint:errchkjson // a map of strings and a time
+				"action": actions[r.IntN(len(actions))], "at": at, "reason": fmt.Sprint("line ", i)})
+			out = append(out, told{at: at, line: b})
+		default:
+			kind := spec.SpoolSessionStart
+			if r.IntN(2) == 0 {
+				kind = spec.SpoolSessionEnd
+			}
+			e := spec.SpoolEvent{ID: fmt.Sprintf("e%03d", i), TS: at, Project: "acme", Agent: agent, Session: session,
+				Kind: kind, Src: "hook", Machine: "box"}
+			out = append(out, told{at: at, event: &e})
+		}
+	}
+	return out
+}
+
+// shuffled is stream in an order of seed's, each told one to three times,
+// as a hook sends again, an unsent file comes in late and a round reads
+// what a command did before the command's line is written.
+func shuffled(seed uint64, stream []told) []told {
+	r := rand.New(rand.NewPCG(seed, seed^0x4923)) //nolint:gosec // a made-up order, the same for a seed
+	var out []told
+	for _, t1 := range stream {
+		for range 1 + r.IntN(3) {
+			out = append(out, t1)
+		}
+	}
+	r.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	return out
+}
+
+// Each agent's agent_state row is the fold of what the Engine was told of
+// it, whatever the order it came in and however often: a fleet's database
+// given a recorded stream shuffled, with repeats, holds every agent's row
+// as a fresh one given the same stream once, in its order, and the marks
+// kept in memory fold to the row the database holds.
+//
+// What it costs when this fails: an agent reads as running after its park,
+// or as stopped while it runs, because a line, a hook's event or a round's
+// sight came late, twice or before what it followed.
+func TestAgentStateIsTheFoldOfWhatTheEngineWasTold(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	for seed := range uint64(6) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+			stream := lifeStream(seed, now)
+			fresh := fleetWriter(t)
+			inOrder := slices.Clone(stream)
+			slices.SortFunc(inOrder, func(a, b told) int { return a.at.Compare(b.at) })
+			for _, t1 := range inOrder {
+				give(t, fresh, t1)
+			}
+			kept := fleetWriter(t)
+			for _, t1 := range shuffled(seed, stream) {
+				give(t, kept, t1)
+			}
+			want := states(t, fresh, "acme")
+			got := states(t, kept, "acme")
+			if len(want) == 0 {
+				t.Fatal("the fresh fleet holds no row to compare")
+			}
+			if !slices.EqualFunc(got, want, same) {
+				t.Errorf("given shuffled with repeats:\n%+v\nwant, as given once in order:\n%+v", got, want)
+			}
+			for _, row := range got {
+				marks := kept.moves.fleets["acme"][row.Agent]
+				folded, ok := foldMarks(marks.marks, marks.seen)
+				folded.Project, folded.Agent = row.Project, row.Agent
+				if !ok || !same(folded, row) {
+					t.Errorf("%s's marks fold to %+v %v, and its row is %+v", row.Agent, folded, ok, row)
+				}
+			}
+		})
+	}
+}
+
+// A fleet's writer opened again, after the Engine restarts or an idle
+// database closes, takes each agent's row as the mark it was, so what it is
+// told next moves the row from there, as one writer told everything would.
+//
+// What it costs when this fails: after a restart, a late line of a park
+// that came before it stops the agent, or a new start is lost.
+func TestAReopenedFleetFoldsFromTheRowsItHolds(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	stream := lifeStream(9, now)
+	slices.SortFunc(stream, func(a, b told) int { return a.at.Compare(b.at) })
+	// after the reopen, only lines and hooks' events: none names a launcher,
+	// so they move a row only from the one the reopened writer holds
+	half := len(stream) / 2
+	stream = append(stream[:half:half], slices.DeleteFunc(slices.Clone(stream[half:]), func(t1 told) bool { return t1.sight != nil })...)
+	one := fleetWriter(t)
+	for _, t1 := range stream {
+		give(t, one, t1)
+	}
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	w, err := OpenFleetWriter(t.Context(), d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, t1 := range stream[:half] {
+		give(t, w, t1)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w, err = OpenFleetWriter(t.Context(), d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	for _, t1 := range stream[half:] {
+		give(t, w, t1)
+	}
+	if got, want := states(t, w, "acme"), states(t, one, "acme"); !slices.EqualFunc(got, want, same) {
+		t.Errorf("reopened halfway:\n%+v\nwant, as one writer told everything:\n%+v", got, want)
+	}
+}
