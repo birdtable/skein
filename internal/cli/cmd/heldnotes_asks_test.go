@@ -79,6 +79,7 @@ func heldReads(t *testing.T, agents int, run func(d paths.Dirs, file string) int
 	rows := &inboxTable{one: &o, all: &a}
 	inbox.Use(inbox.Rows{Open: func(string, string) (spec.InboxRows, error) { return rows, nil }, Machine: func() string { return "box" }, Now: time.Now})
 	t.Cleanup(func() { inbox.Use(inbox.NewMemory()) })
+	t.Cleanup(inbox.Register()) // the inbox the build wires, which status's notes read through
 	for i := range agents {
 		if err := inbox.Post(envDirs(t), "acme", fmt.Sprintf("a%d", i), inbox.Note{ID: fmt.Sprintf("n-%d", i), At: time.Now(), From: "hub", Text: "the next ticket"}); err != nil {
 			t.Fatal(err)
@@ -92,7 +93,7 @@ func heldReads(t *testing.T, agents int, run func(d paths.Dirs, file string) int
 	return o.Load(), a.Load()
 }
 
-// A send, an up and the Engine's worker's watch round each read the
+// A send, an up, a status and the Engine's worker's watch round each read the
 // agents' held notes from the fleet's list, as many lists at 40 agents as
 // at 10, and no more reads of one agent's notes at 40 than at 10: a read
 // asks the Engine for the fleet's inboxes once, not once an agent.
@@ -110,6 +111,10 @@ func TestASendAnUpAndAWatchRoundReadTheHeldNotesInOneList(t *testing.T) { //noli
 			return Send(SendOptions{File: file, Name: "a1", Text: "the tests are green"})
 		}},
 		{"up", func(d paths.Dirs, file string) int { return Up(d, PlanOptions{File: file}) }},
+		{"status", func(d paths.Dirs, file string) int {
+			_, code := ReadStatus(context.Background(), d, file)
+			return code
+		}},
 		{"watch round", func(d paths.Dirs, file string) int {
 			fl, code := openFleet(d, file)
 			if fl == nil {
