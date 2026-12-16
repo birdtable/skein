@@ -48,7 +48,7 @@ func BenchmarkAKeptRound(b *testing.B) {
 	ev := Events{List: onList, Reads: func(string) spec.EngineReads { return sortedRows{rows: &rows} }}
 	k := &KeptEvents{Events: ev}
 	now := rows[len(rows)-1].TS
-	if _, err := k.Between("acme", now.Add(-24*time.Hour), now); err != nil {
+	if _, err := k.Split("acme", now.Add(-24*time.Hour), now); err != nil {
 		b.Fatal(err)
 	}
 	n := len(rows)
@@ -59,8 +59,8 @@ func BenchmarkAKeptRound(b *testing.B) {
 			rows = append(rows, spec.SpoolEvent{ID: fmt.Sprintf("r%06d", n), TS: now, Agent: "builder-1", Kind: "tool.post"})
 			n++
 		}
-		got, err := k.Between("acme", now.Add(-24*time.Hour), now)
-		if err != nil || len(got.Unread) > 0 {
+		got, err := k.Split("acme", now.Add(-24*time.Hour), now)
+		if err != nil || len(got.Unread) > 0 || len(got.ByAgent) == 0 {
 			b.Fatal(err, got.Unread)
 		}
 	}

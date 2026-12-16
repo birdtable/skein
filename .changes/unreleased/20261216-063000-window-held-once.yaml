@@ -1,0 +1,2 @@
+body: '- The Engine''s worker holds its last day of a fleet''s events once, split by agent, where it kept them twice: about 300 bytes an event less, some 15 MB on a fleet of 48,000 events a day. What its watch round finds is the same, and the morning report reads its events whole, as a command reads them once.'
+time: 2026-12-16T06:30:00.000000+01:00

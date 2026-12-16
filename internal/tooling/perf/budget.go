@@ -17,16 +17,19 @@ import (
 )
 
 // The counts a Cost holds: the ledger's asks and the lines they handed
-// back, the bytes allocated, and the Engine's calls into C.
+// back, the bytes allocated, the Engine's calls into C, and, of a round,
+// the worker's Go heap in use once its rounds ran, what a day of events
+// in its window keeps.
 const (
 	LedgerAsks  = "ledger_asks"
 	LedgerLines = "ledger_lines"
 	AllocBytes  = "alloc_bytes"
 	CgoCalls    = "cgo_calls"
+	HeapInuse   = "heap_inuse_bytes"
 )
 
 // counts is the order the table prints them in.
-func counts() []string { return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls} }
+func counts() []string { return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls, HeapInuse} }
 
 // A Cost is what one thing the Engine does spent, the mean over its Runs:
 // "round", a round of the worker, or a command it served ("status",

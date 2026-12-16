@@ -26,8 +26,9 @@ func dayOfEvents(n int, agents []Agent, to time.Time) []spec.SpoolEvent {
 
 // BenchmarkAFleetsAssessRound is the assessment of 17 busy agents
 // over a day of 100,000 events, as a round of the Engine's worker makes it:
-// 30 rows landed and 30 past the window's edge, split by agent, kept from
-// the round before, then each agent's own read.
+// 30 rows landed and 30 past the window's edge, each agent's own kept from
+// the round before as statusread's kept split holds them, then each agent's
+// own read.
 func BenchmarkAFleetsAssessRound(b *testing.B) {
 	now := time.Date(2026, 12, 14, 1, 0, 0, 0, time.UTC)
 	var agents []Agent
@@ -36,18 +37,19 @@ func BenchmarkAFleetsAssessRound(b *testing.B) {
 	}
 	events := dayOfEvents(100000, agents, now)
 	th := Thresholds{StallAfter: 20 * time.Minute, WaitAfter: 10 * time.Minute}
-	var split ByAgent
-	split.Of(events)
+	by := map[string][]spec.SpoolEvent{}
+	for _, e := range events {
+		by[e.Agent] = append(by[e.Agent], e)
+	}
 	b.ReportAllocs()
 	n := len(events)
 	for b.Loop() {
 		for range 30 {
 			now = now.Add(time.Second)
 			a := agents[n%len(agents)]
-			events = append(events[1:], spec.SpoolEvent{ID: fmt.Sprintf("r%06d", n), TS: now, Agent: a.Name, Session: a.Session, Kind: "tool.post"})
+			by[a.Name] = append(by[a.Name][1:], spec.SpoolEvent{ID: fmt.Sprintf("r%06d", n), TS: now, Agent: a.Name, Session: a.Session, Kind: "tool.post"})
 			n++
 		}
-		by := split.Of(events)
 		for _, a := range agents {
 			_ = Assess(a, by[a.Name], now, th)
 		}

@@ -122,6 +122,9 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		t.Fatalf("the fleet's ledger: %d lines, %v", n, err)
 	}
 	t.Logf("%d agents, %d days: the ledger's %d lines appended in %s", s.Agents, s.Days, s.Agents*s.Days*s.Ledger, time.Since(began).Round(time.Second))
+	if n, err := perf.AppendRecentEvents(build, fleetDB, s, time.Now()); err != nil || n != s.Agents*s.Recent {
+		t.Fatalf("the fleet's day in the window: %d events, %v", n, err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
@@ -149,8 +152,28 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / float64(len(rounds))
 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
 	}
+	if heap, ok := workerHeap(ctx, t, client); ok {
+		c.Counts[perf.HeapInuse] = heap
+	}
 	out.Costs = append([]perf.Cost{c}, out.Costs...)
 	return out
+}
+
+// workerHeap is the fleet's worker's Go heap in use, as it last told the
+// Engine, once its rounds ran: what its window of the day's events keeps,
+// and what its next collection frees. false where no worker told one.
+func workerHeap(ctx context.Context, t *testing.T, client engineclient.Client) (float64, bool) {
+	t.Helper()
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	for _, p := range own.Processes {
+		if p.Fleet == perf.Project && p.GoHeapInuse != nil {
+			return float64(*p.GoHeapInuse), true
+		}
+	}
+	return 0, false
 }
 
 // budgetRoster is the roster init writes for the made-up fleet, grown to
