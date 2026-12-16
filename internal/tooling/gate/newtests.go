@@ -57,37 +57,7 @@ var hunkHead = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
 // branch's side. A hunk that only renamed identifiers, the same rename in at least two hunks of
 // the diff, touches no span (renameOnly): a callee's new name is no change to the tests that call it.
 func changedSpans(diff string) map[string][]span {
-	var hunks []hunk
-	file := ""
-	for line := range strings.Lines(diff) {
-		line = strings.TrimRight(line, "\n")
-		if name, ok := strings.CutPrefix(line, "+++ "); ok {
-			file = ""
-			if name, ok = strings.CutPrefix(name, "b/"); ok && strings.HasSuffix(name, "_test.go") {
-				file = name
-			}
-			continue
-		}
-		if m := hunkHead.FindStringSubmatch(line); file != "" && m != nil {
-			start, _ := strconv.Atoi(m[1]) //nolint:errcheck // the pattern holds digits alone
-			count := 1
-			if m[2] != "" {
-				count, _ = strconv.Atoi(m[2]) //nolint:errcheck // the pattern holds digits alone
-			}
-			hunks = append(hunks, hunk{file: file, start: start, count: count})
-			continue
-		}
-		if len(hunks) == 0 || file == "" {
-			continue
-		}
-		h := &hunks[len(hunks)-1]
-		switch {
-		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "--- "):
-			h.minus = append(h.minus, line[1:])
-		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ "):
-			h.plus = append(h.plus, line[1:])
-		}
-	}
+	hunks := readHunks(diff)
 	renamed := renameOnly(hunks)
 	out := map[string][]span{}
 	for i, h := range hunks {

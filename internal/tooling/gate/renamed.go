@@ -3,6 +3,7 @@ package main
 import (
 	"go/scanner"
 	"go/token"
+	"strconv"
 	"strings"
 )
 
@@ -113,4 +114,55 @@ func tokensOf(line string) []tok {
 		return nil
 	}
 	return out
+}
+
+// readHunks is the hunks of git diff -U0's output on test files, with the lines each took out and put in.
+func readHunks(diff string) []hunk {
+	var hunks []hunk
+	file := ""
+	for line := range strings.Lines(diff) {
+		line = strings.TrimRight(line, "\n")
+		if name, ok := strings.CutPrefix(line, "+++ "); ok {
+			file = testFileOf(name)
+			continue
+		}
+		if file == "" {
+			continue
+		}
+		if m := hunkHead.FindStringSubmatch(line); m != nil {
+			start, count := hunkSpan(m)
+			hunks = append(hunks, hunk{file: file, start: start, count: count})
+		} else if len(hunks) > 0 {
+			hunks[len(hunks)-1].take(line)
+		}
+	}
+	return hunks
+}
+
+// testFileOf is the test file a "+++ " line names, none for any other.
+func testFileOf(name string) string {
+	if name, ok := strings.CutPrefix(name, "b/"); ok && strings.HasSuffix(name, "_test.go") {
+		return name
+	}
+	return ""
+}
+
+// hunkSpan is where a hunk head's added lines start and how many there are.
+func hunkSpan(m []string) (start, count int) {
+	start, _ = strconv.Atoi(m[1]) //nolint:errcheck // the pattern holds digits alone
+	count = 1
+	if m[2] != "" {
+		count, _ = strconv.Atoi(m[2]) //nolint:errcheck // the pattern holds digits alone
+	}
+	return start, count
+}
+
+// take files one body line of the hunk under the lines it took out or put in.
+func (h *hunk) take(line string) {
+	switch {
+	case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "--- "):
+		h.minus = append(h.minus, line[1:])
+	case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ "):
+		h.plus = append(h.plus, line[1:])
+	}
 }
