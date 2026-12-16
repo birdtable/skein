@@ -178,11 +178,12 @@ Each long check has a place:
 - **The race detector on every package** runs every night in `long-runs.yml` and in a Linux
   box's proof.
 
-- **The budget run, on any ref:** `budget-run.yml`, started by hand (`workflow_dispatch`: `scale` small or
-  full, `ref`, `base` main unless said, `pr` to post on) or by the label `ci:budget` on a pull request,
-  runs the acceptance case of the Engine's budget (`SKEIN_BENCH=1`; full is `SKEIN_BUDGET_SCALE=1`, the
-  epic's sizes) at the ref and at its base, side by side. The tables, and their diff, are the job summary
-  and one comment on the pull request kept by its marker; the fleet's databases are in actions/cache by
+- **The budget run, on any ref:** `budget-run.yml`, started by hand (`workflow_dispatch` on the ref to
+  measure: `scale` small or full, `compare-ref` main unless said) or by the label `ci:budget` on a pull
+  request, runs the acceptance case of the Engine's budget (`SKEIN_BENCH=1`; full is
+  `SKEIN_BUDGET_SCALE=1`, the epic's sizes) at the ref and at its base, side by side, through
+  birdtable/ci's `ref-against-base.yml`. The tables, and their diff, are the job summary and one comment
+  on the pull request, posted by ci's `sticky-comment.yml`; the fleet's databases are in actions/cache by
   size and by `internal/tooling/perf`'s files. Only its `comment` job writes, and it runs none of the ref.
 - **One test, many times:** `flake-hunt.yml`, started by hand, runs one test on one system at one
   commit. The week's flaky tests and the long fuzz are birdtable/ci's go-flake-hunt and go-nightly.
