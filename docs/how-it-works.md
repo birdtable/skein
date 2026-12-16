@@ -183,6 +183,15 @@ spell, closing no other notice. `routes` is the door's calls by route and by ask
 command that made them (its words alone, never a flag or an argument), with the last minute's calls,
 the total, and the mean and longest time; askers past 32 for a route count as `other`.
 
+**A worker's Go memory.** A fleet's worker holds its Go heap to a soft limit, so the collector hands
+back what a first read of every transcript took. The limit follows the worker's live heap: four times
+what the last collection kept, read again every 15 seconds, and never below 256 MiB. A limit near the
+live heap saves nothing and costs CPU, because the collector runs without end against it while a
+round allocates. `worker_memory` under `[engine]` in machine.toml fixes the limit at a size (`"1G"`,
+at least `"64M"`), and `"off"` sets none. `worker_gc` is the collector's GOGC percent (Go's own 100
+unless set, at least 25). A worker reads both as it starts, and `GOMEMLIMIT` or `GOGC` in its
+environment wins over them.
+
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its worker started, or `held` since the time it was held after N ends
 (the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
