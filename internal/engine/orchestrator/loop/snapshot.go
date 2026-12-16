@@ -210,16 +210,23 @@ const KeptYoung = 15 * time.Second
 
 // ReadKept is Read for send and start: what costs most is taken from the
 // world the fleet's watch last kept (ReadFrom) while it is no older than
-// KeptYoung and the ledger has not moved since, and its age is the line it
-// returns; otherwise everything is read live, and it returns none. A kept
-// world is one read whole, so it only ever makes a state older, never idle
-// (R5). A start's launch reads again live, whichever this was (R4).
+// KeptYoung, or KeptStill where the Engine's agent rows vouch for it
+// (keptReach), and the ledger has not moved since, and its age is the line
+// it returns; otherwise everything is read live, and it returns none. A
+// kept world is one read whole, so it only ever makes a state older, never
+// idle (R5). A start's launch reads again live, whichever this was: who
+// holds its session and the project's room (R4).
 func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
 	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
 		c.seedIndex(s)
 		now := c.Now()
-		if c.ReadFrom(h, s, now, KeptYoung, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
-			return []string{"what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"}
+		reach, vouched := c.keptReach(ctx, s, now)
+		if c.ReadFrom(h, s, now, reach, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
+			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
+			if vouched {
+				line += ", no agent moved since"
+			}
+			return []string{line}
 		}
 	}
 	c.Read(ctx, h)
