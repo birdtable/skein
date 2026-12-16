@@ -54,9 +54,10 @@ type span struct {
 var hunkHead = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
 
 // changedSpans reads git diff -U0's output: for each test file, the spans its hunks touch on the
-// branch's side.
+// branch's side. A hunk that only renamed identifiers, the same rename in at least two hunks of
+// the diff, touches no span (renameOnly): a callee's new name is no change to the tests that call it.
 func changedSpans(diff string) map[string][]span {
-	out := map[string][]span{}
+	var hunks []hunk
 	file := ""
 	for line := range strings.Lines(diff) {
 		line = strings.TrimRight(line, "\n")
@@ -67,20 +68,36 @@ func changedSpans(diff string) map[string][]span {
 			}
 			continue
 		}
-		m := hunkHead.FindStringSubmatch(line)
-		if file == "" || m == nil {
+		if m := hunkHead.FindStringSubmatch(line); file != "" && m != nil {
+			start, _ := strconv.Atoi(m[1]) //nolint:errcheck // the pattern holds digits alone
+			count := 1
+			if m[2] != "" {
+				count, _ = strconv.Atoi(m[2]) //nolint:errcheck // the pattern holds digits alone
+			}
+			hunks = append(hunks, hunk{file: file, start: start, count: count})
 			continue
 		}
-		start, _ := strconv.Atoi(m[1]) //nolint:errcheck // the pattern holds digits alone
-		count := 1
-		if m[2] != "" {
-			count, _ = strconv.Atoi(m[2]) //nolint:errcheck // the pattern holds digits alone
-		}
-		if count == 0 {
-			out[file] = append(out[file], span{lo: start, hi: start + 1, gap: true})
+		if len(hunks) == 0 || file == "" {
 			continue
 		}
-		out[file] = append(out[file], span{lo: start, hi: start + count - 1})
+		h := &hunks[len(hunks)-1]
+		switch {
+		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "--- "):
+			h.minus = append(h.minus, line[1:])
+		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ "):
+			h.plus = append(h.plus, line[1:])
+		}
+	}
+	renamed := renameOnly(hunks)
+	out := map[string][]span{}
+	for i, h := range hunks {
+		switch {
+		case renamed[i]:
+		case h.count == 0:
+			out[h.file] = append(out[h.file], span{lo: h.start, hi: h.start + 1, gap: true})
+		default:
+			out[h.file] = append(out[h.file], span{lo: h.start, hi: h.start + h.count - 1})
+		}
 	}
 	return out
 }
