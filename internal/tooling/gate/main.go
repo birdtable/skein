@@ -34,7 +34,9 @@
 //	baseline <tree> --results <dir>      the tree's results file: 0 with its path, 1 none, 2 unreadable
 //	compare <base.json> <head.json>      the tests red on head and not on base
 //	differs <cached.json> <fresh.json>   the packages whose two results for a tree are not the same
-//	lintdirs <pattern>...                the packages among them that hold a Go file for GOOS and cgo as set
+//	lintdirs [-unlike <goos>] <pattern>...
+//	                                     the packages among them that hold a Go file for GOOS and cgo as set,
+//	                                     with -unlike only those whose files differ from <goos>'s
 //	osfiles <exemptions> <goos>...       a Go file built on some of the systems and left out on others, with no row in <exemptions>
 //
 // -out is the results folder (default .tools/gate), -members the members file
@@ -218,6 +220,9 @@ func more(c cfg, args []string, o, e *lines) int {
 			return 1
 		}
 		return osfiles(wd, goListFor, args[1], args[2:], o, e)
+	}
+	if len(args) > 3 && args[0] == "lintdirs" && args[1] == "-unlike" {
+		return lintdirsUnlike(goListUnder, args[2], args[3:], o, e)
 	}
 	if len(args) > 1 && args[0] == "lintdirs" {
 		return lintdirs(goList, args[1:], o, e)
