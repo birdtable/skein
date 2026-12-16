@@ -10,5 +10,8 @@
     "status": {"alloc_bytes": 185000000, "cgo_calls": 4800},
     "send": {"alloc_bytes": 494000000, "cgo_calls": 41500},
     "up": {"alloc_bytes": 745000000, "cgo_calls": 55000}
+  },
+  "agents": {
+    "round": {"alloc_bytes": 1.2}
   }
 }

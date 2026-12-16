@@ -25,6 +25,10 @@ import (
 // mean of them.
 const budgetRuns = 3
 
+// budgetFewAgents is the roster the growth is measured from, against the
+// fleet's 40.
+const budgetFewAgents = 10
+
 // The Engine's budget run: a real skein-engine and the worker it starts,
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
@@ -65,11 +69,14 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	}
 	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
 	t.Log("\n" + perf.Table(rs, rl, limits))
+	// the roster's growth: the small history's agents again, 10 of them against its 40
+	few := budgetRun(t, cache, perf.FewAgents(small, budgetFewAgents))
+	t.Log("\n" + perf.AgentsTable(few, rs, limits))
 	if !scale {
 		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
 		return
 	}
-	for _, broken := range perf.Check(rs, rl, limits) {
+	for _, broken := range append(perf.Check(rs, rl, limits), perf.CheckAgents(few, rs, limits)...) {
 		t.Error(broken)
 	}
 }
