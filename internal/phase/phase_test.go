@@ -197,15 +197,20 @@ func TestAPhaseCacheFileIsReadOnceUntilItMoves(t *testing.T) {
 		}
 	}
 	put(`{"phase":"paused"}`, 0)
-	hits0, misses0 := caches.Counts()
+	// A hit hands back the body kept for this path, the same bytes each time;
+	// a miss reads and parses the file again, a body of its own. Counting
+	// the distinct bodies is per path: caches.Counts() is the package's, and
+	// a parallel test's reads move it.
+	bodies := map[*byte]bool{}
 	for range 5 {
-		if c, ok := readCache(path); !ok || !strings.Contains(string(c.Body), "paused") {
+		c, ok := readCache(path)
+		if !ok || !strings.Contains(string(c.Body), "paused") {
 			t.Fatalf("read %q, %v; want paused", c.Body, ok)
 		}
+		bodies[&c.Body[0]] = true
 	}
-	hits, misses := caches.Counts()
-	if hits-hits0 != 4 || misses-misses0 != 1 {
-		t.Errorf("five reads of an unmoved file: %d hits, %d misses; want 4 and 1", hits-hits0, misses-misses0)
+	if len(bodies) != 1 {
+		t.Errorf("five reads of an unmoved file gave %d bodies; want one, read once", len(bodies))
 	}
 	put(`{"phase":"building"}`, 7)
 	if c, ok := readCache(path); !ok || !strings.Contains(string(c.Body), "building") {
