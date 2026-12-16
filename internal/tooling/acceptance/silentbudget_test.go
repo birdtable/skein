@@ -197,7 +197,7 @@ func quietFleet(t *testing.T) quietMachine {
 	}
 	answer := func(ctx context.Context, tool string, _ *perf.CallRuns) error {
 		in := `{"session_id": "silent", "hook_event_name": "PreToolUse", "tool_name": "` + tool + `", "tool_input": {}}`
-		if r := clitest.RunStdin(t, dir, env, in, "hook", "claude", "PreToolUse"); r.Code != 0 {
+		if r := clitest.RunStdin(t, dir, env, in, "hook", "claude", "PreToolUse"); r.Code != 0 { //nolint:contextcheck // clitest runs the built binary under its own timeout, with no context to take
 			return fmt.Errorf("the hook answered with exit %d:\n%s", r.Code, r.Out())
 		}
 		return nil
