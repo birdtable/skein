@@ -70,6 +70,50 @@ func TestStalledIsAnInstructionThenSilenceAtFifteenMinutes(t *testing.T) {
 	}
 }
 
+// A stall comes due at stall_after past the instruction no step answered,
+// and a working agent's silence at stall_after past its last event, the
+// first of the two; an answered instruction, an agent waiting on a person,
+// and a stall already due wait on no time.
+//
+// What it costs when this fails: the worker's rounds move on events, and a
+// stall is the absence of one: it would be told at the next safety round,
+// or never where that round is off.
+func TestAStallComesDueAtStallAfter(t *testing.T) {
+	t.Parallel()
+	asked := []spec.SpoolEvent{
+		ev(0, spec.SpoolTurnEnd, nil),
+		ev(2, spec.SpoolTurnStart, map[string]any{"from": "shop-lead"}),
+	}
+	idle := builder
+	idle.State = contract.Idle
+	if got := StallDue(idle, asked, t0.Add(5*time.Minute), Defaults); !got.Equal(t0.Add(17 * time.Minute)) {
+		t.Errorf("an unanswered instruction comes due at %s, want 02:17Z", got)
+	}
+	if got := StallDue(idle, asked, t0.Add(17*time.Minute), Defaults); !got.IsZero() {
+		t.Errorf("a stall already due comes due again at %s", got)
+	}
+	answered := append(slices.Clone(asked), ev(3, spec.SpoolToolBefore, map[string]any{"tool": "Bash"}))
+	if got := StallDue(idle, answered, t0.Add(5*time.Minute), Defaults); !got.IsZero() {
+		t.Errorf("an answered instruction comes due at %s", got)
+	}
+	working := builder
+	working.State = contract.Working
+	if got := StallDue(working, answered, t0.Add(5*time.Minute), Defaults); !got.Equal(t0.Add(18 * time.Minute)) {
+		t.Errorf("a working agent's silence comes due at %s, want 02:18Z", got)
+	}
+	waiting := builder
+	waiting.State, waiting.Note = contract.WaitingOnYou, "permission prompt"
+	if got := StallDue(waiting, asked, t0.Add(5*time.Minute), Defaults); !got.IsZero() {
+		t.Errorf("an agent waiting on a person comes due at %s", got)
+	}
+	empty := idle
+	none := 0
+	empty.Inbox = &none
+	if got := StallDue(empty, asked, t0.Add(5*time.Minute), Defaults); !got.IsZero() {
+		t.Errorf("an idle agent with an empty inbox comes due at %s", got)
+	}
+}
+
 // An instruction answered by text alone, or handed to background tasks,
 // ends its turn: turn.end clears the stall.
 //

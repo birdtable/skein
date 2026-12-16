@@ -118,6 +118,11 @@ skein status --project acme
 SKEIN_PROJECT=acme skein park builder-2 --apply
 ```
 
+## Where a slow status spent its time
+
+`SKEIN_STATUS_TRACE=1 skein status` prints one `trace <read> <elapsed>` line on stderr for each git, claude,
+tmux, Superset and Engine read it made; unset, it prints nothing.
+
 ## Exit codes
 
 A script can tell a refusal from a blind spot by the exit code: 0 done, 1 failed, 2 usage,

@@ -269,8 +269,9 @@ func (downRows) PutFacts(context.Context, string, []spec.FactNote, []spec.FactSw
 
 // A fleet whose database keeps no facts holds no file and takes none: a
 // resume passes it over to the next fleet, and a flush stores its files
-// nowhere. An engine that is down holds nothing: a resume says so, without
-// an error, and the file is read from its start.
+// nowhere. An engine that is down is an error, not nothing held: a worker
+// with no Engine has nowhere to put what it reads, so a read from the start
+// is cost with no result, and the file is tried again at the next round.
 //
 // What it costs when this fails: a machine whose engine is down, or one
 // fleet on a database of an older make, shows no transcript at all.
@@ -294,8 +295,8 @@ func TestAFleetWithNoFactsAndADownEngineHoldNothing(t *testing.T) {
 	if held, ok, err := mk(rows).Resume(t.Context(), acme); err != nil || !ok || held.Offset != 100 {
 		t.Errorf("a file past a fleet that keeps no facts resumes at %d (%v, %v), want 100", held.Offset, ok, err)
 	}
-	if _, ok, err := mk(downRows{}).Resume(t.Context(), acme); err != nil || ok {
-		t.Errorf("a resume with the engine down: held %v, %v; want nothing held and no error", ok, err)
+	if _, ok, err := mk(downRows{}).Resume(t.Context(), acme); !errors.Is(err, spec.ErrEngineDown) || ok {
+		t.Errorf("a resume with the engine down: held %v, %v; want nothing held and the engine's error", ok, err)
 	}
 }
 

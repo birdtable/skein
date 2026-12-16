@@ -40,10 +40,10 @@ func TestAWorkersFirstRoundAfterARestart(t *testing.T) {
 	}
 	s := perf.FleetDB{Agents: 42, Days: 3, Events: 30, Ledger: 40, PayloadEvery: 10, PayloadBytes: 2 << 10, Recent: 47858 / 42, Seed: 1}
 	ctx, client, _, _, _ := budgetFleet(t, cache, s, filepath.Join(keep, "live"))
-	first := workerRounds(ctx, t, client, time.Time{}, 1)
+	first := workerRounds(ctx, t, client, time.Time{})
 	t.Logf("first start   first round alloc %d, wall %.0f ms", first[0].AllocBytes, first[0].WallMS)
 	mark := first[len(first)-1].At
-	settled := workerRounds(ctx, t, client, mark, 3)
+	settled := roundsAtLeast(ctx, t, client, mark, 3)
 	for _, r := range settled {
 		t.Logf("settled       round alloc %d, wall %.0f ms", r.AllocBytes, r.WallMS)
 	}
@@ -111,4 +111,19 @@ func workerAfter(ctx context.Context, t *testing.T, client engineclient.Client, 
 		return p.PID, out
 	}
 	return 0, nil
+}
+
+// roundsAtLeast is the worker's rounds after since, once n of them are told.
+func roundsAtLeast(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time, n int) []spec.EngineRound {
+	t.Helper()
+	for {
+		if got := workerRounds(ctx, t, client, since); len(got) >= n {
+			return got
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the worker told no %d rounds after %s: %v", n, since.Format(time.RFC3339), ctx.Err())
+		case <-time.After(time.Second):
+		}
+	}
 }

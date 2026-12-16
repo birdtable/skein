@@ -32,6 +32,6 @@ func hostLaunchFindings(d paths.Dirs, file string, r *DoctorReport) {
 	if t == nil {
 		return
 	}
-	warn, unread := hostfacts.Findings(t, d, hostfacts.Machine{WSL: machineInfo(d.State).WSL, ReadConf: WSLConf})
+	warn, unread := hostfacts.Findings(t, d, hostfacts.Machine{WSL: MachineInfo(d.State).WSL, ReadConf: WSLConf})
 	r.Warnings, r.Unread = append(r.Warnings, warn...), append(r.Unread, unread...)
 }

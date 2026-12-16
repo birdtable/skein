@@ -201,6 +201,28 @@ func room(p *Plan, w World, byName map[string]Agent, now time.Time) {
 			i := cands[j]
 			park(i, fmt.Sprintf("idle %s at its prompt, the longest, and %s waits on %s: parks it to make room",
 				idle(i).Round(time.Second), wt.agent.Name, waitWords[wt.guard]))
+			continue
 		}
+		parkDue(p, w, cands, in, wt.agent.Name, now)
+	}
+}
+
+// parkDue is when the first of cands in scope becomes parkable for
+// waiter's start, which no candidate could take this round: idle ParkFloor
+// at its prompt. It is kept in p's due, so the park waits for that time and
+// not for the next safety round. A time not after now is none: a candidate
+// past the floor that room did not park is held by something no clock lifts.
+func parkDue(p *Plan, w World, cands []int, in func(int) bool, waiter string, now time.Time) {
+	var at time.Time
+	for _, i := range cands {
+		if !in(i) {
+			continue
+		}
+		if t := w.Observed[p.Actions[i].Agent].IdleSince.Add(ParkFloor); t.After(now) && (at.IsZero() || t.Before(at)) {
+			at = t
+		}
+	}
+	if !at.IsZero() {
+		p.due = append(p.due, Due{At: at, Why: "an idle agent becomes parkable for " + waiter + "'s start"})
 	}
 }

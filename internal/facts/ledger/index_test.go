@@ -60,6 +60,13 @@ func answersAsWalks(t *testing.T, x *Index, lines []Line, when string) {
 	if got, want := x.LastQueued(), LastQueued(lines); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("%s: last queued %v, the walk %v", when, got, want)
 	}
+	for _, a := range []string{"hub", "builder-1", "builder-2", "fixer", "", "never"} {
+		reason, holds := x.Holding(a)
+		hold, wants := Holding(lines, a)
+		if holds != wants || reason != hold.Reason {
+			t.Fatalf("%s, %q: the index holds %v (%q), the walk %v (%q)", when, a, holds, reason, wants, hold.Reason)
+		}
+	}
 }
 
 // lastStart is the walk of statusread's LastStart, which the index stands

@@ -2,6 +2,7 @@ package spec
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -40,6 +41,17 @@ type InboxRows interface { //nolint:iface // port: the store implements it and t
 	HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error
 	DropNotes(ctx context.Context, project, machine, agent string, l LetGo) error
 }
+
+// InboxFleetRows is an InboxRows that reads every agent's held notes of a
+// fleet in one call, by agent and then by mark: what a read of the fleet
+// asks once, where it asked once an agent.
+type InboxFleetRows interface { //nolint:iface // port: the store and the engine's client implement it and the inbox calls it, outside this package
+	FleetHeldNotes(ctx context.Context, project, machine string) ([]HeldNote, error)
+}
+
+// ErrNoFleetNotes is rows that cannot read a fleet's notes in one call,
+// whose reader asks each agent's instead.
+var ErrNoFleetNotes = errors.New("these inbox rows read one agent's notes a call")
 
 // InboxWaiter is an InboxRows that can hold the read of an agent's held
 // notes: it answers once the agent has no undelivered note, or after wait.

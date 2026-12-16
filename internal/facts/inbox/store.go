@@ -40,10 +40,11 @@ var wired atomic.Pointer[Store] //nolint:gochecknoglobals // wired once at start
 // Use makes s the Store. A program calls it once, before any command runs.
 func Use(s Store) { wired.Store(&s) }
 
-// store is the wired Store, unwired where none is.
+// store is the wired Store, unwired where none is, its reads of a fleet
+// whose read is begun answered from one list (ReadOnce).
 func store() Store {
 	if s := wired.Load(); s != nil {
-		return *s
+		return readOnce{*s}
 	}
 	return unwired{}
 }
