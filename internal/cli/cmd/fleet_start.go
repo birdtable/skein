@@ -11,12 +11,12 @@ import (
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -61,7 +61,7 @@ func (st starting) Ready(a plan.Agent) (loop.Folders, error) {
 	// request still here was asked of a run that ended. A resume keeps the
 	// session id the request names, and its Stop hook told the new run to
 	// stand down.
-	if err := standdown.Clear(fl.Dirs, project, a.Name); err != nil {
+	if err := standdowns.Clear(fl.Dirs, project, a.Name); err != nil {
 		return loop.Folders{}, fmt.Errorf("clearing the stand-down asked of its last run: %w", err)
 	}
 	return loop.Folders{Dir: dir, Scratch: scratch, Tmp: tmp, Cache: cache, State: sd}, os.MkdirAll(sd, 0o700)

@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -25,7 +26,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -349,20 +349,20 @@ func deliveredWord(fl *crew, name string, r loop.Request) string {
 type standing struct{ fl *crew }
 
 func (m standing) Ask(agent, session, by string) (loop.Request, error) {
-	r, err := standdown.Ask(m.fl.Dirs, m.fl.Roster.Project, agent, session, by, fleetNow())
+	r, err := standdowns.Ask(m.fl.Dirs, m.fl.Roster.Project, agent, session, by, fleetNow())
 	return asLoop(r), err
 }
 
 func (m standing) Delivered(agent string, r loop.Request) bool {
-	return standdown.Delivered(m.fl.Dirs, m.fl.Roster.Project, agent, standdown.Request{Nonce: r.Nonce})
+	return standdowns.Delivered(m.fl.Dirs, m.fl.Roster.Project, agent, standdowns.Request{Nonce: r.Nonce})
 }
 
 func (m standing) Refuse(agent string, r loop.Request) {
-	_ = standdown.Refused(m.fl.Dirs, m.fl.Roster.Project, agent, standdown.Request{Nonce: r.Nonce}) //nolint:errcheck // unmarked, the next stop reads this request as answered (B-110)
+	_ = standdowns.Refused(m.fl.Dirs, m.fl.Roster.Project, agent, standdowns.Request{Nonce: r.Nonce}) //nolint:errcheck // unmarked, the next stop reads this request as answered (B-110)
 }
 
 func (m standing) Clear(agent string) {
-	_ = standdown.Clear(m.fl.Dirs, m.fl.Roster.Project, agent) //nolint:errcheck // a stale request names an old session, which no hook answers
+	_ = standdowns.Clear(m.fl.Dirs, m.fl.Roster.Project, agent) //nolint:errcheck // a stale request names an old session, which no hook answers
 }
 
 func (m standing) Live(agent, session string) (contract.State, bool) {
@@ -405,7 +405,7 @@ func (standing) Attn(line string)               { con.Info("%s", con.Attn(line))
 func (standing) Die(line string) int            { return ui.Die("%s", line) }
 func (m standing) Outside(agent string) string  { return outsideWhy(m.fl, agent) }
 
-func asLoop(r standdown.Request) loop.Request {
+func asLoop(r standdowns.Request) loop.Request {
 	return loop.Request{Session: r.Session, By: r.By, Nonce: r.Nonce}
 }
 

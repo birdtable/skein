@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -15,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 func (r reading) Bound(agent string) (loop.Bound, error) {
@@ -80,12 +80,12 @@ func (r reading) Holders(o *plan.Observed, reads []spec.SessionRead) {
 // StandDown is what is on record of agent's stand-down request.
 func (r reading) StandDown(agent string) (loop.StandDown, error) {
 	d, project := r.fl.Dirs, r.fl.Roster.Project
-	req, err := standdown.Read(d, project, agent)
+	req, err := standdowns.Read(d, project, agent)
 	if err != nil {
 		return loop.StandDown{}, err
 	}
-	delivered := func() bool { return standdown.Delivered(d, project, agent, req) }
-	return loop.StandDown{Delivered: delivered, RefusedAt: standdown.RefusedAt(d, project, agent, req)}, nil
+	delivered := func() bool { return standdowns.Delivered(d, project, agent, req) }
+	return loop.StandDown{Delivered: delivered, RefusedAt: standdowns.RefusedAt(d, project, agent, req)}, nil
 }
 
 // Log is the round's ledger as the loop asks it: the fleet's index where

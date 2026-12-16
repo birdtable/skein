@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -83,7 +83,7 @@ func parkedAt(ctx context.Context, fl *crew, a plan.Agent, o ParkOptions) int {
 	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
 	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
 		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))
-		_ = standdown.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
+		_ = standdowns.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
 		con.Info("%s", why)
 	}
 	logStopExit(ctx, fl, a.Name, parkedAction, why, nil)

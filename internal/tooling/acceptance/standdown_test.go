@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -38,7 +38,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
 
 	// a stop asked it, and the run ended before it stood down
-	if _, err := standdown.Ask(paths.Dirs{State: stateOf(env)}, "tidy", "builder", l.Session, "stop", time.Now()); err != nil {
+	if _, err := marks.Ask(paths.Dirs{State: stateOf(env)}, "tidy", "builder", l.Session, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder", "dead"), []byte("137\n"), 0o600); err != nil {
@@ -71,7 +71,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	if r.Code != 0 || strings.Contains(r.Out(), "stand down") {
 		t.Errorf("the resumed run was told to stand down: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := standdown.Read(paths.Dirs{State: stateOf(env)}, "tidy", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(paths.Dirs{State: stateOf(env)}, "tidy", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Errorf("the request outlived the run it asked: %v", err)
 	}
 }

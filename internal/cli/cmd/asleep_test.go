@@ -14,12 +14,12 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 // builder reports to hub, which runs only when started: a top agent is
@@ -128,7 +128,7 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 	if !ok || h.By != plan.BySkein || h.For != plan.IdleTimeout || h.At.Before(before) || h.At.After(time.Now()) {
 		t.Errorf("the idle sleep's hold: %+v (asleep %v), want by %s for %s at the round's time", h, ok, plan.BySkein, plan.IdleTimeout)
 	}
-	if r, err := standdown.Read(envDirs(t), "acme", "builder"); err != nil || r.By != plan.BySkein {
+	if r, err := marks.Read(envDirs(t), "acme", "builder"); err != nil || r.By != plan.BySkein {
 		t.Errorf("the idle sleep's stand-down request: %+v %v, want asked by %s", r, err, plan.BySkein)
 	}
 	path := holdsOf(envDirs(t), "acme")
@@ -167,7 +167,7 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 	}
 
 	up("builder  idle 31m0s, past its idle_timeout of 30m")
-	r, err := standdown.Read(envDirs(t), "acme", "builder")
+	r, err := marks.Read(envDirs(t), "acme", "builder")
 	if err != nil || r.Session != "11111111-1111-4111-8111-111111111110" {
 		t.Fatalf("the request: %+v %v", r, err)
 	}
@@ -180,14 +180,14 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 		t.Fatal("closed before it settled")
 	}
 
-	if d, _ := standdown.Deliver(envDirs(t), "acme", "builder", r.Session, false); d != standdown.Tell {
+	if d, _ := marks.Deliver(envDirs(t), "acme", "builder", r.Session, false); d != marks.Tell {
 		t.Fatal("not told")
 	}
 	up("builder  asked to stand down, and it has: closes it")
 	if p.closes() != 1 {
 		t.Fatalf("closes %d", p.closes())
 	}
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Error("the request outlived the close")
 	}
 	if _, ok := asleepHold(t); !ok {
@@ -238,7 +238,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 || !strings.Contains(out, "builder is idle") {
 		t.Fatalf("start builder, idle: exit %d\n%s", code, out)
 	}
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Fatal("start builder asked it to stand down")
 	}
 
@@ -247,8 +247,8 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 			t.Fatalf("up: exit %d", code)
 		}
 	}
-	r, _ := standdown.Read(envDirs(t), "acme", "builder")
-	if d, _ := standdown.Deliver(envDirs(t), "acme", "builder", r.Session, false); d != standdown.Tell {
+	r, _ := marks.Read(envDirs(t), "acme", "builder")
+	if d, _ := marks.Deliver(envDirs(t), "acme", "builder", r.Session, false); d != marks.Tell {
 		t.Fatal("not told")
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
@@ -262,7 +262,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 	if code != 0 || strings.Contains(out, "to stand down") {
 		t.Fatalf("asked again, not having worked since: exit %d\n%s", code, out)
 	}
-	if again, _ := standdown.Read(envDirs(t), "acme", "builder"); again.Nonce != r.Nonce {
+	if again, _ := marks.Read(envDirs(t), "acme", "builder"); again.Nonce != r.Nonce {
 		t.Error("a new request was written")
 	}
 }
@@ -314,11 +314,11 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	// load (a 20ms sleep against a file's coarse time missed it)
 	settle := func() {
 		t.Helper()
-		rq, err := standdown.Read(envDirs(t), "acme", "builder")
+		rq, err := marks.Read(envDirs(t), "acme", "builder")
 		if err != nil {
 			t.Fatal(err)
 		}
-		at := standdown.RefusedAt(envDirs(t), "acme", "builder", rq).Add(time.Millisecond)
+		at := marks.RefusedAt(envDirs(t), "acme", "builder", rq).Add(time.Millisecond)
 		if wait := time.Until(at.Add(time.Millisecond)); wait > 0 {
 			time.Sleep(wait)
 		}
@@ -492,7 +492,7 @@ reports_to = "hub"
 	if code != ending.Code(ending.Failed) && code != 0 && code != ending.Code(ending.Refused) || !strings.Contains(out, want) || p.closes() != 1 || len(p.starts()) != 0 {
 		t.Fatalf("up: exit %d closes %d starts %v\n%s", code, p.closes(), p.starts(), out)
 	}
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Error("making room asked for a stand-down")
 	}
 	if got := idleSettled(strings.Join(lines(t), "\n")); !strings.Contains(got, "parked builder: parked: idle 1m0s at its prompt, the longest, and newbie waits on") {

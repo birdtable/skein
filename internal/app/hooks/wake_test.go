@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -43,7 +43,7 @@ func TestAStandDownIsToldOnce(t *testing.T) {
 		in := spec.Event{Session: "s-1"}
 		var told []string
 		sd := StandDown{Dirs: dirs, Says: says{}, Told: func(_ spec.Event, d map[string]any) { told = append(told, d["via"].(string)) }}
-		r, err := standdown.Ask(dirs, "acme", row.agent, "s-1", "hub", time.Date(2026, 12, 6, 7, 30, 0, 0, time.UTC))
+		r, err := marks.Ask(dirs, "acme", row.agent, "s-1", "hub", time.Date(2026, 12, 6, 7, 30, 0, 0, time.UTC))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func TestAStandDownIsToldOnce(t *testing.T) {
 		if want, ok := map[string]int{"builder-2": 1, "builder-3": 0}[row.agent]; ok && len(told) != want {
 			t.Errorf("%s: the wake recorded %d tellings %v, want %d", row.name, len(told), told, want)
 		}
-		if !standdown.Delivered(dirs, "acme", row.agent, r) {
+		if !marks.Delivered(dirs, "acme", row.agent, r) {
 			t.Errorf("%s: not marked delivered", row.name)
 		}
 	}

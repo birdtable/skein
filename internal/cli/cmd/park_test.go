@@ -17,10 +17,10 @@ import (
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/marks"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/standdown"
 )
 
 const parkRoster = `project = "acme"
@@ -99,7 +99,7 @@ func TestAParkedAgentResumesWithItsConversationAndItsWork(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "builder is parked: skein start builder --apply resumes it") || p.closes() != 1 {
 		t.Fatalf("park: exit %d closes %d\n%s", code, p.closes(), out)
 	}
-	if _, err := standdown.Read(envDirs(t), "acme", "builder"); !errors.Is(err, standdown.ErrNone) {
+	if _, err := marks.Read(envDirs(t), "acme", "builder"); !errors.Is(err, marks.ErrNone) {
 		t.Error("a park asked for a stand-down")
 	}
 	if _, ok := heldParked(t); !ok {
