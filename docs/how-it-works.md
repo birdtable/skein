@@ -81,7 +81,8 @@ login or `skein engine start --apply`. Command by command:
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
 Engine's lock, which it holds for as long as it runs, never from how fast it answers. A tool
-call's hook waits for the Engine's answer until half a second before its own limit. If no
+call's hook waits for the Engine's answer for a second, a closed guard's until half a second
+before its own limit. If no
 answer comes and the Engine is not down, the plain tool-call hook answers alone from local
 files: the kill guard, the GUI guard and the heavy-job slot still deny, and the messages' rate
 and held guards let the call through, since they need the Engine's counts. The same holds when
@@ -89,6 +90,18 @@ the Engine answers that it speaks another release's door, as it does for a momen
 skein is installed, or that it doesn't answer hook questions at all, and when the call to it
 fails some other way. Its record is kept as an unsent file, marked `answered_alone_ms` with how
 long the Engine was waited for and `reason_code` with why, and the Engine takes it in once.
+
+**When the Engine is restarting.** An Engine holds its lock from before it listens until after
+its socket closes: starting, it opens its databases first; stopping, as an install's swap
+stops it, it ends its workers and closes its databases last, which can take tens of seconds.
+A tool call that finds the socket closed while the lock is held waits for the Engine to come
+back, asking again every quarter second for up to 10 s from the call's start, and a call that
+finds the Engine down asks once more after half a second, since a swap leaves a moment when
+neither Engine holds the lock. An Engine that answers in that time answers the call. One that
+doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
+in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
+again in a minute", so an agent asks a person only when the Engine is stopped. The plain
+tool-call hook's limit is 12 s to hold that wait.
 
 Only the hooks that need the Engine refuse instead, and they are one list in the code
 (`needsTheEngine` in `internal/hook`): the closed guards, gate and ask, since a push or an
@@ -106,6 +119,7 @@ the retry. The tokens are one set, in `kernel/reasons`:
 | token | when | retry |
 |---|---|---|
 | `engine_down` | nothing holds the Engine's lock | no |
+| `engine_restarting` | it held its lock and took no call for the whole 10 s wait | safe |
 | `engine_slow` | it is up and gave no answer in time, or the call to it failed | safe |
 | `engine_unread` | no answer, and its lock couldn't be read | safe |
 | `door_mismatch` | it and the hook are of two releases | no |
