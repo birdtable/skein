@@ -21,35 +21,51 @@ func TestAnEarlierWindowStaysAsItWasWhenALaterRoundAddsRows(t *testing.T) {
 	t0 := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 	var rows []spec.SpoolEvent
 	add := func(i int) {
-		rows = append(rows, spec.SpoolEvent{ID: fmt.Sprintf("r%03d", i), TS: t0.Add(time.Duration(i) * time.Minute)})
+		rows = append(rows, spec.SpoolEvent{ID: fmt.Sprintf("r%03d", i), TS: t0.Add(time.Duration(i) * time.Minute), Agent: "hub"})
 	}
 	for i := range 10 {
 		add(i)
 	}
 	k := &KeptEvents{List: onList, Reads: func(string) spec.EngineReads { return sortedRows{rows: &rows} }}
 	now := t0.Add(10 * time.Minute)
-	if _, err := k.Between("acme", now.Add(-24*time.Hour), now); err != nil {
+	if _, err := k.Split("acme", now.Add(-24*time.Hour), now); err != nil {
 		t.Fatal(err)
 	}
 	add(10)
 	now = now.Add(time.Minute)
-	first, err := k.Between("acme", now.Add(-24*time.Hour), now)
-	if err != nil || len(first.Events) != 11 || cap(first.Events) != len(first.Events) {
-		t.Fatalf("first: %d rows, room for %d, %v", len(first.Events), cap(first.Events), err)
+	split, err := k.Split("acme", now.Add(-24*time.Hour), now)
+	first := split.ByAgent["hub"]
+	if err != nil || len(first) != 11 || cap(first) != len(first) {
+		t.Fatalf("first: %d rows, room for %d, %v", len(first), cap(first), err)
 	}
-	was := keptIDs(first)
-	_ = append(first.Events, spec.SpoolEvent{ID: "x"})
+	was := splitIDs(split.ByAgent)
+	_ = append(first, spec.SpoolEvent{ID: "x"})
 	add(11)
 	add(12)
 	now = now.Add(2 * time.Minute)
-	second, err := k.Between("acme", now.Add(-24*time.Hour), now)
-	if err != nil || len(second.Events) != 13 {
-		t.Fatalf("second: %d rows, %v", len(second.Events), err)
+	split2, err := k.Split("acme", now.Add(-24*time.Hour), now)
+	second := split2.ByAgent["hub"]
+	if err != nil || len(second) != 13 {
+		t.Fatalf("second: %d rows, %v", len(second), err)
 	}
-	if keptIDs(first) != was {
-		t.Errorf("the first round's window became %q, was %q", keptIDs(first), was)
+	if got := splitIDs(split.ByAgent); got["hub"] != was["hub"] {
+		t.Errorf("the first round's window became %q, was %q", got["hub"], was["hub"])
 	}
-	if got := second.Events[11].ID; got != "r011" {
+	if got := second[11].ID; got != "r011" {
 		t.Errorf("a reader's append reached the kept rows: row 11 is %q", got)
+	}
+	// a read that extends the window another read kept since copies it: the
+	// window that read handed out stays as it was
+	k.mu.Lock()
+	prev := k.held["acme"]
+	k.mu.Unlock()
+	add(13)
+	third, err := k.Split("acme", now.Add(-24*time.Hour), now.Add(time.Minute))
+	if err != nil || len(third.ByAgent["hub"]) != 14 {
+		t.Fatalf("third: %d rows, %v", len(third.ByAgent["hub"]), err)
+	}
+	stale := k.extend("acme", prev, now.Add(-24*time.Hour), now.Add(time.Minute), []spec.SpoolEvent{{ID: "y", TS: now.Add(time.Minute), Agent: "hub"}})
+	if got := third.ByAgent["hub"][13].ID; got != "r013" || stale["hub"][13].ID != "y" {
+		t.Errorf("a stale extend reached a window handed out: row 13 is %q, the stale window's %q", got, stale["hub"][13].ID)
 	}
 }

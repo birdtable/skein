@@ -39,7 +39,12 @@ type FleetDB struct {
 	// PayloadBytes of it kept in content under its digest, as the Engine
 	// keeps one.
 	PayloadEvery, PayloadBytes int
-	Seed                       uint64 // one seed, one database
+	// Recent is each agent's events in the 24 h before the run, the day a
+	// round's window holds (AppendRecentEvents). They are dated at the
+	// run's own time, so no cached database holds them, and Key leaves
+	// them out.
+	Recent int
+	Seed   uint64 // one seed, one database
 }
 
 // ScaleFleetDB is the epic's fleet: 40 agents over three weeks, with
@@ -164,7 +169,7 @@ func (g *gen) events(day, a int) []store.EventPut {
 		e := spec.SpoolEvent{V: 1, ID: fmt.Sprintf("ev-%03d-%03d-%05d", day, a, i), Project: Project, Machine: Machine,
 			Agent: agentName(a), Session: session, RunID: run, Kind: pick(g.r, events()), Src: "hook",
 			TS:   start.Add(time.Duration(i*86400/g.s.Events+g.r.IntN(60)) * time.Second),
-			Data: map[string]any{"tool": pick(g.r, tools()), "n": g.r.IntN(1000)}}
+			Data: map[string]any{toolKey: pick(g.r, tools()), "n": g.r.IntN(1000)}}
 		var payload []byte
 		if g.c.Events%g.s.PayloadEvery == 0 {
 			payload = text(g.r, g.s.PayloadBytes)
