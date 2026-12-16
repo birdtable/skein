@@ -23,17 +23,35 @@ func (ArmReads) Cloned(main string) bool {
 
 // Default is origin's default branch as the clone names it, origin/main,
 // and the commit it is at, in one read; "" where origin/HEAD is not set.
+// Kept on the clone's git files (gitFiles).
 func (ArmReads) Default(ctx context.Context, main string) (name, at string, err error) {
-	return Default(ctx, main)
+	d, err := keptIn(&defaults, main, main, nil, func() (defaultRead, error) {
+		name, at, err := Default(ctx, main)
+		return defaultRead{name, at}, err
+	})
+	return d.name, d.at, err
 }
+
+// defaultRead is Default's answer.
+type defaultRead struct{ name, at string }
 
 // HooksOnRef is the first of folders that ref holds as a folder, in the
 // order given, read from the clone's objects with nothing checked out; ""
 // where it holds none of them.
+// Kept on the clone's git files and ref's own.
 func (ArmReads) HooksOnRef(ctx context.Context, clone, ref string, folders []string) (string, error) {
 	if ref == "" || strings.HasPrefix(ref, "-") {
 		return "", nil
 	}
+	_, common := gitDirs(clone)
+	key := clone + "\x00" + ref + "\x00" + strings.Join(folders, "\x00")
+	return keptIn(&onRefs, key, clone, []string{filepath.Join(common, filepath.FromSlash(ref))}, func() (string, error) {
+		return hooksOnRef(ctx, clone, ref, folders)
+	})
+}
+
+// hooksOnRef is HooksOnRef read from git.
+func hooksOnRef(ctx context.Context, clone, ref string, folders []string) (string, error) {
 	files, err := within(ctx, ShortTimeout(), "ls-tree", func(ctx context.Context, g *gitrun.Git) ([]gitrun.Entry, error) {
 		return g.Files(ctx, folder(clone), ref)
 	})
@@ -75,7 +93,27 @@ func (a ArmReads) Managers(ctx context.Context, dir string) (string, []string, e
 // PointsArmed is whether git in dir runs its hooks from the folder hatch
 // arms, read as the config holds it and never by running hatch: status's
 // cheap reading. where is the folder git runs them from.
+// Kept on the clone's git files and the account's own git config.
 func (a ArmReads) PointsArmed(ctx context.Context, dir string) (ok bool, where string, err error) {
+	var global []string
+	if a.Home != "" {
+		global = []string{filepath.Join(a.Home, ".gitconfig"), filepath.Join(a.Home, ".config", "git", "config")}
+	}
+	p, err := keptIn(&pointed, a.Home+"\x00"+dir, dir, global, func() (pointsRead, error) {
+		ok, where, err := a.pointsArmed(ctx, dir)
+		return pointsRead{ok, where}, err
+	})
+	return p.ok, p.where, err
+}
+
+// pointsRead is PointsArmed's answer.
+type pointsRead struct {
+	ok    bool
+	where string
+}
+
+// pointsArmed is PointsArmed read from git.
+func (a ArmReads) pointsArmed(ctx context.Context, dir string) (ok bool, where string, err error) {
 	where, err = hooksFolder(ctx, a.Home, dir)
 	if err != nil {
 		return false, "", err

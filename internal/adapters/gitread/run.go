@@ -100,6 +100,7 @@ func within[T any](parent context.Context, limit time.Duration, what string, f f
 // withGit is within over g, the Git a caller made, and err, its making's
 // error.
 func withGit[T any](parent context.Context, g *gitrun.Git, err error, limit time.Duration, what string, f func(ctx context.Context, g *gitrun.Git) (T, error)) (T, error) {
+	defer runcost.Trace("git " + what)()
 	var zero T
 	if err != nil {
 		return zero, fmt.Errorf("git %s: %w", what, err)

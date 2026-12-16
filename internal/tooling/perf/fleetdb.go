@@ -39,7 +39,12 @@ type FleetDB struct {
 	// PayloadBytes of it kept in content under its digest, as the Engine
 	// keeps one.
 	PayloadEvery, PayloadBytes int
-	Seed                       uint64 // one seed, one database
+	// Recent is each agent's events in the 24 h before the run, the day a
+	// round's window holds (AppendRecentEvents). They are dated at the
+	// run's own time, so no cached database holds them, and Key leaves
+	// them out.
+	Recent int
+	Seed   uint64 // one seed, one database
 }
 
 // ScaleFleetDB is the epic's fleet: 40 agents over three weeks, with
@@ -112,6 +117,14 @@ func WriteFleetDB(ctx context.Context, state string, s FleetDB) (DBCounts, error
 // agent's events, then its ledger lines, day after day.
 func writeFleet(ctx context.Context, w *store.Writer, s FleetDB, c *DBCounts) error {
 	g := gen{r: rand.New(rand.NewPCG(s.Seed, 4982)), s: s, c: c, prev: ledger.Genesis, machine: Machine} //nolint:gosec // a made-up fleet: one seed, one database
+	// each agent has a session bound, as a fleet of started agents has, so
+	// what a read does for each agent's session is in the run
+	for a := range s.Agents {
+		b := spec.Binding{Schema: 2, At: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Project: Project, Agent: agentName(a), SessionID: fmt.Sprintf("00000000-0000-4000-8000-%012d", a), Source: "startup", Cwd: "/work/" + agentName(a)}
+		if err := w.PutBinding(ctx, b); err != nil {
+			return fmt.Errorf("perf: %s's binding: %w", agentName(a), err)
+		}
+	}
 	for day := range s.Days {
 		for a := range s.Agents {
 			if err := w.PutEvents(ctx, g.events(day, a)); err != nil {
@@ -156,7 +169,7 @@ func (g *gen) events(day, a int) []store.EventPut {
 		e := spec.SpoolEvent{V: 1, ID: fmt.Sprintf("ev-%03d-%03d-%05d", day, a, i), Project: Project, Machine: Machine,
 			Agent: agentName(a), Session: session, RunID: run, Kind: pick(g.r, events()), Src: "hook",
 			TS:   start.Add(time.Duration(i*86400/g.s.Events+g.r.IntN(60)) * time.Second),
-			Data: map[string]any{"tool": pick(g.r, tools()), "n": g.r.IntN(1000)}}
+			Data: map[string]any{toolKey: pick(g.r, tools()), "n": g.r.IntN(1000)}}
 		var payload []byte
 		if g.c.Events%g.s.PayloadEvery == 0 {
 			payload = text(g.r, g.s.PayloadBytes)

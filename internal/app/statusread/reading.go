@@ -2,6 +2,7 @@ package statusread
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -26,6 +27,10 @@ type Kept struct {
 	// reading yet, or one too old (R5: a reading that is not whole is never
 	// handed on as if it were).
 	Live bool
+	// World is the worker's world as the reading kept it, young or stale:
+	// what a command takes its index of the ledger from (loop.SeedIndex),
+	// which finds its place again or reads the ledger whole.
+	World json.RawMessage
 }
 
 // KeptOf is project's reading from r at now: young and whole, it is taken
@@ -42,7 +47,7 @@ func KeptOf(ctx context.Context, r FleetReadings, project string, now time.Time)
 		if got.Failed != "" {
 			line += "; its last build failed: " + got.Failed
 		}
-		return Kept{Live: true, Line: line}
+		return Kept{Live: true, Line: line, World: got.World}
 	}
 	line := "the fleet, as the Engine read it " + age(now, got.At) + " ago"
 	if got.Rebuilding {
@@ -51,7 +56,7 @@ func KeptOf(ctx context.Context, r FleetReadings, project string, now time.Time)
 	if got.Failed != "" {
 		line += "; its last build failed: " + got.Failed
 	}
-	return Kept{Reading: got, Line: line}
+	return Kept{Reading: got, Line: line, World: got.World}
 }
 
 // ReadingAge is the Engine's reading a report was taken from: when it was

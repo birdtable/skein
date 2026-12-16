@@ -48,6 +48,7 @@ func Handlers() map[string]func(arg string, args []string) (int, bool) {
 		"ssh":       bind(ssh),
 		"superset":  bind(superset),
 		"tmux":      bind(tmux),
+		"worker":    bind(worker),
 		"hold":      bind(hold),
 	}
 }

@@ -403,7 +403,7 @@ func TestUpRestartsAnOnDemandAgentTheHostRebootKilled(t *testing.T) {
 			p.fake.Hold("acme", "hub")
 			p.session(t, map[string]string{"hub": "idle"})
 			_ = ledger.Append(envDirs(t), ledger.Line{At: time.Now().Add(-2 * time.Hour), Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
-			swap(t, &machineInfo, func(string) machine.Info {
+			swap(t, &MachineInfo, func(string) machine.Info {
 				if c.bootAgo == 0 {
 					return machine.Info{Unread: []string{"boot time: kern.boottime: not read"}, Disk: roomyDisk}
 				}
@@ -435,7 +435,7 @@ func memoryShort(t *testing.T) {
 	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("[memory]\navailable = \"6G\"\n"), 0o600)
-	swap(t, &machineInfo, func(string) machine.Info {
+	swap(t, &MachineInfo, func(string) machine.Info {
 		a := int64(6<<30 + 100<<20)
 		return machine.Info{Available: &a, Disk: roomyDisk}
 	})

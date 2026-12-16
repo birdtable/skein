@@ -166,6 +166,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := event.LocalMachine()
 	useInbox(machine)
 	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+	held := inProcess{databases{dirs: d}}
+	defer held.letGo()
 	c := process.Config{
 		Lock:   filepath.Join(d.State, process.LockName),
 		Folder: door.Dir(sockets),
@@ -176,7 +178,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			limit, every := doorBounds(d)
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
-		Databases:      databases{dirs: d},
+		Databases:      held,
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
 		Traces:         engineclient.TracesAt(d.State),

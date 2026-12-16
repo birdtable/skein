@@ -447,6 +447,123 @@ func silent(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Findin
 	return Finding{Agent: a.Name, Kind: Silent, Since: last.TS, Operator: true, Detail: "working, and nothing since: " + step}, true
 }
 
+// StallDue is when a's stall or silence comes due with nothing else
+// happening: the unanswered instruction's time, or the last event's for a
+// working agent, plus th.StallAfter, as assessState would find it. Zero
+// where neither waits on a time after now: an event that comes first moves
+// the round anyway, and one already due has been found.
+func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) time.Time {
+	if a.State == contract.WaitingOnYou || !a.State.Running() || a.EventsUnread || Limited(a) {
+		return time.Time{}
+	}
+	mine := eventsOf(a, events)
+	if len(mine) == 0 {
+		return time.Time{}
+	}
+	// with no threshold, each says whether its episode is open at all, and
+	// from when
+	var due time.Time
+	if f, ok := stalled(a, mine, now, Thresholds{}); ok && !waitingIdle(a) {
+		due = f.Since.Add(th.StallAfter)
+	}
+	if f, ok := silent(a, mine, now, Thresholds{}); ok {
+		if t := f.Since.Add(th.StallAfter); due.IsZero() || t.Before(due) {
+			due = t
+		}
+	}
+	if !due.After(now) {
+		return time.Time{}
+	}
+	return due
+}
+
+// Due is the first of a's findings to come due with nothing else
+// happening, and why: its stall or silence (StallDue), its wait on a person
+// reaching the operator past th.WaitAfter, its held notes told past
+// th.HeldAfter, or skein's continue after its account's limit or a turn the
+// API failed. Zero where none waits on a time after now.
+func Due(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.Time, string) {
+	var at time.Time
+	var why string
+	cont, contWhy := continueDue(a, events, now, th)
+	for _, d := range []struct {
+		at  time.Time
+		why string
+	}{
+		{StallDue(a, events, now, th), "reaches stall_after with no event"},
+		{waitDue(a, events, th), "has waited on a person for wait_after"},
+		{heldDue(a, th), "has held a note for held_after"},
+		{cont, contWhy},
+	} {
+		if d.at.After(now) && (at.IsZero() || d.at.Before(at)) {
+			at, why = d.at, d.why
+		}
+	}
+	return at, why
+}
+
+// waitDue is when a's wait on a person reaches the operator, th.WaitAfter
+// past its attention event, or past its start where it has no session yet,
+// as assessState tells it. Zero where a waits on no person, or where its
+// wait is not dated.
+func waitDue(a Agent, events []spec.SpoolEvent, th Thresholds) time.Time {
+	if a.State != contract.WaitingOnYou || strings.HasPrefix(a.Note, contract.NeedTrust) {
+		return time.Time{}
+	}
+	if since := lastOf(eventsOf(a, events), spec.SpoolAttention); since != nil {
+		return since.TS.Add(th.WaitAfter)
+	}
+	if a.Session == "" && !a.Started.IsZero() {
+		return a.Started.Add(th.WaitAfter)
+	}
+	return time.Time{}
+}
+
+// heldDue is when a's held notes are told, th.HeldAfter past the oldest,
+// as heldFinding tells them. Zero where none is held, or a works, which
+// takes them as its turn ends.
+func heldDue(a Agent, th Thresholds) time.Time {
+	if a.State == contract.Working || th.HeldAfter <= 0 || a.Held == 0 || a.HeldSince.IsZero() {
+		return time.Time{}
+	}
+	return a.HeldSince.Add(th.HeldAfter)
+}
+
+// continueDue is when skein's continue to a comes due, and why: th.ResumeAfter
+// past its account's reset where its last turn ended on the limit
+// (limitFindings), th.RetryGap past a turn the API failed while the run is
+// within th.Retries (turnFindings). Zero where neither waits on a time.
+func continueDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.Time, string) {
+	if a.State == contract.WaitingOnYou || !a.State.Running() || a.EventsUnread {
+		return time.Time{}, ""
+	}
+	mine := eventsOf(a, events)
+	if len(mine) == 0 {
+		return time.Time{}, ""
+	}
+	if Limited(a) {
+		limit, ok := lastLimit(mine)
+		if !ok {
+			return time.Time{}, ""
+		}
+		until := keptUntil(mine, limit.TS)
+		if a.LimitUntil.After(until) {
+			until = a.LimitUntil
+		}
+		if until.IsZero() {
+			return time.Time{}, "" // a reset never read gets no continue (R5)
+		}
+		return until.Add(th.ResumeAfter), "reaches its limit's reset and resume_after"
+	}
+	// a gap ahead, the continue is found if the failed turn waits on one at all
+	for _, f := range turnFindings(a, mine, now.Add(th.RetryGap), th, "") {
+		if f.Kind == TurnContinue {
+			return f.Since.Add(th.RetryGap), "reaches turn_retry_gap after a failed turn"
+		}
+	}
+	return time.Time{}, ""
+}
+
 func lastOf(ev []spec.SpoolEvent, kind string) *spec.SpoolEvent {
 	for i := len(ev) - 1; i >= 0; i-- {
 		if ev[i].Kind == kind {

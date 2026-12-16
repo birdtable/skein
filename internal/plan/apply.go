@@ -92,6 +92,15 @@ type Deps struct {
 	// repo that cannot run for want of a program, once. nil tells
 	// nobody.
 	Hooks func(ctx context.Context, s spec.HookStart) error
+	// Claim, when set, claims a start of agent for the fleet, and is false
+	// where a start of it is in flight already (loop.Claim): Apply makes no
+	// second. nil claims nothing.
+	Claim func(agent string) (release func(), ok bool)
+	// Outside, when set, runs slow outside the fleet's turn its caller
+	// holds, and takes the turn again before it returns: Apply makes each
+	// claimed start's folder and launch there, so a round waits on no git
+	// and no launcher. nil runs everything in the turn.
+	Outside func(ctx context.Context, slow func(context.Context))
 }
 
 // carried is carry for act, through d.Host where one is set, as do (one of
@@ -120,60 +129,126 @@ type Result struct {
 // Apply does what p says and nothing else (R1): each start, resume,
 // restart, sleep and park, in the plan's order, each logged with its reason; each queued,
 // waiting or refused agent logged when its reason is new. A failed start is logged
-// and the rest go on.
+// and the rest go on. Where d claims starts (Claim), each start's agent is
+// claimed first, and one claimed already is not started again; where d also
+// steps outside the fleet's turn (Outside), each claimed agent's folder,
+// files and launch run there, after every other action, in the plan's order.
 func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed, d Deps) []Result {
 	by := map[string]Agent{}
 	for _, a := range agents {
 		by[a.Name] = a
 	}
-	var out []Result
 	pr := prepared{unmade: map[string]string{}, uncloned: map[string]string{}}
+	if d.Claim == nil {
+		return d.each(ctx, p.Project, p.Actions, by, obs, pr)
+	}
+	claimed, release := d.claim(p.Actions)
+	defer release()
+	var out []Result
+	var inTurn, launches []Action
 	for _, act := range p.Actions {
+		ok, mine := claimed[act.Agent]
+		switch {
+		case !mine || !act.Starts() && act.Do != Worktree && act.Do != Include:
+			inTurn = append(inTurn, act)
+		case !ok && act.Starts():
+			out = append(out, Result{Agent: act.Agent, Err: LaunchInFlight})
+			d.held(p.Project, Action{Do: Queued, Agent: act.Agent, Guard: spec.GuardHolder, Reason: LaunchInFlight})
+		case !ok:
+			// its folder is the start's in flight
+		case d.Outside != nil:
+			launches = append(launches, act)
+		default:
+			inTurn = append(inTurn, act)
+		}
+	}
+	out = append(out, d.each(ctx, p.Project, inTurn, by, obs, pr)...)
+	if len(launches) > 0 {
+		d.Outside(ctx, func(ctx context.Context) {
+			out = append(out, d.each(ctx, p.Project, launches, by, obs, pr)...)
+		})
+	}
+	return out
+}
+
+// LaunchInFlight is why a start is not made: its agent's start is in
+// flight already, claimed in the fleet's turn.
+const LaunchInFlight = "its start is in flight already: left to that start, which launches it"
+
+// claim claims each agent acts start, true where this Apply claimed it and
+// false where a start of it is in flight already, and answers the release
+// of every claim it took.
+func (d Deps) claim(acts []Action) (map[string]bool, func()) {
+	claimed := map[string]bool{}
+	var releases []func()
+	for _, act := range acts {
+		if _, seen := claimed[act.Agent]; seen || !act.Starts() {
+			continue
+		}
+		release, ok := d.Claim(act.Agent)
+		claimed[act.Agent] = ok
+		releases = append(releases, release)
+	}
+	return claimed, func() {
+		for _, r := range releases {
+			r()
+		}
+	}
+}
+
+// each does acts, in their order, for project: Apply's work, the steps
+// ahead of the starts recorded in pr.
+func (d Deps) each(ctx context.Context, project string, acts []Action, by map[string]Agent, obs map[string]Observed, pr prepared) []Result {
+	var out []Result
+	for _, act := range acts {
 		switch {
 		case act.Prepares():
-			pr.step(ctx, d, p.Project, act)
+			pr.step(ctx, d, project, act)
 		case act.Do == Queued || act.Do == Wait || act.Do == Refused || act.Do == Blocked:
-			d.held(p.Project, act)
+			d.held(project, act)
 		case act.Starts() && pr.unmade[act.Agent] != "":
 			out = append(out, Result{Agent: act.Agent, Err: "its folder was not made: " + pr.unmade[act.Agent]})
 		case act.Do == Sleep && d.Sleep != nil:
-			out = append(out, d.down(ctx, p.Project, d.Sleep, by[act.Agent], act, obs[act.Agent]))
+			out = append(out, d.down(ctx, project, d.Sleep, by[act.Agent], act, obs[act.Agent]))
 		case act.Do == Park && d.Park != nil:
-			out = append(out, d.down(ctx, p.Project, d.Park, by[act.Agent], act, obs[act.Agent]))
+			out = append(out, d.down(ctx, project, d.Park, by[act.Agent], act, obs[act.Agent]))
 		case act.Do == Relink && d.Launcher != nil:
-			out = append(out, d.relink(ctx, p.Project, act, obs[act.Agent]))
+			out = append(out, d.relink(ctx, project, act, obs[act.Agent]))
 		case act.Starts():
-			a := by[act.Agent]
-			did, err := d.carried(ctx, p.Project, spec.HostStart, act, func(ctx context.Context) (string, error) {
-				return d.start(ctx, p.Project, a, act, obs[a.Name])
-			})
-			r := Result{Agent: a.Name, Did: did}
-			var run *runningError
-			switch {
-			case errors.As(err, &run):
-				// held, as the holder guard holds it: logged once while it
-				// holds, and the next round reads again
-				r.Err = err.Error()
-				d.held(p.Project, Action{Do: Queued, Agent: a.Name, Guard: spec.GuardHolder, Reason: err.Error()})
-				out = append(out, r)
-				continue
-			case err != nil:
-				r.Err = err.Error()
-				d.log(p.Project, a.Name, spec.LedgerFailed, fmt.Sprintf("%s: %v", act.Do, err))
-			}
-			if err == nil {
-				d.afterStart(p.Project, a, act)
-			}
-			if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && err == nil {
-				d.admitted(p.Project, a, did, last, act.Reason)
-			}
-			if d.LastQueued != nil {
-				delete(d.LastQueued, a.Name)
-			}
-			out = append(out, r)
+			out = append(out, d.started(ctx, project, by[act.Agent], act, obs))
 		}
 	}
 	return out
+}
+
+// started is act, a start of a, done and logged as Apply does each.
+func (d Deps) started(ctx context.Context, project string, a Agent, act Action, obs map[string]Observed) Result {
+	did, err := d.carried(ctx, project, spec.HostStart, act, func(ctx context.Context) (string, error) {
+		return d.start(ctx, project, a, act, obs[a.Name])
+	})
+	r := Result{Agent: a.Name, Did: did}
+	var run *runningError
+	switch {
+	case errors.As(err, &run):
+		// held, as the holder guard holds it: logged once while it
+		// holds, and the next round reads again
+		r.Err = err.Error()
+		d.held(project, Action{Do: Queued, Agent: a.Name, Guard: spec.GuardHolder, Reason: err.Error()})
+		return r
+	case err != nil:
+		r.Err = err.Error()
+		d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("%s: %v", act.Do, err))
+	}
+	if err == nil {
+		d.afterStart(project, a, act)
+	}
+	if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && err == nil {
+		d.admitted(project, a, did, last, act.Reason)
+	}
+	if d.LastQueued != nil {
+		delete(d.LastQueued, a.Name)
+	}
+	return r
 }
 
 // provide is a worktree action: the folder made and logged with the plan's

@@ -10,6 +10,7 @@ package watch
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -43,7 +44,7 @@ func Quiet(ctx context.Context, f *formation.Formation, agents map[string]Agent,
 		if !ok || w.State != contract.Idle || w.IdleSince.IsZero() || r.Now.Sub(w.IdleSince) < r.After {
 			continue
 		}
-		live := r.live(ctx, f, a)
+		live := r.liveKept(ctx, f, a, w.IdleSince)
 		if live == "" {
 			continue
 		}
@@ -57,24 +58,68 @@ func Quiet(ctx context.Context, f *formation.Formation, agents map[string]Agent,
 	return found
 }
 
-// live is what live work a holds, "" for none.
-func (r QuietReads) live(ctx context.Context, f *formation.Formation, a formation.Agent) string {
-	if r.Git == nil {
+// quietLive is each agent folder's live work as read in its idle period,
+// by folder: an agent changes its folder only while it works, so what one
+// idle period read stands until the next begins, and a round with every
+// agent at its prompt runs no git status for them.
+//
+//nolint:gochecknoglobals // the worker's own reads, guarded inside
+var quietLive struct {
+	sync.Mutex
+	by map[string]quietRead
+}
+
+// quietRead is live work read in the idle period that began at since.
+type quietRead struct {
+	since time.Time
+	live  string
+}
+
+// liveKept is live, read once for the idle period that began at since. A
+// person who commits in an idle agent's folder is read at its next idle.
+func (r QuietReads) liveKept(ctx context.Context, f *formation.Formation, a formation.Agent, since time.Time) string {
+	key, err := f.AgentDir(r.Dirs, a)
+	if err != nil {
 		return ""
+	}
+	quietLive.Lock()
+	was, ok := quietLive.by[key]
+	quietLive.Unlock()
+	if ok && was.since.Equal(since) {
+		return was.live
+	}
+	live, read := r.live(ctx, f, a)
+	if !read {
+		return live
+	}
+	quietLive.Lock()
+	defer quietLive.Unlock()
+	if quietLive.by == nil {
+		quietLive.by = map[string]quietRead{}
+	}
+	quietLive.by[key] = quietRead{since: since, live: live}
+	return live
+}
+
+// live is what live work a holds, "" for none, and whether its folder
+// was read: one that could not be read is read again at the next round.
+func (r QuietReads) live(ctx context.Context, f *formation.Formation, a formation.Agent) (string, bool) {
+	if r.Git == nil {
+		return "", false
 	}
 	dir, err := f.AgentDir(r.Dirs, a)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	w, err := r.Git.Status(ctx, dir)
 	if err != nil {
-		return ""
+		return "", false
 	}
 	switch {
 	case w.Dirty != nil && *w.Dirty > 0:
-		return fmt.Sprintf("its folder holds %d changes no commit has", *w.Dirty)
+		return fmt.Sprintf("its folder holds %d changes no commit has", *w.Dirty), true
 	case w.Unpushed != nil && *w.Unpushed > 0:
-		return fmt.Sprintf("its folder holds %d commits no remote has", *w.Unpushed)
+		return fmt.Sprintf("its folder holds %d commits no remote has", *w.Unpushed), true
 	}
-	return ""
+	return "", true
 }

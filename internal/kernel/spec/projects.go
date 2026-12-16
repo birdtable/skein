@@ -64,7 +64,26 @@ type EngineForgot struct {
 var (
 	projectRowsMu sync.Mutex                     //nolint:gochecknoglobals // the registry, as seam does for the rest
 	projectRowsAt func(state string) ProjectRows //nolint:gochecknoglobals // the registry, as seam does for the rest
+	projectRowsIn = map[string]ProjectRows{}     //nolint:gochecknoglobals // the registries held in process, by state folder
 )
+
+// HoldProjectRows has rows answer as the registry under the state folder
+// state alone, ahead of what RegisterProjectRows wired, until
+// LetGoProjectRows lets it go or another is held in its place: the Engine's
+// own machine database, while it is open. Any other state folder's
+// registry is what was wired.
+func HoldProjectRows(state string, rows ProjectRows) {
+	projectRowsMu.Lock()
+	defer projectRowsMu.Unlock()
+	projectRowsIn[state] = rows
+}
+
+// LetGoProjectRows lets go what HoldProjectRows held under state.
+func LetGoProjectRows(state string) {
+	projectRowsMu.Lock()
+	defer projectRowsMu.Unlock()
+	delete(projectRowsIn, state)
+}
 
 // RegisterProjectRows wires at as the build's way to the machine's
 // registry of projects, by the state folder, and returns a function that
@@ -86,6 +105,9 @@ func RegisterProjectRows(at func(state string) ProjectRows) (restore func()) {
 func WiredProjectRows(state string) (ProjectRows, error) {
 	projectRowsMu.Lock()
 	defer projectRowsMu.Unlock()
+	if rows, ok := projectRowsIn[state]; ok {
+		return rows, nil
+	}
 	if projectRowsAt == nil {
 		return nil, fmt.Errorf("the registry of projects: %w", ErrNotRegistered)
 	}

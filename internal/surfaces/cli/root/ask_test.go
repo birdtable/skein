@@ -17,6 +17,7 @@ import (
 
 	"github.com/birdtable/go-proc/load"
 
+	"github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -315,6 +316,15 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	// command with --apply through it, and failed on that limit at load 18.
 	// A hang still fails, at the minute the acceptance suite gives it.
 	t.Setenv("SKEIN_TMUX_TIMEOUT", "60s")
+	// up's R4 reads the machine's disk and memory, and a machine 17 GiB under the
+	// disk floor refuses the start the walk means to reach (send then exits 5): the
+	// walk hands it a machine with room, as docs/testing.md has every test do.
+	wasInfo := cmd.MachineInfo
+	t.Cleanup(func() { cmd.MachineInfo = wasInfo })
+	cmd.MachineInfo = func(string) machine.Info {
+		avail, free := int64(64<<30), int64(500<<30)
+		return machine.Info{RAM: 128 << 30, Available: &avail, Pressure: machine.PressureNormal, Disk: spec.DiskReading{Path: "/state", Free: &free}}
+	}
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))

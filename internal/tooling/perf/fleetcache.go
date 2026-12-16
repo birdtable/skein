@@ -14,7 +14,7 @@ import (
 // FleetDBVersion is WriteFleetDB's version: a change to what it writes
 // raises it, so a database a cache kept from the old one is never read as
 // the new.
-const FleetDBVersion = 1
+const FleetDBVersion = 2
 
 // Key names s's database in a cache: the generator's version, the record
 // schema's, and every field of s, so one key is one file.
@@ -28,17 +28,28 @@ func (s FleetDB) Key() string {
 // past 200 MB against its first three days, built only where a hosted
 // runner's CPU is spent on it. Without, a small fleet's week against its
 // day, which a person's machine writes in seconds.
+//
+// Both sizes hold the same day in the round's window (Recent): with scale,
+// a 42-agent fleet's 47,858 events, for each of the 40 agents its share.
 func BudgetSizes(scale bool, seed uint64) (small, large FleetDB) {
 	if scale {
 		large = ScaleFleetDB(seed)
+		large.Recent = 47858 / 42
 		small = large
 		small.Days = 3
 		return small, large
 	}
-	large = FleetDB{Agents: 40, Days: 7, Events: 30, Ledger: 5, PayloadEvery: 10, PayloadBytes: 2 << 10, Seed: seed}
+	large = FleetDB{Agents: 40, Days: 7, Events: 30, Ledger: 5, PayloadEvery: 10, PayloadBytes: 2 << 10, Recent: 100, Seed: seed}
 	small = large
 	small.Days = 1
 	return small, large
+}
+
+// FewAgents is s with only the few agents the roster growth is measured
+// from, the same history.
+func FewAgents(s FleetDB, few int) FleetDB {
+	s.Agents = few
+	return s
 }
 
 // CachedFleetDB is s's database under cache, at <cache>/<key>/<Project>/fleet.duckdb:

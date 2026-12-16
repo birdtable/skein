@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -171,6 +172,37 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 	}
 	if _, err := WatchRound(context.Background(), envDirs(t), "missing.toml", fake, now); err == nil {
 		t.Error("a missing roster")
+	}
+}
+
+// A watch round hands back the first stall to come due: fleetAt's hub is
+// busy with its last event, a tool step, 30 minutes old, so a round 20
+// minutes ago finds no silence yet and comes due as stall_after passes, 15
+// minutes ago, naming the hub; a round now, with the silence already found,
+// comes due at no time.
+//
+// What it costs when this fails: the worker's rounds move on events, and a
+// silence is the absence of one: the hub is told of at the next safety round,
+// or never where that round is off.
+func TestAWatchRoundHandsBackTheFirstStallToComeDue(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and event source
+	t.Cleanup(inbox.Register())
+	now := time.Now()
+	fleetAt(t, now)
+	t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource {
+		return lateRows{events: []spec.SpoolEvent{{ID: "q.tool.before.1", TS: now.Add(-30 * time.Minute), Project: "acme", Agent: "hub", Session: "s-hub",
+			Kind: event.ToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}}}}
+	}))
+	f, err := formation.Load(envDirs(t), "../../formation/testdata/acme.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, code := ReadStatus(t.Context(), envDirs(t), f.Path())
+	_, due, err := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
+	if err != nil || !due.At.Equal(now.Add(-15*time.Minute)) || due.Why != "hub reaches stall_after with no event" {
+		t.Errorf("20 minutes ago: %+v %v, want the hub's silence at %s", due, err, now.Add(-15*time.Minute))
+	}
+	if _, due, _ := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now, nil); !due.At.IsZero() {
+		t.Errorf("a silence already found comes due again: %+v", due)
 	}
 }
 

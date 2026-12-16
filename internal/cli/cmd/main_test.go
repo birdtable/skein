@@ -87,7 +87,7 @@ func TestMain(m *testing.M) {
 		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
 	// so a box low on space plans as any other
-	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
+	MachineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
 	// no reading of a login reaches the network: a test that wants
 	// one missing sets its own
 	readAccess = reached

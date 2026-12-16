@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -40,6 +41,11 @@ type Snapshot struct {
 	// Log is what the ledger answered the read of each agent: a command
 	// planning from the world reads it in place of the ledger's lines.
 	Log *KeptLog `json:"log,omitempty"`
+	// Index is the fleet's ledger index in the process that read, where it
+	// had one: a command in a process of its own starts its index from it
+	// (ReadKept), and asks the ledger only past it, whether or not it plans
+	// from the rest of the world.
+	Index *ledger.IndexState `json:"index,omitempty"`
 }
 
 // keptRead is a session read as a snapshot keeps it: its error as words.
@@ -61,6 +67,9 @@ func (c *Crew) Snapshot(at time.Time, mark plan.Mark) (Snapshot, bool) {
 	s.Sessions = c.Sessions()
 	if c.log != nil {
 		s.Log = keepLog(c.log, c.Agents)
+	}
+	if x, ok := ledger.IndexOf(c.Dirs, c.Roster.Project).State(); ok {
+		s.Index = &x
 	}
 	roster := map[string]bool{}
 	for _, a := range c.Roster.Agents {
@@ -160,6 +169,41 @@ func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, 
 	return true
 }
 
+// seedIndex starts this process's index of the fleet's ledger from the
+// one s kept, where it has read nothing: its readers then ask only for the
+// lines past s's, however old s is, since the first read finds s's line
+// again or reads the chain whole (ledger.Index.Seed).
+func (c *Crew) seedIndex(s Snapshot) {
+	if s.Index != nil {
+		ledger.IndexOf(c.Dirs, c.Roster.Project).Seed(*s.Index)
+	}
+}
+
+// SeedIndex is seedIndex from world, a kept world as the Engine's reading
+// hands it on: status, which plans nothing from the world, still takes its
+// index of the ledger from it. A world that does not decode, or keeps no
+// index, seeds nothing, and the ledger is read as before.
+func SeedIndex(d paths.Dirs, project string, world json.RawMessage) {
+	var s struct {
+		Index *ledger.IndexState `json:"index"`
+	}
+	if len(world) > 0 && json.Unmarshal(world, &s) == nil && s.Index != nil {
+		ledger.IndexOf(d, project).Seed(*s.Index)
+	}
+}
+
+// seedFromKept is seedIndex from the world the Engine's worker kept last,
+// asked only where this process's index has read nothing: a command's
+// first read, never a round of a worker whose index is warm.
+func (c *Crew) seedFromKept(ctx context.Context) {
+	if !ledger.IndexOf(c.Dirs, c.Roster.Project).ReadNone() {
+		return
+	}
+	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
+		c.seedIndex(s)
+	}
+}
+
 // KeptYoung is how old a world a watch kept may be for a command to plan
 // from it: a round runs every few seconds.
 const KeptYoung = 15 * time.Second
@@ -172,6 +216,7 @@ const KeptYoung = 15 * time.Second
 // (R5). A start's launch reads again live, whichever this was (R4).
 func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
 	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
+		c.seedIndex(s)
 		now := c.Now()
 		if c.ReadFrom(h, s, now, KeptYoung, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
 			return []string{"what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"}

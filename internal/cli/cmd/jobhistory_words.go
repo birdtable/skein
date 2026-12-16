@@ -62,10 +62,10 @@ func sinceWords(o JobHistoryOptions) string {
 
 // jobHistoryOf is where skein job keeps a run of kind's at priority: this
 // machine's job history on the Engine, none without a client, with the
-// load and memory pressure machineInfo reads.
+// load and memory pressure MachineInfo reads.
 func jobHistoryOf(d paths.Dirs, kind string, priority int) jobtake.History {
 	h := jobtake.History{Machine: agentrows.Machine(), Kind: kind, Priority: priority, Pulse: func() (*float64, string) {
-		i := machineInfo(d.State)
+		i := MachineInfo(d.State)
 		return i.Load, i.Pressure
 	}}
 	h.Measure = func() func() jobtake.Measured {

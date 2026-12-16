@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -27,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/plan"
 	morning "github.com/birdtable/skein/internal/report"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -75,53 +75,58 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 		return nil, err
 	}
 	st, code := ReadStatus(ctx, d, f.Path())
-	return watchRound(ctx, f, st, code == 0, n, now, nil)
+	sent, _, err := watchRound(ctx, f, roundStatus{st, code == 0}, n, now, nil)
+	return sent, err
 }
 
-// watchRound is WatchRound on the status st, unread where ok is false:
-// the watch hands it the status its plan was read from, so a round
-// derives the fleet once.
-func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
-	g := watchGather(ctx, f, st, ok, now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+// roundStatus is the status a watch round reads, and whether it read:
+// unread where ok is false.
+type roundStatus struct {
+	report StatusReport
+	ok     bool
 }
 
-// watchGather is what a watch round reads of f: the last day's events,
-// which the Engine's kept reader and the split take past their last row,
-// and no run log. The watch tells findings alone, and the run logs are the
-// morning report's: read each round, they cost a fetch, a listing and a
-// show of each day's file, a share of a round that grew with the fleet's
-// history.
+// watchRound is WatchRound on the status rs: the watch hands it the status
+// its plan was read from, so a round derives the fleet once. Its Due is the
+// first agent's finding to come due on its own, its stall, its wait on a
+// person or its held notes, zero where none waits on a time, which the
+// worker's round waits for.
+func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, plan.Due, error) {
+	st := rs.report
+	g := watchGather(ctx, f, st, rs.ok, now)
+	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+	return sent, g.due, err
+}
+
+// watchGather is what a watch round reads of f: the last day's events by
+// agent, which the Engine's kept reader holds once and reads past its last
+// row (statusread.WiredSplit), and no run log. The watch tells findings
+// alone, and the run logs are the morning report's: read each round, they
+// cost a fetch, a listing and a show of each day's file, a share of a round
+// that grew with the fleet's history.
 func watchGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, now time.Time) fleet {
-	return gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
+	split, err := statusread.WiredSplit(st.dirs, f.Project, now.Add(-24*time.Hour), now) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
+	return gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err}, now)
 }
 
-// reportGather is what the morning report reads of f: gatherFleet's, and
-// the run logs from since.
+// reportGather is what the morning report reads of f: gatherFleet's, on
+// the events from since read whole, as a command reads them once, and the
+// run logs from since.
 func reportGather(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, since, now time.Time) fleet {
-	g := gatherFleet(ctx, f, st, ok, since, now)
+	ev, err := statusread.Wired(st.dirs, f.Project, since, now)
+	g := gatherFleet(ctx, f, st, ok, window{read: ev, byAgent: statusread.SplitByAgent(ev.Events), err: err}, now)
+	g.events = ev
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	return g
 }
 
-// splits is each fleet's events split by agent, kept between the rounds of
-// the Engine's worker, by state folder and project.
-var splits = struct { //nolint:gochecknoglobals // a long-lived reader's split, kept between its rounds, as statusread's kept rows are
-	sync.Mutex
-	by map[[2]string]*watch.ByAgent
-}{by: map[[2]string]*watch.ByAgent{}}
-
-// splitOf is project's split under the state folder state.
-func splitOf(state, project string) *watch.ByAgent {
-	splits.Lock()
-	defer splits.Unlock()
-	key := [2]string{state, project}
-	s := splits.by[key]
-	if s == nil {
-		s = &watch.ByAgent{}
-		splits.by[key] = s
-	}
-	return s
+// window is the events gatherFleet reads: what could not be read of them in
+// read, which the report also reads whole, each agent's own in byAgent, and
+// err where they could not be asked for.
+type window struct {
+	read    event.Read
+	byAgent map[string][]spec.SpoolEvent
+	err     error
 }
 
 // fleet is what the report and the watch read.
@@ -133,13 +138,20 @@ type fleet struct {
 	logsErr   []string
 	findings  []watch.Finding
 	unread    []string
+	// due is the first agent's finding to come due on its own, its stall,
+	// its wait on a person or its held notes, zero where none waits on a
+	// time (watch.Due)
+	due plan.Due
 }
 
 // gatherFleet is what the report and the watch read of f, with st its
 // status, unread where ok is false: no run log, which only the report reads
-// (reportGather).
-func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, since, now time.Time) fleet {
+// (reportGather). The agents' bindings and held notes are each read in one
+// list.
+func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, w window, now time.Time) fleet {
 	var g fleet
+	ctx = bound.Cached(ctx, st.dirs, f.Project) // every agent's binding from one list, not a call an agent
+	defer inbox.ReadOnce(st.dirs, f.Project)()  // and every agent's held notes
 	byName := map[string]AgentStatus{}
 	if !ok {
 		g.unread = append(g.unread, "the session list: every agent's state is unknown")
@@ -147,69 +159,130 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, err := statusread.WiredKept(st.dirs, f.Project, since, now) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
-	if err != nil {
-		g.eventsErr = err.Error()
+	if w.err != nil {
+		g.eventsErr = w.err.Error()
 	}
-	g.events, g.unread = ev, append(append(g.unread, ev.Behind...), ev.Unread...) // each Unread line names the event rows
-	eventsUnread := err != nil || len(ev.Unread) > 0
-	byAgent := splitOf(st.dirs.State, f.Project).Of(ev.Events)
-	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
-	stall, wait := mc.Notify.Durations()
-	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()}
-	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
-	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
-	put := holdsOf(st.dirs, f.Project).PutDown() //nolint:contextcheck // the holds' calls bound their own wait; unread holds date nothing, the lead's own idle stands
+	g.unread = append(append(g.unread, w.read.Behind...), w.read.Unread...) // each Unread line names the event rows
+	mc, _ := machineConfig(st.dirs)                                         //nolint:errcheck // no machine.toml: the defaults
+	r := newFleetRound(st.dirs, f, mc, w, now)
+	r.put = holdsOf(st.dirs, f.Project).PutDown() //nolint:contextcheck // the holds' calls bound their own wait; unread holds date nothing, the lead's own idle stands
 	for _, a := range f.Agents {
-		s := byName[a.Name]
-		ra := morning.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: contract.State(s.State), Note: s.Note}
-		if ra.State == "" {
-			ra.State = contract.Unknown
-		}
-		if s.Config != nil && s.Config.Changed() {
-			ra.ConfigFields = s.Config.Fields()
-			if len(ra.ConfigFields) == 0 {
-				ra.ConfigFields = []string{"fields unread"}
-			}
-		}
-		session := s.Session
-		if b, berr := bound.Read(ctx, st.dirs, f.Project, a.Name); berr == nil && session == "" {
-			session = b.SessionID
-		}
-		g.agents = append(g.agents, ra)
-		wa := watch.Agent{EventsUnread: eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
-		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
-		wa.Inbox = &w.N
-		wa.Jobs, wa.JobsUnread, wa.DiskWait = held[a.Name], len(jobsUnread) > 0, onDisk[a.Name]
-		member := watch.Member{Name: a.Name}
-		member.Standing, member.Since = watch.Standing(s.Note, contract.State(s.State), s.idleSince, put[a.Name])
-		member.Held, member.HeldUnread, member.HeldSince = w.N, werr != nil, w.Since
-		if werr != nil {
-			member.Held, wa.Inbox = 0, nil // unread: neither none nor a count
-		}
-		members[a.Name], watchAgents[a.Name] = member, wa
-		if werr == nil {
-			wa.Held, wa.HeldSince = w.N, w.Since
-			for _, from := range w.From {
-				if _, ok := f.Agent(from); ok {
-					wa.HeldFrom = append(wa.HeldFrom, from)
-				}
-			}
-		}
-		g.findings = append(g.findings, watch.Assess(wa, byAgent[a.Name], now, th)...)
+		g.gatherAgent(ctx, r, a, byName[a.Name])
 	}
 	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
-	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, After: mc.Notify.QuietDuration(), Now: now}, stalled), append(g.unread, jobsUnread...)
-	g.assessLeads(st.dirs, f, byName, watchAgents, members, now)
+	g.findings, g.unread = watch.Quiet(ctx, f, r.watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, After: mc.Notify.QuietDuration(), Now: now}, stalled), append(g.unread, r.jobsUnread...)
+	g.assessLeads(st.dirs, f, byName, r.watchAgents, r.members, now)
 	return g
+}
+
+// fleetRound is what gatherFleet reads once for every agent: the machine's
+// thresholds, the events by agent and whether any went unread, the jobs
+// held and the disk waits, when each agent was put down, and what each
+// agent's gathering leaves for the fleet's own findings, its watch.Agent
+// and its watch.Member.
+type fleetRound struct {
+	dirs         paths.Dirs
+	f            *formation.Formation
+	now          time.Time
+	th           watch.Thresholds
+	eventsUnread bool
+	byAgent      map[string][]spec.SpoolEvent
+	held         map[string]int
+	onDisk       map[string]bool
+	jobsUnread   []string
+	put          map[string]time.Time
+	watchAgents  map[string]watch.Agent
+	members      map[string]watch.Member
+}
+
+// newFleetRound reads, for f under d at now, what every agent's gathering
+// shares: mc's thresholds, w's events and the jobs; gatherFleet adds the
+// holds.
+func newFleetRound(d paths.Dirs, f *formation.Formation, mc machine.Config, w window, now time.Time) *fleetRound {
+	stall, wait := mc.Notify.Durations()
+	r := &fleetRound{
+		dirs: d, f: f, now: now,
+		th:           watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()},
+		eventsUnread: w.err != nil || len(w.read.Unread) > 0,
+		byAgent:      w.byAgent,
+		watchAgents:  map[string]watch.Agent{},
+		members:      map[string]watch.Member{},
+	}
+	r.held, r.onDisk, r.jobsUnread = jobs.AgentsHolding(d, f.Project, mc.JobSlots())
+	return r
+}
+
+// gatherAgent adds agent a, with s its status, to g: its line in the
+// report, its findings and when it next comes due, and leaves its
+// watch.Agent and watch.Member in r for the fleet's own findings.
+func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agent, s AgentStatus) {
+	ra := reportAgent(a, s)
+	session := s.Session
+	if b, berr := bound.Read(ctx, r.dirs, r.f.Project, a.Name); berr == nil && session == "" {
+		session = b.SessionID
+	}
+	g.agents = append(g.agents, ra)
+	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+	w, werr := inbox.WaitingFor(r.dirs, r.f.Project, a.Name) // one read of the inbox: Pending is its count, nil below when unread
+	wa.Inbox = &w.N
+	wa.Jobs, wa.JobsUnread, wa.DiskWait = r.held[a.Name], len(r.jobsUnread) > 0, r.onDisk[a.Name]
+	member := watch.Member{Name: a.Name}
+	member.Standing, member.Since = watch.Standing(s.Note, contract.State(s.State), s.idleSince, r.put[a.Name])
+	member.Held, member.HeldUnread, member.HeldSince = w.N, werr != nil, w.Since
+	if werr != nil {
+		member.Held, wa.Inbox = 0, nil // unread: neither none nor a count
+	}
+	r.members[a.Name], r.watchAgents[a.Name] = member, wa
+	if werr == nil {
+		wa.Held, wa.HeldSince, wa.HeldFrom = w.N, w.Since, onRoster(r.f, w.From)
+	}
+	g.findings = append(g.findings, watch.Assess(wa, r.byAgent[a.Name], r.now, r.th)...)
+	at, why := watch.Due(wa, r.byAgent[a.Name], r.now, r.th)
+	g.dueFirst(a.Name, at, why)
+}
+
+// reportAgent is agent a's line in the report, with s its status: its
+// state, unknown where none was read, and the fields of its config that
+// changed.
+func reportAgent(a formation.Agent, s AgentStatus) morning.Agent {
+	ra := morning.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: contract.State(s.State), Note: s.Note}
+	if ra.State == "" {
+		ra.State = contract.Unknown
+	}
+	if s.Config != nil && s.Config.Changed() {
+		ra.ConfigFields = s.Config.Fields()
+		if len(ra.ConfigFields) == 0 {
+			ra.ConfigFields = []string{"fields unread"}
+		}
+	}
+	return ra
+}
+
+// dueFirst keeps agent name's due time at, for why, as g's due where it is
+// the first yet; a zero at waits on no time.
+func (g *fleet) dueFirst(name string, at time.Time, why string) {
+	if !at.IsZero() && (g.due.At.IsZero() || at.Before(g.due.At)) {
+		g.due = plan.Due{At: at, Why: name + " " + why}
+	}
+}
+
+// onRoster is the names in from that f's roster holds, in their order.
+func onRoster(f *formation.Formation, from []string) []string {
+	var out []string
+	for _, name := range from {
+		if _, ok := f.Agent(name); ok {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // assessLeads adds, for each agent whose idle_notice_after the roster sets, the
 // finding that it idles at its prompt: a lead while its team stands down, any other with nothing waiting in its inbox. It says what it
 // could not read: the config, an idle time, an inbox.
 func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[string]AgentStatus, watchAgents map[string]watch.Agent, members map[string]watch.Member, now time.Time) {
-	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
-	t, err := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
+	mf, _ := machine.ConfigPath(d)                                                  //nolint:errcheck // no machine.toml is no machine level
+	t, err := config.LoadKept(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d}) // the round's own kept tree: nothing here changes it
 	if err != nil {
 		g.unread = append(g.unread, "idle_notice_after: the roster's config could not be read: "+err.Error())
 		return

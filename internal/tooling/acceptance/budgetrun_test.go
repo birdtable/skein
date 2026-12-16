@@ -3,11 +3,13 @@
 package acceptance
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,19 +30,27 @@ import (
 // mean of them.
 const budgetRuns = 3
 
+// budgetFewAgents is the roster the growth is measured from, against the
+// fleet's 40.
+const budgetFewAgents = 10
+
 // The Engine's budget run: a real skein-engine and the worker it starts,
 // on the made-up fleet's database written through the store's own writer
 // (perf.WriteFleetDB), at two sizes of the same 40 agents. At each it
-// warms up, serves each command budgetRuns times (a status, a send, an up
-// that changes nothing, and a park the worker serves and refuses), none of
+// warms up, serves each command budgetRuns times (a status, a send and an
+// up that changes nothing, each the mean of the runs no round of the
+// worker overlapped, and a park the worker serves and refuses), none of
 // them running into the database's memory bound, reading the Engine's own
 // cost around each, and the worker's for the park, and
 // then reads the worker's rounds as the worker measured them, from the
-// same skein engine --json a person reads. It prints the table of a round
-// and each command at both sizes, and at the epic's sizes fails on a
-// limit of internal/tooling/perf/budget.json broken: a count at the large
-// size, or its ratio over the small. The limits are the epic's sizes'
-// figures, so a run at the small sizes prints the table and holds none.
+// same skein engine --json a person reads. Around each command line it
+// logs the door's routes each asker called and their time: a reader whose
+// time grows with the history is one a command still reads whole. It
+// prints the table of a round and each command at both sizes, and at the
+// epic's sizes fails on a limit of internal/tooling/perf/budget.json
+// broken: a count at the large size, or its ratio over the small. The
+// limits are the epic's sizes' figures, so a run at the small sizes prints
+// the table and holds none.
 //
 // It runs only with SKEIN_BENCH=1. SKEIN_BUDGET_SCALE=1 takes the epic's
 // sizes, three weeks past 200 MB against three days, built only on a
@@ -70,11 +80,14 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	}
 	rs, rl := budgetRun(t, cache, small), budgetRun(t, cache, large)
 	t.Log("\n" + perf.Table(rs, rl, limits))
+	// the roster's growth: the small history's agents again, 10 of them against its 40
+	few := budgetRun(t, cache, perf.FewAgents(small, budgetFewAgents))
+	t.Log("\n" + perf.AgentsTable(few, rs, limits))
 	if !scale {
 		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
 		return
 	}
-	for _, broken := range perf.Check(rs, rl, limits) {
+	for _, broken := range append(perf.Check(rs, rl, limits), perf.CheckAgents(few, rs, limits)...) {
 		t.Error(broken)
 	}
 }
@@ -109,6 +122,9 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		t.Fatalf("the fleet's ledger: %d lines, %v", n, err)
 	}
 	t.Logf("%d agents, %d days: the ledger's %d lines appended in %s", s.Agents, s.Days, s.Agents*s.Days*s.Ledger, time.Since(began).Round(time.Second))
+	if n, err := perf.AppendRecentEvents(build, fleetDB, s, time.Now()); err != nil || n != s.Agents*s.Recent {
+		t.Fatalf("the fleet's day in the window: %d events, %v", n, err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
@@ -118,7 +134,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	if _, err := client.Own(ctx, spec.Fleet{Name: perf.Project, File: roster}); err != nil {
 		t.Fatalf("own %s: %v\n%s", perf.Project, err, engine.Out())
 	}
-	warm := workerRounds(ctx, t, client, time.Time{}, 1) // the cold start's round, which a steady round is not
+	warm := workerRounds(ctx, t, client, time.Time{}) // the cold start's round, which a steady round is not
 	mark := warm[len(warm)-1].At
 
 	out := perf.Run{Agents: s.Agents, Days: s.Days}
@@ -136,8 +152,28 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / float64(len(rounds))
 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
 	}
+	if heap, ok := workerHeap(ctx, t, client); ok {
+		c.Counts[perf.HeapInuse] = heap
+	}
 	out.Costs = append([]perf.Cost{c}, out.Costs...)
 	return out
+}
+
+// workerHeap is the fleet's worker's Go heap in use, as it last told the
+// Engine, once its rounds ran: what its window of the day's events keeps,
+// and what its next collection frees. false where no worker told one.
+func workerHeap(ctx context.Context, t *testing.T, client engineclient.Client) (float64, bool) {
+	t.Helper()
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	for _, p := range own.Processes {
+		if p.Fleet == perf.Project && p.GoHeapInuse != nil {
+			return float64(*p.GoHeapInuse), true
+		}
+	}
+	return 0, false
 }
 
 // budgetRoster is the roster init writes for the made-up fleet, grown to
@@ -165,13 +201,24 @@ func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...s
 
 // served is what the Engine spent serving args, the mean of budgetRuns
 // runs: its own allocations and calls into C around each, less what the
-// reading of them costs.
+// reading of them costs. The Engine's cost is every asker's, so a run a
+// round of the worker overlapped counts that round's door reads too: the
+// mean is of the runs no round the worker has told of overlapped, or of
+// every run where each was, said. It makes budgetRuns runs and waits for
+// no round after them: each send writes ledger lines a round then reads,
+// and a longer phase takes in the safety rounds that catch up on them, so
+// either would raise the rounds' lines measured beside the commands.
 func served(ctx context.Context, t *testing.T, client engineclient.Client, run func(...string) clitest.Result, args []string) perf.Cost {
 	t.Helper()
 	reading := costDelta(t, engineCost(ctx, t, client), engineCost(ctx, t, client))
-	c := perf.Cost{What: args[0], Runs: budgetRuns, Counts: map[string]float64{}}
+	type ran struct {
+		when interval
+		cost spent
+	}
+	var runs []ran
+	was := engineRoutes(ctx, t, client)
 	for range budgetRuns {
-		before := engineCost(ctx, t, client)
+		before, from := engineCost(ctx, t, client), time.Now()
 		r := run(args...)
 		if r.Code > 1 { // 1 is a refusal said, as a send's wake of an agent with no remote here: served all the same
 			t.Fatalf("%s: exit %d:\n%s", strings.Join(args, " "), r.Code, r.Out())
@@ -182,8 +229,24 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 			t.Fatalf("%s: a read ran into the database's bound:\n%s", strings.Join(args, " "), r.Out())
 		}
 		d := costDelta(t, before, engineCost(ctx, t, client))
-		c.Counts[perf.AllocBytes] += max(d.AllocBytes-reading.AllocBytes, 0) / budgetRuns
-		c.Counts[perf.CgoCalls] += max(d.CgoCalls-reading.CgoCalls, 0) / budgetRuns
+		runs = append(runs, ran{interval{from, time.Now()}, spent{max(d.AllocBytes-reading.AllocBytes, 0), max(d.CgoCalls-reading.CgoCalls, 0)}})
+	}
+	logRoutes(t, args[0], was, engineRoutes(ctx, t, client), len(runs))
+	rounds := workerRounds(ctx, t, client, runs[0].when.from.Add(-time.Minute)) // every round that could overlap a run
+	var clean []ran
+	for _, r := range runs {
+		if !slices.ContainsFunc(rounds, func(x spec.EngineRound) bool { return span(x).overlaps(r.when) }) {
+			clean = append(clean, r)
+		}
+	}
+	if len(clean) == 0 {
+		t.Logf("%-6s every run of %d overlapped a round of the worker: the mean is of them all", args[0], len(runs))
+		clean = runs
+	}
+	c := perf.Cost{What: args[0], Runs: len(clean), Counts: map[string]float64{}}
+	for _, r := range clean {
+		c.Counts[perf.AllocBytes] += r.cost.AllocBytes / float64(len(clean))
+		c.Counts[perf.CgoCalls] += r.cost.CgoCalls / float64(len(clean))
 	}
 	return c
 }
@@ -301,6 +364,47 @@ func workerServed(ctx context.Context, t *testing.T, client engineclient.Client,
 	}
 }
 
+// routeKey is a door route by the asker that called it.
+type routeKey struct{ route, asker string }
+
+// routeSpent is a route's calls and their time, in all.
+type routeSpent struct{ calls, ms float64 }
+
+// engineRoutes is the Engine's door routes, each by asker, read now.
+func engineRoutes(ctx context.Context, t *testing.T, client engineclient.Client) map[routeKey]routeSpent {
+	t.Helper()
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatalf("the Engine's own run: %v", err)
+	}
+	out := map[routeKey]routeSpent{}
+	for _, r := range own.Routes {
+		out[routeKey{r.Route, r.Asker}] = routeSpent{float64(r.Calls), float64(r.Calls) * r.MeanMS}
+	}
+	return out
+}
+
+// logRoutes logs, per run of what's runs, each route's calls and time from
+// was to now, the most time first: the readers a command asks the Engine
+// for, and the worker's beside it.
+func logRoutes(t *testing.T, what string, was, now map[routeKey]routeSpent, runs int) {
+	t.Helper()
+	type row struct {
+		k routeKey
+		d routeSpent
+	}
+	var rows []row
+	for k, n := range now {
+		if d := (routeSpent{n.calls - was[k].calls, n.ms - was[k].ms}); d.calls > 0 {
+			rows = append(rows, row{k, d})
+		}
+	}
+	slices.SortFunc(rows, func(a, b row) int { return cmp.Compare(b.d.ms, a.d.ms) })
+	for _, r := range rows {
+		t.Logf("%-6s route %-28s asker %-14s calls %5.1f  ms %8.1f  per run", what, r.k.route, r.k.asker, r.d.calls/float64(runs), r.d.ms/float64(runs))
+	}
+}
+
 // spent is an Engine's allocations and calls into C, as counts.
 type spent struct{ AllocBytes, CgoCalls float64 }
 
@@ -323,10 +427,10 @@ func costDelta(t *testing.T, before, after spec.EngineCost) spent {
 	return spent{AllocBytes: float64(after.AllocBytes - before.AllocBytes), CgoCalls: float64(after.CgoCalls - before.CgoCalls)}
 }
 
-// workerRounds waits, within ctx, for at least n rounds the Engine's
-// worker measured after since, which ride on the memory it tells every
-// engine.MemoryEvery, and returns them.
-func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time, n int) []spec.EngineRound {
+// workerRounds waits, within ctx, for a round the Engine's worker measured
+// after since, which ride on the memory it tells every engine.MemoryEvery,
+// and returns every one after since it told.
+func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time) []spec.EngineRound {
 	t.Helper()
 	for {
 		own, err := client.OwnRun(ctx)
@@ -341,12 +445,12 @@ func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client,
 				}
 			}
 		}
-		if len(after) >= n {
+		if len(after) > 0 {
 			return after
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("the worker told no %d rounds after %s: %v", n, since.Format(time.RFC3339), ctx.Err())
+			t.Fatalf("the worker told no round after %s: %v", since.Format(time.RFC3339), ctx.Err())
 		case <-time.After(time.Second):
 		}
 	}
@@ -359,7 +463,7 @@ func workerRounds(ctx context.Context, t *testing.T, client engineclient.Client,
 // command ended.
 func alone(ctx context.Context, t *testing.T, client engineclient.Client, since time.Time) []spec.EngineRound {
 	t.Helper()
-	rounds := workerRounds(ctx, t, client, since, 1)
+	rounds := workerRounds(ctx, t, client, since)
 	own, err := client.OwnRun(ctx)
 	if err != nil {
 		t.Fatalf("the Engine's own run: %v", err)
@@ -389,7 +493,7 @@ func alone(ctx context.Context, t *testing.T, client engineclient.Client, since 
 	if len(out) > 0 {
 		return out
 	}
-	return workerRounds(ctx, t, client, last, 1)
+	return workerRounds(ctx, t, client, last)
 }
 
 // interval is a round's or a served command's time, from its start to its end.

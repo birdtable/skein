@@ -45,7 +45,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load), plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
-			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor, onMemory.Load))
+			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
 		}
 	}
 	// the lines the round before printed, which this one does not print again
@@ -135,8 +135,11 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(ctx, fl.Roster, &st)
-			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), stuckRosterFindings))
+			_, due, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), stuckRosterFindings))
 			untold.Say(err, ui.Warn, con.Info)
+			if !due.At.IsZero() {
+				p.AddDue(due) // a finding comes due on its own: the next round waits for it, not for the safety round
+			}
 			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C

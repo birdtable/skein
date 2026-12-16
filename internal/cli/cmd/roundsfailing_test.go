@@ -37,7 +37,7 @@ func TestAFailedRoundWritesNoWatchLineAndSaysWhyOnce(t *testing.T) { //nolint:pa
 	if fl == nil {
 		t.Fatal(code)
 	}
-	p.fake.Fail["list"] = errors.New("signed out")
+	p.fake.Fail["listall"] = errors.New("signed out")
 	cost := &engine.Rounds{Now: time.Now}
 	// waitFor rewrites the roster, unchanged, a round each time, until
 	// cost keeps n rounds

@@ -13,64 +13,96 @@ import (
 
 // KeptEvents is a fleet's events for a reader that reads the same window again
 // and again as it slides, a round of the Engine's worker: it keeps the rows
-// it read and asks the Engine only for those past its last one, with the
-// count of the rows the Engine holds up to it. A count that differs from the
-// rows kept (a row that landed behind the last one, one deleted) or none
-// answered, a first read and a window that does not slide forward each read
-// every row again. A read that fails is unread, as Events says it, and
-// leaves what was kept as it was (R5).
+// it read, split by agent, one copy of each, and asks the Engine only for
+// those past its last one, with the count of the rows the Engine holds up to
+// it. A count that differs from the rows kept (a row that landed behind the
+// last one, one deleted) or none answered, a first read and a window that
+// does not slide forward each read every row again. A read that fails is
+// unread, as Events says it, and leaves what was kept as it was (R5).
 type KeptEvents struct {
 	Events
-	mu   sync.Mutex
-	held map[keptKey]kept
+	mu    sync.Mutex
+	held  map[string]kept // by project
+	keeps uint64          // the keeps so far, which numbers each
 }
 
-// A keptKey is one fleet's rows of one kind.
-type keptKey struct{ project, kind string }
-
-// kept is the rows of a window, oldest first, as the store orders them.
+// kept is the rows of a window by agent, each agent's oldest first as the
+// store orders them, and the window's last row. keep numbers it, so a read
+// that extends it knows whether another read kept the project since.
 type kept struct {
 	from, to time.Time
-	rows     []spec.SpoolEvent
+	last     spec.EventCursor
+	keep     uint64
+	by       map[string][]spec.SpoolEvent
 }
 
-// Between is project's events from from to to, of every kind.
-func (k *KeptEvents) Between(project string, from, to time.Time) (spec.SpoolRead, error) {
-	return k.OfKind(project, "", from, to)
+// A Split is a window's events by agent, each agent's oldest first and cut
+// to its length, so a reader's append never reaches the rows kept; and what
+// could not be read, as a spec.SpoolRead says it.
+type Split struct {
+	ByAgent        map[string][]spec.SpoolEvent
+	Unread, Behind []string
 }
 
-// OfKind is project's rows of kind from from to to, read past the rows kept
-// where it can be, and every row again where it can't.
-func (k *KeptEvents) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
+// SplitByAgent is events, a window oldest first, by agent, each agent's in
+// the window's order: a copy of each row, so the window's own slice is not
+// kept.
+func SplitByAgent(events []spec.SpoolEvent) map[string][]spec.SpoolEvent {
+	n := map[string]int{}
+	for _, e := range events {
+		n[e.Agent]++
+	}
+	out := make(map[string][]spec.SpoolEvent, len(n))
+	for _, e := range events {
+		rows, ok := out[e.Agent]
+		if !ok {
+			rows = make([]spec.SpoolEvent, 0, n[e.Agent])
+		}
+		out[e.Agent] = append(rows, e)
+	}
+	return out
+}
+
+// Split is project's events from from to to, of every kind, by agent: read
+// past the rows kept where it can be, and every row again where it can't.
+func (k *KeptEvents) Split(project string, from, to time.Time) (Split, error) {
 	from, to = from.Truncate(time.Microsecond), to.Truncate(time.Microsecond) // the store's precision
-	key := keptKey{project, kind}
 	k.mu.Lock()
-	prev, ok := k.held[key]
+	prev, ok := k.held[project]
 	k.mu.Unlock()
 	if ok && !from.Before(prev.from) && !to.Before(prev.to) {
-		if got, done := k.after(key, prev, from, to); done {
+		if got, done := k.after(project, prev, from, to); done {
 			return got, nil
 		}
 	}
-	got, err := k.Events.OfKind(project, kind, from, to)
-	if err == nil && len(got.Unread) == 0 {
-		k.keep(key, kept{from: from, to: to, rows: slices.Clone(got.Events)})
+	got, err := k.OfKind(project, "", from, to)
+	if err != nil || len(got.Unread) > 0 {
+		return Split{Unread: got.Unread, Behind: got.Behind}, err
 	}
-	return got, err
+	w := kept{from: from, to: to, by: SplitByAgent(got.Events)}
+	if n := len(got.Events); n > 0 {
+		w.last = cursorOf(got.Events[n-1])
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return Split{ByAgent: k.keep(project, w), Behind: got.Behind}, nil
 }
 
 // after is the window from from to to as prev and the rows past its last
-// one make it, and whether it is: false where there is no last row, the
-// read failed, or the Engine's count differs from the rows prev keeps.
-func (k *KeptEvents) after(key keptKey, prev kept, from, to time.Time) (spec.SpoolRead, bool) {
-	start := slices.IndexFunc(prev.rows, func(e spec.SpoolEvent) bool { return !e.TS.Before(from) })
-	if start < 0 || k.Reads == nil {
-		return spec.SpoolRead{}, false
+// one make it, and whether it is: false where prev keeps no row in it, the
+// Engine reads no cursor, or its count differs from the rows prev keeps
+// from from.
+func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split, bool) {
+	held := 0
+	for _, rows := range prev.by {
+		held += len(rows) - firstFrom(rows, from)
 	}
-	held := prev.rows[start:]
+	if held == 0 || k.Reads == nil {
+		return Split{}, false
+	}
 	inc, ok := k.Reads(k.State).(spec.EngineEventIncrements)
 	if !ok {
-		return spec.SpoolRead{}, false
+		return Split{}, false
 	}
 	wait := k.Deadline
 	if wait <= 0 {
@@ -78,79 +110,107 @@ func (k *KeptEvents) after(key keptKey, prev kept, from, to time.Time) (spec.Spo
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the EventSource port takes no context
 	defer cancel()
-	last := held[len(held)-1]
 	type past struct {
 		rows    []spec.SpoolEvent
 		n       int
 		counted bool
 	}
 	got, err := within(ctx, wait, func(ctx context.Context) (past, error) {
-		rows, n, counted, err := inc.EventsAfter(ctx, key.project, key.kind, from, to, spec.EventCursor{At: last.TS, ID: last.ID})
+		rows, n, counted, err := inc.EventsAfter(ctx, project, "", from, to, prev.last)
 		return past{rows, n, counted}, err
 	})
 	if ctx.Err() != nil {
 		err = fmt.Errorf("no answer within %s", wait)
 	}
 	if err != nil {
-		return spec.SpoolRead{Unread: []string{"skein-engine's event rows: " + err.Error()}}, true
+		return Split{Unread: []string{"skein-engine's event rows: " + err.Error()}}, true
 	}
-	if !got.counted || got.n != len(held) {
-		return spec.SpoolRead{}, false
+	if !got.counted || got.n != held {
+		return Split{}, false
 	}
-	return spec.SpoolRead{Events: k.extend(key, prev, start, got.rows, from, to)}, true
+	return Split{ByAgent: k.extend(project, prev, from, to, got.rows)}, true
 }
 
-// extend keeps prev's rows from start with past after them as key's window,
-// and is that window, its capacity cut to its length. The rows past go into
-// the room after prev's, which no reader was handed: each reader's window
-// ends where its rows do, so a later round's rows are never in an earlier
-// one's, and a round reads past no copy of the day it already holds. Where
-// another read kept key since prev, the window is a copy.
-func (k *KeptEvents) extend(key keptKey, prev kept, start int, past []spec.SpoolEvent, from, to time.Time) []spec.SpoolEvent {
+// extend keeps prev's rows from from, with past after them, as project's
+// window, and is that window by agent. The rows past go into the room after
+// each agent's kept rows, which no reader was handed: each reader's rows end
+// where its window's do, so a later round's rows are never in an earlier
+// one's. Where another read kept project since prev, the rows are a copy.
+func (k *KeptEvents) extend(project string, prev kept, from, to time.Time, past []spec.SpoolEvent) map[string][]spec.SpoolEvent {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	cur := k.held[key]
-	var rows []spec.SpoolEvent
-	if len(cur.rows) == len(prev.rows) && len(prev.rows) > 0 && &cur.rows[0] == &prev.rows[0] {
-		rows = append(prev.rows[start:], past...)
-	} else {
-		rows = append(slices.Clone(prev.rows[start:]), past...)
+	inPlace := k.held[project].keep == prev.keep
+	w := kept{from: from, to: to, last: prev.last, by: make(map[string][]spec.SpoolEvent, len(prev.by))}
+	for agent, rows := range prev.by {
+		rows = rows[firstFrom(rows, from):]
+		if len(rows) == 0 {
+			continue
+		}
+		if !inPlace {
+			rows = slices.Clone(rows)
+		}
+		w.by[agent] = rows
 	}
-	k.held[key] = kept{from: from, to: to, rows: rows}
-	return slices.Clip(rows)
+	for _, e := range past {
+		w.by[e.Agent] = append(w.by[e.Agent], e)
+	}
+	if n := len(past); n > 0 {
+		w.last = cursorOf(past[n-1])
+	}
+	return k.keep(project, w)
 }
 
-// keep holds w as key's rows.
-func (k *KeptEvents) keep(key keptKey, w kept) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
+// keep holds w as project's window, numbered past every keep before it,
+// and is its rows by agent, each cut to its length. k.mu is held.
+func (k *KeptEvents) keep(project string, w kept) map[string][]spec.SpoolEvent {
 	if k.held == nil {
-		k.held = map[keptKey]kept{}
+		k.held = map[string]kept{}
 	}
-	k.held[key] = w
+	k.keeps++
+	w.keep = k.keeps
+	k.held[project] = w
+	out := make(map[string][]spec.SpoolEvent, len(w.by))
+	for agent, rows := range w.by {
+		out[agent] = slices.Clip(rows)
+	}
+	return out
 }
 
-// KeptEvents is an event source.
-var _ spec.EventSource = (*KeptEvents)(nil)
+// firstFrom is the index of rows' first row at or after from, len(rows)
+// where none is.
+func firstFrom(rows []spec.SpoolEvent, from time.Time) int {
+	i, _ := slices.BinarySearchFunc(rows, from, func(e spec.SpoolEvent, t time.Time) int {
+		if e.TS.Before(t) {
+			return -1
+		}
+		return 1
+	})
+	return i
+}
+
+// cursorOf is the cursor at e.
+func cursorOf(e spec.SpoolEvent) spec.EventCursor { return spec.EventCursor{At: e.TS, ID: e.ID} }
 
 // kepts is the KeptEvents of each state folder this process has read through
-// WiredKept.
+// WiredSplit.
 var kepts = struct { //nolint:gochecknoglobals // a long-lived reader's rows, kept between its rounds
 	sync.Mutex
 	by map[string]*KeptEvents
 }{by: map[string]*KeptEvents{}}
 
-// WiredKept is Wired for a reader that reads project's window again each
-// round: through a KeptEvents of d's state folder where the build wired Events,
-// and as Wired reads it otherwise.
-func WiredKept(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRead, error) {
+// WiredSplit is project's events from from to to by agent, for a reader
+// that reads the window again each round: through a KeptEvents of d's
+// state folder where the build wired Events, and as Wired reads it,
+// split, otherwise.
+func WiredSplit(d paths.Dirs, project string, from, to time.Time) (Split, error) {
 	src, err := spec.WiredEvents(d.State)
 	if err != nil {
-		return spec.SpoolRead{}, err
+		return Split{}, err
 	}
 	ev, ok := src.(Events)
 	if !ok {
-		return src.Between(project, from, to)
+		got, err := src.Between(project, from, to)
+		return Split{ByAgent: SplitByAgent(got.Events), Unread: got.Unread, Behind: got.Behind}, err
 	}
 	kepts.Lock()
 	k := kepts.by[d.State]
@@ -159,5 +219,5 @@ func WiredKept(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRead
 		kepts.by[d.State] = k
 	}
 	kepts.Unlock()
-	return k.Between(project, from, to)
+	return k.Split(project, from, to)
 }
