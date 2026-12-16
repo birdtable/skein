@@ -12,7 +12,10 @@ package hook
 // need the Engine (needsTheEngine: the closed guards, gate and ask) refuse
 // then, since a push or an answer past them cannot be taken back; any other
 // event passes (R9). An Engine that is down, a fleet it keeps no database
-// for and an event that can't be read refuse every tool call.
+// for and an event that can't be read refuse every tool call. An Engine that
+// is restarting (its lock held while its socket takes no call) is asked
+// again, up to restartWait from the call's start, before a tool call is
+// refused, and the refusal then says it is restarting, not stopped.
 
 import (
 	"bytes"
@@ -27,6 +30,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -49,9 +53,7 @@ func engineOf(d paths.Dirs) spec.EngineHook {
 }
 
 // hooksOwn is an event only the hook's own process answers (ErrHooksOwn).
-func hooksOwn(event, guard string) bool {
-	return event == EvSessionStart || event == EvFileChanged || (event == EvStop && guard == WaitAtStop)
-}
+func hooksOwn(event, guard string) bool { return hookask.Own(event, guard) }
 
 // The sentences of a tool call refused for want of the engine's answer, each
 // followed on the hook's last line by its token and retry (domain/words).
@@ -68,18 +70,35 @@ const (
 	eventUnread = "skein couldn't read this tool call, so it can't let it through. Retrying won't help: tell your lead."
 	// notSetUp: the engine keeps no database for the fleet on this machine.
 	notSetUp = "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead."
+	// restarting: the Engine held its lock but took no call for the whole
+	// wait, in seconds: an install's swap or a start that outlasted it.
+	restarting = "skein's Engine is restarting and didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again in a minute; if it keeps failing, tell your lead."
 	// hooksNotAnswered: the engine answers no hook's question, so it is of
 	// a release older than the hook's.
 	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s --apply"
 )
 
-// beforeTheDeadline is how long before the entry's own deadline the ask is
-// given up, so that the hook says why once, itself.
-const beforeTheDeadline = 100 * time.Millisecond
+// restartWait, restartPoll and downAgain are hookask's Waits for an Engine
+// that is restarting (hookask.Waits says each), and aloneReserve what the
+// plain PreToolUse entry keeps of its deadline to answer alone. Vars so a
+// test can move them.
+var (
+	restartWait  = hookask.Default().Restart   //nolint:gochecknoglobals // a test moves it
+	restartPoll  = hookask.Default().Poll      //nolint:gochecknoglobals // a test moves it
+	downAgain    = hookask.Default().DownAgain //nolint:gochecknoglobals // a test moves it
+	aloneReserve = hookask.Default().Reserve   //nolint:gochecknoglobals // a test moves it
+)
 
-// aloneReserve is what the plain PreToolUse entry keeps of its deadline to
-// answer alone once the engine has not answered. A var so a test can move it.
-var aloneReserve = 500 * time.Millisecond //nolint:gochecknoglobals // a test moves it
+// plainAsk is how long the plain PreToolUse entry waits for one answer
+// before it answers alone (hookask.Waits' Plain).
+var plainAsk = hookask.Default().Plain //nolint:gochecknoglobals // read with the vars above
+
+// waits are the Waits the hook asks with: hookask's, as the tests moved them.
+func waits() hookask.Waits {
+	w := hookask.Default()
+	w.Reserve, w.Restart, w.Poll, w.DownAgain, w.Plain = aloneReserve, restartWait, restartPoll, downAgain, plainAsk
+	return w
+}
 
 // keyAlone is the data key each record of a question answered alone carries:
 // how long, in milliseconds, the engine was waited for.
@@ -103,38 +122,33 @@ func needsTheEngine(event, guard string) bool {
 // asks is whether the event is put to the engine: one is wired, skein
 // started the session, and the event is not the hook's own.
 func asks(event, guard string, d Deps) bool {
-	return d.Engine != nil && d.Env.Skein() && !hooksOwn(event, guard)
+	return d.Handed != nil || (d.Engine != nil && d.Env.Skein() && !hooksOwn(event, guard))
 }
 
 // askEngine puts the event to d.Engine, writes out the answer, or what
-// unanswered says, and is the exit status.
+// unanswered says, and is the exit status. An ask the small hook program
+// handed on (d.Handed) is not put again: its error is the one decided on.
 func askEngine(runtime, event, guard string, d Deps) int {
 	payload, err := io.ReadAll(d.In)
-	if err != nil {
+	if err != nil || (d.Handed != nil && d.Handed.Cause == hookask.CauseUnread) {
 		return unanswered(event, guard, reasons.CauseEventUnread, eventUnread, nil, d)
 	}
-	ctx := d.ctx()
-	began := time.Now()
-	var by time.Time
-	if end, ok := ctx.Deadline(); ok {
-		keep := beforeTheDeadline
-		if alone(event, guard) {
-			keep = aloneReserve
-		}
-		by = end.Add(-keep)
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, by)
-		defer cancel()
+	var (
+		id    string
+		a     spec.HookAnswer
+		began time.Time
+	)
+	if h := d.Handed; h != nil {
+		id, err, began = h.ID, h.Err(), time.Now().Add(-h.Waited)
+	} else {
+		id = hooks.NewID(d.Now())
+		asked := hookask.Ask(d.ctx(), d.Engine, hookask.Question{Runtime: runtime, Event: event, Guard: guard,
+			Payload: payload, Env: d.Env, ID: id, Started: d.Now(), Alone: alone(event, guard)}, waits())
+		a, err, began = asked.Answer, asked.Err, asked.Began
 	}
-	e, id := d.Env, hooks.NewID(d.Now())
-	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
-		Contract: spec.DoorVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
-		Payload: bytes.Clone(payload), Started: d.Now(), By: by,
-		Caller: spec.HookCaller{Project: e.Project, Agent: e.Agent, Run: e.Run, StartID: e.StartID, InstanceOf: e.InstanceOf,
-			Config: e.Config, LaunchContract: e.Contract, Home: e.Home, Account: e.Account, AccountBy: e.AccountBy,
-			PID: e.PID, Carried: e.Carried},
-	})
 	switch {
+	case errors.Is(err, spec.ErrEngineRestarting):
+		return unanswered(event, guard, reasons.CauseEngineRestarting, fmt.Sprintf(restarting, int(restartWait/time.Second)), payload, d)
 	case errors.Is(err, spec.ErrEngineDown):
 		return unanswered(event, guard, reasons.CauseEngineDown, reasons.NotUp(), payload, d) // the command is a person's to type: the hook starts nothing
 	case errors.Is(err, spec.ErrFleetNotSetUp):
@@ -158,6 +172,11 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	return a.Exit
 }
 
+// askBy is hookask's AskBy under the hook's waits.
+func askBy(event, guard string, began, end time.Time) time.Time {
+	return hookask.AskBy(event, guard, began, end, waits())
+}
+
 // unasked is a question the engine gave no answer: its id, how long it was
 // waited for, and the token of why.
 type unasked struct {
@@ -174,7 +193,7 @@ type unasked struct {
 // (R5).
 func answerAlone(runtime, event string, payload []byte, q unasked, d Deps) int {
 	d.In = bytes.NewReader(payload)
-	d.Engine = nil
+	d.Engine, d.Handed = nil, nil
 	d.alone = true
 	d.answers(q.question)
 	d.Record = markedAlone(d.Record, q.waited, q.code)

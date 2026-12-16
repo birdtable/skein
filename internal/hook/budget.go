@@ -5,48 +5,43 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
-// Timeouts, in seconds, each the hook's own (hooks, timeout). Recording is
-// D1's 2 seconds; SessionStart reads git for the brief; a gate may fetch
-// the phase within a fetch's limit, tried twice (D6, B-496), and then read
-// what a push carries;
-// SessionEnd shares the runtime's 1.5 second budget; the stop's wait lasts a
-// day, past which a session at its prompt waits for FileChanged alone.
+// Timeouts, in seconds, each the hook's own (hooks, timeout): hookask's
+// table, which the small hook program reads too (hookask.Budget).
 const (
-	timeoutRecord = 2
-	timeoutBrief  = 10
-	timeoutGuard  = 40
-	timeoutEnd    = 1
-	timeoutWake   = 5
-	timeoutWait   = 86400
+	timeoutRecord = hookask.TimeoutRecord
+	timeoutTool   = hookask.TimeoutTool
+	timeoutBrief  = hookask.TimeoutBrief
+	timeoutGuard  = hookask.TimeoutGuard
+	timeoutEnd    = hookask.TimeoutEnd
+	timeoutWake   = hookask.TimeoutWake
+	timeoutWait   = hookask.TimeoutWait
 )
 
 // margin is what an entry keeps of its budget for itself: Run's deadline is
 // the budget less this, so the entry answers before the runtime would kill it.
 // A var so a test can move it.
-var margin = 500 * time.Millisecond //nolint:gochecknoglobals // a test moves it
+var margin = hookask.Margin //nolint:gochecknoglobals // a test moves it
 
 // budgetOf is the budget in seconds of the entry for event and guard (the
-// word after the event, "" on a plain entry). The plugin's hooks.json and
-// Run's deadline both read it, so the two never differ.
-func budgetOf(event, guard string) int {
-	switch {
-	case event == EvPreToolUse && guard != "":
-		return timeoutGuard
-	case event == EvSessionStart && guard == WakeAtBind:
-		return timeoutWake
-	case event == EvStop && guard == WaitAtStop:
-		return timeoutWait
-	case event == EvSessionStart:
-		return timeoutBrief
-	case event == EvSessionEnd:
-		return timeoutEnd
-	case event == EvFileChanged:
-		return timeoutWake
+// word after the event, "" on a plain entry): hookask's, which the plugin's
+// hooks.json, Run's deadline and the small hook program all read, so they
+// never differ.
+func budgetOf(event, guard string) int { return hookask.Budget(event, guard) }
+
+// deadlineOf is when the entry for event and guard, started at now, must
+// have answered: its budget less margin, or, for an ask the small hook
+// program handed on, that program's own deadline where it is earlier, since
+// the runtime's timeout started with that program and not with this one.
+func deadlineOf(event, guard string, handed *hookask.Handed, now time.Time) time.Time {
+	deadline := now.Add(time.Duration(budgetOf(event, guard))*time.Second - margin)
+	if handed != nil && !handed.By.IsZero() {
+		deadline = hookask.Earliest(deadline, handed.By)
 	}
-	return timeoutRecord
+	return deadline
 }
 
 // Run handles one event of one runtime and returns the exit code: 0, or 2
@@ -59,7 +54,7 @@ func budgetOf(event, guard string) int {
 // is slow, exits 0 where even that did not finish.
 func Run(runtime, event, guard string, d Deps) int {
 	budget := budgetOf(event, guard)
-	ctx, cancel := context.WithTimeout(d.ctx(), time.Duration(budget)*time.Second-margin)
+	ctx, cancel := context.WithDeadline(d.ctx(), deadlineOf(event, guard, d.Handed, time.Now()))
 	defer cancel()
 	d.Ctx = ctx
 	done := make(chan int, 1)

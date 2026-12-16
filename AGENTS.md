@@ -75,7 +75,7 @@ run).
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run. It also holds the hook's p99 under 300 ms
-    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine's worker (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
+    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine's worker (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein` or `cmd/skein-hook`, and the small hook program's size and best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
     no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`).
   - `task release-mac`, the release tier: every member of every tier over every package, and every
@@ -363,7 +363,9 @@ keeping its lines, each marked answered alone with why, for the Engine to take i
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
 guards, gate and ask), saying what failed with its reason token, and any other event passes.
 An Engine that is down refuses every tool call, saying skein is not up and `skein engine
-start`; so do a fleet with no database and a tool call that can't be read. Nothing is
+start`; so do a fleet with no database and a tool call that can't be read. One restarting,
+its lock held while its socket takes no call, is waited for up to 10 s, and a tool call it
+does not answer then is refused as restarting (`engine_restarting`), not as down. Nothing is
 started. An answer ready too near that limit is not given, and its record never says allow,
 and `skein doctor` counts the last hour's tool calls answered alone and refused for want of
 an answer. The engine
@@ -400,6 +402,9 @@ funny. The CLI can't.
 ## Repo orientation
 
     cmd/skein/             main
+    cmd/skein-hook/        the small hook program: reads the session's environment and the event,
+                           asks skein-engine and writes its answer out; anything else, and an ask
+                           the Engine did not answer, it hands to skein beside it (app/hookask)
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
                            state folder): opens the machine's database, listens on a
                            socket in skein's sockets folder (the run folder, else its own
