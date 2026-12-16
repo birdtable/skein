@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestTheHookAsksTheAskGuardWithAFreshPhase(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	golden(t, "deny-ask-builder-2-night.json", x.out.String())
-	if k := x.kinds(); len(k) != 1 || k[0] != "guard.decision" || x.events[0].Str("decision") != "deny" {
+	if k := x.kinds(); len(k) != 2 || k[0] != "tool.before" || k[1] != "guard.decision" || x.events[1].Str("decision") != "deny" {
 		t.Errorf("%v", k)
 	}
 	hub := newFixture(t, "hub", "night")
@@ -57,7 +58,7 @@ func TestTheHookAsksTheAskGuardWithAFreshPhase(t *testing.T) {
 		t.Error("ask = [hub] and the hub's question was not recorded")
 	}
 	golden(t, "deny-ask-hub-night.json", hub.out.String())
-	if k := hub.kinds(); len(k) != 1 || k[0] != "guard.decision" || hub.events[0].Str("decision") != "record" || hub.events[0].Str("question") != "Which repo?" {
+	if k := hub.kinds(); len(k) != 2 || k[0] != "tool.before" || k[1] != "guard.decision" || hub.events[1].Str("decision") != "record" || hub.events[1].Str("question") != "Which repo?" {
 		t.Errorf("the hub's recorded question: %v %+v", k, hub.events)
 	}
 	y := newFixture(t, "builder-2", "building")
@@ -118,13 +119,13 @@ func TestTheHookFeedsTheGateWhatTheLineNeeds(t *testing.T) {
 		"git status",
 	} {
 		y := newFixture(t, "builder-2", "paused")
-		if y.run("PreToolUse", GuardGate, bash(c)); denied(t, y) != "" || y.phase.Calls != 0 || len(y.events) != 0 {
+		if y.run("PreToolUse", GuardGate, bash(c)); denied(t, y) != "" || y.phase.Calls != 0 || !slices.Equal(y.kinds(), []string{"tool.before"}) {
 			t.Errorf("%q: denied, or the phase was read (%d) for a command the gate does not hold", c, y.phase.Calls)
 		}
 	}
 	hub := newFixture(t, "hub", "paused")
 	hub.outErr = errors.New("what the push carries was read")
-	if hub.run("PreToolUse", GuardGate, bash("git push origin main")); denied(t, hub) != "" || hub.events[0].Str("decision") != "allow" {
+	if hub.run("PreToolUse", GuardGate, bash("git push origin main")); denied(t, hub) != "" || len(hub.events) != 2 || hub.events[1].Str("decision") != "allow" {
 		t.Errorf("a push to the phase's own repo was held, or read what it carries: %q", denied(t, hub))
 	}
 	docs := newFixture(t, "builder-2", "paused")

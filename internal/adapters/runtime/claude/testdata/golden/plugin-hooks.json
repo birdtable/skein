@@ -180,6 +180,7 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "^(?!(AskUserQuestion|Bash|Monitor|PowerShell)$)",
         "hooks": [
           {
             "type": "command",
