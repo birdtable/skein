@@ -138,19 +138,24 @@ type EngineRound struct {
 	LedgerAsks  int64             `json:"ledger_asks"`
 	LedgerLines int64             `json:"ledger_lines"`
 	// Children is how many processes the round started: git, a launcher,
-	// the runtime's list (runcost.Started).
-	Children int64    `json:"children"`
-	Unread   []string `json:"unread,omitempty"`
+	// the runtime's list (runcost.Started); Starts the same by what each
+	// ran ("git fetch": 1), absent from a round that started none and from
+	// a release before.
+	Children int64            `json:"children"`
+	Starts   map[string]int64 `json:"starts,omitempty"`
+	Unread   []string         `json:"unread,omitempty"`
 	// Failed is why the round failed, "" for one that ran: a failed round
 	// planned nothing and applied nothing.
 	Failed string `json:"failed,omitempty"`
 }
 
-// EngineRoundStep is one step of a round and its wall time, a step run
-// twice in a round counted once with both times.
+// EngineRoundStep is one step of a round, its wall time and the processes
+// it started, a step run twice in a round counted once with both.
 type EngineRoundStep struct {
 	Step string  `json:"step"`
 	MS   float64 `json:"ms"`
+	// Children is how many processes the step started, absent for none.
+	Children int64 `json:"children,omitempty"`
 }
 
 // EngineCost is what the Engine process has spent since it started: its CPU

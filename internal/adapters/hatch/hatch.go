@@ -135,7 +135,7 @@ func run(ctx context.Context, dir, verb, folder, from string) (int, string, erro
 	if err != nil {
 		return 0, "", err
 	}
-	runcost.Started()
+	runcost.Started(runcost.Name("hatch", args...))
 	r, err := proc.Run(ctx, held(proc.Cmd{Path: prog, Args: append(pre, args...), Dir: dir, Env: Env(os.Environ()), Timeout: Timeout, MaxOutput: maxOutput})) //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
 	// armed says why on stdout, a refusal on stderr: the reason is either
 	msg := lastLine(string(r.Stderr))

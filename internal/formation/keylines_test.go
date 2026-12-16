@@ -87,6 +87,18 @@ func TestAnUnknownKeyIsToldWithItsLine(t *testing.T) {
 	}
 }
 
+// A value of the wrong type is told with its key and the type it wants,
+// never the Go struct field that holds it: go-toml names the code's type,
+// which moves with the code and means nothing to the person who wrote the
+// file.
+func TestAWrongTypeNamesTheKeyNotTheGoField(t *testing.T) {
+	t.Parallel()
+	_, err := Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n"))
+	if err == nil || err.Error() != "skein.toml:4: cap: cannot decode TOML string into a value of type int" {
+		t.Errorf("refused: %v", err)
+	}
+}
+
 // KeyLines never panics, and on any file TOML reads it finds a line for
 // every top-level key the decoder found, a line inside the file.
 //

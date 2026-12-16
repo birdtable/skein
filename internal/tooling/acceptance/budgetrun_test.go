@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	clauderuntime "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -50,7 +52,11 @@ const budgetFewAgents = 10
 // epic's sizes fails on a limit of internal/tooling/perf/budget.json
 // broken: a count at the large size, or its ratio over the small. The
 // limits are the epic's sizes' figures, so a run at the small sizes prints
-// the table and holds none.
+// the table and holds none, but for what a command line's own process
+// runs, its launcher calls and git reads, which no history grows: those
+// are held at every size (budget.json's each). The roster's agents work in
+// several repos, each clone made but one, so a plan that reads every
+// clone where it starts in none fails at any size.
 //
 // It runs only with SKEIN_BENCH=1. SKEIN_BUDGET_SCALE=1 takes the epic's
 // sizes, three weeks past 200 MB against three days, built only on a
@@ -83,6 +89,9 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 	// the roster's growth: the small history's agents again, 10 of them against its 40
 	few := budgetRun(t, cache, perf.FewAgents(small, budgetFewAgents))
 	t.Log("\n" + perf.AgentsTable(few, rs, limits))
+	for _, broken := range perf.CheckEach([]perf.Run{rs, rl, few}, limits) { // what a command line runs, held at any size
+		t.Error(broken)
+	}
 	if !scale {
 		t.Log("budget run   limits not held: budget.json holds the epic's sizes, and SKEIN_BUDGET_SCALE=1 runs them")
 		return
@@ -96,7 +105,7 @@ func TestTheBudgetRunHoldsARoundAndEachCommand(t *testing.T) {
 // machine whose roster names its agents, and the Engine owning it. Where
 // profiles names a folder, the worker writes its allocation profile there
 // as each round ends (SKEIN_WORKER_PROFILE).
-func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (context.Context, engineclient.Client, func(...string) clitest.Result, map[string]string, string) {
+func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (context.Context, engineclient.Client, map[string]string, string) {
 	t.Helper()
 	// building the fleet's database and its ledger is a cache step, not the run: it has its own
 	// time, since the epic's sizes take longer than the run's ten minutes on a hosted runner
@@ -139,30 +148,37 @@ func budgetFleet(t *testing.T, cache string, s perf.FleetDB, profiles string) (c
 	if _, err := client.Own(ctx, spec.Fleet{Name: perf.Project, File: roster}); err != nil {
 		t.Fatalf("own %s: %v\n%s", perf.Project, err, engine.Out())
 	}
-	return ctx, client, run, env, roster
+	return ctx, client, env, roster
 }
 
 // budgetRun is one size's run: the fleet up, and the costs read.
 func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	t.Helper()
-	ctx, client, run, env, roster := budgetFleet(t, cache, s, "")
+	ctx, client, env, roster := budgetFleet(t, cache, s, "")
 	warm := workerRounds(ctx, t, client, time.Time{}) // the cold start's round, which a steady round is not
 	mark := warm[len(warm)-1].At
 
+	traced := func(args ...string) clitest.Result { // each command line says its launcher calls and git reads
+		t.Helper()
+		e := maps.Clone(env)
+		e[runcost.TraceEnv] = "1"
+		return clitest.RunIn(t, filepath.Dir(roster), e, args...) // the folder init wrote the roster in, where run runs
+	}
 	out := perf.Run{Agents: s.Agents, Days: s.Days}
 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
-		out.Costs = append(out.Costs, served(ctx, t, client, run, args))
+		out.Costs = append(out.Costs, served(ctx, t, client, traced, args))
 	}
 	out.Costs = append(out.Costs, servedPark(ctx, t, client, env, roster))
 	rounds := alone(ctx, t, client, mark)
 	for _, r := range rounds {
-		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Why)
+		t.Logf("round  ended %s  %6.0f ms  asks %d  lines %d  alloc %d  processes %d %v  why %q", r.At.Format("15:04:05.000"), r.WallMS, r.LedgerAsks, r.LedgerLines, r.AllocBytes, r.Children, r.Starts, r.Why)
 	}
 	c := perf.Cost{What: "round", Runs: len(rounds), Counts: map[string]float64{}}
 	for _, r := range rounds {
 		c.Counts[perf.LedgerAsks] += float64(r.LedgerAsks) / float64(len(rounds))
 		c.Counts[perf.LedgerLines] += float64(r.LedgerLines) / float64(len(rounds))
 		c.Counts[perf.AllocBytes] += float64(r.AllocBytes) / float64(len(rounds))
+		c.Counts[perf.Processes] += float64(r.Children) / float64(len(rounds))
 	}
 	if heap, ok := workerHeap(ctx, t, client); ok {
 		c.Counts[perf.HeapInuse] = heap
@@ -188,8 +204,16 @@ func workerHeap(ctx context.Context, t *testing.T, client engineclient.Client) (
 	return 0, false
 }
 
+// budgetRepos is how many repos the roster's agents work in: the
+// project's own, init's, and the rest each with its main clone made, as a
+// fleet's clones stand once its agents ran. A command's plan that reads
+// every repo's clone, where it starts in none, shows in its git reads.
+const budgetRepos = 5
+
 // budgetRoster is the roster init writes for the made-up fleet, grown to
-// name its agents, each started on demand, and builder's worktree pushed.
+// name its agents, each started on demand, in budgetRepos repos, and
+// builder's worktree pushed. agent-001, whom the run's send names, works in
+// init's repo, whose clone is not made, so the send's wake starts nothing.
 func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...string) clitest.Result, agents int) string {
 	t.Helper()
 	repo := "me/" + perf.Project
@@ -198,22 +222,34 @@ func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...s
 	}
 	roster := filepath.Join(dir, "skein.toml")
 	b, _ := os.ReadFile(roster)
+	home := filepath.Join(env["XDG_DATA_HOME"], "skein", perf.Project)
+	for k := range budgetRepos {
+		if k != 1 {
+			clitest.Pushed(t, filepath.Join(home, "repos", "me", fmt.Sprintf("%s-%d", perf.Project, k)))
+		}
+	}
 	var more strings.Builder
 	for i := range agents {
-		fmt.Fprintf(&more, "agent-%03d = { kind = \"builder\", repo = %q, start = \"on-demand\" }\n", i, repo)
+		in := repo
+		if k := i % budgetRepos; k != 1 {
+			in = fmt.Sprintf("me/%s-%d", perf.Project, k)
+		}
+		fmt.Fprintf(&more, "agent-%03d = { kind = \"builder\", repo = %q, start = \"on-demand\" }\n", i, in)
 	}
 	line := fmt.Sprintf("repo = %q }\n", repo)
 	grown := strings.Replace(string(b), line, fmt.Sprintf("repo = %q, start = \"on-demand\" }\n", repo)+more.String(), 1)
 	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", perf.Project, "agents", "builder"))
+	pushed(t, filepath.Join(home, "agents", "builder"))
 	return roster
 }
 
 // served is what the Engine spent serving args, the mean of budgetRuns
 // runs: its own allocations and calls into C around each, less what the
-// reading of them costs. The Engine's cost is every asker's, so a run a
+// reading of them costs; and what the command line's own process ran, its
+// launcher calls and git reads as its trace says them (perf.TraceCounts),
+// the mean of every run, since no round of the worker is in them. The Engine's cost is every asker's, so a run a
 // round of the worker overlapped counts that round's door reads too: the
 // mean is of the runs no round the worker has told of overlapped, or of
 // every run where each was, said. It makes budgetRuns runs and waits for
@@ -228,6 +264,7 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 		cost spent
 	}
 	var runs []ran
+	ranCounts := map[string]float64{}
 	was := engineRoutes(ctx, t, client)
 	for range budgetRuns {
 		before, from := engineCost(ctx, t, client), time.Now()
@@ -241,6 +278,12 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 			t.Fatalf("%s: a read ran into the database's bound:\n%s", strings.Join(args, " "), r.Out())
 		}
 		d := costDelta(t, before, engineCost(ctx, t, client))
+		for n, v := range perf.TraceCounts(r.Stderr) {
+			ranCounts[n] += v / budgetRuns
+		}
+		if len(runs) == 0 {
+			logRan(t, args[0], r.Stderr)
+		}
 		runs = append(runs, ran{interval{from, time.Now()}, spent{max(d.AllocBytes-reading.AllocBytes, 0), max(d.CgoCalls-reading.CgoCalls, 0)}})
 	}
 	logRoutes(t, args[0], was, engineRoutes(ctx, t, client), len(runs))
@@ -255,12 +298,23 @@ func served(ctx context.Context, t *testing.T, client engineclient.Client, run f
 		t.Logf("%-6s every run of %d overlapped a round of the worker: the mean is of them all", args[0], len(runs))
 		clean = runs
 	}
-	c := perf.Cost{What: args[0], Runs: len(clean), Counts: map[string]float64{}}
+	c := perf.Cost{What: args[0], Runs: len(clean), Counts: ranCounts}
 	for _, r := range clean {
 		c.Counts[perf.AllocBytes] += r.cost.AllocBytes / float64(len(clean))
 		c.Counts[perf.CgoCalls] += r.cost.CgoCalls / float64(len(clean))
 	}
 	return c
+}
+
+// logRan logs the programs what's first run ran, from its trace: the
+// launcher's calls and git's reads its counts are of.
+func logRan(t *testing.T, what, stderr string) {
+	t.Helper()
+	for line := range strings.Lines(stderr) {
+		if p, ok := strings.CutPrefix(line, "trace "); ok && !strings.HasPrefix(p, "engine ") {
+			t.Logf("%-6s ran %s", what, strings.TrimSpace(p))
+		}
+	}
 }
 
 // servedPark is what a park the Engine's worker serves cost, the mean of

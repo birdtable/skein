@@ -13,8 +13,13 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	runtimeclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/perf"
 )
 
@@ -54,23 +59,42 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 	if scale {
 		window = 10 * time.Minute
 	}
-	watched, client := quietFleet(t)
+	fleet := quietFleet(t)
 	ctx, cancel := context.WithTimeout(t.Context(), window+idleWait+time.Minute)
 	defer cancel()
-	rest, err := perf.SampleMemory(perf.SilentMemory, watched, perf.ReadProcess)
+	rest, err := perf.SampleMemory(perf.SilentMemory, fleet.watched, perf.ReadProcess)
 	if err != nil {
 		t.Fatal(err)
 	}
-	figs, err := perf.SampleQuiet(ctx, watched, window, perf.ReadProcess)
+	figs, err := perf.SampleQuiet(ctx, fleet.watched, window, perf.ReadProcess)
 	if err != nil {
 		t.Fatal(err)
 	}
-	idle, err := idleMemory(ctx, t, client, watched)
+	idle, err := idleMemory(ctx, t, fleet.client, fleet.watched)
 	if err != nil {
 		t.Fatal(err)
 	}
 	figs = append(figs, append(rest, idle...)...)
+	// The rows are read with the Engine stopped, as it holds the file
+	// otherwise: the count taken at the window's start, and again once
+	// the Engine has stopped cleanly after it and the memory figures,
+	// which need it up.
+	if r := fleet.engine.Stop(); r.Code != 0 {
+		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
+	}
+	after, err := fleet.rows(ctx)
+	if err != nil {
+		figs = append(figs, perf.Figure{Name: perf.SilentRows, Of: "fleet", Unread: fmt.Sprintf("the second read failed: %v", err)})
+	} else {
+		figs = append(figs, perf.RowFiguresNet(fleet.before, after, fleet.cold, window)...)
+	}
+	calls, err := perf.CallFigures(ctx, fleet.hooks, perf.SilentTools, fleet.answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	figs = append(figs, calls...)
 	t.Log("\n" + perf.SilentTable(fmt.Sprintf("%d agents at their prompt, a window of %s", silentAgents, window), figs, limits))
+	t.Log("silent budget   calls: the live part counts the entries the plugin runs and each real answer, not a child inside the hook process; those are held by the planted controls")
 	if !scale {
 		t.Log("silent budget   limits not held: a minute's window prints them, and SKEIN_BUDGET_SCALE=1 holds them over ten")
 		return
@@ -80,18 +104,35 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 	}
 }
 
+// quietMachine is what the silent run holds of its fleet: the Engine and
+// the worker to watch, the Engine's process, the plugin's hooks, the rows
+// the fleet's database held at the window's start and the way to read it.
+type quietMachine struct {
+	watched []perf.Watched
+	engine  *clitest.Process
+	client  engineclient.Client
+	hooks   []byte
+	before  map[string]int64 // what the database held after the cold cycle
+	cold    map[string]int64 // what the cold cycle gained: one restart, no window
+	rows    perf.ReadRows
+	answer  perf.Answer
+}
+
 // quietFleet is the silent run's machine: the Engine up, the fleet's
 // silentAgents agents started and at their prompt, the Engine owning the
 // fleet, and a round ended after its first, a cold start's, which the
 // window leaves out. It is the Engine and the fleet's worker, as the sampler
-// watches them.
-func quietFleet(t *testing.T) ([]perf.Watched, engineclient.Client) {
+// watches them. The Engine is stopped once and started again after the
+// fleet's database is read, as the Engine holds the file while it runs: what
+// the window's rows count is what the fleet's database gained from that read.
+func quietFleet(t *testing.T) quietMachine {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
-	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
+	engineProgram := installedEngine(t, nil)
+	engine, client := engineUp(ctx, t, engineProgram, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -119,9 +160,78 @@ func quietFleet(t *testing.T) ([]perf.Watched, engineclient.Client) {
 	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
-	cold := workerRounds(ctx, t, client, time.Time{})
-	_ = workerRounds(ctx, t, client, cold[len(cold)-1].At)
-	return engineAndWorker(ctx, t, client, "tidy"), client
+	warmUp(ctx, t, client)
+
+	home := clitest.Home(t)
+	rows := func(ctx context.Context) (map[string]int64, error) {
+		d, err := dirs.ReadHere(func(k string) string {
+			if k == "HOME" {
+				return home
+			}
+			return env[k]
+		})
+		if err != nil {
+			return nil, err
+		}
+		db, err := store.OpenFleetWriter(ctx, d, "tidy")
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = db.Close() }()
+		return db.TableRows(ctx)
+	}
+	if r := engine.Stop(); r.Code != 0 {
+		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
+	}
+	first, err := rows(ctx)
+	if err != nil {
+		t.Fatalf("the fleet's rows before the cold cycle: %v", err)
+	}
+	// The cold cycle: a restart, its first rounds, a stop, with no window.
+	// What it gained is what each restart gains, which the window's figure
+	// takes off.
+	engine, client = engineUp(ctx, t, engineProgram, dir, env)
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
+		t.Fatalf("own tidy for the cold cycle: %v\n%s", err, engine.Out())
+	}
+	warmUp(ctx, t, client)
+	if r := engine.Stop(); r.Code != 0 {
+		t.Fatalf("the Engine's stop after the cold cycle: code %d:\n%s", r.Code, r.Stdout)
+	}
+	cycled, err := rows(ctx)
+	if err != nil {
+		t.Fatalf("the fleet's rows after the cold cycle: %v", err)
+	}
+	cold := map[string]int64{}
+	for table, n := range cycled {
+		cold[table] = n - first[table]
+	}
+	engine, client = engineUp(ctx, t, engineProgram, dir, env)
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
+		t.Fatalf("own tidy again: %v\n%s", err, engine.Out())
+	}
+	warmUp(ctx, t, client)
+
+	plugin, err := runtimeclaude.HooksJSON(hook.Plugin(filepath.Join(dir, "skein")))
+	if err != nil {
+		t.Fatalf("the plugin's hooks: %v", err)
+	}
+	answer := func(ctx context.Context, tool string, _ *perf.CallRuns) error {
+		in := `{"session_id": "silent", "hook_event_name": "PreToolUse", "tool_name": "` + tool + `", "tool_input": {}}`
+		if r := clitest.RunStdin(t, dir, env, in, "hook", "claude", "PreToolUse"); r.Code != 0 { //nolint:contextcheck // clitest runs the built binary under its own timeout, with no context to take
+			return fmt.Errorf("the hook answered with exit %d:\n%s", r.Code, r.Out())
+		}
+		return nil
+	}
+	return quietMachine{watched: engineAndWorker(ctx, t, client, "tidy"), engine: engine, client: client, hooks: plugin, before: cycled, cold: cold, rows: rows, answer: answer}
+}
+
+// warmUp waits for the worker's first round and one after it, the cold
+// start's and a steady one, which the window leaves out.
+func warmUp(ctx context.Context, t *testing.T, client engineclient.Client) {
+	t.Helper()
+	first := workerRounds(ctx, t, client, time.Time{})
+	_ = workerRounds(ctx, t, client, first[len(first)-1].At)
 }
 
 // idleWait is how long after the window the run waits for the fleet's

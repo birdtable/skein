@@ -138,9 +138,15 @@ func fetchOnce(ctx context.Context, limit time.Duration, clone string) error {
 }
 
 // defaultBranchName is the branch origin/HEAD points at, "main" for
-// refs/remotes/origin/main, and false when the clone sets none.
+// refs/remotes/origin/main, and false when the clone sets none. It is kept
+// on the clone's git files (gitFiles), as ArmReads.Default is, so a fetch
+// whose clone's refs stand starts no git to name its branch.
 func defaultBranchName(ctx context.Context, limit time.Duration, clone string) (string, bool) {
-	name, _, err := defaultRef(ctx, limit, clone)
+	d, err := keptIn(&defaults, clone, clone, nil, func() (defaultRead, error) {
+		name, at, err := defaultRef(ctx, limit, clone)
+		return defaultRead{name, at}, err
+	})
+	name := d.name
 	if err != nil {
 		return "", false
 	}

@@ -412,7 +412,7 @@ const maxOutput = 1 << 20
 // go-proc's Run: what it printed, and its stderr after that when it exited
 // non-zero, as the error's text. The tool's whole tree ends with the run.
 func run(ctx context.Context, path string, argv []string, limit time.Duration, maxOut int) ([]byte, int, error) {
-	runcost.Started()
+	runcost.Started(runcost.Name(path, argv[1:]...))
 	r, err := proc.Run(ctx, proc.Cmd{
 		Path: path, Args: argv[1:],
 		Env:     os.Environ(), //nolint:forbidigo // cli.config.3: the tool is handed this process's environment, as it was through os/exec (XDG_RUNTIME_DIR, the user's bus)

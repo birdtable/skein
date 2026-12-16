@@ -14,5 +14,14 @@
   "memory_idle_mb": {
     "engine": {"target": 400},
     "worker": {"target": 150}
-  }
+  },
+  "calls_pre": {
+    "Bash": {"limit": 2, "target": 1},
+    "Read": {"limit": 1, "target": 1}
+  },
+  "calls_post": {
+    "Bash": {"limit": 1, "target": 1},
+    "Read": {"limit": 1, "target": 1}
+  },
+  "rows_per_hour": {}
 }

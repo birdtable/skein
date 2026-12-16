@@ -1,13 +1,12 @@
-// Package formation is a project's skein.toml: the roster of agents, the
-// kinds of throwaway agent, the teams and the phase. It parses and
-// checks the file and changes nothing.
-package formation
+package roster
+
+// A project's skein.toml as values: the roster of agents, the kinds of
+// throwaway agent, the teams and the phase, and the checks of each. It is
+// read through a Decoder (formation's) and changes nothing.
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -15,9 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/pelletier/go-toml/v2"
-	"github.com/pelletier/go-toml/v2/unstable"
 
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/layout"
@@ -69,7 +65,7 @@ const Claude = "claude"
 
 // Runtimes are the values `runtime` may take: the agent CLI behind a session.
 // Claude Code is the only one today; Codex is designed.
-var Runtimes = []string{Claude}
+var Runtimes = []string{Claude} //nolint:gochecknoglobals // a fixed list, read only
 
 // The context a Claude session may compact at: the range Claude Code accepts
 // for its auto-compact window. Out of it, Claude ignores the
@@ -81,7 +77,7 @@ const (
 
 // Starts are the values an agent's `start` may take: auto is started by
 // apply, on-demand only by spawn.
-var Starts = []string{"auto", "on-demand"}
+var Starts = []string{"auto", "on-demand"} //nolint:gochecknoglobals // a fixed list, read only
 
 // Never is the idle_timeout that never fires.
 const Never = "never"
@@ -182,10 +178,11 @@ type Formation struct {
 	Defaults map[string]any `toml:"defaults"`
 
 	// path and source are kept so an error can name the file and the line,
-	// and lines is where each key is, read by go-toml's parser.
+	// lines is where each key is, and decode is what read them.
 	path   string
 	source []byte
-	lines  fileLines
+	lines  Lines
+	decode Decoder
 	// unknown are the keys the file holds that skein does not know and
 	// warns of, each outside the security class (#1780).
 	unknown []keyclass.Unknown
@@ -505,68 +502,10 @@ type Kind struct {
 	filed bool
 }
 
-// Load reads and checks the formation file at path, with machine.toml's
-// [clones] from d's config folder. A file it cannot read is an error naming
-// the file and the line, never the defaults.
-func Load(d paths.Dirs, path string) (*Formation, error) {
-	files, err := spec.WiredConfigFiles()
-	if err != nil {
-		return nil, err
-	}
-	b, err := files.Read(path, maxFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, &NoRosterError{Path: path}
-	}
-	if big := (*spec.TooBig)(nil); errors.As(err, &big) {
-		big.Path = filepath.Base(path) // named as the config tree names it
-	}
-	if err != nil {
-		return nil, err
-	}
-	f, err := Parse(path, b)
-	if err == nil {
-		f.Clones = machineClones(files, d)
-	}
-	return f, err
-}
-
-// maxFile is the most of a roster file read, as machine.toml's reader holds
-// its own.
-const maxFile = 1 << 20
-
-// machineClones is machine.toml's [clones] in d's config folder, nil where
-// it can't be read: config.Load is what says a machine.toml does not read.
-func machineClones(files spec.ConfigFiles, d paths.Dirs) map[string]string {
-	if d.Config == "" {
-		return nil
-	}
-	c, err := files.Machine(filepath.Join(d.Config, "machine.toml"))
-	if err != nil {
-		return nil
-	}
-	return c.MachineClones()
-}
-
-// A NoRosterError is a roster file that is not there.
-type NoRosterError struct{ Path string }
-
-func (e *NoRosterError) Error() string {
-	abs, err := filepath.Abs(e.Path)
-	if err != nil {
-		abs = e.Path
-	}
-	if filepath.Base(e.Path) == FileName && !strings.ContainsRune(e.Path, filepath.Separator) {
-		return fmt.Sprintf("no %s in %s: run skein from a fleet folder, one that holds a %s, or name one with --file", FileName, filepath.Dir(abs), FileName)
-	}
-	return fmt.Sprintf("%s does not exist: name a roster that does with --file, or run skein from a fleet folder", abs)
-}
-
-func (e *NoRosterError) Unwrap() error { return fs.ErrNotExist }
-
-// Parse reads and checks a formation held in memory. path is only for the
-// errors.
-func Parse(path string, b []byte) (*Formation, error) {
-	f := &Formation{path: path, source: b, lines: readLines(b)}
+// Read reads and checks a roster held in memory, through d. path is the
+// file's, for the errors and the folders beside it.
+func Read(path string, b []byte, d Decoder) (*Formation, error) {
+	f := &Formation{path: path, source: b, lines: d.Lines(b), decode: d}
 	if err := f.strayInAgents(); err != nil {
 		return nil, err
 	}
@@ -575,49 +514,45 @@ func Parse(path string, b []byte) (*Formation, error) {
 	// a guard off; any other is a warning, read past, so a roster written
 	// for a newer skein still reads here (#1780). [defaults] is a map:
 	// config checks its keys, with the nearest name.
-	err := toml.NewDecoder(bytes.NewReader(b)).DisallowUnknownFields().Decode(f)
-	var de *toml.DecodeError
-	if missing, ok := errors.AsType[*toml.StrictMissingError](err); ok {
+	missing, err := d.Strict(b, f)
+	if len(missing) > 0 {
 		var errs []error
 		gone := map[string]bool{}
-		for _, e := range missing.Errors {
-			k := f.lines.keyAt(&e)
-			row, _ := e.Position()
-			if path, msg, ok := removedKey(k); ok {
+		for _, m := range missing {
+			if path, msg, ok := removedKey(m.Key); ok {
 				if !gone[path] {
 					gone[path] = true
-					errs = append(errs, f.errAt(row, "%s", msg))
+					errs = append(errs, f.errAt(m.Line, "%s", msg))
 				}
 				continue
 			}
-			msg := strings.Join(k, ".") + " is not a key skein knows"
-			near := nearest.Key(Formation{}, k)
+			msg := strings.Join(m.Key, ".") + " is not a key skein knows"
+			near := nearest.Key(Formation{}, m.Key)
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
-			if keyclass.Refused(k, near) {
-				errs = append(errs, f.errAt(row, "%s", msg))
+			if keyclass.Refused(m.Key, near) {
+				errs = append(errs, f.errAt(m.Line, "%s", msg))
 				continue
 			}
-			f.unknown = append(f.unknown, keyclass.Unknown{Line: row, Msg: msg})
+			f.unknown = append(f.unknown, keyclass.Unknown{Line: m.Line, Msg: msg})
 		}
 		if len(errs) > 0 {
 			return nil, errors.Join(errs...)
 		}
-		*f = Formation{path: f.path, source: f.source, lines: f.lines, unknown: f.unknown} // nothing of the strict read kept
-		err = toml.NewDecoder(bytes.NewReader(b)).Decode(f)                                // the same file, its unknown keys read past
+		*f = Formation{path: f.path, source: f.source, lines: f.lines, decode: d, unknown: f.unknown} // nothing of the strict read kept
+		err = d.Lax(b, f)                                                                             // the same file, its unknown keys read past
 	}
-	switch {
-	case errors.As(err, &de):
-		row, _ := de.Position()
-		msg := strings.TrimPrefix(de.Error(), "toml: ")
-		if k := de.Key(); len(k) > 0 && k[0] == "launcher" && strings.Contains(msg, "table") {
+	if fault, ok := errors.AsType[*Fault](err); ok {
+		msg, k := fault.Msg, fault.Key
+		if len(k) > 0 && k[0] == "launcher" && strings.Contains(msg, "table") {
 			msg = "[launcher] is a table of machine.toml's: " + SSHIsTheMachines() // the machine's shape, written in a roster
 		} else if len(k) > 0 && strings.HasPrefix(msg, "cannot decode") {
-			msg = strings.Join(k, ".") + ": " + msg // go-toml's own names the Go field, not the key
+			msg = strings.Join(k, ".") + ": " + msg // the decoder's own names the Go field, not the key
 		}
-		return nil, f.errAt(row, "%s", msg)
-	case err != nil:
+		return nil, f.errAt(fault.Line, "%s", msg)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if err := f.readRuntime(); err != nil {
@@ -665,7 +600,7 @@ func removedKey(k []string) (string, string, bool) {
 // removed is the line of key where the file still sets it, in any form:
 // a key, a table or an array of tables.
 func (f *Formation) removed(key string) (int, bool) {
-	for _, m := range []map[string]int{f.lines.keys, f.lines.headers, f.lines.tables} {
+	for _, m := range []map[string]int{f.lines.Keys, f.lines.Headers, f.lines.Tables} {
 		if row, ok := m[key]; ok {
 			return row, true
 		}
@@ -708,7 +643,7 @@ func (f *Formation) phasesAsWritten() map[string]map[string]any {
 	var raw struct {
 		Phases map[string]map[string]any `toml:"phases"`
 	}
-	if toml.Unmarshal(f.source, &raw) != nil {
+	if f.decode.Lax(f.source, &raw) != nil {
 		return nil
 	}
 	return raw.Phases
@@ -723,7 +658,7 @@ func (f *Formation) strayInAgents() error {
 	var raw struct {
 		Agents map[string]any `toml:"agents"`
 	}
-	if err := toml.Unmarshal(f.source, &raw); err != nil {
+	if err := f.decode.Lax(f.source, &raw); err != nil {
 		return nil //nolint:nilerr // the decoder below reports it, with its line
 	}
 	var errs []error
@@ -752,7 +687,7 @@ func (f *Formation) addEntries() {
 		f.Agents = append(f.Agents, Agent{
 			Name: name, Role: e.Kind, Team: e.Team, ReportsTo: e.ReportsTo, Summary: e.Summary,
 			Start: e.Start, Repo: e.Repo, Worktree: wt, Dir: e.Dir, Workspaces: e.Workspaces,
-			entry: true, line: f.lines.keys["agents."+name],
+			entry: true, line: f.lines.Keys["agents."+name],
 		})
 	}
 }
@@ -1208,7 +1143,7 @@ func (f *Formation) errAt(line int, format string, a ...any) error {
 
 // line is the line of path in the file, or of the nearest parent it names,
 // 0 when none.
-func (f *Formation) line(path string) int { return LineOf(f.lines.keys, path) }
+func (f *Formation) line(path string) int { return LineOf(f.lines.Keys, path) }
 
 // agentLine is the line of key in Agents[i]'s entry or [[agent]] block, or
 // of the entry or block when it has no such key; "" is the entry's own line.
@@ -1309,34 +1244,54 @@ func (f *Formation) checkRepos() []error {
 	return errs
 }
 
-// fileLines is where a TOML file's keys are, from one walk of go-toml's
-// parser: keys, each key's dotted path to the line (from 1) that sets it;
-// headers, the tables a [header] or [[header]] opens, to its line; and
-// tables, the lines of keys each top-level table holds.
+// Lines is where a roster file's keys are: Keys, each key's dotted path to
+// the line (from 1) that sets it; Headers, the tables a [header] or
+// [[header]] opens, to its line; and Tables, the lines of keys each
+// top-level table holds.
 //
 // A path is the keys joined with dots, as a person writes them: an [[x]]
 // block's keys are x[0].k, x[1].k, in the file's order; every table a header
 // or a dotted key opens has the line it is first opened on; a key inside an
-// inline table has its own line. go-toml's parser package is unstable, and
-// this walk is the one place skein reads it: keylines_test.go holds it.
-type fileLines struct {
-	keys, headers, tables map[string]int
-	// at is the path of the key at each line and column, where go-toml's
-	// errors point.
-	at map[[2]int]string
+// inline table has its own line. The Decoder reads them.
+type Lines struct {
+	Keys, Headers, Tables map[string]int
 }
 
-// KeyLines maps each key's dotted path in src to the line that sets it, as
-// fileLines says. A file the parser refuses gives the lines read before the
-// fault: the decoder says where the fault is.
-func KeyLines(src []byte) map[string]int { return readLines(src).keys }
+// A Decoder is how a roster file and the files beside it are read: the TOML
+// library and the reading of files, which formation holds (its decode.go),
+// so roster names neither and reads nothing itself.
+type Decoder interface {
+	// Lines is where each key of src is.
+	Lines(src []byte) Lines
+	// Strict fills v from src, and refuses a key v has no field for: each
+	// such key, with its line, and nothing filled. A fault it can place is
+	// a *Fault.
+	Strict(src []byte, v any) ([]Missing, error)
+	// Lax fills v from src, reading past a key v has no field for. A fault
+	// it can place is a *Fault.
+	Lax(src []byte, v any) error
+	// Keys is the TOML file at path's keys, none where it can't be read.
+	Keys(path string) map[string]any
+	// List is the names of the files in dir, none where it can't be read.
+	List(dir string) []string
+}
 
-// TableLines counts src's lines of keys by the top-level table they sit in:
-// "defaults" for [defaults] and a dotted defaults.x, "agent" for every
-// [[agent]] block, "" for nothing, since a bare key above the first table is
-// counted under its own first part. A header is a line, and a value over
-// several lines counts each line that is not blank or a comment.
-func TableLines(src []byte) map[string]int { return readLines(src).tables }
+// A Missing is a key the file sets that the roster has no field for: its
+// whole path, without an [[x]] block's index, and its line.
+type Missing struct {
+	Key  []string
+	Line int
+}
+
+// A Fault is what the decoder could not read into the roster, and where:
+// its line, the key it was reading, and the decoder's words for it.
+type Fault struct {
+	Line int
+	Key  []string
+	Msg  string
+}
+
+func (e *Fault) Error() string { return e.Msg }
 
 // LineOf is the line of path in lines, or of the nearest parent it names, 0
 // when none.
@@ -1353,153 +1308,12 @@ func LineOf(lines map[string]int, path string) int {
 	}
 }
 
-func readLines(src []byte) fileLines {
-	out := fileLines{keys: map[string]int{}, headers: map[string]int{}, tables: map[string]int{}, at: map[[2]int]string{}}
-	text := strings.Split(string(src), "\n")
-	var p unstable.Parser
-	p.Reset(src)
-	table, top := "", ""
-	arrays := map[string]int{}
-	for p.NextExpression() {
-		e := p.Expression()
-		switch e.Kind {
-		case unstable.Table, unstable.ArrayTable:
-			parts := keyOf(&p, e)
-			n := parts[0].line
-			name := partNames(parts)
-			out.opens(parts, "")
-			if e.Kind == unstable.ArrayTable {
-				i := arrays[name]
-				arrays[name] = i + 1
-				name += "[" + strconv.Itoa(i) + "]"
-				out.set(name, n)
-			}
-			if _, ok := out.headers[name]; !ok {
-				out.headers[name] = n
-			}
-			table, top = name, parts[0].name
-			out.tables[top]++
-		case unstable.KeyValue:
-			parts := keyOf(&p, e)
-			out.opens(parts, table)
-			out.inline(&p, e.Value(), join(table, partNames(parts)))
-			at := top
-			if at == "" {
-				at = parts[0].name
-			}
-			sh := p.Shape(e.Raw)
-			out.tables[at] += setLines(text, sh.Start.Line, sh.End.Line)
-		default: // a comment or a value: no table and no key of its own
-		}
-	}
-	return out
-}
-
-// setLines is how many of text's lines from to through (1-based) set
-// something: neither blank nor a comment.
-func setLines(text []string, from, through int) int {
-	n := 0
-	for l := from; l <= through && l <= len(text); l++ {
-		if t := strings.TrimSpace(text[l-1]); t != "" && t[0] != '#' {
-			n++
-		}
-	}
-	return n
-}
-
-// A keyPart is one part of a dotted key and where it starts.
-type keyPart struct {
-	name      string
-	line, col int
-}
-
-// keyOf is the parts of e's key. A key has at least one.
-func keyOf(p *unstable.Parser, e *unstable.Node) []keyPart {
-	var parts []keyPart
-	it := e.Key()
-	for it.Next() {
-		k := it.Node()
-		at := p.Shape(k.Raw).Start
-		parts = append(parts, keyPart{string(k.Data), at.Line, at.Column})
-	}
-	return parts
-}
-
-func partNames(parts []keyPart) string {
-	s := make([]string, len(parts))
-	for i, k := range parts {
-		s[i] = k.name
-	}
-	return strings.Join(s, ".")
-}
-
-// opens sets the line of under's key parts, the first part's, and of each
-// table they open, and where each part is.
-func (l fileLines) opens(parts []keyPart, under string) {
-	for i, k := range parts {
-		path := join(under, partNames(parts[:i+1]))
-		l.set(path, parts[0].line)
-		l.at[[2]int{k.line, k.col}] = path
-	}
-}
-
-// inline sets the lines of the keys of v, an inline table at path, and of
-// the inline tables inside it.
-func (l fileLines) inline(p *unstable.Parser, v *unstable.Node, path string) {
-	if v.Kind != unstable.InlineTable {
-		return
-	}
-	it := v.Children()
-	for it.Next() {
-		kv := it.Node()
-		if kv.Kind != unstable.KeyValue {
-			continue
-		}
-		parts := keyOf(p, kv)
-		l.opens(parts, path)
-		l.inline(p, kv.Value(), join(path, partNames(parts)))
-	}
-}
-
-func (l fileLines) set(path string, n int) {
-	if _, ok := l.keys[path]; !ok {
-		l.keys[path] = n
-	}
-}
-
 // sortedByLine are m's keys, the names of table's children, in the file's order.
-func sortedByLine[V any](l fileLines, table string, m map[string]V) []string {
+func sortedByLine[V any](l Lines, table string, m map[string]V) []string {
 	out := sortedKeys(m)
-	slices.SortStableFunc(out, func(a, b string) int { return l.keys[table+"."+a] - l.keys[table+"."+b] })
+	slices.SortStableFunc(out, func(a, b string) int { return l.Keys[table+"."+a] - l.Keys[table+"."+b] })
 	return out
 }
-
-func join(table, key string) string {
-	if table == "" {
-		return key
-	}
-	return table + "." + key
-}
-
-// keyAt is the whole path of the key e points at, without an [[x]] block's
-// index: go-toml's own leaves out an inline table's key (agents.moddel for
-// agents.hub.moddel), so the walk's is taken where the two end in one key.
-func (l fileLines) keyAt(e *toml.DecodeError) []string {
-	k := e.Key()
-	row, col := e.Position()
-	path, ok := l.at[[2]int{row, col}]
-	if !ok {
-		return k
-	}
-	parts := strings.Split(arrayIndex.ReplaceAllString(path, ""), ".")
-	if len(k) > 0 && parts[len(parts)-1] != k[len(k)-1] {
-		return k
-	}
-	return parts
-}
-
-// arrayIndex is an [[x]] block's index in a path, x[0].
-var arrayIndex = regexp.MustCompile(`\[\d+\]`)
 
 // InChain is whether a message between a and b stays in a roster's chain of
 // command: the same agent, the operator on either end, a lead and anyone
@@ -1548,21 +1362,4 @@ func (f *Formation) under(a Agent, lead string) bool {
 		a = p
 	}
 	return false
-}
-
-// ownKeys is the keys of the TOML file at path, none where it can't be read.
-func ownKeys(path string) map[string]any {
-	files, err := spec.WiredConfigFiles()
-	if err != nil {
-		return nil // no reader wired reads nothing, as an unreadable file; config.Load refuses it
-	}
-	b, err := files.Read(path, maxFile)
-	if err != nil {
-		return nil
-	}
-	m := map[string]any{}
-	if toml.Unmarshal(b, &m) != nil {
-		return nil
-	}
-	return m
 }
