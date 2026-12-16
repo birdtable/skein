@@ -1,0 +1,1 @@
+- The push gate's new-tests member gives each changed test its own time, and says when a run ends at its limit: only skein's own push gate changes, and a person running skein notices nothing.

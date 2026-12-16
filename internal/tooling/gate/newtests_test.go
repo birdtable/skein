@@ -198,9 +198,10 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 	}
 }
 
-// Each of new-tests' runs has the time a run is given, so the go test over
-// them holds count times it: a load that slows every run slows the check,
-// and does not use up one shared time limit by the third run.
+// Each run of each of new-tests' tests has the time a run is given, so the
+// go test over them holds count times it for each test: a load that slows
+// every run slows the check, and does not use up one shared time limit by
+// the third run or the third test.
 //
 // What it costs when this fails: under load a test whose one run takes 7 s
 // fails new-tests on its own deadline, as "ran past 1s", with nothing
@@ -208,8 +209,8 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 func TestEachNewTestRunHasItsOwnTime(t *testing.T) {
 	t.Parallel()
 	a := newTestArgs([]string{"TestA", "TestB"}, 10, false, 30*time.Second)
-	if i := slices.Index(a, "-timeout"); i < 0 || a[i+1] != "5m0s" {
-		t.Errorf("ten runs of 30 s: %q", a)
+	if i := slices.Index(a, "-timeout"); i < 0 || a[i+1] != "10m0s" {
+		t.Errorf("ten runs of two tests of 30 s: %q", a)
 	}
 	if !slices.Contains(a, "-count=10") || !slices.Contains(a, "^(TestA|TestB)$") || slices.Contains(a, "-race") {
 		t.Errorf("args: %q", a)
@@ -354,5 +355,100 @@ func TestARenamedCalleeIsNoChangeToItsCallers(t *testing.T) {
 		if len(got) != c.want {
 			t.Errorf("%s: %d spans %v, want %d", c.name, len(got), got, c.want)
 		}
+	}
+}
+
+// A package's runs end at a limit that grows with its changed tests: ten
+// changed tests, each run in a process of its own as internal/cli/cmd's
+// sharder runs them, are given ten times one test's time, and the slow
+// one's first pass is not cut off with the quick ones' processes still
+// to print. A run that does end at its limit says so for each test it cut
+// off, never that the name matched no test.
+//
+// What it costs when this fails: a push that changes ten of cmd's tests,
+// one of them slow, is refused with "ran 0 of 2 times (none ran: the name
+// matched no test)" for each quick one that passes by name, and its
+// author looks for a typo that is not there.
+func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "p", "p_test.go")
+	var src strings.Builder
+	src.WriteString("package p\n\nimport \"testing\"\n")
+	names := []string{"TestSlow"}
+	for i := range 9 {
+		names = append(names, fmt.Sprintf("TestQuick%d", i))
+	}
+	for _, n := range names {
+		fmt.Fprintf(&src, "\nfunc %s(t *testing.T) {}\n", n)
+	}
+	diff := fmt.Sprintf("+++ b/%s\n@@ -0,0 +1,%d @@\n", file, strings.Count(src.String(), "\n"))
+	for path, body := range map[string]string{file: src.String(), filepath.Join(dir, "new-tests.diff"): diff} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pass := func(name string, secs float64, n int) []string {
+		out := make([]string, 0, n)
+		for range n {
+			out = append(out, fmt.Sprintf(`{"Action":"pass","Package":"p","Test":%q,"Elapsed":%g}`, name, secs))
+		}
+		return out
+	}
+	// The stand-in for go test is given its deadline, and a first pass that would run past it is
+	// cut there, with the slow test's process and three quick ones printed; drop never runs.
+	newTestsWith := func(t *testing.T, drop string) (int, string) {
+		t.Helper()
+		run := func(ctx context.Context, args []string) ([]byte, error) {
+			left := time.Until(func() time.Time { d, _ := ctx.Deadline(); return d }())
+			if !slices.Contains(args, "-count=2") {
+				var more []string
+				for _, n := range names[1:] {
+					if n != drop {
+						more = append(more, pass(n, 0.1, 8)...)
+					}
+				}
+				return events(more...), nil
+			}
+			first := pass("TestSlow", 8, 2)
+			for _, n := range names[1:] {
+				if n != drop {
+					first = append(first, pass(n, 0.1, 2)...)
+				}
+			}
+			// the sharded first pass takes 70 s here, ten processes four at a time: past a limit
+			// of one test's two runs and its slack, within one of all ten tests' runs
+			if left < 70*time.Second {
+				return events(first[:2+2*3]...), errors.New("signal: killed")
+			}
+			return events(first...), nil
+		}
+		var out, errs strings.Builder
+		code := newTests(t.Context(), dir, []string{"-timeout", "20s", filepath.Join(dir, "new-tests.diff")}, run, &lines{w: &out}, &lines{w: &errs})
+		return code, out.String() + errs.String()
+	}
+
+	code, said := newTestsWith(t, "")
+	if code != 0 || !strings.Contains(said, "ok: ./"+filepath.Dir(file)) || strings.Contains(said, "red:") {
+		t.Errorf("a slow test and nine quick ones, all passing: exit %d, want 0:\n%s", code, said)
+	}
+	code, said = newTestsWith(t, "TestQuick4")
+	if code != 1 || !strings.Contains(said, "red: ./"+filepath.Dir(file)+" TestQuick4 ran 0 of 10 times (none ran") || strings.Count(said, "red:") != 1 {
+		t.Errorf("a quick test that never ran: exit %d, want 1 naming it:\n%s", code, said)
+	}
+
+	limited := runsLimit(names, 2, time.Second)
+	if limited != 20*time.Second {
+		t.Errorf("two runs of ten tests at 1 s: %s, want 20s", limited)
+	}
+	var out strings.Builder
+	o := &lines{w: &out}
+	cutOff := fmt.Errorf("ended at its limit of 1m30s, before every run of its tests had ended (%w)", errors.New("signal: killed"))
+	if judgeNew("./p", []string{"TestQuick0"}, map[string]int{"TestQuick0": slowTestRuns}, readNewRun(nil), cutOff, o) != 1 ||
+		!strings.Contains(out.String(), "red: ./p TestQuick0 ran 0 of 2 times: go test ended at its limit of 1m30s") || strings.Contains(out.String(), "matched no test") {
+		t.Errorf("a run cut off at its limit:\n%s", out.String())
 	}
 }
