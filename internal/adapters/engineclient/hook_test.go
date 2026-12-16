@@ -126,6 +126,12 @@ func TestAHookAskAcrossAnEnginesSwapIsRestartingThenDownThenAnswered(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = next.Release() })
+	// The new Engine notes itself as the lock's holder, as skein-engine does:
+	// where the socket's peer has a process number (Linux), the proof holds it
+	// to the note's, and a lock with no note names process 0.
+	if err := next.Note(nil); err != nil {
+		t.Fatal(err)
+	}
 	d, err := door.Open(t.Context(), door.Dir(sockets), process.NewFleets(time.Now))
 	if errors.Is(err, door.ErrNotHere) {
 		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
