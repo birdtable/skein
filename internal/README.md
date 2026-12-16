@@ -28,7 +28,8 @@ If you're looking for something, start here.
                  through spec.EngineRows, keeping only what it last sent
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
-    formation/   skein.toml: parse it, and check every field and the tree
+    formation/   skein.toml read from its file into domain/roster's types, which check every
+                 field and the tree; it forwards the names the roster took from it
     config/      an agent's settings from machine.toml, skein.toml, kinds/ and agents/,
                  merged into one effective config with each value's file and line
     domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
@@ -143,7 +144,9 @@ same session.
 
 ## The rest
 
-    formation/   formation.go (the file's shape and Validate), starter.go (what init writes)
+    formation/   load.go (the file read), decode.go (its TOML, roster.Decoder), edit.go,
+                 forward.go (domain/roster's names, as formation named them)
+    domain/roster/  roster.go (the file's shape, Read and Validate), starter.go (what init writes)
     config/      load.go (every file, each key checked), effective.go (the merge), crowd.go
                  (check's warnings), suggest.go (the split), store.go (the hash and diff),
                  starters/ (the starter kinds, in the binary)

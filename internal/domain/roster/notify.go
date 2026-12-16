@@ -1,4 +1,4 @@
-package formation
+package roster
 
 // [notify]: who in the fleet is told what, by which channel and when. The
 // routes are read here and checked; the one place that decides from them
