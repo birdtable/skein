@@ -37,6 +37,7 @@
 //	lintdirs [-unlike <goos>] <pattern>...
 //	                                     the packages among them that hold a Go file for GOOS and cgo as set,
 //	                                     with -unlike only those whose files differ from <goos>'s
+//	osreach                              "yes" when the git diff -U0 on stdin can move a Go file between systems' builds
 //	osfiles <exemptions> <goos>...       a Go file built on some of the systems and left out on others, with no row in <exemptions>
 //
 // -out is the results folder (default .tools/gate), -members the members file
@@ -83,7 +84,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|new-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|new-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -220,6 +221,9 @@ func more(c cfg, args []string, o, e *lines) int {
 			return 1
 		}
 		return osfiles(wd, goListFor, args[1], args[2:], o, e)
+	}
+	if len(args) == 1 && args[0] == "osreach" {
+		return osreach(os.Stdin, o)
 	}
 	if len(args) > 3 && args[0] == "lintdirs" && args[1] == "-unlike" {
 		return lintdirsUnlike(goListUnder, args[2], args[3:], o, e)
