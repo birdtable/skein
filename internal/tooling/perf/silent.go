@@ -30,6 +30,9 @@ var silentUnits = []struct{ figure, unit string }{ //nolint:gochecknoglobals // 
 	{SilentWakeups, "a second"},
 	{SilentMemory, "MB"},
 	{SilentMemoryIdle, "MB"},
+	{SilentCallsPre, "processes a call"},
+	{SilentCallsPost, "processes a call"},
+	{SilentRows, "rows an hour"},
 }
 
 // The cells a table of perf's prints for a figure not read and for one
