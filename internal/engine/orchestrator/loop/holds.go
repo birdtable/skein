@@ -67,6 +67,45 @@ func PaneOf(o plan.Observed, listErr error) (spec.Holding, error) {
 	return spec.Holding{Is: spec.HoldGone, Exit: o.Exit}, nil
 }
 
+// listing is one ListAll's answer.
+type listing struct {
+	list []spec.Labelled
+	err  error
+}
+
+// listOnce is what the launcher holds of the project's agents, and, where
+// its ListAll is its List's own ask (spec.OneAsker, every launcher in use),
+// that one ask's answer too, for the machine's count: a round lists once and
+// filters it twice. Any other launcher is asked twice, List here and ListAll
+// in CountMachine, and the listing is nil.
+func (c *Crew) listOnce(ctx context.Context) (held []spec.Handle, all *listing, listErr error) {
+	if _, ok := spec.RoleOf[spec.AllLister](c.Launcher); !ok || !c.oneAsk() {
+		held, listErr = c.Held(ctx)
+		return held, nil, listErr
+	}
+	al, _ := spec.RoleOf[spec.AllLister](c.Launcher)
+	list, err := al.ListAll(ctx)
+	if err != nil {
+		return nil, &listing{err: err}, err
+	}
+	for _, s := range list {
+		if s.Project == c.Roster.Project && s.Handle.Agent != "" {
+			held = append(held, s.Handle)
+		}
+	}
+	return held, &listing{list: list}, nil
+}
+
+// oneAsk is whether the launcher's ListAll is its List's own ask: a Mux says
+// so for the launchers it holds, any other launcher by its own role.
+func (c *Crew) oneAsk() bool {
+	if m, ok := c.Launcher.(interface{ OneAsk() bool }); ok {
+		return m.OneAsk()
+	}
+	_, one := spec.RoleOf[spec.OneAsker](c.Launcher)
+	return one
+}
+
 // CountMachine counts every project's skein sessions, for the machine cap.
 func (c *Crew) CountMachine(ctx context.Context, w *plan.World) {
 	al, ok := spec.RoleOf[spec.AllLister](c.Launcher)
@@ -75,6 +114,12 @@ func (c *Crew) CountMachine(ctx context.Context, w *plan.World) {
 		return
 	}
 	all, err := al.ListAll(ctx)
+	c.countAll(w, all, err)
+}
+
+// countAll counts all, every project's skein sessions as ListAll read them
+// (err, if it could not), into the machine's count.
+func (c *Crew) countAll(w *plan.World, all []spec.Labelled, err error) {
 	if err != nil {
 		w.Fleet.MachineUnread = err.Error()
 		return
