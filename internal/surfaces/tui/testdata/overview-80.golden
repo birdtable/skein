@@ -5,7 +5,7 @@
 │   6 of acme's 28 agents are running, and 2 need you.                         │
 │   ~/src/acme                                                                 │
 │                                                                              │
-│                                                                              │
+│▌› Start one agent …                                                          │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ←→  fleet   q  quit   ?  help     $ skein status --project acme
+  esc  fleets   ←→  fleet   ↵  open   q  quit  …  $ skein status --project acme

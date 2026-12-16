@@ -224,11 +224,11 @@ func (w World) overview(f Fleet) []string {
 func (w World) running(f Fleet) string {
 	switch {
 	case !f.Read && !w.Counted:
-		return "reading…"
+		return wordReading
 	case !f.Read && f.Why != "":
 		return "unread: " + f.Why
 	case !f.Read:
-		return "unread"
+		return wordUnread
 	case f.Running == 0 && f.NeedsYou == 0 && f.Down > 0:
 		return "nothing running · " + strconv.Itoa(f.Down) + " down"
 	case f.Running == 0 && f.NeedsYou == 0:

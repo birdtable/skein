@@ -20,10 +20,12 @@ import (
 // A Screen is one of the app's screens.
 type Screen int
 
-// The screens: Fleets, every fleet skein knows, and one fleet's overview.
+// The screens: Fleets, every fleet skein knows, one fleet's overview, and
+// the Start screen, which picks one of a fleet's agents to start.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
+	ScreenStart
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -44,6 +46,11 @@ type Model struct {
 	fleet         string // the fleet on show on ScreenFleet
 	openHere      bool   // the first world opens on this folder's fleet
 	told          bool   // Fleets said what a fleet is, and the person has moved on
+	act           int    // the selected row of the overview's actions
+	rosterSrc     RosterSource
+	roster        Roster // the Start screen's fleet, as read
+	filter        string // what was typed on the Start screen
+	pickSel       int    // the selected row of the Start screen's agents, -1 for none
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -60,6 +67,13 @@ func (m *Model) OpenHere() *Model {
 // Reading is m reading its world through src, each reading under ctx.
 func (m *Model) Reading(ctx context.Context, src Source) *Model {
 	m.src, m.ctx = src, ctx
+	return m
+}
+
+// Picking is m reading a fleet's agents through src when its Start screen
+// opens, under the context Reading gave.
+func (m *Model) Picking(src RosterSource) *Model {
+	m.rosterSrc = src
 	return m
 }
 
@@ -93,7 +107,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on Fleets.
 func (m *Model) Fleet() string {
-	if m.screen != ScreenFleet {
+	if m.screen == ScreenFleets {
 		return ""
 	}
 	return m.fleet
@@ -101,7 +115,7 @@ func (m *Model) Fleet() string {
 
 // on is the tab lit: Fleets, or the fleet on show.
 func (m *Model) on() string {
-	if m.screen == ScreenFleet {
+	if m.screen != ScreenFleets {
 		return m.fleet
 	}
 	return fleetsTab
@@ -122,7 +136,7 @@ func (m *Model) tab(by int) {
 		m.back()
 		return
 	}
-	m.screen, m.fleet = ScreenFleet, tabs[at].Name
+	m.screen, m.fleet, m.act = ScreenFleet, tabs[at].Name, 0
 }
 
 // back is Fleets, the selection on the fleet that was on show.
@@ -187,7 +201,13 @@ func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
+	if m.screen == ScreenStart {
+		return []keys.Scope{keys.Filter}
+	}
 	if m.screen == ScreenFleet {
+		if f, ok := m.world.find(m.fleet); ok && len(shownActions(f)) > 0 {
+			return []keys.Scope{keys.Fleet, keys.Move, keys.Tabs, keys.All}
+		}
 		return []keys.Scope{keys.Fleet, keys.Tabs, keys.All}
 	}
 	if len(m.picks()) > 0 {
@@ -198,6 +218,15 @@ func (m *Model) scopes() []keys.Scope {
 
 // Screen is the screen on show.
 func (m *Model) Screen() Screen { return m.screen }
+
+// Picked is the agent selected on the Start screen, "" for none or another
+// screen.
+func (m *Model) Picked() string {
+	if m.screen != ScreenStart {
+		return ""
+	}
+	return m.picked()
+}
 
 // Size is the terminal's size as the model last heard it: 0 by 0 before then.
 func (m *Model) Size() (width, height int) { return m.width, m.height }

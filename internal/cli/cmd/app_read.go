@@ -8,23 +8,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/surfaces/tui"
-	"github.com/birdtable/skein/internal/view/read"
 )
 
 // count fills each fleet's counts from the view's home, or says why not.
 func (s *appSource) count(ctx context.Context, w *tui.World) {
-	s.once.Do(func() {
-		cfg, err := machineReaderConfig(s.d)
-		if err != nil {
-			s.rdErr = err
-			return
-		}
-		cfg.Observe, cfg.Projects = observe.Port{}, s.projects
-		s.rd = read.New(cfg)
-	})
-	if s.rdErr != nil {
+	if _, err := s.reader(); err != nil {
 		for i := range w.Fleets {
 			w.Fleets[i].Why = s.rdErr.Error()
 		}

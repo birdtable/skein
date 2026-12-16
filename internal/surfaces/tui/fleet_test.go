@@ -34,8 +34,8 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 		t.Errorf("the overview does not say what runs and where:\n%s", frame)
 	}
 	foot := lines[len(lines)-1]
-	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "←→  fleet") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein status --project acme") {
-		t.Errorf("the key bar is %q, not esc, ←→ and acme's command, with no ↵ while no row acts", foot)
+	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "←→  fleet") || !strings.Contains(foot, "↵  open") || !strings.HasSuffix(foot, "$ skein status --project acme") {
+		t.Errorf("the key bar is %q, not esc, ←→, ↵ for Start one agent, and acme's command", foot)
 	}
 
 	w.Fleets[1].Here = false

@@ -37,7 +37,7 @@ func App(roster string) int {
 	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as up's
 	// the fleets are read before the screen opens, so it opens on this
 	// folder's fleet and never on Fleets for a moment first
-	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read))
+	return runApp(tui.New(appLook()).OpenHere().Showing(src.read(ctx, false)).Reading(ctx, src.read).Picking(src.roster))
 }
 
 // CanAsk is whether a person can be asked here: a terminal on both streams,
