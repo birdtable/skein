@@ -34,7 +34,7 @@ var (
 )
 
 // hookWaits are the notes an attention's why gives a wait, in the session
-// list's own words where it has them, so NeedOf reads the same from
+// list's own words where it has them, so NeedFor reads the same from
 // either.
 var hookWaits = map[string]string{"permission": string(NeedPermission), "question": string(NeedQuestion), "elicitation": "elicitation"} //nolint:gochecknoglobals // a table, read only
 
