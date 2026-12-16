@@ -1,0 +1,2 @@
+body: '- A database whose bound machine.toml leaves unset is held to twice its file''s size as the Engine opens it, never under 96 MiB for a fleet''s or 128 MiB for the machine''s and never over 1 GiB, so a fleet with weeks of history no longer fills its bound. A statement refused for want of memory fails alone and names the bound and the `[store]` key that raises it, and `skein send` wakes the agent for its note even when counting what else is held for it fails.'
+time: 2026-12-16T00:30:00.000000+01:00
