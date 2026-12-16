@@ -14,5 +14,5 @@ func diskLines(d paths.Dirs, project string, kept bool) []string {
 		return nil
 	}
 	c, err := thisMachineConfig(d)
-	return prune.Said(machineInfo(d.State).Disk, c.DiskLimits(), err, prune.Agents{Dirs: d, Project: project, Kept: kept, Now: time.Now()})
+	return prune.Said(MachineInfo(d.State).Disk, c.DiskLimits(), err, prune.Agents{Dirs: d, Project: project, Kept: kept, Now: time.Now()})
 }

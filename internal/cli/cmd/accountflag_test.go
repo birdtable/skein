@@ -22,7 +22,7 @@ func withWorkHome(t *testing.T, floor bool) string {
 	body := "[accounts]\nhomes = [{ label = \"work\", dir = \"" + work + "\" }]\n"
 	if floor {
 		body += "\n[memory]\navailable = \"6G\"\n"
-		swap(t, &machineInfo, func(string) machine.Info {
+		swap(t, &MachineInfo, func(string) machine.Info {
 			a := int64(6<<30 + 100<<20)
 			return machine.Info{Available: &a, Disk: roomyDisk}
 		})
@@ -93,7 +93,7 @@ func TestAQueuedAccountStartKeepsItsAccount(t *testing.T) {
 	if out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "starts on work: asked for with --account") {
 		t.Errorf("a round under the floor drops it:\n%s", out)
 	}
-	swap(t, &machineInfo, func(string) machine.Info { a := int64(64 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
+	swap(t, &MachineInfo, func(string) machine.Info { a := int64(64 << 30); return machine.Info{Available: &a, Disk: roomyDisk} })
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 {
 		t.Fatalf("up with room: exit %d\n%s", code, out)
 	}
