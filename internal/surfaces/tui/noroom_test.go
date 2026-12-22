@@ -195,6 +195,39 @@ func TestNothingStartsAfterEscOrUnreadOrTwice(t *testing.T) {
 	}
 }
 
+// A pause left while it runs goes on to its start, and wherever the person went
+// says how both ended: on Fleets by the fleet's name, through a look at This
+// computer, until they leave a screen that said it.
+//
+// What it costs when this fails: an agent is paused for a start that failed,
+// and nobody is told.
+func TestAStartLeftBehindSaysHowItEnded(t *testing.T) {
+	t.Parallel()
+	h := &recordingHand{hold: fullCap(), dids: []Did{{OK: true}, {Says: "the disk is below its floor"}}}
+	m := handModel(h)
+	s := uitest.ModelScreen(m)
+	m.Update(pressed(m)()) // the reading: no room
+	pause := pressed(m)
+	if f := uitest.Run(s, 80, 24, "esc", "esc", "esc").Frame; m.Screen() != ScreenFleets || !strings.Contains(f, "acme: ") {
+		t.Fatalf("Fleets does not say what still runs in acme (screen %d):\n%s", m.Screen(), f)
+	}
+	uitest.Run(s, 80, 24, "m")
+	start := m.Update(pause())
+	if start == nil {
+		t.Fatal("the pause that went through starts nothing")
+	}
+	m.Update(start())
+	f := uitest.Run(s, 80, 24, "esc").Frame
+	for _, want := range []string{"tester is paused.", "api-fixer-2 didn't start: the disk is below"} {
+		if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(f, "│", " ")), " "), want) {
+			t.Errorf("Fleets lacks %q:\n%s", want, f)
+		}
+	}
+	if f = uitest.Run(s, 80, 24, "enter").Frame; strings.Contains(f, "didn't start") {
+		t.Errorf("an ending the person saw is said again:\n%s", f)
+	}
+}
+
 // With no hand, an agent's session, the Start screen shows the command to
 // type and ↵ runs nothing.
 //

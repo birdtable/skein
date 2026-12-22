@@ -71,6 +71,9 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	if !m.told {
 		rows = append(append(rows, m.wrap("A fleet is all the coding agents one skein.toml lists.", true)...), widgets.PanelRow{})
 	}
+	if l := m.leftRows(); len(l) > 0 {
+		rows = append(append(rows, l...), widgets.PanelRow{})
+	}
 	if e := m.engineRows(m.sel == 0); len(e) > 0 {
 		rows = append(append(rows, e...), widgets.PanelRow{})
 	}
@@ -160,7 +163,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
 	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{m.engineRows(m.act == 0), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), m.engineRows(m.act == 0), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}

@@ -360,6 +360,32 @@ func (m *Model) lastRows() []widgets.PanelRow {
 	return append(m.wrap(strings.Join(words, " "), false), widgets.PanelRow{})
 }
 
+// leftRows is how a start left before its end goes, for Fleets and an overview:
+// by its fleet's name where that is not the one on show.
+func (m *Model) leftRows() []widgets.PanelRow {
+	words := m.toldWords()
+	if len(words) == 0 {
+		return nil
+	}
+	of := ""
+	if m.screen != ScreenFleet || m.run.fleet != m.fleet {
+		of = m.run.fleet + ": "
+	}
+	return m.wrap(of+strings.Join(words, " "), false)
+}
+
+// sawRun forgets a start that ended, once the person leaves a screen that said
+// how: one still under way, or that ended behind another screen, is kept.
+func (m *Model) sawRun() {
+	switch m.screen {
+	case ScreenFleets, ScreenFleet, ScreenStart:
+		if m.run.ended() {
+			m.run = starting{asked: m.run.asked}
+		}
+	case ScreenStarting, ScreenMac, ScreenNewFleet:
+	}
+}
+
 // runsRow is the exact commands ↵ runs, whole, whatever the key bar has room
 // for.
 func (m *Model) runsRow(lines ...[]string) []widgets.PanelRow {

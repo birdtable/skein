@@ -192,6 +192,7 @@ func (m *Model) tab(by int) {
 // openFleet is name's overview, on its first row: the Engine's
 // start while it is down, else its oldest need, else its first action.
 func (m *Model) openFleet(name string) {
+	m.sawRun()
 	m.screen, m.fleet, m.act, m.engine.told = ScreenFleet, name, 0, ""
 }
 
@@ -202,6 +203,7 @@ func (m *Model) back() {
 		m.macSel, m.macPage = m.macPage, ""
 		return
 	}
+	m.sawRun()
 	for i, p := range m.picks() {
 		if m.screen == ScreenFleet && p.fleet >= 0 && m.world.Fleets[p.fleet].Name == m.fleet {
 			m.sel, m.placed = i, true
