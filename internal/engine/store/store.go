@@ -172,7 +172,7 @@ func connect(ctx context.Context, path string) (*sql.DB, error) {
 // connections come from, which keeps the hot statements prepared (hot.go).
 func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sql.DB, *preparing, error) {
 	// The driver reads a configuration from after a ? in the path, as a URL's
-	// query: this one is set by SET alone.
+	// query: that one is asOpened alone.
 	if strings.ContainsAny(path, "?#") {
 		return nil, nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
 	}
@@ -199,6 +199,14 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sq
 	return sql.OpenDB(hot), hot, nil
 }
 
+// asOpened is what a database is opened with, after its path as the driver
+// reads it: no async thread. DuckDB starts four a core as a database opens,
+// 48 on 12 cores, for reads that wait on a network, and joins them at its
+// close; each fleet's database had its own. The thread a statement runs on
+// does their reads itself. It is no SET of offline's: the first one runs
+// once they have started.
+const asOpened = "?async_threads=0"
+
 // newConnector is path's connector, each connection set up by set. The
 // configuration is the database's: the first connection of each connector
 // sets it, and one opening beside it waits, so none sets it half way past
@@ -206,7 +214,7 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sq
 func newConnector(ctx context.Context, path string, set []string) (driver.Connector, error) {
 	var mu sync.Mutex
 	configured := false
-	c, err := duckdb.NewConnector(path, func(c driver.ExecerContext) error {
+	c, err := duckdb.NewConnector(path+asOpened, func(c driver.ExecerContext) error {
 		mu.Lock()
 		defer mu.Unlock()
 		if configured {
