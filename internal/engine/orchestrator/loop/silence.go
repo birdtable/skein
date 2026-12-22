@@ -31,9 +31,12 @@ var worksOn = map[string]bool{ //nolint:gochecknoglobals // a fixed list, read o
 	spec.SpoolMessageSent:   true,
 }
 
+// Works is whether an event of kind says that its agent works.
+func Works(kind string) bool { return worksOn[kind] }
+
 // Heard is an event of kind from agent at at. It reads nothing.
 func (s Silence) Heard(agent, kind string, at time.Time) {
-	if after := s.After(); after > 0 && worksOn[kind] {
+	if after := s.After(); after > 0 && Works(kind) {
 		s.Timers.Later(silenceSource, silent(agent, at.Add(after)))
 	}
 }

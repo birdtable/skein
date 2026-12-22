@@ -8,6 +8,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// StallWhy is the why of an agent's stall coming due, after its name.
+const StallWhy = "reaches stall_after with no event"
+
 // Clocks is when each of a's findings comes due with nothing else
 // happening: its stall or silence (StallDue), its wait on a person reaching
 // the operator past th.WaitAfter, its held notes told past th.HeldAfter, and
@@ -16,7 +19,7 @@ import (
 func Clocks(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []spec.Clocked {
 	cont, contWhy := continueDue(a, events, now, th)
 	return ahead(now, []spec.Clocked{
-		{Agent: a.Name, Rule: spec.ClockSilence, At: StallDue(a, events, now, th), Why: a.Name + " reaches stall_after with no event"},
+		{Agent: a.Name, Rule: spec.ClockSilence, At: StallDue(a, events, now, th), Why: a.Name + " " + StallWhy},
 		{Agent: a.Name, Rule: spec.ClockWait, At: waitDue(a, events, th), Why: a.Name + " has waited on a person for wait_after"},
 		{Agent: a.Name, Rule: spec.ClockNote, At: heldDue(a, th), Why: a.Name + " has held a note for held_after"},
 		{Agent: a.Name, Rule: spec.ClockContinue, At: cont, Why: a.Name + " " + contWhy},

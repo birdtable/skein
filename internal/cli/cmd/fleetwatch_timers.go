@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/watch"
 )
 
 // The sources of a worker's timers, each replacing its own alone.
@@ -32,27 +33,44 @@ type workerClocks struct {
 	silence loop.Silence
 	// after is [engine] silence_read as the last round read it, which the
 	// stream's goroutine reads too
-	after  *atomic.Int64
+	after *atomic.Int64
+	// stall is [notify] stall_after, as after is
+	stall  *atomic.Int64
 	anchor func(*crew)
 	onDisk []string // the starts the last round queued on the disk floor
 }
 
 // newClocks is fl's worker's timers, none set.
 func newClocks(ctx context.Context, fl *crew) *workerClocks {
-	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}}
+	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}}
 	c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return time.Duration(c.after.Load()) }}
 	c.anchor = anchorsWith(ctx, func(at time.Time) { c.keepUp(fromAnchor, at) })
-	c.after.Store(int64(machineOf(fl.Tree.Machine).Engine.SilenceReads()))
+	c.settings(fl)
 	return c
 }
 
-// heard is an event on the Engine's stream.
-func (c *workerClocks) heard(m spec.Moved) { c.silence.Heard(m.Agent, m.What, time.Now()) }
+// settings takes what the stream's goroutine reads of machine.toml.
+func (c *workerClocks) settings(fl *crew) {
+	m := machineOf(fl.Tree.Machine)
+	stall, _ := m.Notify.Durations()
+	c.after.Store(int64(m.Engine.SilenceReads()))
+	c.stall.Store(int64(stall))
+}
+
+// heard is an event on the Engine's stream: one that says its agent works
+// puts off its silence read and its stall, and reads nothing.
+func (c *workerClocks) heard(m spec.Moved) {
+	now := time.Now()
+	c.silence.Heard(m.Agent, m.What, now)
+	if loop.Works(m.What) {
+		c.timers.Later(fromWatch, spec.Clocked{Agent: m.Agent, Rule: spec.ClockSilence, At: now.Add(time.Duration(c.stall.Load())), Why: m.Agent + " " + watch.StallWhy})
+	}
+}
 
 // set puts the timers of a round of fl in place of the last's: its plan's,
 // its findings', and the silence of each agent it read, from began on.
 func (c *workerClocks) set(fl *crew, p plan.Plan, found fleet, began time.Time) {
-	c.after.Store(int64(machineOf(fl.Tree.Machine).Engine.SilenceReads()))
+	c.settings(fl)
 	c.timers.Set(fromPlan, nil, p.Clocks())
 	c.timers.Set(fromWatch, nil, found.clocks)
 	for _, a := range fl.report.Agents {

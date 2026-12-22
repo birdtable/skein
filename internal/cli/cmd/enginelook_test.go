@@ -3,12 +3,15 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -72,6 +75,34 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 			if strings.Contains(said, w) {
 				t.Errorf("%s: has %q:\n%s", c.name, w, said)
 			}
+		}
+	}
+}
+
+// skein engine says how long a working agent goes unheard before it is
+// read, and that the read is off where machine.toml turns it off.
+//
+// What it costs when this fails: a person can't tell why a hung agent was
+// not read, or that somebody turned the read off.
+func TestTheEngineSaysItsSilenceRead(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]string{
+		"":                                   "a working agent unheard for 2m0s is read: engine.silence_read",
+		"[engine]\nsilence_read = \"off\"\n": "off: engine.silence_read in machine.toml",
+	} {
+		d := paths.Dirs{Config: isolate.TempDir(t)}
+		file, err := machine.ConfigPath(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := silenceWords(d); !strings.HasPrefix(got, want) {
+			t.Errorf("%q: %q, want %q", body, got, want)
 		}
 	}
 }

@@ -8,10 +8,13 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -128,4 +131,37 @@ func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest 
 			}
 		})
 	}
+}
+
+// Each event that says an agent works puts its stall off by the whole
+// stall_after, though no round read it, and one that says nothing of work
+// leaves it. An agent with no stall set, as one that began its turn since
+// the last round, has one from then on.
+//
+// What it costs when this fails: an agent in a long turn is read every
+// stall_after though it is heard all the time, or one that hangs in its
+// first step is never told of.
+func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}}
+		c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return 0 }}
+		c.stall.Store(int64(15 * time.Minute))
+		c.timers.Set(fromWatch, nil, []spec.Clocked{{Agent: "a3", Rule: spec.ClockSilence, At: start.Add(15 * time.Minute)}})
+		due := func(when string, want time.Duration) {
+			t.Helper()
+			if got := c.timers.Next().Sub(start); got != want {
+				t.Errorf("%s: the first stall is due at %s, want %s", when, got, want)
+			}
+		}
+		time.Sleep(10 * time.Minute)
+		c.heard(spec.Moved{Agent: "a3", What: spec.SpoolSample})
+		due("a sample", 15*time.Minute)
+		c.heard(spec.Moved{Agent: "a3", What: spec.SpoolToolBefore})
+		due("a tool call", 25*time.Minute)
+		c.timers.Set(fromWatch, nil, nil)
+		c.heard(spec.Moved{Agent: "a4", What: spec.SpoolTurnStart})
+		due("a turn begun since the last round", 25*time.Minute)
+	})
 }
