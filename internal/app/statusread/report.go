@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -98,7 +99,8 @@ type Agent struct {
 	Started time.Time
 	// Resumed is the note naming a session resumed outside skein.
 	Resumed string
-	// Says is the state with no hook event in it (runtimeSays).
+	// Says is the state with no hook event in it (runtimeSays), Unknown while
+	// one of its events has no row yet.
 	Says contract.State
 }
 
@@ -133,6 +135,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 	if hooksErr != nil {
 		out.HooksUnread = hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
+	pending, pendingErr := unsent.Agents(r.Dirs.State, r.Project, r.Now())
 	for _, m := range in.Members {
 		l := in.Limits[m.Name]
 		s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
@@ -165,8 +168,9 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
 		}
 		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
-		if s.Says = runtimeSays(a, d.State); s.Adopted {
-			s.Says = contract.Unknown // it has none of skein's hooks
+		s.Says = runtimeSays(a, d.State)
+		if _, waits := pending[m.Name]; waits || pendingErr != nil || s.Adopted {
+			s.Says = contract.Unknown // an event of it is on its way, or it has none of skein's hooks
 		}
 		if d.Asks != "" {
 			s.Note += "; it asks for " + d.Asks // what a lead can send it another route around

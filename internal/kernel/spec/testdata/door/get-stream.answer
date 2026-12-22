@@ -8,6 +8,8 @@ project string
 table string
 agent string omitempty
 what string omitempty
+at time.Time omitzero
+source string omitempty
 cursor spec.StreamCursor
 cursor.run string omitempty
 cursor.seq int64 omitempty

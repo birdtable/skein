@@ -82,10 +82,14 @@ func (c *workerClocks) heard(m spec.Moved) {
 		c.audit.Lost(now)
 		return
 	case spec.MovedLedger:
-		c.audit.Heard(m.Agent, spec.SpoolSessionEnd, now)
+		c.audit.Heard(m.Agent, spec.SpoolSessionEnd, "", now)
 		return
 	}
-	c.audit.Heard(m.Agent, m.What, now)
+	at := m.At
+	if at.IsZero() {
+		at = now
+	}
+	c.audit.Heard(m.Agent, m.What, m.Source, at)
 	c.silence.Heard(m.Agent, m.What, now)
 	if loop.Works(m.What) {
 		c.timers.Later(fromWatch, spec.Clocked{Agent: m.Agent, Rule: spec.ClockSilence, At: now.Add(time.Duration(c.stall.Load())), Why: m.Agent + " " + watch.StallWhy})
@@ -128,7 +132,9 @@ func (c *workerClocks) audited(fl *crew, began time.Time) {
 	}
 	owed := len(fl.of) == 0 && c.audit.Owed(c.every, began)
 	live := false
+	var names []string
 	for _, a := range fl.report.Agents {
+		names = append(names, a.Name)
 		live = live || contract.State(a.State).Running()
 		if !fl.readNow(a.Name) {
 			continue
@@ -140,6 +146,7 @@ func (c *workerClocks) audited(fl *crew, began time.Time) {
 	if owed {
 		c.audit.Ran(began)
 	}
+	c.audit.Keep(names)
 	c.timers.Set(fromAudit, nil, c.audit.Due(live, c.every, time.Now()))
 }
 

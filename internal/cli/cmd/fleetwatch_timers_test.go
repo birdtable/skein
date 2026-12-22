@@ -373,3 +373,35 @@ func TestAPlantedMissIsOneInTheEnginesJSON(t *testing.T) { //nolint:paralleltest
 		}
 	}
 }
+
+// An agent the audit doubts that leaves the roster before its second look
+// takes its timer with it.
+//
+// What it costs when this fails: skein remove or rename at the wrong minute
+// has the worker run one round after another for as long as it lives.
+func TestADoubtedAgentThatLeavesTheRosterWakesNoRound(t *testing.T) { //nolint:paralleltest // serial: it swaps the Engine's stream
+	swap(t, &EngineStream, func(string) spec.EngineStream { return plantedStream{} })
+	p := newProject(t, tenAgents())
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatal(code)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		c := newClocks(t.Context(), fl)
+		round := func(says contract.State, names ...string) {
+			fl.report.Agents = nil
+			for _, name := range names {
+				fl.report.Agents = append(fl.report.Agents, AgentStatus{Name: name, State: string(contract.Working), says: says})
+			}
+			c.set(fl, plan.Wake{}, plan.Plan{}, fleet{}, time.Now())
+		}
+		round(contract.Working, "a1", "a2")
+		<-time.After(6 * time.Hour)
+		round(contract.Idle, "a1", "a2")
+		<-time.After(time.Minute)
+		round(contract.Working, "a2")
+		if next := time.Until(c.timers.Next()); next < time.Hour {
+			t.Errorf("the next round is in %s, want the next audit's", next)
+		}
+	})
+}

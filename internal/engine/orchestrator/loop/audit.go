@@ -2,6 +2,7 @@ package loop
 
 import (
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -26,10 +27,12 @@ type Audit struct {
 	told     spec.EngineAudit
 }
 
-// belief is what an agent was last said to do, and when.
+// belief is what an agent was last said to do, and when, and told the time
+// of the last event of it: a read's word is no event's.
 type belief struct {
-	is standing
-	at time.Time
+	is   standing
+	at   time.Time
+	told time.Time
 }
 
 // standing is an agent's state as far as an event moves it.
@@ -85,23 +88,38 @@ func NewAudit() *Audit {
 	return &Audit{believed: map[string]belief{}, doubted: map[string]belief{}, told: spec.EngineAudit{ByEvent: map[string]int{}}}
 }
 
-// Heard is an event of kind from agent at at. A compaction starts the
-// session again: in a turn the turn goes on, and at the prompt the session
-// is between two until it has.
-func (a *Audit) Heard(agent, kind string, at time.Time) {
+// Heard is an event of kind from agent, of the time at, a session's start
+// with its source. One older than the last moves nothing: it was taken in
+// late. A compaction starts the session again: in a turn the turn goes on,
+// and at the prompt the session is between two until it has.
+func (a *Audit) Heard(agent, kind, source string, at time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	is, ok := saidBy[kind]
-	switch was := a.believed[agent].is; {
-	case kind == spec.SpoolSessionStart && was == isWorking, kind == spec.SpoolCompactBefore && was == isWorking:
+	was := a.believed[agent]
+	compacts := kind == spec.SpoolCompactBefore || kind == spec.SpoolSessionStart && source == spec.SourceCompact
+	switch {
+	case at.Before(was.told):
+		return
+	case compacts && was.is == isWorking:
 		is = isWorking
 	case kind == spec.SpoolCompactBefore:
 		is = ""
 	case !ok:
 		return
 	}
-	a.believed[agent] = belief{is, at}
+	a.believed[agent] = belief{is, at, at}
 	delete(a.doubted, agent)
+}
+
+// Keep forgets every agent but names, those the round's report holds: one
+// that left the roster is read by no round again.
+func (a *Audit) Keep(names []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	gone := func(agent string, _ belief) bool { return !slices.Contains(names, agent) }
+	maps.DeleteFunc(a.believed, gone)
+	maps.DeleteFunc(a.doubted, gone)
 }
 
 // Lost is that events up to at were lost and the Engine said so: nothing is
@@ -131,14 +149,14 @@ func (a *Audit) Read(agent string, state statecontract.State, asOf time.Time, au
 		delete(a.doubted, agent)
 	case asOf.Before(a.from) || was.at.After(asOf) || believed && !audit && !doubted:
 	case !believed || was.is == "":
-		a.believed[agent] = belief{is, asOf}
+		a.believed[agent] = belief{is, asOf, was.told}
 	case !doubted || first.is != is:
-		a.doubted[agent] = belief{is, asOf}
+		a.doubted[agent] = belief{is: is, at: asOf}
 	case asOf.Sub(first.at) >= auditSure:
 		missed = missedBy(was.is, is)
 		a.told.Misses++
 		a.told.ByEvent[missed]++
-		a.believed[agent] = belief{is, asOf}
+		a.believed[agent] = belief{is, asOf, was.told}
 		delete(a.doubted, agent)
 	}
 	return missed
