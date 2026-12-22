@@ -32,8 +32,8 @@ var ErrSecret = errors.New("reads as a secret, and a start file never holds one"
 // orcaPrefix begins what Orca sets for the programs in its terminals.
 const orcaPrefix = "ORCA_"
 
-// notRemoved is what a start file that could not remove itself exits with,
-// its program not run.
+// notRemoved is what a start file that could not remove itself, or that
+// skein removed first, exits with, its program not run.
 const notRemoved = 97
 
 // inherited are the variables a session takes from skein's own environment,
@@ -107,9 +107,10 @@ func (l *Launcher) script(d shell.Dialect, c spec.Command) (string, error) {
 	return shScript(env, cleared, c.Dir, line)
 }
 
-// cmdScript is a batch file. The line that removes the file also runs the
-// program and exits: cmd reads a batch file a line at a time, and there is no
-// next line to read once the file is gone.
+// cmdScript is a batch file. Its last line moves the file away, which one
+// taker alone can do: where skein removed it first the move fails and nothing
+// runs. The same line then deletes it, runs the program and exits: cmd reads
+// a batch file a line at a time, and there is no next line once it is gone.
 func cmdScript(env map[string]string, cleared []string, dir, line string) (string, error) {
 	ls := []string{"@echo off", "setlocal DisableDelayedExpansion"}
 	for _, p := range []string{spec.EnvPrefix, orcaPrefix} {
@@ -138,7 +139,7 @@ func cmdScript(env map[string]string, cleared []string, dir, line string) (strin
 		}
 		ls = append(ls, `cd /d "`+v+`" || exit`)
 	}
-	ls = append(ls, `del /f /q "%~f0" >nul 2>&1 & if not exist "%~f0" `+line+` & exit`, fmt.Sprintf("exit %d", notRemoved))
+	ls = append(ls, fmt.Sprintf(`move "%%~f0" "%%~f0.ran" >nul 2>&1 || exit %d & del /f /q "%%~f0.ran" >nul 2>&1 & (if exist "%%~f0.ran" exit %d) & %s & exit`, notRemoved, notRemoved, line))
 	for _, l := range ls {
 		if len(l) > cmdLine {
 			return "", fmt.Errorf("a line of the start file is %d characters, and cmd reads %d", len(l), cmdLine)
@@ -160,7 +161,8 @@ func shScript(env map[string]string, cleared []string, dir, line string) (string
 	if dir != "" {
 		ls = append(ls, "cd "+word(dir)+" || exit")
 	}
-	ls = append(ls, `rm -f "$0"`, fmt.Sprintf(`[ ! -e "$0" ] || exit %d`, notRemoved), "exec "+line)
+	// rm with no -f fails where skein removed the file first
+	ls = append(ls, fmt.Sprintf(`rm "$0" 2>/dev/null </dev/null || exit %d`, notRemoved), "exec "+line)
 	return strings.Join(ls, "\n") + "\n", nil
 }
 

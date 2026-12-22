@@ -37,8 +37,13 @@ func (m marks) whole() bool {
 // record is <state>/<project>/orca/<agent>.json.
 type record struct {
 	marks
-	Dir string    `json:"dir"`
-	At  time.Time `json:"at"`
+	// Pending is the start file of a start whose terminal is not known yet,
+	// written before Orca is asked for one and gone once the terminal's
+	// marks are recorded or nothing surely runs. While it stands the agent
+	// may be running, and no start goes over it.
+	Pending string    `json:"pending,omitempty"`
+	Dir     string    `json:"dir"`
+	At      time.Time `json:"at"`
 }
 
 var safeLabel = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
@@ -81,14 +86,11 @@ func (l *Launcher) put(project, agent string, r record) (err error) {
 
 // get is agent's record, and false where there is none.
 func (l *Launcher) get(project, agent string) (record, bool, error) {
-	d, err := l.folder(project)
+	p, err := l.file(project, agent)
 	if err != nil {
 		return record{}, false, err
 	}
-	if !safeLabel.MatchString(agent) {
-		return record{}, false, fmt.Errorf("%q is not an agent name", agent)
-	}
-	b, err := os.ReadFile(filepath.Join(d, agent+".json")) //nolint:gosec // skein's own state
+	b, err := os.ReadFile(p) //nolint:gosec // skein's own state
 	if errors.Is(err, fs.ErrNotExist) {
 		return record{}, false, nil
 	}
@@ -96,7 +98,7 @@ func (l *Launcher) get(project, agent string) (record, bool, error) {
 	if err == nil {
 		err = json.Unmarshal(b, &r)
 	}
-	if err == nil && !r.whole() {
+	if err == nil && r.Pending == "" && !r.whole() {
 		err = errors.New("it lacks a mark")
 	}
 	if err != nil {
@@ -107,18 +109,41 @@ func (l *Launcher) get(project, agent string) (record, bool, error) {
 
 // forget removes agent's record where it still names m, and nothing newer.
 func (l *Launcher) forget(project, agent string, m marks) error {
+	return l.remove(project, agent, func(r record) bool { return r.Pending == "" && r.marks == m })
+}
+
+// settle removes agent's record where it is still f's pending one: nothing
+// runs of that start.
+func (l *Launcher) settle(project, agent string, f startFile) error {
+	return l.remove(project, agent, func(r record) bool { return r.Pending == f.path })
+}
+
+func (l *Launcher) remove(project, agent string, which func(record) bool) error {
 	r, ok, err := l.get(project, agent)
-	if err != nil || !ok || r.marks != m {
+	if err != nil || !ok || !which(r) {
 		return err
 	}
-	d, err := l.folder(project)
+	p, err := l.file(project, agent)
 	if err != nil {
 		return err
 	}
-	return os.Remove(filepath.Join(d, agent+".json"))
+	return os.Remove(p)
 }
 
-// all is every record of project, by agent, or of every project for "".
+// file is where agent's record is.
+func (l *Launcher) file(project, agent string) (string, error) {
+	d, err := l.folder(project)
+	if err != nil {
+		return "", err
+	}
+	if !safeLabel.MatchString(agent) {
+		return "", fmt.Errorf("%q is not an agent name", agent)
+	}
+	return filepath.Join(d, agent+".json"), nil
+}
+
+// all is every record of a terminal of project, by agent, or of every project
+// for "". A pending one names no terminal, so it is left out.
 func (l *Launcher) all(project string) (map[string]map[string]record, error) {
 	glob := filepath.Join(l.Records, "*", program, "*.json")
 	if project != "" {
@@ -139,7 +164,7 @@ func (l *Launcher) all(project string) (map[string]map[string]record, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
+		if !ok || r.Pending != "" {
 			continue
 		}
 		if out[p] == nil {

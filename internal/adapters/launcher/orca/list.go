@@ -103,5 +103,5 @@ func (l *Launcher) Open(h spec.Handle) (spec.Command, bool) {
 	if h.Launcher != l.Name() || h.Key == "" {
 		return spec.Command{}, false
 	}
-	return spec.Command{Argv: []string{program, "terminal", "focus", "--terminal", h.Key}}, true
+	return spec.Command{Argv: []string{program, "terminal", "focus", "--terminal", h.Key, "--environment", "local"}}, true
 }

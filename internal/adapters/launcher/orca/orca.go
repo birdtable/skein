@@ -33,6 +33,8 @@ type Launcher struct {
 	Procs func() (spec.Processes, error)
 	// Shell is the shell a start file is written for; 0 is this system's.
 	Shell shell.Dialect
+
+	closing time.Duration // a test's wait for a closed terminal's process; 0 is closing
 }
 
 // handleState is what a handle keeps beside Orca's handle, its key.
@@ -63,6 +65,9 @@ func (l *Launcher) procs() (spec.Processes, error) {
 
 // alive is whether the process m names still runs, Unread with why.
 func (l *Launcher) alive(m marks) (spec.Tri, error) {
+	if m.PID <= 0 {
+		return spec.Unread, fmt.Errorf("orca named no process for terminal %s", m.Handle)
+	}
 	ps, err := l.procs()
 	if err != nil {
 		return spec.Unread, err
@@ -95,16 +100,21 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 	if err != nil {
 		return spec.Handle{}, fmt.Errorf("writing %s's start file: %w", agent, err)
 	}
+	// before Orca is asked, so a skein that dies from here on leaves word
+	if err := l.put(project, agent, record{Pending: f.path, Dir: c.Dir, At: time.Now().UTC()}); err != nil {
+		_, derr := f.drop()
+		return spec.Handle{}, fmt.Errorf("%s was not started, for its record can't be written: %w", agent, errors.Join(err, derr))
+	}
 	t, err := l.create(ctx, f, d, c.Dir, spec.SessionName(project, agent))
 	if err != nil {
-		return spec.Handle{}, l.lost(f, agent, c.Dir, err)
+		return spec.Handle{}, l.lost(f, project, agent, c.Dir, err)
 	}
 	m, err := l.mark(ctx, t, host)
 	if err == nil {
 		err = l.put(project, agent, record{marks: m, Dir: c.Dir, At: time.Now().UTC()})
 	}
 	if err != nil {
-		return spec.Handle{}, l.undo(ctx, f, t, fmt.Errorf("%s's terminal can't be known again, so it was not kept: %w", agent, err))
+		return spec.Handle{}, l.undo(ctx, f, project, agent, t, fmt.Errorf("%s's terminal can't be known again, so it was not kept: %w", agent, err))
 	}
 	return spec.NewHandle(l.Name(), agent, t.Handle, handleState{Project: project, marks: m}), nil
 }
@@ -114,6 +124,13 @@ func (l *Launcher) free(ctx context.Context, project, agent string) error {
 	r, ok, err := l.get(project, agent)
 	if err != nil || !ok {
 		return err
+	}
+	if r.Pending != "" {
+		p, err := l.file(project, agent)
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("%s may be running: a start at %s ended before its terminal was known, so nothing was started. Look in Orca for %s, close it if it is there, then delete %s", agent, r.At.Format("2 Jan 15:04:05Z"), spec.SessionName(project, agent), p)
 	}
 	hold, err := l.holds(ctx, project, agent, r.marks)
 	switch hold {
@@ -145,10 +162,16 @@ func (l *Launcher) create(ctx context.Context, f startFile, d shell.Dialect, dir
 }
 
 // lost is err, a create that named no terminal, with what is known of the
-// program: not run where its start file was still there to remove.
-func (l *Launcher) lost(f startFile, agent, dir string, err error) error {
+// program: not run where its start file was still there to remove, and then
+// the pending record goes too.
+func (l *Launcher) lost(f startFile, project, agent, dir string, err error) error {
 	was, derr := f.drop()
+	if was {
+		derr = l.settle(project, agent, f)
+	}
 	switch {
+	case was && derr != nil:
+		return fmt.Errorf("%s was not started, and its pending record stays: %w", agent, errors.Join(err, derr))
 	case derr != nil:
 		return fmt.Errorf("%s was not started, or may be running: its start file %s could not be removed: %w", agent, f.path, errors.Join(err, derr))
 	case !was:
@@ -189,16 +212,29 @@ func (l *Launcher) mark(ctx context.Context, t terminal, host int) (marks, error
 	return m, nil
 }
 
-// undo closes t, made a moment ago, and is why, with a close that failed
-// said by handle and pid: that session runs and skein has no record of it.
-func (l *Launcher) undo(ctx context.Context, f startFile, t terminal, why error) error {
+// undo closes t, made a moment ago, and is why. The pending record goes only
+// once Orca closed it and its process ended: one that may run on is said by
+// handle and pid, and the record keeps the next start from a second copy.
+func (l *Launcher) undo(ctx context.Context, f startFile, project, agent string, t terminal, why error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), Timeout)
 	defer cancel()
 	_, derr := f.drop()
-	if err := l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", t.Handle); err != nil {
-		return fmt.Errorf("%w; and it is still open, terminal %s, pid %d: close it in Orca: %w", why, t.Handle, t.PID, errors.Join(err, derr))
+	err := l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", t.Handle)
+	if err == nil {
+		err = l.ended(ctx, marks{Handle: t.Handle, PID: t.PID}, l.wait(0))
 	}
-	return errors.Join(why, derr)
+	if err != nil {
+		return fmt.Errorf("%w; and it may still be open, terminal %s, pid %d: close it in Orca: %w", why, t.Handle, t.PID, errors.Join(err, derr))
+	}
+	return errors.Join(why, derr, l.settle(project, agent, f))
+}
+
+// wait is how long a closed terminal's process is given to end, grace or more.
+func (l *Launcher) wait(grace time.Duration) time.Duration {
+	if l.closing > 0 {
+		return max(grace, l.closing)
+	}
+	return max(grace, closing)
 }
 
 // Resume is not Orca's: a resume is a new start with the runtime's resume
@@ -289,7 +325,7 @@ func (l *Launcher) Close(ctx context.Context, h spec.Handle, grace time.Duration
 	if err := l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", s.Handle); err != nil && !is(err, codeStale) {
 		return err
 	}
-	if err := l.ended(ctx, s.marks, max(grace, closing)); err != nil {
+	if err := l.ended(ctx, s.marks, l.wait(grace)); err != nil {
 		return err
 	}
 	return l.forget(s.Project, h.Agent, s.marks)
