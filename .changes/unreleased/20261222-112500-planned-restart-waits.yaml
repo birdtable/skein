@@ -1,2 +1,0 @@
-body: '- A tool call or a `skein send` made while the Engine is restarted on purpose waits for it, up to 10 s, and goes through once it is back. `skein engine restart` and an install''s swap now leave a mark that the Engine is coming back, good for two minutes; before, the moment between the two Engines read as stopped, and an agent that called a tool in it was refused with "retry: no" and stopped work. One still away after the wait is refused as `engine_restarting`, safe to try again. An Engine stopped on purpose is refused as before.'
-time: 2026-12-22T11:25:00Z

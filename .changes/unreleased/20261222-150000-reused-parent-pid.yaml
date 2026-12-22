@@ -1,2 +1,0 @@
-body: '- Fix: on Windows the memory and CPU shown for an agent or a job could count another program''s process. Windows keeps the pid of a parent that ended and gives it out again, so a stranger could be read as one of theirs.'
-time: 2026-12-22T15:00:00Z

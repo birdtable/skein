@@ -1,2 +1,0 @@
-body: '- skein-engine no longer stays stuck when a database will not close. As it stops, it gives the closes 4 s, says which database did not close, closes the others, and ends; what was committed is read at the next open. A restore of such a database fails and says so, and replaces nothing.'
-time: 2026-12-22T13:35:00.000000+00:00
