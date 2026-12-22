@@ -62,6 +62,22 @@ func TestEachAgentsLineIsSaidAsItLands(t *testing.T) { //nolint:paralleltest // 
 	}
 }
 
+// Each line the worker's Command writes to the run log is told as what it
+// did so far, before the Command ends.
+//
+// What it costs when this fails: the Engine has nothing to tell a start's
+// caller until it is over.
+func TestAWorkersLinesAreToldAsTheyAreWritten(t *testing.T) { //nolint:paralleltest // the acting is the process's
+	var so [][]spec.EngineAction
+	a := &acting{landed: func(xs []spec.EngineAction) { so = append(so, xs) }}
+	defer bindActing("up", a)()
+	told(spec.LedgerLine{Agent: "hub", Action: spec.LedgerStarted, Reason: "declared"})
+	told(spec.LedgerLine{Agent: "lead", Action: spec.LedgerQueued, Reason: "the cap"})
+	if len(so) != 2 || len(so[0]) != 1 || so[0][0].Action != "started hub" || len(so[1]) != 2 || so[1][1].Outcome != spec.EngineActionRefused {
+		t.Errorf("told %+v, want hub, then hub and lead", so)
+	}
+}
+
 // A start's --json result of an agent is the last thing that came of it,
 // though an earlier one was left for the closing words.
 //

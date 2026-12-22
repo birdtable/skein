@@ -81,6 +81,8 @@ func (m *midApply) Pending(ctx context.Context, _ string, kept bool, _ time.Dura
 	return spec.EngineCommand{ID: "c7", Command: "stop"}, true, nil
 }
 
+func (m *midApply) Landed(context.Context, string, []spec.EngineAction) error { return nil }
+
 func (m *midApply) Done(ctx context.Context, a spec.EngineApplied) error {
 	m.doneCtx <- ctx.Err()
 	m.answered <- a

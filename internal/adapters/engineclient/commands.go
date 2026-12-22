@@ -63,6 +63,15 @@ func (c Client) Pending(ctx context.Context, fleet string, kept bool, wait time.
 	return m, true, contract(m.Contract)
 }
 
+// Landed says what the worker did so far with its Command id.
+func (c Client) Landed(ctx context.Context, id string, so []spec.EngineAction) error {
+	body, err := json.Marshal(spec.EngineLanded{Contract: spec.DoorVersion, ID: id, Actions: so})
+	if err != nil {
+		return err
+	}
+	return c.told(ctx, spec.EngineLandedPath, body)
+}
+
 // Done says what the worker did with its Command, a.ID.
 func (c Client) Done(ctx context.Context, a spec.EngineApplied) error {
 	a.Contract = spec.DoorVersion
@@ -70,8 +79,13 @@ func (c Client) Done(ctx context.Context, a spec.EngineApplied) error {
 	if err != nil {
 		return err
 	}
+	return c.told(ctx, spec.EngineAppliedPath, body)
+}
+
+// told posts body, a worker's word of its Command, to path.
+func (c Client) told(ctx context.Context, path string, body []byte) error {
 	var q spec.EngineQueued
-	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineAppliedPath, body, 0, map[int]any{http.StatusOK: &q}); err != nil {
+	if _, err := c.exchange(ctx, http.MethodPost, path, body, 0, map[int]any{http.StatusOK: &q}); err != nil {
 		return err
 	}
 	return contract(q.Contract)

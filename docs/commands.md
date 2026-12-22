@@ -25,7 +25,7 @@ does nothing until you add `--apply`.
 |---|---|
 | `skein setup` | install skein's Claude Code plugin and register the project |
 | `skein plan` | the roster against what runs, and each guard's verdict |
-| `skein up` | start what the roster names and isn't running; `--watch` hands the fleet to the Engine, which goes on doing it |
+| `skein up` | start what the roster names and isn't running, a line for each agent as it lands; `--watch` hands the fleet to the Engine, which goes on doing it |
 | `skein down` | take the fleet off the Engine, so it does not come back at login; the Engine runs on; stops no agent |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |

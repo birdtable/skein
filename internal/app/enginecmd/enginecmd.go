@@ -122,7 +122,8 @@ type Does struct {
 }
 
 // Serve is a fleet's worker taking its Commands until ctx ends: each one
-// done by does.Do, and what that says it did told back. A Command in hand when ctx
+// done by does.Do, what it did so far told as it lands (Landed), and what
+// that says it did told back. A Command in hand when ctx
 // ends is done and told back still, past the end: nobody else applies it,
 // and its caller waits on its answer. The worker takes its fleet not to be
 // kept until the Engine says it is; does.Keeps is told each change, between two
@@ -143,7 +144,9 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, does Doe
 			}
 		default:
 			inHand := context.WithoutCancel(ctx)
-			a := does.Do(inHand, c)
+			telling, told := landing(inHand, cmds, c.ID)
+			a := does.Do(telling, c)
+			told()
 			a.ID = c.ID
 			err = cmds.Done(inHand, a)
 		}

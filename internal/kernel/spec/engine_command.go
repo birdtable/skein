@@ -14,6 +14,7 @@ import (
 const (
 	EngineApplyPath   = "/apply"
 	EngineAppliedPath = "/applied"
+	EngineLandedPath  = "/landed"
 	EnginePendingPath = "/pending"
 )
 
@@ -81,6 +82,14 @@ type EngineQueued struct {
 	Landed   []EngineAction `json:"landed,omitempty"`
 }
 
+// EngineLanded is what a worker has done so far of Command ID, which it is
+// still applying: every action from the first, in order.
+type EngineLanded struct {
+	Contract int            `json:"contract"`
+	ID       string         `json:"id"`
+	Actions  []EngineAction `json:"actions"`
+}
+
 // EngineAction is one action of a Command's plan and what came of it:
 // done, refused or failed, with its reason.
 type EngineAction struct {
@@ -125,9 +134,11 @@ type EngineApplied struct {
 // EngineCommands is the worker's side of the Command call, as the engine's
 // client gives it: Pending waits up to wait for the next Command for
 // fleet, or the engine's word that the fleet is kept or not, where that is
-// not what kept says (EngineSaysKept); false where neither came. Done says
-// what was done with a Command.
+// not what kept says (EngineSaysKept); false where neither came. Landed
+// says what was done so far with the Command id, which is not done, and
+// Done what was done with a Command.
 type EngineCommands interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
 	Pending(ctx context.Context, fleet string, kept bool, wait time.Duration) (EngineCommand, bool, error)
+	Landed(ctx context.Context, id string, so []EngineAction) error
 	Done(ctx context.Context, a EngineApplied) error
 }

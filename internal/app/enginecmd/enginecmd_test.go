@@ -200,6 +200,8 @@ func (c *commands) Pending(_ context.Context, _ string, kept bool, _ time.Durati
 	return next()
 }
 
+func (c *commands) Landed(context.Context, string, []spec.EngineAction) error { return nil }
+
 func (c *commands) Done(_ context.Context, a spec.EngineApplied) error {
 	c.done = append(c.done, a)
 	return nil

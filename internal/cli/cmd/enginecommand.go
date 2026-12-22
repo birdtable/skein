@@ -44,6 +44,7 @@ type acting struct {
 	told                   []any
 	moved                  bool
 	args                   map[string]string
+	landed                 func([]spec.EngineAction) // told all it did so far, nil where nobody waits on it
 }
 
 var act atomic.Pointer[acting] //nolint:gochecknoglobals // one Command at a time, the worker's
@@ -72,6 +73,9 @@ func tee[L any](log func(L) error) func(L) error {
 		if a := act.Load(); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
+			if a.landed != nil {
+				a.landed(enginecmd.Outcome(a.told, 0).Actions)
+			}
 			a.mu.Unlock()
 		}
 		return log(l)
@@ -273,7 +277,7 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if !ok {
 		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
 	}
-	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args}
+	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args, landed: enginecmd.Landed(ctx)}
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}

@@ -109,6 +109,7 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineApplyPath, Ask: EngineCommand{}, Answer: EngineQueued{}},
 		{Method: get, Path: DoorAppliedOne, Answer: EngineApplied{}, Also: EngineQueued{}},
 		{Method: post, Path: EngineAppliedPath, Ask: EngineApplied{}, Answer: EngineQueued{}},
+		{Method: post, Path: EngineLandedPath, Ask: EngineLanded{}, Answer: EngineQueued{}},
 		{Method: get, Path: EnginePendingPath, Answer: EngineCommand{}},
 		{Method: post, Path: HookAskPath, Ask: HookAsk{}, Answer: HookAnswer{}},
 		{Method: post, Path: EngineMachineEventSumsPath, Ask: EngineMachineEventSumsAsk{}, Answer: EngineEventSums{}},

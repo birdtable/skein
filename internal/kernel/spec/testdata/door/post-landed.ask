@@ -1,0 +1,8 @@
+spec.EngineLanded
+contract int
+id string
+actions []spec.EngineAction
+actions[].action string
+actions[].outcome string
+actions[].reason string omitempty
+actions[].agent string omitempty
