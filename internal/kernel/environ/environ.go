@@ -2,18 +2,21 @@
 // its folder, carried by its context: what an adapter reads a variable from,
 // looks a program up on, and starts a child with. One process may work for
 // several fleets, each with the environment of the person who handed it over,
-// so none of them is the process's own. A context that carries none is the process's, as a command
-// a person runs is.
+// so none of them is the process's own. A context that carries none is the
+// process's, as a command a person runs is, and an error in a process of
+// several fleets (MustBeCarried).
 package environ
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 type key struct{}
@@ -32,11 +35,30 @@ func With(ctx context.Context, dir string, vars []string) context.Context {
 	return context.WithValue(ctx, key{}, Env{own: true, vars: slices.Clone(vars), dir: dir})
 }
 
-// From is the environment ctx carries, the process's own where it carries
-// none.
-func From(ctx context.Context) Env {
-	e, _ := ctx.Value(key{}).(Env) //nolint:errcheck // the zero Env is the process's own
-	return e
+// ErrNotCarried is work of a process of several fleets whose context says no
+// fleet's environment.
+var ErrNotCarried = errors.New("no fleet's environment is carried here, and this process works for several: its own would run the program in another's config home and account")
+
+// mustCarry is whether this process works for several fleets.
+var mustCarry atomic.Bool //nolint:gochecknoglobals // what the process is, said once as it starts
+
+// MustBeCarried says that this process works for several fleets: from now
+// on a context that carries no environment is ErrNotCarried, where it was
+// the process's own. The process's own work carries one too (With). undo is
+// a test's.
+func MustBeCarried() (undo func()) {
+	mustCarry.Store(true)
+	return func() { mustCarry.Store(false) }
+}
+
+// From is the environment ctx carries, or where it carries none the
+// process's own, which is ErrNotCarried after MustBeCarried.
+func From(ctx context.Context) (Env, error) {
+	e, ok := ctx.Value(key{}).(Env)
+	if !ok && mustCarry.Load() {
+		return Env{}, ErrNotCarried
+	}
+	return e, nil
 }
 
 // Dir is the folder a child given none of its own starts in, "" for the

@@ -41,7 +41,7 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
 		{"tidy", With(t.Context(), "", []string{"Path=relative" + string(filepath.ListSeparator) + tidy}), tidy, ""},
 		{"none carried", t.Context(), own, "/homes/own"},
 	} {
-		e := From(c.ctx)
+		e := from(t, c.ctx)
 		if p, err := e.LookPath(tool, exec.LookPath); err != nil || filepath.Dir(p) != c.dir {
 			t.Errorf("%s: %s is at %q, %v, want it in %s", c.name, tool, p, err, c.dir)
 		}
@@ -52,10 +52,20 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
 			t.Errorf("%s: a child is handed the process's own config home: %v", c.name, got)
 		}
 	}
-	if _, err := From(With(t.Context(), "", nil)).LookPath(tool, exec.LookPath); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := from(t, With(t.Context(), "", nil)).LookPath(tool, exec.LookPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a fleet with no PATH finds a program: %v", err)
 	}
-	if v, ok := From(With(t.Context(), "", []string{"A=1", "A=2"})).Lookup("A"); v != "2" || !ok {
+	if v, ok := from(t, With(t.Context(), "", []string{"A=1", "A=2"})).Lookup("A"); v != "2" || !ok {
 		t.Errorf("a variable named twice reads %q, want the last, as a child reads it", v)
 	}
+}
+
+// from is From where an environment has to be read.
+func from(t *testing.T, ctx context.Context) Env {
+	t.Helper()
+	e, err := From(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
 }
