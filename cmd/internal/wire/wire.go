@@ -25,8 +25,8 @@ type Program struct {
 	// Hook is whether this run answers a runtime's hook, asked at each use.
 	Hook func() bool
 	// Loops is a program that runs fleets' loops in its own process beside
-	// other work, so nothing wired may end it: a hung round is its caller's
-	// to give up, and plan.RoundWatchdog, which ends the process, is unset.
+	// other work, so nothing wired may end it: a hung round ends its fleet's
+	// loop alone (plan.RoundWatchdog), and no round is profiled.
 	Loops bool
 }
 

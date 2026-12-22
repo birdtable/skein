@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -82,5 +83,111 @@ func TestALoopInsideThatDoesNotEndIsLeftAndActsNoMore(t *testing.T) {
 	close(hung)
 	if err := <-acted; !errors.Is(err, step.ErrLeft) {
 		t.Errorf("an act of a loop that was left: %v, want it refused", err)
+	}
+}
+
+// A loop that ends with an act of it still in flight is waited for a bound
+// and no longer: its fleet is held and has no worker, listed anew or not,
+// until the act has ended, and then has one again. Meanwhile another
+// fleet's loop is started, and the Engine's stop does not wait.
+//
+// What it costs when this fails: one fleet's hung write and no fleet is
+// taken on, let go or ended until the Engine is killed; or the fleet's next
+// loop launches an agent that the last one is still launching.
+func TestALoopInsideWithAStuckActHoldsItsFleetAlone(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{a})
+	on, again := make(chan struct{}), make(chan struct{})
+	defer close(again)
+	var runs atomic.Int32
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		stuck := on
+		if n := runs.Add(1); f.Name == "a" && n == 1 || f.Name == "b" {
+			if f.Name == "b" {
+				stuck = again
+			}
+			acting := make(chan struct{})
+			step.Go(ctx, func() {
+				_ = step.Act(ctx, func(context.Context) error { close(acting); <-stuck; return nil }) // it is let in; its end is the case
+			})
+			<-acting
+			if f.Name == "a" {
+				panic("boom")
+			}
+		}
+		<-ctx.Done()
+		return nil
+	}, a)
+	w.Fleets = func() ([]spec.Fleet, error) { return *list.Load(), nil }
+	w.Grace, w.Keeping = 20*time.Millisecond, &spec.KeepingBook{}
+	held := func() bool {
+		all := w.Keeping.All()
+		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld
+	}
+	stop := inBackground(t, w)
+	until(t, s, nil, "a held", func() bool { return s.has("a has no worker until") && held() })
+	list.Store(&[]spec.Fleet{b})
+	until(t, s, nil, "a taken off and b taken on", func() bool { return s.has("a's worker is ended") && s.has("b's worker starts") })
+	list.Store(&[]spec.Fleet{a, b})
+	until(t, s, nil, "a listed anew and held", func() bool { return s.count("a has no worker until") == 2 && held() })
+	if n := s.count("a's worker starts"); n != 1 {
+		t.Errorf("a's loop was started %d times with an act of the first in flight:\n%s", n, s)
+	}
+	close(on)
+	until(t, s, nil, "a's loop once the act ended", func() bool { return s.count("a's worker starts") == 2 && !held() })
+	began := time.Now()
+	stop() // b's act is stuck still
+	if took := time.Since(began); took > 30*time.Second {
+		t.Errorf("the stop took %s with an act stuck", took)
+	}
+}
+
+// A round past its limit in a loop inside the Engine ends that fleet's loop,
+// left behind where the round never returns, with every goroutine's stack in
+// the log, and the fleet has a loop again. Another fleet's loop runs on, and
+// a round in time keeps when it finished.
+//
+// What it costs when this fails: one fleet's hung round ends the Engine and
+// every fleet with it, or is never given up on and its fleet's agents are
+// never started, stopped or told again.
+func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
+	t.Parallel()
+	dir, s, state := isolate.TempDir(t), newSaid(), isolate.TempDir(t)
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	hung := make(chan struct{})
+	defer close(hung)
+	var log bytes.Buffer // a's loop alone writes it, and the test reads it after
+	var runs atomic.Int32
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		limit := time.Hour
+		if f.Name == "a" && runs.Add(1) == 1 {
+			limit = 20 * time.Millisecond
+		}
+		done := Rounds(ctx, state, f.Name, limit, &log)("the floor timer")
+		if limit < time.Hour {
+			<-hung
+		}
+		done()
+		<-ctx.Done()
+		return nil
+	}, a, b)
+	w.Grace = 20 * time.Millisecond
+	stop := inBackground(t, w)
+	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
+	if !s.has("a's worker ended: the step ran past its limit and was left behind (a's round (the floor timer) ran past engine.round_limit, 20ms)") {
+		t.Errorf("why a's loop ended was not said:\n%s", s)
+	}
+	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+		t.Errorf("b's loop did not run on:\n%s", s)
+	}
+	stop()
+	if !strings.Contains(log.String(), "this fleet's loop ends") || !strings.Contains(log.String(), "inside_test.go") {
+		t.Errorf("the log holds no stacks:\n%s", log.String())
+	}
+	if at, err := LastRound(state, "b"); err != nil || at.IsZero() {
+		t.Errorf("b's round is kept as finished at %v, %v", at, err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/watch"
 )
@@ -35,8 +36,8 @@ func Turn(ctx context.Context, project string) (release func(), ok bool) {
 	turn, _ := v.(chan struct{}) //nolint:errcheck // turns holds only these
 	select {
 	case turn <- struct{}{}:
-		var once sync.Once
-		return func() { once.Do(func() { <-turn }) }, true
+		release, err := step.Hold(ctx, func() { <-turn })
+		return release, err == nil
 	case <-ctx.Done():
 		return func() {}, false
 	}

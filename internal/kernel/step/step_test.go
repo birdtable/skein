@@ -3,6 +3,7 @@ package step
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -294,5 +295,87 @@ func TestWithinTellsAStepsContext(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A step left with an act that never ends is waited for no longer than
+// Stuck: its error names the acts, no other act is let in, and the locks it
+// holds stay held until that act has ended.
+//
+// What it costs when this fails: one hung write and the Engine's stop never
+// ends; or a fleet's turn is let go under a launch still being made, and the
+// agent is started twice.
+func TestAStepWithAStuckActIsWaitedForNoLongerThanItsBound(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		on, freed, late := make(chan struct{}), false, 0
+		began := time.Now()
+		var in context.Context
+		err := Run(t.Context(), Limits{Limit: time.Minute, Grace: time.Second, Stuck: 5 * time.Second, Late: func(n int) { late = n }}, func(ctx context.Context) error {
+			in = ctx
+			if _, err := Hold(ctx, func() { freed = true }); err != nil {
+				t.Error(err)
+			}
+			return Act(ctx, func(context.Context) error { <-on; return nil })
+		})
+		stuck, ok := errors.AsType[*Stuck](err)
+		if !ok || stuck.Acts != 1 || !errors.Is(err, ErrLeft) || late != 1 {
+			t.Fatalf("it ended %v, late told %d; want it left with one act stuck", err, late)
+		}
+		if took := time.Since(began); took != time.Minute+6*time.Second {
+			t.Errorf("it was waited for %s, want its limit, its grace and its bound", took)
+		}
+		if err := Act(in, func(context.Context) error { return nil }); !errors.Is(err, ErrLeft) {
+			t.Errorf("another act of it: %v, want it refused", err)
+		}
+		synctest.Wait()
+		select {
+		case <-stuck.Quiet:
+			t.Error("it is quiet with an act in flight")
+		default:
+		}
+		if freed {
+			t.Error("its lock was let go with an act in flight")
+		}
+		close(on)
+		<-stuck.Quiet
+		if !freed {
+			t.Error("its lock was not let go once the act ended")
+		}
+	})
+}
+
+// A step told by a piece of it that the piece ran past its own limit ends as
+// one past its limit does, saying which, whether it returns in its grace or
+// is left; outside a step there is none to end.
+//
+// What it costs when this fails: a hung round is never given up on, and its
+// fleet has none until the Engine starts again.
+func TestAStepEndsWhenAPieceOfItRanPastItsLimit(t *testing.T) {
+	t.Parallel()
+	for name, hangs := range map[string]bool{"it returns": false, "it hangs": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				on := make(chan struct{})
+				err := Run(t.Context(), Limits{Grace: time.Second}, func(ctx context.Context) error {
+					if !Overrun(ctx, "the round of 12:00") {
+						t.Error("the step was not found")
+					}
+					<-ctx.Done()
+					if hangs {
+						<-on
+					}
+					return nil
+				})
+				if !errors.Is(err, ErrLeft) || !strings.Contains(err.Error(), "the round of 12:00") {
+					t.Errorf("it ended %v, want it past its limit, naming the round", err)
+				}
+				close(on)
+			})
+		})
+	}
+	if Overrun(t.Context(), "a command") {
+		t.Error("work outside a step was said to be ended")
 	}
 }

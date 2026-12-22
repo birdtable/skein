@@ -73,7 +73,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	feed := newCapture(ctx, fl)
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
-	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
+	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
 	defer bg.Wait()
 	rows := rowsAfter(ctx, &fl, clocks.anchor)
 	var rd *engine.Round
@@ -126,7 +126,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Waits(p.Waits())
 			rd.End()
 		},
-		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()
 			rd = cost.Start(why)
 			// The round's line is written in its turn, so a Command that
