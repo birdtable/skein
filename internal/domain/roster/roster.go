@@ -311,6 +311,19 @@ const LandVerdict = "verdict"
 type Runs struct {
 	Repo string `toml:"repo"`
 	Dir  string `toml:"dir"`
+	// Tiers are the tiers a train's verdict line owes, each by its key on the
+	// line, and as key=word where that word may stand for its seconds
+	// ("vuln=reused"). They are the project's: a team's runs takes none.
+	Tiers []string `toml:"tiers"`
+}
+
+// ProofTiers are the tiers a train line must hold to prove its tree: [runs]
+// tiers, none where it is unset, and then no train line proves one.
+func (f *Formation) ProofTiers() []string {
+	if f.Runs == nil {
+		return nil
+	}
+	return f.Runs.Tiers
 }
 
 // RunsFor is where team's run logs are: the team's own runs, else the
