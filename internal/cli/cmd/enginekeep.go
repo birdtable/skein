@@ -53,6 +53,26 @@ func notAnAgents(label string) int {
 	return ending.As(ending.Refused, ui.End(ui.Refused(label+" was not changed: "+who+" is an agent, and only a person loads, unloads or runs the Engine again: "+names.Tool+" engine restart, from a terminal outside any agent session")))
 }
 
+// runDisabled runs a unit a person turned off at login, as up and setup
+// need the Engine now: it is not installed again, which would turn it back on.
+func runDisabled(ctx context.Context, d paths.Dirs, l spec.Service, label string, job spec.ServiceJob) int {
+	con.Info("%s", con.Note(label+" does not start at login, and is left so"))
+	if job.PID != 0 {
+		return 0
+	}
+	if code := notAnAgents(label); code != 0 {
+		return code
+	}
+	if code := stopLoose(ctx, d, false); code != 0 {
+		return code
+	}
+	con.Change("start %s  now", label)
+	if err := l.Start(ctx, label); err != nil {
+		return ui.Die("could not start %s: %v", label, err)
+	}
+	return 0
+}
+
 // ensureEngine installs the Engine's unit where the host holds none or it
 // changed, and runs it again when project's watch is stale, as after an
 // upgrade. keep leaves an Engine that runs as it is, saying so where its unit
@@ -68,6 +88,9 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 	job, err := l.State(ctx, label)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
+	}
+	if job.Installed && !job.Enabled {
+		return runDisabled(ctx, d, l, label, job)
 	}
 	if keep && leftRunning(l, label, path, unit, job) {
 		return 0

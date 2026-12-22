@@ -99,7 +99,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	if !again {
 		until := names.Expand(names.Tool + " engine {start}")
-		if unitInstalled(ctx) {
+		if keptAtLogin(ctx) {
 			until += " or your next login"
 		}
 		return ui.End(ui.Done("the Engine is stopped until " + until))

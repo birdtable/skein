@@ -1,0 +1,3 @@
+body: |-
+  - `skein engine enable` makes the Engine start at login, and `skein engine disable` stops that. Neither starts or stops the Engine now. On Linux, `skein setup` and `skein up --watch` leave start at login off once you turn it off; on macOS they still turn it back on, and `disable` says so.
+time: 2026-12-22T23:38:00.000000+01:00

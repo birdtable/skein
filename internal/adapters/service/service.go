@@ -252,15 +252,49 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 	if err != nil {
 		return err
 	}
-	if u.Log != "" { // the system appends to the log but makes no folder: without one the unit dies at its first start
-		if err := os.MkdirAll(filepath.Dir(u.Log), 0o700); err != nil {
-			return fmt.Errorf("the unit's log folder: %w", err)
-		}
-		if err := ownersLog(u.Log); err != nil {
-			return err
-		}
+	if err := logFolder(u.Log); err != nil {
+		return err
 	}
 	return gp.Install(ctx, p, h.runner(u.Label))
+}
+
+// Enable writes u's unit for the next login and starts and stops nothing.
+func (h Host) Enable(ctx context.Context, u spec.ServiceUnit) error {
+	if err := h.ours(u.Label); err != nil {
+		return err
+	}
+	p, err := unitPlan(u)
+	if err != nil {
+		return err
+	}
+	if err := logFolder(u.Log); err != nil {
+		return err
+	}
+	return gp.Enable(ctx, p, h.runner(u.Label))
+}
+
+// Disable has label not start at login, and starts and stops nothing.
+func (h Host) Disable(ctx context.Context, label string) error {
+	if err := h.ours(label); err != nil {
+		return err
+	}
+	p, err := h.plan(label, nil)
+	if err != nil {
+		return err
+	}
+	return gp.Disable(ctx, p, h.runner(label))
+}
+
+// logFolder makes log's folder, which the system does not make, and the log
+// a unit before this one left the owner's alone (ownersLog).
+func logFolder(log string) error {
+	if log == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
+		return fmt.Errorf("the unit's log folder: %w", err)
+	}
+	return ownersLog(log)
 }
 
 // ownersLog makes the regular file at log the owner's alone, as an older
@@ -336,10 +370,24 @@ func (h Host) State(ctx context.Context, label string) (spec.ServiceJob, error) 
 		return spec.ServiceJob{}, err
 	}
 	d, err := gp.Detail(ctx, p, h.Run)
-	if err != nil || !d.Installed {
+	if err != nil {
 		return spec.ServiceJob{}, err
 	}
-	return spec.ServiceJob{Installed: true, Phase: phase(d.Phase), PID: d.PID, Path: d.Path, Reason: d.Reason}, nil
+	if !d.Installed {
+		// A plist launchd has not loaded reads as no unit here, as the plan
+		// names its label alone; launchd takes it at the next login.
+		if h.linux() {
+			return spec.ServiceJob{}, nil
+		}
+		_, err := os.Stat(p.Files[0].Path)
+		if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		} else if err == nil {
+			return spec.ServiceJob{Enabled: true}, nil
+		}
+		return spec.ServiceJob{}, err
+	}
+	return spec.ServiceJob{Enabled: d.Enabled, Installed: true, Phase: phase(d.Phase), PID: d.PID, Path: d.Path, Reason: d.Reason}, nil
 }
 
 // What follows is the service tool's own runner (R8): the one place this

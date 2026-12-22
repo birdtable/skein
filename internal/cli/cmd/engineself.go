@@ -147,7 +147,7 @@ func engineDown(err error) int {
 // looseEngine is doctor's line while the Engine answers and no unit is
 // installed to start it at login, as a command's start leaves it.
 func looseEngine(ctx context.Context, d paths.Dirs) []string {
-	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || unitInstalled(ctx) {
+	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || keptAtLogin(ctx) {
 		return nil
 	}
 	return []string{engine.Program + " runs, started by a command, not kept up at login: " + upWatchLine() + " keeps it"}
@@ -171,6 +171,13 @@ func unitInstalled(ctx context.Context) bool {
 	}
 	job, err := l.State(ctx, l.EngineLabel())
 	return err != nil || job.Installed
+}
+
+// keptAtLogin is whether the Engine starts at login; one that can't be read
+// counts as kept, so nothing is said for it.
+func keptAtLogin(ctx context.Context) bool {
+	on, err := startsAtLogin(ctx)
+	return on || err != nil
 }
 
 // stopLoose stops an Engine that answers while its unit is not installed,

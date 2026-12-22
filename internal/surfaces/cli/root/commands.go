@@ -1295,11 +1295,9 @@ func engineCmd() *cobra.Command {
 	}
 	status.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
 	c.AddCommand(status)
-	enable := engineVerb(names.Enable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineEnable(ctx) })
-	enable.Hidden = true // until setAtLogin has its write
+	enable := engineVerb(names.Enable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", cmd.EngineEnable)
 	c.AddCommand(enable)
-	disable := engineVerb(names.Disable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineDisable(ctx) })
-	disable.Hidden = true // until setAtLogin has its write
+	disable := engineVerb(names.Disable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", cmd.EngineDisable)
 	c.AddCommand(disable)
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	var o cmd.EngineStopOptions
