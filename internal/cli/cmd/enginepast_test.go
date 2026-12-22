@@ -33,7 +33,7 @@ func (w wakeJobs) JobRuns(context.Context, spec.JobRunsAsk) ([]spec.JobRun, erro
 // What it costs when this fails: a person asking what happened last night is
 // sent to a second command, a script's JSON holds a line that is not JSON,
 // or an agent starts the Engine, which only a person does.
-func TestAReadOfThePastStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and EngineJobHistory
+func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps EngineDoor, launchd and EngineJobHistory
 	p := newProject(t, asleepRoster)
 	roster := strings.Replace(asleepRoster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+filepath.ToSlash(p.home)+"\"\n", 1)
 	if err := os.WriteFile(p.file, []byte(roster), 0o600); err != nil { // a Windows path's backslashes are escapes in TOML
@@ -61,7 +61,7 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { //nolint:paralleltest // 
 			{who: "agent", agent: "hub"},
 			{who: "person, the Engine up", up: true},
 		} {
-			t.Run(c.name+" by "+k.who, func(t *testing.T) { //nolint:paralleltest // serial: as its test
+			t.Run(c.name+" by "+k.who, func(t *testing.T) { // serial: as its test
 				unit, door := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}, &fakeDoor{}
 				if k.up {
 					door.upAt = 1

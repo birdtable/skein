@@ -76,6 +76,7 @@ func (r *StatusReport) settleEngineless(everRan func(agent string) spec.Tri) {
 			continue
 		}
 		switch everRan(a.Name) {
+		case spec.Unread: // a state not read is left as it is
 		case spec.Yes:
 			a.State, a.Why = string(contract.Exited), ""
 		case spec.No:
