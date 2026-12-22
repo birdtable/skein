@@ -152,8 +152,9 @@ With `http_hook = 48417` (any free port from 1024) under `[engine]` in machine.t
 Code asks the Engine itself, on 127.0.0.1, and starts none. It is off unless set. To turn it on:
 set the port, start the Engine again, run `skein setup --apply`, and start each agent again.
 `skein engine` and `skein doctor` say whether it is on. A session asks this way only where its
-Claude Code is 2.1.295 or later, it runs on this machine, its Bash sandbox is off and no setting
-limits http hooks; any other starts as before, and its start says why.
+Claude Code is 2.1.295 or later, it runs on this machine, its Bash sandbox is off, no setting
+limits http hooks and the Engine is up as it starts; any other starts as before, and its start
+says why.
 
 What it costs, so you can choose:
 - A tool call the Engine does not answer is refused, always. The program waits out an Engine

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -15,15 +16,22 @@ import (
 // Where machine.toml names the http hook's port and the Engine answers at
 // it, a start passes the plugin that asks there, and the session's token is
 // in its settings file and in no other file of skein's, nor on the
-// launcher's command line. Where the Engine does not answer there yet, the
-// start goes ahead on the hook program, with no token, and says why.
+// launcher's command line. Where the Engine does not answer there yet, or
+// one that was killed did, the start goes ahead on the hook program, with no
+// token, and says why.
 //
 // What it costs when this fails: another account reads a session's token off
-// a command line and speaks to the Engine as that agent, or setting the port
-// before the Engine starts again leaves every new session refused.
+// a command line, or is handed it at a port a killed Engine left, and speaks
+// to the Engine as that agent; or setting the port before the Engine starts
+// again leaves every new session refused.
 func TestAStartKeepsItsHookTokenInItsSettingsFile(t *testing.T) {
-	for name, served := range map[string]int{"served": 48417, "not served yet": 0} {
+	for name, x := range map[string]struct {
+		served int
+		engine error
+	}{"served": {served: 48417}, "not served yet": {}, "served by an Engine that was killed": {served: 48417, engine: spec.ErrEngineDown}} {
+		over := x.served != 0 && x.engine == nil
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows keeps skein's folders: each case its own, as newProject's XDG ones
 			p := newProject(t, `project = "acme"
 skein = "0.1"
 launcher = "tmux"
@@ -34,6 +42,7 @@ hub = { kind = "lead", repo = "me/acme" }
 `)
 			p.worktree(t, "hub")
 			t.Setenv("FAKE_CLAUDE_VERSION", "2.1.355")
+			swap(t, &EngineAnswering, func(context.Context, string) (int, error) { return os.Getpid(), x.engine })
 			d := envDirs(t)
 			if err := os.MkdirAll(d.Config, 0o700); err != nil {
 				t.Fatal(err)
@@ -45,7 +54,7 @@ hub = { kind = "lead", repo = "me/acme" }
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := hooktoken.Serving(d.State, served); err != nil {
+			if err := hooktoken.Serving(d.State, x.served); err != nil {
 				t.Fatal(err)
 			}
 			dryRun(t, false)
@@ -66,7 +75,7 @@ hub = { kind = "lead", repo = "me/acme" }
 				t.Fatalf("the settings file did not read: %v", err)
 			}
 			token := s.Env[spec.EnvHookToken]
-			if served == 0 {
+			if !over {
 				if token != "" || !strings.Contains(out, "asks the Engine by the hook program") {
 					t.Errorf("not served: a token was given: %v; it said\n%s", token != "", out)
 				}
@@ -81,8 +90,8 @@ hub = { kind = "lead", repo = "me/acme" }
 			if strings.Contains(line, hooktoken.Prefix) || strings.Contains(line, spec.EnvHookToken) {
 				t.Error("the launcher was handed the session's token, which its command line shows")
 			}
-			if over := strings.Contains(line, "claude.http"); over != (served != 0) {
-				t.Errorf("it starts with the plugin that asks over http: %v, want %v", over, served != 0)
+			if got := strings.Contains(line, "claude.http"); got != over {
+				t.Errorf("it starts with the plugin that asks over http: %v, want %v", got, over)
 			}
 			for _, root := range stateRoot(t) {
 				err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {

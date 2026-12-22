@@ -40,14 +40,38 @@ func Plugin(s spec.PluginSpec, port int) spec.PluginSpec {
 	return s
 }
 
+// An Engine says which process the Engine that answers now is, or why none is
+// shown to.
+type Engine func() (pid int, err error)
+
+// answered is the port the Engine that answers now said it serves, 0 where it
+// serves none. A record another process left is none: an Engine that was
+// killed leaves its port, which any program may have taken since.
+func answered(state string, engine Engine) (int, error) {
+	r, err := hooktoken.Served(state)
+	if err != nil || r.Port == 0 {
+		return 0, err
+	}
+	pid, err := engine()
+	if err != nil {
+		return 0, fmt.Errorf("the Engine that answered at port %d is not shown to be up: %w", r.Port, err)
+	}
+	if pid != r.PID {
+		return 0, nil
+	}
+	return r.Port, nil
+}
+
 // A Start is what a start knows of the session it makes: the port machine.toml
-// names, 0 for none; skein's state folder; who the session is; whether it
+// names, 0 for none; skein's state folder, and which process the Engine that
+// answers there is; who the session is; whether it
 // runs on another machine; its config home and its folder, and the system it
 // runs on, whose settings may rule an http hook out; and the plugin it would
 // be given, with who writes it and the runtime's version.
 type Start struct {
 	Port      int
 	State     string
+	Engine    Engine
 	Caller    spec.HookCaller
 	Remote    bool
 	Home, Dir string
@@ -70,7 +94,7 @@ func Session(s Start) (folder string, env map[string]string, err error) {
 	if s.Remote {
 		return "", nil, errors.New("it runs on another machine, which can't reach this one's port")
 	}
-	served, err := hooktoken.Served(s.State)
+	served, err := answered(s.State, s.Engine)
 	if err != nil {
 		return "", nil, err
 	}
@@ -115,13 +139,15 @@ func holds(files map[string][]byte, have []byte) bool {
 }
 
 // Words is how the option stands on this machine, for skein engine and skein
-// doctor: port as machine.toml names it, and what the Engine under state said
-// it answers at.
-func Words(state string, port int) string {
-	served, err := hooktoken.Served(state)
+// doctor: port as machine.toml names it, and what the Engine under state,
+// where one answers, said it answers at.
+func Words(state string, port int, engine Engine) string {
+	served, err := answered(state, engine)
 	switch {
+	case err != nil && port == 0:
+		return "off for new sessions: " + err.Error()
 	case err != nil:
-		return "not read: " + err.Error()
+		return fmt.Sprintf("set to port %d, and new sessions ask by the hook program: %v", port, err)
 	case port == 0 && served == 0:
 		return "off (the default); engine.http_hook in machine.toml names a port"
 	case port == 0:

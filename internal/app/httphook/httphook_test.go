@@ -30,7 +30,7 @@ func (w writer) AsksOverHTTP(string, string, string, string) error {
 func ready(t *testing.T) Start {
 	t.Helper()
 	root := isolate.TempDir(t)
-	s := Start{Port: 48417, State: filepath.Join(root, "state"), Plugin: filepath.Join(root, "claude"), Writer: writer{},
+	s := Start{Port: 48417, State: filepath.Join(root, "state"), Plugin: filepath.Join(root, "claude"), Writer: writer{}, Engine: up,
 		Caller: spec.HookCaller{Project: "acme", Agent: "hub", StartID: "01J"}, Version: func() (string, error) { return "2.1.355", nil }}
 	if _, err := hooktoken.Key(s.State); err != nil {
 		t.Fatal(err)
@@ -41,6 +41,15 @@ func ready(t *testing.T) Start {
 	plugin(t, s, 48417)
 	return s
 }
+
+// up is an Engine that answers and is this process, which Serving records.
+func up() (int, error) { return os.Getpid(), nil }
+
+// other is an Engine that answers and is another process.
+func other() (int, error) { return os.Getpid() + 1, nil }
+
+// down is no Engine.
+func down() (int, error) { return 0, spec.ErrEngineDown }
 
 // plugin writes s's http plugin for port.
 func plugin(t *testing.T, s Start, port int) {
@@ -58,7 +67,8 @@ func plugin(t *testing.T, s Start, port int) {
 // given neither, with why, so it asks by the hook program.
 //
 // What it costs when this fails: a session is pointed at a port nothing
-// answers, and each of its tool calls is refused until it is started again.
+// answers, and each of its tool calls is refused until it is started again;
+// or its token is handed to a program that took a killed Engine's port.
 func TestASessionAsksOverHTTPOnlyWithEverythingInPlace(t *testing.T) {
 	t.Parallel()
 	s := ready(t)
@@ -81,6 +91,8 @@ func TestASessionAsksOverHTTPOnlyWithEverythingInPlace(t *testing.T) {
 		"another machine":          {func(s *Start) { s.Remote = true }, "another machine"},
 		"the Engine not started":   {func(s *Start) { serving(t, s.State, 0) }, "doesn't answer at port 48417"},
 		"the Engine at the old":    {func(s *Start) { serving(t, s.State, 48418) }, "doesn't answer at port 48417"},
+		"a killed Engine's port":   {func(s *Start) { s.Engine = down }, "not shown to be up"},
+		"a former Engine's port":   {func(s *Start) { s.Engine = other }, "doesn't answer at port 48417"},
 		"a version not read":       {func(s *Start) { s.Version = func() (string, error) { return "", errors.New("no claude") } }, "no claude"},
 		"a sandbox":                {func(s *Start) { s.Writer = writer{errors.New("the sandbox is on")} }, "sandbox"},
 		"a plugin of another port": {func(s *Start) { plugin(t, *s, 48418) }, "skein setup --apply"},
@@ -116,7 +128,7 @@ func without(t *testing.T, port int) string {
 	return state
 }
 
-// The words say which of the four ways the option stands.
+// The words say which way the option stands.
 //
 // What it costs when this fails: a person who set the port sees "on" while
 // every session still asks the old way, or "off" while the port is open.
@@ -124,15 +136,19 @@ func TestTheWordsSayHowTheOptionStands(t *testing.T) {
 	t.Parallel()
 	for name, x := range map[string]struct {
 		port, served int
+		engine       Engine
 		want         string
 	}{
-		"off": {0, 0, "off (the default)"}, "on": {48417, 48417, "on, at 127.0.0.1:48417"},
-		"set, not served": {48417, 0, "does not answer yet"}, "moved": {48417, 48418, "does not answer yet"},
-		"unset, still served": {0, 48417, "off for new sessions; the Engine answers at 127.0.0.1:48417"},
+		"off": {0, 0, up, "off (the default)"}, "on": {48417, 48417, up, "on, at 127.0.0.1:48417"},
+		"set, not served": {48417, 0, down, "does not answer yet"}, "moved": {48417, 48418, up, "does not answer yet"},
+		"unset, still served":      {0, 48417, up, "off for new sessions; the Engine answers at 127.0.0.1:48417"},
+		"set, its Engine killed":   {48417, 48417, down, "set to port 48417, and new sessions ask by the hook program"},
+		"unset, its Engine killed": {0, 48417, down, "off for new sessions: the Engine that answered"},
+		"a former Engine's":        {48417, 48417, other, "does not answer yet"},
 	} {
 		s := ready(t)
 		serving(t, s.State, x.served)
-		if got := Words(s.State, x.port); !strings.HasPrefix(got, x.want) && !strings.Contains(got, x.want) {
+		if got := Words(s.State, x.port, x.engine); !strings.HasPrefix(got, x.want) && !strings.Contains(got, x.want) {
 			t.Errorf("%s: %q, want %q", name, got, x.want)
 		}
 	}

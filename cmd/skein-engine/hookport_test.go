@@ -53,8 +53,8 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 	}
 	served := func(want int, when string) {
 		t.Helper()
-		if got, err := hooktoken.Served(d.State); err != nil || got != want {
-			t.Errorf("%s, the port on record is %d, %v; want %d", when, got, err, want)
+		if got, err := hooktoken.Served(d.State); err != nil || got.Port != want || (want != 0) != (got.PID == os.Getpid()) {
+			t.Errorf("%s, the port on record is %+v, %v; want %d by this process", when, got, err, want)
 		}
 	}
 	if err := os.MkdirAll(filepath.Join(d.State, spec.EngineSocketFolder), 0o700); err != nil {
