@@ -5,6 +5,7 @@ package process
 // and a note beside it naming the process that holds it.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -22,6 +23,31 @@ const LockName = spec.EngineLockName
 // ErrRunning is a start refused because another skein-engine of this user
 // holds the engine's lock.
 var ErrRunning = errors.New("another skein-engine runs for this user")
+
+// lockWait is how long a start waits for an engine that is stopping to let
+// its lock go, and lockPoll how often it looks.
+const (
+	lockWait = 20 * time.Second
+	lockPoll = 100 * time.Millisecond
+)
+
+// holdOnceFree is hold, waiting up to lockWait for a holder that answers no
+// call: it is stopping, and the command that starts this engine found it
+// down. One that answers, or a nil answers, is ErrRunning at once.
+func holdOnceFree(ctx context.Context, path string, answers func(ctx context.Context) bool) (*lock.Lock, error) {
+	by := time.Now().Add(lockWait)
+	for {
+		l, err := hold(path)
+		if !errors.Is(err, ErrRunning) || answers == nil || !time.Now().Before(by) || answers(ctx) {
+			return l, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(lockPoll):
+		}
+	}
+}
 
 // hold takes the lock at path, its folder made private if it is missing,
 // with the note beside it naming this process. One another process holds

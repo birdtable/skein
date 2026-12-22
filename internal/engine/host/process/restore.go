@@ -22,6 +22,7 @@ type Restorer interface {
 // owned, still on the list for the next start. The name "" is the machine's
 // database (restoreMachine).
 func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, error) {
+	defer f.listMoved() // once both locks are free: the list, or who is owned, may be another
 	f.copying.Lock()
 	defer f.copying.Unlock()
 	f.mu.Lock()

@@ -26,10 +26,12 @@ func TestAChildThatWaits(*testing.T) {
 	}
 }
 
-// child is a process of the test's own, and its start as a record writes it.
-func child(t *testing.T) (c *exec.Cmd, start string) {
+// child is a process of the test's own, with extra among its arguments, and
+// its start as a record writes it.
+func child(t *testing.T, extra ...string) (c *exec.Cmd, start string) {
 	t.Helper()
-	c = exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestAChildThatWaits$", waits) //nolint:gosec // the test binary itself
+	args := append([]string{"-test.run=^TestAChildThatWaits$", waits}, extra...)
+	c = exec.CommandContext(t.Context(), os.Args[0], args...) //nolint:gosec // the test binary itself
 	c.Env = testkit.Clean(os.Environ())
 	in, err := c.StdinPipe()
 	if err != nil {

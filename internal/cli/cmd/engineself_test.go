@@ -23,13 +23,13 @@ func programHere(t *testing.T, door *fakeDoor, fail error) *[]string {
 	swap(t, &EngineBeside, func(string) string { return program })
 	swap(t, &Runnable, func(string) bool { return true })
 	var ran []string
-	swap(t, &RunEngine, func(p, _ string, _ []string) (int, error) {
+	swap(t, &RunEngine, func(p, _ string, _ []string) (spec.EngineStarted, error) {
 		ran = append(ran, p)
 		if fail != nil {
-			return 0, fail
+			return spec.EngineStarted{}, fail
 		}
 		door.upAt = door.ups + 1
-		return 42, nil
+		return spec.EngineStarted{PID: 42}, nil
 	})
 	return &ran
 }
@@ -64,7 +64,10 @@ func TestAnEngineThatCantBeBroughtUpRefuses(t *testing.T) { //nolint:paralleltes
 		{"never answered", func(t *testing.T, door *fakeDoor) *[]string {
 			t.Helper()
 			ran := programHere(t, door, nil)
-			swap(t, &RunEngine, func(p, _ string, _ []string) (int, error) { *ran = append(*ran, p); return 42, nil })
+			swap(t, &RunEngine, func(p, _ string, _ []string) (spec.EngineStarted, error) {
+				*ran = append(*ran, p)
+				return spec.EngineStarted{PID: 42}, nil
+			})
 			return ran
 		}, "skein-engine does not answer on its socket", 1},
 	} {
@@ -98,7 +101,10 @@ func TestAHandOffStartsTheEngineThenHandsAgain(t *testing.T) { //nolint:parallel
 	engineHere(t, door, &fakeEngineUnit{})
 	ran := programHere(t, door, nil)
 	started := RunEngine
-	swap(t, &RunEngine, func(p, log string, env []string) (int, error) { door.applyErr = nil; return started(p, log, env) })
+	swap(t, &RunEngine, func(p, log string, env []string) (spec.EngineStarted, error) {
+		door.applyErr = nil
+		return started(p, log, env)
+	})
 	var handed int
 	capture(t, func() int {
 		fl := &crew{}

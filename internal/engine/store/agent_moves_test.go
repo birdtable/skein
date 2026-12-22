@@ -3,7 +3,10 @@
 package store
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -16,12 +19,14 @@ import (
 )
 
 // A told is one thing the Engine is told of an agent: the round's sight of
-// it, a ledger line or a hook's event, at its time.
+// it, a ledger line, a hook's event or its session's process ending, at its
+// time.
 type told struct {
 	at    time.Time
 	sight *spec.AgentState
 	line  []byte
 	event *spec.SpoolEvent
+	exit  *spec.AgentState // its Agent and Session alone
 }
 
 // give tells w t.
@@ -33,6 +38,8 @@ func give(t *testing.T, w *Writer, t1 told) {
 		err = w.PutAgentState(t.Context(), *t1.sight)
 	case t1.line != nil:
 		err = w.RecordLine(t.Context(), "acme", t1.line)
+	case t1.exit != nil:
+		err = w.EndSession(t.Context(), "acme", t1.exit.Agent, t1.exit.Session, t1.at)
 	default:
 		err = w.PutEvent(t.Context(), *t1.event, nil)
 	}
@@ -43,8 +50,8 @@ func give(t *testing.T, w *Writer, t1 told) {
 
 // lifeStream is a made-up fleet's lives, from seed: four agents on one
 // machine, each seen by the round now and then, started, resumed, parked and
-// closed by the ledger, and its sessions started and ended by its hooks,
-// each at its own time in the last hours.
+// closed by the ledger, its sessions started and ended by its hooks, and
+// their processes ending, each at its own time in the last hours.
 func lifeStream(seed uint64, now time.Time) []told {
 	r := rand.New(rand.NewPCG(seed, seed^0x5012)) //nolint:gosec // a made-up stream, the same for a seed
 	var out []told
@@ -64,7 +71,7 @@ func lifeStream(seed uint64, now time.Time) []told {
 		agent := fmt.Sprintf("builder-%d", r.IntN(4))
 		session := fmt.Sprintf("s-%s-%d", agent, r.IntN(3))
 		at := when()
-		switch r.IntN(3) {
+		switch r.IntN(4) {
 		case 0:
 			a := spec.AgentState{Project: "acme", Agent: agent, Machine: "box", State: states[r.IntN(len(states))],
 				Launcher: "tmux", Since: at.Add(-time.Duration(r.IntN(10)) * time.Minute), Seen: at}
@@ -79,6 +86,8 @@ func lifeStream(seed uint64, now time.Time) []told {
 			b, _ := json.Marshal(map[string]any{"project": "acme", "machine": "box", "agent": agent, "session": session, //nolint:errchkjson // a map of strings and a time
 				"action": actions[r.IntN(len(actions))], "at": at, "reason": fmt.Sprint("line ", i)})
 			out = append(out, told{at: at, line: b})
+		case 2:
+			out = append(out, told{at: at, exit: &spec.AgentState{Agent: agent, Session: session}})
 		default:
 			kind := spec.SpoolSessionStart
 			if r.IntN(2) == 0 {
@@ -193,5 +202,109 @@ func TestAReopenedFleetFoldsFromTheRowsItHolds(t *testing.T) {
 	}
 	if got, want := states(t, w, "acme"), states(t, one, "acme"); !slices.EqualFunc(got, want, same) {
 		t.Errorf("reopened halfway:\n%+v\nwant, as one writer told everything:\n%+v", got, want)
+	}
+}
+
+// A session's process ending stops the agent that ran in it, at once and
+// with no round between, whether a crash or a kill ended it: the end of a
+// session the agent has left, or of a parked agent's, moves nothing, and an
+// end told twice is one.
+//
+// What it costs when this fails: an agent that crashed reads as running,
+// and holds its place under the cap, until the next round; or a parked one
+// loses the session its next start resumes.
+func TestASessionsProcessEndingStopsItsAgent(t *testing.T) {
+	t.Parallel()
+	at := rowTime(time.Now().Add(-time.Hour))
+	later := at.Add(time.Minute)
+	for name, c := range map[string]struct {
+		was     string
+		session string // the one whose process ended
+		want    string
+		left    string // the row's session after
+		since   time.Time
+	}{
+		"it ran":             {was: spec.AgentRunning, session: "s1", want: spec.AgentStopped, since: later},
+		"in another session": {was: spec.AgentRunning, session: "s0", want: spec.AgentRunning, left: "s1", since: at},
+		"it was parked":      {was: spec.AgentParked, session: "s1", want: spec.AgentParked, left: "s1", since: at},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := fleetWriter(t)
+			if err := w.PutAgentState(t.Context(), spec.AgentState{Project: "acme", Agent: "builder-1", Machine: "box", State: c.was,
+				Session: "s1", Launcher: "tmux", Since: at, Seen: at}); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				if err := w.EndSession(t.Context(), "acme", "builder-1", c.session, later); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := states(t, w, "acme")
+			if len(got) != 1 || got[0].State != c.want || got[0].Session != c.left || !got[0].Since.Equal(c.since) {
+				t.Errorf("after the end of %s: %+v, want %s in session %q since %s", c.session, got, c.want, c.left, c.since)
+			}
+		})
+	}
+}
+
+// An end that names no fleet, agent, session or time is refused, and
+// writes nothing.
+func TestAnEndThatNamesNoSessionIsRefused(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	now := time.Now()
+	for _, c := range []struct {
+		project, agent, session string
+		at                      time.Time
+	}{{"", "hub", "s1", now}, {"acme", "", "s1", now}, {"acme", "hub", "", now}, {"acme", "hub", "s1", time.Time{}}} {
+		if err := w.EndSession(t.Context(), c.project, c.agent, c.session, c.at); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("%+v: %v, want spec.ErrRefusedRow", c, err)
+		}
+	}
+}
+
+// A mark is kept only with its row: a move whose batch rolled back, made
+// again alone, writes the row, and one refused with its write moves nothing
+// then or later.
+//
+// What it costs when this fails: a park or a crash committed beside a write
+// that was refused leaves its agent reading as running, or an agent reads
+// as stopped by a line the record never took.
+func TestARolledBackMoveIsMadeAgain(t *testing.T) {
+	t.Parallel()
+	at := rowTime(time.Now().Add(-time.Hour))
+	w := fleetWriter(t)
+	for _, agent := range []string{"builder-1", "builder-2"} {
+		if err := w.PutAgentState(t.Context(), spec.AgentState{Project: "acme", Agent: agent, Machine: "box", State: spec.AgentRunning,
+			Session: "s1", Launcher: "tmux", Since: at, Seen: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused := errors.New("refused")
+	parked := func(agent string, then error) job {
+		m := agentMark{at: at.Add(time.Minute), id: "park of " + agent, kind: markParked}
+		return job{err: make(chan error, 1), w: func(ctx context.Context, tx *sql.Tx) error {
+			return errors.Join(w.move(ctx, tx, "acme", agent, m), then)
+		}}
+	}
+	batch := []job{parked("builder-1", nil), parked("builder-2", refused)}
+	w.commitWrites(batch)
+	if err := <-batch[0].err; err != nil {
+		t.Fatalf("the park made again alone: %v", err)
+	}
+	if err := <-batch[1].err; !errors.Is(err, refused) {
+		t.Fatalf("the park whose write was refused: %v", err)
+	}
+	seen := at.Add(2 * time.Minute)
+	if err := w.EndSession(t.Context(), "acme", "builder-2", "s0", seen); err != nil { // moves nothing, and folds its marks again
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, a := range states(t, w, "acme") {
+		got[a.Agent] = a.State
+	}
+	if got["builder-1"] != spec.AgentParked || got["builder-2"] != spec.AgentRunning {
+		t.Errorf("after a park made again and one refused: %v, want builder-1 parked and builder-2 running", got)
 	}
 }

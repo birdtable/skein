@@ -27,6 +27,7 @@ var diskFloorLeft = map[string]string{ //nolint:gochecknoglobals // the table th
 	"internal/tooling/acceptance/fullauto_prune_floor_test.go": "tests the floor: raises the DiskOff line of the file its Engine wrote to 999T, so builder queues on it",
 	"internal/tooling/acceptance/fullauto_slot_test.go":        "appends its heavy slot to the file its Engine wrote, which holds DiskOff",
 	"internal/tooling/acceptance/fullauto_stall_test.go":       "appends [notify] to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/sendcalls_test.go":            "sets the floor to 900000G, past any disk, so the wake a send plans starts nothing",
 	"internal/tooling/acceptance/unknown_launcher_test.go":     "check names machine.toml's lines by number; its plans differ only by launcher, on one disk",
 }
 

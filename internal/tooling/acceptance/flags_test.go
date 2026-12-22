@@ -24,6 +24,7 @@ type flagRow struct {
 	wrote  []string
 	flags  []string
 	engine bool // an Engine of the row's own, for a command that reads the ledger
+	alone  bool // a skein with no skein-engine beside it, so none can start
 }
 
 // flagRows is the matrix. This table is the type and its runner, and holds no

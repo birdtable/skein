@@ -18,10 +18,11 @@ import (
 )
 
 const (
-	// workersEvery is how often the workers are matched to the fleets
-	// owned: a fleet owned has its worker within it, and one let go has
-	// its worker ended.
-	workersEvery = 2 * time.Second
+	// workersMost is the longest the workers go unmatched to the fleets
+	// owned. A fleet owned, let go or given a worker by a Command wakes the
+	// matching at once; this is for a wake that was lost, and for a listed
+	// fleet that could not be owned, tried again.
+	workersMost = time.Minute
 	// workerAgain is how long a fleet's worker that ended waits to run
 	// again, where the machine file is not read ([engine]
 	// worker_restart_gap sets it), and workerGrace how long one being
@@ -52,7 +53,7 @@ func workers(d paths.Dirs, program string, environ []string, say func(format str
 		Args:    func(f spec.Fleet) []string { return engine.WorkerArgs(f, filepath.Join(d.State, f.Name, watchLog)) },
 		Env:     func(f spec.Fleet) []string { return engine.WorkerEnv(environ, f, fleetVar) },
 		Log:     func(f spec.Fleet) (string, error) { return filepath.Join(d.State, f.Name, crashLog), nil },
-		Every:   workersEvery, Again: workerAgain, Grace: workerGrace,
+		Every:   workersMost, Again: workerAgain, Grace: workerGrace,
 		Say: say,
 		Keeping: &spec.KeepingBook{Round: func(fleet string) (time.Time, error) { return worker.LastRound(d.State, fleet) },
 			Measured: func(fleet string) (time.Time, error) {

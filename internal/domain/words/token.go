@@ -40,6 +40,7 @@ func (r Retry) String() string {
 func Tokens() map[reasons.Token]Retry {
 	return map[reasons.Token]Retry{
 		reasons.CauseEngineDown:       RetryNo,
+		reasons.CauseEngineRested:     RetryNo,
 		reasons.CauseEngineSlow:       RetrySafe,
 		reasons.CauseEngineRestarting: RetrySafe,
 		reasons.CauseEngineUnread:     RetrySafe,
@@ -57,6 +58,8 @@ func TokenMeaning(t reasons.Token) string {
 	switch t {
 	case reasons.CauseEngineDown:
 		return "skein's Engine is not running, and a person starts it"
+	case reasons.CauseEngineRested:
+		return "skein's Engine stopped by itself since nothing needed it, and a person starts it"
 	case reasons.CauseEngineSlow:
 		return "skein's Engine runs and did not answer in time"
 	case reasons.CauseEngineRestarting:

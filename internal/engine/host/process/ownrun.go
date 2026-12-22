@@ -35,6 +35,13 @@ func (f *Fleets) OwnRun(ctx context.Context) (spec.EngineOwnRun, error) {
 	if len(all) > 1 {
 		out.Gap = &spec.EngineGap{From: all[len(all)-2].LastSeenAt, To: this.StartedAt}
 	}
+	if n := f.need.Load(); n != nil {
+		out.NeededBy = n.why
+		if n.why == "" {
+			ends := n.ends
+			out.RestsAt = &ends
+		}
+	}
 	out.Databases = f.footprints(ctx)
 	out.GoMemory = goMemory()
 	out.Cost = ownCost(f.ownCPU)

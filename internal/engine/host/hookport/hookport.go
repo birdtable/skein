@@ -16,6 +16,7 @@
 package hookport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,9 +31,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Path is the one path the port answers, the event and an entry's guard
+// Path is the one path the port answers, Config's event and an entry's guard
 // word after it: POST Path/<event> or Path/<event>/<guard>.
-const Path = "/hook"
+const Path = spec.HookPortPath
 
 // maxPayload is the most bytes a hook's payload may hold: a tool call's
 // input whole, as the socket's hook call takes it.
@@ -44,15 +45,22 @@ type Decider interface {
 }
 
 // Config is what the port runs over: the port itself, the key its tokens
-// are signed under, who answers, the runtime its sessions run, how long
-// each entry has, and each question's id.
+// are signed under, who answers, the runtime its sessions run, the one
+// event they ask here, how long each entry has, and each question's id. Any
+// other event is refused, so a token that got out can't say its agent
+// stopped, or was prompted. Encode writes a refusal as the runtime reads
+// one in an answer. Plain is how long the plain entry waits for the
+// Decider before the answer is the one given alone.
 type Config struct {
 	Port    int
 	Key     []byte
 	Decider Decider
 	Runtime string
+	Event   string
 	Budget  func(event, guard string) time.Duration
 	NewID   func(time.Time) string
+	Encode  func(event string, r spec.Reply, w io.Writer) error
+	Plain   time.Duration
 }
 
 // Listen is a listener on 127.0.0.1 at port, and on no other address.
@@ -94,8 +102,8 @@ func Serve(ctx context.Context, l net.Listener, c Config) error {
 // Handler answers the port's one call.
 func Handler(c Config) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+Path+"/{event}", c.ask)
-	mux.HandleFunc("POST "+Path+"/{event}/{guard}", c.ask)
+	mux.HandleFunc("POST "+Path+"/"+c.Event, c.ask)
+	mux.HandleFunc("POST "+Path+"/"+c.Event+"/{guard}", c.ask)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, page := r.Header["Origin"]; page || r.Host != Addr(c.Port) {
 			http.Error(w, "this port answers a session's hook, never a web page", http.StatusForbidden)
@@ -114,8 +122,8 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "skein does not know this session's hook token", http.StatusUnauthorized)
 		return
 	}
-	started, event, guard := time.Now(), r.PathValue("event"), r.PathValue("guard")
-	by := started.Add(c.Budget(event, guard))
+	started, guard := time.Now(), r.PathValue("guard")
+	by := started.Add(c.Budget(c.Event, guard))
 	ctx, cancel := context.WithDeadline(r.Context(), by)
 	defer cancel()
 	payload, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPayload))
@@ -123,13 +131,19 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the event did not read", http.StatusBadRequest)
 		return
 	}
-	a, err := c.Decider.Decide(ctx, spec.HookAsk{Contract: spec.DoorVersion, ID: c.NewID(started), Runtime: c.Runtime, Event: event, Guard: guard,
-		Caller: caller, Payload: payload, Started: started, By: by})
+	q := spec.HookAsk{Contract: spec.DoorVersion, ID: c.NewID(started), Runtime: c.Runtime, Event: c.Event, Guard: guard,
+		Caller: caller, Payload: payload, Started: started, By: by}
+	var a spec.HookAnswer
+	if guard == "" {
+		a, err = c.plain(ctx, q)
+	} else {
+		a, err = c.Decider.Decide(ctx, q)
+	}
 	switch {
 	case err != nil:
 		http.Error(w, "skein-engine gave no answer: "+err.Error(), http.StatusServiceUnavailable)
 	case a.Exit != 0:
-		http.Error(w, string(a.Stderr), http.StatusForbidden) // what exit 2 does: refused, with why
+		c.refuse(w, strings.TrimSpace(string(a.Stderr)))
 	case len(a.Stdout) == 0:
 		answer(w, []byte("{}")) // the runtime reads a 2xx with no JSON object as a failure
 	case !json.Valid(a.Stdout):
@@ -137,6 +151,66 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 	default:
 		answer(w, a.Stdout)
 	}
+}
+
+// plain is the answer to the plain entry's question: the Decider's where it
+// comes within c.Plain, else the one given alone, as the hook program gives
+// it, since a slow Engine is not a down one. A guard of that entry fails
+// open, so one that can't be given in the entry's time either lets the call
+// through (R9). A fleet that is not set up stays refused.
+func (c Config) plain(ctx context.Context, q spec.HookAsk) (spec.HookAnswer, error) {
+	first := q
+	if by := q.Started.Add(c.Plain); by.Before(q.By) {
+		first.By = by
+	}
+	a, err := c.within(ctx, first)
+	if err == nil || errors.Is(err, spec.ErrFleetNotSetUp) {
+		return a, err
+	}
+	q.AloneAfter = time.Since(q.Started)
+	a, err = c.within(ctx, q)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return spec.HookAnswer{}, nil
+	}
+	return a, err
+}
+
+// within is the Decider's answer to q by q.By, context.DeadlineExceeded
+// where it is later, though the Decider may still be at it: an answer made
+// as its time ran out may be half of one.
+func (c Config) within(ctx context.Context, q spec.HookAsk) (spec.HookAnswer, error) {
+	ctx, cancel := context.WithDeadline(ctx, q.By)
+	defer cancel()
+	type decided struct {
+		a   spec.HookAnswer
+		err error
+	}
+	done := make(chan decided, 1)
+	go func() {
+		a, err := c.Decider.Decide(ctx, q)
+		done <- decided{a, err}
+	}()
+	select {
+	case d := <-done:
+		if ctx.Err() == nil {
+			return d.a, d.err
+		}
+	case <-ctx.Done():
+	}
+	return spec.HookAnswer{}, ctx.Err()
+}
+
+// refuse is what exit 2 does for a command hook, over http: a 2xx that says
+// deny and why. Any other status is a hook that failed to the runtime, not a
+// guard that said no; it is what goes out where the deny can't be written,
+// and refuses the call all the same.
+func (c Config) refuse(w http.ResponseWriter, why string) {
+	var b bytes.Buffer
+	if err := c.Encode(c.Event, spec.Reply{Deny: why}, &b); err != nil || b.Len() == 0 {
+		http.Error(w, why, http.StatusForbidden)
+		return
+	}
+	answer(w, b.Bytes())
 }
 
 func answer(w http.ResponseWriter, body []byte) {

@@ -17,6 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // told is what a Run told its Say, with a signal on each line.
@@ -120,7 +121,9 @@ func owns(t *testing.T, addr, name, file string) {
 // Each fleet the engine owns has a worker of its own: a worker that fails
 // every time it runs is run again after its pause, and the other fleet's
 // worker runs on, started once, while the engine answers; a fleet let go
-// has its worker ended, and the engine's stop ends the rest.
+// has its worker ended, and the engine's stop ends the rest. The list is
+// read again after an hour, so each is the wake of the owning and of the
+// letting go.
 //
 // What it costs when this fails: one fleet's broken worker stops every
 // other fleet's rounds, or a fleet let go goes on running.
@@ -136,7 +139,7 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 		Program: program,
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
 		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
-		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second,
+		Every:   time.Hour, Again: 20 * time.Millisecond, Grace: 10 * time.Second,
 		Say: s.say,
 	}})
 	file := roster(t, "skein.toml")
@@ -207,5 +210,47 @@ func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 	listed, err := list.Read(t.Context())
 	if err != nil || len(listed) != 1 || listed[0].Name != "tidy" {
 		t.Errorf("the list after acme was let go: %+v %v, want tidy alone", listed, err)
+	}
+}
+
+// The workers are matched to the fleets as each is owned and let go, with
+// an hour between readings and no door: the wake is the engine's own.
+//
+// What it costs when this fails: a fleet handed to the Engine waits for the
+// next reading to have its worker, and one let go runs on until it.
+func TestTheWorkersFollowTheFleetsAsTheyMove(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	s := newTold()
+	fl := NewFleets(time.Now)
+	ctx, stop := context.WithCancel(t.Context())
+	ended := runWorkers(ctx, Config{Workers: spec.Workers{
+		Program: fake.Program(t, dir, "worker", fake.Sleep(time.Hour)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Every:   time.Hour, Again: time.Hour, Grace: 10 * time.Second, Say: s.say,
+	}}, fl, func(string, string) {})
+	t.Cleanup(func() {
+		stop()
+		if err := <-ended; err != nil {
+			t.Errorf("the workers' end: %v", err)
+		}
+	})
+	for _, name := range []string{"acme", "tidy"} { // tidy after acme's worker started, so past the first reading
+		file := filepath.Join(dir, name+".toml")
+		if err := os.WriteFile(file, []byte("[project]\nname = \""+name+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fl.Own(spec.Fleet{Name: name, File: file}); err != nil {
+			t.Fatal(err)
+		}
+		s.until(t, name+"'s worker, owned", func() bool { return s.count(name+"'s worker starts") == 1 })
+	}
+	if _, err := fl.LetGo("acme"); err != nil {
+		t.Fatal(err)
+	}
+	s.until(t, "acme's worker ended, let go", func() bool { return s.count("acme's worker is ended") == 1 })
+	if s.count("tidy's worker is ended") != 0 {
+		t.Errorf("tidy's worker ended with acme's:\n%s", s)
 	}
 }

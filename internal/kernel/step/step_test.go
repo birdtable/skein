@@ -217,9 +217,14 @@ func TestOutsideAStepAPanicIsNotTaken(t *testing.T) {
 func TestEveryPanicOfAStepIsSaid(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex // After is called on the goroutine that panicked
 		var after []any
 		l := limits()
-		l.After = func(p *Panic) { after = append(after, p.Value) }
+		l.After = func(p *Panic) {
+			mu.Lock()
+			defer mu.Unlock()
+			after = append(after, p.Value)
+		}
 		err := Run(t.Context(), l, func(ctx context.Context) error {
 			Go(ctx, func() { panic("first") })
 			Go(ctx, func() { pass(100 * time.Millisecond); panic("second") })

@@ -46,7 +46,7 @@ func (f *folds) add(l Line) {
 // runs is f with l read for its runs: how the last began and ended, and
 // what was asked of it since.
 func (f *folds) runs(l Line, start bool) {
-	if l.Action != spec.LedgerDecision {
+	if !aside(l.Action) {
 		f.Closed = l.Action == Closed
 		if l.Action != Relinked {
 			f.LastRan = time.Time{}

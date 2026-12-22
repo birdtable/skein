@@ -61,7 +61,7 @@ func TestAToolCallWaitsOutAnEnginesRestart(t *testing.T) { //nolint:paralleltest
 		"a swap, the gate":        {event: EvPreToolUse, guard: GuardGate, errs: []error{down, restarting, down, restarting, nil}, asks: 5, says: "permissionDecision\":\"allow"},
 		"a restart past the wait": {event: EvPreToolUse, errs: []error{restarting}, wait: 150 * time.Millisecond,
 			says: "skein's Engine is restarting and didn't answer in 0 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again in a minute; if it keeps failing, tell your lead.\\nreason: engine_restarting · retry: safe", code: "engine_restarting"},
-		"a stopped Engine":     {event: EvPreToolUse, errs: []error{down}, asks: 2, says: "skein engine start --apply\\nreason: engine_down · retry: no", code: "engine_down"},
+		"a stopped Engine":     {event: EvPreToolUse, errs: []error{down}, asks: 2, says: "skein engine start\\nreason: engine_down · retry: no", code: "engine_down"},
 		"a prompt, restarting": {event: EvUserPromptSubmit, errs: []error{restarting}, asks: 1},
 	} {
 		if c.wait != 0 {

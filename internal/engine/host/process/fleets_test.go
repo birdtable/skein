@@ -221,3 +221,50 @@ func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 		t.Errorf("told %v, want %v: each owned and let go, and no Command", told, want)
 	}
 }
+
+// Whatever moves the fleets that have a worker wakes the workers' reading,
+// and what moves none does not: a fleet owned, its new environment, a
+// Command's worker, a let-go, and a restore, which may bring another list.
+//
+// What it costs when this fails: a fleet waits up to a minute for its
+// worker, or the Engine at rest reads its list over and over.
+func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
+	t.Parallel()
+	f := NewFleets(time.Now)
+	acme, tidy := roster(t, "skein.toml"), roster(t, "tidy.toml")
+	own := func(env map[string]string) func() error {
+		return func() error { _, err := f.Own(spec.Fleet{Name: "acme", File: acme, Env: env}); return err }
+	}
+	reach := func() error { return f.Reach("tidy", tidy, nil) }
+	for _, c := range []struct {
+		what  string
+		do    func() error
+		wakes bool
+	}{
+		{"a fleet owned", own(nil), true},
+		{"the same fleet owned again", own(nil), false},
+		{"its new environment", own(map[string]string{"PATH": "/opt/bin"}), true},
+		{"a Command's worker", reach, true},
+		{"a second Command of it", reach, false},
+		{"a read of the workers", func() error { _, err := f.Workers(); return err }, false},
+		{"a let-go", func() error { _, err := f.LetGo("acme"); return err }, true},
+		{"a restore", func() error { _, _ = f.Restore(t.Context(), "", "/b/machine"); return nil }, true}, // refused, with no database; it wakes whatever came of it
+	} {
+		if err := c.do(); err != nil {
+			t.Fatalf("%s: %v", c.what, err)
+		}
+		if got := woken(f); got != c.wakes {
+			t.Errorf("%s wakes the workers' reading: %t, want %t", c.what, got, c.wakes)
+		}
+	}
+}
+
+// woken is whether f's workers' reading was woken since woken last looked.
+func woken(f *Fleets) bool {
+	select {
+	case <-f.listed:
+		return true
+	default:
+		return false
+	}
+}

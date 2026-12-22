@@ -16,7 +16,7 @@ var ticketState = func(ctx context.Context, ticket string) (string, error) { //n
 // prints, whether it is a dry run, who runs it and how a ticket is read.
 func asked(fl *crew) *crew {
 	fl.Say, fl.Dry = func(f string, a ...any) { con.Info(f, a...) }, func() bool { return con.DryRun() }
-	fl.By, fl.TicketState, fl.Mail, fl.Start, fl.Stand = caller(), ticketState, mailbox{fl.Dirs}, starting{fl}, standing{fl}
+	fl.By, fl.TicketState, fl.Mail, fl.Start, fl.Stand = caller(), ticketState, mailbox{fl.Dirs, &fl.focus}, starting{fl}, standing{fl}
 	fl.Again = fl.again
 	return fl
 }

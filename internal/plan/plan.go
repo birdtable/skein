@@ -479,8 +479,7 @@ type Plan struct {
 	Changes []KeyChange `json:"changes,omitempty"`
 	// due is when a rule on a clock comes due with nothing else happening,
 	// each with why: an idle agent parkable for a start that waits on room,
-	// a restart that restart_after or the restart gap holds back, and what
-	// a caller adds (AddDue).
+	// a restart that restart_after or the restart gap holds back.
 	due []Due
 }
 
@@ -547,6 +546,22 @@ func (p Plan) Next() *time.Time {
 		}
 	}
 	return next
+}
+
+// Waits is what a later round would do for an agent with nothing else
+// happening, "" for nothing: a start of p's, one that waits, or an agent
+// down that comes back when its time does. One the restart bound holds
+// waits for a person, and so for no round.
+func (p Plan) Waits() string {
+	for _, a := range p.Actions {
+		if a.Starts() || a.Do == Queued || a.Do == Wait {
+			return a.Agent + " is to " + cmp.Or(a.Then, "start")
+		}
+	}
+	if len(p.due) > 0 {
+		return p.due[0].Why
+	}
+	return ""
 }
 
 // atPrompt is whether a parent's session is past its brief: running and

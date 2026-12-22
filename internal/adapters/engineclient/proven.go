@@ -51,6 +51,30 @@ func HookAt(state string) Client {
 	return c
 }
 
+// Answering is the process id of the engine that answers at c's socket, as
+// its lock's note names it. It is the hook's Client alone that can say so
+// (HookAt). The lock is looked at only after the engine answered, so a look
+// never meets one that is still starting.
+func (c Client) Answering(ctx context.Context) (int, error) {
+	p, ok := c.dial.(Proven)
+	if !ok || p.Lock == "" {
+		return 0, fmt.Errorf("%w: this client asks no lock", ErrNotTheEngine)
+	}
+	if err := c.Up(ctx); err != nil {
+		return 0, err
+	}
+	h, held, err := lock.Probe(p.Lock, p.Lock+".note")
+	switch {
+	case err != nil:
+		return 0, err
+	case !held:
+		return 0, fmt.Errorf("%w: nothing holds its lock %s", spec.ErrEngineDown, p.Lock)
+	case h.By == 0:
+		return 0, fmt.Errorf("the note of the engine's lock %s names no process", p.Lock)
+	}
+	return h.By, nil
+}
+
 // Local dials addr once through p.Over, and closes a connection it can't
 // show to be the engine's, with ErrNotTheEngine.
 func (p Proven) Local(ctx context.Context, addr string) (net.Conn, error) {

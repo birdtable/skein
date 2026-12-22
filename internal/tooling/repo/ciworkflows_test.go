@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -314,12 +315,29 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-os-files", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}
 		if !strings.Contains(tasks, "\n  "+task+":\n") {
 			t.Errorf("Taskfile.yml has no task %s, which test.yml's ci job runs", task)
+		}
+	}
+	// The new tests run in parts side by side: a part the call or the Taskfile lacks is tests that
+	// run nowhere while the rest is green.
+	parts := strings.Count(tasks, "\n  ci-new-tests-")
+	if got := strings.Count(call, `"task": "ci-new-tests`); parts == 0 || got != parts {
+		t.Errorf("test.yml's ci job names %d parts of the new tests, the Taskfile has %d", got, parts)
+	}
+	for k := 1; k <= parts; k++ {
+		name := fmt.Sprintf("ci-new-tests-%d", k)
+		if !strings.Contains(call, `"task": "`+name+`"`) {
+			t.Errorf("test.yml's ci job does not name the task %s", name)
+		}
+		_, body, _ := strings.Cut(tasks, "\n  "+name+":\n")
+		body, _, _ = strings.Cut(body, "judge new-tests")
+		if !strings.Contains(body, fmt.Sprintf("RACE=1 PART=%d/%d'", k, parts)) {
+			t.Errorf("Taskfile.yml's %s does not run part %d of %d", name, k, parts)
 		}
 	}
 	prepare := readRepoFile(t, ".github/ci/prepare.sh")
