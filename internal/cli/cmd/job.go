@@ -100,6 +100,9 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	if jobs.Quick(j, o.Argv) {
 		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals})
 	}
+	if said := jobs.Nested(d, all, o.Name, os.Getenv(spec.EnvJob), time.Now()); said != "" { //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		tellf("skein: %s\n", said)
+	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
 		tellf("skein: %s; it %s (in turn: %s)\n", jobs.QueuedLine(j.Queue(o.Name), s.Holder.Project, held, ahead), jobs.Why(j, s.Holder), jobs.Order(j))

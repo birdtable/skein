@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -71,7 +70,7 @@ func TestARuleIsAnchoredAtTheProgramOfEachCommand(t *testing.T) {
 func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 	t.Parallel()
 	jobs := map[string]machine.Job{
-		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*)", "Bash(npx vitest run*)", "Bash(make race*)", "Bash(*testing*)"}},
+		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*)", "Bash(npx vitest run*)", "Bash(make *)", "Bash(*testing*)"}, Own: []string{"Bash(make verify)"}},
 	}
 	held := func(cmd string) bool {
 		in := ToolUse{ToolName: "Bash"}
@@ -94,8 +93,8 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"cat > $S/review.md <<'EOF'\nRun `go test ./...` before it lands.\nEOF",
 		`echo "go test"`,
 		`gh issue comment 7 --body '... go test ./... ...'`,
-		// verify takes the slot itself, so it runs bare
-		"task verify", "make verify",
+		// own says verify takes the slot itself, so it runs bare
+		"make verify",
 		// a shell's heredoc is its script, read for what it runs
 		"bash <<'EOF'\necho done\nEOF",
 		"skein job heavy-test -- sh -s",
@@ -149,39 +148,6 @@ func TestAShellTheHookCannotReadIsHeldAndSaidSo(t *testing.T) {
 	in.ToolInput.Command = "skein job fuzz -- sh -s"
 	if why, held := Decide(jobs, in, "skein", nil); held {
 		t.Errorf("a wrapped shell was held: %s", why)
-	}
-}
-
-// A make goal whose recipe takes the heavy-test
-// slot itself, through $(HEAVY), is never told to wrap, and is refused when
-// wrapped: the recipe's own job would queue behind the wrapper's slot until
-// a person stopped it. Bare, it goes through; verify, which runs them, too.
-//
-// What it costs when this fails: the hook refuses the bare goal, the agent
-// wraps it as told, and the slot holds nothing but a wait.
-func TestAGoalThatTakesTheHeavySlotItselfIsNeverWrapped(t *testing.T) {
-	t.Parallel()
-	jobs := map[string]machine.Job{
-		"heavy-test": {Slots: 1, Commands: []string{"Bash(make e2e*)", "Bash(make smoke*)", "Bash(make parity*)", "Bash(make verify*)", "Bash(*make --no-print-directory*)"}},
-	}
-	decide := func(cmd string) (string, bool) {
-		in := ToolUse{ToolName: "Bash"}
-		in.ToolInput.Command = cmd
-		b, ok := Decide(jobs, in, "skein", nil)
-		return string(b), ok
-	}
-	for _, goal := range append(slices.Clone(HeavyTaking()), "verify") {
-		bare := "make --no-print-directory " + goal
-		if why, held := decide(bare); held {
-			t.Errorf("%q was held: %s", bare, why)
-		}
-		wrapped := "skein job heavy-test -- sh -c 'cd x && " + bare + "'"
-		if why, held := decide(wrapped); !held || !strings.Contains(why, "takes the machine's slot itself") {
-			t.Errorf("%q was not refused as its own slot's: %q", wrapped, why)
-		}
-	}
-	if _, held := decide("make e2e-webkit-run"); !held {
-		t.Error("a make goal not in HeavyTaking() went through bare")
 	}
 }
 

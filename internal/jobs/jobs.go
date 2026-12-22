@@ -84,6 +84,14 @@ type Held struct {
 	holder Holder
 }
 
+// mark is the slot h holds as its run is told it (slotMark), "" for none.
+func (h *Held) mark() string {
+	if h == nil {
+		return ""
+	}
+	return slotMark(h.holder.Job, h.Slot, h.holder.PID)
+}
+
 // RecordTree writes the id of the command's tree into the slot, beside who
 // holds it, so Stop can end the run by its tree and by nothing else. An empty id is refused.
 func (h *Held) RecordTree(id string) error {

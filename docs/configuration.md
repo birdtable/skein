@@ -186,7 +186,7 @@ whatever GOFLAGS the caller had. skein names no tool's variable itself, so a job
 cores only as its `env` tells them; `SKEIN_CORES` and `TMPDIR` are skein job's and the table cannot
 set them. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
 most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
-skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
+skein's full push takes `check`, holds the push's slot while it waits for its own. The run is also told the slot it holds, as `SKEIN_JOB`, which the table cannot set either. A push from a
 person's shell passes no Bash hook and takes no slot.
 
 How much the push hook runs is the machine's too, for a repo whose gate reads it (skein's own
@@ -226,6 +226,28 @@ examples = ["npm run gates", "npm run gates:fast", "make race"]
 warn of a rule that catches more than one, of an example two jobs catch and of one that looks
 like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
 package.json or a Makefile, to find them. With no examples, nothing is listed.
+
+A command that takes its slot itself, through a `skein job` of its own, must not be wrapped in
+another: the wrapper holds a slot while the run inside it waits for one. And a run of seconds need not
+wait at all. skein knows no tool, so the job says which are which, by the same rules:
+
+```
+[jobs.heavy-test]
+slots        = 1
+commands     = ["Bash(npm run *)", "Bash(npm test *)"]
+except       = ["Bash(npm run lint)"]      # needs no slot: no wrapper is asked for
+own          = ["Bash(npm run verify *)"]  # takes its slot itself: runs bare, refused wrapped
+quick        = ["Bash(npm test *)"]        # skein job runs it at once, with no slot
+quick_except = ["Bash(npm *--all*)"]       # of those, the ones that wait in the queue
+```
+
+`own` holds for every job, whichever one names it. A leading `*` reaches into the program's name and no
+further, so a rule about an argument starts with the program: `Bash(npm *--all*)`, not `Bash(*--all*)`.
+`quick` reads one simple command; a chain waits in the queue, and so does a run that proves a tier.
+Where a wrapped command turns out to take its slot itself and no `own` names it, that run says which line to
+add, and `doctor` says it for 30 days after, or until the line is there; before such a run
+nothing can tell. `quick_packages`, the count of packages a `go test` might name, is still read in v0.6
+where `quick` is unset, with a warning from `check` and `doctor`, and is refused from v0.7.
 
 ## A job's signals
 
