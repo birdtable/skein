@@ -196,6 +196,57 @@ func TestALightPushSkipsItsCompilersUnderTheHookAlone(t *testing.T) {
 	}
 }
 
+// Through the Taskfile, on a branch push the hook runs: an unread push gate,
+// and a gate skip that fails, leave the members marked compiles out and say
+// so; the others run. A run by hand runs them all, whatever the setting.
+//
+// What it costs when this fails: a light machine compiles and tests for
+// minutes because its setting could not be read.
+func TestAnUnreadGateOrAFailedSkipLeavesTheTestMembersOut(t *testing.T) {
+	t.Parallel()
+	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
+	broken := func(taskfile string) string {
+		return strings.ReplaceAll(taskfile, "{{.G}} skip {{.ID}}", "{{.G}} skip-broken {{.ID}}")
+	}
+	for _, c := range []struct {
+		name, toml, says string
+		edit             func(string) string
+		env              []string
+		ran              bool
+	}{
+		{"an unread setting", "[push]\ngate = \"heavy\"\n", "the push gate is unread", nil, branch, false},
+		{"a failed gate skip", "", "gate skip failed", broken, branch, false},
+		{"the control: a run by hand with an unread setting", "[push]\ngate = \"heavy\"\n", "", nil, nil, true},
+		{"the control: a run by hand with a failed gate skip", "", "", broken, nil, true},
+	} {
+		p := newPlant(t, spec{
+			tasks: "  pc:\n    cmds: [{task: member, vars: {ID: pc, CMD: 'echo ran'}}]\n" +
+				"  pn:\n    cmds: [{task: member, vars: {ID: pn, CMD: 'echo ran'}}]\n" +
+				"  both:\n    deps: [pc, pn]\n",
+			members: member("pc", "pre-push", 1, ", compiles: true") + member("pn", "pre-push", 1, ""),
+			budgets: limit("pc", 30) + limit("pn", 30),
+			edit:    c.edit,
+		})
+		cfg := isolate.TempDir(t)
+		if c.toml != "" {
+			writeMachine(t, cfg, c.toml)
+		}
+		none := filepath.Join(isolate.TempDir(t), "no-skein")
+		out, code := p.run(t, pushEnv(none, append([]string{"XDG_CONFIG_HOME=" + cfg}, c.env...)...), "both")
+		if code != 0 || p.result("pn.rc") == "" || (p.result("pc.rc") != "") != c.ran {
+			t.Errorf("%s: exit %d, pn ran %v, pc ran %v, want pc ran %v\n%s", c.name, code, p.result("pn.rc") != "", p.result("pc.rc") != "", c.ran, out)
+			continue
+		}
+		if c.ran {
+			continue
+		}
+		sum, _ := isolate.Exec(t, p.dir, nil, "", p.gate, "-out", filepath.Join(p.dir, "out"), "-members", filepath.Join(p.dir, "members.yaml"), "summary", "pre-push")
+		if !strings.Contains(sum, hostedCI+": pc; "+c.says) {
+			t.Errorf("%s: the summary does not say %q of pc:\n%s", c.name, c.says, sum)
+		}
+	}
+}
+
 // writeMachine writes text as machine.toml in skein's folder under the config folder cfg.
 func writeMachine(t *testing.T, cfg, text string) {
 	t.Helper()

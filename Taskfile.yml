@@ -407,7 +407,8 @@ tasks:
     internal: true
     label: '{{.ID}}'
     deps: [reset, tools-bin]
-    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else if .BRANCHPUSH}}push{{else}}branch{{end}}']
+    # A gate skip that fails (exit other than 1) on a hook's branch push leaves a member that compiles out.
+    status: ['{{$k := "branch"}}{{if .PROVEN}}{{$k = "proven"}}{{else if .GOPROVEN}}{{$k = "goproven"}}{{else if .FULL}}{{$k = "full"}}{{else if .BRANCHPUSH}}{{$k = "push"}}{{end}}{{.G}} skip {{.ID}} {{OS}} {{$k}} || { [ $? != 1 ] && {{.G}} left {{.ID}} {{$k}}; }']
     vars: *tools
     cmds:
       - '{{.G}} start {{.ID}}'

@@ -178,7 +178,7 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 		return nil, fmt.Errorf("asked %v", args)
 	}
 	var out, errs strings.Builder
-	code := newTests(t.Context(), dir, []string{"-timeout", "60s", filepath.Join(dir, "new-tests.diff")}, run, &lines{w: &out}, &lines{w: &errs})
+	code := newTests(t.Context(), dir, []string{"-timeout", "60s", filepath.Join(dir, "new-tests.diff")}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
 	if code != 0 || len(asked) != 2 {
 		t.Fatalf("exit %d, go test asked %d times, want 0 and 2 (two runs of both, eight more of the quick one):\n%s\n%s\n%s", code, len(asked), strings.Join(asked, "\n"), out.String(), errs.String())
 	}
@@ -336,7 +336,7 @@ func TestNewTestsBudgetIsTwentySecondsForEachHead(t *testing.T) {
 		}
 		args := append(append([]string{"-timeout", "30s", "-budgets", filepath.Join(dir, "budgets.yaml")}, c.heads...), filepath.Join(dir, "new-tests.diff"))
 		var out, errs strings.Builder
-		if code := newTests(t.Context(), dir, args, run, &lines{w: &out}, &lines{w: &errs}); code != 0 || !strings.Contains(out.String(), c.says) {
+		if code := newTests(t.Context(), dir, args, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs}); code != 0 || !strings.Contains(out.String(), c.says) {
 			t.Errorf("%q: exit %d, want 0 saying %q:\n%s%s", c.heads, code, c.says, out.String(), errs.String())
 		}
 		got, err := os.ReadFile(filepath.Join(dir, newTestsLimit))
@@ -453,7 +453,7 @@ func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
 			return events(first...), nil
 		}
 		var out, errs strings.Builder
-		code := newTests(t.Context(), dir, []string{"-timeout", "20s", filepath.Join(dir, "new-tests.diff")}, run, &lines{w: &out}, &lines{w: &errs})
+		code := newTests(t.Context(), dir, []string{"-timeout", "20s", filepath.Join(dir, "new-tests.diff")}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
 		return code, out.String() + errs.String()
 	}
 
@@ -530,8 +530,11 @@ func TestAPartWithNoTestPasses(t *testing.T) {
 	}
 	run := func(context.Context, []string) ([]byte, error) { return nil, errors.New("go test was run") }
 	var out, errs strings.Builder
-	code := newTests(t.Context(), dir, []string{"-part", "2/3", "-timeout", "60s", diff}, run, &lines{w: &out}, &lines{w: &errs})
+	code := newTests(t.Context(), dir, []string{"-part", "2/3", "-timeout", "60s", diff}, testDoors{run, noFleet}, &lines{w: &out}, &lines{w: &errs})
 	if code != 0 || !strings.Contains(out.String(), "part 2 of 3: 0 of 1 changed tests") {
 		t.Errorf("exit %d:\n%s\n%s", code, out.String(), errs.String())
 	}
 }
+
+// noFleet is a machine where no fleet is live.
+func noFleet() string { return "" }
