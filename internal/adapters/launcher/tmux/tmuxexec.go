@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -46,7 +47,7 @@ func tmuxPath(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrTmuxInTest
 	}
-	p, err := e.LookPath(tmuxProgram)
+	p, err := e.LookPath(tmuxProgram, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoTmux, err)
 	}

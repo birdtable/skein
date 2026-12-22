@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func supersetPath(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrSupersetInTest
 	}
-	p, err := e.LookPath(supersetProgram)
+	p, err := e.LookPath(supersetProgram, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoSuperset, err)
 	}

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -109,7 +110,7 @@ func program(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrInTest
 	}
-	p, err := e.LookPath(binary)
+	p, err := e.LookPath(binary, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrMissing, err)
 	}

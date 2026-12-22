@@ -95,7 +95,7 @@ func (c *Claude) Detect(ctx context.Context) (spec.Info, error) {
 	if v == "" {
 		return spec.Info{}, fmt.Errorf("claude --version said %q, which holds no version", strings.TrimSpace(cut(string(out), 200)))
 	}
-	path, _ := program(environ.From(ctx))
+	path, _ := program(environ.From(ctx)) //nolint:errcheck // it ran just now; a path not found again is shown as none
 	return spec.Info{Path: path, Version: v}, nil
 }
 
