@@ -2,6 +2,7 @@ package watch
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -138,5 +139,43 @@ func TestAQuietAgentsFolderIsReadOnceAnIdlePeriod(t *testing.T) {
 	round(now.Add(-35 * time.Minute))
 	if n := reads.Load(); n != 2 {
 		t.Errorf("a new idle period was not read: %d reads", n)
+	}
+}
+
+// A round of some agents reads the folder of none of the others: one of
+// those an earlier round read as quiet on live work is still found, and one
+// not read yet waits for a round that reads it.
+//
+// What it costs when this fails: an event of one agent runs git in every
+// idle agent's folder, or closes the notice of another that is still quiet.
+func TestQuietReadsOnlyTheFoldersOfTheRoundsOwnAgents(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)}
+	f := &formation.Formation{Project: "of-acme", Agents: []formation.Agent{{Name: "hub", Repo: "acme/shop"}, {Name: "builder", Repo: "acme/shop"}}}
+	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	agents, at := map[string]Agent{}, map[string]spec.Worktree{}
+	two := 2
+	for _, a := range f.Agents {
+		dir, err := f.AgentDir(d, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at[dir] = spec.Worktree{Dirty: &two}
+		agents[a.Name] = Agent{Name: a.Name, State: contract.Idle, IdleSince: now.Add(-time.Hour)}
+	}
+	found := func(of ...string) string {
+		var names []string
+		for _, q := range Quiet(t.Context(), f, agents, QuietReads{Dirs: d, Git: statusGit{at: at}, Of: of, After: 30 * time.Minute, Now: now}, nil) {
+			names = append(names, q.Agent)
+		}
+		return strings.Join(names, " ")
+	}
+	for _, c := range []struct {
+		of   []string
+		want string
+	}{{[]string{"hub"}, "hub"}, {[]string{"builder"}, "hub builder"}, {nil, "hub builder"}} {
+		if got := found(c.of...); got != c.want {
+			t.Errorf("a round of %v found %q quiet, want %q", c.of, got, c.want)
+		}
 	}
 }

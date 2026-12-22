@@ -10,6 +10,7 @@ package watch
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -28,6 +29,9 @@ const QuietOnLive = "quiet on live work"
 type QuietReads struct {
 	Dirs paths.Dirs
 	Git  spec.Git
+	// Of is the agents whose folder may be read, every agent's where it is
+	// empty: another's live work is what an earlier round read of it.
+	Of []string
 	// After is [notify] quiet_after, and Now the round's time.
 	After time.Duration
 	Now   time.Time
@@ -87,6 +91,9 @@ func (r QuietReads) liveKept(ctx context.Context, f *formation.Formation, a form
 	quietLive.Unlock()
 	if ok && was.since.Equal(since) {
 		return was.live
+	}
+	if len(r.Of) > 0 && !slices.Contains(r.Of, a.Name) {
+		return ""
 	}
 	live, read := r.live(ctx, f, a)
 	if !read {

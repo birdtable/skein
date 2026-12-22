@@ -100,14 +100,19 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 
 // readContexts fills each agent's context and its rise as skein-engine reads
 // them from its transcripts; with no answer every one is unread, never 0.
-func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
+func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit, of ...string) {
 	cands := r.cands
 	if cands == nil {
 		cands, _ = candidates(ctx, r.dirs, f)
 	}
 	q := spec.ContextsAsk{Project: f.Project, At: now, Homes: statusread.HomeDirs(homes), Agents: contextAsks(r, cands, limits)}
+	skip := func(name string) bool { return len(of) > 0 && !slices.Contains(of, name) }
+	q.Agents = slices.DeleteFunc(q.Agents, func(a spec.ContextAsk) bool { return skip(a.Agent) })
 	got, unread := statusread.Contexts(ctx, EngineReads, r.dirs.State, q)
 	for i := range r.Agents {
+		if skip(r.Agents[i].Name) {
+			continue
+		}
 		r.Agents[i].Context, r.Agents[i].ContextRise = got[r.Agents[i].Name].Context, got[r.Agents[i].Name].Rise
 	}
 	r.Unread = append(r.Unread, unread...)

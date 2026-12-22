@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/watch"
 )
 
 // watchFleet is the Engine's worker's rounds: a round now, then one on
@@ -68,8 +69,45 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var rd *engine.Round
 	// the rounds that fail one after another, said once and told once
 	var failing failedRounds
+	// what the last round of the whole fleet found of the host and of its
+	// roster clone, which a round of some agents does not read again
+	var aside []watch.Finding
 	// what the last round that could not read contexts said of it
 	var contexts string
+	// finish applies p, a round's plan made in its turn, which release lets
+	// go, and tells what the round found
+	finish := func(ctx context.Context, why string, p plan.Plan, release func()) (plan.Plan, error) {
+		// a round that failed writes no line: its trigger is said in the
+		// rounds the worker keeps, and its failure once (failedRounds)
+		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+		con.Log("")
+		con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
+		told = fl.printRound(p, told)
+		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+		endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg)
+		rd.Step("feed")
+		feedRound(ctx, feed, fl)
+		rd.Step("report")
+		// Stalls and waits, told to the lead and the operator:
+		// the watch is the one caller of WatchRound.
+		// It reads the status the plan was read from, not the fleet again.
+		st := fl.report
+		st.Agents = slices.Clone(st.Agents)
+		if len(fl.of) == 0 {
+			markDrift(ctx, fl.Roster, &st)
+		}
+		_, due, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
+		untold.Say(err, ui.Warn, con.Info)
+		if said := contextsUnread(st.Unread); said != contexts {
+			if contexts = said; said != "" {
+				ui.Warn("%s", said)
+			}
+		}
+		if !due.At.IsZero() {
+			p.AddDue(due) // a finding comes due on its own: the next round waits for it, not for the safety round
+		}
+		return p, nil
+	}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
@@ -80,27 +118,37 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.End()
 		},
-		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, why string) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
+			why := wake.Why
 			rd = cost.Start(why)
+			// The round's line is written in its turn, so a Command that
+			// takes the turn after reading the line takes it after the round.
+			turn := func() func() {
+				rd.Step("turn")
+				release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
+				rd.Step("reading")
+				return release
+			}
+			if len(wake.Agents) > 0 {
+				rd.Step("reading")
+			}
+			if next, p, release, ok := planAgents(ctx, fl, wake.Agents, turn); ok {
+				fl = next
+				rd.Step("apply")
+				return finish(ctx, why, p, release)
+			}
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
 			rd.Step("repairs")
 			step := roundRepairs(ctx, fl)
 			applied, line, unread := step.Applied, step.Line, step.Unread
-			stuckRosterFindings := stuck.note(step, fl.Roster, fl.Now())
+			aside = slices.Concat(hostFindings(ctx), stuck.note(step, fl.Roster, fl.Now()))
 			rd.Step("reading")
 			var p plan.Plan
 			var code int
 			var release func()
-			// The round's line is written in its turn, so a Command that
-			// takes the turn after reading the line takes it after the round.
-			fl, p, code, release = planRound(ctx, fl, func() func() {
-				rd.Step("turn")
-				release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
-				rd.Step("reading")
-				return release
-			})
+			fl, p, code, release = planRound(ctx, fl, turn)
 			printed.Store(fl.treePrint())
 			rd.Step("apply")
 			if applied != "" {
@@ -121,34 +169,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 				release()
 				return p, roundFailed(p, code)
 			}
-			// a round that failed writes no line: its trigger is said in the
-			// rounds the worker keeps, and its failure once (failedRounds)
-			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
-			con.Log("")
-			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
-			told = printPlanSince(p, told)
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg)
-			rd.Step("feed")
-			feedRound(ctx, feed, fl)
-			rd.Step("report")
-			// Stalls and waits, told to the lead and the operator:
-			// the watch is the one caller of WatchRound.
-			// It reads the status the plan was read from, not the fleet again.
-			st := fl.report
-			st.Agents = slices.Clone(st.Agents)
-			markDrift(ctx, fl.Roster, &st)
-			_, due, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), stuckRosterFindings))
-			untold.Say(err, ui.Warn, con.Info)
-			if said := contextsUnread(st.Unread); said != contexts {
-				if contexts = said; said != "" {
-					ui.Warn("%s", said)
-				}
-			}
-			if !due.At.IsZero() {
-				p.AddDue(due) // a finding comes due on its own: the next round waits for it, not for the safety round
-			}
-			return p, nil
+			return finish(ctx, why, p, release)
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
 	return ui.End(ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))

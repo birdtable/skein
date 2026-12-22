@@ -58,6 +58,8 @@ type crew struct {
 	// turn is the fleet's turn the command holds, which its starts step
 	// out of while they launch; nil for a round, which holds its own.
 	turn *heldTurn
+	// of is the agents the round read, none where it read the whole fleet.
+	of []string
 }
 
 // openFleet reads the project at file: its config, kept while its files
