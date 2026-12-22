@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -119,14 +118,19 @@ func toldOrWritten[D, L any](ctx context.Context, write func(D, L) error) func(D
 	}
 }
 
-// serving is whether this process is a worker that takes Commands, whose
-// rounds and Commands take the fleet's turn each for itself.
-var serving atomic.Bool //nolint:gochecknoglobals // the process's, set once
+type servingKey struct{}
 
-// serve is cmds, this process now a worker that takes them.
-func serve(cmds spec.EngineCommands) spec.EngineCommands {
-	serving.Store(true)
-	return cmds
+// serving is ctx as the work of a fleet's worker that takes Commands, whose
+// rounds and Commands take the fleet's turn each for itself. It is the
+// work's and not the process's, which may hold a person's command too.
+func serving(ctx context.Context) context.Context {
+	return context.WithValue(ctx, servingKey{}, true)
+}
+
+// takesTurns is whether the work ctx carries takes the fleet's turn: a
+// worker's (serving), or a Command's.
+func takesTurns(ctx context.Context) bool {
+	return ctx.Value(servingKey{}) != nil || commandOf(ctx) != nil
 }
 
 // fleetTurn is project's turn in the Engine's worker (loop.Turn), held
@@ -136,7 +140,7 @@ func serve(cmds spec.EngineCommands) spec.EngineCommands {
 // that plan only where the fleet has not moved since. A turn ctx ends
 // waiting for is not held, and the apply goes on alone.
 func fleetTurn(ctx context.Context, project string) func() {
-	if !serving.Load() && commandOf(ctx) == nil {
+	if !takesTurns(ctx) {
 		return func() {}
 	}
 	release, _ := loop.Turn(ctx, project)
@@ -186,7 +190,7 @@ func (t *heldTurn) outside(ctx context.Context, slow func(context.Context)) {
 func turnWithin(ctx context.Context, project string, d time.Duration) (func(), bool) {
 	ctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
-	if !serving.Load() && commandOf(ctx) == nil {
+	if !takesTurns(ctx) {
 		return func() {}, true
 	}
 	return loop.Turn(ctx, project)

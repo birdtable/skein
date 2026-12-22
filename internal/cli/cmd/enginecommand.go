@@ -176,8 +176,8 @@ func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Round
 	if EngineCommands == nil || !underService(fl.Roster.Project) {
 		return writing(ctx)
 	}
-	cmds, do := serve(EngineCommands(fl.Dirs.State)), measured(cost, commandDo(fl, file))
-	return enginecmd.Work(ctx, func(asking context.Context, keeps func(bool)) {
+	cmds, do := EngineCommands(fl.Dirs.State), measured(cost, commandDo(fl, file))
+	return enginecmd.Work(serving(ctx), func(asking context.Context, keeps func(bool)) {
 		does := enginecmd.Does{Do: func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 			if kept {
 				ctx = nowline.Holding(ctx, forge, runs)

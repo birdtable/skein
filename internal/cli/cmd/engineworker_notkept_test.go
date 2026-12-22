@@ -90,10 +90,6 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 		{ID: "c3", Command: names.Start, Args: args, Plan: "p"},
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
-	// the worker marks the process one (serving) for good: a test after
-	// this one in the process would keep its round lock through a hand-off,
-	// and its own worker wait on it
-	t.Cleanup(func() { serving.Store(false) })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	out, code := capture(t, func() int {
@@ -176,7 +172,6 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 		start("c1"), {Command: spec.EngineSaysKept}, start("c2"), {Command: spec.EngineSaysNotKept}, start("c3"),
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
-	t.Cleanup(func() { serving.Store(false) })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	done := make(chan int, 1)

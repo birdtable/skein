@@ -11,12 +11,12 @@ import (
 // wakeable is declared, and then whether the caller may wake name: a send
 // from an agent its woken_by leaves out is refused, a message to one that
 // runs is not.
-func wakeable(fl *crew, name string) int {
+func wakeable(ctx context.Context, fl *crew, name string) int {
 	if code := declared(fl, name); code != 0 {
 		return code
 	}
 	running := func() bool {
-		fl.read(context.Background()) //nolint:forbidigo // the command's own root, as send's other reads
+		fl.read(ctx)
 		return fl.World.Observed[name].Held
 	}
 	if why := lifecycle.WokenByRefusal(fl.Roster.Source(), fl.Roster.Path(), fl.By, name, running); why != "" {

@@ -36,13 +36,11 @@ func (s *slowLauncher) Start(ctx context.Context, project, agent string, c spec.
 // that takes the turn, waits behind the slowest launch, 41 s of a 64 s round
 // on a live fleet; without the claim, the round that runs meanwhile starts
 // the agent a second time.
-func TestAServedStartLetsTheTurnGoWhileItLaunches(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, the launcher and serving, the package's own
+func TestAServedStartLetsTheTurnGoWhileItLaunches(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run and the launcher, the package's own
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
 	dryRun(t, false)
 	noGates(t)
-	serving.Store(true)
-	t.Cleanup(func() { serving.Store(false) })
 	slow := &slowLauncher{Launcher: p.fake, in: make(chan struct{}), gate: make(chan struct{})}
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return slow, nil })
 
@@ -51,7 +49,7 @@ func TestAServedStartLetsTheTurnGoWhileItLaunches(t *testing.T) { //nolint:paral
 	var second int
 	out, first := capture(t, func() int {
 		done := make(chan int, 1)
-		go func() { done <- Start(StartOptions{File: p.file, Name: "builder"}) }()
+		go func() { done <- startIn(serving(t.Context()), StartOptions{File: p.file, Name: "builder"}) }()
 		select {
 		case <-slow.in:
 			began = true
@@ -69,7 +67,7 @@ func TestAServedStartLetsTheTurnGoWhileItLaunches(t *testing.T) { //nolint:paral
 			release()
 		}
 		if tookTurn {
-			second = Start(StartOptions{File: p.file, Name: "builder"})
+			second = startIn(serving(t.Context()), StartOptions{File: p.file, Name: "builder"})
 		}
 		close(slow.gate)
 		return <-done

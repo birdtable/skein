@@ -67,13 +67,16 @@ func releaseIn(ctx context.Context, o ReleaseOptions) int {
 
 // Send posts a note to one agent's inbox, from whoever runs it, and wakes
 // the agent for it as release does.
-func Send(o SendOptions) int {
-	d, code := ReadFolders()
+func Send(o SendOptions) int { return sendIn(rootCtx(), o) }
+
+// sendIn is Send for the caller, and in the environment, ctx carries.
+func sendIn(ctx context.Context, o SendOptions) int {
+	d, code := readFolders(ctx)
 	if code != 0 {
 		return code
 	}
 	if o.Withdraw != "" || o.List {
-		return withdraw(d, o)
+		return withdraw(ctx, d, o)
 	}
 	text := strings.TrimSpace(o.Text)
 	if o.BodyFile != "" {
@@ -96,21 +99,22 @@ func Send(o SendOptions) int {
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
 	end := runcost.Trace("step fleet open")
-	fl, code := openFleet(d, o.File)
+	fl, code := openFleetIn(ctx, d, o.File)
 	end()
+	fl = askedBy(ctx, fl)
 	if fl != nil {
 		end = runcost.Trace("step fleet woken")
-		fl, code = woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own; a wake plans, and the plan reads the ledger, which the Engine keeps
+		fl, code = woken(ctx, fl)
 		end()
 	}
 	if fl == nil {
 		return code
 	}
 	fl.SweepOnly = o.Name // a send reads no agent's notes but its own, once (wake's SweepFor)
-	if code := wakeable(fl, o.Name); code != 0 {
+	if code := wakeable(ctx, fl, o.Name); code != 0 {
 		return code
 	}
-	from := caller()
+	from := callerOf(ctx)
 	ticket, bad := loop.NoteTicket(o.Ticket, text)
 	n := inbox.Note{ID: "send-" + hex4() + hex4(), At: fleetNow().UTC(), From: from, Text: text, Ticket: ticket, Decides: o.Decides, Opinion: o.Opinion}
 	if bad {
@@ -118,7 +122,7 @@ func Send(o SendOptions) int {
 	}
 	rate := hooks.SendRate{Project: fl.Roster.Project, From: from, To: o.Name, Tree: fl.Tree, At: fleetNow(), Sends: engineKept(fl.Dirs.State), DryRun: con.DryRun()}
 	end = runcost.Trace("step send rate")
-	v := rate.Count(context.Background()) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	v := rate.Count(ctx)
 	end()
 	if v.Refused != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(v.Refused)))
@@ -146,17 +150,17 @@ func Send(o SendOptions) int {
 			con.Info("%s", heldWords(o.Name, with))
 			return 0
 		}
-		return wake(rootCtx(), fl, o.Name, 1, false)
+		return wake(ctx, fl, o.Name, 1, false)
 	}
 	if n.Ticket != "" {
-		if code := replaceHeld(fl.Dirs, fl.Roster.Project, o.Name, &n); code != 0 {
+		if code := replaceHeld(ctx, fl.Dirs, fl.Roster.Project, o.Name, &n); code != 0 {
 			return code
 		}
 	}
 	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
-	outchain.Posted(context.Background(), fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
 		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
@@ -166,10 +170,10 @@ func Send(o SendOptions) int {
 	if v.Said != "" {
 		con.Info("%s", v.Said)
 	}
-	if rate.KeptHeld(context.Background(), fl.Dirs, v, text, n.Ticket) { //nolint:forbidigo // as the count's
+	if rate.KeptHeld(ctx, fl.Dirs, v, text, n.Ticket) {
 		return 0
 	}
-	return wake(rootCtx(), fl, o.Name, 0, true)
+	return wake(ctx, fl, o.Name, 0, true)
 }
 
 // wouldReplace says, in a dry run, which held notes from the same sender on
@@ -189,8 +193,8 @@ func wouldReplace(d paths.Dirs, project, agent, from, ticket string) {
 // replaceHeld records the ticket's state on n, so a later move of it drops
 // the note, and withdraws the notes n replaces. A ticket that cannot be read
 // leaves only its closing to drop the note.
-func replaceHeld(d paths.Dirs, project, agent string, n *inbox.Note) int {
-	if seen, err := ticketState(context.Background(), n.Ticket); err != nil {
+func replaceHeld(ctx context.Context, d paths.Dirs, project, agent string, n *inbox.Note) int {
+	if seen, err := ticketState(ctx, n.Ticket); err != nil {
 		con.Info("could not read %s (%v): the note is posted, and a change of that ticket will not withdraw it", n.Ticket, err)
 	} else {
 		n.Seen = seen
