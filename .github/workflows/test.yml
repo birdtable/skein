@@ -140,11 +140,13 @@ jobs:
         "github.com/birdtable/skein/internal/tooling/acceptance/enginetest",
         "github.com/birdtable/skein/internal/tooling/ask",
         "github.com/birdtable/skein/internal/tooling/golive/cmd/golive",
+        "github.com/birdtable/skein/internal/tooling/leftstep",
         "github.com/birdtable/skein/internal/tooling/r7names",
         "github.com/birdtable/skein/internal/tooling/r7names/r7list",
         "github.com/birdtable/skein/internal/tooling/register/table",
         "github.com/birdtable/skein/internal/tooling/standin/claude",
         "github.com/birdtable/skein/internal/tooling/standin/program",
+        "github.com/birdtable/skein/internal/tooling/twofleets",
         "github.com/birdtable/skein/schema/ddl/cmd/ddl"]
       # Each a skip by design on a runner: a test's own child process, launchd's tests on Linux and
       # systemd's on macOS, a launcher that hosts no session, the bench that runs only by hand.
