@@ -1,11 +1,11 @@
 {
   "cpu_core_pct": {
-    "engine": {"limit": 0.55, "target": 0.1},
+    "engine": {"limit": 0.46, "target": 0.1},
     "worker": {"limit": 0.2, "target": 0.1}
   },
   "wakeups_per_s": {
-    "engine": {},
-    "worker": {}
+    "engine": {"limit": 55},
+    "worker": {"limit": 43.5}
   },
   "memory_mb": {
     "engine": {"limit": 400, "target": 400},

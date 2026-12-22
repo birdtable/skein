@@ -107,6 +107,33 @@ func TestTheSilentLimitsNameWhatTheRunMeasures(t *testing.T) {
 	}
 }
 
+// Every figure the run reads has a limit, of each process, each tool and any
+// table: one without is printed and never red, whatever it comes to.
+//
+// What it costs when this fails: a figure of the quiet fleet grows for
+// months under a green run that prints it.
+func TestEverySilentFigureHasALimit(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range silentUnits {
+		read := []string{"engine", "worker"}
+		switch u.figure {
+		case SilentCallsPre, SilentCallsPost:
+			read = SilentTools
+		case SilentRows:
+			read = []string{anyTable}
+		}
+		for _, of := range read {
+			if limits[u.figure][of].Limit == nil {
+				t.Errorf("silent.json holds no limit for %s of %s", u.figure, of)
+			}
+		}
+	}
+}
+
 // The sampler's figures from a window's reads: the CPU it took as a percent
 // of one core and the context switches a second; a pid that names another
 // process by the window's end, a figure a read did not give, and a CPU time
