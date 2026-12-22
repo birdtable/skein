@@ -467,9 +467,13 @@ tasks:
           # R7's repo test reads it. A message is scanned on stdin, its words kept out of the log.
           # A drain's push reads the commits no origin ref holds yet, the ones it is about to publish.
           CMD: >-
-            l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} && bad=0 &&
-            for c in $(git rev-list {{if .DRAIN}}HEAD --not --remotes=origin{{else}}{{.BASE}}..HEAD{{end}}); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
-            { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
+            no() { echo "names: could not check the pushed messages, so the push is refused: $1"; exit 1; };
+            l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} || no "R7's list was not written";
+            cs=$(git rev-list {{if .DRAIN}}HEAD --not --remotes=origin{{else}}{{.BASE}}..HEAD{{end}}) || no "git could not list the commits";
+            bad=0; for c in $cs; do m=$(git log -1 --format=%B "$c") || no "git could not read a message";
+            rc=0; printf '%s\n' "$m" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 || rc=$?;
+            case $rc in 0) ;; 1) echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1;;
+            *) no "hatch names exit $rc";; esac; done;
             [ "$bad" = 0 ]
   merge-subjects:
     desc: No merge the push carries, that no origin ref holds yet, names an agent's branch in its subject
