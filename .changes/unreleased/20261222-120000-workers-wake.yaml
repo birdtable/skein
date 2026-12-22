@@ -1,0 +1,2 @@
+body: '- skein''s Engine no longer reads its list of fleets every 2 s: a fleet you hand it, take back or send a first command to has its worker started or ended at once, and an Engine at rest does less. The list is still read once a minute, so a listed fleet whose `skein.toml` was missing is taken up within a minute of the file coming back.'
+time: 2026-12-22T12:00:00Z

@@ -52,6 +52,15 @@ func WarnOn(s *look.Session, format string, a ...any) {
 	toErrOf(s, blockOn(s, "warning: ", s.Attn, plain(format, a)))
 }
 
+// Aside says one dim line on stderr, beside the answer on stdout, as a
+// read that first had to start something does.
+func Aside(line string) {
+	if t := current().Terminal(); t.ErrColour && t.Colour {
+		line = current().Note(line)
+	}
+	toErr(line + "\n")
+}
+
 // Needed says a prerequisite is missing: a setup step, not a fault. The
 // exit is still 1.
 func Needed(format string, a ...any) int {

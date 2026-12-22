@@ -191,7 +191,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	}
 	r.Access.Findings, r.Layouts, r.Orphans, r.Unseen = []DoctorFinding{}, []DoctorLayout{}, []DoctorOrphan{}, []DoctorUnseen{}
 	deadProjects(dirs, &r)
-	r.Plugin = readPlugins(dirs)
+	r.Plugin = readPlugins(ctx, dirs)
 	r.Warnings = append(append(r.Warnings, hostFaults(ctx)...), pluginWarnings(dirs, r.Plugin)...)
 	if r.Plugin.Unread != "" {
 		r.Unread = append(r.Unread, "skein's plugin: "+r.Plugin.Unread)
@@ -257,9 +257,10 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	project, limit := loadedRoster(dirs, file).RunsWarn()
 	r.Runs = lifecycle.RunsGrowth(dirs, project, limit, now())
 	readDisk(dirs, file, project, &r)
+	r.Warnings = append(r.Warnings, foreignEngines(ctx, dirs)...)
 	r.Floor = rosterFloor(dirs, file)
 	guardsOff := statusRead{dirs: dirs}.guardsOff
-	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
+	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), stoppedEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
 	switch {
 	case errors.Is(found.ReportErr, account.ErrNoSwitcher):
 	case found.ReportErr != nil:
@@ -337,6 +338,7 @@ func printDoctor(r DoctorReport) {
 	}
 	con.Log("%s %s", con.Column("machine.toml", 14), con.Note(r.Machine))
 	con.Log("%s %s %s", con.Column("skein", 14), r.Plugin.Installed, con.Note("installed (from "+r.Plugin.From+")"))
+	con.Log("%s %s", con.Column("http hook", 14), con.Note(r.Plugin.HTTPHook))
 	printLocks(r.Locks)
 	printEach(con.Note, "jobs  ", r.Jobs)
 	printAccess(r)

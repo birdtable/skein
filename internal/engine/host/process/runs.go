@@ -30,7 +30,16 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 			said(c.Say)("%v", err)
 		}
 	}
+	left := func(s spec.EngineStop) {
+		if c.Stopped == nil {
+			return
+		}
+		if err := c.Stopped(s); err != nil {
+			said(c.Say)("%v", err)
+		}
+	}
 	put(run)
+	left(spec.EngineStop{At: run.StartedAt})
 	seen = func() {
 		run.LastSeenAt = at()
 		put(run)
@@ -41,6 +50,8 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 		switch {
 		case errors.Is(context.Cause(ctx), spec.ErrEngineReplaced):
 			run.StopReason = spec.EngineStopReplaced
+		case errors.Is(context.Cause(ctx), spec.ErrEngineRested):
+			run.StopReason = spec.EngineStopRested
 		case ctx.Err() != nil:
 			run.StopReason = spec.EngineStopSignal
 		case ended != nil:
@@ -49,5 +60,10 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 			run.StopReason = spec.EngineStopCommand
 		}
 		put(run)
+		last := spec.EngineStop{At: run.StoppedAt, Reason: run.StopReason}
+		if last.Reason == spec.EngineStopRested && c.RestAfter != nil {
+			last.After = c.RestAfter().String()
+		}
+		left(last)
 	}
 }

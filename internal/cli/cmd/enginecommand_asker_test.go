@@ -95,6 +95,7 @@ func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:parallelt
 // What it costs when this fails: the ledger says one fleet's agent sent a
 // note another fleet's did.
 func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) {
+	dryRun(t, false)
 	d := envDirs(t)
 	t.Setenv("SKEIN_AGENT", "someone-else")
 	for _, who := range []string{"hub", ""} {

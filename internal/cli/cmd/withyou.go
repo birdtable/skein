@@ -60,7 +60,8 @@ func (fl *crew) holdFor(name, from string) (talk.State, time.Duration) {
 	if !ok || from == formation.Operator || from == name {
 		return talk.State{}, 0
 	}
-	s := talk.Read(fl.Dirs, fl.Roster.Project, name, fleetNow(), win)
+	now := fleetNow()
+	s := mailbox{fl.Dirs, &fl.focus}.taken(fl.Roster.Project, now).Of(name, now, win)
 	if s.Unread != "" { // a note that waits on unread turns waits for ever: it is posted as ever
 		return talk.State{}, 0
 	}

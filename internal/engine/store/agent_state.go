@@ -73,6 +73,22 @@ func (w *Writer) SeeAgent(ctx context.Context, project, machine, agent string, a
 	})
 }
 
+// EndSession is the end of the process that session of agent of project ran
+// in, seen at at: a crash, a kill or a clean end. It is a mark as a hook's
+// session end is (agent_moves.go): an agent that ran in session stopped, a
+// parked one stays parked, and one in another session is as it was. One that
+// names no fleet, agent, session or time is refused before the transaction.
+func (w *Writer) EndSession(ctx context.Context, project, agent, session string, at time.Time) error {
+	if project == "" || agent == "" || session == "" || at.IsZero() {
+		return fmt.Errorf("%w: a session's end names its fleet, agent, session and when it was seen: %q %q %q %s", spec.ErrRefusedRow, project, agent, session, at)
+	}
+	m := agentMark{at: rowTime(at), kind: markEnded, session: session}
+	m.id = "exit:" + session + "/" + m.at.Format(time.RFC3339Nano)
+	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
+		return w.move(ctx, tx, project, agent, m)
+	})
+}
+
 // AgentStates are project's agent_state rows, by agent, read from the
 // database directly: what has committed.
 func (w *Writer) AgentStates(ctx context.Context, project string) (out []spec.AgentState, err error) {

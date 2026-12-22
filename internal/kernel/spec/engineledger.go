@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"time"
 )
 
 // A fleet's ledger, read from skein-engine's socket: GET EngineLedgerPath
@@ -18,6 +19,11 @@ const (
 
 	EngineMachineQuery = "machine"
 	EngineAfterQuery   = "after"
+	// EngineSinceQuery, an RFC 3339 time, and EngineActionQuery, one or
+	// more actions, ask for the lines of one machine written since then and
+	// of those actions alone (LedgerPick).
+	EngineSinceQuery  = "since"
+	EngineActionQuery = "action"
 )
 
 // EngineLedger is a fleet's ledger as skein-engine's socket reads it from
@@ -30,6 +36,20 @@ const (
 type EngineLedger interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	Ledger(ctx context.Context, project, machine string, w io.Writer) error
 	LedgerAfter(ctx context.Context, project, machine string, after uint64, w io.Writer) error
+}
+
+// A LedgerPick is which lines of a chain a reader wants: those at Since or
+// after, the zero time every one, and of Actions, none every one. It only
+// narrows what is sent: an answer may hold more, so the reader picks again.
+type LedgerPick struct {
+	Since   time.Time
+	Actions []string
+}
+
+// An EnginePicker is an EngineLedger that asks skein-engine for the lines of
+// a LedgerPick alone.
+type EnginePicker interface { //nolint:iface // port: the engine's client implements it and the ledger's reads call it, outside this package
+	LedgerPicked(ctx context.Context, project, machine string, pick LedgerPick, w io.Writer) error
 }
 
 // EngineLedgerLine is POST EngineLedgerPath: Line, one line of the fleet

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -96,6 +97,7 @@ func TestAHookAskForAFleetNeverSetUpSaysSo(t *testing.T) {
 // lock with its socket closed (it closes its socket first and lets go of its
 // lock last), which is restarting; the moment between the two Engines, with
 // no lock held, is down; the new Engine, holding the lock and serving, answers.
+// Which process answers is said of the new one alone.
 //
 // What it costs when this fails: every tool call made during an install is
 // refused as engine_down, and agents ask a person to start an Engine that is
@@ -120,6 +122,9 @@ func TestAHookAskAcrossAnEnginesSwapIsRestartingThenDownThenAnswered(t *testing.
 	}
 	if _, err := HookAt(state).AskHook(t.Context(), ask); !errors.Is(err, spec.ErrEngineDown) || errors.Is(err, spec.ErrEngineRestarting) {
 		t.Errorf("no lock held: %v, want down", err)
+	}
+	if pid, err := HookAt(state).Answering(t.Context()); pid != 0 || !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("no lock held: process %d answers, %v; want none, down", pid, err)
 	}
 	next, err := lock.Take(path, path+".note")
 	if err != nil {
@@ -148,5 +153,8 @@ func TestAHookAskAcrossAnEnginesSwapIsRestartingThenDownThenAnswered(t *testing.
 	t.Cleanup(func() { cancel(); <-done })
 	if _, err := HookAt(state).AskHook(t.Context(), ask); errors.Is(err, spec.ErrEngineDown) || !errors.Is(err, spec.ErrEngineNotAsked) {
 		t.Errorf("the new Engine serving: %v, want its answer (a fleet it does not own)", err)
+	}
+	if pid, err := HookAt(state).Answering(t.Context()); pid != os.Getpid() || err != nil {
+		t.Errorf("the new Engine serving: process %d answers, %v; want this one, %d", pid, err, os.Getpid())
 	}
 }

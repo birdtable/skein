@@ -318,6 +318,21 @@ func (w engineLedgerEdge) LedgerAfter(ctx context.Context, project, machine stri
 	})
 }
 
+// LedgerPicked is spec.EnginePicker's, recorded; a ledger that picks
+// nothing is asked for its whole chain, which its reader picks from.
+func (w engineLedgerEdge) LedgerPicked(ctx context.Context, project, machine string, pick spec.LedgerPick, out io.Writer) error {
+	return w.r.CallContext(ctx, w.adapter, "ledger", project, func() (Sent, error) {
+		return Sent{}, picked(ctx, w.ledger, project, machine, pick, out)
+	})
+}
+
+func picked(ctx context.Context, l spec.EngineLedger, project, machine string, pick spec.LedgerPick, out io.Writer) error {
+	if p, ok := l.(spec.EnginePicker); ok {
+		return p.LedgerPicked(ctx, project, machine, pick, out)
+	}
+	return l.Ledger(ctx, project, machine, out)
+}
+
 // WrapEngineLedgerPolled is WrapEngineLedger for a reader that asks over and
 // over, as a watch does: an edge event for each read that fails and none for
 // one that answers, which would otherwise be most of the spool.
@@ -342,6 +357,11 @@ func (w polledLedgerEdge) Ledger(ctx context.Context, project, machine string, o
 // LedgerAfter is spec.EngineLedger's LedgerAfter, recorded where it fails.
 func (w polledLedgerEdge) LedgerAfter(ctx context.Context, project, machine string, after uint64, out io.Writer) error {
 	return w.read(project, func() error { return w.ledger.LedgerAfter(ctx, project, machine, after, out) })
+}
+
+// LedgerPicked is spec.EnginePicker's, recorded where it fails.
+func (w polledLedgerEdge) LedgerPicked(ctx context.Context, project, machine string, pick spec.LedgerPick, out io.Writer) error {
+	return w.read(project, func() error { return picked(ctx, w.ledger, project, machine, pick, out) })
 }
 
 func (w polledLedgerEdge) read(project string, call func() error) error {

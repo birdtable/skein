@@ -274,6 +274,7 @@ func init() {
 			{Name: "last_seen_at", Type: Time, Note: "written again about once a minute while it runs"},
 			{Name: "stopped_at", Type: Time, Nullable: true, Note: "null while it runs, and for good where it ended without saying"},
 			{Name: "stop_reason", Type: Text, Nullable: true, Check: "stop_reason IN ('signal', 'command', 'replaced', 'failed')"},
+			{Name: "rested", Type: Bool, Default: new("0"), Note: "it stopped by itself, since nothing needed it; stop_reason is 'command' then"},
 		},
 	})
 	Register(Table{

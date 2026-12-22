@@ -34,8 +34,10 @@ func (fl *crew) readAgents(ctx context.Context, was *crew, names, already []stri
 
 func (fl *crew) readKept(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
+	past, end := fl.ledgerOnce()
+	defer end()
 	fl.AgentRows = fl.sendsRows(ctx)
-	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading()))
+	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading(), past))
 }
 
 // sendsRows is the Engine's agent rows for a send's own process, which

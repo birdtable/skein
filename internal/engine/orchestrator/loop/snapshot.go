@@ -215,13 +215,14 @@ const KeptYoung = 15 * time.Second
 // it returns; otherwise everything is read live, and it returns none. A
 // kept world is one read whole, so it only ever makes a state older, never
 // idle (R5). A start's launch reads again live, whichever this was: who
-// holds its session and the project's room (R4).
-func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
+// holds its session and the project's room (R4). past is the ledger as that
+// is asked of it, once this process's index is seeded from the kept world.
+func (c *Crew) ReadKept(ctx context.Context, h Host, past plan.Ledger) []string {
 	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
 		c.seedIndex(s)
 		now := c.Now()
 		reach, vouched := c.keptReach(ctx, s, now)
-		if c.ReadFrom(ctx, h, s, now, reach, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) {
+		if c.ReadFrom(ctx, h, s, now, reach, past) {
 			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
 			if vouched {
 				line += ", no agent moved since"

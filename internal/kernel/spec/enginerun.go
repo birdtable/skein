@@ -22,11 +22,16 @@ const (
 	EngineStopCommand  = "command"
 	EngineStopReplaced = "replaced"
 	EngineStopFailed   = "failed"
+	EngineStopRested   = "rested" // by itself: nothing had needed it for a whole grace
 )
 
 // ErrEngineReplaced is the cause a program ends skein-engine's context
 // with when a program it runs was replaced, so its run says so.
 var ErrEngineReplaced = errors.New("a program it runs was replaced")
+
+// ErrEngineRested is the cause skein-engine ends its own run with once
+// nothing has needed it for a whole grace.
+var ErrEngineRested = errors.New("nothing needs the Engine")
 
 // An EngineRun is one start of skein-engine on a machine, a row of the
 // record's engine_runs. StoppedAt is zero and StopReason "" until it stops;
@@ -53,7 +58,7 @@ func (r EngineRun) Check() error {
 		return fmt.Errorf("%w: a stop has both when and why: %+v", ErrRefusedRow, r)
 	}
 	switch r.StopReason {
-	case "", EngineStopSignal, EngineStopCommand, EngineStopReplaced, EngineStopFailed:
+	case "", EngineStopSignal, EngineStopCommand, EngineStopReplaced, EngineStopFailed, EngineStopRested:
 		return nil
 	}
 	return fmt.Errorf("%w: a run does not stop for %q", ErrRefusedRow, r.StopReason)

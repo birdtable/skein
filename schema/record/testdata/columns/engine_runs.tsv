@@ -5,3 +5,4 @@ started_by	text	no	0
 last_seen_at	time	no	0
 stopped_at	time	yes	0
 stop_reason	text	yes	0
+rested	bool	no	0

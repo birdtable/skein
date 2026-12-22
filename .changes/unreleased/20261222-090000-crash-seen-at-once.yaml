@@ -1,0 +1,2 @@
+body: '- An agent whose session crashes or is killed is kept as stopped at once, by the system''s own notice that its process ended, where it read as running until the next round. An agent whose process number is not known, as in a session on another machine, is still seen by the round.'
+time: 2026-12-22T09:00:00.000000+00:00
