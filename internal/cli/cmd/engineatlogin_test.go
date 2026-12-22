@@ -52,6 +52,40 @@ func TestEngineEnableAndDisableNeverStartOrStopTheEngine(t *testing.T) { //nolin
 	}
 }
 
+// up and setup run a unit turned off at login and leave it off: one that
+// differs from this shell's is written and turned off again, a running one
+// only for setup.
+//
+// What it costs when this fails: after an upgrade the old program is
+// started, or a person's disable is undone.
+func TestADisabledUnitIsRefreshedAndStaysDisabled(t *testing.T) { //nolint:paralleltest // serial: it swaps launchd
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test
+		name          string
+		pid, starts   int
+		differs, keep bool
+		wrote         string
+	}{
+		{name: "current, stopped", starts: 1},
+		{name: "differs, stopped", differs: true, keep: true, wrote: "install disable"},
+		{name: "differs, running, up", pid: 7, differs: true, keep: true},
+		{name: "differs, running, setup", pid: 7, differs: true, wrote: "install disable"},
+		{name: "current, running", pid: 7},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			job := spec.ServiceJob{Installed: true, PID: c.pid, Path: "/box/unit"}
+			unit := &fakeEngineUnit{job: job, differs: c.differs}
+			engineHere(t, &fakeDoor{}, unit)
+			d := paths.Dirs{State: t.TempDir()}
+			out, code := capture(t, func() int {
+				return runDisabled(t.Context(), d, job.Path, spec.ServiceUnit{Label: unit.EngineLabel()}, job, c.keep)
+			})
+			if code != 0 || unit.starts != c.starts || unit.wrote != c.wrote {
+				t.Errorf("exit %d, %d starts, wrote %q; want 0, %d, %q:\n%s", code, unit.starts, unit.wrote, c.starts, c.wrote, out)
+			}
+		})
+	}
+}
+
 // engine logs -f prints only what follows what it has shown.
 //
 // What it costs when this fails: a followed log repeats itself, or drops

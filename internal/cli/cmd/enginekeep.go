@@ -54,21 +54,40 @@ func notAnAgents(label string) int {
 }
 
 // runDisabled runs a unit a person turned off at login, as up and setup
-// need the Engine now: it is not installed again, which would turn it back on.
-func runDisabled(ctx context.Context, d paths.Dirs, l spec.Service, label string, job spec.ServiceJob) int {
+// need the Engine now. One that differs from this shell's is installed and
+// turned off again, so an upgrade does not start the old program; a running
+// one only where keep is false, as leftRunning has it.
+func runDisabled(ctx context.Context, d paths.Dirs, path string, unit spec.ServiceUnit, job spec.ServiceJob, keep bool) int {
+	l, label := launchd(), unit.Label
 	con.Info("%s", con.Note(label+" does not start at login, and is left so"))
-	if job.PID != 0 {
+	differs := job.Path != path || !l.UnitHolds(path, l.Unit(unit))
+	if job.PID != 0 && (!differs || keep && leftRunning(l, label, path, unit, job)) {
 		return 0
 	}
-	if code := notAnAgents(label); code != 0 {
+	if !differs {
+		if code := notAnAgents(label); code != 0 {
+			return code
+		}
+		if code := stopLoose(ctx, d, false); code != 0 {
+			return code
+		}
+		con.Change("start %s  now", label)
+		if err := l.Start(ctx, label); err != nil {
+			return ui.Die("could not start %s: %v", label, err)
+		}
+		return 0
+	}
+	job, code := unloadElsewhere(ctx, l, label, path, job)
+	if code != 0 {
 		return code
 	}
-	if code := stopLoose(ctx, d, false); code != 0 {
+	con.Change("write %s  runs the Engine %s", ui.Name(path), engine.When(unit))
+	if code := loadUnit(ctx, d, l, unit, job.PID != 0); code != 0 {
 		return code
 	}
-	con.Change("start %s  now", label)
-	if err := l.Start(ctx, label); err != nil {
-		return ui.Die("could not start %s: %v", label, err)
+	con.Change("disable %s  as it was", label)
+	if err := l.Disable(ctx, label); err != nil {
+		return ui.Die("could not turn %s off at login again: %v", label, err)
 	}
 	return 0
 }
@@ -107,7 +126,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
 	}
 	if job.Installed && !job.Enabled {
-		return runDisabled(ctx, d, l, label, job)
+		return runDisabled(ctx, d, path, unit, job, keep)
 	}
 	if keep && leftRunning(l, label, path, unit, job) {
 		return 0

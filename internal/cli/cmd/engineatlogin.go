@@ -79,7 +79,7 @@ func engineAtLogin(ctx context.Context, d paths.Dirs, who string, on bool) int {
 	}
 	con.Change("%s %s  start at login %s; it starts and stops nothing now", verb, label, word)
 	if !on && l.Manager() == spec.ManagerLaunchd {
-		con.Info("%s", con.Note("on macOS this is not kept yet: the next skein setup or skein up --watch turns start at login on again"))
+		con.Info("%s", con.Note("on macOS this is not kept yet: after your next login, the next skein setup or skein up --watch turns start at login on again"))
 	}
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing changed", applyLine(names.Expand(names.Tool+" engine "+verb+" --apply"))))
