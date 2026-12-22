@@ -68,6 +68,9 @@ type ContextRise struct {
 	Read      bool      `json:"read"`
 	Since     time.Time `json:"pastWarnSince,omitzero"`
 	Share     int       `json:"warnShare"`
+	// Unread says a transcript's replies did not read and no warning was
+	// found: Since's zero then says nothing of the climb.
+	Unread bool `json:"unread,omitempty"`
 }
 
 // ContextWarnLead is how near its limit, in minutes at the rate it rises,

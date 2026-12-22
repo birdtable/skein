@@ -3,11 +3,13 @@ package ledger
 import (
 	"time"
 	"unicode/utf8"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // JobTaken is the line skein job writes when it lets a slot go (G-537): what
 // the index's job_takes reads.
-const JobTaken = "job taken"
+const JobTaken = spec.LedgerJobTaken
 
 // maxTakeCommand is the longest command a take keeps, well under MaxLine, so
 // a long one never loses the line.

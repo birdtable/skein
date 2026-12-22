@@ -278,6 +278,35 @@ func PendingWithin(d paths.Dirs, project, agent string, wait time.Duration) (int
 	return Pending(d, project, agent)
 }
 
+// NoteWithin waits up to wait for a note that wakes the agent past the mark
+// after, or for a nudge of its inbox, in one read the wired Store holds
+// (Rows, at the Engine), and is the mark to wait past next.
+// spec.ErrNoNoteWait where the Store holds none.
+func NoteWithin(ctx context.Context, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error) {
+	return noteWaiterOf(store()).NoteWithin(ctx, d, project, agent, after, wait)
+}
+
+// A noteWaiter is a Store that can hold a read for a note.
+type noteWaiter interface {
+	NoteWithin(ctx context.Context, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error)
+}
+
+// noteWaiterOf is s where it can hold a read for a note, else one that holds
+// none.
+func noteWaiterOf(s Store) noteWaiter {
+	if w, ok := s.(noteWaiter); ok {
+		return w
+	}
+	return noNoteWait{}
+}
+
+// noNoteWait is a Store that can't hold a read for a note.
+type noNoteWait struct{}
+
+func (noNoteWait) NoteWithin(_ context.Context, _ paths.Dirs, _, _ string, after int, _ time.Duration) (int, error) {
+	return after, spec.ErrNoNoteWait
+}
+
 // pendingIn is Pending in s.
 func pendingIn(s Store, d paths.Dirs, project, agent string) (int, error) {
 	notes, _, err := s.Held(d, project, agent, 0)

@@ -583,8 +583,11 @@ The Engine's worker runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
-  but not the watch's own line or a guard's answer);
+  but not the watch's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
+- the end of an agent's process, by the system's own notice, so a crash or a
+  kill no hook tells of is seen at once (an agent whose session recorded no
+  process, or a system with no such notice, waits for the safety round);
 - a file the roster was read from changing: skein.toml, machine.toml, a
   kind's or an agent's file, or one of the instruction files;
 - memory freed while a start waits on it;
@@ -592,6 +595,14 @@ round starts on:
   start waits on the machine cap, memory or the disk, since that room is the
   machine's;
 - a held start's time.
+
+A round started by one agent's session, process or ledger line reads that agent
+alone: its session in the launcher, its status and its folder. The rest of
+the plan is made from the last read of the whole fleet, and an agent the
+plan would start, stop or park that this round has not read is read first
+and the plan made again. The first round, the safety round, a changed file,
+freed memory, another fleet's end and a held start's time read the whole
+fleet, and so does any round whose last whole read left something unread.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent

@@ -1,73 +1,9 @@
 package formation
 
-import (
-	"maps"
-	"testing"
-)
-
-// The one test file of the line walk. go-toml's parser package is
-// unstable: a change of it breaks these tests, not what skein means by a line.
-
-// planted holds keys where a text search finds the wrong line: a key named
-// in a comment above it, a value equal to a key's name, a key's words inside
-// a multi-line string, a quoted key, a dotted key, an inline table's keys and
-// two [[agent]] blocks.
-const planted = `# cap = 9 was the old cap, and project = "x" too
-project = "acme"
-skein   = "0.1"   # cap
-"quoted.key" = 1
-summary = """
-cap = 3
-"""
-cap = 4
-a.b = 5
-
-[agents]
-hub = { kind = "cap", team = "core",
-  repo = "acme/x" }
-
-[[agent]]
-name = "one"
-[[agent]]
-name = "two"
-idle = "1h"
-`
-
-// What it costs when this fails: check, doctor or config show sends a
-// person to a comment, or to another key's value, for the line of a key.
-func TestKeyLinesNamesTheLineThatSetsEachKey(t *testing.T) {
-	t.Parallel()
-	got := readLines([]byte(planted)).keys
-	for path, want := range map[string]int{
-		"project": 2, "skein": 3, "quoted.key": 4, "summary": 5, "cap": 8, "a": 9, "a.b": 9,
-		"agents": 11, "agents.hub": 12, "agents.hub.kind": 12, "agents.hub.repo": 13,
-		"agent": 15, "agent[0]": 15, "agent[0].name": 16, "agent[1]": 17, "agent[1].name": 18, "agent[1].idle": 19,
-	} {
-		if got[path] != want {
-			t.Errorf("%s: line %d, want %d", path, got[path], want)
-		}
-	}
-	if LineOf(got, "agents.hub.dir") != 12 || LineOf(got, "nothing.here") != 0 {
-		t.Errorf("a key the file leaves out has its nearest parent's line: %d, %d", LineOf(got, "agents.hub.dir"), LineOf(got, "nothing.here"))
-	}
-	tables := readLines([]byte(planted)).tables
-	want := map[string]int{"project": 1, "skein": 1, "quoted.key": 1, "summary": 3, "cap": 1, "a": 1, "agents": 3, "agent": 5}
-	if !maps.Equal(tables, want) {
-		t.Errorf("table lines %v, want %v", tables, want)
-	}
-	// A quoted key's escapes are read as TOML reads them, so "a\tb"
-	// is the key a, a tab, b, and has its line.
-	if got := readLines([]byte("x = 1\n\"a\\tb\" = 2\n")).keys; got["a\tb"] != 2 {
-		t.Errorf("an escaped key: %v", got)
-	}
-	// A file the parser refuses keeps the lines read before the fault.
-	if got := readLines([]byte("cap = 4\n[x\n")).keys; got["cap"] != 1 {
-		t.Errorf("before a fault: %v", got)
-	}
-}
+import "testing"
 
 // An unknown key is told with its file, its line and its whole path, an
-// inline table's included, which go-toml's own error leaves out: refused
+// inline table's included: refused
 // in the security class, warned elsewhere (#1780).
 func TestAnUnknownKeyIsToldWithItsLine(t *testing.T) {
 	t.Parallel()
@@ -83,13 +19,12 @@ func TestAnUnknownKeyIsToldWithItsLine(t *testing.T) {
 }
 
 // A value of the wrong type is told with its key and the type it wants,
-// never the Go struct field that holds it: go-toml names the code's type,
-// which moves with the code and means nothing to the person who wrote the
-// file.
+// never the Go type or field that holds it, which means nothing to the
+// person who wrote the file.
 func TestAWrongTypeNamesTheKeyNotTheGoField(t *testing.T) {
 	t.Parallel()
 	_, err := Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = \"two\"\n"))
-	if err == nil || err.Error() != "skein.toml:4: cap: cannot decode TOML string into a value of type int" {
+	if err == nil || err.Error() != "skein.toml:4: cap: a string given for an integer" {
 		t.Errorf("refused: %v", err)
 	}
 }

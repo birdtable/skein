@@ -102,6 +102,26 @@ func (r Rows) PendingWithin(d paths.Dirs, project, agent string, wait time.Durat
 	return n, err
 }
 
+// NoteWithin is one read held at the Engine up to wait, until the agent has
+// a note that wakes it past the mark after or its inbox is nudged: the mark
+// of the last note it answered, after where it answered none.
+// spec.ErrNoNoteWait where the table's rows hold no such read.
+func (r Rows) NoteWithin(ctx context.Context, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error) {
+	in, err := r.Open(d.State, project)
+	if err != nil {
+		return after, err
+	}
+	w, ok := in.(spec.InboxNoteWaiter)
+	if !ok {
+		return after, spec.ErrNoNoteWait
+	}
+	got, err := w.NoteWithin(ctx, project, r.Machine(), agent, int64(after), wait)
+	for _, h := range got {
+		after = max(after, int(h.Seq))
+	}
+	return after, err
+}
+
 // Held is Store's: the notes past seq past, a note handed out and not
 // taken Redelivered, and the last note's seq, past where none is later.
 func (r Rows) Held(d paths.Dirs, project, agent string, past int) ([]Note, int, error) {
@@ -195,12 +215,27 @@ func (r Rows) Drop(d paths.Dirs, project, agent, id, why string, at time.Time) e
 	})
 }
 
-// Nudge is Store's: the wake file written.
-func (Rows) Nudge(d paths.Dirs, project, agent string) error { return wake(d, project, agent) }
+// Nudge is Store's: the wake file written, and the read the agent's wait at
+// a stop holds at the Engine answered.
+func (r Rows) Nudge(d paths.Dirs, project, agent string) error {
+	if err := wake(d, project, agent); err != nil {
+		return err
+	}
+	if r.Open == nil {
+		return nil
+	}
+	_ = r.call(d, project, func(ctx context.Context, in spec.InboxRows) error { //nolint:errcheck // the wake file is the nudge; the wait looks at it too, later
+		if w, ok := in.(spec.InboxNoteWaiter); ok {
+			return w.NudgeNotes(ctx, project, r.Machine(), agent, r.Now())
+		}
+		return nil
+	})
+	return nil
+}
 
-// Kick is Store's: the wake file written.
-func (Rows) Kick(d paths.Dirs, project, agent string, _ time.Time) error {
-	return wake(d, project, agent)
+// Kick is Store's: a Nudge.
+func (r Rows) Kick(d paths.Dirs, project, agent string, _ time.Time) error {
+	return r.Nudge(d, project, agent)
 }
 
 // wakePath is the agent's wake file: <state>/<project>/agents/<agent>/wake.

@@ -9,6 +9,7 @@ package inbox
 // the fleet.
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
@@ -180,4 +181,10 @@ func (r readOnce) PendingWithin(d paths.Dirs, project, agent string, wait time.D
 		return s.PendingWithin(d, project, agent, wait)
 	}
 	return pendingIn(r.Store, d, project, agent)
+}
+
+// NoteWithin is the Store's where it can hold a read until a note comes,
+// read live.
+func (r readOnce) NoteWithin(ctx context.Context, d paths.Dirs, project, agent string, after int, wait time.Duration) (int, error) {
+	return noteWaiterOf(r.Store).NoteWithin(ctx, d, project, agent, after, wait)
 }

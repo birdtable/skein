@@ -2,7 +2,7 @@ package roster
 
 // A project's skein.toml as values: the roster of agents, the kinds of
 // throwaway agent, the teams and the phase, and the checks of each. It is
-// read through a Decoder (formation's) and changes nothing.
+// made from a Doc its caller read (Build) and changes nothing.
 
 import (
 	"errors"
@@ -178,11 +178,13 @@ type Formation struct {
 	Defaults map[string]any `toml:"defaults"`
 
 	// path and source are kept so an error can name the file and the line,
-	// lines is where each key is, and decode is what read them.
+	// doc is the file read, lines is where each of its keys is, and beside
+	// is what reads the files beside it.
 	path   string
 	source []byte
-	lines  Lines
-	decode Decoder
+	doc    spec.Doc
+	lines  map[string]int
+	beside Beside
 	// unknown are the keys the file holds that skein does not know and
 	// warns of, each outside the security class (#1780).
 	unknown []keyclass.Unknown
@@ -502,78 +504,6 @@ type Kind struct {
 	filed bool
 }
 
-// Read reads and checks a roster held in memory, through d. path is the
-// file's, for the errors and the folders beside it.
-func Read(path string, b []byte, d Decoder) (*Formation, error) {
-	f := &Formation{path: path, source: b, lines: d.Lines(b), decode: d}
-	if err := f.strayInAgents(); err != nil {
-		return nil, err
-	}
-	// A key skein does not know is a typo until proven otherwise. In the
-	// security class it is refused, since a typo read as the default leaves
-	// a guard off; any other is a warning, read past, so a roster written
-	// for a newer skein still reads here (#1780). [defaults] is a map:
-	// config checks its keys, with the nearest name.
-	missing, err := d.Strict(b, f)
-	if len(missing) > 0 {
-		var errs []error
-		gone := map[string]bool{}
-		for _, m := range missing {
-			if path, msg, ok := removedKey(m.Key); ok {
-				if !gone[path] {
-					gone[path] = true
-					errs = append(errs, f.errAt(m.Line, "%s", msg))
-				}
-				continue
-			}
-			msg := strings.Join(m.Key, ".") + " is not a key skein knows"
-			near := nearest.Key(Formation{}, m.Key)
-			if near != "" {
-				msg += ". Did you mean " + near + "?"
-			}
-			if keyclass.Refused(m.Key, near) {
-				errs = append(errs, f.errAt(m.Line, "%s", msg))
-				continue
-			}
-			f.unknown = append(f.unknown, keyclass.Unknown{Line: m.Line, Msg: msg})
-		}
-		if len(errs) > 0 {
-			return nil, errors.Join(errs...)
-		}
-		*f = Formation{path: f.path, source: f.source, lines: f.lines, decode: d, unknown: f.unknown} // nothing of the strict read kept
-		err = d.Lax(b, f)                                                                             // the same file, its unknown keys read past
-	}
-	if fault, ok := errors.AsType[*Fault](err); ok {
-		msg, k := fault.Msg, fault.Key
-		if len(k) > 0 && k[0] == "launcher" && strings.Contains(msg, "table") {
-			msg = "[launcher] is a table of machine.toml's: " + SSHIsTheMachines() // the machine's shape, written in a roster
-		} else if len(k) > 0 && strings.HasPrefix(msg, "cannot decode") {
-			msg = strings.Join(k, ".") + ": " + msg // the decoder's own names the Go field, not the key
-		}
-		return nil, f.errAt(fault.Line, "%s", msg)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	if err := f.readRuntime(); err != nil {
-		return nil, err
-	}
-	f.addEntries()
-	f.foldStates()
-	f.filed = f.fileKinds()
-	if row, ok := f.removed("verdicts"); ok {
-		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")
-	}
-	if err := f.Validate(); err != nil {
-		return nil, err
-	}
-	// A kind's file and an agent's own are where their settings live
-	// (v0.4.0): every reader of the roster sees them as it saw the blocks.
-	f.Kinds = append(f.Kinds, f.filed...)
-	f.agentFiles()
-	return f, nil
-}
-
 // removedKey is the refusal for k, or for the key k is part of, when a
 // version took that key away: the key's path as keyclass names it, and
 // keyclass's words. A phase's key is named under phases.<name>, and a
@@ -595,17 +525,6 @@ func removedKey(k []string) (string, string, bool) {
 		}
 	}
 	return "", "", false
-}
-
-// removed is the line of key where the file still sets it, in any form:
-// a key, a table or an array of tables.
-func (f *Formation) removed(key string) (int, bool) {
-	for _, m := range []map[string]int{f.lines.Keys, f.lines.Headers, f.lines.Tables} {
-		if row, ok := m[key]; ok {
-			return row, true
-		}
-	}
-	return 0, false
 }
 
 // readRuntime sets Runtime from the file's runtime: a name, or the [runtime]
@@ -636,41 +555,26 @@ func (f *Formation) readRuntime() error {
 	return nil
 }
 
-// phasesAsWritten is each [phases.<name>]'s keys as the file writes them,
-// whether as a table or inline; nil when the file does not decode so, which
-// the decoder has already said.
-func (f *Formation) phasesAsWritten() map[string]map[string]any {
-	var raw struct {
-		Phases map[string]map[string]any `toml:"phases"`
-	}
-	if f.decode.Lax(f.source, &raw) != nil {
-		return nil
-	}
-	return raw.Phases
-}
-
 // strayInAgents refuses a value under [agents] that is not an agent's line.
 // TOML puts every key below a header in that table, so a project-level key
-// written after [agents] lands there, and the decoder's own answer is a type
-// mismatch for formation.Entry, which names nothing a person wrote (L-03). A
-// file that does not parse is left to the decoder, which says where.
+// written after [agents] lands there, and the binder's own answer is a type
+// mismatch, which names nothing a person wrote (L-03).
 func (f *Formation) strayInAgents() error {
-	var raw struct {
-		Agents map[string]any `toml:"agents"`
-	}
-	if err := f.decode.Lax(f.source, &raw); err != nil {
-		return nil //nolint:nilerr // the decoder below reports it, with its line
+	agents := f.table("agents")
+	if agents == nil {
+		return nil
 	}
 	var errs []error
-	for _, name := range sortedByLine(f.lines, "agents", raw.Agents) {
-		if _, ok := raw.Agents[name].(map[string]any); ok {
+	for _, e := range agents.Entries {
+		name := e.Key
+		if e.Value.Kind == spec.ValueTable {
 			continue
 		}
 		msg := fmt.Sprintf("agents.%s is not an agent's line: [agents] holds one per agent, such as builder = { kind = \"builder\", repo = \"owner/name\" }, and a key written below [agents] lands in it. Move %s above [agents]", name, name)
 		if s := nearest.Name(name, nearest.Keys(Formation{}, nil)); s != "" {
 			msg += ". Did you mean " + s + "?"
 		}
-		errs = append(errs, f.errAt(f.line("agents."+name), "%s", msg))
+		errs = append(errs, f.errAt(e.Value.Line, "%s", msg))
 	}
 	return errors.Join(errs...)
 }
@@ -687,7 +591,7 @@ func (f *Formation) addEntries() {
 		f.Agents = append(f.Agents, Agent{
 			Name: name, Role: e.Kind, Team: e.Team, ReportsTo: e.ReportsTo, Summary: e.Summary,
 			Start: e.Start, Repo: e.Repo, Worktree: wt, Dir: e.Dir, Workspaces: e.Workspaces,
-			entry: true, line: f.lines.Keys["agents."+name],
+			entry: true, line: f.lines["agents."+name],
 		})
 	}
 }
@@ -1143,7 +1047,7 @@ func (f *Formation) errAt(line int, format string, a ...any) error {
 
 // line is the line of path in the file, or of the nearest parent it names,
 // 0 when none.
-func (f *Formation) line(path string) int { return LineOf(f.lines.Keys, path) }
+func (f *Formation) line(path string) int { return LineOf(f.lines, path) }
 
 // agentLine is the line of key in Agents[i]'s entry or [[agent]] block, or
 // of the entry or block when it has no such key; "" is the entry's own line.
@@ -1244,55 +1148,6 @@ func (f *Formation) checkRepos() []error {
 	return errs
 }
 
-// Lines is where a roster file's keys are: Keys, each key's dotted path to
-// the line (from 1) that sets it; Headers, the tables a [header] or
-// [[header]] opens, to its line; and Tables, the lines of keys each
-// top-level table holds.
-//
-// A path is the keys joined with dots, as a person writes them: an [[x]]
-// block's keys are x[0].k, x[1].k, in the file's order; every table a header
-// or a dotted key opens has the line it is first opened on; a key inside an
-// inline table has its own line. The Decoder reads them.
-type Lines struct {
-	Keys, Headers, Tables map[string]int
-}
-
-// A Decoder is how a roster file and the files beside it are read: the TOML
-// library and the reading of files, which formation holds (its decode.go),
-// so roster names neither and reads nothing itself.
-type Decoder interface {
-	// Lines is where each key of src is.
-	Lines(src []byte) Lines
-	// Strict fills v from src, and refuses a key v has no field for: each
-	// such key, with its line, and nothing filled. A fault it can place is
-	// a *Fault.
-	Strict(src []byte, v any) ([]Missing, error)
-	// Lax fills v from src, reading past a key v has no field for. A fault
-	// it can place is a *Fault.
-	Lax(src []byte, v any) error
-	// Keys is the TOML file at path's keys, none where it can't be read.
-	Keys(path string) map[string]any
-	// List is the names of the files in dir, none where it can't be read.
-	List(dir string) []string
-}
-
-// A Missing is a key the file sets that the roster has no field for: its
-// whole path, without an [[x]] block's index, and its line.
-type Missing struct {
-	Key  []string
-	Line int
-}
-
-// A Fault is what the decoder could not read into the roster, and where:
-// its line, the key it was reading, and the decoder's words for it.
-type Fault struct {
-	Line int
-	Key  []string
-	Msg  string
-}
-
-func (e *Fault) Error() string { return e.Msg }
-
 // LineOf is the line of path in lines, or of the nearest parent it names, 0
 // when none.
 func LineOf(lines map[string]int, path string) int {
@@ -1309,9 +1164,9 @@ func LineOf(lines map[string]int, path string) int {
 }
 
 // sortedByLine are m's keys, the names of table's children, in the file's order.
-func sortedByLine[V any](l Lines, table string, m map[string]V) []string {
+func sortedByLine[V any](lines map[string]int, table string, m map[string]V) []string {
 	out := sortedKeys(m)
-	slices.SortStableFunc(out, func(a, b string) int { return l.Keys[table+"."+a] - l.Keys[table+"."+b] })
+	slices.SortStableFunc(out, func(a, b string) int { return lines[table+"."+a] - lines[table+"."+b] })
 	return out
 }
 

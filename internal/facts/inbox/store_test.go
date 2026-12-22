@@ -337,3 +337,67 @@ func TestACommandsNoteWaitsAsLongAsAnEngineWriteAndAHooksDoesNot(t *testing.T) {
 		}
 	}
 }
+
+// waitRows is fakeRows that hold a read until a note comes: what each read
+// and nudge asked.
+type waitRows struct {
+	fakeRows
+	after  []int64
+	nudged []string
+	err    error
+}
+
+func (w *waitRows) NoteWithin(ctx context.Context, project, machine, agent string, after int64, _ time.Duration) ([]spec.HeldNote, error) {
+	w.after = append(w.after, after)
+	got, err := w.HeldNotes(ctx, project, machine, agent)
+	return slices.DeleteFunc(got, func(n spec.HeldNote) bool { return n.Seq <= after }), err
+}
+
+func (w *waitRows) NudgeNotes(_ context.Context, project, machine, agent string, _ time.Time) error {
+	w.nudged = append(w.nudged, project+"/"+machine+"/"+agent)
+	return w.err
+}
+
+// The table's Store holds a read for a note and gives back the mark to wait
+// past next, the last note's, or the one it was given where none came, also
+// through a reader that keeps its reads (readOnce); a nudge and a kick
+// answer that read, and are done once the wake file is written though the
+// Engine did not hear them. Rows that hold no such read say so.
+//
+// What it costs when this fails: an idle session is told of one note over
+// and over, or a stand-down's nudge waits for the files' next look.
+func TestTheTablesStoreHoldsAReadForANote(t *testing.T) {
+	t.Parallel()
+	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	w := &waitRows{err: spec.ErrEngineDown}
+	s := rowsOver(w)
+	for _, id := range []string{"send-1", "send-2"} {
+		if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ after, want int }{{0, 2}, {2, 2}} {
+		if mark, err := noteWaiterOf(readOnce{Store: s}).NoteWithin(t.Context(), d, "acme", "builder-2", c.after, time.Minute); err != nil || mark != c.want {
+			t.Errorf("a read held past %d: mark %d, %v, want %d", c.after, mark, err, c.want)
+		}
+	}
+	file, err := s.Watched(d, "acme", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, nudge := range map[string]func() error{
+		"a nudge": func() error { return s.Nudge(d, "acme", "builder-2") },
+		"a kick":  func() error { return s.Kick(d, "acme", "builder-2", at) },
+	} {
+		before, n := Stamp(file), len(w.nudged)
+		if err := nudge(); err != nil || Stamp(file) == before {
+			t.Errorf("%s the Engine did not hear: %v, want the wake file written and no error", name, err)
+		}
+		if got := w.nudged[n:]; !slices.Equal(got, []string{"acme/box/builder-2"}) {
+			t.Errorf("%s told the Engine %q, want its agent once", name, got)
+		}
+	}
+	if _, err := noteWaiterOf(rowsOver(&fakeRows{})).NoteWithin(t.Context(), d, "acme", "builder-2", 0, time.Minute); !errors.Is(err, spec.ErrNoNoteWait) {
+		t.Errorf("rows that hold no read: %v, want ErrNoNoteWait", err)
+	}
+}

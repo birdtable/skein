@@ -17,6 +17,10 @@ const (
 	EngineInboxFleetPath = "/inbox/fleet"
 )
 
+// EngineNoteWaitMost is the longest a read held for a note stays open: the
+// wait at a stop lasts under a day.
+const EngineNoteWaitMost = 24 * time.Hour
+
 // EngineNote is a HeldNote on the socket, its fleet Project.
 type EngineNote struct {
 	Contract int       `json:"contract,omitempty"`
@@ -54,6 +58,12 @@ func (m EngineNote) Note() HeldNote {
 // the agent has no undelivered note or the wait passes, at most
 // EngineWaitMost, and an Engine that does not read it answers at once. The
 // ask is the same, so the door's number does not move.
+//
+// With ?until=note as well it is held the other way: until a note that is
+// not quiet waits for the agent, marked after After where that is set, the
+// agent's inbox is nudged, or the wait passes, at most EngineNoteWaitMost.
+// It answers the notes marked after After, none where it was nudged. POST
+// EngineInboxHandPath with no IDs is the nudge: it marks no note.
 //
 
 // EngineInboxAsk names one agent's inbox: of Agent of the fleet Project,
