@@ -493,7 +493,8 @@ funny. The CLI can't.
                            and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for; access, one reading of an access a
-                           roster needs; layout, the words for how a Superset
+                           roster needs; forgelimit, until when the forge's shared limit is
+                           used up; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
                            launcher
     internal/adapters/     L1: runtime/claude/,

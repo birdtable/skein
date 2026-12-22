@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/app/logins"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
@@ -202,6 +203,9 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	case unread != "":
 		r.Unread = append(r.Unread, rosterUnread(unread))
 	case line != "":
+		r.Warnings = append(r.Warnings, line)
+	}
+	if line := forgelimit.Line(dirs.State, now()); line != "" {
 		r.Warnings = append(r.Warnings, line)
 	}
 	r.Unread = append(r.Unread, prefixed("the git locks: ", r.Locks.Unread)...)
