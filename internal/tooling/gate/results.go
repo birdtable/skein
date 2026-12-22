@@ -140,7 +140,7 @@ func skip(c cfg, id, goos string, at push, o, e *lines) int {
 	switch m := ms[i]; {
 	case at.kind == "proven":
 		why = "E2E proved this tree (skein proven); the push's check is skipped"
-	case !slices.Contains(m.OS, goos):
+	case !slices.Contains(m.OS, goos) && !m.Required:
 		why = "it does not run on " + goos + " (it runs on " + strings.Join(m.OS, ", ") + ")"
 	case m.Full && (at.kind == "branch" || at.kind == hookPush):
 		why = "a branch push; the push to main runs it"

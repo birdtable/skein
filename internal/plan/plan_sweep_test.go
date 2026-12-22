@@ -61,7 +61,7 @@ func TestTheSweepEverySetsTheFloorRound(t *testing.T) {
 		every := 5 * time.Minute
 		start := time.Now()
 		w := &Watcher{Floor: time.Hour, Every: func() time.Duration { mu.Lock(); defer mu.Unlock(); return every },
-			Round: func(context.Context, string) (Plan, error) {
+			Round: func(context.Context, Wake) (Plan, error) {
 				mu.Lock()
 				defer mu.Unlock()
 				at = append(at, time.Now())

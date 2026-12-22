@@ -82,6 +82,7 @@ func TestAKeptWorldIsTheWorldTheRoundRead(t *testing.T) {
 	at := time.Unix(1_800_000_000, 0).UTC()
 	c := &Crew{World: plan.World{Observed: map[string]plan.Observed{"builder-2": o}, Fleet: fleet, Boot: at}, Reads: []spec.SessionRead{r}}
 	c.Roster, c.Now, c.Mark = &formation.Formation{Project: "acme"}, func() time.Time { return at }, plan.MarkNow(ledgerOf(3))
+	c.ReadAt = at // as Read leaves it
 	c.Dirs = paths.Dirs{State: isolate.TempDir(t), Cache: isolate.TempDir(t)}
 	c.listed = Listing{Agents: []Seen{{Name: "builder-2", Session: "0f1e2d3c"}}}
 	c.Agents = []plan.Agent{{Name: "builder-2"}}

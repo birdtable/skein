@@ -245,6 +245,13 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, clean bool) {
 	if _, err := proc.Holds(cmd); err != nil && cmd.Grace > 0 {
 		cmd.Grace = 0 // a system that holds no grace ends the worker at once
 	}
+	// A killed Engine runs nothing of its own after, so the system ends its
+	// worker. One that can't keeps the worker, which runs without it.
+	tied := cmd
+	tied.EndWithParent = true
+	if _, err := proc.Holds(tied); err == nil {
+		cmd = tied
+	}
 	r, err := runAtLow(ctx, out, cmd, proc.Run)
 	var ended proc.Ended
 	switch {

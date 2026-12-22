@@ -44,6 +44,9 @@ func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// ended and waited for before the case's folder goes: a cleanup runs
+	// before the ones registered ahead of it, ShortDir's removal
+	t.Cleanup(func() { cancel(); p.Wait() })
 	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
 	return p, addr
 }

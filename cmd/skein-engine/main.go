@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -163,7 +164,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			runs = append(runs, r)
 		}
 	}
-	go whenReplaced(ctx, runs, end)
+	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
 	machine := event.LocalMachine()
 	useInbox(machine)
 	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
@@ -189,6 +190,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         decide(getenv, skein),
+		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
@@ -205,11 +207,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err
 		},
-		Machine: machine,
-		State:   d.State,
-		Inbox:   hostInbox(machine),
-		TakeIn:  func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
-		Waiting: func() (int, time.Time, error) { return unsent.Waiting(d.State) },
+		Machine:     machine,
+		State:       d.State,
+		Inbox:       hostInbox(machine),
+		UnsentMoved: unsentMoved(d.State, watching(ctx, say, "an event kept unsent is taken in"), say),
+		TakeIn:      func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
+		Waiting:     func() (int, time.Time, error) { return unsent.Waiting(d.State) },
 		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
 			return unsent.TakeInProject(d.State, fleet, put)
 		},
@@ -232,22 +235,62 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 }
 
 // whenReplaced ends ctx, with spec.ErrEngineReplaced naming how, once one of runs is
-// another file than the one read as the engine started, read at each
-// matching of the workers to the fleets.
-func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.CancelCauseFunc) {
-	tick := time.NewTicker(workersEvery)
-	defer tick.Stop()
+// another file than the one read as the engine started. It looks when n
+// tells one of them moved, again programAgain later while one is not there,
+// as between an install's remove and its write, and after programMost
+// whatever was told: a link put in a link's place moves no file it watches.
+// It ends the engine only once the files are quiet for programAgain, so an
+// install still writing one, or yet to write the other, is waited out and
+// the login unit starts whole programs, once.
+func whenReplaced(ctx context.Context, n notices, runs []osmachine.Started, end context.CancelCauseFunc) {
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
+		next := programMost
 		for _, r := range runs {
-			if why := r.Changed(); why != "" {
+			// Watched before it is read, so what moves after the read is told,
+			// and again at each look: a file put back is a new one to watch.
+			if err := n.Watch(r.Path); errors.Is(err, fs.ErrNotExist) {
+				next = programAgain
+			}
+			if r.Changed() == "" {
+				continue
+			}
+			if !settled(ctx, n.Moved(), runs) {
+				return
+			}
+			if why := r.Changed(); why != "" { // "" while it is gone again: the next look says
 				end(fmt.Errorf("%w: %s", spec.ErrEngineReplaced, why))
 				return
 			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-n.Moved():
+		case <-time.After(next):
+		}
+	}
+}
+
+// settled waits until runs' files have not moved for programAgain, told or
+// read; false when ctx ends first. They are read as well since Windows tells
+// of no write to a file still open.
+func settled(ctx context.Context, moved <-chan struct{}, runs []osmachine.Started) bool {
+	for {
+		var now []osmachine.Started
+		for _, r := range runs {
+			if s, err := osmachine.Running(r.Path); err == nil {
+				now = append(now, s)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-moved:
+			continue
+		case <-time.After(programAgain):
+		}
+		if !slices.ContainsFunc(now, func(s osmachine.Started) bool { return s.Changed() != "" }) {
+			return true
 		}
 	}
 }

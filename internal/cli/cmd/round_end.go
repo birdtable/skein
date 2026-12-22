@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"maps"
 
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -13,6 +14,8 @@ import (
 // last, outside the turn, the Engine's prune when due (pruneRound), handed to
 // bg to run beside the round: at once for onDisk, the starts the round queued on the disk floor.
 func endRound(ctx context.Context, release func(), fl *crew, nudged loop.Nudges, onDisk []string, bg *beside.Runner) {
-	nudged.End(release, fl.Dirs, fl.Roster.Project, loop.Running(fl.Agents, fl.World.Observed), fl.withYou, con.Info)
+	running := loop.Running(fl.Agents, fl.World.Observed)
+	maps.DeleteFunc(running, func(agent, _ string) bool { return !fl.readNow(agent) })
+	nudged.End(release, fl.Dirs, fl.Roster.Project, running, fl.withYou, con.Info)
 	pruneRound(ctx, fl, onDisk, bg)
 }

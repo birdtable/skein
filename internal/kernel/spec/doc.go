@@ -67,9 +67,12 @@ type Value struct {
 }
 
 // A Table is one table's keys in the order the file wrote them, and the
-// line of its header, 0 for a Doc's root.
+// line of its header, 0 for a Doc's root. Header is whether a [header] or
+// [[header]] of its own opened it, rather than an inline table, a dotted key
+// or a deeper table's header.
 type Table struct {
 	Line    int
+	Header  bool
 	Entries []Entry
 }
 
