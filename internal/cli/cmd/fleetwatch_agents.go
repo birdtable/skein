@@ -41,7 +41,9 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	release = turn()
 	if now, moved := fl.movedInTurn(); moved {
 		more, one := movers(fl.Mark, now)
-		if one {
+		// no names: only lines no round reads moved, so the plan stands, and a
+		// read of no agent would be read as one of the whole fleet
+		if one && len(more) > 0 {
 			next = reread(ctx, fl)
 			next.ledger = &now
 			fl, p, ok = planNamed(ctx, fl, next, more, fl.of)
