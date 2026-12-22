@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // exitCodes are the codes of skein's endings, the table's and no other. A
@@ -80,7 +81,18 @@ func (r flagRow) run(t *testing.T, dir string) []string {
 		enginetest.Start(t, dir, env)
 	}
 	before := tree(t, dir)
-	res := clitest.RunStdin(t, dir, env, r.stdin, r.args...)
+	run := clitest.RunStdin
+	if r.alone {
+		bin := filepath.Join(isolate.TempDir(t), "skein")
+		if err := os.Link(clitest.Binary(t), bin); err != nil {
+			t.Fatalf("a skein alone: %v", err)
+		}
+		run = func(t *testing.T, dir string, env map[string]string, stdin string, args ...string) clitest.Result {
+			t.Helper()
+			return clitest.RunAtStdin(t, bin, dir, env, stdin, args...)
+		}
+	}
+	res := run(t, dir, env, r.stdin, r.args...)
 	var out []string
 	if res.Code != r.code {
 		out = append(out, fmt.Sprintf("exit %d, want %d:\n%s", res.Code, r.code, res.Out()))
