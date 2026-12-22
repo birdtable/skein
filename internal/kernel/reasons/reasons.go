@@ -144,6 +144,13 @@ func NotUp() string {
 	return "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: " + StartEngine()
 }
 
+// Rested is NotUp where the Engine's last run stopped by itself, nothing
+// having needed it for after: nothing fell, and it is still a person's to
+// start.
+func Rested(after string) string {
+	return "skein's Engine stopped by itself, since nothing had needed it for " + after + ", so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: " + StartEngine()
+}
+
 // OffTheList is what the fleet name, missing from the Engine's list, is
 // told: the Engine isn't keeping it, so nothing restarts its agents or brings
 // them back after a reboot, and the line that has it keep the fleet, typed in

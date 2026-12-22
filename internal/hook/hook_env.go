@@ -72,6 +72,9 @@ type Deps struct {
 	Screen spec.ScreenReader
 	// Engine is asked first, and its answer is the hook's; nil asks none.
 	Engine spec.EngineHook
+	// Traces is what the Engine left on disk, which says of one that is
+	// down whether it stopped by itself; nil reads none.
+	Traces spec.EngineTraces
 	// Handed is the ask the small hook program put to the Engine and handed
 	// on unanswered (hookask.EnvAsked): its error is decided on, by its
 	// deadline, and the Engine is not asked again. nil where skein's hook
@@ -174,6 +177,7 @@ func Machine(d paths.Dirs) Deps {
 		},
 		Screen:    ReadScreen,
 		Engine:    engineOf(d),
+		Traces:    tracesOf(d),
 		Redaction: hooks.RedactionOf,
 		Phase:     func(f *formation.Formation) (phase.Source, error) { return phase.SourceOf(d, f) },
 		Runs:      runlog.SourceWith(d, gitread.DefaultBranch{}),

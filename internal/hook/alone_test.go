@@ -123,14 +123,19 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 	t.Cleanup(func() { margin = kept })
 	for name, c := range map[string]struct {
 		engine          spec.EngineHook
+		last            *lastStop
 		says, not, code string
 	}{
 		"up but slow": {engine: &slowEngine{}, code: "engine_slow", not: "isn't running",
 			says: "skein's Engine is running but didn't answer in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again.\nreason: engine_slow · retry: safe"},
 		"up not read": {engine: &asked{held: true}, code: "engine_unread", not: "isn't running",
 			says: "skein couldn't tell whether the Engine is running: its lock couldn't be read. Try again; if it keeps failing, tell your lead.\nreason: engine_unread · retry: safe"},
-		"down":           {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start\nreason: engine_down · retry: no"},
-		"plain and down": {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start\nreason: engine_down · retry: no"},
+		"down": {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start\nreason: engine_down · retry: no"},
+		"down since it rested": {engine: &asked{err: spec.ErrEngineDown}, last: &lastStop{stop: spec.EngineStop{Reason: spec.EngineStopRested, After: "5m0s"}}, code: "engine_rested", not: "isn't running",
+			says: "skein's Engine stopped by itself, since nothing had needed it for 5m0s, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start\nreason: engine_rested · retry: no"},
+		"down since it fell":                {engine: &asked{err: spec.ErrEngineDown}, last: &lastStop{}, code: "engine_down", not: "by itself", says: "skein's Engine isn't running"},
+		"down, its last stop can't be read": {engine: &asked{err: spec.ErrEngineDown}, last: &lastStop{err: errors.New("no permission")}, code: "engine_down", not: "by itself", says: "skein's Engine isn't running"},
+		"plain and down":                    {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start\nreason: engine_down · retry: no"},
 		"plain and not set up": {engine: &asked{err: fmt.Errorf("%w: acme was never set up", spec.ErrFleetNotSetUp)}, code: "not_set_up", not: "is running",
 			says: "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead.\nreason: not_set_up · retry: no"},
 		"no answer": {engine: &asked{err: errors.New("connection reset by peer")}, code: "engine_slow", not: "is running",
@@ -138,6 +143,9 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 	} {
 		x := newFixture(t, "builder-2", "building")
 		x.d.Engine = c.engine
+		if c.last != nil {
+			x.d.Traces = c.last
+		}
 		guard := GuardGate
 		margin = time.Duration(timeoutGuard)*time.Second - 1500*time.Millisecond // the gate's 40 s as 1.5 s
 		if strings.HasPrefix(name, "plain") {
@@ -154,3 +162,12 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 		}
 	}
 }
+
+// lastStop is the traces of an Engine whose last run ended as stop says.
+type lastStop struct {
+	spec.EngineTraces
+	stop spec.EngineStop
+	err  error
+}
+
+func (l lastStop) LastStop() (spec.EngineStop, bool, error) { return l.stop, l.err == nil, l.err }

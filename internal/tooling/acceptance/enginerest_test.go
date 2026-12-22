@@ -4,6 +4,7 @@ package acceptance
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,14 +40,13 @@ type resting struct {
 
 // restingEngine starts the built skein-engine over tidy's database as seed
 // left it, with more in its environment. tidy's worker is a program that
-// sleeps, so the rows stay as seeded.
+// sleeps, so the rows stay as seeded, and the test tells the round a worker
+// would have: one done, with nothing left to do.
 func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.Context, db *store.Writer) error) resting {
 	t.Helper()
 	home := testkit.ShortDir(t)
 	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_DATA_HOME": filepath.Join(home, "d")}
-	for k, v := range more {
-		env[k] = v
-	}
+	maps.Copy(env, more)
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(conf), 0o700); err != nil {
@@ -83,6 +83,9 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 	r.p, r.client = engineUp(ctx, t, engine, isolate.TempDir(t), env)
 	if _, err := r.client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, r.p.Out())
+	}
+	if err := r.client.TellWorkerMemory(ctx, spec.EngineWorkerMemory{PID: os.Getpid(), Fleet: "tidy", Rounds: []spec.EngineRound{{At: time.Now(), Why: "a test"}}}); err != nil {
+		t.Fatalf("tell tidy's round: %v\n%s", err, r.p.Out())
 	}
 	go func() { r.ended <- r.p.Wait() }()
 	return r
