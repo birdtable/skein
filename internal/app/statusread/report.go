@@ -223,6 +223,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if d.Asks != "" {
 		s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
 	}
+	s.Note = withRefused(s.Note, a.Hook, d.State)
 	s.Link = link
 	if link != "" {
 		s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
@@ -406,4 +407,14 @@ func (in Input) taken(r Reader) *ledger.Taken {
 	}
 	t := ledger.TakeNow(r.Dirs, r.Project)
 	return &t
+}
+
+// withRefused is note with what h says of a refused last call, for a session
+// that still runs.
+func withRefused(note string, h *contract.HookReading, st contract.State) string {
+	n := h.RefusedNote()
+	if n == "" || !st.Running() {
+		return note
+	}
+	return strings.TrimPrefix(note+"; "+n, "; ")
 }
