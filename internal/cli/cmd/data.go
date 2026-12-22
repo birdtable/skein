@@ -90,10 +90,14 @@ func sayData(r DataReport) int {
 	return ui.End(ui.Done("the store answers: " + plural(len(r.Databases), "database", "databases") + ", " + sizeOf(total)))
 }
 
+// machineDatabase is what the Engine and a backup call the machine's own
+// database.
+const machineDatabase = "machine"
+
 // databasesOf is every database an Engine that owns held's fleets holds, as
 // a backup names them: the machine's first.
 func databasesOf(held spec.EngineFleets) []string {
-	out := []string{"machine"}
+	out := []string{machineDatabase}
 	for _, f := range held.Fleets {
 		out = append(out, "fleet-"+f.Name)
 	}

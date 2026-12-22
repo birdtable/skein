@@ -75,7 +75,7 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
 | `skein data backup` | `skein backup`, below |
-| `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
+| `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine` the machine's own database. An agent is refused |
 | `skein data export` | write every table of the fleet's database to Parquet with `--apply`; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |

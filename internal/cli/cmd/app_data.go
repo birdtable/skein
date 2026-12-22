@@ -184,7 +184,7 @@ func databaseName(database string) string {
 	if fleet, ok := strings.CutPrefix(database, "fleet-"); ok {
 		return fleet
 	}
-	if database == "machine" {
+	if database == machineDatabase {
 		return "this computer"
 	}
 	return database
