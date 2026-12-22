@@ -57,7 +57,7 @@ under it; a top agent and a person act on anyone.
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. With `--tier TIER` it asks this machine's job history for a green run that proves the tier on the tree (`[jobs.NAME.proves]`), which a repo's own hook can ask before its tier. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
-| `skein` | at a terminal, skein's terminal app, on the alternate screen until q, ctrl+c or a signal, the terminal left as it was found; off a terminal, or in an agent's session, the help alone, exit 0 |
+| `skein` | at a terminal, skein's terminal app, on the alternate screen until q, ctrl+c or a signal, the terminal left as it was found; off a terminal, or in an agent's session, the help alone, exit 0, or with a `--project` skein doesn't know that name refused, exit 2 |
 | `skein tui` | refused, exit 2, with one line naming bare `skein`, for one release. Hidden from help |
 | `skein version` | this build |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
