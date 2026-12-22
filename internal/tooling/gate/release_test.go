@@ -310,13 +310,11 @@ func TestTheReleaseSaysBatchedOnlyAfterABatchThatWorked(t *testing.T) {
 				if err := os.MkdirAll(filepath.Dir(changie), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(changie, []byte(script), 0o755); err != nil {
-					t.Fatal(err)
-				}
+				isolate.WriteProgram(t, changie, []byte(script), 0o755)
 				p := newPlant(t, spec{
 					files: map[string]string{"CHANGELOG.md": "# Changelog\n", ".changes/unreleased/a.yaml": "body: Words.\n"},
 					edit: func(s string) string {
-						return strings.Replace(s, `{sh: 'go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie'}`, "'"+changie+"'", 1)
+						return strings.Replace(s, `{sh: 'p=$(go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie) && echo "$p" | tr "\\\\" /'}`, "'"+changie+"'", 1)
 					},
 				})
 				commitAll(t, p.dir, "the plant")
