@@ -43,7 +43,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 		keep.Actions = append(keep.Actions, plan.Action{Agent: name, Do: "lift"})
 	}
 	c := spec.EngineCommand{Command: lifeLift, Plan: keep.Digest(), Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
+		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	if handed != enginecmd.Done {
 		return undone(handed, err, "the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is held")

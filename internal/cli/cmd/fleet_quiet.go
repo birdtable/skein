@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -19,8 +17,8 @@ import (
 // writes to no stream of the process's: in the Engine's worker a Command
 // opens the fleet beside the rounds, and a stream swapped for the open
 // would take their lines too, or be left closed by an open beside it.
-func openFleetQuiet(d paths.Dirs, file string) (*crew, int, error) {
-	t, kind, err := treeOr(d, file, config.LoadKept)
+func openFleetQuiet(ctx context.Context, d paths.Dirs, file string) (*crew, int, error) {
+	t, kind, err := treeOr(d, file, config.LoadKept) //nolint:contextcheck // as openFleetIn's
 	if err != nil {
 		return nil, ending.Code(kind), err
 	}
@@ -28,11 +26,11 @@ func openFleetQuiet(d paths.Dirs, file string) (*crew, int, error) {
 	if err != nil {
 		return nil, ending.Code(ending.Failed), fmt.Errorf("%s: %w", t.Formation.Path(), err)
 	}
-	found, homes, _, err := machineHomes(d)
+	found, homes, _, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return nil, ending.Code(ending.Failed), fmt.Errorf("could not find Claude's config homes: %w", err)
 	}
-	cswap, err := account.Dir()
+	cswap, err := switcherIn(ctx)
 	if err != nil {
 		return nil, ending.Code(ending.Failed), fmt.Errorf("could not tell where the account switcher keeps its files: %w", err)
 	}
@@ -45,23 +43,15 @@ func openFleetQuiet(d paths.Dirs, file string) (*crew, int, error) {
 // action: a failure is said in the worker's log and told to the Command's
 // caller, its words with it, so the caller's refusal names its reason.
 func commandFleet(ctx context.Context, action, file string) (*crew, int) {
-	d, err := foldersOr()
+	d, err := foldersOr(ctx)
 	if err != nil {
 		return nil, refusedBecause(ctx, action, ending.Failed, fmt.Errorf("could not read skein's folders: %w", err))
 	}
-	fl, code, err := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code, err := openFleetQuiet(ctx, d, file)
 	if err != nil {
 		return nil, refusedBecause(ctx, action, ending.KindOf(code), fmt.Errorf("could not open the fleet: %w", err))
 	}
 	return askedBy(ctx, fl), 0
-}
-
-// foldersOr is ReadFolders saying nothing: a failure is its error.
-func foldersOr() (paths.Dirs, error) {
-	if ReadDirs == nil {
-		return paths.Dirs{}, errors.New("nothing reads them in this build")
-	}
-	return ReadDirs()
 }
 
 // refusedBecause says err, why action was refused, in the worker's log and

@@ -28,7 +28,7 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	if err != nil {
 		return nil
 	}
-	_, homes, _, err := machineHomes(sr.dirs)
+	_, homes, _, err := machineHomesIn(ctx, sr.dirs)
 	if err != nil {
 		return nil
 	}

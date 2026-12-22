@@ -287,7 +287,13 @@ func unreadAll(unread []string, homes []Home) bool {
 // EnvHome is the home this process's environment names: CLAUDE_CONFIG_DIR,
 // or <home>/.claude, the default. home is the person's home folder as skein read it at its start;
 // "" with CLAUDE_CONFIG_DIR unset names no home, an error.
-func EnvHome(home string) (Home, error) { return envHome(environ.Env{}, home) }
+func EnvHome(home string) (Home, error) {
+	e, err := environ.Own()
+	if err != nil {
+		return Home{}, err
+	}
+	return envHome(e, home)
+}
 
 // envHome is EnvHome in the environment e.
 func envHome(e environ.Env, home string) (Home, error) {

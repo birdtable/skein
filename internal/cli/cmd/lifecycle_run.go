@@ -26,7 +26,7 @@ const (
 // closes it when it is clean and pushed. A refusal is the error, with what
 // stop printed on stderr saying what is unsaved.
 func (machineLife) StandDown(ctx context.Context, t Target) error {
-	fl, code, err := openFleetQuiet(t.Dirs, t.Formation.Path()) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code, err := openFleetQuiet(ctx, t.Dirs, t.Formation.Path())
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
@@ -61,7 +61,7 @@ func standDown(ctx context.Context, fl *crew, t Target) error {
 // Start starts t through the project's launcher, inside the start checks: on its
 // recorded session when resume is true and it has one, fresh otherwise.
 func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
-	fl, code, err := openFleetQuiet(t.Dirs, t.Formation.Path()) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code, err := openFleetQuiet(ctx, t.Dirs, t.Formation.Path())
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}

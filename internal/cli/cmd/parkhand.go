@@ -42,7 +42,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		return 0, false
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
+		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:

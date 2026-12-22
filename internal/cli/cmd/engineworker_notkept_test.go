@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -67,17 +68,22 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	}
 	t.Setenv(engineFleetVar, "acme") // the Engine started it
 	t.Setenv("TMUX_TMPDIR", "/the/worker's")
-	var ran, commits []string
+	var ran, process, commits []string
 	forge := &runlog.FakeForge{}
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	swap(t, &logNowForge, func() spec.Forge { return forge })
 	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
-		v, set := os.LookupEnv("TMUX_TMPDIR")
+		e, err := environ.From(ctx)
+		if err != nil {
+			t.Error(err)
+		}
+		v, set := e.Lookup("TMUX_TMPDIR")
 		ran = append(ran, fmt.Sprint(v, " ", set))
+		process = append(process, os.Getenv("TMUX_TMPDIR"))
 		commits = append(commits, nowSent(ctx, t, forge, runs))
 		return 0
 	})
-	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(envDirs(t).Home)}
+	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(t.Context(), envDirs(t).Home)}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
 		{ID: "c1", Command: names.Start, Args: args, Plan: "p", File: file, Env: map[string]string{"TMUX_TMPDIR": "/one"}},
 		{ID: "c2", Command: names.Start, Args: args, Plan: "p", File: file, Env: map[string]string{"TMUX_TMPDIR": ""}},
@@ -112,6 +118,9 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	}
 	if want := []string{"/one true", " false", "/the/worker's true"}; !slices.Equal(ran, want) {
 		t.Errorf("the Commands ran with TMUX_TMPDIR %q, want %q: each its caller's, and one with none the worker's", ran, want)
+	}
+	if want := []string{"/the/worker's", "/the/worker's", "/the/worker's"}; !slices.Equal(process, want) {
+		t.Errorf("the process had TMUX_TMPDIR %q while the Commands ran, want its own: another fleet's work beside a Command reads it", process)
 	}
 	if slices.Contains(commits, "") {
 		t.Errorf("NOW lines written as %q, want each at once: a line held would be written later, by gh in whichever environment a Command left the worker in", commits)
@@ -159,7 +168,7 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 		held = append(held, nowSent(ctx, t, forge, runs) == "")
 		return 0
 	})
-	args := map[string]string{"agent": "hub", argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}
+	args := map[string]string{"agent": "hub", argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(t.Context(), fl.Dirs.Home)}
 	start := func(id string) spec.EngineCommand {
 		return spec.EngineCommand{ID: id, Command: names.Start, Args: args, Plan: "p"}
 	}

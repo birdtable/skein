@@ -12,11 +12,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"github.com/birdtable/go-files/appdirs"
 )
 
 type key struct{}
@@ -33,6 +36,31 @@ type Env struct {
 // under it, and vars, each "NAME=value", as its whole environment.
 func With(ctx context.Context, dir string, vars []string) context.Context {
 	return context.WithValue(ctx, key{}, Env{own: true, vars: slices.Clone(vars), dir: dir})
+}
+
+// Over is ctx carrying the environment it has, its folder with it, and vars
+// over it, a variable named "" taken out: a Command's, which names what its
+// caller had set and unset.
+func Over(ctx context.Context, vars map[string]string) (context.Context, error) {
+	e, err := From(ctx)
+	if err != nil {
+		return ctx, err
+	}
+	list := slices.DeleteFunc(e.List(), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		_, named := vars[k]
+		return named
+	})
+	for _, k := range slices.Sorted(maps.Keys(vars)) {
+		v := vars[k]
+		if k == "" || strings.ContainsAny(k, "=\x00") || strings.ContainsRune(v, 0) {
+			return ctx, fmt.Errorf("%q is no variable an environment can hold", k)
+		}
+		if v != "" {
+			list = append(list, k+"="+v)
+		}
+	}
+	return With(ctx, e.dir, list), nil
 }
 
 // ErrNotCarried is work of a process of several fleets whose context says no
@@ -57,11 +85,19 @@ func Several() bool { return mustCarry.Load() }
 // From is the environment ctx carries, or where it carries none the
 // process's own, which is ErrNotCarried after MustBeCarried.
 func From(ctx context.Context) (Env, error) {
-	e, ok := ctx.Value(key{}).(Env)
-	if !ok && mustCarry.Load() {
+	if e, ok := ctx.Value(key{}).(Env); ok {
+		return e, nil
+	}
+	return Own()
+}
+
+// Own is the process's own environment, for a command a person runs, which
+// has no context to carry one: ErrNotCarried after MustBeCarried.
+func Own() (Env, error) {
+	if mustCarry.Load() {
 		return Env{}, ErrNotCarried
 	}
-	return e, nil
+	return Env{}, nil
 }
 
 // Dir is the folder a child given none of its own starts in, "" for the
@@ -102,6 +138,22 @@ func (e Env) Get(name string) string {
 	v, _ := e.Lookup(name)
 	return v
 }
+
+// Only is each of names the environment sets, "NAME=value", for a child that
+// is handed no more of it.
+func (e Env) Only(names ...string) []string {
+	list := []string{}
+	for _, k := range names {
+		if v, ok := e.Lookup(k); ok && !strings.ContainsRune(v, 0) {
+			list = append(list, k+"="+v)
+		}
+	}
+	return list
+}
+
+// Home is the person's home folder, as os.UserHomeDir reads it: "" where the
+// environment names none.
+func (e Env) Home() string { return e.Get(appdirs.HomeVar) }
 
 // LookPath is the full path of the program name on this environment's PATH,
 // found by look, exec.LookPath, which the one that starts the program hands

@@ -214,8 +214,8 @@ func printQueued(to *look.Session, a plan.Action, told func(string) bool) {
 // the next watch, with --past-limit and --account kept. A
 // roster that does not read, or names another project, leaves fl as it was.
 // It prints through a session of its own from here on (roundLines).
-func reread(fl *crew) *crew {
-	nfl, _, err := openFleetQuiet(fl.Dirs, fl.Roster.Path())
+func reread(ctx context.Context, fl *crew) *crew {
+	nfl, _, err := openFleetQuiet(ctx, fl.Dirs, fl.Roster.Path())
 	switch {
 	case err != nil:
 		fl.warn("%s does not read: the watch keeps the roster it last read\n%v", fl.Roster.Path(), err)

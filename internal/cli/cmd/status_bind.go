@@ -35,8 +35,8 @@ var GitRead spec.Git
 
 // untrusted is the root of dir's repository where every config home was read and none trusts
 // it, "" otherwise: an agent started there sits at Claude's trust dialog. A seam.
-var untrusted = func(d paths.Dirs, dir string) string { //nolint:gochecknoglobals // test seam: a test puts its own in its place
-	_, homes, _, err := machineHomes(d)
+var untrusted = func(ctx context.Context, d paths.Dirs, dir string) string { //nolint:gochecknoglobals // test seam: a test puts its own in its place
+	_, homes, _, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return ""
 	}

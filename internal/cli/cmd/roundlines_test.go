@@ -66,11 +66,11 @@ func TestAWatchPrintsThroughItsFleetsOwnSession(t *testing.T) { //nolint:paralle
 		cancel()
 		watchFleet(ctx, fl)
 		fl.out().Change("start %s", "builder")
-		next = reread(fl)
+		next = reread(t.Context(), fl)
 		if err := os.WriteFile(p.file, []byte("not = [toml"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		reread(next)
+		reread(t.Context(), next)
 		return 0
 	})
 	if strings.TrimSpace(out) != "" {

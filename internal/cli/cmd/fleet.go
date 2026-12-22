@@ -77,7 +77,12 @@ type crew struct {
 // the machine's config homes, with d the folders its command read at its
 // start. A failure has been printed, and code says how.
 func openFleet(d paths.Dirs, file string) (*crew, int) {
-	t, code := keptTree(d, file)
+	return openFleetIn(context.Background(), d, file) //nolint:forbidigo // a command a person runs, in the process's own environment
+}
+
+// openFleetIn is openFleet in the environment ctx carries.
+func openFleetIn(ctx context.Context, d paths.Dirs, file string) (*crew, int) {
+	t, code := keptTree(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if t == nil {
 		return nil, code
 	}
@@ -85,11 +90,11 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("%s: %v", t.Formation.Path(), err))
 	}
-	found, homes, _, err := machineHomes(d)
+	found, homes, _, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not find Claude's config homes: %v", err))
 	}
-	cswap, err := account.Dir()
+	cswap, err := switcherIn(ctx)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where the account switcher keeps its files: %v", err))
 	}

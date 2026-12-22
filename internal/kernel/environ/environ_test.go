@@ -69,3 +69,51 @@ func from(t *testing.T, ctx context.Context) Env {
 	}
 	return e
 }
+
+// Over names what a Command's caller had set and unset over the environment
+// its context carries, that one's folder kept, and leaves the process's as
+// it was.
+//
+// What it costs when this fails: a Command starts an agent on a tmux server
+// or in a config home its caller did not name, or changes the variable under
+// another fleet's work.
+func TestOverLaysACommandsVariablesOnTheEnvironmentCarried(t *testing.T) {
+	t.Setenv("TMUX_TMPDIR", "/own")
+	fleet := With(t.Context(), "/fleet", []string{"PATH=/fleet/bin", "TMUX_TMPDIR=/fleet/tmux", "KEPT=yes"})
+	ctx, err := Over(fleet, map[string]string{"PATH": "/caller/bin", "TMUX_TMPDIR": ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := from(t, ctx)
+	if want := []string{"KEPT=yes", "PATH=/caller/bin"}; !slices.Equal(e.List(), want) || e.Dir() != "/fleet" {
+		t.Errorf("the Command runs in %q with %q, want /fleet with %q", e.Dir(), e.List(), want)
+	}
+	own, err := Over(t.Context(), map[string]string{"TMUX_TMPDIR": "/caller"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := from(t, own).Get("TMUX_TMPDIR"); got != "/caller" || os.Getenv("TMUX_TMPDIR") != "/own" {
+		t.Errorf("over the process's: the Command has %q and the process %q, want /caller and /own", got, os.Getenv("TMUX_TMPDIR"))
+	}
+	for _, bad := range []map[string]string{{"": "x"}, {"A=B": "x"}, {"A": "x\x00"}} {
+		if _, err := Over(fleet, bad); err == nil {
+			t.Errorf("Over took %q", bad)
+		}
+	}
+	defer MustBeCarried()()
+	if _, err := Over(t.Context(), nil); !errors.Is(err, ErrNotCarried) {
+		t.Errorf("over no fleet's environment, in a process of several: %v", err)
+	}
+}
+
+// Only hands a child the variables named that are set, and no other.
+//
+// What it costs when this fails: gh or git is handed a token of the fleet's
+// it was never meant to hold.
+func TestOnlyIsTheVariablesNamed(t *testing.T) {
+	t.Parallel()
+	e := from(t, With(t.Context(), "", []string{"PATH=/bin", "SECRET=x", "BAD=a\x00b"}))
+	if got, want := e.Only("PATH", "UNSET", "BAD"), []string{"PATH=/bin"}; !slices.Equal(got, want) {
+		t.Errorf("a child is handed %q, want %q", got, want)
+	}
+}

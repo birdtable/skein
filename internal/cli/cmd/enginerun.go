@@ -53,7 +53,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 	}
 	c := spec.EngineCommand{Command: names.Run, Caller: agentEnv(), Args: map[string]string{
 		"kind": o.Kind, "task": o.Task, "name": name, argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account,
-		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
+		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, 1)

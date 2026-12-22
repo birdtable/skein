@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -36,7 +37,7 @@ builder-1 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
 builder-2 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
 `)
 	dryRun(t, false)
-	ctx := environ.With(t.Context(), "", nil)
+	ctx := environ.With(t.Context(), "", os.Environ())
 	asked := context.WithValue(ctx, actingKey{}, &acting{agent: "builder-2", project: "acme"})
 	t.Cleanup(environ.MustBeCarried())
 	unknown := errNoCaller.Error()
@@ -190,7 +191,10 @@ func TestAStartTeamHandsOverIsItsCallers(t *testing.T) { //nolint:paralleltest /
 func TestAFleetOpenedForNobodyIsNotAPersons(t *testing.T) { //nolint:paralleltest // serial: it says the process works for several fleets
 	p := newProject(t, keepsRoster)
 	t.Cleanup(environ.MustBeCarried())
-	fl, code := openFleet(envDirs(t), p.file)
+	if fl, _ := openFleet(envDirs(t), p.file); fl != nil {
+		t.Error("a fleet opened in no fleet's environment, in a process of several")
+	}
+	fl, code := openFleetIn(environ.With(t.Context(), "", os.Environ()), envDirs(t), p.file)
 	if fl == nil {
 		t.Fatal(code)
 	}
