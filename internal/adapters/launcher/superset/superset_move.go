@@ -13,6 +13,7 @@ import (
 	"os"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Moves are the agents of project whose workspace stands in another layout
@@ -64,6 +65,10 @@ func (s *Launcher) moveOf(ctx context.Context, project, agent string, got map[st
 // Move archives m's old workspace through the layout that made it, once it
 // reads again as m: still standing in From, nothing holding it (held).
 func (s *Launcher) Move(ctx context.Context, project string, m spec.Move) error {
+	return step.Act(ctx, func(ctx context.Context) error { return s.move(ctx, project, m) })
+}
+
+func (s *Launcher) move(ctx context.Context, project string, m spec.Move) error {
 	got, err := s.workspaces(ctx, project)
 	if err != nil {
 		return err

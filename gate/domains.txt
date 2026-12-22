@@ -42,6 +42,7 @@ tooling     internal/tooling/fixtures
 tooling     internal/tooling/golive/...
 tooling     internal/tooling/hookbench
 tooling     internal/tooling/isolate
+tooling     internal/tooling/leftstep
 tooling     internal/tooling/otlpfake
 tooling     internal/tooling/perf
 tooling     internal/tooling/r7names/...
