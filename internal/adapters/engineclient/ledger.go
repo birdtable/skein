@@ -27,13 +27,31 @@ func (c Client) Ledger(ctx context.Context, project, machine string, w io.Writer
 
 // LedgerAfter is Ledger from past seq after of machine's chain.
 func (c Client) LedgerAfter(ctx context.Context, project, machine string, after uint64, w io.Writer) error {
-	q := url.Values{spec.EngineFleetQuery: {project}}
+	q := url.Values{}
 	if machine != "" {
 		q.Set(spec.EngineMachineQuery, machine)
 	}
 	if after > 0 {
 		q.Set(spec.EngineAfterQuery, strconv.FormatUint(after, 10))
 	}
+	return c.ledger(ctx, project, q, w)
+}
+
+// LedgerPicked is Ledger of the lines pick names (spec.EnginePicker).
+func (c Client) LedgerPicked(ctx context.Context, project, machine string, pick spec.LedgerPick, w io.Writer) error {
+	q := url.Values{spec.EngineActionQuery: pick.Actions}
+	if machine != "" {
+		q.Set(spec.EngineMachineQuery, machine)
+	}
+	if !pick.Since.IsZero() {
+		q.Set(spec.EngineSinceQuery, pick.Since.UTC().Format(time.RFC3339Nano))
+	}
+	return c.ledger(ctx, project, q, w)
+}
+
+// ledger is one GET of project's ledger under the query q, written to w.
+func (c Client) ledger(ctx context.Context, project string, q url.Values, w io.Writer) error {
+	q.Set(spec.EngineFleetQuery, project)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+spec.EngineLedgerPath+"?"+q.Encode(), http.NoBody)
 	if err != nil {
 		return err
