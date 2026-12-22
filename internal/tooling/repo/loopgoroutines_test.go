@@ -37,14 +37,6 @@ func bareGoroutines() map[string]int {
 		"internal/adapters/proc/engine.go":       1, // starts the Engine, where none is up
 		"internal/adapters/machine/hostfault.go": 1,
 		"internal/app/doctor/access_git.go":      1,
-
-		// a round's, not guarded yet
-		"internal/adapters/gitread/run.go":           1,
-		"internal/app/lifecycle/arm.go":              1,
-		"internal/engine/orchestrator/loop/holds.go": 1,
-		"internal/facts/ledger/index.go":             1, // its readers hand it no context
-		"internal/plan/wait.go":                      1,
-		"internal/plan/watch.go":                     1,
 	}
 }
 
