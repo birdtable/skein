@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -30,17 +31,27 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 	if s.unread != "" {
 		return []tui.MacRow{{Name: "This computer", Unread: s.unread}}
 	}
-	rows := []tui.MacRow{s.engineRow(ctx), s.accountsRow(ctx), s.diskRow(), s.slotsRow(time.Now())}
+	now := time.Now()
+	rows := []tui.MacRow{s.engineRow(ctx, now), s.accountsRow(ctx), s.diskRow(), s.slotsRow(now)}
 	return append(rows, s.policyRows()...) //nolint:contextcheck // the registry bounds its own wait on the Engine
 }
 
-// engineRow is what the Engine does while it is up, and what starts it while
-// it is not.
-func (s *appSource) engineRow(ctx context.Context) tui.MacRow {
+// engineRow is since when the Engine runs, and its page; or what starts it
+// while it is not up.
+func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 	r := tui.MacRow{Name: "Engine"}
 	switch s.engine(ctx) {
 	case tui.EngineUp:
 		r.Text = "running"
+		if EngineLooks == nil {
+			return r
+		}
+		got, err := engine.Look(ctx, EngineLooks(s.d.State), time.Now)
+		if err != nil {
+			r.Text += " · more is unread: " + account.Pathless(err)
+			return r
+		}
+		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, now)
 	case tui.EngineNeverRan, tui.EngineDown:
 		r.Text = "isn't running · skein engine start"
 	case tui.EngineOther:
@@ -49,6 +60,100 @@ func (s *appSource) engineRow(ctx context.Context) tui.MacRow {
 		r.Unread = "it did not answer"
 	}
 	return r
+}
+
+// clockWords is at by the clock, with its day where that is not now's.
+func clockWords(at, now time.Time) string {
+	at = at.Local()
+	if at.Format(time.DateOnly) == now.Local().Format(time.DateOnly) {
+		return at.Format("15:04")
+	}
+	return at.Format("2 Jan 15:04")
+}
+
+// enginePage is what Engine opens: how it started and what keeps it up, the
+// fleets it keeps, when it was last down, whether it starts at login, off
+// being no fault, and the jobs it does for itself, which take no job slot. A
+// row it gave no answer for is left out.
+func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
+	run := got.Run()
+	var lines []tui.MacLine
+	row := func(name, says string) {
+		lines = append(lines, tui.MacLine{Text: fmt.Sprintf("%-17s%s", name, says)})
+	}
+	if run.StartedBy == spec.EngineStartedByService {
+		row("Started", "at login")
+	} else {
+		row("Started", "by a command")
+	}
+	switch {
+	case run.RestsAt != nil:
+		row("Stops by itself", "at "+clockWords(*run.RestsAt, now)+", nothing needs it")
+	case run.NeededBy != "":
+		row("Stays up because", run.NeededBy)
+	}
+	var kept []string
+	for _, f := range got.Fleets {
+		if f.Kept {
+			kept = append(kept, f.Name)
+		}
+	}
+	if len(kept) > 0 {
+		row("Fleets", strings.Join(kept, ", "))
+	}
+	if g := run.Gap; g != nil {
+		row("Last down", clockWords(g.From, now)+"–"+clockWords(g.To, now)+", "+agoWords(g.To.Sub(g.From)))
+	}
+	if run.AtLogin {
+		row("Start at login", "on · it starts when you log in, and stays up")
+	} else {
+		row("Start at login", "off · it stops by itself when nothing needs it")
+	}
+	for _, u := range got.Unread {
+		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})
+	}
+	if len(got.Jobs) > 0 {
+		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "Its own jobs, which take no job slot", Head: true})
+		for _, j := range got.Jobs {
+			lines = append(lines, tui.MacLine{Text: ownJobName(j.Name) + "   " + ownJobWords(j, now), Dim: j.Unread != ""})
+		}
+	}
+	return &tui.MacPage{Edge: "running since " + clockWords(run.StartedAt, now), Lines: lines, Typed: names.Tool + " " + names.Engine}
+}
+
+// ownJobName is one of the Engine's own jobs in plain words, "writer acme" as
+// "Saves changes, acme"; one with no words here keeps its own name.
+func ownJobName(name string) string {
+	kind, of, _ := strings.Cut(name, " ")
+	says, ok := map[string]string{"writer": "Saves changes", "intake": "Takes in events", "compaction": "Tidies its data"}[kind]
+	switch {
+	case !ok:
+		return name
+	case of == "":
+		return says
+	}
+	return says + ", " + of
+}
+
+// ownJobWords is what one of the Engine's own jobs does now.
+func ownJobWords(j engine.JobLook, now time.Time) string {
+	says := "idle"
+	switch {
+	case j.Unread != "":
+		return "unread: " + j.Unread
+	case j.BusyWith != "":
+		says = "busy"
+		if at, err := time.Parse(time.RFC3339, j.BusySince); err == nil {
+			says += " since " + clockWords(at, now)
+		}
+	}
+	if j.Waiting != nil && *j.Waiting > 0 {
+		says += fmt.Sprintf(" · %d waiting", *j.Waiting)
+		if j.LongestWaitS != nil {
+			says += fmt.Sprintf(", the oldest %d s", *j.LongestWaitS)
+		}
+	}
+	return says
 }
 
 // accountsRow is the accounts the switcher holds, as skein doctor reads them:
@@ -298,6 +403,13 @@ func permissionsRow(fleets []modeFleet) tui.MacRow {
 	} else if len(unread) > 1 {
 		r.Text += fmt.Sprintf(" · %d fleets are unread", len(unread))
 	}
+	r.Page = &tui.MacPage{Edge: plural(all, "agent", "agents"), Lines: modeLines(fleets), Typed: names.Tool + " " + names.Doctor}
+	return r
+}
+
+// modeLines is every mode an agent has, the most open first, with who has it,
+// then the fleets nobody read.
+func modeLines(fleets []modeFleet) []tui.MacLine {
 	var lines []tui.MacLine
 	for _, m := range modeWords() {
 		var who []tui.MacLine
@@ -320,9 +432,7 @@ func permissionsRow(fleets []modeFleet) tui.MacRow {
 			lines = append(lines, tui.MacLine{Text: f.name + "   unread: " + f.unread, Dim: true})
 		}
 	}
-	lines = append(lines, tui.MacLine{Text: "permission_mode in a fleet's files sets it. An agent's next start takes it.", Dim: true})
-	r.Page = &tui.MacPage{Edge: plural(all, "agent", "agents"), Lines: lines, Typed: names.Tool + " " + names.Doctor}
-	return r
+	return append(lines, tui.MacLine{Text: "permission_mode in a fleet's files sets it. An agent's next start takes it.", Dim: true})
 }
 
 // floorRow is who puts the policy floor in place, and its page: what it holds

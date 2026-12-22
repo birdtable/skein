@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -135,6 +137,51 @@ func TestAnAccountsUseSaysWhatItIsAShareOf(t *testing.T) {
 		}
 		if got := nearlyUsed(c.session) || nearlyUsed(c.week); got != c.nearly {
 			t.Errorf("%q is nearly used: %v, not %v", c.want, got, c.nearly)
+		}
+	}
+}
+
+// lookedEngine answers skein engine's reads, and nothing else.
+type lookedEngine struct {
+	run  spec.EngineOwnRun
+	jobs spec.EngineJobs
+	keep []spec.Keeping
+}
+
+func (l lookedEngine) OwnRun(context.Context) (spec.EngineOwnRun, error) { return l.run, nil }
+func (l lookedEngine) Jobs(context.Context) (spec.EngineJobs, error)     { return l.jobs, nil }
+func (l lookedEngine) Keeping(context.Context) ([]spec.Keeping, error)   { return l.keep, nil }
+
+// The Engine's page says how it started, what keeps it up or when it stops by
+// itself, when it was last down and that it does not start at login, which is
+// how it comes; and its own jobs in plain words.
+//
+// What it costs when this fails: a person takes an Engine that rests for one
+// that broke, or looks for its own work among the job slots.
+func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 13, 0, 0, 0, time.Local)
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 22, h, m, 0, 0, time.Local) }
+	three := 3
+	rests := at(14, 20)
+	for _, c := range []struct {
+		run  spec.EngineOwnRun
+		want []string
+	}{
+		{spec.EngineOwnRun{StartedAt: at(12, 11), StartedBy: spec.EngineStartedByHand, NeededBy: "acme's hub runs", Gap: &spec.EngineGap{From: at(11, 45), To: at(12, 11)}},
+			[]string{"Started          by a command", "Stays up because acme's hub runs", "Last down        11:45–12:11, 26 min", "Start at login   off · it stops by itself", "Saves changes, acme   idle · 3 waiting", "Tidies its data   idle"}},
+		{spec.EngineOwnRun{StartedAt: at(9, 2), StartedBy: spec.EngineStartedByService, AtLogin: true, RestsAt: &rests},
+			[]string{"Started          at login", "Stops by itself  at 14:20, nothing needs it", "Start at login   on · it starts when you log in"}},
+	} {
+		got, err := engine.Look(t.Context(), lookedEngine{run: c.run, jobs: spec.EngineJobs{Jobs: []spec.JobState{{Name: "writer acme", Waiting: &three}, {Name: "compaction"}}}}, func() time.Time { return now })
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := pageText(enginePage(got, now))
+		for _, w := range c.want {
+			if !strings.Contains(text, w) {
+				t.Errorf("the page lacks %q:\n%s", w, text)
+			}
 		}
 	}
 }

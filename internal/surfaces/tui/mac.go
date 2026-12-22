@@ -158,7 +158,7 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 		why := wordUnread
 		for _, r := range m.mac {
 			if r.Name == m.macPage && r.Unread != "" {
-				why += ": " + r.Unread
+				why = wordUnread + ": " + r.Unread
 			}
 		}
 		return title, "", m.wrap(why, true)
