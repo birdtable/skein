@@ -14,9 +14,11 @@ import (
 // read is the loop's Read of this fleet, over this machine; readKept is
 // send's and start's, from what the Engine's worker kept while it is young,
 // its age said (loop.Crew.ReadKept). Each reads every agent's held notes
-// in one list (inbox.ReadOnce).
+// in one list (inbox.ReadOnce) and asks for the ledger once (ledgerOnce).
 func (fl *crew) read(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
+	_, end := fl.ledgerOnce()
+	defer end()
 	fl.Read(ctx, fl.reading())
 }
 
