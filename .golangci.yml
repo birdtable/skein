@@ -747,6 +747,16 @@ linters:
             - github.com/birdtable/skein/internal/adapters/service
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-signalblock:
+          list-mode: lax
+          files: ["**/internal/adapters/signalblock/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/signalblock
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-signer:
           list-mode: lax
           files: ["**/internal/adapters/signer/**", "!$test"]

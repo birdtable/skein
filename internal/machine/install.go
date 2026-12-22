@@ -7,6 +7,7 @@ package machine
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -21,6 +22,17 @@ func Runnable(p string) bool {
 	}
 	_, err := exec.LookPath(p)
 	return err == nil
+}
+
+// Program is the full path of the program a command line's first word
+// names, by exec.LookPath, or its error: a file only the current folder
+// holds is exec.ErrDot, as a command run by that name gets.
+func Program(name string) (string, error) {
+	p, err := exec.LookPath(name)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(p)
 }
 
 // OnPATH is the first file called name on PATH that this user may run, or
