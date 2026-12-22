@@ -38,7 +38,7 @@ func (s *stand) Retire(_ context.Context, _ spec.Handle, p spec.Settled) error {
 	}
 	return nil
 }
-func (s *stand) Prune(context.Context, string, bool) { s.done = append(s.done, "prune") }
+func (s *stand) Prune(context.Context, Stopping, bool) { s.done = append(s.done, "prune") }
 
 // closes is a launcher that counts its closes.
 type closes struct {

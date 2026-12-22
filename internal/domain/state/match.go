@@ -8,6 +8,7 @@ package state
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/go-files/confine"
@@ -30,7 +31,8 @@ const (
 // Match is the agent rd is, and how, or "" for a record no agent matches,
 // which is listed and left alone (R2). env is the session's SKEIN_AGENT
 // where the reader knows it, "" where it does not. same is asked of a folder
-// that is an agent's but for letter case; nil leaves it unread, and no match.
+// that may be an agent's in another spelling (alike); nil leaves it unread,
+// and no match.
 func Match(rd spec.SessionRead, env string, cands []contract.Candidate, same spec.SameFolder) (string, How) {
 	if agent, how := matchByID(rd.Record, env, cands); how != "" {
 		return agent, how
@@ -64,7 +66,7 @@ func matchByID(r spec.Session, env string, cands []contract.Candidate) (string, 
 }
 
 // matchByPath is the agent whose folder is cwd, resolved, or "" for none. One
-// that may be cwd in another letter case, unread, is no match.
+// that may be cwd in another spelling, unread, is no match.
 func matchByPath(cwd string, cands []contract.Candidate, same spec.SameFolder) (string, How) {
 	if cwd == "" {
 		return "", ""
@@ -119,18 +121,37 @@ func resolved(path string) (string, error) {
 }
 
 // oneFolder is whether a and b, resolved, are one folder: by their text, and
-// by same where they differ in letter case alone, which only the file system
+// by same where they may be two spellings of one, which only the file system
 // can settle.
 func oneFolder(a, b string, same spec.SameFolder) spec.Tri {
 	switch {
 	case a == b:
 		return spec.Yes
-	case !strings.EqualFold(a, b):
+	case !alike(a, b):
 		return spec.No
 	case same == nil:
 		return spec.Unread
 	}
 	return same(a, b)
+}
+
+// alike is whether a and b may be two spellings of one folder: name by name,
+// they differ in letter case alone, or one is a short name.
+func alike(a, b string) bool {
+	sep := string(filepath.Separator)
+	return slices.EqualFunc(strings.Split(a, sep), strings.Split(b, sep), func(x, y string) bool {
+		return strings.EqualFold(x, y) || shortName(x) || shortName(y)
+	})
+}
+
+// shortName is whether name has the shape of the 8.3 name Windows gives a
+// folder beside its own, as BUILDE~1 for builder-2: up to 8 characters that
+// end in a tilde and a number, and an extension of up to 3. The digits say
+// nothing of which folder it is, so only the shape is read here.
+func shortName(name string) bool {
+	base, ext, _ := strings.Cut(name, ".")
+	head, n, ok := strings.Cut(base, "~")
+	return ok && head != "" && n != "" && strings.Trim(n, "0123456789") == "" && len(base) <= 8 && len(ext) <= 3
 }
 
 // Within is whether path is dir or a folder under it, or may be (Inside): a
@@ -141,8 +162,8 @@ func Within(path, dir string, same spec.SameFolder) bool {
 }
 
 // Inside is whether path is dir or a folder under it, links followed, and in
-// another letter case where same says it is one folder. A side that can't be
-// resolved, and a case same can't settle, is Unread.
+// another spelling where same says it is one folder. A side that can't be
+// resolved, and a spelling same can't settle, is Unread.
 func Inside(path, dir string, same spec.SameFolder) spec.Tri {
 	rd, derr := resolved(dir)
 	rp, perr := resolved(path)

@@ -70,9 +70,9 @@ type Closing interface {
 	// it is clean and pushed, with what was counted.
 	Unsaved(ctx context.Context, dir string, made bool) (string, spec.Settled)
 	// Retire takes away what the launcher made for a closed session, and
-	// Prune its old scratch.
+	// Prune its old scratch, s being the session as it was closed.
 	Retire(ctx context.Context, h spec.Handle, s spec.Settled) error
-	Prune(ctx context.Context, agent string, stood bool)
+	Prune(ctx context.Context, s Stopping, stood bool)
 	// Holds is the fleet's holds, of the agents held down.
 	Holds() plan.Holds
 	// Log records e, done already: ctx's end does not stop it.
@@ -185,7 +185,7 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 			c.Stand.Log(ctx, s.Name, FailedAction, "retiring its workspace: "+err.Error(), nil)
 		}
 	}
-	c.Stand.Prune(ctx, s.Name, stood) // its old scratch, as skein prune takes it
+	c.Stand.Prune(ctx, s, stood) // its old scratch, as skein prune takes it
 	return StopOutcome{Closed: true, Stood: stood}
 }
 
