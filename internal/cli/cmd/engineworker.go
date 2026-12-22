@@ -43,18 +43,18 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 // (spec.Workers.Inside): EngineWorker's Commands and rounds, in the
 // environment ctx carries, until ctx ends. It writes no log of its own, its
 // rounds' lines being their fleet's session's (Lines), and neither holds nor
-// tells the process's Go memory, which is every fleet's. It returns nil once
-// ctx ended, and otherwise why the loop did not run on.
+// tells the process's Go memory, which is every fleet's, nor measures its
+// rounds' cost, whose counts are the process's too. It returns nil once ctx
+// ended, and otherwise why the loop did not run on.
 func FleetLoop(ctx context.Context, f spec.Fleet) error {
 	fl, code := workerFleet(ctx, EngineWorkerOptions{Fleet: f.File})
 	if fl == nil {
 		return fmt.Errorf("the fleet at %s could not be opened: exit %d", f.File, code)
 	}
-	cost := workerRounds(fl)
 	if EngineRows != nil {
 		fl.Rows = agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
 	}
-	code = withCommands(ctx, fl, f.File, cost, func(ctx context.Context) int { return watchMeasured(ctx, fl, cost) })
+	code = withCommands(ctx, fl, f.File, nil, func(ctx context.Context) int { return watchMeasured(ctx, fl, nil) })
 	if ctx.Err() == nil {
 		return fmt.Errorf("its loop ended by itself: exit %d", code)
 	}

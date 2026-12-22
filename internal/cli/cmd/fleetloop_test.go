@@ -17,10 +17,12 @@ import (
 // A fleet's loop in a process of several fleets is the fleet's worker by
 // the environment its context carries, the process's naming none: it
 // answers the fleet's Command, in that environment, and returns no error
-// once it is told to end. A roster that can't be opened is its error.
+// once it is told to end. It reads no CPU time, the process's being every
+// fleet's. A roster that can't be opened is its error.
 //
 // What it costs when this fails: a fleet's Commands wait unanswered inside
-// the Engine, or run in the Engine's own environment.
+// the Engine, or run in the Engine's own environment; or one fleet's rounds
+// are said to cost what every fleet's did.
 func TestAFleetsLoopAnswersInTheEnvironmentItsContextCarries(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
@@ -31,7 +33,7 @@ func TestAFleetsLoopAnswersInTheEnvironmentItsContextCarries(t *testing.T) {
 	t.Setenv(engineFleetVar, "")
 	t.Setenv("TMUX_TMPDIR", "/the/engine's")
 	acme := spec.Fleet{Name: "acme", File: file, Env: map[string]string{"TMUX_TMPDIR": "/the/fleet's"}}
-	vars := engine.WorkerEnv(os.Environ(), acme, engineFleetVar)
+	vars := engine.WorkerEnv(os.Environ(), acme, engineFleetVar) // not a child's environment
 	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(t.Context(), envDirs(t).Home)}
 	ran := make(chan string, 1)
 	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
@@ -44,6 +46,10 @@ func TestAFleetsLoopAnswersInTheEnvironmentItsContextCarries(t *testing.T) {
 	})
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 1), cmds: []spec.EngineCommand{{ID: "c1", Command: names.Start, Args: args, Plan: "p"}}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
+	swap(t, &OwnCPU, func() (time.Duration, error) {
+		t.Error("the process's CPU time was read as the fleet's")
+		return 0, nil
+	})
 	t.Cleanup(environ.MustBeCarried())
 
 	ctx, cancel := context.WithTimeout(environ.With(t.Context(), filepath.Dir(file), vars), 20*time.Second)

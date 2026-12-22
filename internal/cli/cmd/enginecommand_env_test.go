@@ -182,7 +182,7 @@ func TestACommandInItsCallersEnvironmentIsStillItsFleetsWorkers(t *testing.T) {
 	t.Setenv(engineFleetVar, "acme") // the Engine started it
 	do(t.Context())
 
-	vars := engine.WorkerEnv(os.Environ(), spec.Fleet{Name: "acme"}, engineFleetVar)
+	vars := engine.WorkerEnv(os.Environ(), spec.Fleet{Name: "acme"}, engineFleetVar) // not a child's environment
 	t.Setenv(engineFleetVar, "")
 	t.Cleanup(environ.MustBeCarried())
 	do(environ.With(t.Context(), home, vars))

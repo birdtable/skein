@@ -32,7 +32,6 @@ func bareGoroutines() map[string]int {
 		"internal/adapters/daylog/daylog.go":  1,
 		"internal/app/engine/memory.go":       1,
 		"internal/app/engine/workermemory.go": 1,
-		"internal/app/enginecmd/enginecmd.go": 1,
 
 		// a person's command, never a round
 		"internal/adapters/proc/engine.go":       1, // starts the Engine, where none is up
