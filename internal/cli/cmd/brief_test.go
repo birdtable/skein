@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,7 +20,7 @@ func registerAcme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
+	state := filepath.Join(envDirs(t).State)
 	e := spec.ProjectEntry{Name: "acme", File: file, Registered: time.Date(2026, 10, 21, 8, 0, 0, 0, time.UTC)}
 	if err := projectfake.At(state).PutProject(t.Context(), e); err != nil {
 		t.Fatal(err)

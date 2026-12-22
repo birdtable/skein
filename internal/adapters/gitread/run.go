@@ -191,8 +191,10 @@ func writeVerb(parent context.Context, limit time.Duration, dir string, v gitrun
 
 // loginWrite runs v, a Login verb, through writeVerb. On git 2.54 and later
 // gitrun refuses a verb whose configuration names a config hook, which no
-// pin turns off; where the account's global config names one, loginWrite
-// runs v once more with NoAccount: the account's credential helpers
+// pin turns off (on git 2.56, only a hook on an event v's run may fire: an
+// ls-remote fires none and runs as any account's); where gitrun refuses for
+// the account's global config, loginWrite runs v once more with NoAccount:
+// the account's credential helpers
 // alone of its config, in its own home, so the login is made and the
 // account's hook neither refuses it nor runs. Every other account logs in
 // as before, its url rewrites and ssh command read. A hook the repository's

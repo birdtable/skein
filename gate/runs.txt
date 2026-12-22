@@ -7,6 +7,9 @@
 
 claude internal/adapters/runtime/claude
 codex internal/adapters/runtime/codex
+# env is looked up, never started here (tmuxexec.go): whether the machine has the env program
+# a default-home session's command line starts inside tmux, which Windows has none of.
+env internal/adapters/launcher/tmux
 go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine

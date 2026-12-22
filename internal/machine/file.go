@@ -899,7 +899,7 @@ func (c Config) check() error {
 		case !ok || owner == "" || name == "" || strings.Contains(name, "/") || strings.Contains(repo, ".."):
 			errs = append(errs, fmt.Errorf("clones: %q is not a repo as owner/name", repo))
 		case p != "~" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p):
-			errs = append(errs, fmt.Errorf("clones.%q: %q is not a folder from / or ~/", repo, p))
+			errs = append(errs, fmt.Errorf("clones.%q: %q is not a folder's absolute path or one from ~/", repo, p))
 		}
 	}
 	if v := c.Git.StatusTimeout; v != "" {

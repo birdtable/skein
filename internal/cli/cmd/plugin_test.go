@@ -140,7 +140,7 @@ func TestTheInstalledSkeinWritesTheMachinesPlugin(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(m.conf, "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = \""+m.candidate+"\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = '"+m.candidate+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got, from := installedSkein(envDirs(t)); got != m.candidate || !strings.Contains(from, "machine.toml") {
@@ -190,7 +190,7 @@ func TestASkeinPathThatDoesNotRunFailsClosed(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(m.conf, "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = \""+missing+"\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = '"+missing+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	want := "machine.toml [skein] path names " + missing + ", which does not run"

@@ -1,0 +1,2 @@
+body: '- On Windows a start no longer waits at Claude''s trust dialog: skein writes and reads a folder''s trust under the key Claude Code itself uses there, the path with forward slashes (`C:/Users/...`), where it wrote `C:\Users\...`, a key Claude does not read. The plan''s line names that key. On Linux and macOS nothing changes.'
+time: 2026-12-22T04:05:00.000000+01:00

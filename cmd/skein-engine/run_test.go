@@ -95,7 +95,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
 	deep := filepath.Join(home, strings.Repeat("a-folder-deep-under-the-home/", 4))
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": deep, "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
+	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": deep, "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
 	if n := len(filepath.Join(deep, "skein", door.Folder, door.Name)); n <= 108 {
 		t.Fatalf("the state folder is %d bytes with the socket's name, short enough for a socket's path", n)
 	}
@@ -106,7 +106,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 		t.Errorf("an argument: %d %q", code, refused.String())
 	}
 
-	standing := scheduleIn(t, home)
+	standing := scheduleIn(t, home, foldersIn(t, env).Config)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -121,7 +121,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.Join(resolved, "r", "skein", door.Folder, door.Name); addr != want {
+	if want := filepath.Join(resolved, "r", "skein", door.Folder, door.Name); !aPipe(t, addr) && addr != want {
 		t.Errorf("it listens at %s, not in the run folder's %s", addr, want)
 	}
 	ownsItsDatabases(t, getenv, addr, home)
@@ -132,11 +132,11 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	stopped(t, done, said, addr)
 }
 
-// scheduleIn writes home's machine file a schedule, so the engine backs up as
-// it starts, and gives the folder it backs up into.
-func scheduleIn(t *testing.T, home string) string {
+// scheduleIn writes home's machine file, in skein's config folder conf, a
+// schedule, so the engine backs up as it starts, and gives the folder it
+// backs up into.
+func scheduleIn(t *testing.T, home, conf string) string {
 	t.Helper()
-	conf := filepath.Join(home, ".config", "skein")
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
 	}

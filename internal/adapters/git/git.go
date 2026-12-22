@@ -20,7 +20,8 @@
 // As internal/adapters/gitread does, it runs git with the repository's hooks and
 // fsmonitor off, so a clone's config runs no program as skein's user around
 // the agent's guards (#231), and with none of git's repository variables, so
-// a git hook's GIT_DIR never redirects it (#210).
+// a git hook's GIT_DIR never redirects it (#210). No command line here
+// states a hooks setting of its own: gitrun's holds (write).
 package git
 
 import (
@@ -100,14 +101,12 @@ func CloneArgv(url, dir string) ([]string, error) {
 	if strings.HasPrefix(url, "-") || strings.HasPrefix(dir, "-") {
 		return nil, fmt.Errorf("%q is not a URL or a folder git is given", url+" "+dir)
 	}
-	return append(hooksOff(), "clone", "--quiet", "--", url, dir), nil
+	return append(start(), "clone", "--quiet", "--", url, dir), nil
 }
 
-// hooksOff is the start of every command line: git with the repository's
-// hooks and fsmonitor off.
-func hooksOff() []string {
-	return []string{program, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}
-}
+// start is the start of every command line, the program alone: the hooks
+// and fsmonitor settings are gitrun's (write), and no line states its own.
+func start() []string { return []string{program} }
 
 // program is the one program this package runs.
 const program = "git"
@@ -122,7 +121,7 @@ func AddArgv(main, dir, branch string, base workspace.Ref, create bool) ([]strin
 	if main == "" || dir == "" || branch == "" {
 		return nil, errors.New("a worktree needs its main clone, its folder and its branch")
 	}
-	argv := append(hooksOff(), "-C", main, "worktree", "add")
+	argv := append(start(), "-C", main, "worktree", "add")
 	if !create {
 		return append(argv, dir, branch), nil
 	}

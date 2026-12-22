@@ -1,5 +1,6 @@
 // Package door is skein-engine's socket: a Unix socket in a folder only its
-// owner may enter, which answers "are you up" with the contract the engine
+// owner may enter, or, where go-socket gives a named pipe's address for that
+// folder, a pipe only this account may open, which answers "are you up" with the contract the engine
 // speaks, spec.DoorVersion, and takes "own this fleet", "let it go" and
 // the read of what the engine owns, which a Keeper answers. go-files' trust
 // makes the folder private, or refuses one that is not, go-socket's listen
@@ -14,7 +15,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
@@ -35,7 +35,9 @@ const (
 	Mode       = fs.FileMode(0o600)
 )
 
-// ErrNotHere is the socket asked of a system with no Unix socket, Windows.
+// ErrNotHere is the socket asked of a system go-socket listens on in no
+// way. Open gives it on none today: where there is no Unix socket the door
+// is a named pipe.
 var ErrNotHere = fmt.Errorf("skein-engine's socket is a Unix socket, which this system does not have: %w", errors.ErrUnsupported)
 
 // Dir is the socket's folder under skein's sockets folder sockets.
@@ -77,7 +79,9 @@ type Door struct {
 // k: the folder made private (0700) where it is not there, and refused
 // where it is there and another account may enter it; the socket 0600. A
 // live socket there, or a file that is not one, is refused and left as it
-// is. A connection from any account but this one is closed as it is
+// is. A pipe is named for the folder, owned by this account and opened by
+// it and the system alone as it is made, and a pipe already at the name is
+// refused, never joined. A connection from any account but this one is closed as it is
 // accepted, before a byte of it is read: the modes are not the only guard.
 func Open(ctx context.Context, folder string, k Keeper) (*Door, error) {
 	me, err := trust.Account()
@@ -97,12 +101,8 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 		return nil, fmt.Errorf("skein-engine's socket folder %q is not an absolute path", folder)
 	}
 	folder = filepath.Clean(folder)
-	addr, err := listen.Local(folder, Name)
-	if err != nil {
+	if _, err := listen.Local(folder, Name); err != nil {
 		return nil, err
-	}
-	if isPipe(addr) {
-		return nil, ErrNotHere
 	}
 	root, err := trust.MkdirPrivate(folder, trust.Who{})
 	if err != nil {
@@ -112,22 +112,25 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 	if err := root.Close(); err != nil {
 		return nil, err
 	}
-	if addr, err = listen.Local(dir, Name); err != nil {
+	addr, err := listen.Local(dir, Name)
+	if err != nil {
 		return nil, err
+	}
+	// A pipe has no mode: go-socket gives it to this account alone as it is
+	// made, and refuses a mode asked of one.
+	var opts []listen.ListenOption
+	if !spec.IsPipe(addr) {
+		opts = append(opts, listen.SocketMode(Mode))
 	}
 	setup, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	l, err := listen.Listen(setup, addr, listen.SocketMode(Mode))
+	l, err := listen.Listen(setup, addr, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
 	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
 	return &Door{l: l, k: k, c: newCommands(time.Now)}, nil
 }
-
-// isPipe is whether addr, as listen.Local gives it, is a named pipe's:
-// Windows', where a Unix socket's path is on every other system.
-func isPipe(addr string) bool { return strings.HasPrefix(addr, `\\.\pipe\`) }
 
 // Addr is the socket's path.
 func (d *Door) Addr() string { return d.l.Addr().String() }

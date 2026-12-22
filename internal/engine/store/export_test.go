@@ -3,6 +3,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -164,5 +165,30 @@ func TestAnExportRefusesAndLeavesNoHalf(t *testing.T) {
 	defer func() { _ = mem.Close() }()
 	if _, _, err := mem.Export(t.Context(), "first"); err == nil {
 		t.Error("an export of a database in memory is not refused")
+	}
+}
+
+// An export's sum lists its files by a path with a /, whatever system wrote
+// it, so the check on a Mac reads an export a Windows PC wrote, and an old
+// one on a Mac's disk still checks.
+//
+// What it costs when this fails: an export copied to another machine fails
+// its check there, and reads as altered when it is whole.
+func TestAnExportsSumNamesItsFilesTheSameOnEverySystem(t *testing.T) {
+	t.Parallel()
+	_, dir, m := exported(t)
+	if len(m.Tables) == 0 {
+		t.Fatal("the export holds no table, so the listing proves nothing")
+	}
+	b, err := os.ReadFile(filepath.Join(dir, sumFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sum exportSum
+	if err := json.Unmarshal(b, &sum); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sum.Listing, `\`) || !strings.Contains(sum.Listing, "\t"+manifestFile+"\t") || !strings.Contains(sum.Listing, "\tfacts.parquet\t") {
+		t.Errorf("the listing is not the files of data, each by its name alone:\n%s", sum.Listing)
 	}
 }

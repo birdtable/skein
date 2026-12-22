@@ -1,11 +1,14 @@
 package proc
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	gp "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // StartEngine starts program, the Engine's, as a person's terminal would:
@@ -21,12 +24,33 @@ func StartEngine(program, log string, env []string) (int, error) {
 		return 0, fmt.Errorf("the Engine's log: %w", err)
 	}
 	defer out.Close() //nolint:errcheck // the Engine holds its own copy
-	tree, err := gp.Start(gp.Detached{Path: program, Env: env, Output: out})
+	tree, err := gp.Start(engineDetached(program, env, out))
 	if err != nil {
-		return 0, err
+		return 0, startErr(err)
 	}
 	if tree.Leader == nil {
 		return 0, fmt.Errorf("%s was not started", program)
 	}
 	return tree.Leader.Pid(), nil
+}
+
+// startErr is a failed start's err, with the way out where a Windows job
+// lets nothing leave it. An Engine started inside that job could end with it,
+// so none is started there.
+func startErr(err error) error {
+	if errors.Is(err, gp.ErrNoBreakaway) {
+		return fmt.Errorf("this shell runs in a Windows job that lets no program leave it, and the Engine could end with it: run %s in a new terminal window, opened from the Start menu (%w)", reasons.StartEngine(), err)
+	}
+	return err
+}
+
+// engineDetached is how StartEngine starts the Engine. Breakaway takes it out
+// of every job the starting command sits in, so an Engine a skein command
+// auto-starts inside a psmux pane's kill-on-close job does not die when that
+// pane closes; AllowBreakaway lets the worker it starts, and the session host
+// below that, break away in turn (go-proc Detached docs). Where one of those
+// jobs allows no breakaway nothing is started (startErr). Both are no-ops off
+// Windows.
+func engineDetached(program string, env []string, out *os.File) gp.Detached {
+	return gp.Detached{Path: program, Env: env, Output: out, Breakaway: true, AllowBreakaway: true}
 }

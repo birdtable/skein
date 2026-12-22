@@ -1,6 +1,7 @@
 package read
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,11 +46,11 @@ func TestASecretInAMessageIsRedactedByItsRule(t *testing.T) {
 // letter or a digit made a dash.
 func TestAWorkingFoldersTranscriptsAreWhereClaudePutsThem(t *testing.T) {
 	for cwd, want := range map[string]string{
-		"/acme-home/agents/hub":     "/c/projects/-acme-home-agents-hub",
-		"/Users/you/src/acme.fleet": "/c/projects/-Users-you-src-acme-fleet",
-		"/srv/a_b c":                "/c/projects/-srv-a-b-c",
+		"/acme-home/agents/hub":         "/c/projects/-acme-home-agents-hub",
+		"/Users/someone/src/acme.fleet": "/c/projects/-Users-someone-src-acme-fleet",
+		"/srv/a_b c":                    "/c/projects/-srv-a-b-c",
 	} {
-		if got := ProjectDir("/c", cwd); got != want {
+		if got := filepath.ToSlash(ProjectDir("/c", cwd)); got != want {
 			t.Errorf("%s: %s, want %s", cwd, got, want)
 		}
 	}

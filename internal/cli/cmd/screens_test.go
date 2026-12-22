@@ -52,17 +52,17 @@ func acme(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"101.json": `{"pid":101,"cwd":"` + filepath.Join(agents, "hub") + `","sessionId":"s-hub","status":"busy","procStart":"a"}`,
-		"102.json": `{"pid":102,"cwd":"` + filepath.Join(agents, "shop-lead") + `","sessionId":"s-lead","status":"idle","procStart":"b"}`,
-		"103.json": `{"pid":103,"cwd":"` + clone + `","status":"waiting","procStart":"c"}`,
+		"101.json": `{"pid":101,"cwd":` + js(filepath.Join(agents, "hub")) + `,"sessionId":"s-hub","status":"busy","procStart":"a"}`,
+		"102.json": `{"pid":102,"cwd":` + js(filepath.Join(agents, "shop-lead")) + `,"sessionId":"s-lead","status":"idle","procStart":"b"}`,
+		"103.json": `{"pid":103,"cwd":` + js(clone) + `,"status":"waiting","procStart":"c"}`,
 	} {
 		if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	list := `[{"pid":101,"cwd":"` + filepath.Join(agents, "hub") + `","sessionId":"s-hub","kind":"interactive","status":"busy"},` +
-		`{"pid":102,"cwd":"` + filepath.Join(agents, "shop-lead") + `","sessionId":"s-lead","kind":"interactive","status":"idle"},` +
-		`{"pid":103,"cwd":"` + clone + `","kind":"interactive","status":"waiting"}]`
+	list := `[{"pid":101,"cwd":` + js(filepath.Join(agents, "hub")) + `,"sessionId":"s-hub","kind":"interactive","status":"busy"},` +
+		`{"pid":102,"cwd":` + js(filepath.Join(agents, "shop-lead")) + `,"sessionId":"s-lead","kind":"interactive","status":"idle"},` +
+		`{"pid":103,"cwd":` + js(clone) + `,"kind":"interactive","status":"waiting"}]`
 	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}

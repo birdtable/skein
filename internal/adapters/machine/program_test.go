@@ -47,7 +47,15 @@ func TestAProgramSaysWhenItsFileChanged(t *testing.T) {
 		t.Errorf("the file it started from: %q, want none", why)
 	}
 	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
+		// A system that removes no file a process holds open: an install
+		// there removes it only once nothing holds it, so the hold is given up.
+		t.Logf("a file held open is not removed here (%v), so it is removed with the hold given up", err)
+		if err := running.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if why := p.Changed(); why != "" {
 		t.Errorf("no file there: %q, want none", why)
@@ -68,5 +76,42 @@ func TestAProgramSaysWhenItsFileChanged(t *testing.T) {
 	}
 	if why := (Started{}).Changed(); why != "" {
 		t.Errorf("a program never read: %q, want none", why)
+	}
+}
+
+// TestAProgramReplacedBeforeItsFirstCheckIsSaidReplaced holds a program's
+// file to the one that was there when it started, not the one there at its
+// first check: the file is moved aside, as an install on Windows moves a
+// program that runs, and another put in its place before anything asks.
+//
+// What it costs when this fails: an upgrade reads as the same file written
+// again, so the line that says why the Engine ended names the wrong cause.
+func TestAProgramReplacedBeforeItsFirstCheckIsSaidReplaced(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	path := filepath.Join(dir, "skein")
+	if err := os.WriteFile(path, []byte("v1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Running(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Moved aside and kept, so its number is not free for the new file.
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("v2, longer"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if why := p.Changed(); !strings.Contains(why, path+" was replaced at ") {
+		t.Errorf("another file in its place before the first check: %q, want it said replaced", why)
+	}
+	same, err := Running(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if why := same.Changed(); why != "" {
+		t.Errorf("the file a program just started from: %q, want none", why)
 	}
 }

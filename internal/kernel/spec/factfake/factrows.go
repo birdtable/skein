@@ -112,6 +112,10 @@ func (f *FactRows) PutFacts(_ context.Context, project string, notes []spec.Fact
 func keyOf(id transcriptfact.FileID) fileKey { return fileKey{id.Machine, id.Dev, id.Ino} }
 
 func under(path string, folders []string) bool {
+	if path == "" {
+		return false // a source with no path is under no folder
+	}
+	path = filepath.Clean(path)
 	for _, d := range folders {
 		d = filepath.Clean(d)
 		if path == d || strings.HasPrefix(path, d+string(filepath.Separator)) {

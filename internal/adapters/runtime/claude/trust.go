@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/birdtable/go-files/nowait"
 
@@ -82,6 +83,22 @@ func Boundary(dir string) string {
 	}
 }
 
+// ProjectKey is the key Claude files the folder dir under in a
+// .claude.json's projects: the path with each of the system's separators
+// written /, so C:/Users/someone/acme where the separator is \ (Claude Code
+// 2.1.x's own keys, read off a real file) and the path itself where it is /.
+// A key written with the system's own separator is one Claude no longer
+// writes, and is read by nobody here.
+func ProjectKey(dir string) string { return projectKey(dir, filepath.Separator) }
+
+// projectKey is ProjectKey on a system whose separator is sep.
+func projectKey(dir string, sep rune) string {
+	if sep == '/' {
+		return dir
+	}
+	return strings.ReplaceAll(dir, string(sep), "/")
+}
+
 // ParseTrusted is Trusted over a .claude.json's bytes: root is trusted where
 // it, or a folder above it up to and including upTo, is. upTo "" is no bound;
 // upTo root is root's own key alone.
@@ -95,7 +112,7 @@ func ParseTrusted(b []byte, root, upTo string) (spec.Tri, error) {
 		return spec.Unread, errors.New("it is not the JSON Claude writes: " + err.Error())
 	}
 	for dir := root; ; dir = filepath.Dir(dir) {
-		if p, ok := g.Projects[dir]; ok && p.Trusted != nil && *p.Trusted {
+		if p, ok := g.Projects[ProjectKey(dir)]; ok && p.Trusted != nil && *p.Trusted {
 			return spec.Yes, nil
 		}
 		if dir == upTo || dir == filepath.Dir(dir) {

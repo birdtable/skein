@@ -1,0 +1,2 @@
+body: '- The disk guard, asked about a folder under a path that is a file, now says `not a directory` on Windows as it does on Linux and macOS. It asked the free space of the file there, and said what Windows answers for one.'
+time: 2026-12-22T05:30:00.000000+01:00

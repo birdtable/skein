@@ -306,7 +306,7 @@ func TestAWorktreeMovesWithItsBranch(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(to, "b.txt")); err != nil || string(b) != "b\n" {
 		t.Errorf("the work did not move: %q %v", b, err)
 	}
-	if list := run("worktree", "list", "--porcelain"); !strings.Contains(list, to) || !strings.Contains(list, "refs/heads/skein/builder-2") {
+	if list := run("worktree", "list", "--porcelain"); !strings.Contains(list, filepath.ToSlash(to)) || !strings.Contains(list, "refs/heads/skein/builder-2") {
 		t.Errorf("git does not list the worktree at its new place on its old branch:\n%s", list)
 	}
 	if err := WorktreeMove(context.Background(), filepath.Join(root, "none"), filepath.Join(root, "other")); err == nil {

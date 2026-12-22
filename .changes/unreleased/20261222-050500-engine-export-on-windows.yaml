@@ -1,0 +1,2 @@
+body: '- On Windows an export of a fleet''s database is now written: every export was refused with "walk exports/<name>/data: it is not a clean name inside the root". The folder and its files are named as before, `exports/<name>/data/<table>.parquet`, `manifest.json` and `sum.json`, and `sum.json` lists the files with a `/` on every system, so an export written on one system still checks on another and an export already on disk reads as it did. A backup''s name was never refused and is unchanged.'
+time: 2026-12-22T05:05:00.000000+01:00

@@ -3,6 +3,7 @@ package read
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -188,11 +189,11 @@ func TestAnOutsideSessionShowsWhatTheListSaysOfIt(t *testing.T) {
 		return spec.SessionRead{Record: spec.Session{PID: pid, Name: name, Status: status, Cwd: cwd}, Source: spec.SourceList}
 	}
 	p := &project{f: acme, w: &world{
-		r:        &Reader{cfg: Config{ClaudeHome: "/srv/you/.claude", Observe: observe.Port{}}},
+		r:        &Reader{cfg: Config{ClaudeHome: filepath.FromSlash("/srv/you/.claude"), Observe: observe.Port{}}},
 		table:    proc.Table{7: {PID: 7, PPID: 1, Name: "claude"}, 8: {PID: 8, PPID: 1, Name: "claude"}},
 		projects: []registry.Project{{Name: "tidy", Status: registry.OK, Formation: tidy}},
 		records: []spec.SessionRead{
-			rec(7, "reviewer", spec.StatusIdle, "/srv/you/repos/tidy"),
+			rec(7, "reviewer", spec.StatusIdle, filepath.FromSlash("/srv/you/repos/tidy")), // as the system writes a folder
 			rec(8, "scratch", spec.StatusBusy, "/srv/other"),
 			rec(9, "gone", spec.StatusIdle, "/srv/you/gone"), // not in the table: not alive
 		},

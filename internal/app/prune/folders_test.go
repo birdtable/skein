@@ -70,7 +70,7 @@ func TestEveryFolderIsListedWithTheRosterThatOwnsIt(t *testing.T) {
 	var lines []string
 	for _, f := range got {
 		rel, _ := filepath.Rel(map[string]string{InState: d.State, InHome: d.Data}[f.Where], f.Path)
-		line := f.Where + " " + rel + " " + f.Project + "/" + f.Agent
+		line := f.Where + " " + filepath.ToSlash(rel) + " " + f.Project + "/" + f.Agent
 		if f.Roster == file {
 			line += " owned"
 		}

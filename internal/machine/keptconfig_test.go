@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -55,15 +57,19 @@ func TestMachineTomlIsKeptWhileItAndItsFolderStand(t *testing.T) {
 		t.Fatalf("after the edit the cap reads %d, want 4", got)
 	}
 
-	if err := os.Chmod(dir, 0o707); err != nil {
-		t.Fatal(err)
-	}
-	_, err := ReadConfig(p)
-	if u := (*Untrusted)(nil); !errors.As(err, &u) {
-		t.Errorf("with its folder writable by every account, machine.toml read %v, want it refused", err)
-	}
-	if err := os.Chmod(dir, 0o700); err != nil {
-		t.Fatal(err)
+	if testkit.KeepsModes(t) {
+		if err := os.Chmod(dir, 0o707); err != nil {
+			t.Fatal(err)
+		}
+		_, err := ReadConfig(p)
+		if u := (*Untrusted)(nil); !errors.As(err, &u) {
+			t.Errorf("with its folder writable by every account, machine.toml read %v, want it refused", err)
+		}
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		t.Log("not measured: this system keeps no mode bits, so no chmod opens the folder to every account; the edit and the same-time write are measured")
 	}
 
 	// two writes of one size at one time: only a read of each tells them apart
