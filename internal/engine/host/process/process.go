@@ -26,7 +26,8 @@ import (
 // Config is what the program hands in.
 type Config struct {
 	// Lock is the user's one engine lock, LockName in skein's state folder,
-	// taken before anything opens; "" takes none.
+	// taken before anything opens; "" takes none, and then a socket a
+	// killed engine left is refused and not replaced.
 	Lock string
 	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
 	// folder.
@@ -258,7 +259,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)
 	defer func() { endClock(); <-clocked }() // before the databases close
-	d, err := door.Open(ctx, c.Folder, keeper(c, fl, now))
+	var opts []door.Option
+	if c.Lock != "" { // held since Run began, so a killed engine's socket is this one's to replace
+		opts = append(opts, door.Alone())
+	}
+	d, err := door.Open(ctx, c.Folder, keeper(c, fl, now), opts...)
 	if err != nil {
 		return err
 	}
