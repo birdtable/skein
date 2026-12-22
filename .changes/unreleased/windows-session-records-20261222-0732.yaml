@@ -1,2 +1,0 @@
-body: '- On Windows, skein reads Claude''s session records again. An agent no longer shows as waiting at a dialog with no session while it works or sits idle, and `park` takes an idle one. A wait read from an agent''s pane is told to its lead once, not again after each of the session''s notices.'
-time: 2026-12-22T07:32:00Z

@@ -5,7 +5,6 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // ProcessEnds is the system's notice of a process's end, until ctx ends,
@@ -16,22 +15,24 @@ var ProcessEnds func(ctx context.Context) (spec.ExitWatch, error) //nolint:goche
 // where this system gives no notice of one, said once: an agent that
 // crashes is then found by the safety round, as one whose binding names no
 // process is anywhere.
-func processEnds(ctx context.Context) *plan.Ends {
+func processEnds(ctx context.Context, warn func(string, ...any)) *plan.Ends {
 	if ProcessEnds == nil {
 		return nil
 	}
 	w, err := ProcessEnds(ctx)
 	if err != nil {
-		crashUnseen(err)
+		crashUnseen(warn)(err)
 		return nil
 	}
-	return plan.NewEnds(w, crashUnseen)
+	return plan.NewEnds(w, crashUnseen(warn))
 }
 
-// crashUnseen says what a person loses with no notice of a process's end,
-// and why there is none.
-func crashUnseen(err error) {
-	ui.Warn("an agent that crashes is found at the safety round, not at once: %v", err)
+// crashUnseen says by warn what a person loses with no notice of a process's
+// end, and why there is none.
+func crashUnseen(warn func(string, ...any)) func(error) {
+	return func(err error) {
+		warn("an agent that crashes is found at the safety round, not at once: %v", err)
+	}
 }
 
 // watchEnds hands ends the process of each agent the round read as running.

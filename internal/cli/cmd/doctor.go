@@ -216,7 +216,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 			r.Warnings = append(r.Warnings, fmt.Sprintf("claude %s is a version skein has not read the session list of (tested: %v); it is read tolerantly, and a key it lost reads as unknown", info.Version, tested))
 		}
 	}
-	found, homes, _, err := machineHomes(dirs)
+	found, homes, _, err := machineHomesIn(ctx, dirs)
 	if err != nil {
 		r.Unread = append(r.Unread, "the config homes: "+err.Error())
 		return r
@@ -286,7 +286,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	hostfacts.SSHInto(ctx, cfg.Launcher.SSH, SSHProbe, SSHNeeds, &r.SSH, &r.Unread)
 	on := cfg.Guards.AccountGuard()
 	r.Guard.Account = map[bool]string{true: "on", false: "off"}[on]
-	dir, _ := account.Dir() //nolint:errcheck // no home folder leaves the switcher unread, which the guard's verdict says
+	dir, _ := switcherIn(ctx) //nolint:errcheck // no home folder leaves the switcher unread, which the guard's verdict says
 	g := &guard.Account{Accounts: accountsAt(dir, func() []account.Home { return found.Homes }), On: on, Reserve: cfg.Guards.AccountReserve, Now: now}
 	acct, pickErr := found.Account(account.Auto)
 	v := g.Check(ctx, guard.Start{Account: account.Auto, Acct: acct, PickErr: pickErr})

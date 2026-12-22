@@ -1,2 +1,0 @@
-body: '- `skein job` on Windows makes a run''s own temp folder in the temp folder Windows gives, where it used `\tmp` on whichever drive the command ran from. On every system the run now reads that folder as `TMPDIR`, `TMP` and `TEMP`, so a program that reads `TEMP` alone no longer writes where no run''s end cleans up; each is put back when the run ends. On Linux and macOS the folder is still under `/tmp`.'
-time: 2026-12-22T04:15:00.000000+01:00

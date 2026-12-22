@@ -5,7 +5,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bareclone"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // roundRepairs is the round's first step: a fleet clone a repo's own hook
@@ -15,10 +14,10 @@ import (
 func roundRepairs(ctx context.Context, fl *crew) rosterStep {
 	repaired, left := bareclone.Repair(ctx, GitWrite, fl.Dirs, fl.Roster.Project, fl.By, cloneDirs(fl.Dirs, fl.Roster))
 	for _, r := range repaired {
-		con.Change("%s", r)
+		fl.out().Change("%s", r)
 	}
 	for _, l := range left {
-		ui.Warn("%s", l)
+		fl.warn("%s", l)
 	}
 	return rosterStepOf(ctx, fl.Dirs, fl.Roster, fl.By)
 }

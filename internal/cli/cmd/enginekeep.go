@@ -102,7 +102,9 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string, keep bool) 
 			return code
 		}
 		con.Change("kickstart %s  %s", label, why)
+		notBack := marksRestart(d.State)
 		if err := l.Restart(ctx, label); err != nil {
+			notBack()
 			return ui.Die("could not run %s again: %v", label, err)
 		}
 	default:

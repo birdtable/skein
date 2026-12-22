@@ -26,7 +26,7 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	if err := markAsleep(f, r); err != nil { //nolint:contextcheck // reads the stop files, as readStatus's same call does
 		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
 	}
-	if found, _, _, err := machineHomes(d); err == nil {
+	if found, _, _, err := machineHomesIn(ctx, d); err == nil {
 		for i := range r.Agents {
 			r.Agents[i].Account, r.Agents[i].Note, r.Agents[i].limitUntil = accountOf(found, r.Agents[i].Home, r.Agents[i].Note, fleetNow())
 		}

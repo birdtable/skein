@@ -1,2 +1,0 @@
-body: '- On Windows `skein rename` now moves the agent''s worktree: git was started inside the folder it was asked to move, which Windows moves for no running program, and the rename failed with "failed to move … Permission denied". git now runs in the repository''s main clone on every system, or in its git folder where that is a bare repository or kept elsewhere; on Linux and macOS a rename does what it did.'
-time: 2026-12-22T05:00:00.000000+01:00

@@ -105,7 +105,12 @@ stops it, it ends its workers and closes its databases last, which can take tens
 A tool call that finds the socket closed while the lock is held waits for the Engine to come
 back, asking again every quarter second for up to 10 s from the call's start, and a call that
 finds the Engine down asks once more after half a second, since a swap leaves a moment when
-neither Engine holds the lock. An Engine that answers in that time answers the call. One that
+neither Engine holds the lock. A planned restart says so for as long as that moment lasts:
+`skein engine restart`, an `up` that starts the unit again and an install's swap the login unit
+brings back leave a mark, `engine/restarting.json` in skein's state folder, and while it is
+there a tool call waits as above though nothing holds the lock, and so does `skein send`. The
+Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
+old counts for nothing. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
 doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
 in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
 again in a minute", so an agent asks a person only when the Engine is stopped. The plain
@@ -128,7 +133,7 @@ the retry. The tokens are one set, in `kernel/reasons`:
 |---|---|---|
 | `engine_down` | nothing holds the Engine's lock | no |
 | `engine_rested` | the same, and its last run stopped by itself since nothing needed it | no |
-| `engine_restarting` | it held its lock and took no call for the whole 10 s wait | safe |
+| `engine_restarting` | it held its lock, or a planned restart left its mark, and it took no call for the whole 10 s wait | safe |
 | `engine_slow` | it is up and gave no answer in time, or the call to it failed | safe |
 | `engine_unread` | no answer, and its lock couldn't be read | safe |
 | `door_mismatch` | it and the hook are of two releases | no |

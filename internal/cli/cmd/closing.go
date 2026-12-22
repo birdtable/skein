@@ -4,6 +4,7 @@ package cmd
 // words the command's own apply ends on.
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -18,8 +19,8 @@ import (
 const closingMark = "ends "
 
 // closed ends an apply on e, which the worker also tells its caller.
-func closed(e ui.Ending) int {
-	tell(spec.EngineActionDone, closingMark+e.Word(), e.What()+"\n"+e.Next())
+func closed(ctx context.Context, e ui.Ending) int {
+	tell(ctx, spec.EngineActionDone, closingMark+e.Word(), e.What()+"\n"+e.Next())
 	return ui.End(e)
 }
 

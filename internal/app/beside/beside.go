@@ -19,6 +19,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/derived"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // kept is the name the pieces are kept under, in the fleet's folder of
@@ -91,7 +92,7 @@ func (r *Runner) Start(ctx context.Context, name string, bound time.Duration, wo
 	r.mu.Unlock()
 	r.keep()
 	r.ended.Add(1)
-	go r.run(ctx, p, work)
+	step.Go(ctx, func() { r.run(ctx, p, work) })
 	return true
 }
 
@@ -100,7 +101,11 @@ func (r *Runner) run(ctx context.Context, p Piece, work Work) {
 	defer r.ended.Done()
 	wctx, cancel := context.WithTimeout(ctx, p.Bound)
 	defer cancel()
-	result, err := work(wctx)
+	var result string
+	err := step.Guard(ctx, func() (err error) {
+		result, err = work(wctx)
+		return err
+	})()
 	at := r.now()
 	p.Ended, p.Result = &at, result
 	if err != nil {
