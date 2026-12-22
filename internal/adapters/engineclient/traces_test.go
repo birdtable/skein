@@ -51,7 +51,7 @@ func TestTraces(t *testing.T) {
 // none of them, and is named by Panics only where it holds anything. A
 // tail of today's file alone gives one line here.
 //
-// What it costs when this fails: skein engine log just after midnight
+// What it costs when this fails: skein engine logs just after midnight
 // shows nothing of the night before, or hides a crash's trace.
 func TestTheLogTailReadsBackAcrossItsDays(t *testing.T) {
 	t.Parallel()

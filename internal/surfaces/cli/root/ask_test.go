@@ -159,6 +159,8 @@ var reach = map[string]reachLine{
 	"assign":          {why: "not built"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
 	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
+	"engine enable":   {why: "its write is not built, so it makes no plan: TestEngineEnableAndDisableNeverStartOrStopTheEngine"},
+	"engine disable":  {why: "as engine enable"},
 	"engine stop":     {door: fakeEngine{}},
 	"engine restart":  {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
 	"engine worker":   {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},

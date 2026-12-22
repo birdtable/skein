@@ -116,7 +116,9 @@ $ skein stop builder-2 --apply   # it commits and pushes, then its session close
 
 To stop the fleet: `skein stop --all --apply` stands every running agent down, leads last, and
 refuses any that has unsaved work. `skein down --apply` takes the fleet off the Engine so it does
-not come back at login; it stops no agent. `skein engine stop --apply` stops the Engine itself.
+not come back at login; it stops no agent. `skein engine stop --apply` stops the Engine itself,
+and is refused while agents run
+or a registered project can't be read.
 
 ## What it does
 
