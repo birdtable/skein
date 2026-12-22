@@ -67,6 +67,9 @@ func run(ctx context.Context, path string, argv, unset []string, limit time.Dura
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("%q: did not answer in %s", argv, limit)
+	case err != nil && ctx.Err() != nil:
+		// killed by its caller: the exit it left is not tmux's own answer
+		return nil, fmt.Errorf("%q: %w", argv, ctx.Err())
 	case out.Len() > maxOut:
 		return nil, fmt.Errorf("%q: printed more than %d bytes", argv, maxOut)
 	}
