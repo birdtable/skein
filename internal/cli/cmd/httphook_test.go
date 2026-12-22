@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/hooktoken"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Where machine.toml names the http hook's port and the Engine answers at
@@ -31,7 +32,7 @@ func TestAStartKeepsItsHookTokenInItsSettingsFile(t *testing.T) {
 	}{"served": {served: 48417}, "not served yet": {}, "served by an Engine that was killed": {served: 48417, engine: spec.ErrEngineDown}} {
 		over := x.served != 0 && x.engine == nil
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows keeps skein's folders: each case its own, as newProject's XDG ones
+			t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows keeps skein's folders: each case its own, as newProject's XDG ones
 			p := newProject(t, `project = "acme"
 skein = "0.1"
 launcher = "tmux"
