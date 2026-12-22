@@ -1050,7 +1050,8 @@ tasks:
     deps: [tools-bin]
     vars:
       HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
-      CHANGIE: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie'}
+      # slashes: Windows prints backslashes, which the recipe's shell takes for escapes
+      CHANGIE: {sh: 'p=$(go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie) && echo "$p" | tr "\\\\" /'}
     cmds:
       - cmd: |
           say() { echo "release: $*"; }

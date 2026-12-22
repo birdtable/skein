@@ -87,7 +87,7 @@ func TestALightPushLeavesOnlyTheCompilersToHostedCI(t *testing.T) {
 	if got := compilersOnALightPush(ms, taskfile); len(got) > 0 {
 		t.Errorf("a light push runs %v, each starting a compiler or a test: mark it compiles: true", got)
 	}
-	if full := readWeight(env(map[string]string{"HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": isolate.TempDir(t)}), ms); full.hosted != nil || full.unread != "" {
+	if full := readWeight(env(configAt(t, isolate.TempDir(t), "")), ms); full.hosted != nil || full.unread != "" {
 		t.Errorf("with nothing set, the push leaves %v to hosted CI (unread %q), want none", full.hosted, full.unread)
 	}
 	row := regexp.MustCompile(`(?m)^  - \{id: lint, tier: pre-push,.*$`).FindString(text)
@@ -135,7 +135,7 @@ func TestTheWeightIsTheEnvironmentsThenMachineTomls(t *testing.T) {
 		if c.toml != "" {
 			writeMachine(t, cfg, c.toml)
 		}
-		w := readWeight(env(map[string]string{"HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": cfg, pushGateVar: c.env}), ms)
+		w := readWeight(env(configAt(t, cfg, c.env)), ms)
 		if !slices.Equal(w.hosted, c.hosted) || (c.unread == "" && w.from != c.from) || !strings.Contains(w.unread, c.unread) || (c.unread == "") != (w.unread == "") {
 			t.Errorf("%s: %+v; want hosted %v from %q, unread %q", c.name, w, c.hosted, c.from, c.unread)
 		}
@@ -164,7 +164,7 @@ func TestALightPushSkipsItsCompilersUnderTheHookAlone(t *testing.T) {
 	cfg := isolate.TempDir(t)
 	writeMachine(t, cfg, "[push]\ngate = \"light\"\n")
 	none := filepath.Join(isolate.TempDir(t), "no-skein")
-	light := []string{"XDG_CONFIG_HOME=" + cfg}
+	light := []string{"XDG_CONFIG_HOME=" + cfg, "LOCALAPPDATA=" + cfg}
 	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
 	cases := []struct {
 		name string
@@ -232,7 +232,7 @@ func TestAnUnreadGateOrAFailedSkipLeavesTheTestMembersOut(t *testing.T) {
 			writeMachine(t, cfg, c.toml)
 		}
 		none := filepath.Join(isolate.TempDir(t), "no-skein")
-		out, code := p.run(t, pushEnv(none, append([]string{"XDG_CONFIG_HOME=" + cfg}, c.env...)...), "both")
+		out, code := p.run(t, pushEnv(none, append([]string{"XDG_CONFIG_HOME=" + cfg, "LOCALAPPDATA=" + cfg}, c.env...)...), "both")
 		if code != 0 || p.result("pn.rc") == "" || (p.result("pc.rc") != "") != c.ran {
 			t.Errorf("%s: exit %d, pn ran %v, pc ran %v, want pc ran %v\n%s", c.name, code, p.result("pn.rc") != "", p.result("pc.rc") != "", c.ran, out)
 			continue
@@ -263,6 +263,15 @@ func TestABrokenMembersFileLeavesOutOnlyTheTestMembers(t *testing.T) {
 			t.Errorf("%s: left is %d, want %d:\n%s%s", id, got, want, out.String(), errs.String())
 		}
 	}
+}
+
+// configAt is an environment whose config folder is under cfg, with the push gate's
+// variable as given and a home of the case's own. Windows reads LOCALAPPDATA and
+// USERPROFILE where the rest read XDG_CONFIG_HOME and HOME.
+func configAt(t *testing.T, cfg, gate string) map[string]string {
+	t.Helper()
+	home := isolate.TempDir(t)
+	return map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": cfg, "LOCALAPPDATA": cfg, pushGateVar: gate}
 }
 
 // writeMachine writes text as machine.toml in skein's folder under the config folder cfg.
