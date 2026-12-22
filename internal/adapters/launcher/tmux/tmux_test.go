@@ -174,7 +174,7 @@ func TestTmuxStateReadsThePane(t *testing.T) {
 			t.Errorf("%q: State ran %q, want only %q", c.out, r.ran, want)
 		}
 	}
-	r := &recorder{err: exit(1)}
+	r := &recorder{err: &ExitError{Status: 1, Stderr: "no server running on /tmp/tmux-501/default\n"}}
 	if hs, err := (&Launcher{Run: r.run}).List(ctx, "acme"); err != nil || hs != nil {
 		t.Errorf("no tmux server should be no sessions: %v %v", hs, err)
 	}

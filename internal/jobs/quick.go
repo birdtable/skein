@@ -72,6 +72,8 @@ type QuickRun struct {
 	Host kspec.JobHost
 	// Shell is the shell the run goes through, "" for none (Run.Shell).
 	Shell string
+	// Signals is how the run's signals are held (Run.Signals).
+	Signals *Signals
 }
 
 // RunQuick runs argv, a quick run of the job named name (Quick), at once and
@@ -83,7 +85,7 @@ func RunQuick(ctx context.Context, stop func(), q QuickRun) int {
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(out, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
 	say("skein: %s runs at once, no slot: a quick run of at most %d packages\n", name, j.QuickPackages)
 	stop()
-	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Argv: argv, Out: out, Cores: j.Cores, Env: j.Env, Shell: q.Shell})
+	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Argv: argv, Out: out, Cores: j.Cores, Env: j.Env, Shell: q.Shell, Signals: q.Signals})
 	if err != nil {
 		say("skein: %v\n", err)
 	}

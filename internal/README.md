@@ -188,6 +188,8 @@ same session.
                  in: fake.New, Hold, Exit, ServerGone, Provide, Gone
     adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
                  on kernel/spec's launcher types
+    adapters/signalblock/  spec.SignalBlock: the step that keeps a job's command from signalling a
+                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS alone
     adapters/service/   spec.Service: the watch as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the

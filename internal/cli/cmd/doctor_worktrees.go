@@ -7,11 +7,13 @@ package cmd
 
 import (
 	"context"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/doctor/location"
 	"github.com/birdtable/skein/internal/app/doctor/worktrees"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Disk reads the worktrees doctor walks: cmd/skein's disk adapter, wired as
@@ -27,8 +29,12 @@ func readWorktrees(ctx context.Context, d paths.Dirs, file string, r *DoctorRepo
 	if t == nil {
 		return
 	}
-	lines, warn := jobs.Catching(machineOf(t.Machine).Jobs)
-	r.Jobs, r.Warnings = append(append(r.Jobs, lines...), jobs.ShellJobs(machineOf(t.Machine).Jobs)...), append(r.Warnings, warn...)
+	js := machineOf(t.Machine).Jobs
+	lines, warn := jobs.Catching(js)
+	r.Jobs, r.Warnings = slices.Concat(r.Jobs, lines, jobs.ShellJobs(js), jobs.OutsideJobs(js)), append(r.Warnings, warn...)
+	if w := jobs.BlockWarning(spec.Wired.SignalBlock()); w != "" && len(js) > 0 {
+		r.Warnings = append(r.Warnings, w)
+	}
 	if Disk == nil {
 		return
 	}

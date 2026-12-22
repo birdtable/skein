@@ -264,7 +264,7 @@ func TestABackupWhileWritesGoOnHoldsWholeWritesAlone(t *testing.T) {
 func TestAKilledBackupLeavesNoFileAndTheNextOneIsMade(t *testing.T) {
 	t.Parallel()
 	database := filepath.Join(isolate.TempDir(t), "record.duckdb")
-	if said := killAt(t, killMarker, "in-a-backup", database); !strings.Contains(said, killMarker+" in-a-backup") {
+	if said := killAt(t, "in-a-backup", database); !strings.Contains(said, killMarker+" in-a-backup") {
 		t.Fatalf("the child was killed somewhere else:\n%s", said)
 	}
 

@@ -43,6 +43,7 @@ var (
 	Projects = "projects" // the projects skein knows: list, add, forget (#185)
 	Hook     = "hook"     // the hook entrypoint a runtime runs. Was brief
 	Job      = "job"      // hold a machine-wide heavy-job slot for a command (D28)
+	Confine  = "confine"  //nolint:gochecknoglobals // hidden: the step skein job runs a command through, which sets the block of its signals
 	Warm     = "warm"     //nolint:gochecknoglobals // a command's name, here with the rest: a repo's setup step, run in a worktree where it is due
 	List     = "list"     // hook list: what is passed where
 	Floor    = "floor"    //nolint:gochecknoglobals // hook floor: an agent's start context, by part
@@ -70,7 +71,7 @@ func byKey() map[string]string {
 		"run": Run, "stop": Stop, "restart": Restart, "park": Park, "open": Open, "release": Release, "send": Send, "assign": Assign,
 		"status": Status, "ps": PS, "usage": Usage, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
-		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "warm": Warm, "forge": Forge,
+		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "warm": Warm, "forge": Forge, "confine": Confine,
 		"engine": Engine, "log": Log, "verify": Verify, "backup": Backup, "export": Export,
 		"restore": Restore,
 	}

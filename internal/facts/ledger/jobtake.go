@@ -23,6 +23,9 @@ type Take struct {
 	Start   time.Time `json:"start"`
 	End     time.Time `json:"end"`
 	WaitedS int64     `json:"waited_s"`
+	// Unconfined is why the command could signal any process of the user's:
+	// "" where it could not, and on a line an older skein wrote.
+	Unconfined string `json:"unconfined,omitempty"`
 }
 
 // TakeLine is t's line. by is who took the slot; the line names no Agent,

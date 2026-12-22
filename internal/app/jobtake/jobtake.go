@@ -53,6 +53,7 @@ type Timer struct {
 	h                            History
 	run                          spec.JobRun
 	told                         bool
+	unconfined                   string
 	stopMeasure                  func() Measured
 	// tier and tree are what the run proves of the tree it runs on (Proving),
 	// and treeNow reads the tree again at the release.
@@ -91,6 +92,10 @@ func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) 
 	return waited
 }
 
+// Unconfined has the take say why its command could signal any process of
+// the user's, "" where it could not.
+func (t *Timer) Unconfined(why string) { t.unconfined = why }
+
 // Release frees the slot, then writes the take and the run's end with the
 // command's exit: neither write is under the slot, and one that fails is
 // said and changes nothing else (R9).
@@ -101,7 +106,7 @@ func (t *Timer) Release(ctx context.Context, free func() error, exit int, tell f
 	}
 	_ = free() //nolint:errcheck // a slot is also freed when its holder exits
 	end := time.Now()
-	take := ledger.Take{Job: t.job, Command: t.command, Start: t.taken, End: end, WaitedS: int64(t.taken.Sub(t.asked) / time.Second)}
+	take := ledger.Take{Job: t.job, Command: t.command, Start: t.taken, End: end, WaitedS: int64(t.taken.Sub(t.asked) / time.Second), Unconfined: t.unconfined}
 	if err := ledger.Append(t.d, ledger.TakeLine(t.project, t.agent, take)); err != nil {
 		tell("skein: this %s slot take was not recorded: %v\n", t.job, err)
 	}

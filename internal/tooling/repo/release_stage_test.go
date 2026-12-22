@@ -90,6 +90,15 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 			t.Errorf("release.yml's call has %s: %q, want %q", key, got, want)
 		}
 	}
+	// Linux's engines link in an image named here by digest, never go-release's default, whose arm64
+	// libc.a can't reach the whole of the engine's table; the nightly's dry run links in the same one
+	image := callInput(wf, "engine-image")
+	if !regexp.MustCompile(`^buildpack-deps:noble@sha256:[0-9a-f]{64}$`).MatchString(image) {
+		t.Errorf("release.yml's engine-image is %q, want Ubuntu 24.04's by its digest: linux_arm64 does not link in go-release's default", image)
+	}
+	if night := readRepoFile(t, ".github/workflows/long-runs.yml"); !strings.Contains(night, "\n      engine-image: "+image+"\n") {
+		t.Errorf("long-runs.yml's dry run does not link in %s, release.yml's image: a night would prove another link", image)
+	}
 	for _, target := range []string{"linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64"} {
 		if !strings.Contains(callInput(wf, "engine-targets"), `"target": "`+target+`"`) {
 			t.Errorf("release.yml's call builds no engine for %s", target)

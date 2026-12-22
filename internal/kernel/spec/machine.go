@@ -116,8 +116,11 @@ type SlotHolder struct {
 	Command string `json:"command"`
 	// Shell is the shell the command runs through, interactive, so its
 	// startup files' functions apply: "" where the program runs itself.
-	Shell string    `json:"shell,omitempty"`
-	Since time.Time `json:"since"`
+	Shell string `json:"shell,omitempty"`
+	// Unconfined is why the command may signal any process of the user's:
+	// "" where it can't, and in a slot an older skein job wrote.
+	Unconfined string    `json:"unconfined,omitempty"`
+	Since      time.Time `json:"since"`
 	// Progress is when the holder's command last used CPU time, as skein job
 	// samples its tree once a minute: zero where no sample has read it, which
 	// is never stalled (jobs.Stalled).

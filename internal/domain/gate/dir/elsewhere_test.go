@@ -3,6 +3,8 @@ package dir
 import (
 	"slices"
 	"testing"
+
+	"github.com/birdtable/go-shell/shell"
 )
 
 // TestAPushWhoseRepoIsSetAsideIsUnknown: GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR and env's -C
@@ -48,11 +50,29 @@ func TestAPushWhoseRepoIsSetAsideIsUnknown(t *testing.T) {
 		{"env with another option", "env -u GIT_DIR git push", false},
 		{"the name in a message", `git commit -m "GIT_DIR=x env -C y" && git push`, false},
 		{"GIT_DIR before another program", "GIT_DIR=/o/.git make docs && git push", true},
+		{"env.exe -C", "env.exe -C /o git push", true},
+		{"env by a backslash path", `'C:\tools\ENV' -C /o git push`, true},
+		{"Sudo -D", "Sudo -D /o git push", true},
+		{"sudo run -D", "sudo run -D /o git push", true},
+		{"sudo run", "sudo run git push", false},
+		// Windows knows a variable by its name in any case
+		{"git_dir in small letters", "git_dir=/o/.git git push", true},
+		// a word the shell splits may hold a wrapper of its own
+		{"timeout of words the shell expands", "timeout $T git push", true},
+		{"sudo of words the shell expands", "sudo -u $U git push", true},
+		{"timeout as written", "timeout 60 git push", false},
+		// where the shell's name is one the line expands, nothing says the script is read here
+		{"a shell the line expands", "$x/bash -c 'git push'", true},
+		{"a shell the line expands, by busybox", "busybox $x/sh -c 'git push'", true},
+		{"eval by a path the line expands", "$x/eval 'git push'", true},
+		{"a script the line expands the name of", "bash $x/sh && git push", false},
+		{"a shell of a path as written", "/bin/bash -c 'git push'", false},
+		{"another program the line expands", "$HOME/bin/lint && git push", false},
 		{"env -C before another program", "env -C /o ls && git push", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cmds, err := Of(tc.line)
+			cmds, err := Of(shell.SystemUnix, "/w", tc.line)
 			if err != nil {
 				t.Fatalf("%q: %v", tc.line, err)
 			}

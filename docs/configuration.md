@@ -66,11 +66,29 @@ no dialog follows. It is the dialog's "Continue, and don't ask again" given in a
 shares a conversation's history with the other account, so it is off unless you set it and it
 belongs to the machine, not to a project. Off, the plan says the dialog may appear.
 
+A turn the switch cuts off ends on "This session belongs to another account, so nothing was
+sent", and the session asks which account to use at its next message. `status` shows such an
+agent as `waiting on you`, with what to do.
+
 A switch also drops Remote Control from every session that runs with it (`remote_control`).
-The round after one, each such agent that is idle at its prompt gets one `relink`: skein types
-`/remote-control <project · agent>` into it, the name its start gave, and logs a `relinked`
-line with the account it links on, so it is typed once a switch. A busy session waits for its
-prompt, and a launcher that cannot type logs the loss once, which its next start mends. `[accounts] relink = false` in machine.toml turns the relink off; unset is on.
+After one, skein links each such agent again once it is idle at its prompt, in two steps:
+
+1. The `relink`. skein types `/remote-control` into the session, reads its pane, and presses
+   Enter only on "Enable Remote Control" or on the linked panel's "Continue". It logs
+   `relinked` once the session's own record holds a link, and `unlinked` with why when none
+   comes. It tries three times for one account, then leaves the agent to you. A link it
+   made that is gone later is made again; one your start made, and you turned off, is left. Since Claude Code
+   2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its project.
+   Before that version skein types the full name after it.
+2. The full name, `<project> · <agent>`, which only a start gives. Once the agent has been idle
+   30 seconds, a round of the Engine's worker (or of `up --watch`) parks it and the next one
+   resumes its conversation. That shares the conversation with the new account, so skein does
+   it only with `approve_moves` on, or `account_dialog = "resume"` in the roster, and only when
+   the resume would pass every guard at that moment.
+
+`plan` and `status` name each agent that has no link or the short name, and say why. A launcher
+that cannot type leaves only the second step. `[accounts] relink = false` in machine.toml turns both
+off; unset is on.
 
 **Plans differ in their limits.** A plan has a five-hour window where it has one, a weekly window
 across every model always, and, on some plans, a weekly window of its own for one model. The
@@ -208,6 +226,37 @@ examples = ["npm run gates", "npm run gates:fast", "make race"]
 warn of a rule that catches more than one, of an example two jobs catch and of one that looks
 like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
 package.json or a Makefile, to find them. With no examples, nothing is listed.
+
+## A job's signals
+
+On macOS a command run by `skein job`, and everything it starts, can signal only the processes of
+its own run. A signal to any other process fails with "operation not permitted", so a test that
+kills by a wrong number ends nothing of yours. This is for accidents, not for a program you do not
+trust: the command can still ask launchd or a daemon to act, and an agent can edit machine.toml.
+
+Where macOS can't hold a command to that, `skein job` does not run it. It ends refused and says
+why. `doctor` warns of it before any job runs.
+
+Two kinds of program do not work inside such a run, because macOS refuses them there: one that
+starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. A run
+that ends red says so in its last line. `SKEIN_JOB_CONFINED=1` in the command's environment says it is
+inside one.
+
+A job whose commands have to signal other processes, a restart or a deploy, opts out:
+
+```
+# ~/.config/skein/machine.toml
+[jobs.restart]
+slots = 1
+signals_outside = true   # its commands can signal any process of yours
+```
+
+`check`, `doctor` and `skein job` name each job that opts out. A command's own flags can't.
+
+On Linux and Windows skein does not do this yet. The command runs as it always has, and `skein job`
+says `this run is not confined, it can signal any process of yours` with why. A job that opts out
+says the same. The reason is also in the slot (`skein job --json`) and in the run's `job taken`
+line in the ledger, as `unconfined`.
 
 ## A repo's setup step
 
