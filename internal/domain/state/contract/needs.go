@@ -12,6 +12,10 @@ import (
 // NeedTrust is the note on an agent held at the runtime's folder-trust question.
 const NeedTrust = "trust this folder"
 
+// AtDialog is the note on an agent whose pane runs and whose Claude has no
+// session yet: it waits at a dialog before its first prompt.
+const AtDialog = "its pane runs and Claude has no session yet: answer the dialog in its pane"
+
 // A Need is something a person can do now about an agent. Needs you lists
 // these and nothing else: an account at its limit, a queued start, a crash
 // or a state nobody could read is told where it is, never here, since no

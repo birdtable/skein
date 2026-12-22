@@ -202,7 +202,9 @@ func TestGoSocketIsImportedWhereItIsHeld(t *testing.T) {
 
 // The units that run on every hook call, and the plain binaries
 // once they are made, link no go-socket package and not the approvals
-// socket, read for linux, darwin and windows. cmd/skein-plain is the whole
+// socket, read for linux, darwin and windows; the small hook program,
+// which proves the Engine's socket by its peer, links the peer reader and
+// no listener. cmd/skein-plain is the whole
 // command tree, whose view listens on loopback through go-socket's
 // listen, so it is held to the peer reader and the approvals socket alone.
 //
@@ -215,10 +217,14 @@ func TestPlainLinksNoAdapter(t *testing.T) {
 		units, banned []string
 	}
 	hook := group{units: []string{"./internal/hook", "./internal/app/hooks"}, banned: []string{goSocketListen, goSocketPeer, approvals}}
-	if _, err := os.Stat(filepath.Join(repoRoot, "cmd", "skein-hook")); err == nil {
-		hook.units = append(hook.units, "./cmd/skein-hook")
-	}
 	groups := []group{hook}
+	if _, err := os.Stat(filepath.Join(repoRoot, "cmd", "skein-hook")); err == nil {
+		// The small hook program dials the Engine itself, and proves the
+		// socket is skein-engine's by the peer's account and process
+		// (engineclient's Proven), as skein's hook does through cmd/skein's
+		// wiring: it links the peer reader, never a listener.
+		groups = append(groups, group{units: []string{"./cmd/skein-hook"}, banned: []string{goSocketListen, approvals}})
+	}
 	if _, err := os.Stat(filepath.Join(repoRoot, "cmd", "skein-plain")); err == nil {
 		groups = append(groups, group{units: []string{"./cmd/skein-plain"}, banned: []string{goSocketPeer, approvals}})
 	}
