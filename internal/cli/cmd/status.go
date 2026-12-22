@@ -90,6 +90,7 @@ type AgentStatus struct {
 	// no push gate until it starts through skein.
 	Adopted bool             `json:"adopted,omitempty"`
 	Denied  []observe.Denial `json:"denied,omitempty"` // calls each deny rule refused it today
+	CPU     *observe.CPUUsed `json:"cpu,omitempty"`    // its processes' CPU seconds over the last 12 hours, absent where none was read
 	// several is more than one session matching it, none by anything
 	// stronger than its folder: the plan starts nothing beside them.
 	several bool
@@ -173,8 +174,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markDrift(ctx, f, &r)
 		markPanes(ctx, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
-		markAsked(f, &r)
-		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
+		markUsed(d, f, &r)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
 		r.Worker, r.Unread = statusread.WorkerOf(d, f.Project, r.Unread)
 		markBudgets(ctx, d, f.Path(), &r)
