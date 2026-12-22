@@ -110,7 +110,7 @@ const session1 = "11111111-1111-4111-8111-111111111111"
 // was there, restarts it for nothing, or a dry run writes.
 func TestGoldenTeamPromotesTheSoloAgentAndKeepsItsConfig(t *testing.T) {
 	fake := &fakeLife{}
-	roster, data := grow(t, fake)
+	roster, _ := grow(t, fake)
 	bindTo(t, "tidy", "builder", session1)
 	before := hashOf(t, roster, "builder")
 
@@ -119,7 +119,7 @@ func TestGoldenTeamPromotesTheSoloAgentAndKeepsItsConfig(t *testing.T) {
 	if b, _ := os.ReadFile(roster); code != 0 || string(b) != soloRoster {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
-	golden(t, "team-dry-run.txt", strings.ReplaceAll(out, data, "<data>"))
+	golden(t, "team-dry-run.txt", slashed(out, envDirs(t).Data, "<data>/skein"))
 	says(t, "team", out, "keeps its name", "its session 11111111", "config "+before+" unchanged")
 
 	con.SetDryRun(false)
@@ -247,7 +247,7 @@ func TestTeamWithANewCapRestartsARunningAgentOnItsSession(t *testing.T) {
 // going back changes the agent that stays.
 func TestGoldenRemoveCollapsesATeamOfTwoBackToSolo(t *testing.T) {
 	fake := &fakeLife{}
-	roster, data := grow(t, fake)
+	roster, _ := grow(t, fake)
 	before := hashOf(t, roster, "builder")
 	dryRun(t, false)
 	if _, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core"}) }); code != 0 {
@@ -258,7 +258,7 @@ func TestGoldenRemoveCollapsesATeamOfTwoBackToSolo(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
-	golden(t, "remove-dry-run.txt", strings.ReplaceAll(out, data, "<data>"))
+	golden(t, "remove-dry-run.txt", slashed(out, envDirs(t).Data, "<data>/skein"))
 	says(t, "remove", out, "left as they are", "kinds/lead.toml, which no agent is of now")
 	con.SetDryRun(false)
 	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: roster, Name: "lead"}) }); code != 0 || !strings.Contains(out, "removed lead; 1 agent is left in the roster, and builder is solo again") {

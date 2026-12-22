@@ -69,7 +69,7 @@ func TestRemovePrunesTheAgentsStateFolder(t *testing.T) {
 	if code != 0 || !exists(notes) {
 		t.Fatalf("dry run: exit %d, notes there %v:\n%s", code, exists(notes), out)
 	}
-	says(t, "dry run", out, "delete", "agents/e2e", "no roster names e2e")
+	says(t, "dry run", out, "delete", filepath.Join("agents", "e2e"), "no roster names e2e")
 	con.SetDryRun(false)
 	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: roster, Name: "e2e"}) }); code != 0 || exists(filepath.Dir(filepath.Dir(notes))) {
 		t.Errorf("apply: exit %d, the folder is there %v:\n%s", code, exists(filepath.Dir(filepath.Dir(notes))), out)

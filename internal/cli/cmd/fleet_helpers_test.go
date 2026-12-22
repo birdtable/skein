@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -49,6 +50,22 @@ func js(s string) string {
 		return `""`
 	}
 	return string(b)
+}
+
+// slashed is out with each spelling of the path p, a \ in it escaped or a /
+// or as it is, made name, and what follows it in the path written with /: a
+// golden holds one form of a path. A p with no \ in it is only replaced.
+func slashed(out, p, name string) string {
+	if !strings.Contains(p, `\`) {
+		return strings.ReplaceAll(out, p, name)
+	}
+	for _, form := range []string{strings.Trim(js(p), `"`), p, filepath.ToSlash(p)} {
+		rest := regexp.MustCompile(regexp.QuoteMeta(form) + `((?:[\\/]{1,2}[\w.-]+)*)`)
+		out = rest.ReplaceAllStringFunc(out, func(m string) string {
+			return name + strings.ReplaceAll(strings.ReplaceAll(m[len(form):], `\\`, "/"), `\`, "/")
+		})
+	}
+	return out
 }
 
 func newProject(t testing.TB, roster string) *project {
@@ -95,14 +112,15 @@ func newProject(t testing.TB, roster string) *project {
 // trustHome has the Claude home claude trust the project's home folder, by
 // its path and by dir's real one, as a start's own write leaves it: every
 // agent's folder under it is trusted unless a test writes its own
-// .claude.json, so a test of something else reads no trust dialog.
+// .claude.json, so a test of something else reads no trust dialog. Claude
+// writes a folder's key with / on every system.
 func trustHome(t testing.TB, claude, dir, home string) {
 	t.Helper()
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := fmt.Sprintf(`{"projects":{%q:{"hasTrustDialogAccepted":true},%q:{"hasTrustDialogAccepted":true}}}`, home, filepath.Join(resolved, "home"))
+	b := fmt.Sprintf(`{"projects":{%q:{"hasTrustDialogAccepted":true},%q:{"hasTrustDialogAccepted":true}}}`, filepath.ToSlash(home), filepath.ToSlash(filepath.Join(resolved, "home")))
 	if err := os.WriteFile(filepath.Join(claude, ".claude.json"), []byte(b), 0o600); err != nil {
 		t.Fatal(err)
 	}

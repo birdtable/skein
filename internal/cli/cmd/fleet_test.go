@@ -1005,6 +1005,7 @@ func TestAnAddDirReachesTheLaunchResolved(t *testing.T) {
 	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 2), "[agents]", "[defaults]\nadd_dirs = [\"repos/me/docs\", \"~/notes\"]\n\n[agents]", 1))
 	person := t.TempDir()
 	t.Setenv("HOME", person)
+	t.Setenv("USERPROFILE", person) // where Windows has it
 	p.worktree(t, "hub")
 	dryRun(t, false)
 	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); code != 0 {
@@ -1521,7 +1522,7 @@ func TestRosterFolderIsTheFolderAStartOfThatAgentRunsIn(t *testing.T) {
 	f := &formation.Formation{Project: "acme", Home: "/h/acme", Agents: []formation.Agent{{Name: "hub"}, {Name: "e2e", Dir: "/w/e2e"}}}
 	got := rosterFolder(envDirs(t), f)
 	for agent, want := range map[string]string{"hub": "/h/acme/agents/hub", "e2e": "/w/e2e", "ghost": ""} {
-		if d := got(agent); d != want {
+		if d := got(agent); d != filepath.FromSlash(want) {
 			t.Errorf("rosterFolder(%s) = %q, want %q", agent, d, want)
 		}
 	}

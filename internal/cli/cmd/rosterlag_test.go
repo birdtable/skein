@@ -77,7 +77,8 @@ func makeLagPair() {
 		return true
 	}
 	off := func(d string) bool {
-		return run(d, "config", "maintenance.auto", "false") && run(d, "config", "gc.auto", "0")
+		// longpaths: a test's folder is named for the test, and git on Windows stops at 260 letters without it
+		return run(d, "config", "maintenance.auto", "false") && run(d, "config", "gc.auto", "0") && run(d, "config", "core.longpaths", "true")
 	}
 	_ = run(dir, "init", "-q", "--bare", "-b", "main", lagPair.origin) && off(lagPair.origin) &&
 		run(dir, "clone", "-q", lagPair.origin, seed) && off(seed) &&
@@ -113,11 +114,12 @@ func staleRoster(t *testing.T) (roster, clone string) {
 		filestest.CopyTree(t, to, from)
 	}
 	config := filepath.Join(clone, ".git", "config")
-	b, err := os.ReadFile(config) //nolint:gosec // the copy just made
-	if err != nil || !strings.Contains(string(b), lagPair.origin) {
+	b, err := os.ReadFile(config)                                                 //nolint:gosec // the copy just made
+	inConfig := func(p string) string { return strings.ReplaceAll(p, `\`, `\\`) } // git escapes a \ in its config
+	if err != nil || !strings.Contains(string(b), inConfig(lagPair.origin)) {
 		t.Fatalf("the clone's config names no remote %s: %v\n%s", lagPair.origin, err, b)
 	}
-	if err := os.WriteFile(config, []byte(strings.ReplaceAll(string(b), lagPair.origin, origin)), 0o600); err != nil {
+	if err := os.WriteFile(config, []byte(strings.ReplaceAll(string(b), inConfig(lagPair.origin), inConfig(origin))), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return filepath.Join(clone, "skein.toml"), clone
@@ -175,6 +177,12 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	}
 
 	_ = os.WriteFile(roster, []byte("cap = 3\n"), 0o600)
+	// an edit moves no git file, so a reading this process kept once the clone
+	// was 2 s old stands (KeptLag): the index moves, as for a new command
+	now := time.Now()
+	if err := os.Chtimes(filepath.Join(clone, ".git", "index"), now, now); err != nil {
+		t.Fatal(err)
+	}
 	if line, _ := rosterBehind(ctx, envDirs(t), nil, roster, true); !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: skein.toml is changed and not committed") {
 		t.Errorf("a dirty clone: %q", line)
 	}
@@ -379,7 +387,7 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 
 	roster, clone = staleRoster(t)
 	marker := filepath.Join(t.TempDir(), "smudged")
-	gitAs(t, clone, "config", "filter.evil.smudge", "touch "+marker+"; cat")
+	gitAs(t, clone, "config", "filter.evil.smudge", "touch '"+filepath.ToSlash(marker)+"'; cat")
 	_ = os.WriteFile(filepath.Join(clone, ".git", "info", "attributes"), []byte("* filter=evil\n"), 0o600)
 	left("a smudge filter in its config", clone, rosterOf(t, roster), "skein does not fast-forward it: its own config sets filter.evil.smudge, which names a program a checkout would run")
 	if _, err := os.Stat(marker); err == nil {
@@ -402,7 +410,7 @@ func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing
 	if err := os.WriteFile(lock, []byte("another git's"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	left("a held lock", clone, rosterOf(t, roster), "not applied: the fast-forward failed: another git holds "+resolved(clone)+"/.git/index.lock: another git holds its lock, the roster is fast-forwarded at a later round")
+	left("a held lock", clone, rosterOf(t, roster), "not applied: the fast-forward failed: another git holds "+filepath.Join(resolved(clone), ".git", "index.lock")+": another git holds its lock, the roster is fast-forwarded at a later round")
 	if b, err := os.ReadFile(lock); err != nil || string(b) != "another git's" { //nolint:gosec // the test's own lock
 		t.Errorf("the lock was touched: %q %v", b, err)
 	}
