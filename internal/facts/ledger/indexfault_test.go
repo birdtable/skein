@@ -12,7 +12,7 @@ import (
 // panics again in the next Feed, in the step of the round that asks.
 //
 // What it costs when this fails: one fleet's bad ledger line ends the Engine
-// and every fleet in it, or is lost and nothing says it (#5003).
+// and every fleet in it, or is lost and nothing says it.
 func TestAReplaysPanicEndsTheNextFeedsStepAlone(t *testing.T) {
 	t.Parallel()
 	x := &Index{agents: map[string]*folds{}, planted: func() { panic("a planted fault") }}
