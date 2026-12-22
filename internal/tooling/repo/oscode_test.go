@@ -15,7 +15,7 @@ package repo
 //
 // Each such file has a row of gate/exemptions.yaml (exemptions_test.go), and the
 // rows only fall: TestTheOSCodeRowsOnlyFall refuses a path the list at the
-// merge base with origin/main does not hold. The check reads files as text and
+// merge base with origin/main does not hold, but the one grantedRow names. The check reads files as text and
 // carries no system's code itself.
 
 import (
@@ -320,6 +320,42 @@ func TestAPlantedOSFileWithNoRowIsRed(t *testing.T) {
 // older scan, so the list is held to it only once main has it.
 const osRowsMarker = "# os-code:"
 
+// grantedRow is the one path the list may add: skein job's block of a
+// job's signals is built on macOS alone, since go-proc's sandbox links
+// libcap/psx on Linux, which is C code the client may not hold. It ends, with
+// its row and this grant, once go-proc's sandbox links no psx: the block is
+// then one file for every system.
+const grantedRow = "cmd/skein/wire_signalblock_darwin.go"
+
+// addedRows are the paths of rows that had does not hold and nothing grants.
+func addedRows(had map[string]bool, rows []exemptionRow) []string {
+	var out []string
+	for _, r := range rows {
+		if p := r["path"]; !had[p] && p != grantedRow {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// The grant is one path: the same file for another system, one beside it and
+// any other new row are still refused.
+//
+// What it costs when this fails: the grant for one file lets the next file
+// that names a system in, and the list that was to only shrink grows.
+func TestOnlyTheGrantedRowMayBeAdded(t *testing.T) {
+	t.Parallel()
+	had := map[string]bool{"internal/a_linux.go": true}
+	refused := []string{"cmd/skein/wire_signalblock_linux.go", "cmd/skein/wire_proc_darwin.go", "internal/adapters/signalblock/wire_signalblock_darwin.go", ""}
+	rows := []exemptionRow{{"path": "internal/a_linux.go"}, {"path": grantedRow}}
+	for _, p := range refused {
+		rows = append(rows, exemptionRow{"path": p})
+	}
+	if got := addedRows(had, rows); !slices.Equal(got, refused) {
+		t.Errorf("refused %q, want %q", got, refused)
+	}
+}
+
 // The rows only fall. A row's path that the list at the merge base of HEAD with origin/main
 // does not hold is red, so an addition, a swap and a rename are refused, and a removal always
 // passes. With no merge base (a tarball, a shallow clone, no origin/main), or a base whose list
@@ -352,9 +388,7 @@ func TestTheOSCodeRowsOnlyFall(t *testing.T) {
 	for _, r := range exemptionRows(t, []byte(old)) {
 		had[r["path"]] = true
 	}
-	for _, r := range exemptionRows(t, tree["gate/exemptions.yaml"].Data) {
-		if !had[r["path"]] {
-			t.Errorf("gate/exemptions.yaml adds %s, which the list at the merge base %s does not hold: the rows only fall. Move the system's code to the platform library that covers it, or ask the platform lane for one", r["path"], base)
-		}
+	for _, p := range addedRows(had, exemptionRows(t, tree["gate/exemptions.yaml"].Data)) {
+		t.Errorf("gate/exemptions.yaml adds %s, which the list at the merge base %s does not hold: the rows only fall. Move the system's code to the platform library that covers it, or ask the platform lane for one", p, base)
 	}
 }

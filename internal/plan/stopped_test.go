@@ -18,10 +18,10 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 	if h, err := holds.ReadStopped(); err != nil || len(h) != 0 {
 		t.Fatalf("no holds: %v %v", h, err)
 	}
-	if err := holds.HoldStopped([]string{"hub", "builder-2"}, "stop --all", t0); err != nil {
+	if err := holds.HoldStopped(t.Context(), []string{"hub", "builder-2"}, "stop --all", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := holds.HoldStopped([]string{"shop-lead"}, "stop", t0); err != nil {
+	if err := holds.HoldStopped(t.Context(), []string{"shop-lead"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
 	h, err := holds.ReadStopped()
@@ -44,16 +44,16 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 		}
 	}
 
-	if out, err := holds.ReleaseStopped([]string{"hub", "nobody"}); err != nil || !slices.Equal(out, []string{"hub"}) {
+	if out, err := holds.ReleaseStopped(t.Context(), []string{"hub", "nobody"}); err != nil || !slices.Equal(out, []string{"hub"}) {
 		t.Errorf("one: %v %v", out, err)
 	}
-	if out, err := holds.ReleaseStopped(nil); err != nil || !slices.Equal(out, []string{"builder-2", "shop-lead"}) {
+	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || !slices.Equal(out, []string{"builder-2", "shop-lead"}) {
 		t.Errorf("all: %v %v", out, err)
 	}
 	if h, err := holds.ReadStopped(); err != nil || len(h) != 0 {
 		t.Errorf("a hold outlived the release of every one: %v %v", h, err)
 	}
-	if out, err := holds.ReleaseStopped(nil); err != nil || out != nil {
+	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || out != nil {
 		t.Errorf("nothing held: %v %v", out, err)
 	}
 	if _, err := HoldsAt(t.TempDir(), "acme").ReadStopped(); err == nil {
@@ -71,16 +71,16 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 // held note, as it did.
 func TestAPersonsStopOutranksAParkAndAStandDown(t *testing.T) {
 	holds := HoldsIn(&holdfake.Holds{}, "acme")
-	if err := holds.HoldStopped([]string{"hub", "builder-2"}, "stop --all", t0); err != nil {
+	if err := holds.HoldStopped(t.Context(), []string{"hub", "builder-2"}, "stop --all", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := holds.HoldParked("hub", "operator", "", t0); err != nil {
+	if err := holds.HoldParked(t.Context(), "hub", "operator", "", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := holds.HoldAsleep("builder-2", t0); err != nil {
+	if err := holds.HoldAsleep(t.Context(), "builder-2", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := holds.HoldParked("shop-lead", "operator", "", t0); err != nil {
+	if err := holds.HoldParked(t.Context(), "shop-lead", "operator", "", t0); err != nil {
 		t.Fatal(err)
 	}
 	h, err := holds.ReadStopped()
@@ -89,7 +89,7 @@ func TestAPersonsStopOutranksAParkAndAStandDown(t *testing.T) {
 	}
 
 	for _, a := range []string{"hub", "builder-2", "shop-lead", "nobody"} {
-		if err := holds.LetGo(a); err != nil {
+		if err := holds.LetGo(t.Context(), a); err != nil {
 			t.Fatalf("let %s go: %v", a, err)
 		}
 	}

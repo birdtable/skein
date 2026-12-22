@@ -1,0 +1,241 @@
+package worker
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// insides is the Workers whose worker is loop in this process, for fleets,
+// each with its name in WHO and its crash log beside its roster.
+func insides(s *said, loop func(context.Context, spec.Fleet) error, fleets ...spec.Fleet) spec.Workers {
+	return spec.Workers{
+		Inside: loop,
+		Env:    func(f spec.Fleet) []string { return []string{"WHO=" + f.Name} },
+		Log:    func(f spec.Fleet) (string, error) { return filepath.Join(filepath.Dir(f.File), "crash.log"), nil },
+		Fleets: func() ([]spec.Fleet, error) { return fleets, nil },
+		Every:  20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	}
+}
+
+// Two fleets' loops run in this process, each with its own environment and
+// folder. One panics: its stack is in its crash log and it is run again,
+// and the other runs on, started once.
+//
+// What it costs when this fails: one fleet's panic ends the Engine, or a
+// loop reads another fleet's environment and starts its agents there.
+func TestAPanicInOneFleetsLoopInsideEndsNoOther(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	var runs atomic.Int32
+	inBackground(t, insides(s, func(ctx context.Context, f spec.Fleet) error {
+		e, err := environ.From(ctx)
+		if err != nil || !e.Carried() || e.Get("WHO") != f.Name || e.Dir() != filepath.Dir(f.File) {
+			t.Errorf("%s runs as %q in %q (%v), want its own environment and folder", f.Name, e.Get("WHO"), e.Dir(), err)
+		}
+		if f.Name == "a" && runs.Add(1) == 1 {
+			panic("boom")
+		}
+		<-ctx.Done()
+		return nil
+	}, a, b))
+	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
+	if !s.has("a's worker ended: panicked: boom") {
+		t.Errorf("how a's loop ended was not said:\n%s", s)
+	}
+	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+		t.Errorf("b's loop did not run on:\n%s", s)
+	}
+	if log, err := os.ReadFile(filepath.Join(dir, "a", "crash.log")); err != nil || !strings.Contains(string(log), "boom") || !strings.Contains(string(log), "inside_test.go") {
+		t.Errorf("a's crash log: %v, %q, want the panic with its stack", err, log)
+	}
+}
+
+// A loop that does not return once it is told to end is left behind after
+// its grace, and acts no more; the Engine's stop does not wait for it.
+//
+// What it costs when this fails: a hung loop keeps the Engine from ending,
+// or starts an agent after its fleet was let go.
+func TestALoopInsideThatDoesNotEndIsLeftAndActsNoMore(t *testing.T) {
+	t.Parallel()
+	s, hung, acted := newSaid(), make(chan struct{}), make(chan error, 1)
+	w := insides(s, func(ctx context.Context, _ spec.Fleet) error {
+		<-hung
+		acted <- step.Act(ctx, func(context.Context) error { return nil })
+		return nil
+	}, fleetIn(t, isolate.TempDir(t), "a"))
+	w.Grace = 20 * time.Millisecond
+	stop := inBackground(t, w)
+	until(t, s, nil, "a's loop", func() bool { return s.has("a's worker starts") })
+	stop()
+	close(hung)
+	if err := <-acted; !errors.Is(err, step.ErrLeft) {
+		t.Errorf("an act of a loop that was left: %v, want it refused", err)
+	}
+}
+
+// A loop that ends with an act of it still in flight is waited for a bound
+// and no longer: its fleet is held and has no worker, listed anew or not,
+// until the act has ended, and then has one again. Meanwhile another
+// fleet's loop is started, and the Engine's stop does not wait.
+//
+// What it costs when this fails: one fleet's hung write and no fleet is
+// taken on, let go or ended until the Engine is killed; or the fleet's next
+// loop launches an agent that the last one is still launching.
+func TestALoopInsideWithAStuckActHoldsItsFleetAlone(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{a})
+	on, again := make(chan struct{}), make(chan struct{})
+	defer close(again)
+	var runs atomic.Int32
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		stuck := on
+		if n := runs.Add(1); f.Name == "a" && n == 1 || f.Name == "b" {
+			if f.Name == "b" {
+				stuck = again
+			}
+			acting := make(chan struct{})
+			step.Go(ctx, func() {
+				_ = step.Act(ctx, func(context.Context) error { close(acting); <-stuck; return nil }) // it is let in; its end is the case
+			})
+			<-acting
+			if f.Name == "a" {
+				panic("boom")
+			}
+		}
+		<-ctx.Done()
+		return nil
+	}, a)
+	w.Fleets = func() ([]spec.Fleet, error) { return *list.Load(), nil }
+	w.Grace, w.Keeping = 20*time.Millisecond, &spec.KeepingBook{}
+	held := func() bool {
+		all := w.Keeping.All()
+		return len(all) > 0 && all[0].Fleet == "a" && all[0].State == spec.KeepingHeld
+	}
+	stop := inBackground(t, w)
+	until(t, s, nil, "a held", func() bool { return s.has("a has no worker until") && held() })
+	list.Store(&[]spec.Fleet{b})
+	until(t, s, nil, "a taken off and b taken on", func() bool { return s.has("a's worker is ended") && s.has("b's worker starts") })
+	list.Store(&[]spec.Fleet{a, b})
+	until(t, s, nil, "a listed anew and held", func() bool { return s.count("a has no worker until") == 2 && held() })
+	if n := s.count("a's worker starts"); n != 1 {
+		t.Errorf("a's loop was started %d times with an act of the first in flight:\n%s", n, s)
+	}
+	close(on)
+	until(t, s, nil, "a's loop once the act ended", func() bool { return s.count("a's worker starts") == 2 && !held() })
+	stop() // b's act is stuck still, and a stop that waited for it would never end
+	if !s.has("b's worker is ended, and something it had begun has not") {
+		t.Errorf("the stop did not say that b's act was left:\n%s", s)
+	}
+}
+
+// What a stuck act is waited for past the grace is the grace again, within
+// five seconds, and never the 0 that is no bound.
+//
+// What it costs when this fails: one stuck act and the Engine's stop waits
+// out its whole grace twice, or for good.
+func TestAStuckActIsWaitedForWithinABound(t *testing.T) {
+	t.Parallel()
+	for grace, want := range map[time.Duration]time.Duration{0: time.Millisecond, 2 * time.Second: 2 * time.Second, time.Minute: 5 * time.Second} {
+		if got := stuckWait(grace); got != want {
+			t.Errorf("with a grace of %s a stuck act is waited for %s, want %s", grace, got, want)
+		}
+	}
+}
+
+// A round past its limit in a loop inside the Engine ends that fleet's loop,
+// left behind where the round never returns, with every goroutine's stack in
+// the log, and the fleet has a loop again. Another fleet's loop runs on, and
+// a round in time keeps when it finished.
+//
+// What it costs when this fails: one fleet's hung round ends the Engine and
+// every fleet with it, or is never given up on and its fleet's agents are
+// never started, stopped or told again.
+func TestAHungRoundInsideEndsItsFleetsLoopAlone(t *testing.T) {
+	t.Parallel()
+	dir, s, state := isolate.TempDir(t), newSaid(), isolate.TempDir(t)
+	a, b := fleetIn(t, dir, "a"), fleetIn(t, dir, "b")
+	hung := make(chan struct{})
+	defer close(hung)
+	var log bytes.Buffer // a's loop alone writes it, and the test reads it after
+	var runs atomic.Int32
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		limit := time.Hour
+		if f.Name == "a" && runs.Add(1) == 1 {
+			limit = 20 * time.Millisecond
+		}
+		done := Rounds(ctx, state, f.Name, limit, &log)("the floor timer")
+		if limit < time.Hour {
+			<-hung
+		}
+		done()
+		<-ctx.Done()
+		return nil
+	}, a, b)
+	w.Grace = 20 * time.Millisecond
+	stop := inBackground(t, w)
+	until(t, s, nil, "a's loop run again", func() bool { return s.count("a's worker starts") == 2 && s.has("b's worker starts") })
+	if !s.has("a's worker ended: the step ran past its limit and was left behind (a's round (the floor timer) ran past engine.round_limit, 20ms)") {
+		t.Errorf("why a's loop ended was not said:\n%s", s)
+	}
+	if s.count("b's worker starts") != 1 || s.has("b's worker ended") {
+		t.Errorf("b's loop did not run on:\n%s", s)
+	}
+	stop()
+	if !strings.Contains(log.String(), "this fleet's loop ends") || !strings.Contains(log.String(), "inside_test.go") {
+		t.Errorf("the log holds no stacks:\n%s", log.String())
+	}
+	if at, err := LastRound(state, "b"); err != nil || at.IsZero() {
+		t.Errorf("b's round is kept as finished at %v, %v", at, err)
+	}
+}
+
+// After a stop of the Engine's own, the first worker of each fleet it kept
+// is told when that was; its next, one of a fleet it does not keep, and one of
+// a fleet handed over since are not.
+//
+// What it costs when this fails: a fleet whose loop crashed, or that a person
+// just handed over, is not read until something moves.
+func TestOnlyTheFirstWorkerSinceARestIsToldOfIt(t *testing.T) {
+	t.Parallel()
+	dir, s := isolate.TempDir(t), newSaid()
+	kept, not, later := fleetIn(t, dir, "kept"), fleetIn(t, dir, "not"), fleetIn(t, dir, "later")
+	kept.Kept, later.Kept = true, true
+	var list atomic.Pointer[[]spec.Fleet]
+	list.Store(&[]spec.Fleet{kept, not})
+	at := time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)
+	told := make(chan string, 8)
+	w := insides(s, func(ctx context.Context, f spec.Fleet) error {
+		told <- f.Name + " " + f.RestedAt.Format(time.TimeOnly)
+		if !f.RestedAt.IsZero() {
+			return errors.New("it ends once")
+		}
+		<-ctx.Done()
+		return nil
+	})
+	w.Fleets, w.RestedAt = func() ([]spec.Fleet, error) { return *list.Load(), nil }, at
+	inBackground(t, w)
+	got := []string{<-told, <-told, <-told}
+	list.Store(&[]spec.Fleet{kept, not, later})
+	got = append(got, <-told)
+	slices.Sort(got[:3])
+	if want := []string{"kept 00:00:00", "kept 03:00:00", "not 00:00:00", "later 00:00:00"}; !slices.Equal(got, want) {
+		t.Errorf("the workers were told %q, want %q", got, want)
+	}
+}

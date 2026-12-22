@@ -25,20 +25,20 @@ var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // t
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
 // that plans a round, not a watch and not the plan's JSON, finds the
 // Engine up (wakeEngine), and makes its one round itself.
-func upsFleet(o PlanOptions) (*crew, int) {
-	fl, code := openFleetOn(o.File, o.Account)
+func upsFleet(ctx context.Context, o PlanOptions) (*crew, int) {
+	fl, code := openFleetOn(ctx, o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		return woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return woken(ctx, fl)
 	}
 	return fl, code
 }
 
 // startsFleet is start's fleet, opened as openFleetOn opens it. A person's
 // start that is not the plan's JSON finds the Engine up (wakeEngine).
-func startsFleet(o StartOptions) (*crew, int) {
-	fl, code := openFleetOn(o.File, o.Account)
+func startsFleet(ctx context.Context, o StartOptions) (*crew, int) {
+	fl, code := openFleetOn(ctx, o.File, o.Account)
 	if fl != nil && !o.JSON {
-		return woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return woken(ctx, fl)
 	}
 	return fl, code
 }
@@ -56,7 +56,7 @@ func woken(ctx context.Context, fl *crew) (*crew, int) {
 	}
 	fl.Unread = unread
 	// a dry run's Engine, down, is one its --apply starts
-	fl.LedgerLater = door == nil && !unread && con.DryRun() && personsDoor(fl.Dirs, fl.Roster.Project) != nil
+	fl.LedgerLater = door == nil && !unread && con.DryRun() && personsDoor(ctx, fl.Dirs, fl.Roster.Project) != nil
 	return fl, 0
 }
 
@@ -64,23 +64,23 @@ func woken(ctx context.Context, fl *crew) (*crew, int) {
 // it. A person's stop of the whole fleet, stop --all, has the Engine let it
 // go first, as the stop's intent: the stand-downs that follow are the
 // command's own.
-func stopsFleet(o StopOptions) (*crew, int) {
-	fl, code := startFleet(o.File)
+func stopsFleet(ctx context.Context, o StopOptions) (*crew, int) {
+	fl, code := startFleet(ctx, o.File)
 	if fl != nil && o.Team == "" && len(o.Names) == 0 {
-		letFleetGo(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		letFleetGo(ctx, fl.Dirs, fl.Roster.Project)
 	}
 	return fl, code
 }
 
 // personsDoor is the Engine's client for a person's command on project,
 // nil for an agent's, the Engine's worker for it, or where none is wired.
-func personsDoor(d paths.Dirs, project string) spec.EngineDoor {
-	return doorFor(d, project, agentEnv())
+func personsDoor(ctx context.Context, d paths.Dirs, project string) spec.EngineDoor {
+	return doorFor(ctx, d, project, agentEnv())
 }
 
 // doorFor is personsDoor with agent, the command's SKEIN_AGENT, read.
-func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
-	if EngineDoor == nil || d.State == "" || agent != "" || underService(project) {
+func doorFor(ctx context.Context, d paths.Dirs, project, agent string) spec.EngineDoor {
+	if EngineDoor == nil || d.State == "" || agent != "" || underService(ctx, project) {
 		return nil
 	}
 	return EngineDoor(d.State)
@@ -91,7 +91,7 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 // not up, a refusal's words; an answer not read is said with otherwise,
 // what the command does then, and is unread. nil where it does not answer.
 func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool, down error) {
-	door := personsDoor(d, project)
+	door := personsDoor(ctx, d, project)
 	if door == nil {
 		return nil, false, nil
 	}
@@ -120,7 +120,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 // one request, which a dry run does not send. An Engine that is down owns
 // nothing, so it is not started for this.
 func letFleetGo(ctx context.Context, d paths.Dirs, project string) {
-	door := personsDoor(d, project)
+	door := personsDoor(ctx, d, project)
 	if door == nil || con.DryRun() {
 		return
 	}

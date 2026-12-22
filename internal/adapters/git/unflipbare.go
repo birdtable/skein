@@ -40,12 +40,12 @@ func (w Writer) UnflipBare(ctx context.Context, clone, lock string) error {
 }
 
 // UnflipBareArgv is the git command line that sets clone's core.bare to
-// false, with the repository's hooks off.
+// false.
 func UnflipBareArgv(clone string) ([]string, error) {
 	if clone == "" || strings.HasPrefix(clone, "-") {
 		return nil, fmt.Errorf("%q is not a clone's folder", clone)
 	}
-	return append(hooksOff(), "-C", clone, "config", "--local", "core.bare", "false"), nil
+	return append(start(), "-C", clone, "config", "--local", "core.bare", "false"), nil
 }
 
 // unflipBare runs UnflipBareArgv's command in clone.

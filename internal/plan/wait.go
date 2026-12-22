@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // WaitFor tries until try admits, a trigger or the floor runs it again,
@@ -20,7 +22,7 @@ func WaitFor(ctx context.Context, now func() time.Time, deadline time.Time, floo
 		wg.Wait()
 	}()
 	for _, t := range triggers {
-		wg.Go(func() { t(tctx, ch) })
+		wg.Go(func() { _ = step.Guard(ctx, func() error { t(tctx, ch); return nil })() }) //nolint:errcheck // a panic has ended the step, which says it
 	}
 	if floor <= 0 {
 		floor = Floor

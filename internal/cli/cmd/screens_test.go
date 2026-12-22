@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/screens"
 )
 
@@ -45,24 +46,25 @@ func acme(t *testing.T) string {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	agents := filepath.Join(data, "skein", "acme", "agents")
-	clone := filepath.Join(data, "skein", "acme", "repos", "me", "acme")
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
+	clone := filepath.Join(envDirs(t).Data, "acme", "repos", "me", "acme")
 	sessions := filepath.Join(home, "sessions")
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"101.json": `{"pid":101,"cwd":"` + filepath.Join(agents, "hub") + `","sessionId":"s-hub","status":"busy","procStart":"a"}`,
-		"102.json": `{"pid":102,"cwd":"` + filepath.Join(agents, "shop-lead") + `","sessionId":"s-lead","status":"idle","procStart":"b"}`,
-		"103.json": `{"pid":103,"cwd":"` + clone + `","status":"waiting","procStart":"c"}`,
+		"101.json": `{"pid":101,"cwd":` + js(filepath.Join(agents, "hub")) + `,"sessionId":"s-hub","status":"busy","procStart":"a"}`,
+		"102.json": `{"pid":102,"cwd":` + js(filepath.Join(agents, "shop-lead")) + `,"sessionId":"s-lead","status":"idle","procStart":"b"}`,
+		"103.json": `{"pid":103,"cwd":` + js(clone) + `,"status":"waiting","procStart":"c"}`,
 	} {
 		if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	list := `[{"pid":101,"cwd":"` + filepath.Join(agents, "hub") + `","sessionId":"s-hub","kind":"interactive","status":"busy"},` +
-		`{"pid":102,"cwd":"` + filepath.Join(agents, "shop-lead") + `","sessionId":"s-lead","kind":"interactive","status":"idle"},` +
-		`{"pid":103,"cwd":"` + clone + `","kind":"interactive","status":"waiting"}]`
+	list := `[{"pid":101,"cwd":` + js(filepath.Join(agents, "hub")) + `,"sessionId":"s-hub","kind":"interactive","status":"busy"},` +
+		`{"pid":102,"cwd":` + js(filepath.Join(agents, "shop-lead")) + `,"sessionId":"s-lead","kind":"interactive","status":"idle"},` +
+		`{"pid":103,"cwd":` + js(clone) + `,"kind":"interactive","status":"waiting"}]`
 	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +104,9 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			if !strings.Contains(out, "\x1b[") {
 				t.Fatalf("%s printed no colour:\n%s", s.title, out)
 			}
-			screens.Keep(t, s.name, s.title, out)
+			// init names the run log it would write as this system writes a path
+			runs := filepath.Join("docs", "runs") + string(filepath.Separator)
+			screens.Keep(t, s.name, s.title, strings.ReplaceAll(out, runs, "docs/runs/"))
 		})
 	}
 }

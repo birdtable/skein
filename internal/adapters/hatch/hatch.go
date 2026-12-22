@@ -20,6 +20,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -38,7 +39,7 @@ const (
 const PinFile = "tools/hatch.mod"
 
 // Var names the hatch to run in place of the one on PATH: under go test,
-// the fake in testdata/fake, never the machine's.
+// skein's stand-in (internal/tooling/standin), never the machine's.
 const Var = "SKEIN_HATCH"
 
 // Timeout bounds one run: arm reads a folder of git's objects and writes it.
@@ -131,13 +132,17 @@ func run(ctx context.Context, dir, verb, folder, from string) (int, string, erro
 	if err != nil {
 		return 0, "", err
 	}
-	prog, pre, err := program(dir)
+	e, err := environ.From(ctx)
+	if err != nil {
+		return 0, "", err
+	}
+	prog, pre, err := program(e, dir)
 	if err != nil {
 		return 0, "", err
 	}
 	runcost.Started(runcost.Name("hatch", args...))
 	defer runcost.Trace("hatch hook " + verb)()
-	r, err := proc.Run(ctx, held(proc.Cmd{Path: prog, Args: append(pre, args...), Dir: dir, Env: Env(os.Environ()), Timeout: Timeout, MaxOutput: maxOutput})) //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
+	r, err := proc.Run(ctx, held(proc.Cmd{Path: prog, Args: append(pre, args...), Dir: dir, Env: Env(e.List()), Timeout: Timeout, MaxOutput: maxOutput}))
 	// armed says why on stdout, a refusal on stderr: the reason is either
 	msg := lastLine(string(r.Stderr))
 	if msg == "" {
@@ -179,13 +184,13 @@ func lastLine(s string) string {
 	return strings.TrimSpace(lines[0])
 }
 
-// program is the hatch to run in dir and the arguments ahead of its own:
+// program is the hatch to run in dir, in the environment e, and the arguments ahead of its own:
 // Var when it is set, which must be an absolute path; else, where dir holds
 // PinFile, go tool of the hatch it pins (Pinned); else hatch on PATH;
 // spec.ErrNoArmer where the one it needs is not on PATH. Under go test only
 // Var is run.
-func program(dir string) (string, []string, error) {
-	if p := os.Getenv(Var); p != "" { //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
+func program(e environ.Env, dir string) (string, []string, error) {
+	if p := e.Get(Var); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", nil, fmt.Errorf("%s=%q is not an absolute path", Var, p)
 		}
@@ -198,9 +203,9 @@ func program(dir string) (string, []string, error) {
 	var err error
 	pre := Pinned(dir)
 	if pre != nil {
-		p, err = exec.LookPath(goBinary)
+		p, err = e.LookPath(goBinary, func() (string, error) { return exec.LookPath(goBinary) }, exec.LookPath)
 	} else {
-		p, err = exec.LookPath(binary)
+		p, err = e.LookPath(binary, func() (string, error) { return exec.LookPath(binary) }, exec.LookPath)
 	}
 	if err != nil {
 		return "", nil, spec.ErrNoArmer

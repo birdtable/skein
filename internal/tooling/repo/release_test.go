@@ -16,8 +16,8 @@ import (
 
 // The workflow runs on a manual run naming its tag, and on nothing else (the operator, 2 Dec
 // 2026: a private repo runs no Actions job without a person starting it; it ran on a pushed
-// tag too until then, #462); it holds no credential but its own token (privateCredential); every action is pinned to
-// a full commit sha.
+// tag too until then, #462); it holds no credential but its own token (privateCredential); birdtable/ci is
+// called at main, and an outside action is pinned to a full commit sha.
 //
 // What it costs when this fails: CI starts running on a push, against the operator's
 // ruling, or a moved tag of an action runs in a job that can write releases.
@@ -78,8 +78,8 @@ func TestTheReleaseWorkflowRunsOnATagAndHoldsOnlyItsCredentials(t *testing.T) {
 		t.Fatal("no action used")
 	}
 	for _, m := range uses {
-		if !regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`).MatchString(m[1]) {
-			t.Errorf("an action not pinned to a full sha: %s", m[1])
+		if why := badUses(m[1]); why != "" {
+			t.Errorf("%s: %s", why, m[1])
 		}
 	}
 }
@@ -188,7 +188,7 @@ func TestALicenceOffTheListStopsTheRelease(t *testing.T) {
 	t.Parallel()
 	// it stops at the first target's check, before THIRD_PARTY_NOTICES is written, so the test
 	// beside it that writes the file is not raced
-	out, code := isolate.Exec(t, filepath.Join("..", "..", ".."), append(hostFreeEnv(), "LICENCES_ALLOWED=MIT,Apache-2.0"), "", "go", "tool", "-modfile=tools/task.mod", "task", "run", "IDS=licences", "OUT="+t.TempDir())
+	out, code := isolate.Exec(t, filepath.Join("..", "..", ".."), append(hostFreeEnv(), "LICENCES_ALLOWED=MIT,Apache-2.0"), "", "go", "tool", "-modfile=tools/task.mod", "task", "run", "IDS=licences", "OUT="+filepath.ToSlash(t.TempDir()))
 	if code == 0 || !strings.Contains(out, "Not allowed license 'BSD-3-Clause' found for library") || !strings.Contains(out, "a licence off the list") {
 		t.Errorf("a list without BSD-3-Clause: exit %d\n%s\nwant a refusal naming each module under it", code, out)
 	}
@@ -243,7 +243,7 @@ func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 		}
 		return out
 	}
-	run(nil, "go", "tool", "-modfile=tools/task.mod", "task", "run", "IDS=licences", "OUT="+t.TempDir())
+	run(nil, "go", "tool", "-modfile=tools/task.mod", "task", "run", "IDS=licences", "OUT="+filepath.ToSlash(t.TempDir()))
 	n, err := os.ReadFile(filepath.Join(root, "THIRD_PARTY_NOTICES"))
 	if err != nil {
 		t.Fatal(err)

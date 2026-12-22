@@ -41,7 +41,7 @@ func TestMachineTomlIsReadAndATypoRefused(t *testing.T) {
 	if _, err := ReadConfig(path); err == nil {
 		t.Error("a broken file read")
 	}
-	if p, _ := ConfigPath(paths.Dirs{Config: "/cfg/skein"}); p != "/cfg/skein/machine.toml" {
+	if p, _ := ConfigPath(paths.Dirs{Config: "/cfg/skein"}); p != filepath.FromSlash("/cfg/skein/machine.toml") {
 		t.Error(p)
 	}
 	if p, err := ConfigPath(paths.Dirs{}); err == nil {
@@ -403,16 +403,17 @@ func TestHoldAwakeIsOffOrWhileWorking(t *testing.T) {
 }
 
 // [clones] names a person's own clone of a repo, by owner/name, at a
-// folder from / or ~/; anything else is refused with its key.
+// folder, absolute or from ~/; anything else is refused with its key.
 func TestClonesNameAFolderPerRepo(t *testing.T) {
-	c, err := ParseConfig("machine.toml", []byte("[clones]\n\"me/shop\" = \"~/code/shop\"\n\"me/docs\" = \"/w/docs\"\n"))
-	if err != nil || c.Clones["me/shop"] != "~/code/shop" || c.Clones["me/docs"] != "/w/docs" {
+	docs := rooted(t, "/w/docs")
+	c, err := ParseConfig("machine.toml", []byte("[clones]\n\"me/shop\" = \"~/code/shop\"\n\"me/docs\" = '"+docs+"'\n"))
+	if err != nil || c.Clones["me/shop"] != "~/code/shop" || c.Clones["me/docs"] != docs {
 		t.Fatalf("%+v %v", c.Clones, err)
 	}
 	for body, want := range map[string]string{
-		"[clones]\n\"shop\" = \"/w/shop\"\n":      `clones: "shop" is not a repo as owner/name`,
-		"[clones]\n\"me/shop\" = \"code/shop\"\n": `clones."me/shop": "code/shop" is not a folder from / or ~/`,
-		"[clones]\n\"me/../x\" = \"/w/x\"\n":      `clones: "me/../x" is not a repo as owner/name`,
+		"[clones]\n\"shop\" = '" + rooted(t, "/w/shop") + "'\n": `clones: "shop" is not a repo as owner/name`,
+		"[clones]\n\"me/shop\" = \"code/shop\"\n":               `clones."me/shop": "code/shop" is not a folder's absolute path or one from ~/`,
+		"[clones]\n\"me/../x\" = '" + rooted(t, "/w/x") + "'\n": `clones: "me/../x" is not a repo as owner/name`,
 	} {
 		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, want %q", body, err, want)
@@ -815,11 +816,12 @@ func TestAJobsCoresAreReadAndHeldUnderTheMachinesCores(t *testing.T) {
 // [disk] watch reads as the folders doctor measures; none where it is unset.
 func TestDiskWatchReads(t *testing.T) {
 	t.Parallel()
-	c, err := ParseConfig("machine.toml", []byte("[disk]\nwatch = [\"/var/cache/a\", \"/var/cache/b\"]\n"))
+	a, b := rooted(t, "/var/cache/a"), rooted(t, "/var/cache/b")
+	c, err := ParseConfig("machine.toml", []byte("[disk]\nwatch = ['"+a+"', '"+b+"']\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Watch(); len(got) != 2 || got[0] != "/var/cache/a" || got[1] != "/var/cache/b" {
+	if got := c.Watch(); len(got) != 2 || got[0] != a || got[1] != b {
 		t.Errorf("watch %q", got)
 	}
 	if got := (Config{}).Watch(); got != nil {
@@ -839,4 +841,17 @@ func TestRelinkIsOnUnlessSetFalse(t *testing.T) {
 			t.Errorf("%q: relinks %v, want %v (%v)", file, c.Accounts.Relinks(), want, err)
 		}
 	}
+}
+
+// rooted is the slash path p as this system writes an absolute one: itself
+// where a path starts at /, and with the working folder's volume before it
+// where a path has one. A fixture writes it into TOML between single
+// quotes, which read a \ as itself.
+func rooted(t *testing.T, p string) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.VolumeName(wd) + filepath.FromSlash(p)
 }

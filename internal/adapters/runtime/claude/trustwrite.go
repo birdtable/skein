@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // TrustAttempts is how many times Trust reads, changes and replaces the file
@@ -199,7 +200,7 @@ func (c *Claude) TrustWrite(label, root string) string {
 		if !h.Default {
 			file = "the .claude.json of home " + label
 		}
-		return fmt.Sprintf("projects[%q].hasTrustDialogAccepted in %s", root, file)
+		return fmt.Sprintf("projects[%q].hasTrustDialogAccepted in %s", ProjectKey(root), file)
 	}
 	return ""
 }
@@ -235,6 +236,7 @@ func withTrust(b []byte, root string) (out []byte, changed bool, err error) {
 			return nil, false, errors.New("has a projects entry that is not an object, so it is left as it is")
 		}
 	}
+	root = ProjectKey(root)
 	project := map[string]json.RawMessage{}
 	if raw, ok := projects[root]; ok {
 		if err := json.Unmarshal(raw, &project); err != nil || project == nil {
@@ -259,8 +261,13 @@ var ErrNoGit = errors.New("no git to read the repository's root, so nothing is t
 // Trust is Trust for the folder dir in the home labelled label: the root of
 // dir's repository, or dir itself where it is in none (UntrustedAdded), when
 // every home read and none trusts it. It says which folder it trusted, ""
-// when there was nothing to do. It is runtime.Truster.
-func (c *Claude) Trust(ctx context.Context, label, dir string) (string, error) {
+// when there was nothing to do. It is runtime.Truster,
+// and an act of ctx's step (step.Act).
+func (c *Claude) Trust(ctx context.Context, label, dir string) (root string, err error) {
+	return wrote(ctx, func(ctx context.Context) (string, error) { return c.trustRoot(ctx, label, dir) })
+}
+
+func (c *Claude) trustRoot(ctx context.Context, label, dir string) (string, error) {
 	if c.Git == nil {
 		return "", ErrNoGit
 	}
@@ -280,8 +287,12 @@ func (c *Claude) Trust(ctx context.Context, label, dir string) (string, error) {
 // TrustAdded is Trust for a folder skein hands Claude as an added directory,
 // in the home labelled label: the key Claude looks up for dir (AddedKey),
 // when every home read and none trusts it. It says which key it trusted, ""
-// when there was nothing to do. It is runtime.AddedTruster.
-func (c *Claude) TrustAdded(ctx context.Context, label, dir string) (string, error) {
+// when there was nothing to do. It is runtime.AddedTruster, and an act of ctx's step.
+func (c *Claude) TrustAdded(ctx context.Context, label, dir string) (root string, err error) {
+	return wrote(ctx, func(ctx context.Context) (string, error) { return c.trustAdded(ctx, label, dir) })
+}
+
+func (c *Claude) trustAdded(ctx context.Context, label, dir string) (string, error) {
 	for _, h := range c.Homes {
 		if h.Label != label {
 			continue
@@ -293,4 +304,14 @@ func (c *Claude) TrustAdded(ctx context.Context, label, dir string) (string, err
 		return key, Trust(h, key)
 	}
 	return "", nil
+}
+
+// wrote is do, a write in Claude's own file, as an act of ctx's step: refused
+// once the step was left. Its answer is do's.
+func wrote(ctx context.Context, do func(context.Context) (string, error)) (said string, err error) {
+	err = step.Act(ctx, func(ctx context.Context) error {
+		said, err = do(ctx)
+		return err
+	})
+	return said, err
 }

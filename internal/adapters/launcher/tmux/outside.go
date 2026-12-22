@@ -20,8 +20,8 @@ func (t *Launcher) Outside(ctx context.Context, _ string) ([]spec.Outside, error
 	}
 	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
 	if err != nil {
-		if exitCode(err) > 0 {
-			return nil, nil // no tmux server running: no sessions
+		if noServer(err) {
+			return nil, nil
 		}
 		return nil, fmt.Errorf("%w: %w", spec.OutsideUnread(t.Name()), err)
 	}
@@ -30,8 +30,10 @@ func (t *Launcher) Outside(ctx context.Context, _ string) ([]spec.Outside, error
 		if line == "" {
 			continue
 		}
-		f := strings.Split(line, "\t")
-		if len(f) != 3 || f[0] == "" {
+		// psmux prints a session with no label as its name alone, without
+		// the empty fields' tabs: fewer fields are labels not set.
+		f := append(strings.Split(line, "\t"), "", "")[:3]
+		if strings.Count(line, "\t") > 2 || f[0] == "" {
 			return nil, fmt.Errorf("%w: tmux listed %q", spec.OutsideUnread(t.Name()), line)
 		}
 		if f[1] == "" || f[2] == "" {

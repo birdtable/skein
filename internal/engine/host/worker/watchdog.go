@@ -5,7 +5,9 @@ package worker
 // inside the work that hangs, so the process ends: it leaves every
 // goroutine's stack in its log, which is what a person reads to find
 // where it hung, and exits failed. A worker's end is the Engine's to run
-// again (keep, after Again); the Engine's is its unit's (restart).
+// again (keep, after Again); the Engine's is its unit's (restart). A round of
+// a loop inside the Engine ends its fleet's step alone, which the Engine
+// runs again as it does a worker.
 // And the time each fleet's last round finished, kept in the Engine's
 // folder, where status reads it.
 
@@ -25,16 +27,17 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // hung is the exit code of a process the watchdog ended: failed, as
 // skein's table has it, which its unit and the Engine both start again.
 func hung() int { return ending.Code(ending.Failed) }
 
-// Stacks writes why, then every goroutine's stack, to w.
-func Stacks(w io.Writer, why string) {
-	_, _ = fmt.Fprintf(w, "%s: every goroutine's stack follows, and the process ends with %d\n", why, hung()) //nolint:errcheck // the log is the one place to say it
-	_ = pprof.Lookup("goroutine").WriteTo(w, 2)                                                               //nolint:errcheck // as above
+// Stacks writes why and what ends for it, then every goroutine's stack, to w.
+func Stacks(w io.Writer, why, ends string) {
+	_, _ = fmt.Fprintf(w, "%s: every goroutine's stack follows, and %s\n", why, ends) //nolint:errcheck // the log is the one place to say it
+	_ = pprof.Lookup("goroutine").WriteTo(w, 2)                                       //nolint:errcheck // as above
 }
 
 // hang is what the watchdog does at a hang: the stacks to log, then the
@@ -43,17 +46,31 @@ type hang func(log io.Writer, why string)
 
 // end writes the stacks to log and ends the process with Hung.
 func end(log io.Writer, why string) {
-	Stacks(log, why)
+	Stacks(log, why, fmt.Sprintf("the process ends with %d", hung()))
 	os.Exit(hung()) //nolint:forbidigo,revive // go.errors.4: a hung process can't end the work it hangs in, so it ends itself; the Engine or its unit starts it again
+}
+
+// overrun is end for a loop inside the Engine, in ctx's step: it ends that
+// step, which is left behind where the round does not return, and the other
+// fleets' loops run on.
+func overrun(ctx context.Context) hang {
+	return func(log io.Writer, why string) {
+		Stacks(log, why, "this fleet's loop ends")
+		step.Overrun(ctx, why)
+	}
 }
 
 // Rounds bounds each round of the fleet fleet, under skein's state folder
 // state, to limit: the func it returns arms the bound for the round why
 // starts, and the func that returns disarms it as the round ends, and
-// keeps when it finished. A round past limit ends the process, its stacks
-// in log.
-func Rounds(state, fleet string, limit time.Duration, log io.Writer) func(why string) (done func()) {
-	return rounds(state, fleet, limit, log, end, time.Now)
+// keeps when it finished. A round past limit ends the process, or where ctx
+// is a step's, a loop's inside the Engine, that step; its stacks in log.
+func Rounds(ctx context.Context, state, fleet string, limit time.Duration, log io.Writer) func(why string) (done func()) {
+	h := hang(end)
+	if step.Within(ctx) {
+		h = overrun(ctx)
+	}
+	return rounds(state, fleet, limit, log, h, time.Now)
 }
 
 func rounds(state, fleet string, limit time.Duration, log io.Writer, h hang, now func() time.Time) func(string) func() {

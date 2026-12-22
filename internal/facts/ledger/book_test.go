@@ -48,19 +48,24 @@ func TestTheLedgerGoesToTheWiredBook(t *testing.T) { //nolint:paralleltest // it
 	// before is recorded, its context ended or not.
 	kept := &fakeBook{}
 	Use(kept)
-	if err := AppendContext(context.WithoutCancel(leftstep.Context(t)), d, line); !errors.Is(err, step.ErrLeft) || len(kept.added) != 0 {
-		t.Errorf("AppendContext of a step that was left: %v and %d lines, want it refused and none", err, len(kept.added))
+	if err := AppendDone(leftstep.Context(t), d, line); !errors.Is(err, step.ErrLeft) || len(kept.added) != 0 {
+		t.Errorf("AppendDone of a step that was left: %v and %d lines, want it refused and none", err, len(kept.added))
 	}
 	left := make(chan struct{})
 	limits := step.Limits{Limit: time.Millisecond, Late: func(int) { close(left) }}
 	err := step.Run(t.Context(), limits, func(ctx context.Context) error {
 		return step.Act(ctx, func(ctx context.Context) error {
 			<-left
-			return AppendContext(context.WithoutCancel(ctx), d, line)
+			return AppendDone(ctx, d, line)
 		})
 	})
 	if !errors.Is(err, step.ErrLeft) || len(kept.added) != 1 {
 		t.Errorf("the line of an act let in: %v and %d lines, want the step left and the line kept", err, len(kept.added))
+	}
+	over, end := context.WithCancel(t.Context())
+	end()
+	if err := AppendDone(over, d, line); err != nil || len(kept.added) != 2 {
+		t.Errorf("the line of what was done, its context ended since: %v and %d lines, want it kept", err, len(kept.added))
 	}
 
 	down := errors.New("the book is down")

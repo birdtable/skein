@@ -3,6 +3,7 @@ package standin
 import (
 	"github.com/birdtable/go-proc/proc"
 
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,7 +74,7 @@ func pidIn(dir string) int {
 
 // entry is the session's line in agents --json, as the shell fakes wrote it.
 func entry(sid string, pid int, cwd, name string) string {
-	return `{"sessionId": "` + sid + `", "pid": ` + strconv.Itoa(pid) + `, "cwd": "` + cwd + `", "name": "` + name + `", "kind": "interactive", "status": "idle", "startedAt": 1792500000000}`
+	return `{"sessionId": ` + jsonString(sid) + `, "pid": ` + strconv.Itoa(pid) + `, "cwd": ` + jsonString(cwd) + `, "name": ` + jsonString(name) + `, "kind": "interactive", "status": "idle", "startedAt": 1792500000000}`
 }
 
 // A played is a Claude session a host's session plays: its config home, its
@@ -164,4 +165,16 @@ func folders(dir string) []string {
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// jsonString is s as a JSON string: a folder's path goes into an entry as
+// one, and a \ in a path is an escape in JSON.
+func jsonString(s string) string {
+	var b strings.Builder
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	if err := e.Encode(s); err != nil {
+		return `""`
+	}
+	return strings.TrimSuffix(b.String(), "\n")
 }

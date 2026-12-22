@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A Marked is a held note and its mark.
@@ -152,9 +153,9 @@ func (r readOnce) Held(d paths.Dirs, project, agent string, after int) ([]Note, 
 	return notes, mark, nil
 }
 
-func (r readOnce) Post(d paths.Dirs, project, agent string, n Note) error {
+func (r readOnce) Post(ctx context.Context, d paths.Dirs, project, agent string, n Note) error {
 	defer moved(d.State, project)
-	return r.Store.Post(d, project, agent, n)
+	return r.Store.Post(ctx, d, project, agent, n)
 }
 
 func (r readOnce) Handed(d paths.Dirs, project, agent string, mark int) error {
@@ -162,14 +163,14 @@ func (r readOnce) Handed(d paths.Dirs, project, agent string, mark int) error {
 	return r.Store.Handed(d, project, agent, mark)
 }
 
-func (r readOnce) TakeTo(d paths.Dirs, project, agent string, mark int) error {
+func (r readOnce) TakeTo(ctx context.Context, d paths.Dirs, project, agent string, mark int) error {
 	defer moved(d.State, project)
-	return r.Store.TakeTo(d, project, agent, mark)
+	return r.Store.TakeTo(ctx, d, project, agent, mark)
 }
 
-func (r readOnce) Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
+func (r readOnce) Drop(ctx context.Context, d paths.Dirs, project, agent string, out spec.LetGo) error {
 	defer moved(d.State, project)
-	return r.Store.Drop(d, project, agent, id, why, at)
+	return r.Store.Drop(ctx, d, project, agent, out)
 }
 
 // PendingWithin is the Store's where it can hold the read, read live: it

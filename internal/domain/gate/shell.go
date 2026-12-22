@@ -9,6 +9,7 @@ package gate
 
 import (
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/birdtable/go-shell/shell/bash"
@@ -41,13 +42,48 @@ func Commands(line string) ([][]string, error) {
 	}
 	out := make([][]string, 0, len(cmds))
 	for _, c := range cmds {
-		w := c.Words
-		if len(w) > 0 && path.Base(w[0]) == gitCmd {
-			w = gitGlobals(w)
-		}
-		out = append(out, w)
+		out = append(out, Words(c.Words))
 	}
 	return out, nil
+}
+
+// exeEnd is a Windows program's .exe in a line no shell reads, with the quote
+// that closes its path.
+var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
+
+// Named is words with a Windows program's .exe, in any case, taken off its
+// program, with the dots and spaces after it that Windows drops, so a rule
+// for gh holds gh.exe. The path stays as the line wrote it, since a rule may
+// name it; git alone, which the gate reads itself, is git however the line
+// names it (Program).
+func Named(words []string) []string {
+	const exe = ".exe"
+	if len(words) == 0 {
+		return words
+	}
+	w := words[0]
+	bare := strings.TrimRight(w, ". ")
+	if at := len(bare) - len(exe); at > 0 && strings.EqualFold(bare[at:], exe) {
+		w = bare[:at]
+	}
+	if Program(w) == gitCmd {
+		w = gitCmd
+	}
+	if w == words[0] {
+		return words
+	}
+	return append([]string{w}, words[1:]...)
+}
+
+// Words are one command's words as a rule is matched against them: a Windows
+// program without its .exe (Named), and git by its name alone, its options
+// before the subcommand taken out.
+func Words(w []string) []string {
+	w = Named(w)
+	if len(w) > 0 && path.Base(w[0]) == gitCmd {
+		return gitGlobals(w)
+	}
+	return w
 }
 
 // gitGlobals takes git's options before its subcommand out: -C, -c, and
@@ -73,9 +109,11 @@ func gitGlobals(w []string) []string {
 // inside such as "git push *": word by word, a * word matches any words
 // that follow, or none, and a word may hold * and ? as a glob. A pattern
 // word that is a flag, as -n, matches only a word the command reads as an
-// option, and reads it as the command does (flags.go).
+// option, and reads it as the command does (flags.go). Both name their
+// program as Named does, so a rule may be written with .exe or without, and
+// a program is the rule's in any case, as Windows and a Mac's disk find it.
 func Match(pattern string, words []string) bool {
-	return readArgv(words).match(strings.Fields(pattern), 0)
+	return readArgv(words).match(Named(strings.Fields(pattern)), 0)
 }
 
 // Gated is the first rule of rules, each a pattern, that a command of line
@@ -83,10 +121,12 @@ func Match(pattern string, words []string) bool {
 // rule whose literal words appear in it at all: the gate holds what it
 // can't read, so it fails closed.
 func Gated(patterns []string, line string) (rule string, command []string, err error) {
-	cmds, err := Commands(line)
+	cmds, err := Judged(line)
 	if err != nil {
+		bare := strings.ToLower(exeEnd.ReplaceAllString(line, ""))
 		for _, p := range patterns {
-			if lit := literal(p); lit != "" && strings.Contains(line, lit) {
+			lit := literal(p)
+			if lit != "" && (strings.Contains(line, lit) || strings.Contains(bare, strings.ToLower(exeEnd.ReplaceAllString(lit, "")))) {
 				return p, nil, err
 			}
 		}

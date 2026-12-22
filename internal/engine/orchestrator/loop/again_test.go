@@ -17,11 +17,11 @@ type keeps struct {
 	stand
 }
 
-func (*keeps) Holds() plan.Holds                                { return plan.HoldsIn(&holdfake.Holds{}, "acme") }
-func (*keeps) Dir(a plan.Agent) string                          { return "/agents/" + a.Name }
-func (*keeps) Session(plan.Agent, plan.Observed, string) string { return "s-1" }
-func (s *keeps) Gone(string)                                    { s.done = append(s.done, "gone") }
-func (s *keeps) Ask(_, session, by string) (Request, error) {
+func (*keeps) Holds() plan.Holds                                                 { return plan.HoldsIn(&holdfake.Holds{}, "acme") }
+func (*keeps) Dir(a plan.Agent) string                                           { return "/agents/" + a.Name }
+func (*keeps) Session(context.Context, plan.Agent, plan.Observed, string) string { return "s-1" }
+func (s *keeps) Gone(string)                                                     { s.done = append(s.done, "gone") }
+func (s *keeps) Ask(_ context.Context, _, session, by string) (Request, error) {
 	s.done = append(s.done, "ask")
 	return Request{Session: session, By: by}, nil
 }

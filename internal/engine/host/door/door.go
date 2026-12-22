@@ -1,5 +1,6 @@
 // Package door is skein-engine's socket: a Unix socket in a folder only its
-// owner may enter, which answers "are you up" with the contract the engine
+// owner may enter, or, where go-socket gives a named pipe's address for that
+// folder, a pipe only this account may open, which answers "are you up" with the contract the engine
 // speaks, spec.DoorVersion, and takes "own this fleet", "let it go" and
 // the read of what the engine owns, which a Keeper answers. go-files' trust
 // makes the folder private, or refuses one that is not, go-socket's listen
@@ -14,9 +15,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
@@ -37,7 +38,9 @@ const (
 	Mode       = fs.FileMode(0o600)
 )
 
-// ErrNotHere is the socket asked of a system with no Unix socket, Windows.
+// ErrNotHere is the socket asked of a system go-socket listens on in no
+// way. Open gives it on none today: where there is no Unix socket the door
+// is a named pipe.
 var ErrNotHere = fmt.Errorf("skein-engine's socket is a Unix socket, which this system does not have: %w", errors.ErrUnsupported)
 
 // Dir is the socket's folder under skein's sockets folder sockets.
@@ -94,25 +97,48 @@ type Door struct {
 	// calls is who calls it (callers.go).
 	calls *callers
 	stats *routeStats
+	// taken, when not nil, is told a person's stop was taken (Taken).
+	taken func()
 }
+
+// An Option is one thing Open's caller says of its own start.
+type Option func(*start)
+
+// start is what the options said.
+type start struct{ alone bool }
+
+// Alone is the caller's word that it holds the Engine's lock, so no other
+// Engine of its state folder runs, and a socket that refuses a connection is
+// what a killed one left: Open replaces it, where without Alone it is
+// refused, since a busy program's socket can refuse one the same way. A
+// socket that answers is refused still, and so is one an Engine of another
+// state folder holds in the same folder, by go-socket's lock file beside it,
+// and, on Linux and macOS, one a program is still bound to.
+func Alone() Option { return func(s *start) { s.alone = true } }
 
 // Open listens at Name in folder, an absolute path, its calls answered by
 // k: the folder made private (0700) where it is not there, and refused
 // where it is there and another account may enter it; the socket 0600. A
 // live socket there, or a file that is not one, is refused and left as it
-// is. A connection from any account but this one is closed as it is
+// is, and so is one a killed run left, unless the caller is Alone. A pipe is named for the folder, owned by this account and opened by
+// it and the system alone as it is made, and a pipe already at the name is
+// refused, never joined. A connection from any account but this one is closed as it is
 // accepted, before a byte of it is read: the modes are not the only guard.
-func Open(ctx context.Context, folder string, k Keeper) (*Door, error) {
+func Open(ctx context.Context, folder string, k Keeper, opts ...Option) (*Door, error) {
 	me, err := trust.Account()
 	if err != nil {
 		return nil, fmt.Errorf("skein-engine's socket: the account it runs as can't be read: %w", err)
 	}
-	return open(ctx, folder, k, me)
+	return open(ctx, folder, k, me, opts...)
 }
 
 // open is Open, trusting the connections of the account me alone, as
 // go-files' trust and go-socket's peer write one (uid:<n>).
-func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error) {
+func open(ctx context.Context, folder string, k Keeper, me string, options ...Option) (*Door, error) {
+	var s start
+	for _, o := range options {
+		o(&s)
+	}
 	if k == nil {
 		return nil, errors.New("skein-engine's socket needs a keeper of the fleets it owns")
 	}
@@ -120,12 +146,8 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 		return nil, fmt.Errorf("skein-engine's socket folder %q is not an absolute path", folder)
 	}
 	folder = filepath.Clean(folder)
-	addr, err := listen.Local(folder, Name)
-	if err != nil {
+	if _, err := listen.Local(folder, Name); err != nil {
 		return nil, err
-	}
-	if isPipe(addr) {
-		return nil, ErrNotHere
 	}
 	root, err := trust.MkdirPrivate(folder, trust.Who{})
 	if err != nil {
@@ -135,12 +157,22 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 	if err := root.Close(); err != nil {
 		return nil, err
 	}
-	if addr, err = listen.Local(dir, Name); err != nil {
+	addr, err := listen.Local(dir, Name)
+	if err != nil {
 		return nil, err
+	}
+	// A pipe has no mode, and goes when its process does: go-socket gives it to
+	// this account alone as it is made, and refuses either option for one.
+	var opts []listen.ListenOption
+	if !spec.IsPipe(addr) {
+		opts = append(opts, listen.SocketMode(Mode))
+		if s.alone {
+			opts = append(opts, listen.ReplaceEvenIfBusy())
+		}
 	}
 	setup, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	l, err := listen.Listen(setup, addr, listen.SocketMode(Mode))
+	l, err := listen.Listen(setup, addr, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
@@ -148,23 +180,37 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 	return &Door{l: l, k: k, c: newCommands(time.Now), calls: newCallers(time.Now), stats: newRouteStats(time.Now)}, nil
 }
 
-// isPipe is whether addr, as listen.Local gives it, is a named pipe's:
-// Windows', where a Unix socket's path is on every other system.
-func isPipe(addr string) bool { return strings.HasPrefix(addr, `\\.\pipe\`) }
-
 // Addr is the socket's path.
 func (d *Door) Addr() string { return d.l.Addr().String() }
 
 // Serve answers calls until ctx ends or a person's stop is taken, then
 // closes the socket, which removes it. A call open 5 seconds past that is
-// cut.
+// cut. Taken's do is told of a stop taken before the socket begins to close.
 func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, stop))), o)
+	ends := func() {
+		if d.taken != nil {
+			d.taken()
+		}
+		stop()
+	}
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, ends))), o)
 	return errors.Join(err, d.l.Close())
 }
+
+// Taken has do told that a person's stop was taken, before the socket begins
+// to close, so whoever holds a call open at it, as a fleet's worker holds its
+// wait for a Command, can be told to end and not be waited out. It is told
+// again when the stop's answer was read and when the wait for that ran out.
+// Call it before Serve.
+func (d *Door) Taken(do func()) { d.taken = do }
+
+// Own has own say which calls, by their headers, are this Engine's own, made
+// by its own process: they are no caller's, whatever they name themselves.
+// Call it before Serve.
+func (d *Door) Own(own func(http.Header) bool) { d.calls.own = own }
 
 // Asked is one caller with a call open now, by the name it gives itself, ""
 // for none, and when the last call that ended did. The Engine's own calls

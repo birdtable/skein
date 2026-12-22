@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -29,9 +30,13 @@ func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 //
 // What it costs when this fails: a line meant for one agent or one fleet
 // takes the Engine from every fleet on the machine.
-func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
 	p := newProject(t, asleepRoster)
+	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
 	d := envDirs(t)
+	if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
+		t.Fatal(err)
+	}
 	owned := spec.EngineFleet{Name: "acme", File: p.file}
 	for _, line := range []struct {
 		typed         string
@@ -40,9 +45,9 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 	}{
 		{typed: "engine stop", run: func() int { return engineStop(t.Context(), d, "", false, false) }, stops: 1},
 		{typed: "engine restart", run: func() int { return engineStop(t.Context(), d, "", true, false) }, stops: 1, starts: 1},
-		{typed: "start hub", run: func() int { startsFleet(StartOptions{File: p.file}); return 0 }},
-		{typed: "stop hub", run: func() int { stopsFleet(StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
-		{typed: "stop --all", run: func() int { stopsFleet(StopOptions{File: p.file, All: true}); return 0 }},
+		{typed: "start hub", run: func() int { startsFleet(t.Context(), StartOptions{File: p.file}); return 0 }},
+		{typed: "stop hub", run: func() int { stopsFleet(t.Context(), StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
+		{typed: "stop --all", run: func() int { stopsFleet(t.Context(), StopOptions{File: p.file, All: true}); return 0 }},
 	} {
 		for _, dry := range []bool{true, false} {
 			door := stopDoor(owned)

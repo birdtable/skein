@@ -87,7 +87,7 @@ script it names must exist, and every asset it lists must be one the release bui
 5. **The release workflow builds and publishes it, on hosted runners.** A person starts
    `release.yml` by hand (`gh workflow run release.yml --ref <tag> -f tag=<tag>`, so the run is the tag's own).
    It has one job, `release`, a call
-   of birdtable/ci's `go-release.yml` at a full commit sha, with no steps of its own; it grants the
+   of birdtable/ci's `go-release.yml` at main, with no steps of its own; it grants the
    call `contents: write`, which only the call's `publish` job takes. The call's jobs
    (birdtable/ci `docs/go-release.md` says what each does and every setting) are, in order:
    - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N` (a test tag adds `-ci-test`)
@@ -100,7 +100,10 @@ script it names must exist, and every asset it lists must be one the release bui
    - **engine:** `skein-engine` is built with cgo, for DuckDB's library, on each system's own
      runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
      targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
-     build and once for rebuild, on hosted runners of their own;
+     build and once for rebuild, on hosted runners of their own. Both Linux engines are linked in
+     one image, `engine-image`, Ubuntu 24.04's by its digest: on arm64 the `libc.a` of Ubuntu 22.04
+     and Debian 12 reaches only the first 4,096 entries of the program's table of addresses, and DuckDB
+     needs more, so a static engine doesn't link there;
    - **build:** GoReleaser builds `skein`, joins the engine job's four `skein-engine`s, and
      makes the archives, the Linux packages and `checksums.txt`, and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`

@@ -63,9 +63,8 @@ const (
 	// held parked until a start or a note resumes it (room.go).
 	Park = "park"
 	// Relink types the line that links a running session to Remote Control
-	// again (spec.RemoteControlCommand), once, after its home's account
-	// moved: a switch of login drops the link a start asked for with
-	// --remote-control=, and nothing else brings it back.
+	// again (spec.RemoteControlCommand) after its home's account moved, and
+	// watches for the link (relink.go).
 	Relink = "relink"
 )
 
@@ -97,6 +96,10 @@ type Agent struct {
 	// (the holds table): down, it is on-demand, and its next start
 	// resumes its conversation.
 	Parked bool
+	// Relinking is an agent parked to be linked to Remote Control again
+	// under its full name (RelinkHold): down, the next round resumes it,
+	// on-demand or not.
+	Relinking bool
 	// Adopted is an agent whose binding adopt wrote: it belongs to whoever
 	// adopted it, so only skein start starts or resumes it, as it does an
 	// on-demand one, never a plan's round.
@@ -242,11 +245,25 @@ type Observed struct {
 	// on at its start, "" when unread: what account_dialog compares with
 	// the account a start would run on.
 	Account string
-	// Relinked is the account a relink last linked its run to Remote Control
-	// on (the ledger's relinked line since its start), "" for none: a run
-	// is linked on Relinked where set, else on Account.
-	Relinked string
-	InHome   func(home string) spec.Tri `json:"-"`
+	// RanOn is the account its start's own ledger line names, which is there
+	// before a binding is, "" for a line that names none. Relinked is the
+	// account a relink last linked its run to Remote Control on since that
+	// start, "" for none: a run is linked on Relinked where set, else on
+	// RanOn, else on Account.
+	RanOn, Relinked string
+	// UnlinkedOn is the account the last tries to link it saw no link on,
+	// Unlinks how many there were since its start or its last link, and
+	// UnlinkWhy the last one's reason.
+	UnlinkedOn string
+	Unlinks    int
+	UnlinkWhy  string
+	// Version is the runtime's of its session, "" where its record was not
+	// read.
+	Version string
+	// RemoteLink is the id of its session's Remote Control link, "" for none
+	// and, with Version, where its record was not read.
+	RemoteLink string
+	InHome     func(home string) spec.Tri `json:"-"`
 	// BoundSize is the transcript's size in bytes, 0 when it was not found
 	// or not looked for: a move says it when it is known.
 	BoundSize func() int64 `json:"-"`
@@ -374,6 +391,12 @@ type World struct {
 	// NoRelink is machine.toml's [accounts] relink = false: no running
 	// session is relinked after a switch of account.
 	NoRelink bool
+	// MovesApproved is machine.toml's [accounts] approve_moves: a person
+	// allowed a conversation to go on under another account of the machine.
+	MovesApproved bool
+	// Rounds is a plan another round follows by itself, the Engine's
+	// worker's or up --watch's: what one round parks, the next resumes.
+	Rounds bool
 }
 
 // An Action is one line of the plan.
@@ -398,6 +421,12 @@ type Action struct {
 	// note is the go, so no parent gate holds it, and its lead is told once
 	// without being woken (#128). The parent gate is a roster's first boot.
 	Dispatch bool `json:"dispatch,omitempty"`
+	// Relinks is a park made to link the agent to Remote Control again under
+	// its full name: the next round resumes it.
+	Relinks bool `json:"relinks,omitempty"`
+	// nameDue is when an agent left for being idle too short a time may be
+	// parked for its link's name, zero for none.
+	nameDue time.Time
 	// Fresh is a queued or waiting start asked for with --fresh, which it
 	// keeps until it starts: the queue line names it, and the run
 	// log's line carries it to the start that runs it.
@@ -601,7 +630,7 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 		act.AccountPin = a.Asked()
 		act.Dialog = dialogAhead(w, a, act)
 		act.Dispatch = act.Dispatch || a.Named && act.Starts()
-		if parent, ok := byName[a.Parent]; ok && !a.Restarting && !act.Dispatch && !atPrompt(w.Observed[parent.Name]) {
+		if parent, ok := byName[a.Parent]; ok && !a.Restarting && !a.Relinking && !act.Dispatch && !atPrompt(w.Observed[parent.Name]) {
 			pos++
 			act.Do, act.Position, act.Code, act.Fresh = Wait, pos, ending.Code(ending.Refused), a.Fresh
 			act.Reason = fmt.Sprintf("waits for its parent %s to be at its prompt", parent.Name)
@@ -638,6 +667,7 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 	keep(&p, w, byName)
 	if w.NoList == "" {
 		room(&p, w, byName, now)
+		relinksFit(ctx, &p, w, byName, guards, pick)
 		sleepsDue(&p, w, byName, now)
 		focusesDue(&p, w, now)
 	}
@@ -659,9 +689,12 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 		if !gapEnds.IsZero() {
 			p.due = append(p.due, Due{Agent: a.Name, Rule: spec.ClockRestartGap, At: gapEnds, Why: a.Name + "'s restart gap ends"})
 		}
+		if !act.nameDue.IsZero() {
+			p.due = append(p.due, Due{Agent: a.Name, Rule: spec.ClockPark, At: act.nameDue, Why: a.Name + " has been idle long enough to be linked under its full name"})
+		}
 		switch {
 		case !ok:
-		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
+		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep || act.Do == Park || act.Do == Relink) && w.Observed[a.Name].Held:
 			// Without the list, idle is the records' word alone: nothing
 			// is stood down on it (R5).
 			act.Do = Leave
@@ -785,7 +818,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 		if n := statecontract.Outside(o.Holding, o.OwnPID); n != "" {
 			act.Reason += "; " + n
 		}
-		act = relink(w, a, o, withAccountNote(idleStandDown(act, a, o, now), a, o))
+		act = relink(w, a, o, withAccountNote(idleStandDown(act, a, o, now), a, o), now)
 	case o.Launching:
 		act.Do, act.Reason = Leave, LaunchInFlight
 	case !o.Dead && o.State.Running():
@@ -813,6 +846,11 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 		act.Do, act.Reason = Start, "run: "+a.Why
 	case a.Instance:
 		return act, false, revival // an instance not running is done; run starts one
+	case a.Relinking && o.Dead:
+		act.Do = Restart
+		act.Then, act.Reason = restart(w, a, o)
+	case a.Relinking:
+		act.Do, act.Reason = comes(w, a, o, "parked to be linked to Remote Control under its full name")
 	case o.Dead && a.OnDemand && a.Held > 0:
 		// A note held wakes it as it would one with no pane (#90's way):
 		// the pane goes first.
@@ -987,7 +1025,7 @@ func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
 func order(cands []Action, byName map[string]Agent, since func(string) time.Time) {
 	running := func(a Action) int {
 		// A woken agent's resume is no crash: it queues as a start does.
-		if a.Do == Restart || a.Do == Resume && !byName[a.Agent].OnDemand {
+		if a.Do == Restart || a.Do == Resume && (!byName[a.Agent].OnDemand || byName[a.Agent].Relinking) {
 			return 0
 		}
 		return 1
@@ -1095,31 +1133,6 @@ func idleStandDown(act Action, a Agent, o Observed, now time.Time) Action {
 }
 
 // withAccountNote adds accountNote to a leave's reason.
-// relink is act, a leave of a running agent, turned into a Relink where its
-// session runs with Remote Control, is idle at its prompt, and its home's
-// account has moved since the run was last linked: the account a start
-// would pick now is read, and differs from the one the run was linked on.
-// An account unread on either side relinks nothing (R5), and a session
-// that is busy or waiting on a dialog is left until it is at its prompt,
-// since what is typed into a dialog answers it.
-func relink(w World, a Agent, o Observed, act Action) Action {
-	linked := o.Relinked
-	if linked == "" {
-		linked = o.Account
-	}
-	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || linked == "" || w.Pick == nil || w.NoRelink {
-		return act
-	}
-	now, err := w.Pick(a.Pin())
-	if err != nil || now.Label == "" || now.Label == linked {
-		return act
-	}
-	act.Do, act.Acct = Relink, now
-	act.Reason = fmt.Sprintf("running, idle; its home's account moved from %s to %s, which drops Remote Control: types %s once",
-		linked, now.Label, spec.RemoteControlCommand(w.Project, a.Name))
-	return act
-}
-
 func withAccountNote(act Action, a Agent, o Observed) Action {
 	if act.Do == Leave {
 		act.Reason += accountNote(a, o)

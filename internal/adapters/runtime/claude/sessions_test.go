@@ -250,3 +250,23 @@ func TestTwoProcessesOfOneSessionAreKept(t *testing.T) {
 		t.Errorf("the freshest is kept, and the other process with it: %+v", one)
 	}
 }
+
+// A listed session's Remote Control link and version are its record's, since
+// the list holds neither, and are "" for one with no record.
+//
+// What it costs when this fails: a relink is never seen to have worked, so
+// skein types into the session three times and calls it unlinked.
+func TestAListedSessionsRemoteLinkIsItsRecords(t *testing.T) { //nolint:paralleltest // serial: it sets variables of the process
+	fake(t)
+	list := `[{"pid":4101,"cwd":"/acme/hub","kind":"interactive","startedAt":1000,"sessionId":"` + sidHub + `","status":"idle"}]`
+	for record, want := range map[string]string{
+		`{"pid":4101,"sessionId":"` + sidHub + `","cwd":"/acme/hub","status":"idle","startedAt":1000,"version":"2.1.355","bridgeSessionId":"session_x"}`: "2.1.355 session_x",
+		`{"pid":4101,"sessionId":"` + sidHub + `","cwd":"/acme/hub","status":"idle","startedAt":1000,"version":"2.1.355","bridgeSessionId":null}`:        "2.1.355 ",
+	} {
+		d := home(t, list, map[string]string{"4101.json": record}, "")
+		l := List(t.Context(), nil, proc.Alive, []Home{{Label: "default", Dir: d}})
+		if len(l.Reads) != 1 || l.Reads[0].Record.Version+" "+l.Reads[0].Record.RemoteLink != want {
+			t.Errorf("%s: %+v, want %q", record, l.Reads, want)
+		}
+	}
+}

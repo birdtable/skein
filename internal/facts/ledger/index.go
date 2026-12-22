@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // folds is one agent's answer to each reader, as its lines so far leave
@@ -26,6 +27,7 @@ func newFolds() *folds { return &folds{Ran: spec.No, Clean: spec.Unread} }
 
 // add is f with l, one of its agent's lines, read.
 func (f *folds) add(l Line) {
+	f.Remote = f.Remote.with(l)
 	start := l.Action == Started || l.Action == Resumed || l.Action == Adopted
 	f.runs(l, start)
 	f.holds(l)
@@ -58,7 +60,7 @@ func (f *folds) runs(l Line, start bool) {
 	switch {
 	case start:
 		f.Unended = append(f.Unended, l.At)
-		f.Relinked, f.Asked, f.Finished, f.Fresh, f.Account = "", false, false, false, ""
+		f.Asked, f.Finished, f.Fresh, f.Account = false, false, false, ""
 		f.Ran, f.Clean, f.LastStart = spec.Yes, spec.No, l.At
 	case l.Action == Closed || l.Action == Parked || l.Action == Requested || l.Action == Expired:
 		f.Unended = nil
@@ -72,8 +74,6 @@ func (f *folds) runs(l Line, start bool) {
 // park asked, an exit, a queued start and how it was asked for.
 func (f *folds) holds(l Line) {
 	switch l.Action {
-	case Relinked:
-		f.Relinked = l.Account
 	case Requested, Parked:
 		f.Asked = true
 	case Closed:
@@ -129,6 +129,8 @@ type Index struct {
 	replaying bool
 	replayed  chan struct{} // closed when a replay ends, nil while none ran
 	read      int64         // lines read into the index since it was made
+	fault     *step.Panic   // a replay's panic, the next Feed's
+	planted   func()        // a test's fault in a replay, nil
 }
 
 // indexes is each fleet's Index in this process, by state folder and fleet.
@@ -145,9 +147,16 @@ func IndexOf(d paths.Dirs, project string) *Index {
 // A chain whose line where it stopped is not the one it read, or shorter,
 // is another chain: it is replayed beside the caller, which reads by the
 // walks until the replay ends, and so is the first chain fed.
+//
+// A replay is handed no context, so one that panicked is kept and panics
+// again in the next Feed, on a goroutine of the fleet's own round.
 func (x *Index) Feed(lines []Line) bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
+	if p := x.fault; p != nil {
+		x.fault = nil
+		panic(p) //nolint:forbidigo // go.errors.3: the replay's own panic, handed on to the step of the round that asks
+	}
 	if x.at.n > 0 && x.at.n <= len(lines) && atEnd(lines[:x.at.n]).same(x.at) {
 		x.read += addAll(x.agents, lines[x.at.n:])
 		x.at = atEnd(lines)
@@ -159,7 +168,13 @@ func (x *Index) Feed(lines []Line) bool {
 	}
 	if !x.replaying {
 		x.replaying, x.replayed = true, make(chan struct{})
-		go x.replay(slices.Clip(lines))
+		lines := slices.Clip(lines)
+		go func() {
+			// the replay outlives the round that began it, and is of no step
+			if p := step.Alone(func() { x.replay(lines) }); p != nil {
+				x.failed(p)
+			}
+		}()
 	}
 	return false
 }
@@ -197,12 +212,24 @@ func (x *Index) FeedPast(tail []Line, total int) bool {
 // replay reads lines, a chain from its start, into folds of its own, and
 // makes them the index's: a later Feed reads on from them.
 func (x *Index) replay(lines []Line) {
+	if x.planted != nil {
+		x.planted()
+	}
 	agents := map[string]*folds{}
 	n := addAll(agents, lines)
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.agents, x.at, x.replaying = agents, atEnd(lines), false
 	x.read += n
+	close(x.replayed)
+}
+
+// failed keeps a replay's panic for the next Feed, and lets those waiting on
+// the replay go.
+func (x *Index) failed(p *step.Panic) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.fault, x.replaying = p, false
 	close(x.replayed)
 }
 
@@ -262,7 +289,7 @@ func (x *Index) Ending(agent string) (asked, finished bool) {
 // RunsOf is RunsOf of the lines fed, its Unended a slice of its own.
 func (x *Index) RunsOf(agent string) Runs {
 	f := x.of(agent)
-	return Runs{Last: f.LastRan, Unended: slices.Clone(f.Unended), Relinked: f.Relinked}
+	return runs(f.LastRan, slices.Clone(f.Unended), f.Remote)
 }
 
 // Ended is Ended of the lines fed.

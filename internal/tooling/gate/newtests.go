@@ -305,6 +305,22 @@ func readPart(s string) (part, bool) {
 	return part{k, n}, kerr == nil && nerr == nil && k >= 1 && k <= n
 }
 
+// testDoors is what new-tests asks of the machine: a go test run's stream, and
+// why a fleet counts as live here, "" where none does.
+type testDoors struct {
+	run  goStream
+	live func() string
+}
+
+// touched is the tests the diff at file adds or changes, by package.
+func touched(file string) (map[string][]string, error) {
+	diff, err := os.ReadFile(file) //nolint:gosec // the diff the task wrote, named by the Taskfile
+	if err != nil {
+		return nil, err
+	}
+	return touchedTests(changedSpans(string(diff)), os.ReadFile)
+}
+
 // newTests is the new-tests member: the Test functions a branch adds or changes, read from its
 // git diff -U0 against the push's base (the file the task writes), each package's run alone with
 // -shuffle=on (and -race with -race first), every one of them past the first red. Each package's
@@ -313,8 +329,9 @@ func readPart(s string) (part, bool) {
 // took, is left out of the member's own: its start, in out, moves on by it. Its budget is its row
 // in the budgets file for each head the push carries (-heads, a drain's merges), written to out
 // as the row hatch budget judges it by. No test changed is green at once, and so is a part (-part
-// k/n) whose share holds none.
-func newTests(ctx context.Context, out string, args []string, run goStream, o, e *lines) int {
+// k/n) whose share holds none. Beside a live fleet (doors.live says why) the
+// packages that run Engines are left out, said, and written to newTestsLeft.
+func newTests(ctx context.Context, out string, args []string, doors testDoors, o, e *lines) int {
 	a, ok := newTestsArgs(args)
 	if !ok {
 		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
@@ -336,12 +353,7 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 			}
 		}
 	}
-	diff, err := os.ReadFile(a.diff)
-	if err != nil {
-		e.f("gate new-tests: %v\n", err)
-		return 2
-	}
-	tests, err := touchedTests(changedSpans(string(diff)), os.ReadFile)
+	tests, err := touched(a.diff)
 	if err != nil {
 		e.f("gate new-tests: %v\n", err)
 		return 2
@@ -358,11 +370,15 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 			return 0
 		}
 	}
+	if err := leaveEngines(out, tests, doors.live, o); err != nil {
+		e.f("gate new-tests: what it left out: %v\n", err)
+		return 2
+	}
 	goTest := func(names []string, count int, pkg string) ([]byte, error) {
 		most := runsLimit(names, count, a.limit) + 30*time.Second
 		rctx, cancel := context.WithTimeout(ctx, most)
 		defer cancel()
-		stream, err := run(rctx, append(newTestArgs(names, count, a.race, a.limit), pkg))
+		stream, err := doors.run(rctx, append(newTestArgs(names, count, a.race, a.limit), pkg))
 		if err != nil && errors.Is(rctx.Err(), context.DeadlineExceeded) {
 			err = fmt.Errorf("ended at its limit of %s, before every run of its tests had ended (%w)", most, err)
 		}
@@ -380,6 +396,31 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", quick, of, time.Since(began).Seconds())
 	judgeOn(out, quick, e)
 	return code
+}
+
+// leaveEngines takes out of tests the packages that run Engines, where a
+// fleet is live, and says which.
+func leaveEngines(out string, tests map[string][]string, live func() string, o *lines) error {
+	var bound []string
+	for _, pkg := range slices.Sorted(maps.Keys(tests)) {
+		if runsEngines(pkg) {
+			bound = append(bound, pkg)
+		}
+	}
+	if len(bound) == 0 {
+		return nil
+	}
+	why := live()
+	if why == "" {
+		return nil
+	}
+	var said strings.Builder
+	for _, pkg := range bound {
+		fmt.Fprintf(&said, "new-tests: left out %s %s: %s; the drain's hosted run runs them\n", pkg, strings.Join(tests[pkg], ", "), why)
+		delete(tests, pkg)
+	}
+	o.f("%s", said.String())
+	return writeIn(out, newTestsLeft, said.String())
 }
 
 func countTests(tests map[string][]string) int {
@@ -516,6 +557,7 @@ func newTestsIn(pkg string, names []string, goTest func([]string, int, string) (
 	var quick float64
 	for _, n := range fast {
 		quick += all.took[n]
+		o.f("took: %s %s %.2f s over %d runs\n", pkg, n, all.took[n], want[n])
 	}
 	return judgeNew(pkg, names, want, all, runErr, o), min(slow, first.pkgTook), quick
 }

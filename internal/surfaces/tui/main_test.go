@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	// the binary wires them (cmd/skein/wire_transcript.go, wire_claude.go),
+	// the binary wires them (cmd/internal/wire/wire_transcript.go, wire_claude.go),
 	// so the screens read the transcripts as a person's would
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(claude.SessionFiles{})

@@ -1,14 +1,14 @@
-// Package dir says which directory each simple command of a Bash line runs in, relative to the
-// hook's cwd: git's -C and the cd before a command move it. The gate checks the repo of
-// the hook's cwd, so `git -C../other push` was held against the wrong repo.
+// Package dir says which directory each simple command of a Bash line runs in: git's -C and the cd
+// before a command move it off the hook's cwd, and go-shell's shell.SystemPath places each step.
+// The gate judges a command by the repo it runs in, which need not be the cwd's.
 //
-// The line is read by go-shell's shell/bash, as the gate reads it, and not through
-// gate.Commands, which takes git's -C out with its other globals. bash.Commands gives the simple
-// commands in order and flat: it does not say whether a cd and the command after it are joined
-// by && or ;, or whether the cd ran in a subshell. So each command says the directory it runs in
-// when every cd before it took effect (Dir), and every other directory it may run in when one
-// did not (Maybe): a cd after ;, one that failed, or one in a subshell. A caller that guards
-// checks them all, and a directory it cannot read is said (Unknown), never taken as the cwd (R9).
+// The line is read as the gate reads it (gate.Read), and not through gate.Commands, which takes
+// git's -C out with its other globals. gate.Read gives the simple commands in order and flat: it
+// does not say whether a cd and the command after it are joined by && or ;, or whether the cd ran
+// in a subshell. So each command says the directory it runs in when every cd before it took effect
+// (Dir), and every other directory it may run in when one did not (Maybe): a cd after ;, one that
+// failed, or one in a subshell. A caller that guards checks them all, and a directory it cannot
+// read is said (Unknown, Unplaced), never taken as the cwd (R9).
 package dir
 
 import (
@@ -17,7 +17,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-shell/shell/bash"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/skein/internal/domain/gate"
 )
 
@@ -28,122 +28,181 @@ const MaxCd = 6
 // A Command is one simple command of a line and where it runs.
 type Command struct {
 	// Words are the command's words as bash.Commands gives them: wrappers and assignments taken
-	// off, git's global options left in.
+	// off, git's global options left in, the program named as gate.Named names it.
 	Words []string
-	// Dir is the directory the command runs in when every cd before it took effect, then its own
-	// git -C, each relative to the one before it; "" is the hook's cwd. A path git or cd is
-	// given whole (/srv/x) is kept whole.
-	Dir string
-	// Maybe are the other directories it may run in, had a cd before it not taken effect, ""
-	// among them for the cwd; nil when no cd came before it.
-	Maybe []string
+	// Place is where the command runs when every cd before it took effect, then its own git -C,
+	// each relative to the one before it; the cwd as it was given where nothing moves it.
+	Place
+	// Maybe are the other places it may run in, had a cd before it not taken effect, the cwd among
+	// them; nil when no cd came before it.
+	Maybe []Place
 	// Unknown is why the directory can't be read, "" when it can: a cd or -C to a word the shell
-	// expands, cd with no directory or to -, popd, or git's --git-dir or --work-tree, which
-	// name a repo that is not the directory's.
+	// expands, cd with no directory or to -, popd, or a repo that is not the directory's: git's
+	// --git-dir or --work-tree, GIT_DIR and its like, or env's -C (elsewhere.go).
 	Unknown string
+}
+
+// A Place is one folder, as the system names it.
+type Place struct {
+	// Dir is the folder's whole path, a .. kept where only the disk says what it goes up from, so
+	// two Dirs that differ may be one folder. "" where Unplaced says why.
+	Dir string
+	// Unplaced is the folder as the line names it and why the text does not place it, "" when it
+	// does: one only Git Bash's mounts place (shell.ErrUnplaced), or one with no cwd to start from.
+	Unplaced string
 }
 
 // A step is one move of the directory: a path, or why it can't be read.
 type step struct {
 	to, unknown string
+	// git is git's own -C, and physical cd -P: both go up from where a link leads. A plain cd goes
+	// up the path as it is written.
+	git, physical bool
 }
 
-// Of says where each simple command of line runs, in the order the line runs them. A line the
-// gate's reader can't read is gate.ErrUnparsed, with no command.
-func Of(line string) ([]Command, error) {
-	cmds, err := bash.Commands(line, bash.Limits{Depth: gate.MaxDepth, Bytes: gate.MaxCommand})
+// Of says where each simple command of line, given in cwd on sys, runs, in the order the line runs
+// them. A line the gate's reader can't read is gate.ErrUnparsed, with no command.
+func Of(sys shell.System, cwd, line string) ([]Command, error) {
+	cmds, err := gate.Read(line)
 	if err != nil {
 		return nil, err
 	}
 	var cds []step
+	from := startAt(sys, cwd)
+	aside := setAside(cmds)
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
-		w := c.Words
+		w := gate.Named(c.Words)
 		if len(w) == 0 {
 			continue
 		}
 		cmd := Command{Words: w}
+		var own []step
+		unknown, next := "", step{}
 		switch path.Base(w[0]) {
 		case "cd", "pushd":
-			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
-			cds = append(cds, cdStep(w))
+			next = cdStep(w)
 		case "popd":
-			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
-			cds = append(cds, step{unknown: "popd goes back to a directory the line does not name"})
+			next = step{unknown: "popd goes back to a directory the line does not name"}
 		case "git":
-			own, unknown := gitSteps(w)
-			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, own)
-			if cmd.Unknown == "" {
-				cmd.Unknown = unknown
+			if own, unknown = gitSteps(w); unknown == "" {
+				unknown = aside
 			}
-		default:
-			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
+		}
+		cmd.Place, cmd.Maybe, cmd.Unknown = where(from, cds, own)
+		if cmd.Unknown == "" {
+			cmd.Unknown = unknown
+		}
+		if next != (step{}) {
+			cds = append(cds, next)
 		}
 		out = append(out, cmd)
 	}
 	return out, nil
 }
 
-// where is the directory after cds, every one taken, then own, which always is, and the others
-// had any subset of cds not been taken.
-func where(cds, own []step) (dir string, maybe []string, unknown string) {
+// where is the place after cds, every one taken, then own, which always is, and the others had any
+// subset of cds not been taken.
+func where(from spot, cds, own []step) (place Place, maybe []Place, unknown string) {
 	if len(cds) > MaxCd {
-		return "", nil, fmt.Sprintf("more than %d cd's come before it", MaxCd)
+		return Place{}, nil, fmt.Sprintf("more than %d cd's come before it", MaxCd)
 	}
 	for _, s := range slices.Concat(cds, own) {
 		if s.unknown != "" {
-			return "", nil, s.unknown
+			return Place{}, nil, s.unknown
 		}
 	}
 	all := 1<<len(cds) - 1
-	dir = walk(cds, own, all)
+	place = from.walk(cds, own, all)
 	for taken := range all {
-		if d := walk(cds, own, taken); d != dir && !slices.Contains(maybe, d) {
-			maybe = append(maybe, d)
+		if p := from.walk(cds, own, taken); p != place && !slices.Contains(maybe, p) {
+			maybe = append(maybe, p)
 		}
 	}
-	slices.Sort(maybe)
-	return dir, maybe, ""
+	return place, maybe, ""
 }
 
-// walk is the directory after the cds whose bit is set in taken, then own.
-func walk(cds, own []step, taken int) string {
-	d := ""
+// A spot is a place as the steps of a line move it.
+type spot struct {
+	Place
+	sys shell.System
+	// from is what a relative step starts from, "" where nothing is placed.
+	from string
+	// linked is that cd -P came here, so the folder above is the one above where a link leads.
+	linked bool
+}
+
+// startAt is where a line given in cwd starts: cwd as it was given, and what a step goes on from.
+func startAt(sys shell.System, cwd string) spot {
+	at := spot{Dir: cwd, sys: sys}
+	if way, err := shell.ShellPath(sys, cwd); err == nil && path.IsAbs(way) {
+		at.from = way
+	}
+	return at
+}
+
+// walk is the place after the cds whose bit is set in taken, then own.
+func (at spot) walk(cds, own []step, taken int) Place {
 	for i, s := range cds {
 		if taken&(1<<i) != 0 {
-			d = join(d, s.to)
+			at = at.move(s)
 		}
 	}
 	for _, s := range own {
-		d = join(d, s.to)
+		at = at.move(s)
 	}
-	return d
+	return at.Place
 }
 
-// join is to taken from d, as cd and git -C take it: a whole path replaces d.
-func join(d, to string) string {
-	if to == "" {
-		return d
+// move is the spot after s. The text places it (shell.SystemPath), and where it does not, no
+// relative step after it is placed either.
+func (at spot) move(s step) spot {
+	if s.to == "" {
+		return at
 	}
-	if path.IsAbs(to) {
-		return path.Clean(to)
+	relative := s.to[0] != '/'
+	if at.sys == shell.SystemWindows {
+		relative = relative && s.to[0] != '\\' && (len(s.to) < 2 || s.to[1] != ':')
 	}
-	if j := path.Join(d, to); j != "." {
-		return j
+	at.linked = s.physical || relative && at.linked
+	windows := at.sys == shell.SystemWindows
+	switch dir, err := shell.SystemPath(at.sys, at.from, s.to); {
+	case relative && at.Unplaced != "":
+		name, why, _ := strings.Cut(at.Unplaced, ", ")
+		return at.unplaced(name+"/"+s.to, why)
+	case relative && at.from == "":
+		return at.unplaced(s.to, "which has no folder to start from")
+	case err != nil:
+		return at.unplaced(s.to, "a folder only Git Bash knows")
+	case windows && at.linked && slices.Contains(strings.FieldsFunc(s.to, slash), ".."):
+		return at.unplaced(s.to, "a folder above where a link leads") // Windows goes up the path as written
+	case !windows && !s.git && !at.linked:
+		at.Place, at.from = Place{Dir: path.Clean(dir)}, path.Clean(dir)
+	default:
+		at.Place, at.from = Place{Dir: dir}, dir
 	}
-	return ""
+	return at
 }
+
+func (at spot) unplaced(name, why string) spot {
+	at.Place, at.from = Place{Unplaced: name + ", " + why}, ""
+	return at
+}
+
+func slash(r rune) bool { return r == '/' || r == '\\' }
 
 // cdStep is the move cd or pushd makes: its one directory, its -L, -P, -e and -@ options passed
 // over.
 func cdStep(w []string) step {
 	var args []string
+	physical := false
 	for i, a := range w[1:] {
 		if a == "--" {
 			args = append(args, w[i+2:]...)
 			break
 		}
 		if len(a) > 1 && strings.HasPrefix(a, "-") {
+			physical = physical || strings.Contains(a, "P")
 			continue
 		}
 		args = append(args, a)
@@ -156,7 +215,7 @@ func cdStep(w []string) step {
 	case !plain(args[0]):
 		return step{unknown: fmt.Sprintf("%s %s is a word the shell expands", w[0], args[0])}
 	}
-	return step{to: args[0]}
+	return step{to: args[0], physical: physical}
 }
 
 // gitSteps are git's -C options, in order, before its subcommand: git takes each relative to the
@@ -171,7 +230,7 @@ func gitSteps(w []string) (own []step, unknown string) {
 			if !plain(w[i]) {
 				return nil, fmt.Sprintf("git -C %s is a word the shell expands", w[i])
 			}
-			own = append(own, step{to: w[i]})
+			own = append(own, step{to: w[i], git: true})
 		case a == "--git-dir" || a == "--work-tree" || strings.HasPrefix(a, "--git-dir=") || strings.HasPrefix(a, "--work-tree="):
 			name, _, _ := strings.Cut(a, "=")
 			return nil, "git " + name + " names a repo apart from the directory"

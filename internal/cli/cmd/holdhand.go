@@ -24,7 +24,7 @@ const lifeLift = "lift-holds"
 // project has no Engine. Nothing is handed on where no hold would go, and
 // the worker's own start and up release none: their caller did.
 func liftHolds(ctx context.Context, fl *crew, agents []string) int {
-	if act.Load() != nil {
+	if commandOf(ctx) != nil {
 		return 0
 	}
 	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents) //nolint:contextcheck // the holds' calls bound their own wait
@@ -34,16 +34,16 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if len(held) == 0 {
 		return 0
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
-		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' calls bound their own wait
+		return releaseStopped(ctx, fl, agents)
 	}
 	keep := plan.Plan{}
 	for _, name := range held {
 		keep.Actions = append(keep.Actions, plan.Action{Agent: name, Do: "lift"})
 	}
 	c := spec.EngineCommand{Command: lifeLift, Plan: keep.Digest(), Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
+		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	if handed != enginecmd.Done {
 		return undone(handed, err, "the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is held")
@@ -77,8 +77,8 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 // the roster at file. The fleet's one writer keeps it apart from a stop
 // at once, and a round under way reads a hold it lifts as still held,
 // leaving the start to the next.
-func liftFromArgs(_ context.Context, file string, args map[string]string) int {
-	fl, code := commandFleet(lifeLift, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+func liftFromArgs(ctx context.Context, file string, args map[string]string) int {
+	fl, code := commandFleet(ctx, lifeLift, file)
 	if fl == nil {
 		return code
 	}
@@ -86,13 +86,13 @@ func liftFromArgs(_ context.Context, file string, args map[string]string) int {
 	if args[argAgents] != "" {
 		agents = strings.Split(args[argAgents], ",")
 	}
-	return releaseStopped(fl, agents) //nolint:contextcheck // the holds' lock bounds its own wait
+	return releaseStopped(ctx, fl, agents)
 }
 
 // lifted says line, a release made: to the caller, in the worker.
-func lifted(line string) {
-	if act.Load() != nil {
-		tell(spec.EngineActionDone, line, "")
+func lifted(ctx context.Context, line string) {
+	if commandOf(ctx) != nil {
+		tell(ctx, spec.EngineActionDone, line, "")
 		return
 	}
 	con.Change("%s", line)

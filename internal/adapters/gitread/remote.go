@@ -506,9 +506,17 @@ func Root(ctx context.Context, dir string) (string, error) {
 // WorktreeMove moves the linked worktree at from to to, which git keeps
 // recorded in its repository. The branch the worktree has checked out stays
 // as it is. It is the one write here, for skein rename.
+//
+// git runs in the repository's main checkout, or in its git folder where it
+// has none, never in from: Windows moves no folder a running program stands
+// in ("Permission denied").
 func WorktreeMove(ctx context.Context, from, to string) error {
+	in, bare, err := moveFrom(ctx, from)
+	if err != nil {
+		return fmt.Errorf("git worktree move: %w", err)
+	}
 	v := gitrun.Verb{Name: "worktree-move", Args: append(words("worktree", "move", "--"), gitrun.Slot(gitrun.Path()), gitrun.Slot(gitrun.Path())),
-		Max: maxRead, Writes: true, NoAccount: true} // nothing of the account's config, whose hooks gitrun refuses
+		Max: maxRead, Writes: true, Bare: bare, NoAccount: true} // nothing of the account's config, whose hooks gitrun refuses
 	a, err := gitrun.Path().Value(folder(from))
 	if err != nil {
 		return fmt.Errorf("git worktree move: %w", err)
@@ -517,8 +525,23 @@ func WorktreeMove(ctx context.Context, from, to string) error {
 	if err != nil {
 		return fmt.Errorf("git worktree move: %w", err)
 	}
-	_, err = writeVerb(ctx, ShortTimeout(), from, v, nil, a, b)
+	_, err = writeVerb(ctx, ShortTimeout(), in, v, nil, a, b)
 	return err
+}
+
+// moveFrom is the folder a worktree move of dir runs in: the main checkout
+// of dir's repository, or, where its git folder is no checkout's .git (a bare
+// repository, a --separate-git-dir), that folder, bare: gitrun then names it
+// to git, which takes none it finds itself (safe.bareRepository=explicit).
+func moveFrom(ctx context.Context, dir string) (in string, bare bool, err error) {
+	common, err := CommonDir(ctx, dir)
+	if err != nil {
+		return "", false, err
+	}
+	if filepath.Base(common) == ".git" {
+		return filepath.Dir(common), false, nil
+	}
+	return common, true, nil
 }
 
 // DefaultName is the branch dir's origin/HEAD points at, "main" for
@@ -708,6 +731,18 @@ func Included(ctx context.Context, clone string) ([]string, error) {
 		return nil, err
 	}
 	return nul(ignored), nil
+}
+
+// Ignored is what git ignores in the worktree dir, which a remove of the
+// worktree deletes with it and git's own check says nothing of: each file,
+// and a folder holding nothing else as one name ending in "/".
+func Ignored(ctx context.Context, dir string) ([]string, error) {
+	args := []string{"ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory"}
+	out, err := read(ctx, ShortTimeout(), dir, args...)
+	if err != nil {
+		return nil, err
+	}
+	return nul(out), nil
 }
 
 // literal is a new kind of a path ls-files is handed as itself: written with

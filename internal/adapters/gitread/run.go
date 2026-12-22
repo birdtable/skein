@@ -24,19 +24,14 @@ import (
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
-// Git is the gitrun.Git skein runs git through: the git on PATH, the
-// account's home (HOME, as os.UserHomeDir reads it) for its global
-// configuration and its login, and MaxStatusTimeout the deadline of every
-// run but one whose verb sets its own. A home that is not an absolute path
-// gives a Git that reads no global configuration, and refuses a login.
-func Git() (*gitrun.Git, error) {
-	home, _ := os.UserHomeDir() //nolint:errcheck,forbidigo // the account's home, read here alone since gitrun hands git none of this process's environment; none reads no global configuration
-	return gitOf(home)
-}
-
-// gitOf is Git with home the account's home, handed in by the caller.
+// gitOf is the gitrun.Git skein runs git through: the git on PATH, home, the
+// account's, for its global configuration and its login, and
+// MaxStatusTimeout the deadline of every run but one whose verb sets its
+// own. A home that is not an absolute path gives a Git that reads no global
+// configuration, and refuses a login.
 func gitOf(home string) (*gitrun.Git, error) {
 	p, err := gitAt()
 	if err != nil {
@@ -109,14 +104,14 @@ func withGit[T any](parent context.Context, g *gitrun.Git, err error, limit time
 	defer cancel()
 	var slow atomic.Bool
 	timer := gitAfter(limit)
-	go func() {
+	step.Go(parent, func() {
 		select {
 		case <-timer:
 			slow.Store(true)
 			cancel()
 		case <-ctx.Done():
 		}
-	}()
+	})
 	out, err := f(ctx, g)
 	switch {
 	case parent.Err() != nil:
@@ -191,8 +186,10 @@ func writeVerb(parent context.Context, limit time.Duration, dir string, v gitrun
 
 // loginWrite runs v, a Login verb, through writeVerb. On git 2.54 and later
 // gitrun refuses a verb whose configuration names a config hook, which no
-// pin turns off; where the account's global config names one, loginWrite
-// runs v once more with NoAccount: the account's credential helpers
+// pin turns off (on git 2.56, only a hook on an event v's run may fire: an
+// ls-remote fires none and runs as any account's); where gitrun refuses for
+// the account's global config, loginWrite runs v once more with NoAccount:
+// the account's credential helpers
 // alone of its config, in its own home, so the login is made and the
 // account's hook neither refuses it nor runs. Every other account logs in
 // as before, its url rewrites and ssh command read. A hook the repository's

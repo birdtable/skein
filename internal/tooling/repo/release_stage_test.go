@@ -35,7 +35,7 @@ func callInput(wf, key string) string {
 	return ""
 }
 
-// The release is birdtable/ci's go-release.yml, called at a full commit sha, and nothing else: no
+// The release is birdtable/ci's go-release.yml, called at main, and nothing else: no
 // job of release.yml has steps of its own, and the call alone is granted contents: write, which
 // go-release.yml gives its publish job alone (birdtable/ci docs/go-release.md). The call runs no test again but
 // on the systems a drain's proof leaves out, builds only a tree a drain proved, twice to the same
@@ -58,8 +58,8 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 	if strings.Contains(wf, "\n    steps:") || strings.Contains(wf, "\n    runs-on:") {
 		t.Error("release.yml has a job of its own, with steps or a runner: every job is a call")
 	}
-	if got := ciKey(jobs["release"], "uses"); !regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-release\.yml@[0-9a-f]{40} # `).MatchString(got) {
-		t.Errorf("release.yml's release job uses %q, want birdtable/ci's go-release.yml at a full commit sha", got)
+	if got := ciKey(jobs["release"], "uses"); got != "birdtable/ci/.github/workflows/go-release.yml@main" {
+		t.Errorf("release.yml's release job uses %q, want birdtable/ci's go-release.yml at main", got)
 	}
 	if !strings.Contains(wf, "\npermissions:\n  contents: read\n  actions: read\n\n") {
 		t.Error("release.yml's token does not read contents and actions alone")
@@ -89,6 +89,15 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 		if got := callInput(wf, key); got != want {
 			t.Errorf("release.yml's call has %s: %q, want %q", key, got, want)
 		}
+	}
+	// Linux's engines link in an image named here by digest, never go-release's default, whose arm64
+	// libc.a can't reach the whole of the engine's table; the nightly's dry run links in the same one
+	image := callInput(wf, "engine-image")
+	if !regexp.MustCompile(`^buildpack-deps:noble@sha256:[0-9a-f]{64}$`).MatchString(image) {
+		t.Errorf("release.yml's engine-image is %q, want Ubuntu 24.04's by its digest: linux_arm64 does not link in go-release's default", image)
+	}
+	if night := readRepoFile(t, ".github/workflows/long-runs.yml"); !strings.Contains(night, "\n      engine-image: "+image+"\n") {
+		t.Errorf("long-runs.yml's dry run does not link in %s, release.yml's image: a night would prove another link", image)
 	}
 	for _, target := range []string{"linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64"} {
 		if !strings.Contains(callInput(wf, "engine-targets"), `"target": "`+target+`"`) {

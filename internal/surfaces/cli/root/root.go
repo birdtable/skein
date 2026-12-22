@@ -109,7 +109,9 @@ func Execute(stamped, commit string) int {
 	}
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
-	cmd.SetConsole(session(terminal()))
+	t := terminal()
+	cmd.SetConsole(session(t))
+	cmd.Lines = func(string) *look.Session { return session(t) } // a round's, told to the run log as the run's own
 	args := os.Args[1:]
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
@@ -509,15 +511,52 @@ func resolveRoster(c *cobra.Command) error {
 	if err != nil || file == "" {
 		file = "skein.toml"
 	}
-	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project}
+	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project, Spare: rosterless(c)}
 	picked = false
-	d, _ := cmd.FoldersOrUnread() // unread, the registry reads as none and the load says what is missing
+	d, _ := cmd.FoldersOrUnread() // unread, so is the registry, and ResolveRoster says what that stops
+	if waitsForRestart(c) {
+		// the registry that names the command's fleet is the Engine's, unread while it restarts
+		if code := cmd.OutwaitsRestart(c.Context(), d.State); code != 0 {
+			return exitErr(code)
+		}
+	}
 	f, code := cmd.ResolveRoster(d, rosterAsk)
 	if code != 0 {
 		return exitErr(code)
 	}
 	rosterFile = f
 	return nil
+}
+
+// waitsForRestart is whether c acts, dry run or not, and so waits for an
+// Engine that is being restarted. The Engine's own commands don't: one of
+// them is what brings it back.
+func waitsForRestart(c *cobra.Command) bool {
+	_, writes := c.Annotations[annotationApplyUsage]
+	return writes && c.Parent().Name() != names.Engine
+}
+
+// rosterless is whether c runs on no roster, so a registry that can't be
+// read is nothing to it: the Engine's commands, which mend that, and those
+// of the machine. A command not named here stops.
+func rosterless(c *cobra.Command) bool {
+	if c == c.Root() {
+		return true // the help, or the menu, whose pick resolves its own
+	}
+	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
+	top := c
+	for top.Parent() != c.Root() {
+		top = top.Parent()
+	}
+	switch top.Name() {
+	case names.Engine, names.Init, names.Projects, names.Job, names.Forge, names.Confine, names.Export, names.Backup, names.TUI, names.Version, "help", "completion":
+		return true
+	case names.Restore:
+		return given("machine")
+	case names.Proven:
+		return given("hosted") || given("tier")
+	}
+	return false
 }
 
 // file is the roster every command shares: --file, --project and the rest of
@@ -527,10 +566,10 @@ func resolveRoster(c *cobra.Command) error {
 // registered asks which, once, on a terminal; the commands that never
 // reach for it never ask.
 func file(*cobra.Command) string {
-	if !picked {
+	if !picked && rosterFile == rosterAsk.File { // else something named it already
 		picked = true
 		ask := rosterAsk
-		ask.Pick = true
+		ask.Pick, ask.Spare = true, true // what an unread registry stops, it stopped as c was resolved
 		d, _ := cmd.FoldersOrUnread()
 		if f, code := cmd.ResolveRoster(d, ask); code == 0 {
 			rosterFile = f

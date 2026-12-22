@@ -18,19 +18,24 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // git is the gitrun.Git a write runs through: the git on PATH and the
-// account's home (HOME) for its global configuration and its login. The git
+// home of ctx's environment (HOME) for its global configuration and its login. The git
 // is gitrun.Find's: the one on PATH, or else one in the system's known
 // places, as a login unit's minimal PATH misses Homebrew's.
-func git() (*gitrun.Git, error) {
+func git(ctx context.Context) (*gitrun.Git, error) {
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, err
+	}
 	p, err := gitrun.Find()
 	if err != nil {
 		return nil, err
 	}
-	home, _ := os.UserHomeDir() //nolint:errcheck,forbidigo // the account's home, read here alone since gitrun hands git none of this process's environment; none reads no global configuration
+	home := e.Home() // none reads no global configuration
 	if !filepath.IsAbs(home) {
 		home = ""
 	}
@@ -46,19 +51,17 @@ func git() (*gitrun.Git, error) {
 // clone on the machine.
 func transports() []string { return []string{"file", "http", "https", "ssh"} }
 
-// loginEnv is what a clone is handed of this process's environment
+// loginEnv is what a clone is handed of ctx's environment
 // besides gitrun's own: PATH, where git finds ssh and a credential helper
 // written as a command, the ssh agent's socket, and the Git Credential
 // Manager told never to ask a person (R6).
-func loginEnv() []string {
+func loginEnv(ctx context.Context) []string {
 	env := []string{"GCM_INTERACTIVE=never"}
-	for _, k := range []string{"PATH", "SSH_AUTH_SOCK"} {
-		v, ok := os.LookupEnv(k) //nolint:forbidigo // the login's PATH and ssh agent, named one by one, since gitrun hands git none of this process's environment
-		if ok && !strings.ContainsRune(v, 0) {
-			env = append(env, k+"="+v)
-		}
+	e, err := environ.From(ctx)
+	if err != nil {
+		return env // write refuses for the same error
 	}
-	return env
+	return append(env, e.Only("PATH", "SSH_AUTH_SOCK")...)
 }
 
 // remoteURL is a new kind of a clone's origin: a URL, an scp-style address
@@ -89,7 +92,7 @@ func words(ss ...string) []gitrun.Arg {
 // it printed on stderr>"; one ended by ctx or its deadline is told to stop
 // and given gitrun's grace to take its lock files away.
 func write(ctx context.Context, what, dir string, v gitrun.Verb, env []string, vals ...gitrun.Value) error {
-	g, err := git()
+	g, err := git(ctx)
 	if err != nil {
 		return fmt.Errorf("git %s: %w", what, err)
 	}
@@ -126,8 +129,10 @@ func path(p string) (gitrun.Value, error) {
 
 // clone runs git clone of url into dir, logged in as the account. On git
 // 2.54 and later gitrun refuses a clone whose configuration names a config
-// hook, which no pin turns off; where the account's global config names
-// one, the clone runs once more with NoAccount: the account's
+// hook, which no pin turns off (on git 2.56, only a hook on an event a
+// clone may fire: reference-transaction, post-checkout, post-index-change);
+// where gitrun refuses for the account's global config, the clone runs once
+// more with NoAccount: the account's
 // credential helpers alone of its config, in its own home, so the login is
 // made and the account's hook neither refuses it nor runs. Every other
 // account clones as before, its url rewrites and ssh command read.
@@ -143,11 +148,11 @@ func clone(ctx context.Context, url, dir string) error {
 	}
 	v := gitrun.Verb{Name: "clone", Args: append(words("clone", "--quiet", "--"), gitrun.Slot(kind), gitrun.Slot(gitrun.Path())),
 		Transports: transports(), Login: true}
-	err = write(ctx, "clone", filepath.Clean(os.TempDir()), v, loginEnv(), u, d)
+	err = write(ctx, "clone", filepath.Clean(os.TempDir()), v, loginEnv(ctx), u, d)
 	if nr, ok := errors.AsType[*gitrun.NotReady](err); ok && nr.Reason == gitrun.HookConfig {
 		// refused before git started: dir is as it was
 		v.NoAccount = true
-		err = write(ctx, "clone", filepath.Clean(os.TempDir()), v, loginEnv(), u, d)
+		err = write(ctx, "clone", filepath.Clean(os.TempDir()), v, loginEnv(ctx), u, d)
 	}
 	return err
 }
@@ -196,9 +201,9 @@ func fastForward(ctx context.Context, clone, branch string) error {
 	if err != nil {
 		return err
 	}
-	// the merge's words are FastForwardArgv's after git, its -c pairs and
-	// -C: the one place the adapter spells its merge (oneinterface's guard)
-	merge := argv[len(hooksOff())+2:]
+	// the merge's words are FastForwardArgv's after git and -C: the one
+	// place the adapter spells its merge (oneinterface's guard)
+	merge := argv[len(start())+2:]
 	r, err := gitrun.Rev().Value(merge[len(merge)-1])
 	if err != nil {
 		return err

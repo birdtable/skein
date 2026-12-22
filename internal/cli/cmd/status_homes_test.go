@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // status reads Claude's own list in every config home: the default and a
@@ -27,7 +28,8 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", cfg)
-	agents := filepath.Join(data, "skein", "acme", "agents")
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
@@ -41,9 +43,9 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"waiting","waitingFor":"permission prompt","startedAt":1}]`)
-	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":"`+filepath.Join(agents, "builder-2")+`","kind":"interactive","status":"busy","startedAt":2}]`)
-	write(filepath.Join(cfg, "skein", "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = \""+work+"\" }, { label = \"spare\", dir = \""+filepath.Join(work, "gone")+"\" }]\n")
+	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"kind":"interactive","status":"waiting","waitingFor":"permission prompt","startedAt":1}]`)
+	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":`+js(filepath.Join(agents, "builder-2"))+`,"kind":"interactive","status":"busy","startedAt":2}]`)
+	write(filepath.Join(envDirs(t).Config, "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }, { label = \"spare\", dir = '"+filepath.Join(work, "gone")+"' }]\n")
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
 
 	out, code := capture(t, func() int {
@@ -72,7 +74,7 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 
 	// Every home lost: the default's list and records both fail, and
 	// machine.toml names none. status cannot say anything, and ends failed.
-	write(filepath.Join(cfg, "skein", "machine.toml"), "")
+	write(filepath.Join(envDirs(t).Config, "machine.toml"), "")
 	t.Setenv("FAKE_CLAUDE_MODE", "fail")
 	if err := os.RemoveAll(filepath.Join(def, "sessions")); err != nil {
 		t.Fatal(err)
@@ -98,7 +100,8 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", cfg)
-	agents := filepath.Join(data, "skein", "acme", "agents")
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
@@ -112,14 +115,16 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"idle","startedAt":1}]`)
-	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":"`+filepath.Join(agents, "builder-2")+`","kind":"background","status":"busy","id":"a1b2","state":"working","startedAt":2}]`)
-	write(filepath.Join(cfg, "skein", "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = \""+work+"\" }]\n")
+	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"kind":"interactive","status":"idle","startedAt":1}]`)
+	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":`+js(filepath.Join(agents, "builder-2"))+`,"kind":"background","status":"busy","id":"a1b2","state":"working","startedAt":2}]`)
+	write(filepath.Join(envDirs(t).Config, "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }]\n")
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
+	posixShell(t)
 	file := "../../formation/testdata/acme.toml"
 	for agent, want := range map[string]string{"builder-2": "env CLAUDE_CONFIG_DIR=" + work + " claude attach a1b2"} {
 		out, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: agent}) })
-		if code != 0 || !strings.Contains(out, want) {
+		// read without its quotes: the shell's quoting of a folder has its own test
+		if code != 0 || !strings.Contains(strings.ReplaceAll(out, "'", ""), want) {
 			t.Errorf("%s: exit %d\n%s", agent, code, out)
 		}
 	}

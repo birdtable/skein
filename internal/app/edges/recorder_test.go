@@ -57,7 +57,7 @@ func TestRecorderCall(t *testing.T) {
 			want: spec.OutcomeOK, wantTgt: "api.example.com"},
 		{name: "failure", target: "box:22", err: boom, want: spec.OutcomeFailed, reason: ReasonError, wantTgt: "box"},
 		{name: "wrapped timeout", err: fmt.Errorf("gh: %w", context.DeadlineExceeded), want: spec.OutcomeFailed, reason: ReasonTimeout},
-		{name: "missing file", target: "/home/you/acme/x", err: fs.ErrNotExist, want: spec.OutcomeFailed, reason: ReasonNotFound,
+		{name: "missing file", target: "/home/someone/acme/x", err: fs.ErrNotExist, want: spec.OutcomeFailed, reason: ReasonNotFound,
 			wantTgt: "sha256:"},
 		{name: "own reason", err: fmt.Errorf("issue: %w", authErr{}), want: spec.OutcomeFailed, reason: "auth"},
 		{name: "not supported", err: fmt.Errorf("box: %w", spec.ErrNotSupported), want: spec.OutcomeFailed, reason: ReasonNotSupported},

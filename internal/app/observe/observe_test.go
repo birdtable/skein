@@ -26,7 +26,6 @@ import (
 // made-up machine holds no record, binding or transcript of.
 const (
 	subject = "builder-3"
-	folder  = "/acme-home/agents/builder-3"
 	session = "55555555-5555-4555-8555-555555555555"
 	livePID = 4400
 	deadPID = 4999
@@ -35,8 +34,11 @@ const (
 	started  = "Wed Oct 21 11:30:00 2026"
 )
 
+// folder is the subject's worktree, as acme's roster places it.
+var folder = readtest.Folder(subject) //nolint:gochecknoglobals // a fixed value the tests read
+
 // The view reads transcripts and record files through what the binary
-// wires (cmd/skein/wire_transcript.go, wire_claude.go).
+// wires (cmd/internal/wire/wire_transcript.go, wire_claude.go).
 func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wires it
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(runclaude.SessionFiles{})

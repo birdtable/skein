@@ -39,7 +39,7 @@ const argText = "text"
 
 // LogNow writes the caller's NOW line, o.Text, to its team's run log.
 func LogNow(ctx context.Context, o LogNowOptions) int {
-	fl, code := startFleet(o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
@@ -72,12 +72,12 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		}
 		return writeNow(ctx, w, nowRuns(fl, r.Repo, r.Folder()), a.Team, who, text)
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the run log is written by the fleet's worker under the Engine, and this fleet has none: "+names.Expand(names.Tool+" {engine} start"))))
 	}
 	c := spec.EngineCommand{Command: logNowCommand, Caller: who, Plan: keep, Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{argText: text, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
+		Args: map[string]string{argText: text, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:

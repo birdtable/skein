@@ -21,7 +21,7 @@ func TestApplyLaunchesOutsideTheTurnOnlyWhatItClaimed(t *testing.T) {
 	x := &applied{l: fakelauncher.New()}
 	d := x.deps()
 	released := 0
-	d.Claim = func(agent string) (func(), bool) {
+	d.Claim = func(_ context.Context, agent string) (func(), bool) {
 		if agent == "b1" {
 			return func() {}, false
 		}

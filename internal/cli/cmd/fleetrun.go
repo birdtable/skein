@@ -38,7 +38,7 @@ func hex4() string {
 // Run starts a throwaway instance of a kind, queued up to --wait, until
 // ctx ends: the command tree's, which a signal ends, or the worker's.
 func Run(ctx context.Context, o RunOptions) int {
-	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
+	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}
 	return run(ctx, o)
@@ -48,7 +48,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	if o.Branch != "" {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees"))
 	}
-	fl, code := openFleetOn(o.File, o.Account)
+	fl, code := openFleetOn(ctx, o.File, o.Account)
 	if fl != nil {
 		fl, code = runningIf(o.Wait > 0)(woken(ctx, fl)) // the plan reads the ledger, which the Engine keeps
 	}
@@ -62,8 +62,8 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
 	}
-	name := runName(o.Kind)
-	parent := caller()
+	name := runName(ctx, o.Kind)
+	parent := callerOf(ctx)
 	in := spec.Instance{Project: fl.Roster.Project, Name: name, Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
 	if a, ok := fl.Roster.Agent(parent); ok {
 		in.Team = a.Team
@@ -104,10 +104,10 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		if err := registerFor(fl.Dirs, fl.Roster); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
 			return false, "", err
 		}
-		if err := writeInstance(fl.Dirs, in); err != nil { //nolint:contextcheck // the Engine's call is bounded by launchWait, as every launches call here
+		if err := writeInstance(ctx, fl.Dirs, in); err != nil {
 			return false, "", err
 		}
-		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(map[string]string{name: o.Task})) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(ctx, map[string]string{name: o.Task}))
 		if len(res) == 1 && res[0].Err != "" {
 			return false, "", fmt.Errorf("%s", res[0].Err)
 		}
@@ -135,10 +135,10 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		return notStarted(name, err)
 	case expired && o.Wait > 0:
 		line := fmt.Sprintf("waited %s, %s", o.Wait, reason)
-		_ = toldOrWritten(ledger.Append)(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Expired, Reason: line, By: caller()}) //nolint:errcheck // the exit says it
+		_ = toldOrWritten(ctx, ledger.Append)(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Expired, Reason: line, By: callerOf(ctx)}) //nolint:errcheck // the exit says it
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s expired: %s", name, line))))
 	case expired:
-		_ = toldOrWritten(ledger.Append)(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: caller()}) //nolint:errcheck // the exit says it
+		_ = toldOrWritten(ctx, ledger.Append)(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: callerOf(ctx)}) //nolint:errcheck // the exit says it
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s refused: %s. --wait 30m queues it", name, reason))))
 	}
 	return ui.End(ui.Done(fmt.Sprintf("started %s, reporting to %s", name, parentOr(in.Parent))))

@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 var errAny = errors.New("skein.toml:3: launcher \"nope\" is not one of tmux")
@@ -107,7 +108,8 @@ func TestTheHookAsksTheAskGuardWithAFreshPhase(t *testing.T) {
 // push fetches the phase.
 func TestTheHookFeedsTheGateWhatTheLineNeeds(t *testing.T) {
 	x := newFixture(t, "builder-2", "paused")
-	x.run("PreToolUse", GuardGate, bash("cd ../shop && git push -u origin HEAD"))
+	x.d.Remote = func(_ ctxT, dir string) (string, error) { return "acme/" + filepath.Base(dir), nil }
+	x.run("PreToolUse", GuardGate, bashIn(isolate.TempDir(t), "cd ../shop && git push -u origin HEAD"))
 	if r := denied(t, x); !strings.Contains(r, "the phase is paused (acme-12)") || !strings.Contains(r, "to acme/shop") {
 		t.Errorf("%q", r)
 	}
@@ -194,6 +196,9 @@ func TestAPatternKillIsDeniedWithTheJobStopAlternative(t *testing.T) {
 	}{
 		{"builder-2", `pkill -f "go test ./internal/cli/cmd"`, "Bash(pkill -f*)"},
 		{"builder-2", "cd /tmp && killall node", "Bash(killall:*)"},
+		{"builder-2", `PKILL -f "go test"`, "Bash(pkill -f*)"},
+		{"builder-2", "Killall node", "Bash(killall:*)"},
+		{"builder-2", "PKILL node", ""},              // as pkill node
 		{"builder-2", "pkill node", ""},              // the roster denies pkill -f, not this
 		{"builder-2", "echo pkill -f is denied", ""}, // no kill runs
 		{"builder-2", "go test ./internal/jobs", ""}, // no kill named

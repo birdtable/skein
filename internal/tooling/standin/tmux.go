@@ -1,6 +1,8 @@
 package standin
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,6 +59,8 @@ func tmux(s sys, args []string) (int, bool) {
 		return 0, true
 	case "send-keys":
 		return t.sendKeys()
+	case "capture-pane":
+		return t.capturePane()
 	case "kill-session":
 		return t.killSession()
 	case "list-sessions":
@@ -224,6 +228,29 @@ func (t tmuxCall) sendKeys() (int, bool) {
 	return 0, true
 }
 
+// capturePane prints what the pane shows: the lines typed into it.
+func (t tmuxCall) capturePane() (int, bool) {
+	if t.arg(0) != "-p" || t.arg(1) != "-t" {
+		return say(t.errOut, 64, "fake tmux refuses: capture-pane %s", join(t.args))
+	}
+	name, ok := t.pane(t.arg(2))
+	if !ok {
+		return 1, true
+	}
+	sd := t.session(name)
+	if !exists(sd) {
+		return say(t.errOut, 1, "can't find session")
+	}
+	b, err := os.ReadFile(filepath.Join(sd, "sent")) //nolint:gosec // the stand-in's own folder
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return failed(t.sys, err)
+	}
+	if _, err := t.out.Write(b); err != nil {
+		return failed(t.sys, err)
+	}
+	return 0, true
+}
+
 func (t tmuxCall) killSession() (int, bool) {
 	sd := t.session(target(t.arg(1)))
 	if !exists(sd) {
@@ -257,10 +284,16 @@ func (t tmuxCall) listPanes() (int, bool) {
 	if !exists(sd) {
 		return say(t.errOut, 1, "can't find session")
 	}
-	if exists(filepath.Join(sd, "dead")) {
-		return say(t.out, 0, "1 %s", firstLine(filepath.Join(sd, "dead")))
+	// The session's @skein-exit follows where it is set, as the launcher's
+	// format asks for it; unset, the line is as it was.
+	mark := firstLine(filepath.Join(sd, "opt@skein-exit"))
+	if mark != "" {
+		mark = " " + mark
 	}
-	return say(t.out, 0, "0 ")
+	if exists(filepath.Join(sd, "dead")) {
+		return say(t.out, 0, "1 %s%s", firstLine(filepath.Join(sd, "dead")), mark)
+	}
+	return say(t.out, 0, "0 %s", mark)
 }
 
 // respawnPane plays respawn-pane -k -t <pane> <command>: the pane's command

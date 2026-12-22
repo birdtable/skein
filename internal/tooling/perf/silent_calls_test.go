@@ -3,6 +3,7 @@ package perf
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,12 +12,14 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/hookrunner"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// shippedHooks is the hooks.json this build writes for its plugin.
+// shippedHooks is the hooks.json this build writes for its plugin, which
+// runs skein by a path absolute on the system the test runs on.
 func shippedHooks(t *testing.T) []byte {
 	t.Helper()
-	b, err := claude.HooksJSON(hook.Plugin("/opt/acme/skein"))
+	b, err := claude.HooksJSON(hook.Plugin(filepath.Join(isolate.TempDir(t), "skein")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,6 +40,19 @@ func asked(t *testing.T, hooks []byte, answer Answer) []Figure {
 	return figs
 }
 
+// callsLimits is silent.json's limits of the calls' figures alone, the ones
+// these tests measure: CheckSilent calls a limit that no figure answers
+// broken, and the Engine's CPU, wake-ups, memory and rows are the hosted
+// run's to measure.
+func callsLimits(t *testing.T) SilentLimits {
+	t.Helper()
+	all, err := ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return SilentLimits{SilentCallsPre: all[SilentCallsPre], SilentCallsPost: all[SilentCallsPost]}
+}
+
 // The calls' entries are counted from the hooks.json the build writes: a
 // tool's PreToolUse handlers whose matcher takes it, and its PostToolUse's.
 // The limits in silent.json are what this build starts today, so a build
@@ -47,10 +63,7 @@ func asked(t *testing.T, hooks []byte, answer Answer) []Figure {
 // Bash's, passes the drain, and each call of every agent waits for it.
 func TestTheCallsHoldTodaysProcessesForEachTool(t *testing.T) {
 	t.Parallel()
-	limits, err := ReadSilentLimits()
-	if err != nil {
-		t.Fatal(err)
-	}
+	limits := callsLimits(t)
 	figs := asked(t, shippedHooks(t), quietAnswer)
 	if broken := CheckSilent(figs, limits); len(broken) != 0 {
 		t.Errorf("the shipped hooks break the calls' limits: %q", broken)
@@ -72,10 +85,7 @@ func TestTheCallsHoldTodaysProcessesForEachTool(t *testing.T) {
 // process each call starts again goes unseen.
 func TestEachCallsFigureRedsItsPlantedRegression(t *testing.T) {
 	t.Parallel()
-	limits, err := ReadSilentLimits()
-	if err != nil {
-		t.Fatal(err)
-	}
+	limits := callsLimits(t)
 	shipped := shippedHooks(t)
 	extra := func(event string) []byte {
 		return []byte(strings.Replace(string(shipped), `"`+event+`": [`,

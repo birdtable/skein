@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	osexec "os/exec"
@@ -22,11 +23,11 @@ import (
 // go-testkit's RerunKillAt is tagged, which replaces it. It reruns this test
 // binary as testkit.Rerun does: a child that runs testkit.HelperTest alone,
 // in testkit.Clean's environment, given args through testkit.Helper. It
-// reads what the child prints until a line starts with marker, kills the
+// reads what the child prints until a line starts with killMarker, kills the
 // child there, and returns what the child printed. The child is killed at
 // the point it names, as a crash would end it, never asked to stop. A child
-// that ends before it prints marker, or is not ended by the kill, fails t.
-func killAt(t *testing.T, marker string, args ...string) string {
+// that ends before it prints killMarker, or is not ended by the kill, fails t.
+func killAt(t *testing.T, args ...string) string {
 	t.Helper()
 	perCPU := 0.0 // unread: the wait is stretched for race alone
 	if l, err := load.Read(); err == nil && l.CPUs > 0 {
@@ -57,13 +58,15 @@ func killAt(t *testing.T, marker string, args ...string) string {
 		t.Fatal(err)
 	}
 	var said strings.Builder
-	lines, hit := bufio.NewScanner(out), false
+	lines, hit, killed := bufio.NewScanner(out), false, false
 	for !hit && lines.Scan() {
 		said.WriteString(lines.Text() + "\n")
-		if strings.HasPrefix(lines.Text(), marker) {
+		if strings.HasPrefix(lines.Text(), killMarker) {
 			hit = true
 			if err := cmd.Process.Kill(); err != nil {
-				t.Errorf("kill the child at %q: %v", marker, err)
+				t.Errorf("kill the child at %q: %v", killMarker, err)
+			} else {
+				killed = true
 			}
 		}
 	}
@@ -72,10 +75,14 @@ func killAt(t *testing.T, marker string, args ...string) string {
 	}
 	ended := cmd.Wait()
 	if !hit {
-		t.Fatalf("the child ended (%v) before it printed %q:\n%s%s", ended, marker, said.String(), stderr.String())
+		t.Fatalf("the child ended (%v) before it printed %q:\n%s%s", ended, killMarker, said.String(), stderr.String())
 	}
-	if sig, ok := testkit.Signal(ended); !ok || sig != os.Kill {
-		t.Fatalf("killed at %q, the child ended %v, not by the kill:\n%s%s", marker, ended, said.String(), stderr.String())
+	// a kill is no signal on every system: where it is none the child ends
+	// with status 1, as a failed test does, which says so
+	sig, signalled := testkit.Signal(ended)
+	var status *osexec.ExitError
+	if !killed || !errors.As(ended, &status) || signalled && sig != os.Kill || !signalled && status.ExitCode() != 1 || strings.Contains(said.String(), "FAIL") {
+		t.Fatalf("killed at %q, the child ended %v, not by the kill:\n%s%s", killMarker, ended, said.String(), stderr.String())
 	}
 	return said.String()
 }

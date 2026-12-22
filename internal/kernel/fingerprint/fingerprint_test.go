@@ -228,3 +228,20 @@ func TestASavedPrintMovesAsTheOneItWasSavedFrom(t *testing.T) {
 		}
 	}
 }
+
+// A print says what changed at a time or after it, and within Settle before
+// it, and nothing of what is older.
+//
+// What it costs when this fails: a roster edited while the Engine was down is
+// not read as it starts, and an agent added there waits for the safety round.
+func TestAPrintSaysWhatChangedSinceATime(t *testing.T) {
+	t.Parallel()
+	at := time.Now().Add(-time.Hour)
+	f := &files{by: map[string]info{"old": {mod: at.Add(-time.Minute)}, "near": {mod: at.Add(-Settle)}}}
+	if path, moved := Take(f.stat, time.Now(), []string{"old", "gone"}).After(at); moved {
+		t.Errorf("%q moved, want nothing", path)
+	}
+	if path, moved := Take(f.stat, time.Now(), []string{"old", "near"}).After(at); !moved || path != "near" {
+		t.Errorf("%q, %v; want near moved", path, moved)
+	}
+}

@@ -51,7 +51,9 @@ delete_branch_on_merge, has_wiki}'`.
 
 ## Actions
 
-On, with every action pinned to a full commit sha, and a token that reads and approves nothing.
+On, with birdtable/ci called at main, every outside action pinned to a full commit sha, and a token that
+reads and approves nothing. GitHub's own setting that requires a full sha (`sha_pinning_required`) is off,
+since it refuses a call at main; `TestTheCIWorkflowsRunOnlyInPublicAndHoldNothing` holds the outside actions.
 The workflows set `permissions: contents: read` themselves. Only the release's call (`actions: read`, for the tree-proof) also reads the runs
 and artifacts, the nightly's `report` writes issues and, through nightly-report's keeper, re-enables the schedule. The
 release sets `contents: write` for its own run alone.
@@ -103,13 +105,16 @@ Named `main`, on the default branch, active, with no one to bypass it.
     minutes there. Raising the deadlines to fit one slow host would loosen them for every
     machine, so the leg stays in `long-runs.yml` for a person to read and never holds a merge:
     go-nightly runs the `-intel` leg report-only, so it does not turn the night red either.
-  - *Windows is not a gate and not in the nightly.* skein does not support Windows as a system
-    (docs/wsl.md), and a run there fails in 60 packages and over a thousand tests, from causes
-    that are the port itself and not a flake: go-proc refuses to start the test stand-ins (`the
-    run is refused and its program was not started`, behind most of the acceptance tests), git
-    fails to spawn the null device the account tests point its config at (`cannot spawn NUL`),
-    and the project registry cannot be read at the path the test gives it. Making them pass is a
-    port, and `long-runs.yml` does not run the leg, and a repo test holds the matrix to macOS alone.
+  - *Windows is not a gate and not in the nightly.* Every drain builds and vets skein for
+    Windows, and it runs there built from source (docs/wsl.md), but no CI run tests it and no
+    release builds for it. A run by hand on 22 December 2026 passed in 193 packages and failed
+    in 39, with 401 of 5,331 tests red, from causes that are the tests' port and not a flake:
+    tests that hand the code a Unix path where it wants an absolute one (`/srv/tidy/skein.toml`),
+    helpers that run `sh` or `sleep`, file modes Windows does not keep, the gate's own tasks,
+    written for a POSIX shell, tests that listen at a socket's path where the Engine now gives
+    a named pipe, and git failing to spawn the null device in the account tests (`cannot spawn
+    NUL`). Making them pass is the rest of the port, `long-runs.yml` does not run the leg, and
+    a repo test holds the matrix to macOS alone.
 - **No merge queue:** a drain's pull request is the landing. `test.yml` also answers the merge
   queue's `merge_group` with the drain's checks, but `public-text.yml` runs on pull requests alone
   and would have to answer it first.

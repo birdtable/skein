@@ -17,7 +17,8 @@ const (
 	KeepingKept = "kept"
 	// KeepingHeld is a worker that ended too often: it runs again once its fleet is
 	// listed anew or the Engine starts again, and no agent queued for it starts
-	// until then.
+	// until then. It is also one that ended, inside the Engine, with a write or a
+	// launch of it still under way: it runs again once that has ended.
 	KeepingHeld = "held"
 )
 

@@ -30,6 +30,38 @@ func TestASampleBecomesTheTable(t *testing.T) {
 	}
 }
 
+// A process whose parent's pid names a younger process has no parent: the pid
+// was given out again, and the younger one started nothing older than itself.
+// One whose parent is older keeps it.
+//
+// What it costs when this fails: on Windows a tree takes in processes that are
+// not its own, and who ends or weighs that tree ends or weighs a stranger's.
+func TestAPidGivenOutAgainIsNoParent(t *testing.T) {
+	t.Parallel()
+	self, parent := os.Getpid(), os.Getppid()
+	young, err := goproc.StartOf(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := goproc.StartOf(parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !young.Time().After(old.Time()) {
+		t.Fatalf("this process started at %v and its parent at %v, so this proves nothing", young.Time(), old.Time())
+	}
+	tb := tableOf(map[int]goproc.Proc{
+		self:   {PID: self, PPID: parent, Born: young},
+		parent: {PID: parent, PPID: self, Born: old}, // as if this process had the pid of its parent's dead parent
+	}, time.Now())
+	if tb[self].PPID != parent {
+		t.Errorf("a parent older than its child was cut off: %+v", tb[self])
+	}
+	if tb[parent].PPID != 0 {
+		t.Errorf("a younger process is read as the parent: %+v", tb[parent])
+	}
+}
+
 // A tree is its root, then everything below it once, by pid.
 func TestATreeIsEverythingBelowItsRoot(t *testing.T) {
 	tb := Table{1: {PID: 1}, 10: {PID: 10, PPID: 1}, 12: {PID: 12, PPID: 10}, 11: {PID: 11, PPID: 10}, 20: {PID: 20, PPID: 12}, 30: {PID: 30, PPID: 1}}

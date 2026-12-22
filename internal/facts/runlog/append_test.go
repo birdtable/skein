@@ -3,6 +3,7 @@ package runlog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -115,5 +116,78 @@ func TestABigDayLogTakesALineInOneWriteAndAMovedOneIsReadAgain(t *testing.T) {
 	f = &FakeForge{Files: map[string]string{l.File: big}, Busy: 1}
 	if _, err := Append(t.Context(), f, l, 2); err != nil || f.Puts != 2 || f.Files[l.File] != big+"NOW (another): first\nNOW (hub): x\n" {
 		t.Errorf("a moved 200 KB log: %v after %d writes, want it read again and written on top of the other's line", err, f.Puts)
+	}
+}
+
+// fullForge is a forge that reads no log past spec.RunLogMost, as the real
+// one refuses it.
+type fullForge struct{ *FakeForge }
+
+func (f fullForge) RunLog(ctx context.Context, repo, file, commit string) (spec.RunLogFile, error) {
+	got, err := f.FakeForge.RunLog(ctx, repo, file, commit)
+	if len(got.Text) > spec.RunLogMost {
+		return got, fmt.Errorf("%s is %d bytes: %w", file, len(got.Text), spec.ErrRunLogFull)
+	}
+	return got, err
+}
+
+// A line that would take a day's log past what the forge reads, or meets one
+// already past it, goes to the day's further file, _02 and then _03, and is
+// the newest NOW line read.
+//
+// What it costs when this fails: a busy day's log takes no line after it is
+// full, or a seat's newest line is read from the full file, hours old.
+func TestAFullDayLogGoesOnInAFurtherFile(t *testing.T) {
+	t.Parallel()
+	const day, second, third = "docs/runs/2026-12-09.md", "docs/runs/2026-12-09_02.md", "docs/runs/2026-12-09_03.md"
+	l := Entry{Repo: "acme/hq", Runs: "docs/runs", File: day, Text: "NOW (hub): x", Message: "runs: hub"}
+	full := strings.Repeat("x", spec.RunLogMost-5) + "\n"
+
+	f := &FakeForge{Files: map[string]string{day: full}}
+	if _, err := Append(t.Context(), f, l, 2); err != nil || f.Files[day] != full || f.Files[second] != "NOW (hub): x\n" {
+		t.Fatalf("a line past the limit: %v; %s holds %q", err, second, f.Files[second])
+	}
+
+	past := strings.Repeat("x", spec.RunLogMost+1)
+	f = &FakeForge{Files: map[string]string{day: past, second: past}}
+	var wrote string
+	l.Wrote = func(file string) { wrote = file }
+	if _, err := Append(t.Context(), fullForge{f}, l, 2); err != nil || f.Files[third] != "NOW (hub): x\n" || wrote != third {
+		t.Fatalf("two full files: %v; wrote %q, %s holds %q", err, wrote, third, f.Files[third])
+	}
+
+	logs := Fake{Logs: map[string]string{day: "NOW (hub): old\n", second: "NOW (hub): new\n"}}
+	files := []string{day, second}
+	got, ok, err := Now(t.Context(), logs, files, "hub")
+	if err != nil || !ok || got.File != second {
+		t.Errorf("the newest line: %+v, %v, %v; want it from %s", got, ok, err, second)
+	}
+	if newest := Newest(files, "docs/runs", ""); newest != second {
+		t.Errorf("the newest log is %q, want %q", newest, second)
+	}
+}
+
+// A write that landed and lost its answer, or a kept line whose earlier try
+// landed, is not written again in a further file once the day's log has grown
+// past what the forge writes.
+//
+// What it costs when this fails: a seat's line is in the day's log twice, the
+// second time as its newest, hours later.
+func TestALineAFullDayLogHoldsIsNotWrittenAgain(t *testing.T) {
+	t.Parallel()
+	const day, second = "docs/runs/2026-12-09.md", "docs/runs/2026-12-09_02.md"
+	past := strings.Repeat("x", spec.RunLogMost+1) + "\n"
+	l := Entry{Repo: "acme/hq", Runs: "docs/runs", File: day, Text: "NOW (hub): x", Message: "runs: hub"}
+
+	f := &FakeForge{Flaky: 1, Landed: true}
+	l.Pause = func(context.Context, time.Duration) error { f.Files[day] += past; return nil }
+	if _, err := Append(t.Context(), fullForge{f}, l, 2); err != nil || f.Puts != 1 || f.Files[second] != "" {
+		t.Errorf("a landed write, then a full log: %v after %d writes, %s holds %q", err, f.Puts, second, f.Files[second])
+	}
+
+	l.Once = true
+	f = &FakeForge{Files: map[string]string{day: l.Text + "\n" + past}}
+	if _, err := AppendAll(t.Context(), fullForge{f}, l, []string{l.Text, "NOW (hub): y"}, 2); err != nil || f.Files[second] != "NOW (hub): y\n" {
+		t.Errorf("a kept line a full log holds: %v; %s holds %q, want the other line alone", err, second, f.Files[second])
 	}
 }

@@ -36,7 +36,7 @@ func (g *lastGit) LastCommit(_ context.Context, dir string, paths []string) (spe
 func kept(t *testing.T, rec *Recorder) (string, configrecord.Config) {
 	t.Helper()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	if err := rec.Record(d, started("builder-2")); err != nil {
+	if err := rec.Record(t.Context(), d, started("builder-2")); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	vs := versions(t, d)
@@ -79,10 +79,10 @@ func TestAStartsVersionNamesItsRostersCommit(t *testing.T) {
 		if tc.git == nil {
 			continue
 		}
-		if tc.git.dir != "/fleet" || !slices.Equal(tc.git.paths, []string{"skein.toml", "skein.md", "kinds", "agents"}) {
+		if filepath.ToSlash(tc.git.dir) != "/fleet" || !slices.Equal(tc.git.paths, []string{"skein.toml", "skein.md", "kinds", "agents"}) {
 			t.Errorf("%s: read %q over %q, want /fleet over the roster's files", tc.name, tc.git.dir, tc.git.paths)
 		}
-		if err := rec.Record(paths.Dirs{State: isolate.TempDir(t)}, started("builder-3")); err != nil {
+		if err := rec.Record(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, started("builder-3")); err != nil {
 			t.Fatal(err)
 		}
 		if tc.git.calls != 1 {

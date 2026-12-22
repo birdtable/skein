@@ -3,6 +3,7 @@ package read_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,8 +34,8 @@ import (
 func TestTheViewReadsEveryHome(t *testing.T) {
 	cfg := readtest.Config(t)
 	work := t.TempDir()
-	from := filepath.Join(cfg.ClaudeDir, "projects", "-acme-home-agents-builder-2")
-	if err := readtest.Copy(from, filepath.Join(work, "projects", "-acme-home-agents-builder-2")); err != nil {
+	from := readtest.Transcripts(cfg.ClaudeDir, "builder-2")
+	if err := readtest.Copy(from, readtest.Transcripts(work, "builder-2")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(from); err != nil {
@@ -49,7 +50,7 @@ func TestTheViewReadsEveryHome(t *testing.T) {
 	homes, unreadHomes := claude.HomesOf(cfg.Homes)
 	run := func(_ context.Context, c claude.Call) ([]byte, error) {
 		if c.ConfigDir == work {
-			return []byte(`[{"sessionId":"55555555-5555-4555-8555-555555555555","pid":4303,"cwd":"/acme-home/agents/builder-2","kind":"interactive","status":"waiting","waitingFor":"input needed","startedAt":1792580000000}]`), nil
+			return fmt.Appendf(nil, `[{"sessionId":"55555555-5555-4555-8555-555555555555","pid":4303,"cwd":%q,"kind":"interactive","status":"waiting","waitingFor":"input needed","startedAt":1792580000000}]`, readtest.Folder("builder-2")), nil
 		}
 		return nil, errors.New("claude agents --json: exit status 1")
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -39,17 +40,20 @@ type Deps struct {
 	Setup func(ctx context.Context, h spec.Handle, s workspace.Setup) error
 	// Spec is the start's spec for a, its files written: the settings and
 	// MCP files, the plugin, the config home (internal/cli/cmd's).
-	Spec func(a Agent) (spec.StartSpec, error)
+	Spec func(ctx context.Context, a Agent) (spec.StartSpec, error)
 	// Record keeps the config the start runs with under Dirs' state folder,
 	// with the names of the flags its command passes (config.Record).
-	Record func(d paths.Dirs, e config.Effective, flags ...string) error
+	Record func(ctx context.Context, d paths.Dirs, e config.Effective, flags ...string) error
 	Dirs   paths.Dirs
 	// Launched keeps the session id minted for a, so a later resume finds
 	// the conversation before the binding is written.
-	Launched func(a Agent, session string) error
-	Log      func(l spec.LedgerLine) error
-	NewID    func() (string, error)
-	Now      func() time.Time
+	Launched func(ctx context.Context, a Agent, session string) error
+	Log      func(ctx context.Context, l spec.LedgerLine) error
+	// Lost, when not nil, is told each line Log could not write, and why:
+	// what it says was done stands, and nothing else says it.
+	Lost  func(l spec.LedgerLine, err error)
+	NewID func() (string, error)
+	Now   func() time.Time
 	// By is who asked: SKEIN_AGENT of the caller, or operator.
 	By string
 	// LastQueued is each agent's last logged queue reason, so a watch logs
@@ -58,14 +62,16 @@ type Deps struct {
 	// Queue, when set, is told each wait as it begins and each admission
 	// that ends one: the spool's queue.held and queue.admitted, which the
 	// morning report reads.
-	Queue func(agent, why string, admitted bool)
+	Queue func(ctx context.Context, agent, why string, admitted bool)
 	// Tell, when set, posts a note to parent's inbox about agent: Apply
 	// tells a parent once when an agent it waited on leaves the queue and
 	// starts.
-	Tell func(parent, agent, text string) error
-	// Pause waits d between two reads of a pane while a relink looks for the
-	// Remote Control panel its line opens. Unset, a relink reads the pane
-	// once and does not wait for a panel that is not yet drawn.
+	Tell func(ctx context.Context, parent, agent, text string) error
+	// Link is the Remote Control link of agent's session, o, as the runtime's
+	// record holds it now, "" for none or one not read.
+	Link func(ctx context.Context, agent string, o Observed) string
+	// Pause waits d between two reads of a pane while a relink looks for its
+	// link. Unset, it reads on without a wait.
 	Pause func(ctx context.Context, d time.Duration)
 	// Sleep is act, a Sleep action for a, as o observed it: the
 	// request and the asleep hold, or the close of one that has settled,
@@ -75,7 +81,7 @@ type Deps struct {
 	// hold and the close, logged with act's reason. It says what it did.
 	Park func(ctx context.Context, a Agent, act Action, o Observed) (string, error)
 	// Woke lets the asleep or parked hold of a go, once a started it again.
-	Woke func(a Agent) error
+	Woke func(ctx context.Context, a Agent) error
 	// Running is who runs agent name now, read through rt again as its start
 	// launches, since a start can wait minutes behind the fleet's turn or its
 	// parent, and its session can come back by another way meanwhile: the live processes that hold session (the id the start
@@ -110,7 +116,7 @@ type Deps struct {
 	// Claim, when set, claims a start of agent for the fleet, and is false
 	// where a start of it is in flight already (loop.Claim): Apply makes no
 	// second. nil claims nothing.
-	Claim func(agent string) (release func(), ok bool)
+	Claim func(ctx context.Context, agent string) (release func(), ok bool)
 	// Outside, when set, runs slow outside the fleet's turn its caller
 	// holds, and takes the turn again before it returns: Apply makes each
 	// claimed start's folder and launch there, so a round waits on no git
@@ -165,7 +171,7 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 	if d.Claim == nil {
 		return d.each(ctx, p.Project, p.Actions, by, obs, pr)
 	}
-	claimed, release := d.claim(p.Actions)
+	claimed, release := d.claim(ctx, p.Actions)
 	defer release()
 	var out []Result
 	var inTurn, launches []Action
@@ -176,7 +182,7 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 			inTurn = append(inTurn, act)
 		case !ok && act.Starts():
 			out = append(out, Result{Agent: act.Agent, Err: LaunchInFlight})
-			d.held(p.Project, Action{Do: Queued, Agent: act.Agent, Guard: spec.GuardHolder, Reason: LaunchInFlight})
+			d.held(ctx, p.Project, Action{Do: Queued, Agent: act.Agent, Guard: spec.GuardHolder, Reason: LaunchInFlight})
 		case !ok:
 			// its folder is the start's in flight
 		case d.Outside != nil:
@@ -201,14 +207,14 @@ const LaunchInFlight = "its start is in flight already: left to that start, whic
 // claim claims each agent acts start, true where this Apply claimed it and
 // false where a start of it is in flight already, and answers the release
 // of every claim it took.
-func (d Deps) claim(acts []Action) (map[string]bool, func()) {
+func (d Deps) claim(ctx context.Context, acts []Action) (map[string]bool, func()) {
 	claimed := map[string]bool{}
 	var releases []func()
 	for _, act := range acts {
 		if _, seen := claimed[act.Agent]; seen || !act.Starts() {
 			continue
 		}
-		release, ok := d.Claim(act.Agent)
+		release, ok := d.Claim(ctx, act.Agent)
 		claimed[act.Agent] = ok
 		releases = append(releases, release)
 	}
@@ -223,12 +229,13 @@ func (d Deps) claim(acts []Action) (map[string]bool, func()) {
 // ahead of the starts recorded in pr.
 func (d Deps) each(ctx context.Context, project string, acts []Action, by map[string]Agent, obs map[string]Observed, pr prepared) []Result {
 	var out []Result
+	var links []Action
 	for _, act := range acts {
 		switch {
 		case act.Prepares():
 			pr.step(ctx, d, project, act)
 		case act.Do == Queued || act.Do == Wait || act.Do == Refused || act.Do == Blocked:
-			d.held(project, act)
+			d.held(ctx, project, act)
 		case act.Starts() && pr.unmade[act.Agent] != "":
 			out = append(out, Result{Agent: act.Agent, Err: "its folder was not made: " + pr.unmade[act.Agent]})
 		case act.Do == Sleep && d.Sleep != nil:
@@ -236,18 +243,21 @@ func (d Deps) each(ctx context.Context, project string, acts []Action, by map[st
 		case act.Do == Park && d.Park != nil:
 			out = append(out, d.down(ctx, project, d.Park, by[act.Agent], act, obs[act.Agent]))
 		case act.Do == Relink && d.Launcher != nil:
-			out = append(out, d.relink(ctx, project, act, obs[act.Agent]))
+			links = append(links, act)
 		case act.Starts():
 			out = append(out, d.started(ctx, project, by[act.Agent], act, obs))
 		}
 	}
-	return out
+	return append(out, d.relinks(ctx, project, links, obs)...)
 }
 
 // started is act, a start of a, done and logged as Apply does each.
 func (d Deps) started(ctx context.Context, project string, a Agent, act Action, obs map[string]Observed) Result {
+	ran := false // its session runs, though its start may not have finished
 	did, err := d.carried(ctx, project, spec.HostStart, act, func(ctx context.Context) (string, error) {
-		return d.start(ctx, project, a, act, obs[a.Name])
+		did, err := d.start(ctx, project, a, act, obs[a.Name])
+		ran = did != ""
+		return did, err
 	})
 	r := Result{Agent: a.Name, Did: did}
 	var run *runningError
@@ -258,23 +268,23 @@ func (d Deps) started(ctx context.Context, project string, a Agent, act Action, 
 		// machine's, as the plan queues it: its queued line runs the
 		// fleet's next round
 		r.Err = err.Error()
-		d.held(project, Action{Do: Queued, Agent: a.Name, Guard: room.Guard, Reason: room.Reason})
+		d.held(ctx, project, Action{Do: Queued, Agent: a.Name, Guard: room.Guard, Reason: room.Reason})
 		return r
 	case errors.As(err, &run):
 		// held, as the holder guard holds it: logged once while it
 		// holds, and the next round reads again
 		r.Err = err.Error()
-		d.held(project, Action{Do: Queued, Agent: a.Name, Guard: spec.GuardHolder, Reason: err.Error()})
+		d.held(ctx, project, Action{Do: Queued, Agent: a.Name, Guard: spec.GuardHolder, Reason: err.Error()})
 		return r
 	case err != nil:
 		r.Err = err.Error()
-		d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("%s: %v", act.Do, err))
+		d.log(ctx, project, a.Name, spec.LedgerFailed, fmt.Sprintf("%s: %v", act.Do, err))
 	}
-	if err == nil {
-		d.afterStart(project, a, act)
+	if ran {
+		d.afterStart(ctx, project, a, act)
 	}
-	if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && err == nil {
-		d.admitted(project, a, did, last, act.Reason)
+	if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && ran {
+		d.admitted(ctx, project, a, did, last, act.Reason)
 	}
 	if d.LastQueued != nil {
 		delete(d.LastQueued, a.Name)
@@ -295,10 +305,10 @@ func (d Deps) provide(ctx context.Context, project string, act Action) error {
 		err = d.Provide(ctx, *w)
 	}
 	if err != nil {
-		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
+		d.log(ctx, project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return err
 	}
-	d.log(project, act.Agent, spec.LedgerWorktree, act.Reason)
+	d.log(ctx, project, act.Agent, spec.LedgerWorktree, act.Reason)
 	return nil
 }
 
@@ -350,10 +360,10 @@ func (d Deps) clone(ctx context.Context, project string, act Action) error {
 		err = d.Clone(ctx, *act.Clone)
 	}
 	if err != nil {
-		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
+		d.log(ctx, project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return err
 	}
-	d.log(project, act.Agent, spec.LedgerCloned, act.Reason)
+	d.log(ctx, project, act.Agent, spec.LedgerCloned, act.Reason)
 	return nil
 }
 
@@ -365,10 +375,10 @@ func (d Deps) arm(ctx context.Context, project string, act Action) {
 		err = d.Arm(ctx, *act.Arm)
 	}
 	if err != nil {
-		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
+		d.log(ctx, project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return
 	}
-	d.log(project, act.Agent, spec.LedgerArmed, act.Reason)
+	d.log(ctx, project, act.Agent, spec.LedgerArmed, act.Reason)
 }
 
 // include is an include action: the files copied and logged by name, or
@@ -385,91 +395,13 @@ func (d Deps) include(ctx context.Context, project string, act Action) error {
 		copied, err = d.Include(ctx, *act.Include)
 	}
 	if err != nil {
-		d.log(project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
+		d.log(ctx, project, act.Agent, spec.LedgerFailed, act.Do+": "+err.Error())
 		return err
 	}
 	if len(copied) > 0 {
-		d.log(project, act.Agent, spec.LedgerIncluded, strings.Join(copied, ", ")+" into "+act.Include.Dir)
+		d.log(ctx, project, act.Agent, spec.LedgerIncluded, strings.Join(copied, ", ")+" into "+act.Include.Dir)
 	}
 	return nil
-}
-
-// relink types the line that links act's session to Remote Control again
-// through its launcher, and logs it with the account it links on, so the
-// next round reads the run linked there and types nothing more. A launcher
-// that cannot type logs the same line naming the loss instead, once, and the
-// agent's next start links it; any other failure is logged, and the next
-// round tries again.
-func (d Deps) relink(ctx context.Context, project string, act Action, o Observed) Result {
-	line := spec.RemoteControlCommand(project, act.Agent)
-	r, why := Result{Agent: act.Agent, Did: "typed " + line}, act.Reason
-	typed := false
-	switch err := d.Launcher.Send(ctx, o.Handle, line); {
-	case err == nil:
-		typed = true
-	case errors.Is(err, spec.ErrNotSupported):
-		r.Did = "Remote Control lost: its launcher cannot type into a session"
-		why = fmt.Sprintf("Remote Control lost: its home's account moved to %s, and its launcher cannot type %s into it; its next start links it again", act.Acct.Label, line)
-	case err != nil:
-		r.Did, r.Err = "", "relink: "+err.Error()
-		d.log(project, act.Agent, spec.LedgerFailed, r.Err)
-		return r
-	}
-	if typed {
-		if open := d.closePanel(ctx, o.Handle); open != "" {
-			why += "; " + open
-			r.Err = "relink: " + open
-			d.log(project, act.Agent, spec.LedgerFailed, r.Err)
-		}
-	}
-	d.write(spec.LedgerLine{Project: project, Agent: act.Agent, Action: spec.LedgerRelinked, Reason: why, Account: act.Acct.Label})
-	return r
-}
-
-// panelReads is how many times closePanel reads a pane for the panel, and
-// panelWait the pause between two reads.
-const (
-	panelReads = 8
-	panelWait  = 250 * time.Millisecond
-)
-
-// closePanel closes the Remote Control panel the line just typed opened, if
-// the launcher can read the pane: it presses Enter, which takes the panel's
-// default, Continue, and reads the pane again until the panel is gone. It
-// presses nothing else, so never Disconnect. It says what is left to a
-// person, "" when the panel is closed or never showed, or the launcher
-// cannot read a pane.
-func (d Deps) closePanel(ctx context.Context, h spec.Handle) string {
-	sc, ok := spec.ScreenOf(d.Launcher)
-	if !ok {
-		return ""
-	}
-	pressed := false
-	for range panelReads {
-		screen, err := sc.Screen(ctx, h)
-		switch {
-		case err != nil && errors.Is(err, spec.ErrNotSupported):
-			return ""
-		case err != nil:
-			return "its pane could not be read for the Remote Control panel: " + err.Error()
-		case spec.RemotePanelOpen(screen):
-			if !pressed {
-				if err := sc.PressEnter(ctx, h); err != nil {
-					return "Enter could not be pressed in the Remote Control panel: " + err.Error()
-				}
-				pressed = true
-			}
-		case pressed || d.Pause == nil:
-			return ""
-		}
-		if d.Pause != nil {
-			d.Pause(ctx, panelWait)
-		}
-	}
-	if pressed {
-		return "the Remote Control panel is still open after Enter; a person selects Continue"
-	}
-	return ""
 }
 
 // down is a Sleep or a Park of a by do, its failure logged.
@@ -482,7 +414,7 @@ func (d Deps) down(ctx context.Context, project string, do func(context.Context,
 	r := Result{Agent: a.Name, Did: did}
 	if err != nil {
 		r.Err = err.Error()
-		d.log(project, a.Name, spec.LedgerFailed, act.Do+": "+err.Error())
+		d.log(ctx, project, a.Name, spec.LedgerFailed, act.Do+": "+err.Error())
 	}
 	return r
 }
@@ -491,16 +423,16 @@ func (d Deps) down(ctx context.Context, project string, do func(context.Context,
 // who may be waiting on it with work it sent, since a lead does not poll.
 // A note that can't be posted is logged and changes nothing else
 // (R9).
-func (d Deps) admitted(project string, a Agent, did, waited, why string) {
+func (d Deps) admitted(ctx context.Context, project string, a Agent, did, waited, why string) {
 	if d.Queue != nil {
-		d.Queue(a.Name, why, true)
+		d.Queue(ctx, a.Name, why, true)
 	}
 	if d.Tell == nil || a.Parent == "" {
 		return
 	}
 	text := fmt.Sprintf("%s has %s: it waited in the queue (%s). Work you sent it is in its hands now.", a.Name, did, waited)
-	if err := d.Tell(a.Parent, a.Name, text); err != nil {
-		d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s it %s: %v", a.Parent, did, err))
+	if err := d.Tell(ctx, a.Parent, a.Name, text); err != nil {
+		d.log(ctx, project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s it %s: %v", a.Parent, did, err))
 	}
 }
 
@@ -509,8 +441,8 @@ func (d Deps) admitted(project string, a Agent, did, waited, why string) {
 // none itself, in d's state folder. Its id carries the text's hash, so two
 // notes of one start in the same millisecond (its queue and its dialog) are
 // two notes, as an inbox keeps the first of an id alone.
-func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, agent, text string) error {
-	return func(parent, agent, text string) error {
+func InboxTell(d paths.Dirs, project string, now func() time.Time) func(ctx context.Context, parent, agent, text string) error {
+	return func(ctx context.Context, parent, agent, text string) error {
 		in, err := spec.WiredInbox()
 		if err != nil {
 			return err
@@ -522,7 +454,7 @@ func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, 
 		h := fnv.New32a()
 		_, _ = h.Write([]byte(text)) // a hash's Write never fails
 		id := fmt.Sprintf("started-%s-%s-%08x", agent, at.Format("20060102T150405.000"), h.Sum32())
-		return in.Post(d.State, project, parent, spec.InboxNote{ID: id, At: at, From: agent, Text: text})
+		return in.Post(ctx, d.State, project, parent, spec.InboxNote{ID: id, At: at, From: agent, Text: text})
 	}
 }
 
@@ -535,7 +467,7 @@ var errNoState = errors.New("skein's state folder is not known")
 const refusedMark = spec.LedgerRefusalMark
 
 // held logs a queued, waiting or refused agent when its reason is new.
-func (d Deps) held(project string, act Action) {
+func (d Deps) held(ctx context.Context, project string, act Action) {
 	action, last := spec.LedgerQueued, act.Reason
 	// A refusal is kept with the queue's reasons, marked, so a watch logs
 	// it once and a later start is no admission from a queue.
@@ -549,9 +481,9 @@ func (d Deps) held(project string, act Action) {
 		return
 	}
 	if was, held := d.LastQueued[act.Agent]; (!held || strings.HasPrefix(was, refusedMark)) && action == spec.LedgerQueued && d.Queue != nil {
-		d.Queue(act.Agent, act.Reason, false)
+		d.Queue(ctx, act.Agent, act.Reason, false)
 	}
-	d.write(spec.LedgerLine{Project: project, Agent: act.Agent, Action: action, Reason: act.Reason, Fresh: act.Fresh && action == spec.LedgerQueued, Account: queuedAccount(act, action)})
+	d.write(ctx, spec.LedgerLine{Project: project, Agent: act.Agent, Action: action, Reason: act.Reason, Fresh: act.Fresh && action == spec.LedgerQueued, Account: queuedAccount(act, action)})
 	if d.LastQueued != nil {
 		d.LastQueued[act.Agent] = last
 	}
@@ -559,27 +491,29 @@ func (d Deps) held(project string, act Action) {
 
 // LedgerLog is a Deps.Log that appends each line to the ledger the build
 // wired under skein's folders d, read once where the command started.
-func LedgerLog(d paths.Dirs) func(spec.LedgerLine) error {
-	return func(l spec.LedgerLine) error {
+func LedgerLog(d paths.Dirs) func(context.Context, spec.LedgerLine) error {
+	return func(ctx context.Context, l spec.LedgerLine) error {
 		b, err := spec.WiredLedgerBook(d.State)
 		if err != nil {
 			return err
 		}
-		return b.WriteLine(l)
+		return b.WriteLine(ctx, l)
 	}
 }
 
-func (d Deps) log(project, agent, action, reason string) {
-	d.write(spec.LedgerLine{Project: project, Agent: agent, Action: action, Reason: reason})
+func (d Deps) log(ctx context.Context, project, agent, action, reason string) {
+	d.write(ctx, spec.LedgerLine{Project: project, Agent: agent, Action: action, Reason: reason})
 }
 
 // write logs l, at now and by d.By.
-func (d Deps) write(l spec.LedgerLine) {
+func (d Deps) write(ctx context.Context, l spec.LedgerLine) {
 	if d.Log == nil {
 		return
 	}
 	l.At, l.By = d.now(), d.By
-	_ = d.Log(l) //nolint:errcheck // the start stands; a lost line is lost
+	if err := d.Log(ctx, l); err != nil && d.Lost != nil {
+		d.Lost(l, err)
+	}
 }
 
 func (d Deps) now() time.Time {
@@ -589,7 +523,9 @@ func (d Deps) now() time.Time {
 	return d.Now()
 }
 
-// start is one start, resume or restart.
+// start is one start, resume or restart: what it did, "" where no session of
+// it runs, and why it failed. Both are said of a session its launcher left
+// running though its start did not finish.
 func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o Observed) (string, error) {
 	resume := act.Do == Resume || act.Then == Resume
 	if resume && o.Session != "" && o.Conversation == spec.No {
@@ -601,7 +537,7 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	if a.Instance {
 		e.Agent = a.Name
 	}
-	sp, err := d.Spec(a)
+	sp, err := d.Spec(ctx, a)
 	if err != nil {
 		return "", err
 	}
@@ -629,7 +565,7 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 		return "", err
 	}
 	if d.Record != nil {
-		if err := d.Record(d.Dirs, e, c.Flags...); err != nil {
+		if err := d.Record(ctx, d.Dirs, e, c.Flags...); err != nil {
 			return "", fmt.Errorf("recording its config: %w", err)
 		}
 	}
@@ -642,7 +578,7 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 		switch {
 		case err != nil:
 			if slow, ok := errors.AsType[*spec.SlowRead](err); ok {
-				d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("its launch check's read waited %s, its bound %s", slow.Took, slow.Bound))
+				d.log(ctx, project, a.Name, spec.LedgerFailed, fmt.Sprintf("its launch check's read waited %s, its bound %s", slow.Took, slow.Bound))
 			}
 			return "", fmt.Errorf("could not read who runs %s as it launched, so it was not launched: %w", a.Name, err)
 		case held != "":
@@ -670,25 +606,61 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", err
 		}
 	}
-	h, err := d.Launcher.Start(ctx, project, a.Name, c)
-	launched(err == nil)
-	if err != nil {
-		return "", err
-	}
-	before += d.setup(ctx, h, act.Setup)
 	session := sp.SessionID
 	if resume {
 		session = o.Session
 	}
+	// The launch, its record and its line are one act: a round left behind
+	// as it launches still says that it did, or the next round, which reads
+	// no record of it, launches the agent again.
+	launching, runs := false, false
+	err = step.Act(ctx, func(ctx context.Context) error {
+		launching = true
+		h, err := d.Launcher.Start(ctx, project, a.Name, c)
+		runs = err == nil || h.Key != ""
+		launched(runs)
+		if runs {
+			if err != nil {
+				err = fmt.Errorf("its session was launched and may run, and its start did not finish: %w", err)
+				before += "; " + err.Error()
+			}
+			d.keepLaunch(context.WithoutCancel(ctx), project, a, act, launch{h: h, did: did, session: session, dir: sp.Dir, before: before})
+		}
+		return err
+	})
+	if err != nil {
+		if !launching {
+			launched(false) // its place in the machine's room is let go
+		}
+		if runs {
+			return did, err
+		}
+		return "", err
+	}
+	return did, nil
+}
+
+// launch is a start that launched: its session's handle and id, what the
+// ledger calls it, its folder, and what was done of it before, ready to
+// follow its reason.
+type launch struct {
+	h                         spec.Handle
+	did, session, dir, before string
+}
+
+// keepLaunch records l, a launch of a for act: the setup step beside it, its
+// session's id, its lead told of its repo's hooks, and its line.
+func (d Deps) keepLaunch(ctx context.Context, project string, a Agent, act Action, l launch) {
+	before := l.before + d.setup(ctx, l.h, act.Setup)
 	if d.Launched != nil {
-		if err := d.Launched(a, session); err != nil {
+		if err := d.Launched(ctx, a, l.session); err != nil {
 			// The session runs and is not minted again: the line names it,
 			// so a person can resume it by hand.
-			d.log(project, a.Name, spec.LedgerFailed, "keeping its session id "+session+": "+err.Error())
+			d.log(ctx, project, a.Name, spec.LedgerFailed, "keeping its session id "+l.session+": "+err.Error())
 		}
 	}
-	if err := d.tellHooks(ctx, project, a, sp.Dir); err != nil {
-		d.log(project, a.Name, spec.LedgerFailed, "telling its lead of its repo's hooks: "+err.Error())
+	if err := d.tellHooks(ctx, project, a, l.dir); err != nil {
+		d.log(ctx, project, a.Name, spec.LedgerFailed, "telling its lead of its repo's hooks: "+err.Error())
 	}
 	// The line names the session and, for a run, the ticket its task
 	// names: the index's work row for it (#276).
@@ -696,10 +668,7 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	if a.Instance {
 		ticket = spec.TicketOf(a.Why)
 	}
-	reason := act.Reason
-	reason += before
-	d.write(spec.LedgerLine{Project: project, Agent: a.Name, Action: did, Reason: reason, Config: e.Hash, Session: session, Ticket: ticket, PastLimit: act.PastLimit})
-	return did, nil
+	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: l.did, Reason: act.Reason + before, Config: a.Effective.Hash, Session: l.session, Ticket: ticket, Account: act.Acct.Label, PastLimit: act.PastLimit})
 }
 
 // setup starts the setup step a start names beside its session h, and says
@@ -836,13 +805,13 @@ func (d Deps) accept(ctx context.Context, act Action, mode string) (recorded, no
 // dispatch's lead is told nothing: the start's own line in the run log says
 // the agent was woken for its held note, and a note that asks for nothing is
 // not sent.
-func (d Deps) afterStart(project string, a Agent, act Action) {
+func (d Deps) afterStart(ctx context.Context, project string, a Agent, act Action) {
 	if (a.Asleep || a.Parked) && d.Woke != nil {
-		if err := d.Woke(a); err != nil {
-			d.log(project, a.Name, spec.LedgerFailed, "letting its hold go: "+err.Error())
+		if err := d.Woke(ctx, a); err != nil {
+			d.log(ctx, project, a.Name, spec.LedgerFailed, "letting its hold go: "+err.Error())
 		}
 	}
-	d.dialogTold(project, a, act)
+	d.dialogTold(ctx, project, a, act)
 }
 
 // dialogTold tells a's lead, through its inbox and never a person, that
@@ -850,7 +819,7 @@ func (d Deps) afterStart(project string, a Agent, act Action) {
 // dialog, as the session opens, and what account_dialog does instead. An
 // agent with no lead, or a note that can't be posted, is said on the ledger
 // and changes nothing else (R9).
-func (d Deps) dialogTold(project string, a Agent, act Action) {
+func (d Deps) dialogTold(ctx context.Context, project string, a Agent, act Action) {
 	if act.Dialog == "" {
 		return
 	}
@@ -861,10 +830,10 @@ func (d Deps) dialogTold(project string, a Agent, act Action) {
 	text := fmt.Sprintf("%s (kind %s) was resumed into %s, and sits at it before its brief until it is answered (account_dialog = report). account_dialog = resume passes it with the runtime's own switch, and fresh starts it fresh with its brief.", a.Name, kind, act.Dialog)
 	switch {
 	case d.Tell == nil || a.Parent == "":
-		d.log(project, a.Name, spec.LedgerFailed, "its dialog is told to no one, as it has no lead: "+text)
+		d.log(ctx, project, a.Name, spec.LedgerFailed, "its dialog is told to no one, as it has no lead: "+text)
 	default:
-		if err := d.Tell(a.Parent, a.Name, text); err != nil {
-			d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s of its dialog: %v", a.Parent, err))
+		if err := d.Tell(ctx, a.Parent, a.Name, text); err != nil {
+			d.log(ctx, project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s of its dialog: %v", a.Parent, err))
 		}
 	}
 }

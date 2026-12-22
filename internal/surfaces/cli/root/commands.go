@@ -33,7 +33,8 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd()) // hidden: an agent's own forge command, in no group of help's
+	root.AddCommand(confineCmd()) // hidden: skein job's own step
+	root.AddCommand(forgeCmd())   // hidden: an agent's own forge command, in no group of help's
 }
 
 // stub is a command this build declares and does not do.
@@ -1095,6 +1096,19 @@ func forgeCmd() *cobra.Command {
 	}
 }
 
+// confineCmd is the step skein job starts a command through: hidden, since
+// skein writes its line and a person never does.
+func confineCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:                names.Confine + " <report> <program> [args…]",
+		Short:              "Run a job's program so that it signals only its own processes",
+		Hidden:             true,
+		DisableFlagParsing: true,
+		Args:               cobra.MinimumNArgs(2),
+		RunE:               func(_ *cobra.Command, a []string) error { return exitErr(cmd.Confine(a[0], a[1], a[2:])) },
+	}
+}
+
 // exportCmd writes a fleet's database to Parquet through the Engine:
 // hidden, as the Engine is.
 func exportCmd() *cobra.Command {
@@ -1230,6 +1244,7 @@ func engineCmd() *cobra.Command {
 	worker := engineVerb(names.Worker, "Run one fleet's rounds, as the Engine runs them in a process of their own", "Apply each round's plan: the Engine starts its workers with it", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineWorker(ctx, d, w) })
 	worker.PreRunE = personsOnly("the fleet's worker was not run")
 	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
+	worker.Flags().StringVar(&w.RestedAt, "rested-at", "", "When the Engine stopped by itself: the first round waits until something has moved since")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
 	c.AddCommand(worker)
 	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. It

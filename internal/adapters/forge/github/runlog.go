@@ -24,8 +24,9 @@ var (
 	// no dot first, so no . or .., and nothing a URL or a shell reads
 	// otherwise: no %, no backslash, no space.
 	segment = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$`)
-	// dayLog is a day's run log, named by its date.
-	dayLog = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$`)
+	// dayLog is a day's run log, named by its date, or a further file of the
+	// day, _02 on, once the one before it was full.
+	dayLog = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}(_[0-9]{2})?\.md$`)
 	// commitSHA is a full commit name, as a read at a commit takes.
 	commitSHA = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 )
@@ -68,7 +69,9 @@ func contentsURL(repo, file string) string {
 
 // RunLog is file in repo at commit, or at the default branch's head commit
 // where commit is "". A file the commit lacks is its Commit alone; a folder,
-// a link or a file past spec.RunLogMost is an error naming it.
+// a link or a file past spec.RunLogMost is an error naming it; that last one,
+// spec.ErrRunLogFull, comes with the file's text where it is at most
+// wholeMost, so a writer can see which of its lines the file holds.
 func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.RunLogFile, error) {
 	switch {
 	case !repoRef.MatchString(repo):
@@ -85,7 +88,9 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 		}
 		commit = head
 	}
-	out, err := run(ctx, repo+" "+file, "api", contentsURL(repo, file)+"?ref="+commit)
+	// What the file is, without its content: the whole answer in base64 is a
+	// third larger than the file, past what gh may write for a long day's log.
+	out, err := run(ctx, repo+" "+file, "api", contentsURL(repo, file)+"?ref="+commit, "--jq", fileShape)
 	if err != nil {
 		if strings.Contains(err.Error(), "(HTTP 404)") {
 			return spec.RunLogFile{Commit: commit}, nil
@@ -93,8 +98,8 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 		return spec.RunLogFile{}, transient(err)
 	}
 	var v struct {
-		Type, Encoding, Content, SHA string
-		Size                         int
+		Type, SHA string
+		Size      int
 	}
 	if err := json.Unmarshal(out, &v); err != nil {
 		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no file: %w", file, repo, errors.Join(spec.ErrRunLogTransient, err))
@@ -102,15 +107,35 @@ func (r Reader) RunLog(ctx context.Context, repo, file, commit string) (spec.Run
 	switch {
 	case v.Type != "file":
 		return spec.RunLogFile{}, fmt.Errorf("%s in %s is a %s, not a file: a run log is written only as a file", file, repo, v.Type)
-	case v.Size > spec.RunLogMost || v.Encoding != "base64":
-		return spec.RunLogFile{}, fmt.Errorf("%s in %s is %d bytes, past the %d the forge reads whole: start another log", file, repo, v.Size, spec.RunLogMost)
+	case v.Size > wholeMost:
+		return spec.RunLogFile{Commit: commit}, past(file, repo, v.Size)
+	case !commitSHA.MatchString(v.SHA):
+		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with no version: %w", file, repo, spec.ErrRunLogTransient)
 	}
-	text, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(v.Content, "\n", ""))
+	text, err := run(ctx, repo+" "+file, "api", "-H", rawAccept, "repos/"+repo+"/git/blobs/"+v.SHA)
 	if err != nil {
-		return spec.RunLogFile{}, fmt.Errorf("gh answered for %s in %s with content it could not decode: %w", file, repo, err)
+		return spec.RunLogFile{}, transient(err)
+	}
+	if v.Size > spec.RunLogMost {
+		return spec.RunLogFile{Text: string(text), Version: v.SHA, Commit: commit}, past(file, repo, v.Size)
 	}
 	return spec.RunLogFile{Text: string(text), Version: v.SHA, Commit: commit}, nil
 }
+
+// rawAccept asks for a blob's bytes as they are.
+const rawAccept = "Accept: application/vnd.github.raw+json"
+
+// wholeMost is the largest full log whose text is still read, for the lines
+// it holds: past it, a line a lost write left there is written again.
+const wholeMost = 8 << 20
+
+// past is file's size refused as more than a run log takes.
+func past(file, repo string, size int) error {
+	return fmt.Errorf("%s in %s is %d bytes, past the %d the forge writes: %w", file, repo, size, spec.RunLogMost, spec.ErrRunLogFull)
+}
+
+// fileShape is jq's cut of the contents API's answer: a folder's is a list.
+const fileShape = `if type=="array" then {type:"dir"} else {type,sha,size} end`
 
 // head is the commit repo's default branch is at.
 func (r Reader) head(ctx context.Context, repo string) (string, error) {

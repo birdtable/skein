@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/daylog"
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
 	"github.com/birdtable/skein/internal/adapters/launcher/tmux"
@@ -62,10 +63,11 @@ var configs configfake.ByState
 func TestMain(m *testing.M) {
 	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
 	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/internal/wire/wire_claude.go)
+	spec.RegisterSameFolder(dirs.SameFolder) // a folder in another letter case is asked of this machine (wire_dirs.go)
 	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/internal/wire/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})
@@ -94,7 +96,7 @@ func TestMain(m *testing.M) {
 	// the repository's root is read as the binary reads it
 	GitRead = gitread.DefaultBranch{}
 	// skein's folders, read from the test's environment as the binary reads its own
-	ReadDirs = testDirs
+	ReadDirs, ReadDirsIn = testDirs, dirs.ReadHere
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in
 	UseService(service.New())

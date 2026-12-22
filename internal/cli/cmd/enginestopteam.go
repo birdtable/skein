@@ -58,8 +58,8 @@ func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 // Engine answered: its end, and true. false is a stop with the Engine
 // down, which the command applies itself (ownStop).
 func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop, tally *fleetTally) (int, bool) {
-	door := commandDoor(fl)
-	if con.DryRun() || door == nil || act.Load() != nil || len(agents) == 0 {
+	door := commandDoor(ctx, fl)
+	if con.DryRun() || door == nil || commandOf(ctx) != nil || len(agents) == 0 {
 		return 0, false
 	}
 	all := strings.Join(plan.Names(agents), ",")
@@ -156,7 +156,7 @@ func askTeam(ctx context.Context, fl *crew, args map[string]string) int {
 			hold = append(hold, a.Name)
 		}
 	}
-	if code := mayAct(fl, names.Stop, strings.Split(args[argAgents], ",")...); code != 0 {
+	if code := mayAct(ctx, fl, names.Stop, strings.Split(args[argAgents], ",")...); code != 0 {
 		return code
 	}
 	if code := holdStopped(ctx, fl, hold, args["by"]); code != 0 {
@@ -166,19 +166,19 @@ func askTeam(ctx context.Context, fl *crew, args map[string]string) int {
 		s, step, code := beginStop(ctx, fl, a)
 		switch step {
 		case stopGone:
-			tell(spec.EngineActionDone, a.Name+" is not running", a.Name+"\n"+askGone)
+			tell(ctx, spec.EngineActionDone, a.Name+" is not running", a.Name+"\n"+askGone)
 		case stopPane:
-			tell(spec.EngineActionDone, a.Name+"'s pane is closed", a.Name+"\n"+askPane)
+			tell(ctx, spec.EngineActionDone, a.Name+"'s pane is closed", a.Name+"\n"+askPane)
 		case stopOutside:
-			tell(spec.EngineActionRefused, outsideWhy(fl, a.Name), a.Name)
+			tell(ctx, spec.EngineActionRefused, outsideWhy(fl, a.Name), a.Name)
 		case stopFailed:
-			tell(spec.EngineActionFailed, ui.Died, a.Name+"\n"+strconv.Itoa(code))
+			tell(ctx, spec.EngineActionFailed, s.Failed, a.Name+"\n"+strconv.Itoa(code))
 		case stopAsk:
-			if code := askStop(fl, &s); code != 0 {
-				tell(spec.EngineActionFailed, ui.Died, a.Name+"\n"+strconv.Itoa(code))
+			if code := askStop(ctx, fl, &s); code != 0 {
+				tell(ctx, spec.EngineActionFailed, s.Failed, a.Name+"\n"+strconv.Itoa(code))
 				continue
 			}
-			tell(spec.EngineActionDone, "asked "+a.Name+" to stand down", a.Name+"\n"+askedWords(s))
+			tell(ctx, spec.EngineActionDone, "asked "+a.Name+" to stand down", a.Name+"\n"+askedWords(s))
 		}
 	}
 	return 0

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -40,14 +42,27 @@ var placedLaunchctl string //nolint:gochecknoglobals // the tests that use it ar
 // T-104, R1: plan and up without --apply start nothing, write nothing and
 // log nothing, the plan they print is a golden, plan ends failed on drift and
 
-// abs is path made absolute, as a SKEIN_ program variable must be.
-func abs(t testing.TB, path string) string {
-	t.Helper()
-	p, err := filepath.Abs(path)
+// js is s as a JSON string, for a fixture a path goes into: a \ in a path
+// is an escape in JSON, as it is in TOML's double quotes.
+func js(s string) string {
+	b, err := json.Marshal(s) //nolint:forbidigo // a fixture's JSON string, not a command's output
 	if err != nil {
-		t.Fatal(err)
+		return `""`
 	}
-	return p
+	return string(b)
+}
+
+// slashed is out with each spelling of the path p, a \ in it escaped or a /
+// or as it is, made name, and what follows it in the path written with /: a
+// golden holds one form of a path.
+func slashed(out, p, name string) string {
+	for _, form := range []string{strings.Trim(js(p), `"`), p, filepath.ToSlash(p)} {
+		rest := regexp.MustCompile(regexp.QuoteMeta(form) + `((?:[\\/]{1,2}[\w.-]+)*)`)
+		out = rest.ReplaceAllStringFunc(out, func(m string) string {
+			return name + strings.ReplaceAll(strings.ReplaceAll(m[len(form):], `\\`, "/"), `\`, "/")
+		})
+	}
+	return out
 }
 
 func newProject(t testing.TB, roster string) *project {
@@ -69,7 +84,7 @@ func newProject(t testing.TB, roster string) *project {
 	t.Setenv("CLAUDE_CONFIG_DIR", p.claude)
 	trustHome(t, p.claude, dir, p.home)
 	t.Setenv("SKEIN_AGENT", "")
-	// a session the tests read is pid 1, which never ends: a park does not wait for it
+	// a session the tests read is this process (alive): a park does not wait for it
 	swap(t, &goneWithin, 0)
 	swap(t, &deliveredWithin, 0)
 	t.Setenv("SKEIN_PROJECT", "")
@@ -80,7 +95,7 @@ func newProject(t testing.TB, roster string) *project {
 	swap(t, &placedLaunchctl, fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", t.TempDir())
 	// systemd only ever the fake, holding no unit
-	t.Setenv("SKEIN_SYSTEMCTL", abs(t, filepath.Join("..", "..", "adapters", "service", "testdata", "fake", "systemctl")))
+	t.Setenv("SKEIN_SYSTEMCTL", standin.Place(t, isolate.TempDir(t), "systemctl"))
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_DIR", t.TempDir())
 	t.Setenv("XPC_SERVICE_NAME", "")
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return p.fake, nil })
@@ -94,14 +109,15 @@ func newProject(t testing.TB, roster string) *project {
 // trustHome has the Claude home claude trust the project's home folder, by
 // its path and by dir's real one, as a start's own write leaves it: every
 // agent's folder under it is trusted unless a test writes its own
-// .claude.json, so a test of something else reads no trust dialog.
+// .claude.json, so a test of something else reads no trust dialog. Claude
+// writes a folder's key with / on every system.
 func trustHome(t testing.TB, claude, dir, home string) {
 	t.Helper()
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := fmt.Sprintf(`{"projects":{%q:{"hasTrustDialogAccepted":true},%q:{"hasTrustDialogAccepted":true}}}`, home, filepath.Join(resolved, "home"))
+	b := fmt.Sprintf(`{"projects":{%q:{"hasTrustDialogAccepted":true},%q:{"hasTrustDialogAccepted":true}}}`, filepath.ToSlash(home), filepath.ToSlash(filepath.Join(resolved, "home")))
 	if err := os.WriteFile(filepath.Join(claude, ".claude.json"), []byte(b), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +148,10 @@ func git(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// alive is the pid of a process that runs as long as the test does, its own:
+// pid 1 never ends either, but Windows has none.
+func alive() int { return os.Getpid() }
+
 // session is Claude's list saying agent's session sid is idle (or status)
 // in its folder, as the fake claude prints it: the ids in name order.
 func (p *project) session(t *testing.T, sessions map[string]string) {
@@ -139,7 +159,7 @@ func (p *project) session(t *testing.T, sessions map[string]string) {
 	var list []map[string]any
 	for _, agent := range slices.Sorted(maps.Keys(sessions)) {
 		status := sessions[agent]
-		list = append(list, map[string]any{"sessionId": "11111111-1111-4111-8111-11111111111" + fmt.Sprint(len(list)), "pid": 1,
+		list = append(list, map[string]any{"sessionId": "11111111-1111-4111-8111-11111111111" + fmt.Sprint(len(list)), "pid": alive(),
 			"cwd": filepath.Join(p.home, "agents", agent), "name": agent, "kind": "interactive", "status": status, "startedAt": 1792500000000})
 	}
 	b, _ := json.Marshal(list) //nolint:forbidigo // the fake claude's list, a fixture file, not a command's output

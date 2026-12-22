@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/appdirs"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
 )
 
 const fixture = "testdata/cswap"
@@ -159,13 +161,13 @@ func TestASessionsAccountComesFromItsFolder(t *testing.T) {
 		sessions string
 		want     int
 	}{
-		{"/home/you/.claude/sessions", 2},
+		{"/home/someone/.claude/sessions", 2},
 		{"/data/cswap/sessions/3-kim-example-com/sessions", 3},
 		{"/data/cswap/sessions/x-kim/sessions", 0},
 		{"/data/cswap/sessions/3-kim/other", 0},
-		{"/home/you/.claude-work/sessions", 0},
+		{"/home/someone/.claude-work/sessions", 0},
 	} {
-		if got := r.For(c.sessions, "/home/you/.claude"); got != c.want {
+		if got := r.For(c.sessions, "/home/someone/.claude"); got != c.want {
 			t.Errorf("%s: %d, want %d", c.sessions, got, c.want)
 		}
 	}
@@ -176,17 +178,17 @@ func TestASessionsAccountComesFromItsFolder(t *testing.T) {
 
 func TestTheFolderIsCswapsOwnUnlessToldOtherwise(t *testing.T) {
 	t.Setenv("SKEIN_CSWAP_DIR", "/x/cswap")
-	if d, _ := Dir(); d != "/x/cswap" {
+	if d, _ := Dir(environ.Env{}); d != "/x/cswap" {
 		t.Error(d)
 	}
 	t.Setenv("SKEIN_CSWAP_DIR", "")
-	t.Setenv("HOME", "/home/you")
+	t.Setenv("HOME", "/home/someone")
 	t.Setenv("XDG_DATA_HOME", "/data")
-	want := "/home/you/.claude-swap-backup"
+	want := "/home/someone/.claude-swap-backup"
 	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
 		want = "/data/claude-swap"
 	}
-	if d, _ := Dir(); d != want {
+	if d, _ := Dir(environ.Env{}); d != want {
 		t.Errorf("%s, want %s", d, want)
 	}
 }

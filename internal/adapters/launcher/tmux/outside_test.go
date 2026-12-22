@@ -12,7 +12,8 @@ import (
 
 // R2: Outside lists the tmux sessions that carry no skein label, against the
 // fake, and none of the labelled ones, of this project or another; listing
-// closes nothing; a tmux that cannot be asked is unread, never an empty list.
+// closes nothing; a tmux that cannot be asked, or prints a line that is no
+// session, is unread, never an empty list.
 //
 // What it costs when this fails: skein counts a person's own session as its
 // agent and closes it, or reports no outside sessions when it could not look.
@@ -58,8 +59,10 @@ func TestOutside(t *testing.T) {
 	if outs, err := broken.Outside(ctx, "acme"); !errors.Is(err, spec.ErrOutsideUnread) || outs != nil {
 		t.Errorf("unreadable: %v %v", outs, err)
 	}
-	odd := &Launcher{Run: func(context.Context, []string) ([]byte, error) { return []byte("garbled\n"), nil }}
-	if _, err := odd.Outside(ctx, "acme"); !errors.Is(err, spec.ErrOutsideUnread) {
-		t.Errorf("a line that is not a session: %v", err)
+	for _, line := range []string{"\tacme\thub\n", "acme_hub\tacme\thub\tmore\n", "scratch\n\t\t\n"} {
+		odd := &Launcher{Run: func(context.Context, []string) ([]byte, error) { return []byte(line), nil }}
+		if outs, err := odd.Outside(ctx, "acme"); !errors.Is(err, spec.ErrOutsideUnread) || outs != nil {
+			t.Errorf("%q, a line that is not a session: %v %v", line, outs, err)
+		}
 	}
 }

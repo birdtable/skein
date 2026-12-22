@@ -24,7 +24,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -36,6 +35,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Timeout is the longest a call the engine answers from memory may take,
@@ -99,7 +99,7 @@ func (c Client) client(limit time.Duration) (*http.Client, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return &http.Client{Transport: asking{next: transportTo(addr, c.dial), who: askerName(os.Args)}, Timeout: limit}, addr, nil
+	return &http.Client{Transport: asking{next: transportTo(addr, c.dial), who: self()}, Timeout: limit}, addr, nil
 }
 
 // kept holds the transport of each socket the machine's own dial reached,
@@ -379,8 +379,15 @@ func (c Client) MachineEventSums(ctx context.Context, kind string, from, to time
 
 var _ spec.MachineEventSums = Client{}
 
-// write posts m to path and reads the engine's word that it committed.
+// write posts m to path, as an act of ctx's step, and reads the engine's
+// word that it committed: a step that was left writes no row.
 func (c Client) write(ctx context.Context, path string, m any) error {
+	return step.Act(ctx, func(ctx context.Context) error { return c.commit(ctx, path, m) })
+}
+
+// commit is write for a row a step owes also once it was left: a place it
+// claimed, let go.
+func (c Client) commit(ctx context.Context, path string, m any) error {
 	c.timeout = max(c.timeout, OwnTimeout) // the first write to a fleet makes its database
 	body, err := json.Marshal(m)
 	if err != nil {
@@ -395,7 +402,13 @@ func (c Client) write(ctx context.Context, path string, m any) error {
 	return contract(done.Contract)
 }
 
-// fleets posts m to path and reads the fleets the engine owns after it.
+// act posts body to path as an act of ctx's step and decodes the answer into
+// out, for a write that answers more than that it committed.
+func (c Client) act(ctx context.Context, path string, body []byte, out any) error {
+	return step.Act(ctx, func(ctx context.Context) error { return c.call(ctx, http.MethodPost, path, body, out) })
+}
+
+// fleets posts m to path, as an act of ctx's step, and reads the fleets the engine owns after it.
 func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFleets, error) {
 	body, err := json.Marshal(m)
 	if err != nil {
@@ -404,7 +417,7 @@ func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFlee
 	var out spec.EngineFleets
 	forget()
 	defer forget()
-	if err := c.call(ctx, http.MethodPost, path, body, &out); err != nil {
+	if err := c.act(ctx, path, body, &out); err != nil {
 		return spec.EngineFleets{}, err
 	}
 	return out, contract(out.Contract)

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -92,6 +93,10 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	}
 	if kept, not := WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", Kept: true}, ""), WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}, ""); !slices.Equal(kept, not) {
 		t.Errorf("WorkerArgs for a fleet the Engine keeps = %v, and for one it does not = %v, want one worker's", kept, not)
+	}
+	rested := spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", RestedAt: time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)}
+	if got := strings.Join(WorkerArgs(rested, ""), " "); got != "engine worker --apply --fleet /srv/tidy/skein.toml --rested-at 2026-12-22T03:00:00Z" {
+		t.Errorf("WorkerArgs after the Engine's own stop = %s", got)
 	}
 	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
 	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {

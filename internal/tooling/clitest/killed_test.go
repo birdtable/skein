@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // helperArgs is what follows -- on the test binary's own line: nothing in a
@@ -102,11 +103,7 @@ func TestAKilledTestLeavesNothingItStarted(t *testing.T) {
 		t.Fatalf("the program's start: %v", err)
 	}
 	// Only while the pid is still the program's: a freed one may be another's.
-	t.Cleanup(func() {
-		if now, err := proc.StartOf(pid); err == nil && now.Equal(born) {
-			_, _ = proc.EndTree(pid, 5*time.Second)
-		}
-	})
+	t.Cleanup(func() { _, _ = standin.NotedAs(pid, born).End(5 * time.Second) })
 	// The leader alone, as a kill ends it: nothing of its cleanups runs.
 	if err := starter.Leader.Kill(); err != nil {
 		t.Fatalf("kill the starter: %v", err)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // payloadWait is how long past Timeout a call that carries a payload may
@@ -32,7 +33,10 @@ func (c Client) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte)
 		wait = payloadWait
 	}
 	var done spec.EngineDone
-	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineEventPath, body, wait, map[int]any{http.StatusOK: &done}); err != nil {
+	if err := step.Act(ctx, func(ctx context.Context) error {
+		_, err := c.exchange(ctx, http.MethodPost, spec.EngineEventPath, body, wait, map[int]any{http.StatusOK: &done})
+		return err
+	}); err != nil {
 		return err
 	}
 	return contract(done.Contract)
@@ -47,7 +51,10 @@ func (c Client) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) 
 	}
 	var done spec.EngineDone
 	c.timeout = max(c.timeout, OwnTimeout) // the machine's database may be opening, as a fleet's is
-	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineMachineEventsPath, body, 0, map[int]any{http.StatusOK: &done}); err != nil {
+	if err := step.Act(ctx, func(ctx context.Context) error {
+		_, err := c.exchange(ctx, http.MethodPost, spec.EngineMachineEventsPath, body, 0, map[int]any{http.StatusOK: &done})
+		return err
+	}); err != nil {
 		return err
 	}
 	return contract(done.Contract)

@@ -27,7 +27,8 @@ const hostedCI = "left to hosted CI"
 // A weight is what a branch push runs on this machine. hosted is the ids a
 // light push leaves to the hosted run, nil under full; from says which
 // setting chose it, and unread why a setting could not be read, in which
-// case the push runs full: more, never less.
+// case the push leaves every member marked compiles to the hosted run: a
+// machine that can't say it carries the load is not made to.
 type weight struct {
 	hosted []string
 	from   string

@@ -5,14 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-gitrun/gitrun"
 	"github.com/dustin/go-humanize/english"
 )
 
-// ErrNotARepo is a folder in no git working tree.
+// ErrNotARepo is a folder with no git repository in it or above it.
 var ErrNotARepo = errors.New("not in a git working tree")
 
 // ErrNoDefault is a clone whose origin sets no default branch (origin/HEAD).
@@ -80,17 +82,75 @@ func (l Lag) Obstacles() []string {
 }
 
 // Toplevel is the folder of the working tree dir is in: the clone, or the
-// linked worktree, a file in dir belongs to. ErrNotARepo is a folder in
-// none; any other error is git's, which could not tell.
+// linked worktree, a file in dir belongs to. ErrNotARepo is a folder with no
+// repository there or above; any other error is a failed reading, one of a
+// repository git would not read among them (holdsNone).
 func Toplevel(ctx context.Context, dir string) (string, error) {
-	out, err := read(ctx, ShortTimeout(), dir, "rev-parse", "--show-toplevel")
-	if err != nil && strings.Contains(err.Error(), "not a git repository") {
+	top, err := topLevel(ctx, dir)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		top, err = topLevel(ctx, dir) // a read, tried once more as read tries one
+	}
+	if nr, ok := errors.AsType[*gitrun.NotReady](err); ok && nr.Reason == gitrun.NoRepository {
+		if herr := holdsNone(folder(dir)); herr != nil {
+			return "", fmt.Errorf("%w: %w", herr, err)
+		}
 		return "", fmt.Errorf("%s: %w", dir, ErrNotARepo)
 	}
+	return top, err
+}
+
+// What a folder holds that is a repository's top, and what a bare one holds
+// beside its objects and refs.
+const (
+	dotGit   = ".git"
+	headFile = "HEAD"
+)
+
+// holdsNone is nil where neither dir nor a folder above it holds a .git or a
+// bare repository's files, and otherwise what is there or could not be
+// looked at. gitrun's NoRepository is also a bare repository, another user's
+// and one of a format git does not know, and none of those is no repository
+// (R3).
+func holdsNone(dir string) error {
+	d, err := filepath.EvalSymlinks(dir) // git looks up from the folder itself, not from a link to it
 	if err != nil {
-		return "", err
+		return err
 	}
-	return strings.TrimSpace(string(out)), nil
+	for {
+		for _, layout := range [][]string{{dotGit}, {headFile, "objects", "refs"}} {
+			held := true
+			for _, name := range layout {
+				_, err := os.Lstat(filepath.Join(d, name))
+				if err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+				held = held && err == nil
+			}
+			if held {
+				return fmt.Errorf("%s holds a repository git did not read", d)
+			}
+		}
+		if filepath.Dir(d) == d {
+			return nil
+		}
+		d = filepath.Dir(d)
+	}
+}
+
+// topLevel is gitrun's TopLevel of dir under the short limit: the top in
+// this system's own form, whatever separator git printed it with.
+func topLevel(ctx context.Context, dir string) (string, error) {
+	return within(ctx, ShortTimeout(), "top-level", func(ctx context.Context, g *gitrun.Git) (string, error) {
+		return g.TopLevel(ctx, folder(dir))
+	})
+}
+
+// gitPath is a path as git printed it, in this system's own form: git prints
+// a Windows path with forward slashes, which gitrun refuses as not clean.
+// It stays for the answers gitrun has no reader of: the git dir, the common
+// dir and the lock a failed fetch names. The work tree's top is TopLevel's.
+func gitPath(out []byte) string {
+	return filepath.FromSlash(strings.TrimSpace(string(out)))
 }
 
 // GitDir is the absolute folder of dir's own git files: where its
@@ -100,7 +160,7 @@ func GitDir(ctx context.Context, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	return gitPath(out), nil
 }
 
 // LagOf reads clone's Lag against origin/HEAD as last fetched: it fetches

@@ -42,9 +42,12 @@ func (sr statusRead) report(ctx context.Context, f *formation.Formation, reads [
 	cands, unbound := candidates(ctx, sr.dirs, f)
 	in := statusread.Input{Ledger: sr.ledger, Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
 		Held: stopHolds(ctx, sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
-		Words:     statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn},
+		Words: statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn,
+			Link: func(agent string, runs ledger.Runs, version, link string) string {
+				return plan.LinkNote(f.Project, agent, plan.Runs(runs), version, link)
+			}},
 		Hooks:     sr.hooks,
-		Untrusted: func(dir string) string { return untrusted(sr.dirs, dir) }}
+		Untrusted: func(dir string) string { return untrusted(ctx, sr.dirs, dir) }}
 	for _, a := range f.Agents {
 		if len(sr.of) > 0 && !slices.Contains(sr.of, a.Name) {
 			continue

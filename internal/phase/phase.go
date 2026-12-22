@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // File is the phase file: which phase holds, since when, and the decision
@@ -209,7 +210,7 @@ func Read(ctx context.Context, f *formation.Formation, src Source, o Options) Re
 	if err == nil && o.Fetch {
 		r = r.rules(f, b, now())
 		if r.Err == nil {
-			_ = writeCache(path, cached{At: r.At, Body: b}) //nolint:errcheck // a cache: the next read fetches again
+			_ = step.Act(ctx, func(context.Context) error { return writeCache(path, cached{At: r.At, Body: b}) }) //nolint:errcheck // a cache: the next read fetches again
 		}
 		return r
 	}

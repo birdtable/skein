@@ -21,8 +21,8 @@
 # (issues: write, and actions: write for the keeper). The checkout keeps no credential, and only
 # standard runners run it. go-nightly's cache-write is the one job that writes the Actions cache,
 # which test.yml's call reads. The jobs that run skein's tests take every module through the public
-# proxy alone (.github/ci/prepare.sh). Every action and called workflow is pinned to a full commit
-# sha; the comment names the version.
+# proxy alone (.github/ci/prepare.sh). birdtable/ci is called at main, so its fixes reach the next
+# run; an outside action is pinned to a full commit sha, and the comment names its version.
 name: long-runs
 
 on:
@@ -58,7 +58,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@main
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -217,13 +217,14 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@4f90e5230021a61c7107628838caa7621e04bd41 # main
+    uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
         {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
+      engine-image: buildpack-deps:noble@sha256:a0d10ee2f90330d0edd3cd4031828cae6c68b40b1b735b015e99481dcf91a2bb
       engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
       prebuild-command: |
         go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
@@ -264,9 +265,8 @@ jobs:
       # moved is true: the call's only-if-moved is false, so every night is a whole run, whether main
       # moved or not, and a green one says so on the issue. vuln is the call's govulncheck, and
       # unused-skips the allowed-skips entries no test needed, to be taken out.
-      - uses: birdtable/ci/actions/nightly-report@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+      - uses: birdtable/ci/actions/nightly-report@main
         with:
-          ref: a46dbc584e4c02468156a8cc0f14cd79fb9aaa85
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: 'true'
           vuln: ${{ needs.nightly.outputs.vuln }}

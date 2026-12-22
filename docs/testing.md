@@ -64,6 +64,16 @@ A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` le
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
+On macOS a job's command can signal only its own processes (docs/configuration.md, "A job's
+signals"), and that holds for skein's tests too. No Mac sets `signals_outside` on `check`, `heavy-test`
+or another job that runs tests: machine.toml's jobs are every fleet's on that machine. So a test
+
+- signals only what it started, by the process it holds and never by a number it read;
+- runs no setuid program, `ps` among them, which macOS refuses there: go-proc reads the processes;
+- skips there only where it needs a process outside the run, by `SKEIN_JOB_CONFINED`, which skein sets
+  in a confined run, and never by a command that failed. `TestAJobSignalsOnlyItsOwnProcesses` is the
+  one that does. No hosted run is confined, and a skip off its `allowed-skips` list is red there.
+
 ## What a tier does
 
 A tier runs its own members and the members of every tier before it, side by side, and every
@@ -137,10 +147,14 @@ that skipped is said. Every test runs twice first, and one whose run took over 5
 case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
 package's and after itself, and the member says it with its time and its count. A changed helper
 does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
-The drain's runs in three jobs side by side (`ci-new-tests-1` to `-3`, `PART=k/3`): the changed tests, sorted by
+Beside a live fleet (the Engine's lock is held, or can't be read), `new-tests` leaves out the acceptance suite and every
+package whose tests import `enginetest`, says which, and leaves them to the drain's hosted run.
+Each counted test is printed with its seconds over all its runs (`took: ./pkg TestX 2.50 s over 10 runs`).
+The drain's runs in twenty jobs side by side (`ci-new-tests-1` to `-20`, `PART=k/20`): the changed tests, sorted by
 package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
-Each run has `NEW_TEST_TIMEOUT` (30 s) of its own, so each go test holds its runs times it: a
+10 minutes is the most go-lib gives a job, so a drain that outgrows its parts takes more of them.
+Each run has `NEW_TEST_TIMEOUT` (90 s) of its own, so each go test holds its runs times it: a
 loaded machine slows the check and does not fail it, and a new test's speed is held where runs are
 unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s for each head the push carries: a
 drain's first-parent merges since its base, and 1 on a branch with none) judges the time its quick

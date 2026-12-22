@@ -55,7 +55,7 @@ func TestALostSessionIsStoppedUnexpectedlyAndResumed(t *testing.T) {
 		t.Errorf("an adopted builder: %v", s)
 	}
 	// The plan resumes hub's conversation: its minted id is its launch row.
-	if err := writeLaunched(envDirs(t), "acme", "hub", "11111111-1111-4111-8111-111111111111"); err != nil {
+	if err := writeLaunched(t.Context(), envDirs(t), "acme", "hub", "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatal(err)
 	}
 	// and its transcript is there: a resume needs one.
@@ -85,7 +85,7 @@ func TestStatusSaysAStoppedAgentIsHeldByYou(t *testing.T) {
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Closed, Reason: "closed: stood down clean"})
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldStopped([]string{"builder"}, "stop", time.Now()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range (statusRead{dirs: envDirs(t)}).report(t.Context(), tr.Formation, nil).Agents {
@@ -112,7 +112,7 @@ func TestAnAgentAtTheTrustDialogWaitsOnYou(t *testing.T) {
 	var asked []string
 	was := untrusted
 	t.Cleanup(func() { untrusted = was })
-	untrusted = func(_ paths.Dirs, dir string) string {
+	untrusted = func(_ context.Context, _ paths.Dirs, dir string) string {
 		asked = append(asked, filepath.Base(dir))
 		return "/box/acme/repos/shop"
 	}
@@ -152,7 +152,7 @@ func TestAnAgentThatExitedAtTheTrustDialogIsStopped(t *testing.T) {
 	}
 	was := untrusted
 	t.Cleanup(func() { untrusted = was })
-	untrusted = func(paths.Dirs, string) string { return "/box/acme/repos/shop" }
+	untrusted = func(context.Context, paths.Dirs, string) string { return "/box/acme/repos/shop" }
 	p.fake.Exit("acme", "builder", 1)
 	r, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 {
@@ -190,7 +190,7 @@ func TestAnAgentAtTheDialogWhoseServerWentIsRestarted(t *testing.T) {
 			t.Fatalf("start %s: exit %d\n%s", a, code, out)
 		}
 	}
-	swap(t, &untrusted, func(paths.Dirs, string) string { return "/box/acme/repos/shop" })
+	swap(t, &untrusted, func(context.Context, paths.Dirs, string) string { return "/box/acme/repos/shop" })
 	p.fake.ServerGone()
 
 	r, code := ReadStatus(context.Background(), envDirs(t), p.file)
@@ -247,7 +247,7 @@ func TestALivePaneWithNoSessionIsNeverStopped(t *testing.T) {
 			t.Fatalf("start %s: exit %d\n%s", a, code, out)
 		}
 	}
-	swap(t, &untrusted, func(paths.Dirs, string) string { return "" })
+	swap(t, &untrusted, func(context.Context, paths.Dirs, string) string { return "" })
 	read := func() map[string]AgentStatus {
 		t.Helper()
 		r, code := ReadStatus(context.Background(), envDirs(t), p.file)
@@ -290,7 +290,7 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldStopped([]string{"hub", "builder"}, "stop", time.Now()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"hub", "builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })

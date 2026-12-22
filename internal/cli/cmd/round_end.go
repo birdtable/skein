@@ -17,6 +17,6 @@ import (
 func endRound(ctx context.Context, release func(), fl *crew, nudged loop.Nudges, onDisk []string, bg *beside.Runner) time.Time {
 	running := loop.Running(fl.Agents, fl.World.Observed)
 	maps.DeleteFunc(running, func(agent, _ string) bool { return !fl.readNow(agent) })
-	nudged.End(release, fl.Dirs, fl.Roster.Project, running, fl.withYou, con.Info)
+	nudged.End(ctx, release, loop.Idle{Dirs: fl.Dirs, Project: fl.Roster.Project, Running: running, WithYou: fl.withYou}, fl.out().Info)
 	return pruneRound(ctx, fl, onDisk, bg)
 }

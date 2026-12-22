@@ -174,22 +174,24 @@ same session.
                  conversation.go, whether a session has a transcript to resume
     adapters/launcher/tmux/   the tmux launcher: tmux.go, tmuxexec.go (the one place tmux
                  runs), run.go (its own run), job.go (a heavy job's command, the job host);
-                 cmd/skein's wire registers both
+                 cmd/internal/wire registers both
     adapters/launcher/superset/   the Superset launcher: superset.go (a workspace per agent, by
                  tag, name and record), superset_move.go, superset_orphans.go, layout.go (the
                  clone and session layouts), titles.go, supersetexec.go (the one place superset
-                 runs) and run.go (its run); cmd/skein's wire registers it
+                 runs) and run.go (its run); cmd/internal/wire registers it
     adapters/launcher/fake/   the launcher held in memory that the tests above the launchers hand
                  in: fake.New, Hold, Exit, ServerGone, Provide, Gone
     adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
                  on kernel/spec's launcher types
+    adapters/signalblock/  spec.SignalBlock: the step that keeps a job's command from signalling a
+                 process outside the job; cmd/skein hands it go-proc's sandbox, on macOS alone
     adapters/service/   spec.Service: the watch as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the
-                 systemd user unit on Linux (G-220); cmd/skein wires it in
+                 systemd user unit on Linux (G-220); cmd/internal/wire wires it in
     adapters/daylog/   the watch's day log: --log's file through timberjack, its one
                  importer, a new file at midnight and seven kept, and Streams, which sends the
-                 process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
+                 process's stdout and stderr to it; cmd/internal/wire wires it in as cmd.WatchLog
     adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
                  fsnotify, its one importer; skein-engine waits on it for an unsent event and for
                  its own program replaced, and looks on its own once a minute too
@@ -200,7 +202,7 @@ same session.
                  folder (engine/socket, this account's own, read through go-files' trust),
                  dialed through its LocalDialer port (dial.go): no record, or a socket nothing
                  listens on, is spec.ErrEngineDown, a permission refused or the context's end is
-                 not. cmd/skein wires it in, through edges' WrapEngineDoor, WrapEngineRows and
+                 not. cmd/internal/wire wires it in, through edges' WrapEngineDoor, WrapEngineRows and
                  WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
                  ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
                  cmd.EngineReads, which status reads a fleet's rows through, and, through
@@ -224,7 +226,9 @@ same session.
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a
-                 socket's path), private (0700, the socket 0600), through go-socket's listen,
+                 socket's path), private (0700, the socket 0600), or a named pipe of this
+                 account's where go-socket gives one for that folder (kernel/spec's IsPipe,
+                 docs/wsl.md), through go-socket's listen,
                  another account's connection closed before a byte is read, through its peer,
                  and its path recorded in the state folder's engine/socket (Record), since
                  only the Engine chooses the folder;

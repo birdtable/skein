@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -384,14 +386,18 @@ func settle(t *testing.T, c *exec.Cmd, root string, said *strings.Builder, log s
 	}
 	deadline := time.After(30 * time.Second)
 	for {
-		out, err := exec.CommandContext(t.Context(), "ps", "-Ao", "pid,command").Output()
+		lines, err := proc.CmdlinesContext(t.Context())
+		if len(lines) == 0 { // some may be unread, but not all: this test is one
+			t.Errorf("whether a process of the Engine's runs on is unread: %v", err)
+			return
+		}
 		busy := ""
-		for l := range strings.SplitSeq(string(out), "\n") {
-			if strings.Contains(l, root) && !strings.Contains(l, "--standin-hold") {
-				busy = l
+		for _, p := range lines {
+			if l := strings.Join(p.Argv, " "); strings.Contains(l, root) && !strings.Contains(l, "--standin-hold") {
+				busy = fmt.Sprintf("%d %s", p.Pid, l)
 			}
 		}
-		if err != nil || busy == "" {
+		if busy == "" {
 			return
 		}
 		select {

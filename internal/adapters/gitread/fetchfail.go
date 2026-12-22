@@ -48,7 +48,7 @@ func RecordFetch(clone string, err error, now time.Time) {
 		f.At = prev.At
 	}
 	if m := lockedAt.FindStringSubmatch(f.Err); m != nil {
-		f.Lock = m[1]
+		f.Lock = gitPath([]byte(m[1]))
 	}
 	b, merr := json.Marshal(f)
 	if merr != nil {

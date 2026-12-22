@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,10 +20,11 @@ import (
 // service manager's (LaunchdPlist).
 type Launcher struct {
 	Run spec.Runner
-	// probeDone and probeErr are the probe's answer (probe.go),
-	// asked at the first start and kept for the launcher's life.
+	// probeDone and hides are the probe's answer (probe.go), asked at the
+	// first start and kept for the launcher's life: hides is why a dead
+	// pane's status is unread, "" for a tmux that reports it.
 	probeDone bool
-	probeErr  error
+	hides     string
 }
 
 // Name is "tmux".
@@ -44,6 +46,11 @@ func exact(name string) string { return "=" + name }
 // ("no such session: =acme_hub"), so every start failed after new-session
 // had already run the agent, unlabelled.
 func pane(name string) string { return exact(name) + ":" }
+
+// exitMark is the user option Start sets on a session whose tmux the probe
+// heard report a crash as 0, and State reads beside the pane: the session
+// carries the fact, so a State in another process needs no probe of its own.
+const exitMark = "@skein-exit"
 
 // Start is tmux new-session, detached, in the command's folder, with its
 // environment, then the labels and remain-on-exit on it.
@@ -71,17 +78,26 @@ func (t *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 	if _, err := t.Run(ctx, argv); err != nil {
 		return spec.Handle{}, err
 	}
-	for _, cmd := range [][]string{
+	sets := [][]string{
 		{"tmux", "set-option", "-t", pane(name), "@skein-project", project},
 		{"tmux", "set-option", "-t", pane(name), "@skein-agent", agent},
 		{"tmux", "set-option", "-t", pane(name), "remain-on-exit", "on"},
-	} {
+	}
+	if t.hides != "" {
+		// Before the labels: no List finds the session, so no State reads
+		// its pane, until its 0 is marked as no clean end (R5).
+		sets = slices.Insert(sets, 0, []string{"tmux", "set-option", "-t", pane(name), exitMark, "unread"})
+	}
+	for _, cmd := range sets {
 		if _, err := t.Run(ctx, cmd); err != nil {
 			// The session runs and carries no label, so no List would ever
 			// find it: a start that failed would leave a session skein did
 			// not start running (R2). It has had milliseconds, nothing to
-			// save, so it is closed.
-			_, _ = t.Run(ctx, []string{"tmux", "kill-session", "-t", exact(name)}) //nolint:errcheck // the label's error is the one reported
+			// save, so it is closed, though ctx ended meanwhile. One that
+			// could not be closed runs on, and its handle says so.
+			if _, kerr := t.Run(context.WithoutCancel(ctx), []string{"tmux", "kill-session", "-t", exact(name)}); kerr != nil && exitCode(kerr) <= 0 {
+				return spec.NewHandle(t.Name(), agent, name, nil), fmt.Errorf("%w; closing the session it left: %w", err, kerr)
+			}
 			return spec.Handle{}, err
 		}
 	}
@@ -150,8 +166,8 @@ func (t *Launcher) pressEnter(ctx context.Context, h spec.Handle) error {
 func (t *Launcher) List(ctx context.Context, project string) ([]spec.Handle, error) {
 	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
 	if err != nil {
-		if exitCode(err) > 0 {
-			return nil, nil // no tmux server running: no sessions
+		if noServer(err) {
+			return nil, nil
 		}
 		return nil, err
 	}
@@ -171,7 +187,7 @@ func (t *Launcher) List(ctx context.Context, project string) ([]spec.Handle, err
 func (t *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
 	if err != nil {
-		if exitCode(err) > 0 {
+		if noServer(err) {
 			return nil, nil
 		}
 		return nil, err
@@ -192,12 +208,14 @@ func (t *Launcher) ListsAsOne() {}
 
 // State reads the pane: held while its process runs, gone with its exit
 // status once remain-on-exit kept a dead one, gone when tmux has no such
-// session, and unread when tmux could not be asked.
+// session, and unread when tmux could not be asked. A status other than 0 is
+// the process's own. A 0 from a session that carries exitMark is its tmux's
+// word for any end, a crash too, so Exit stays nil: unread, never 0 (R5).
 func (t *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec.Handle, error) {
 	if err := spec.CheckHandle(t.Name(), h); err != nil {
 		return spec.Holding{}, h, err
 	}
-	out, err := t.Run(ctx, []string{"tmux", "list-panes", "-t", pane(h.Key), "-F", "#{pane_dead} #{pane_dead_status}"})
+	out, err := t.Run(ctx, []string{"tmux", "list-panes", "-t", pane(h.Key), "-F", "#{pane_dead} #{pane_dead_status} #{" + exitMark + "}"})
 	switch {
 	case err == nil:
 	case exitCode(err) > 0:
@@ -214,11 +232,26 @@ func (t *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 	}
 	hold := spec.Holding{Is: spec.HoldGone}
 	if len(f) > 1 {
-		if n, err := strconv.Atoi(f[1]); err == nil {
+		if n, err := strconv.Atoi(f[1]); err == nil && (n != 0 || len(f) == 2) {
 			hold.Exit = &n
 		}
 	}
 	return hold, h, nil
+}
+
+// noServer is whether err is tmux's own word that no server runs, psmux's
+// too, so a list is empty. Any other failure leaves it unread (R5).
+func noServer(err error) bool {
+	var e *ExitError
+	if !errors.As(err, &e) || e.Status <= 0 {
+		return false
+	}
+	if strings.Contains(e.Stderr, "no server running") {
+		return true
+	}
+	// tmux's words where its socket is gone, or left by a server that is
+	return strings.Contains(e.Stderr, "error connecting to") &&
+		(strings.Contains(e.Stderr, "No such file or directory") || strings.Contains(e.Stderr, "Connection refused"))
 }
 
 // exitCode is the status a command exited with, -1 when err is not an exit.

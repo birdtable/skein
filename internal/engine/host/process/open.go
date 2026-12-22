@@ -3,6 +3,7 @@ package process
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -30,7 +31,8 @@ func (f *Fleets) Opens(ctx context.Context, d Databases) {
 
 // openOne is the fleet name's open database, or one opened now and wired as
 // take wires one, once a close of it still running has ended; f.mu is held,
-// and let go while it waits. f.open is set.
+// and let go while it waits. f.open is set. None opens once the engine closed
+// them to stop: ErrEngineDown, as its socket's callers read by then.
 func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 	for {
 		if db, ok := f.dbs[name]; ok {
@@ -43,6 +45,9 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 		f.mu.Unlock()
 		<-ch
 		f.mu.Lock()
+	}
+	if f.ended {
+		return nil, fmt.Errorf("%w: it has closed its databases to stop", spec.ErrEngineDown)
 	}
 	db, err := f.open(name)
 	if err != nil {
@@ -112,7 +117,7 @@ func (f *Fleets) shut(name string) error {
 	ch := make(chan struct{})
 	f.closing[name] = ch
 	f.mu.Unlock()
-	err := db.Close()
+	err := f.ends.close(name, db)
 	f.mu.Lock()
 	delete(f.closing, name)
 	close(ch)

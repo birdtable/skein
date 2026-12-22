@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -65,6 +66,10 @@ type Settle struct {
 	// Unread is what could not be read, "" when everything was: the
 	// agent may be running, or may have work that is not saved.
 	Unread string
+	// Beside is why nothing of the agent's may be deleted or moved, whatever
+	// the rest says: a session not its own works in its folder (besideIn).
+	// remove and rename read it.
+	Beside string
 }
 
 // Life is the Lifecycle the commands use. Tests put a fake in its place.
@@ -85,7 +90,7 @@ var listSessions = func(ctx context.Context, d paths.Dirs) ([]spec.SessionRead, 
 // noList, each home whose own list could not be (also in unread); a
 // variable so the tests hand it one.
 var readListing = func(ctx context.Context, d paths.Dirs) (reads []spec.SessionRead, unread, noList []string, err error) { //nolint:gochecknoglobals // test seam: a test puts its own in its place
-	_, homes, unread, err := machineHomes(d)
+	_, homes, unread, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -119,7 +124,9 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 	if err != nil {
 		return Settle{Unread: noHomes + err.Error()}
 	}
-	return running(agent, cands, unbound, reads, unread)
+	s := running(agent, cands, unbound, reads, unread)
+	s.Beside = besideIn(agent, cands, reads)
+	return s
 }
 
 // sessionAlive is skein's own reading, over sr's folders, of whether an agent's session runs,
@@ -133,27 +140,51 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 // records say: the records stand in for the list's state, and a record
 // with a dead pid reads as gone, but a session the records miss may run
 // (as status's blind marks every agent unknown then). Holding is the safe
-// side, so a move or an archive waits for a list that reads.
+// side, so a move or an archive waits for a list that reads. So is a session
+// not the agent's that works in its folder or below it (besideIn).
 func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Context, agent, dir string) (bool, string) {
 	return func(ctx context.Context, agent, dir string) (bool, string) {
-		reads, unread, noList, err := readListing(ctx, sr.dirs)
-		if err != nil {
-			return false, noHomes + err.Error()
-		}
-		if len(noList) > 0 {
-			return false, "the runtime's own session list could not be read, so a session its records miss may run: " + strings.Join(noList, "; ")
-		}
-		cands, unbound := candidates(ctx, sr.dirs, f)
-		if !slices.ContainsFunc(cands, func(c contract.Candidate) bool { return c.Agent == agent }) {
-			more, bad := observe.Candidates(ctx, bound.Read, sr.dirs, f.Project, []observed.Member{{Name: agent, Dir: dir}})
-			cands = append(cands, more...)
-			for a, err := range bad {
-				unbound[a] = err.Error()
-			}
-		}
-		s := running(agent, cands, unbound, reads, unread)
-		return s.Running, s.Unread
+		return sr.aliveBut(ctx, f, agent, dir, closedSession{})
 	}
+}
+
+// A closedSession is one a stop has just closed: its id, and its process, 0
+// where none was read. The zero one is none.
+type closedSession struct {
+	ID  string
+	PID int
+}
+
+// aliveBut is sessionAlive's reading without the session closed names, which
+// the list may still hold as its process exits. Another process in the same
+// conversation, resumed by hand, still counts.
+func (sr statusRead) aliveBut(ctx context.Context, f *formation.Formation, agent, dir string, closed closedSession) (bool, string) {
+	reads, unread, noList, err := readListing(ctx, sr.dirs)
+	if err != nil {
+		return false, noHomes + err.Error()
+	}
+	if len(noList) > 0 {
+		return false, "the runtime's own session list could not be read, so a session its records miss may run: " + strings.Join(noList, "; ")
+	}
+	if closed.ID != "" {
+		if len(contract.Others(state.Holders(reads, closed.ID, liveness), closed.PID, false)) > 0 {
+			return true, ""
+		}
+		reads = slices.DeleteFunc(slices.Clone(reads), func(rd spec.SessionRead) bool { return rd.Record.SessionID == closed.ID })
+	}
+	cands, unbound := candidates(ctx, sr.dirs, f)
+	if !slices.ContainsFunc(cands, func(c contract.Candidate) bool { return c.Agent == agent }) {
+		more, bad := observe.Candidates(ctx, bound.Read, sr.dirs, f.Project, []observed.Member{{Name: agent, Dir: dir}})
+		cands = append(cands, more...)
+		for a, err := range bad {
+			unbound[a] = err.Error()
+		}
+	}
+	s := running(agent, cands, unbound, reads, unread)
+	if !s.Running && s.Unread == "" {
+		s.Unread = besideIn(agent, cands, reads)
+	}
+	return s.Running, s.Unread
 }
 
 // running is whether agent's session is among reads, matched among cands

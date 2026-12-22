@@ -3,6 +3,7 @@ package hook
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,18 +24,18 @@ import (
 func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Watchers = append(x.d.Watchers, StandDown{Dirs: x.d.Dirs, Says: x.d.Says})
-	r, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now())
+	r, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	path, _ := marks.Path(x.d.Dirs, "acme", "builder-2")
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": "`+path+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": `+strconv.Quote(path)+`}`); code != 0 {
 		t.Error("another session was woken")
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
 		t.Errorf("wake: %d %q", code, x.err.String())
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`); code != 0 {
 		t.Error("woken twice")
 	}
 	if !marks.Delivered(x.d.Dirs, "acme", "builder-2", r) {
@@ -44,10 +45,10 @@ func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 		t.Errorf("the wake told it, and the stop blocked too: %s", x.out.String())
 	}
 	// A new request, not woken, is told by the busy session's Stop.
-	if err := marks.Clear(x.d.Dirs, "acme", "builder-2"); err != nil {
+	if err := marks.Clear(t.Context(), x.d.Dirs, "acme", "builder-2"); err != nil {
 		t.Fatal(err)
 	}
-	if r, err = marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if r, err = marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if x.run(EvStop, "", `{"session_id": "s-1", "stop_hook_active": true}`); x.out.Len() != 0 {
@@ -96,12 +97,12 @@ func TestAHookWithNoWordsLeavesTheStandDownToBeTold(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	says := x.d.Says
 	x.d.Says, x.d.Watchers = nil, []Watcher{StandDown{Dirs: x.d.Dirs}}
-	r, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now())
+	r, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	path, _ := marks.Path(x.d.Dirs, "acme", "builder-2")
-	wake := `{"session_id": "s-1", "file_path": "` + path + `"}`
+	wake := `{"session_id": "s-1", "file_path": ` + strconv.Quote(path) + `}`
 	if code := x.run(EvFileChanged, "", wake); code != 0 {
 		t.Errorf("woken with no words: %d %q", code, x.err.String())
 	}
@@ -126,7 +127,7 @@ func TestTheInboxWakeCarriesAStandDown(t *testing.T) {
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	x := newFixture(t, "builder-2", "building")
 	x.d.Watchers = []Watcher{&Inbox{Dirs: x.d.Dirs}, StandDown{Dirs: x.d.Dirs, Says: x.d.Says}}
-	if _, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if _, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	box, _ := inbox.Path(x.d.Dirs, "acme", "builder-2")
@@ -136,13 +137,13 @@ func TestTheInboxWakeCarriesAStandDown(t *testing.T) {
 	if n, err := inbox.Pending(x.d.Dirs, "acme", "builder-2"); err != nil || n != 0 {
 		t.Errorf("the request held a note of its own: %d, %v", n, err)
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": "`+box+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": `+strconv.Quote(box)+`}`); code != 0 {
 		t.Errorf("another session of the agent was woken: %q", x.err.String())
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+box+`"}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(box)+`}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
 		t.Errorf("the inbox's wake did not carry the stand-down: %d %q", code, x.err.String())
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+box+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(box)+`}`); code != 0 {
 		t.Error("woken twice")
 	}
 	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "/elsewhere"}`); code != 0 {
@@ -189,7 +190,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 			if strings.Contains(x.out.String(), "stand down") {
 				t.Fatalf("%s: the Stop said stand down: %s", when, x.out.String())
 			}
-			x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`)
+			x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`)
 			x.run(EvSessionStart, WakeAtBind, `{"session_id": "s-1", "source": "resume"}`)
 			if strings.Contains(x.err.String(), "stand down") {
 				t.Fatalf("%s: a wake said stand down: %s", when, x.err.String())
@@ -210,24 +211,24 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 		t.Fatalf("no stop asked, and %d tellings recorded", n)
 	}
 	asked := time.Date(2026, 11, 29, 17, 52, 0, 0, time.UTC)
-	r, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "hub", asked)
+	r, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "hub", Asked: asked})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`); code != 2 || !strings.Contains(x.err.String(), "asked by hub at 2026-11-29 17:52Z (request "+r.Nonce+")") {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`); code != 2 || !strings.Contains(x.err.String(), "asked by hub at 2026-11-29 17:52Z (request "+r.Nonce+")") {
 		t.Fatalf("the wake named no asker: %d %q", code, x.err.String())
 	}
 	if d := told(); len(d) != 1 || d[0]["via"] != "wake" || d[0]["by"] != "hub" || d[0]["nonce"] != r.Nonce || !strings.Contains(d[0][keyReason].(string), "asked by hub") {
 		t.Fatalf("the wake's telling recorded as %v", d)
 	}
-	if err := marks.Refused(x.d.Dirs, "acme", "builder-2", r); err != nil {
+	if err := marks.Refused(t.Context(), x.d.Dirs, "acme", "builder-2", r); err != nil {
 		t.Fatal(err)
 	}
 	turns("a stop refused")
 	if n := len(told()); n != 1 {
 		t.Fatalf("a refused stop told again: %v", told())
 	}
-	again, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", asked.Add(time.Hour))
+	again, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: asked.Add(time.Hour)})
 	if err != nil || again.Nonce == r.Nonce {
 		t.Fatalf("a new ask after the refusal: %v %v", again, err)
 	}
@@ -250,13 +251,13 @@ func TestTheStopReadsTheStandDownUnderTheRunsFolders(t *testing.T) { //nolint:pa
 	x := newFixture(t, "builder-2", "building")
 	env := x.d.Dirs
 	x.d.Dirs.State = t.TempDir()
-	if _, err := marks.Ask(env, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if _, err := marks.Ask(t.Context(), env, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if x.run(EvStop, "", `{"session_id": "s-1"}`); x.out.Len() != 0 {
 		t.Errorf("a request under the environment's folders blocked the run's Stop: %s", x.out.String())
 	}
-	if _, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if _, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if x.run(EvStop, "", `{"session_id": "s-1"}`); !strings.Contains(x.out.String(), `"decision":"block"`) {

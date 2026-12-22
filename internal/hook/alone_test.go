@@ -170,4 +170,6 @@ type lastStop struct {
 	err  error
 }
 
+func (lastStop) Restarting(time.Time) bool { return false }
+
 func (l lastStop) LastStop() (spec.EngineStop, bool, error) { return l.stop, l.err == nil, l.err }

@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// [backup] is a folder from / or ~/ and 1 or more kept, 7 where unset.
+// [backup] is a folder, absolute or from ~/, and 1 or more kept, 7 where unset.
 //
 // What it costs when this fails: a folder taken as relative to wherever the
 // command was run, or a keep of 0 that removes every backup.
@@ -26,11 +26,11 @@ func TestBackupNamesAFolderAndKeepsOneOrMore(t *testing.T) {
 	if err != nil || c.Backup.To != "~/backups" || c.BackupKeep() != DefaultBackupKeep {
 		t.Fatalf("to alone: %+v keep %d, %v", c.Backup, c.BackupKeep(), err)
 	}
-	if c, err = read("[backup]\nto = \"/mnt/b\"\nkeep = 2\n"); err != nil || c.BackupKeep() != 2 {
+	if c, err = read("[backup]\nto = '" + rooted(t, "/mnt/b") + "'\nkeep = 2\n"); err != nil || c.BackupKeep() != 2 {
 		t.Fatalf("to and keep: keep %d, %v", c.BackupKeep(), err)
 	}
 	for body, want := range map[string]string{
-		"[backup]\nto = \"backups\"\n": "backup.to",
+		"[backup]\nto = \"backups\"\n": `backup.to "backups" is not a folder's absolute path or one from ~/`,
 		"[backup]\nkeep = 0\n":         "backup.keep",
 	} {
 		if _, err := read(body); err == nil || !strings.Contains(err.Error(), want) {

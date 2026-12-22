@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"context"
 	"crypto/rand"
 	"time"
 
@@ -35,11 +36,11 @@ var (
 // Post is Post under the state folder state, with the note's five fields;
 // a note with no id is given one here, a ULID for its time, as the spool's
 // ids are, so a caller through the port mints none.
-func (p Port) Post(state, project, agent string, n spec.InboxNote) error {
+func (p Port) Post(ctx context.Context, state, project, agent string, n spec.InboxNote) error {
 	if n.ID == "" {
 		n.ID = newID(n.At)
 	}
-	return postTo(p.store(), paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket})
+	return postTo(ctx, p.store(), paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket})
 }
 
 // Pending is Pending under the state folder state.
@@ -48,8 +49,8 @@ func (p Port) Pending(state, project, agent string) (int, error) {
 }
 
 // Nudge is Nudge under the state folder state.
-func (p Port) Nudge(state, project, agent string) error {
-	return p.store().Nudge(paths.Dirs{State: state}, project, agent)
+func (p Port) Nudge(ctx context.Context, state, project, agent string) error {
+	return act(ctx, func(ctx context.Context) error { return p.store().Nudge(ctx, paths.Dirs{State: state}, project, agent) })
 }
 
 // Waiting is Held under the state folder state without the quiet notes, as

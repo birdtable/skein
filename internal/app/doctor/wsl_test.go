@@ -38,14 +38,14 @@ func TestWSL(t *testing.T) {
 		in   WSLInput
 		want []string
 	}{
-		{"home path, systemd on", WSLInput{State: "/home/you/.local/state/skein", Clones: []string{"/home/you/acme"}, Conf: conf}, nil},
-		{"state on /mnt/c", WSLInput{State: "/mnt/c/Users/you/state/skein", Conf: conf}, []string{"state folder is on a Windows drive"}},
+		{"home path, systemd on", WSLInput{State: "/home/someone/.local/state/skein", Clones: []string{"/home/someone/acme"}, Conf: conf}, nil},
+		{"state on /mnt/c", WSLInput{State: "/mnt/c/Users/someone/state/skein", Conf: conf}, []string{"state folder is on a Windows drive"}},
 		{"state is the drive itself", WSLInput{State: "/mnt/d", Conf: conf}, []string{"state folder is on a Windows drive"}},
-		{"clone on /mnt/c", WSLInput{State: "/home/you/.local/state/skein", Clones: []string{"/home/you/ok", "/mnt/c/src/acme"}, Conf: conf}, []string{"clone is on a Windows drive (/mnt/c/src/acme)"}},
-		{"no wsl.conf", WSLInput{State: "/home/you/.local/state/skein"}, []string{"systemd is off"}},
-		{"boot without systemd", WSLInput{State: "/home/you/.local/state/skein", Conf: "[boot]\ncommand = echo\n"}, []string{"systemd is off"}},
-		{"systemd false", WSLInput{State: "/home/you/.local/state/skein", Conf: "[boot]\nsystemd = false\n"}, []string{"systemd is off"}},
-		{"systemd under another section", WSLInput{State: "/home/you/.local/state/skein", Conf: "[user]\nsystemd=true\n"}, []string{"systemd is off"}},
+		{"clone on /mnt/c", WSLInput{State: "/home/someone/.local/state/skein", Clones: []string{"/home/someone/ok", "/mnt/c/src/acme"}, Conf: conf}, []string{"clone is on a Windows drive (/mnt/c/src/acme)"}},
+		{"no wsl.conf", WSLInput{State: "/home/someone/.local/state/skein"}, []string{"systemd is off"}},
+		{"boot without systemd", WSLInput{State: "/home/someone/.local/state/skein", Conf: "[boot]\ncommand = echo\n"}, []string{"systemd is off"}},
+		{"systemd false", WSLInput{State: "/home/someone/.local/state/skein", Conf: "[boot]\nsystemd = false\n"}, []string{"systemd is off"}},
+		{"systemd under another section", WSLInput{State: "/home/someone/.local/state/skein", Conf: "[user]\nsystemd=true\n"}, []string{"systemd is off"}},
 		{"both", WSLInput{State: "/mnt/c/state"}, []string{"state folder is on a Windows drive", "systemd is off"}},
 		{"WSL's own mounts are not drives", WSLInput{State: "/mnt/wsl/state", Clones: []string{"/mnt/wslg/x", "/mntc/x", "relative/mnt/c"}, Conf: conf}, nil},
 		{"automount root moved", WSLInput{State: "/win/c/state", Clones: []string{"/mnt/c/acme"}, Conf: "[automount]\nroot = /win/ # moved\n[boot]\nsystemd = \"TRUE\"\n"}, []string{"state folder is on a Windows drive"}},

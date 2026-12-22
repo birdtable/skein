@@ -27,7 +27,7 @@ func heldRound(t *testing.T, p *project) string {
 			return code
 		}
 		printPlan(pl)
-		plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(nil))
+		plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(t.Context(), nil))
 		return 0
 	})
 	return out
@@ -61,7 +61,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 	p.session(t, map[string]string{"builder": "idle"})
 	path := holdsOf(envDirs(t), "acme")
 	// what stop --all leaves on an agent it asked and could not close yet
-	if err := path.HoldStopped([]string{"builder"}, "stop --all", fleetNow()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"builder"}, "stop --all", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -115,13 +115,13 @@ func TestAWatchFindingWakesNoParkedAgent(t *testing.T) {
 	p.gone(t)
 	// as the watch posts a finding: its own id, from the agent it is about, not quiet
 	finding := inbox.Note{ID: "20261201T232900.000-ab12", At: fleetNow().UTC(), From: "builder-2", Text: "builder-2 is idle with nothing to do"}
-	if err := inbox.Post(envDirs(t), "acme", "builder", finding); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", finding); err != nil {
 		t.Fatal(err)
 	}
 	if out := heldRound(t, p); len(p.starts()) != 1 || !strings.Contains(out, plan.ParkedNote) {
 		t.Fatalf("a finding woke it: starts %v\n%s", p.starts(), out)
 	}
-	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow().UTC(), From: "hub", Text: "B-1 is yours"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow().UTC(), From: "hub", Text: "B-1 is yours"}); err != nil {
 		t.Fatal(err)
 	}
 	if out := heldRound(t, p); len(p.starts()) != 2 {
@@ -140,7 +140,7 @@ func TestAFleetStopSaysTheNotesItLeavesHeld(t *testing.T) {
 	p.worktree(t, "builder")
 	dryRun(t, false)
 	for _, id := range []string{"send-1", "send-2"} {
-		if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{ID: id, At: fleetNow().UTC(), From: "hub", Text: "B-1 is yours"}); err != nil {
+		if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{ID: id, At: fleetNow().UTC(), From: "hub", Text: "B-1 is yours"}); err != nil {
 			t.Fatal(err)
 		}
 	}

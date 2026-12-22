@@ -38,7 +38,7 @@ func RosterPaths(roster string) []string {
 // the run: the commit's full name when the roster's files on disk are as it
 // holds them, configrecord.Uncommitted when one is changed, staged or new
 // since it, and configrecord.Unread when it could not be read (R5).
-func (r *Recorder) rosterCommit() string {
+func (r *Recorder) rosterCommit(ctx context.Context) string {
 	if r.commit != "" {
 		return r.commit
 	}
@@ -46,7 +46,7 @@ func (r *Recorder) rosterCommit() string {
 	if r.git == nil || r.roster == "" {
 		return r.commit
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), commitWait) //nolint:forbidigo // go.concurrency.1: bounded by commitWait; Apply's Record seam hands in no context
+	ctx, cancel := context.WithTimeout(ctx, commitWait)
 	defer cancel()
 	c, err := r.git.LastCommit(ctx, filepath.Dir(r.roster), RosterPaths(r.roster))
 	switch {

@@ -164,3 +164,69 @@ func TestAJobsEnvExpandsOnlyBracedNames(t *testing.T) {
 		}
 	}
 }
+
+// A run's temp root is the short root only where the system reads it as one
+// whole path, and the temp folder the process was given where it does not.
+//
+// What it costs when this fails: on a system with drives the run's folder
+// lands in a tmp folder at the top of whichever drive the command ran on,
+// a folder nobody made for it and nothing prunes.
+func TestARunsTempRootIsTheShortRootOnlyWhereItIsAWholePath(t *testing.T) {
+	t.Parallel()
+	given := func() string { return "the-temp-folder-given" }
+	if got := tempRoot(func(string) bool { return true }, given); got != ShortRoot {
+		t.Errorf("where %s is a whole path the root is %s", ShortRoot, got)
+	}
+	if got := tempRoot(func(string) bool { return false }, given); got != given() {
+		t.Errorf("where %s is no whole path the root is %s, want the temp folder given", ShortRoot, got)
+	}
+	if got := tempRoot(func(p string) bool { return p != ShortRoot }, given); got != given() {
+		t.Errorf("the path asked about was not %s: the root is %s", ShortRoot, got)
+	}
+	if got := TempRoot(); !filepath.IsAbs(got) {
+		t.Errorf("this system's temp root %q is no whole path", got)
+	}
+}
+
+// A run is given its own folder by every variable a program reads for its
+// temp folder, TMPDIR, TMP and TEMP, and each is put back once the run
+// ends: one that was set to what it was, one that was not set to unset.
+//
+// What it costs when this fails: a program that reads TEMP alone writes its
+// build and test folders where no run's end removes them, or the command
+// after the run inherits a temp folder that is gone.
+func TestARunsTempFolderIsNamedByEveryVariableAndPutBack(t *testing.T) {
+	outer := isolate.TempDir(t)
+	t.Setenv("TMPDIR", outer)
+	t.Setenv("TMP", outer)
+	t.Setenv("TEMP", "")
+	if err := os.Unsetenv("TEMP"); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	run := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
+		for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+			seen[k] = os.Getenv(k)
+		}
+		return 0, nil
+	}
+	if _, err := Hold(context.Background(), run, Run{Job: "heavy-test", Argv: []string{"make"}, Root: isolate.TempDir(t)}); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 3 {
+		t.Fatalf("the run read %d variables, want 3", len(seen))
+	}
+	for k, v := range seen {
+		if v == "" || v == outer || v != seen["TMPDIR"] {
+			t.Errorf("the run's %s was %q, want the run's own folder %q", k, v, seen["TMPDIR"])
+		}
+	}
+	for _, k := range []string{"TMPDIR", "TMP"} {
+		if got := os.Getenv(k); got != outer {
+			t.Errorf("%s is %q after the run, want %q", k, got, outer)
+		}
+	}
+	if got, set := os.LookupEnv("TEMP"); set {
+		t.Errorf("TEMP, unset before the run, is %q after it", got)
+	}
+}

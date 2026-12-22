@@ -23,14 +23,19 @@ import (
 func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 	t.Parallel()
 	own, theirs := testkit.ShortDir(t), testkit.ShortDir(t)
-	state := filepath.Join(theirs, "s")
-	projectfake.At(filepath.Join(state, "skein")).(*projectfake.Projects).Down = errors.New("no Engine answers")
+	fleetEnv := map[string]string{"XDG_STATE_HOME": filepath.Join(theirs, "s")}
+	if local, named := homeHere(theirs)["LOCALAPPDATA"]; named {
+		fleetEnv["LOCALAPPDATA"] = local // where no XDG variable is read, this one names the fleet's folders
+	}
+	state := filepath.Dir(stateIn(t, theirs)) // the folder skein's state folder is in, the fleet's alone
+	projectfake.At(stateIn(t, theirs)).(*projectfake.Projects).Down = errors.New("no Engine answers")
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "ask",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`)}
-	getenv := func(k string) string { return map[string]string{"HOME": own}[k] }
+	ownEnv := placed(map[string]string{"HOME": own})
+	getenv := func(k string) string { return ownEnv[k] }
 
-	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}},
+	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: fleetEnv},
 		func(context.Context, spec.SpoolEvent, []byte) error { return nil }, nil)
 	if err != nil || !strings.Contains(a.Reason, state) {
 		t.Errorf("the answer is %+v (%v), want a refusal naming the registry under %s", a, err, state)
@@ -47,13 +52,14 @@ func TestAToolCallsJobRefusalNamesSkein(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
 	cfg := filepath.Join(home, "c")
-	if err := os.MkdirAll(filepath.Join(cfg, "skein"), 0o700); err != nil {
+	env := placed(map[string]string{"HOME": home, "XDG_CONFIG_HOME": cfg, "XDG_STATE_HOME": filepath.Join(home, "s")})
+	conf := foldersIn(t, env).Config // $XDG_CONFIG_HOME/skein where that variable is read
+	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"HOME": home, "XDG_CONFIG_HOME": cfg, "XDG_STATE_HOME": filepath.Join(home, "s")}
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"Bash","tool_input":{"command":"npm test --ci"}}`)}

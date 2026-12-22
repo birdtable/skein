@@ -22,7 +22,7 @@ import (
 // has not delivered", and the sender goes round by a direct message.
 func TestStopDeliversWhatFileChangedMissed(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
-	if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 		t.Fatal(err)
 	}
 	// no FileChanged: the OS dropped the write's event
@@ -51,7 +51,7 @@ func TestStopStillBlocksOnANoteSkeinWroteItself(t *testing.T) { //nolint:paralle
 		{ID: "send-1", At: at, From: "hub", Text: "take #12"},
 		{ID: "watch-1", At: at, From: "skein", Text: "your stand-down was refused"},
 	} {
-		if err := inbox.Post(x.d.Dirs, "acme", "builder-2", n); err != nil {
+		if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", n); err != nil {
 			t.Fatal(err)
 		}
 	}

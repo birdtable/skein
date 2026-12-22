@@ -1,11 +1,13 @@
 package inbox
 
 import (
+	"context"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Memory is a Store held in this process, the fake behind the seam: each
@@ -53,7 +55,7 @@ func (*Memory) Watched(d paths.Dirs, project, agent string) (string, error) {
 
 // Post is Store's: n held at the agent's next mark, unless a note of its id
 // is held, then the wake file written.
-func (m *Memory) Post(d paths.Dirs, project, agent string, n Note) error {
+func (m *Memory) Post(ctx context.Context, d paths.Dirs, project, agent string, n Note) error {
 	if _, err := folder(d, project, agent); err != nil {
 		return err
 	}
@@ -64,7 +66,7 @@ func (m *Memory) Post(d paths.Dirs, project, agent string, n Note) error {
 		b.notes = append(b.notes, memNote{Note: n, mark: b.last})
 	}
 	m.mu.Unlock()
-	return wake(d, project, agent)
+	return wake(ctx, d, project, agent)
 }
 
 // Held is Store's.
@@ -119,7 +121,7 @@ func (m *Memory) Handed(d paths.Dirs, project, agent string, mark int) error {
 }
 
 // TakeTo is Store's.
-func (m *Memory) TakeTo(d paths.Dirs, project, agent string, mark int) error {
+func (m *Memory) TakeTo(_ context.Context, d paths.Dirs, project, agent string, mark int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b := m.box(d, project, agent)
@@ -128,18 +130,20 @@ func (m *Memory) TakeTo(d paths.Dirs, project, agent string, mark int) error {
 }
 
 // Drop is Store's.
-func (m *Memory) Drop(d paths.Dirs, project, agent, id, _ string, _ time.Time) error {
+func (m *Memory) Drop(_ context.Context, d paths.Dirs, project, agent string, out spec.LetGo) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	b := m.box(d, project, agent)
-	b.notes = slices.DeleteFunc(b.notes, func(h memNote) bool { return h.ID == id })
+	b.notes = slices.DeleteFunc(b.notes, func(h memNote) bool { return slices.Contains(out.IDs, h.ID) })
 	return nil
 }
 
 // Nudge is Store's: the wake file written.
-func (*Memory) Nudge(d paths.Dirs, project, agent string) error { return wake(d, project, agent) }
+func (*Memory) Nudge(ctx context.Context, d paths.Dirs, project, agent string) error {
+	return wake(ctx, d, project, agent)
+}
 
 // Kick is Store's: the wake file written.
-func (*Memory) Kick(d paths.Dirs, project, agent string, _ time.Time) error {
-	return wake(d, project, agent)
+func (*Memory) Kick(ctx context.Context, d paths.Dirs, project, agent string, _ time.Time) error {
+	return wake(ctx, d, project, agent)
 }

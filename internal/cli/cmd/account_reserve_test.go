@@ -43,7 +43,7 @@ const reviewerRoster = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"
 // machineToml writes the test's machine.toml.
 func machineToml(t *testing.T, body string) {
 	t.Helper()
-	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein")
+	dir := filepath.Join(envDirs(t).Config)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
