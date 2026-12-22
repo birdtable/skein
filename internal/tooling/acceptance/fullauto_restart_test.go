@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -52,7 +53,8 @@ func fullAutoRestart(t *testing.T) {
 	}
 
 	// the Engine's round holds it and tells its lead, once
-	engine := engineOwns(t, env, roster)
+	keptByTheEngine(t, dir, env, run)
+	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	told := noticesWhere(t, engine, 2*time.Minute, func(n spec.Notice) bool {
 		return n.Agent == "builder" && n.To == "lead" && strings.Contains(n.Ask, "held by the restart bound")
 	})

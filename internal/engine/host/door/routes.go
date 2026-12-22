@@ -47,15 +47,14 @@ var (
 // machine's count of the messages
 // its agents send, whichever fleet they are of, Room what its agents and
 // jobs hold of the things it shares (room.go), JobHistory skein job's runs
-// (jobruns.go), and Sizes each database's size a day (below). OnCall has a
-// worker answer
-// the Commands of a fleet not owned, whose roster is file, in env over the
-// engine's own, and makes no round for it. What the machine's database holds
+// (jobruns.go), and Sizes each database's size a day (below). Reach gives a
+// fleet not owned, whose roster is file, a worker where it has none, started
+// in env over the engine's own; one owned with file has its own. What the machine's database holds
 // for every fleet at once is its MachineKeeper. A refusal wraps one of the
 // errors above.
 type Keeper interface {
 	Own(f spec.Fleet) ([]spec.EngineFleet, error)
-	OnCall(name, file string, env map[string]string) error
+	Reach(name, file string, env map[string]string) error
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(ctx context.Context, fleet string) (Rows, error)
@@ -139,7 +138,7 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	readingRoutes(mux, time.Now)
+	readingRoutes(mux, k, time.Now)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c.stop = stop

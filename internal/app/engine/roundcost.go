@@ -39,6 +39,28 @@ type Rounds struct {
 	mu     sync.Mutex
 	kept   []spec.EngineRound
 	served []spec.EngineRound
+	audit  *spec.EngineAudit
+}
+
+// Audit keeps what the worker's audits have found so far, told with its
+// rounds.
+func (r *Rounds) Audit(found *spec.EngineAudit) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.audit = found
+}
+
+// Audited is what Audit last kept, nil for none.
+func (r *Rounds) Audited() *spec.EngineAudit {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.audit
 }
 
 // Round is one round being measured, from Start to End: nil measures

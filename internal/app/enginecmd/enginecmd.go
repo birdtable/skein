@@ -113,17 +113,37 @@ func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now f
 	return spec.EngineApplied{}, NotAnswered, nil
 }
 
+// Does is what a fleet's worker does with what the Engine hands it: Do does a
+// Command and is what it did, and Keeps, where set, is told each time the
+// Engine comes to keep the fleet and no longer does.
+type Does struct {
+	Do    func(context.Context, spec.EngineCommand) spec.EngineApplied
+	Keeps func(kept bool)
+}
+
 // Serve is a fleet's worker taking its Commands until ctx ends: each one
-// done by do, and what do says it did told back. A Command in hand when ctx
+// done by does.Do, and what that says it did told back. A Command in hand when ctx
 // ends is done and told back still, past the end: nobody else applies it,
-// and its caller waits on its answer. A call the Engine refuses or cannot
-// take is tried again after retry; say is told why.
-func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) {
+// and its caller waits on its answer. The worker takes its fleet not to be
+// kept until the Engine says it is; does.Keeps is told each change, between two
+// Commands. A call the Engine refuses or cannot take is tried again after
+// retry; say is told why.
+func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, does Does, retry time.Duration, say func(format string, a ...any)) {
+	kept := false
 	for ctx.Err() == nil {
-		c, ok, err := cmds.Pending(ctx, fleet, spec.EngineWaitMost)
-		if err == nil && ok {
+		c, ok, err := cmds.Pending(ctx, fleet, kept, spec.EngineWaitMost)
+		switch {
+		case err != nil || !ok:
+		case c.ID == "":
+			if now := c.Command == spec.EngineSaysKept; now != kept {
+				kept = now
+				if does.Keeps != nil {
+					does.Keeps(kept)
+				}
+			}
+		default:
 			inHand := context.WithoutCancel(ctx)
-			a := do(inHand, c)
+			a := does.Do(inHand, c)
 			a.ID = c.ID
 			err = cmds.Done(inHand, a)
 		}
@@ -140,51 +160,36 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(
 	}
 }
 
-// Serving is Serve with all but its context given, for Beside.
-func Serving(cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) func(context.Context) {
-	return func(ctx context.Context) { Serve(ctx, cmds, fleet, do, retry, say) }
-}
-
-// Beside is rounds run on ctx with serve, a fleet's Serve, taking its
-// Commands beside them, and rounds' answer once serve returned too: the end
-// of rounds ends serve's asking, and a Command in hand is answered before
-// Beside returns, so the worker's process exits after its answer.
-func Beside(ctx context.Context, serve func(asking context.Context), rounds func(context.Context) int) int {
+// Work is a fleet's one worker until ctx ends: serve, the fleet's Serve,
+// takes its Commands, and rounds runs beside it while the fleet is kept,
+// each time from the Engine's word that it is to its word that it is not,
+// when the rounds are ended and waited for before the next Command. Its
+// answer is the last rounds', 0 with none. Rounds that end of themselves end
+// the asking, and a Command in hand is answered before Work returns, so the
+// worker's process exits after its answer.
+func Work(ctx context.Context, serve func(asking context.Context, keeps func(kept bool)), rounds func(context.Context) int) int {
 	asking, stop := context.WithCancel(ctx)
-	served := make(chan struct{})
-	go func() {
-		defer close(served)
-		serve(asking)
-	}()
-	code := rounds(ctx)
-	stop()
-	<-served
+	defer stop()
+	code, end := 0, func() {} // end ends the rounds that run, and waits for them
+	serve(asking, func(kept bool) {
+		end()
+		end = func() {}
+		if !kept {
+			return
+		}
+		rctx, cancel := context.WithCancel(ctx)
+		ended := make(chan int, 1)
+		go func() {
+			c := rounds(rctx)
+			if rctx.Err() == nil {
+				stop()
+			}
+			ended <- c
+		}()
+		end = func() { cancel(); code = <-ended }
+	})
+	end()
 	return code
-}
-
-// Answer is a worker on call, for a fleet the Engine does not own: it takes
-// the fleet's Commands as Serve does, and returns once a wait for the next
-// one ends with none. It makes no round of its own.
-func Answer(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) {
-	ctx, idle := context.WithCancel(ctx)
-	defer idle()
-	Serve(ctx, endsIdle{cmds, idle}, fleet, do, retry, say)
-}
-
-// endsIdle is a worker's Commands that end its context at the first wait
-// that ends with none.
-type endsIdle struct {
-	spec.EngineCommands
-	idle context.CancelFunc
-}
-
-// Pending is the Commands' Pending, ending the worker where none came.
-func (e endsIdle) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
-	c, ok, err := e.EngineCommands.Pending(ctx, fleet, wait)
-	if err == nil && !ok {
-		e.idle()
-	}
-	return c, ok, err
 }
 
 // Outcome is what a worker did, ending on code: each line its apply wrote

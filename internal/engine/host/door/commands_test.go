@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -192,16 +194,17 @@ func TestACommandNoWorkerTookInTimeIsNeverApplied(t *testing.T) {
 }
 
 // A Command for a fleet the engine does not own, with the roster it was
-// planned from, puts that fleet on call, its worker in the caller's
-// environment, and is held for that worker alone, which asks only after and
-// is handed the Command without the environment: the Command is taken, not
-// refused for want of a worker, and the fleet's own worker, let go and
-// ending, is handed nothing it would not live to answer.
-// A fleet that can't be put on call is refused as no worker, saying why.
+// planned from, gives that fleet a worker, started in the caller's
+// environment, and is held in the fleet's one queue for it, with that
+// environment and that roster, which the worker runs it in: a second one
+// from another shell is held beside it, not refused. The Command is taken
+// before that worker has asked. A fleet that can't be given a worker is
+// refused as no worker, saying why.
 //
 // What it costs when this fails: on a fleet never handed to the Engine,
-// every start, run and park is refused, with no way to apply it.
-func TestAFleetNotOwnedIsPutOnCallForItsCommand(t *testing.T) {
+// every start, run and park is refused, or a send is, for the shell another
+// one came from.
+func TestAFleetNotOwnedIsGivenAWorkerForItsCommands(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	k := &keeper{owned: []spec.EngineFleet{{Name: "acme", File: "/box/acme/skein.toml"}}}
@@ -211,25 +214,123 @@ func TestAFleetNotOwnedIsPutOnCallForItsCommand(t *testing.T) {
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 
-	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"}
-	tidy := spec.EngineCommand{Contract: spec.DoorVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Env: env}
-	var q spec.EngineQueued
-	if got := served(t, s, http.MethodPost, ApplyPath, tidy, &q); got != http.StatusOK || q.ID == "" {
-		t.Fatalf("a Command for tidy, not owned: %d %+v, want it taken", got, q)
+	for _, env := range []map[string]string{{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"}, {"PATH": "/usr/bin"}} {
+		tidy := spec.EngineCommand{Contract: spec.DoorVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Env: env}
+		var q spec.EngineQueued
+		if got := served(t, s, http.MethodPost, ApplyPath, tidy, &q); got != http.StatusOK || q.ID == "" {
+			t.Fatalf("a Command for tidy, not owned: %d %+v, want it taken", got, q)
+		}
+		if last := k.reached[len(k.reached)-1]; !last.Same(spec.Fleet{Name: "tidy", File: "/box/tidy/skein.toml", Env: env}) {
+			t.Errorf("given a worker: %+v, want tidy's, in its caller's environment", last)
+		}
+		var got spec.EngineCommand
+		if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy&kept=false", nil, &got); code != http.StatusOK || got.ID != q.ID || got.File != tidy.File || !maps.Equal(got.Env, env) {
+			t.Errorf("tidy's worker asked: %d %+v, want the Command %s with its caller's roster and environment", code, got, q.ID)
+		}
 	}
-	if want := []spec.Fleet{{Name: "tidy", File: "/box/tidy/skein.toml", Env: env, OnCall: true}}; len(k.onCall) != 1 || !k.onCall[0].Same(want[0]) {
-		t.Errorf("put on call: %+v, want %+v", k.onCall, want)
-	}
+
+	served(t, s, http.MethodGet, PendingPath+"?fleet=acme&kept=true", nil, nil) // acme's worker has asked
+	own := startCmd("d")
+	own.Env = map[string]string{"PATH": "/usr/bin"}
+	served(t, s, http.MethodPost, ApplyPath, own, nil)
 	var got spec.EngineCommand
-	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy", nil, &got); code != http.StatusNoContent {
-		t.Errorf("tidy's own worker, let go and ending, asked: %d %+v, want nothing: it would not live to answer", code, got)
-	}
-	if code := served(t, s, http.MethodGet, PendingPath+"?fleet="+spec.OnCallQueue("tidy"), nil, &got); code != http.StatusOK || got.ID != q.ID || got.Env != nil {
-		t.Errorf("tidy's worker on call asked: %d %+v, want the Command %s, its environment the worker's and not handed on", code, got, q.ID)
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=acme&kept=true", nil, &got); code != http.StatusOK || got.Env != nil {
+		t.Errorf("an owned fleet's worker asked: %d %+v, want its Command with no environment but the worker's own", code, got)
 	}
 
 	k.fail = errors.New("the roster file can't be read")
-	if _, err := c.take(tidy, k); !errors.Is(err, spec.ErrEngineNoWorker) || !strings.Contains(err.Error(), "can't put it on call: the roster file can't be read") {
-		t.Errorf("a fleet that can't be put on call: %v, want no worker, saying why", err)
+	if _, err := c.take(spec.EngineCommand{Fleet: "tidy", File: "/box/tidy/skein.toml"}, k); !errors.Is(err, spec.ErrEngineNoWorker) || !strings.Contains(err.Error(), "can't give it a worker: the roster file can't be read") {
+		t.Errorf("a fleet that can't be given a worker: %v, want no worker, saying why", err)
 	}
+}
+
+// A worker that waits for a Command is told at once when its fleet is owned
+// and when it is let go, ahead of any Command that waits, and once: asking
+// with the new word it waits again. A worker that was busy as it moved is
+// told at its next ask, and one that asks with no word is told nothing.
+//
+// What it costs when this fails: up --apply --watch hands a fleet to an
+// Engine whose worker never makes a round, or a fleet taken back is still
+// reconciled.
+func TestAWorkerIsToldWhenItsFleetIsKeptAndWhenNot(t *testing.T) {
+	t.Parallel()
+	k := &lockedKeeper{}
+	mux := http.NewServeMux()
+	c := newCommands(time.Now)
+	commandRoutes(mux, k, c)
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	d := &Door{c: c}
+
+	type told struct {
+		code int
+		cmd  spec.EngineCommand
+	}
+	ask := func(kept string) <-chan told {
+		got := make(chan told, 1)
+		go func() {
+			var a told
+			a.code = served(t, s, http.MethodGet, PendingPath+"?fleet=tidy&wait=30s"+kept, nil, &a.cmd)
+			got <- a
+		}()
+		return got
+	}
+	waits := func() {
+		t.Helper()
+		for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) { //nolint:forbidigo // looks again for the ask to be waiting
+			c.mu.Lock()
+			n, ch := c.asking["tidy"], c.wake["tidy"]
+			c.mu.Unlock()
+			if n == 1 && ch != nil {
+				return
+			}
+			if time.Now().After(end) {
+				t.Fatal("the worker's ask never waited")
+			}
+		}
+	}
+	for _, step := range []struct {
+		took, says string
+		kept       bool
+	}{{"&kept=false", spec.EngineSaysKept, true}, {"&kept=true", spec.EngineSaysNotKept, false}} {
+		got := ask(step.took)
+		waits()
+		k.set(step.kept)
+		d.Kept("tidy")
+		if a := <-got; a.code != http.StatusOK || a.cmd.ID != "" || a.cmd.Command != step.says {
+			t.Fatalf("a waiting worker as its fleet moved: %+v, want it told %q", a, step.says)
+		}
+		if a := <-ask(step.took); a.cmd.Command != step.says {
+			t.Errorf("a worker that asks after its fleet moved: %+v, want it told %q", a, step.says)
+		}
+	}
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy&kept=false", nil, nil); code != http.StatusNoContent {
+		t.Errorf("a worker that knows its fleet is not kept: %d, want nothing told", code)
+	}
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy", nil, nil); code != http.StatusNoContent {
+		t.Errorf("an ask with no word on it: %d, want nothing told", code)
+	}
+}
+
+// lockedKeeper is a keeper that owns tidy or nothing, as set says, read and
+// set from two goroutines.
+type lockedKeeper struct {
+	keeper
+	mu   sync.Mutex
+	kept bool
+}
+
+func (k *lockedKeeper) set(kept bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.kept = kept
+}
+
+func (k *lockedKeeper) Owned() []spec.EngineFleet {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.kept {
+		return nil
+	}
+	return []spec.EngineFleet{{Name: "tidy", File: "/box/tidy/skein.toml"}}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -162,7 +163,7 @@ func TestATmuxThatDoesNotAnswerIsCutOffAtItsLimit(t *testing.T) {
 	}
 	for _, bad := range []string{"", "soon", "-1s", "0"} {
 		t.Setenv("SKEIN_TMUX_TIMEOUT", bad)
-		if got := execTimeout(); got != ExecTimeout {
+		if got := execTimeout(environ.Env{}); got != ExecTimeout {
 			t.Errorf("SKEIN_TMUX_TIMEOUT=%q: %v", bad, got)
 		}
 	}
@@ -172,11 +173,11 @@ func TestATmuxThatDoesNotAnswerIsCutOffAtItsLimit(t *testing.T) {
 	// cut off, which left the session it was closing.
 	t.Setenv("SKEIN_TMUX", slow)
 	t.Setenv("SKEIN_TMUX_TIMEOUT", "60s")
-	if got := execTimeout(); got != time.Minute {
+	if got := execTimeout(environ.Env{}); got != time.Minute {
 		t.Errorf("the fake's limit is %s, not a minute", got)
 	}
 	t.Setenv("SKEIN_TMUX", "")
-	if got := execTimeout(); got != ExecTimeout {
+	if got := execTimeout(environ.Env{}); got != ExecTimeout {
 		t.Errorf("the machine's own tmux keeps %s, got %s", ExecTimeout, got)
 	}
 }

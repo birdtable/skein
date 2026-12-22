@@ -8,12 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -41,8 +41,8 @@ var (
 // supersetPath is the superset to run: SKEIN_SUPERSET when it is set, which
 // must be an absolute path, or superset on PATH. Under go test only
 // SKEIN_SUPERSET runs.
-func supersetPath() (string, error) {
-	if p := os.Getenv("SKEIN_SUPERSET"); p != "" {
+func supersetPath(e environ.Env) (string, error) {
+	if p := e.Get("SKEIN_SUPERSET"); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("SKEIN_SUPERSET=%q is not an absolute path", p)
 		}
@@ -51,7 +51,7 @@ func supersetPath() (string, error) {
 	if testing.Testing() {
 		return "", ErrSupersetInTest
 	}
-	p, err := exec.LookPath(supersetProgram)
+	p, err := e.LookPath(supersetProgram, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoSuperset, err)
 	}
@@ -64,7 +64,7 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != supersetProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotSuperset)
 	}
-	path, err := supersetPath()
+	path, err := supersetPath(environ.From(ctx))
 	if err != nil {
 		return nil, err
 	}

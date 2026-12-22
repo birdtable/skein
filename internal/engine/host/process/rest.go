@@ -92,7 +92,7 @@ func (f *Fleets) restsWhenUnneeded(ctx context.Context, c Config, now func() tim
 	if c.RestAfter == nil || c.StartedBy == spec.EngineStartedByService {
 		return
 	}
-	rows := []reasonToStay{f.jobsNeed(c), f.fleetsNeed(c.Alive)}
+	rows := []reasonToStay{f.jobsNeed(c), f.fleetsNeed(c.Alive), f.probesNeed(c)}
 	from := append([]reasonToStay{callsNeed(d.Asked)}, rows...)
 	var r resting
 	for {
@@ -180,6 +180,26 @@ func (f *Fleets) jobsNeed(c Config) reasonToStay {
 			}
 			if job != "" {
 				return "a " + job + " job runs", nil
+			}
+		}
+		return "", nil
+	}
+}
+
+// probesNeed is a probe of an owned fleet: the engine runs it on its timer
+// for as long as machine.toml names it, and nothing else does.
+func (f *Fleets) probesNeed(c Config) reasonToStay {
+	return func(context.Context) (string, error) {
+		if c.Probes == nil || c.ProbeRun == nil || !hostsHere(c) {
+			return "", nil // probing runs none either
+		}
+		for _, fl := range f.Owned() {
+			probes, err := c.Probes(fl.Name)
+			if err != nil {
+				return "", fmt.Errorf("%s's probes: %w", fl.Name, err)
+			}
+			if len(probes) > 0 {
+				return fmt.Sprintf("%s's probe %s runs every %s", fl.Name, probes[0].Name, probes[0].Every), nil
 			}
 		}
 		return "", nil

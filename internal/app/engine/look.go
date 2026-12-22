@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -78,6 +81,13 @@ type Looked struct {
 	// the round no event started: machine.toml's [engine] safety_round in
 	// words, "off", or "" where machine.toml was not read.
 	SafetyRound string `json:"safety_round,omitempty"`
+	// SilenceRead is how long a working agent goes unheard before it is
+	// read, machine.toml's [engine] silence_read, said as SafetyRound is.
+	SilenceRead string `json:"silence_read,omitempty"`
+	// AuditRead is how often a fleet's worker audits the events it was told,
+	// machine.toml's [engine] audit_read, said as SafetyRound is. What the
+	// audits found is each worker's, in Processes.
+	AuditRead string `json:"audit_read,omitempty"`
 	// Worker is each setting of a fleet's worker that machine.toml's [engine]
 	// holds (its Go memory limit, its collector percent, its profile
 	// folder), each with its value and where it came from; empty where
@@ -161,6 +171,17 @@ func (o Looked) Lines() []string {
 	if o.SafetyRound != "" {
 		ls = append(ls, "Safety round", "  "+o.SafetyRound)
 	}
+	if o.SilenceRead != "" {
+		ls = append(ls, "Silence read", "  "+o.SilenceRead)
+	}
+	if o.AuditRead != "" {
+		ls = append(ls, "Audit", "  "+o.AuditRead)
+		for _, p := range o.Processes {
+			if p.Audit != nil {
+				ls = append(ls, fmt.Sprintf("  %-8s %s", p.Fleet, auditWords(*p.Audit)))
+			}
+		}
+	}
 	if len(o.Worker) > 0 {
 		ls = append(ls, "Worker settings")
 		for _, w := range o.Worker {
@@ -171,6 +192,22 @@ func (o Looked) Lines() []string {
 	ls = append(ls, processLines(o.Processes)...)
 	ls = append(ls, databaseLines(o.Databases, o.GoMemory)...)
 	return append(ls, routeLines(o.Routes)...)
+}
+
+// auditWords is what a worker's audits found, in the block's words.
+func auditWords(a spec.EngineAudit) string {
+	if a.LastAt == nil {
+		return "no audit yet since its worker started"
+	}
+	w := fmt.Sprintf("last at %s, %d since its worker started · no event missed", a.LastAt.Local().Format("15:04"), a.Audits)
+	if a.Misses == 0 {
+		return w
+	}
+	var by []string
+	for _, kind := range slices.Sorted(maps.Keys(a.ByEvent)) {
+		by = append(by, fmt.Sprintf("%s %d", kind, a.ByEvent[kind]))
+	}
+	return strings.TrimSuffix(w, "no event missed") + fmt.Sprintf("events missed %d: %s", a.Misses, strings.Join(by, ", "))
 }
 
 // jobLook is j in the JSON's shape.

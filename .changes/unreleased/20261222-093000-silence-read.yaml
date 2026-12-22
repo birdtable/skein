@@ -1,0 +1,2 @@
+body: '- A working agent that goes unheard for 2 minutes is read once, so a session that died without a word, or a stop its fleet''s worker missed, shows without waiting for a round of the whole fleet. machine.toml''s `[engine] silence_read` sets the time, and `"off"` turns it off.'
+time: 2026-12-22T09:30:00.000000+01:00

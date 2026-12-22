@@ -185,7 +185,7 @@ func TestAHeldOpenCommandKeepsTheEngineUp(t *testing.T) {
 	go func() {
 		defer close(let)
 		for ctx.Err() == nil {
-			if _, _, err := r.client.Pending(ctx, "tidy", spec.EngineWaitMost); err != nil {
+			if _, _, err := r.client.Pending(ctx, "tidy", true, spec.EngineWaitMost); err != nil {
 				return
 			}
 		}
