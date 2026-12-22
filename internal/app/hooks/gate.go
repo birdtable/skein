@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -119,7 +118,8 @@ func (v verdict) answer(guard string, in spec.Event, d Deps) spec.Reply {
 // against what the roster gates (domain/gate), reads the phase, the
 // push's remote and what the push carries only as far as the line needs
 // them, and hands them to guard.Gate, which decides; a held push to a
-// default branch then meets the landing rule.
+// default branch then meets the landing rule. Every gated command of the
+// line is judged, in the folder it runs in (gatefolder.go).
 func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 	g := guard.GateInput{Payload: perr, Tool: in.Tool, Command: in.Command}
 	if perr != nil || !guard.ReadsLine(in.Tool) {
@@ -152,30 +152,31 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 		return verdict{}
 	}
 	g.Phase = guardPhase(d.readPhase(f))
-	if g.Phase.Configured && g.Phase.Err == nil {
-		readPush(&g, in, f, held.AllowPaths, d)
+	// Each gated command is judged where it runs: the first refusal answers,
+	// else every reason is kept, once.
+	out := verdict{}
+	var reasons []string
+	for _, c := range heldCommands(in, gate.Patterns(held.Commands, err), g) {
+		v := judge(c, g, in, f, held.AllowPaths, d)
+		if v.deny {
+			return v
+		}
+		out.held = out.held || v.held
+		if v.reason != "" && !slices.Contains(reasons, v.reason) {
+			reasons = append(reasons, v.reason)
+		}
 	}
-	v := verdictOf(guard.Gate(g))
-	if v.deny {
-		return v
-	}
-	l := landVerdict(in, g.Words, f, held.AllowPaths, d)
-	if l.reason == "" {
-		return v
-	}
-	if v.reason != "" {
-		l.reason = v.reason + "; " + l.reason
-	}
-	l.held = true
-	return l
+	out.reason = strings.Join(reasons, "; ")
+	return out
 }
 
-// readPush fills in what the gate reads of a held push: the repo its remote
-// names and the roster's, and, only when the phase holds that repo and the
-// gate names allow_paths, the paths the push carries.
-func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow []string, d Deps) {
+// readPush fills in what the gate reads of a held command in in's folder:
+// the repo its remote names and the roster's, and, only when the phase holds
+// that repo and the gate names allow_paths, the paths a push carries. It
+// returns why the folder's remote was not read, nil when it was.
+func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow []string, d Deps) (unread error) {
 	if d.Remote != nil {
-		g.Remote, _ = d.Remote(d.ctx(), in.Cwd) //nolint:errcheck // an unread remote falls back to the roster repo
+		g.Remote, unread = d.Remote(d.ctx(), in.Cwd) // unread, the roster's repo stands for the session's own folder
 	}
 	if a, ok := f.Agent(d.Env.Agent); ok {
 		g.Agent = a.Repo
@@ -184,9 +185,10 @@ func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow [
 		g.AllowPaths = allow
 	}
 	if g.Phase.RepoAllowed(g.Repo()) || !g.DocsPush() {
-		return
+		return unread
 	}
 	g.Carries, g.CarriesErr = d.Outgoing(d.ctx(), in.Cwd)
+	return unread
 }
 
 // readPhase is the phase now, fetched when the cache is stale: a guard
@@ -293,10 +295,7 @@ type tally struct {
 // push judges one git push of the line, whose words from "push" on are
 // words, and is why it is refused, "" when it is not.
 func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
-	at := c.Dir
-	if !filepath.IsAbs(at) {
-		at = filepath.Join(in.Cwd, at)
-	}
+	at := folderAt(in.Cwd, c.Dir)
 	pushes, ok := gate.Pushes(append([]string{"git"}, words...))
 	def, err := d.Default(d.ctx(), at)
 	if c.Unknown != "" {
