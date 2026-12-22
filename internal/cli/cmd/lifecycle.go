@@ -65,6 +65,9 @@ type Settle struct {
 	// Unread is what could not be read, "" when everything was: the
 	// agent may be running, or may have work that is not saved.
 	Unread string
+	// OtherCase is why nothing of the agent's may be deleted, whatever the
+	// rest says (otherCase); remove alone reads it.
+	OtherCase string
 }
 
 // Life is the Lifecycle the commands use. Tests put a fake in its place.
@@ -85,7 +88,7 @@ var listSessions = func(ctx context.Context, d paths.Dirs) ([]spec.SessionRead, 
 // noList, each home whose own list could not be (also in unread); a
 // variable so the tests hand it one.
 var readListing = func(ctx context.Context, d paths.Dirs) (reads []spec.SessionRead, unread, noList []string, err error) { //nolint:gochecknoglobals // test seam: a test puts its own in its place
-	_, homes, unread, err := machineHomes(d)
+	_, homes, unread, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -119,7 +122,9 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 	if err != nil {
 		return Settle{Unread: noHomes + err.Error()}
 	}
-	return running(agent, cands, unbound, reads, unread)
+	s := running(agent, cands, unbound, reads, unread)
+	s.OtherCase = otherCase(agent, cands, reads)
+	return s
 }
 
 // sessionAlive is skein's own reading, over sr's folders, of whether an agent's session runs,
@@ -133,7 +138,8 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 // records say: the records stand in for the list's state, and a record
 // with a dead pid reads as gone, but a session the records miss may run
 // (as status's blind marks every agent unknown then). Holding is the safe
-// side, so a move or an archive waits for a list that reads.
+// side, so a move or an archive waits for a list that reads. So is a session
+// in the agent's folder in another letter case (otherCase).
 func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Context, agent, dir string) (bool, string) {
 	return func(ctx context.Context, agent, dir string) (bool, string) {
 		reads, unread, noList, err := readListing(ctx, sr.dirs)
@@ -152,6 +158,9 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 			}
 		}
 		s := running(agent, cands, unbound, reads, unread)
+		if !s.Running && s.Unread == "" {
+			s.Unread = otherCase(agent, cands, reads)
+		}
 		return s.Running, s.Unread
 	}
 }

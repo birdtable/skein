@@ -9,6 +9,7 @@ import (
 	goproc "github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // exitWatch is the spec.ExitWatch slot, on go-proc's watcher, which holds a
@@ -49,7 +50,7 @@ func WatchExits(ctx context.Context) (spec.ExitWatch, error) {
 // passing is the watch on w, handing on its exits until ctx ends.
 func passing(ctx context.Context, w exitWatcher, startOf func(int) (goproc.Born, error)) *exitWatch {
 	x := &exitWatch{w: w, startOf: startOf, out: make(chan spec.ProcExit), held: map[spec.ProcExit]goproc.Born{}}
-	go x.pass(ctx)
+	step.Go(ctx, func() { x.pass(ctx) })
 	return x
 }
 

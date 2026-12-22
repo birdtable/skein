@@ -169,7 +169,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 	}
 	s := Snapshot{At: at, Lines: 2, Log: &KeptLog{}}
 	young := 15 * time.Second
-	if (&Crew{}).ReadFrom(nil, Snapshot{At: at, Lines: 2}, at.Add(time.Second), young, ledgerOf(2)) {
+	if (&Crew{}).ReadFrom(t.Context(), nil, Snapshot{At: at, Lines: 2}, at.Add(time.Second), young, ledgerOf(2)) {
 		t.Error("a world was taken that kept no answer of the ledger")
 	}
 	for name, c := range map[string]struct {
@@ -181,7 +181,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 		"after the ledger move": {at.Add(time.Second), ledgerOf(3)},
 		"with the ledger down":  {at.Add(time.Second), func(int) ([]spec.LedgerLine, int, int, error) { return nil, 0, 0, errors.New("down") }},
 	} {
-		if (&Crew{}).ReadFrom(nil, s, c.now, young, c.ledger) {
+		if (&Crew{}).ReadFrom(t.Context(), nil, s, c.now, young, c.ledger) {
 			t.Errorf("a world was taken %s", name)
 		}
 	}
