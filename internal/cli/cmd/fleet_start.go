@@ -88,7 +88,7 @@ func (st starting) Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (st
 		return "", nil, fmt.Errorf("skein's plugin is not at %s: skein setup --apply writes it", pd)
 	}
 	c.LaunchContract = strconv.Itoa(brief.Contract)
-	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Engine: engineAnswering(st.fl.Dirs), Caller: c,
+	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Engine: startsEngine(st.fl.Dirs), Caller: c,
 		Remote: lifecycle.Remote(st.fl.Launcher, a.Name), Home: home, Dir: dir, System: floorSystem(),
 		Plugin: pd, Spec: hook.Plugin(skeinPath()), Writer: spec.Wired.Runtime(a.Effective.Runtime).Plugin, Version: runtimeVersion(a.Effective.Runtime)})
 	switch {

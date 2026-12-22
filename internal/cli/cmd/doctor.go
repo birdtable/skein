@@ -191,7 +191,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	}
 	r.Access.Findings, r.Layouts, r.Orphans, r.Unseen = []DoctorFinding{}, []DoctorLayout{}, []DoctorOrphan{}, []DoctorUnseen{}
 	deadProjects(dirs, &r)
-	r.Plugin = readPlugins(dirs)
+	r.Plugin = readPlugins(ctx, dirs)
 	r.Warnings = append(append(r.Warnings, hostFaults(ctx)...), pluginWarnings(dirs, r.Plugin)...)
 	if r.Plugin.Unread != "" {
 		r.Unread = append(r.Unread, "skein's plugin: "+r.Plugin.Unread)

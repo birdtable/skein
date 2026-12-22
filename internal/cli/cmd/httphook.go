@@ -23,8 +23,8 @@ func httpHookPort(d paths.Dirs) int {
 }
 
 // httpHookWords is how the http hook stands on this machine.
-func httpHookWords(d paths.Dirs) string {
-	return httphook.Words(d.State, httpHookPort(d), engineAnswering(d))
+func httpHookWords(ctx context.Context, d paths.Dirs) string {
+	return httphook.Words(d.State, httpHookPort(d), func() (int, error) { return engineAnswering(ctx, d) })
 }
 
 // EngineAnswering is the process id of the Engine that answers in a state
@@ -32,18 +32,25 @@ func httpHookWords(d paths.Dirs) string {
 // with no door, where none answers.
 var EngineAnswering func(ctx context.Context, state string) (int, error) //nolint:gochecknoglobals // the binary's wiring, as EngineDoor
 
-// answeringWait is the longest a start waits for the Engine to say it is up.
+// answeringWait is the longest the Engine is waited for to say it is up.
 const answeringWait = 2 * time.Second
 
-// engineAnswering asks which process d's Engine is, when it is asked.
-func engineAnswering(d paths.Dirs) httphook.Engine {
+// engineAnswering is which process d's Engine is.
+func engineAnswering(ctx context.Context, d paths.Dirs) (int, error) {
+	if EngineAnswering == nil {
+		return 0, spec.ErrEngineDown
+	}
+	ctx, cancel := context.WithTimeout(ctx, answeringWait)
+	defer cancel()
+	return EngineAnswering(ctx, d.State)
+}
+
+// startsEngine is engineAnswering for a start of d's, when it is asked.
+func startsEngine(d paths.Dirs) httphook.Engine {
 	return func() (int, error) {
-		if EngineAnswering == nil {
-			return 0, spec.ErrEngineDown
-		}
 		ctx, cancel := waitAtMost(answeringWait)
 		defer cancel()
-		return EngineAnswering(ctx, d.State)
+		return engineAnswering(ctx, d)
 	}
 }
 

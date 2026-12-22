@@ -7,6 +7,7 @@ package cmd
 // never repoints another fleet's hooks at itself.
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -119,8 +120,8 @@ type DoctorCandidate struct {
 
 // readPlugins reads which skein the machine's plugin and each candidate's
 // run.
-func readPlugins(d paths.Dirs) DoctorPlugin {
-	r := DoctorPlugin{Candidates: []DoctorCandidate{}, HTTPHook: httpHookWords(d)}
+func readPlugins(ctx context.Context, d paths.Dirs) DoctorPlugin {
+	r := DoctorPlugin{Candidates: []DoctorCandidate{}, HTTPHook: httpHookWords(ctx, d)}
 	r.Installed, r.From = installedSkein(d)
 	dir, err := pluginDir(d)
 	if err != nil {

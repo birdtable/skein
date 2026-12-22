@@ -93,24 +93,31 @@ hub = { kind = "lead", repo = "me/acme" }
 			if got := strings.Contains(line, "claude.http"); got != over {
 				t.Errorf("it starts with the plugin that asks over http: %v, want %v", got, over)
 			}
-			for _, root := range stateRoot(t) {
-				err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
-					if err != nil || !e.Type().IsRegular() {
-						return err
-					}
-					b, err := os.ReadFile(path)
-					if err != nil {
-						return err
-					}
-					if path != settings && strings.Contains(string(b), hooktoken.Prefix) {
-						t.Errorf("%s holds a hook token", path)
-					}
-					return nil
-				})
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
+			noHookTokenBut(t, settings)
 		})
+	}
+}
+
+// noHookTokenBut fails t for each file of skein's state, but settings, that
+// holds a hook token.
+func noHookTokenBut(t *testing.T, settings string) {
+	t.Helper()
+	for _, root := range stateRoot(t) {
+		err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
+			if err != nil || !e.Type().IsRegular() {
+				return err
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if path != settings && strings.Contains(string(b), hooktoken.Prefix) {
+				t.Errorf("%s holds a hook token", path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
