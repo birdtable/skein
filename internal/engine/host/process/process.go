@@ -9,10 +9,12 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -173,6 +175,11 @@ type Config struct {
 	Stopped func(spec.EngineStop) error
 	Alive   spec.Liveness
 	Jobs    func() (string, error)
+	// CloseLimit is how long the stop gives the databases' closes together,
+	// closeLimit when zero, and Abandon, when not nil, ends the process
+	// where they have not returned by then (endlimit.go).
+	CloseLimit time.Duration
+	Abandon    func()
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -217,7 +224,12 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, closeDatabases()) }()
+	reached := make(chan struct{})
+	go leaveHeld(ctx, c, fl, closeDatabases, reached)
+	defer func() {
+		close(reached) // endCloses has its own limit
+		err = errors.Join(err, endCloses(c, fl, closeDatabases))
+	}()
 	if c.HandRows != nil {
 		c.HandRows(fl.Ledger)
 	}
@@ -314,8 +326,8 @@ func beside(ctx context.Context, w spec.Workers) <-chan error {
 
 // openDatabases opens the machine's database through c.Databases and hands
 // it to fl, which opens each fleet's as it owns it; the close it returns
-// closes every fleet's database and then the machine's, as Run's stop does.
-// No Databases is none to open or close.
+// closes every fleet's database and the machine's, side by side, as Run's
+// stop does, once however often it is asked. No Databases is none to open or close.
 func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, error) {
 	if c.Databases == nil {
 		return func() error { return nil }, nil
@@ -331,7 +343,8 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 	fl.files, _ = c.Databases.(Filer)   //nolint:errcheck // not one is none: each database's files say unread
 	fl.Opens(ctx, c.Databases)
-	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
+	fl.copyWait = cmp.Or(c.CloseLimit, closeLimit) / 4
+	return sync.OnceValue(fl.closeAll), nil
 }
 
 // ownListed owns again each fleet its list names (listOf), as a new
