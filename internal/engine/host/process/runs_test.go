@@ -11,7 +11,7 @@ import (
 
 // Each start is one row of the machine's database, with no stop while it
 // runs but when it was last up, and its stop says why: a signal, a person's command, a replaced
-// program or a failure.
+// program, nothing needing it or a failure.
 //
 // What it costs when this fails: nobody can tell when the Engine was down,
 // or whether it was stopped or died.
@@ -27,6 +27,7 @@ func TestAStartAndItsStopAreKept(t *testing.T) {
 	}{
 		{name: "signal", ends: true, reason: spec.EngineStopSignal},
 		{name: "replaced", ends: true, cause: spec.ErrEngineReplaced, reason: spec.EngineStopReplaced},
+		{name: "rested", ends: true, cause: spec.ErrEngineRested, reason: spec.EngineStopRested},
 		{name: "command", reason: spec.EngineStopCommand},
 		{name: "failed", ended: errors.New("the door broke"), reason: spec.EngineStopFailed},
 	} {

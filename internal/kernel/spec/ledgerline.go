@@ -81,6 +81,9 @@ const (
 	// and Compacted. No plan reads either.
 	LedgerSwept     = "swept"
 	LedgerCompacted = "compacted"
+	// LedgerRested is the Engine's own stop, since nothing needed it:
+	// facts/ledger's Rested. No plan reads it.
+	LedgerRested = "rested"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:

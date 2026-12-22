@@ -52,6 +52,9 @@ const (
 	// after a sweep: its bytes before and after, or why it did not run or
 	// failed, the file then as it was (CompactedLine).
 	Compacted = spec.LedgerCompacted
+	// Rested is the Engine's line for a stop of its own, nothing having
+	// needed it for the grace its reason names (RestedLine).
+	Rested = spec.LedgerRested
 )
 
 // KindOK is the check an action must pass before Append writes its line:

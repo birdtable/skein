@@ -25,6 +25,9 @@ type needRows interface {
 // each other the machine knows, whose hooks ask this engine too. alive reads
 // the process table.
 func (f *Fleets) fleetsNeed(alive spec.Liveness) reasonToStay {
+	if alive == nil {
+		alive = func(int, string) spec.Tri { return spec.Unread }
+	}
 	return func(ctx context.Context) (string, error) {
 		owned, known, err := f.known(ctx)
 		if err != nil {

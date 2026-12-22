@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -88,6 +89,10 @@ type Fleets struct {
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex
+	// tidying is whether the sweep runs now, a compaction among its work,
+	// and need what the last ask of the rest found (rest.go).
+	tidying atomic.Bool
+	need    atomic.Pointer[need]
 
 	// stream is the owned fleets' commits, as each one's writer announces
 	// them (stream.go).

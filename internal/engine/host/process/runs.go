@@ -41,6 +41,8 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 		switch {
 		case errors.Is(context.Cause(ctx), spec.ErrEngineReplaced):
 			run.StopReason = spec.EngineStopReplaced
+		case errors.Is(context.Cause(ctx), spec.ErrEngineRested):
+			run.StopReason = spec.EngineStopRested
 		case ctx.Err() != nil:
 			run.StopReason = spec.EngineStopSignal
 		case ended != nil:
