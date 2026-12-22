@@ -1,16 +1,16 @@
 // Package environ is the environment a fleet's work runs in, its variables and
 // its folder, carried by its context: what an adapter reads a variable from,
-// looks a program up on, and starts a child with. One process may work for several fleets, each with the
-// environment of the person who handed it over, so none of them is the
-// process's own. A context that carries none is the process's, as a command
+// looks a program up on, and starts a child with. One process may work for
+// several fleets, each with the environment of the person who handed it over,
+// so none of them is the process's own. A context that carries none is the process's, as a command
 // a person runs is.
 package environ
 
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -35,7 +35,7 @@ func With(ctx context.Context, dir string, vars []string) context.Context {
 // From is the environment ctx carries, the process's own where it carries
 // none.
 func From(ctx context.Context) Env {
-	e, _ := ctx.Value(key{}).(Env)
+	e, _ := ctx.Value(key{}).(Env) //nolint:errcheck // the zero Env is the process's own
 	return e
 }
 
@@ -79,12 +79,12 @@ func (e Env) Get(name string) string {
 }
 
 // LookPath is the full path of the program name on this environment's PATH,
-// as exec.LookPath finds one on the process's. A PATH folder that is not an
-// absolute path is passed over: what it names depends on where the process
-// stands, which is no fleet's.
-func (e Env) LookPath(name string) (string, error) {
+// found by look, exec.LookPath, which the one that starts the program hands
+// in (R8). A PATH folder that is not an absolute path is passed over: what it
+// names depends on where the process stands, which is no fleet's.
+func (e Env) LookPath(name string, look func(string) (string, error)) (string, error) {
 	if !e.own {
-		return exec.LookPath(name)
+		return look(name)
 	}
 	if filepath.Base(name) != name {
 		return "", fmt.Errorf("%q is a path, not a program's name", name)
@@ -93,9 +93,9 @@ func (e Env) LookPath(name string) (string, error) {
 		if !filepath.IsAbs(dir) {
 			continue
 		}
-		if p, err := exec.LookPath(filepath.Join(dir, name)); err == nil {
+		if p, err := look(filepath.Join(dir, name)); err == nil {
 			return p, nil
 		}
 	}
-	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
+	return "", fmt.Errorf("%q is in no folder of the fleet's PATH: %w", name, fs.ErrNotExist)
 }

@@ -3,6 +3,7 @@ package environ
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,11 +19,11 @@ import (
 //
 // What it costs when this fails: one fleet's agents start with another's
 // program, or in another's config home, signed in as its account.
-func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) { //nolint:paralleltest // serial: it sets a variable of the process
+func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
 	const tool = "acme-tool.exe" // a name every system takes as a program's
 	at := func() string {
 		dir := isolate.TempDir(t)
-		if err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // a program to be found, never run
+		if err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		return dir
@@ -41,7 +42,7 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) { //nolint:parallelt
 		{"none carried", t.Context(), own, "/homes/own"},
 	} {
 		e := From(c.ctx)
-		if p, err := e.LookPath(tool); err != nil || filepath.Dir(p) != c.dir {
+		if p, err := e.LookPath(tool, exec.LookPath); err != nil || filepath.Dir(p) != c.dir {
 			t.Errorf("%s: %s is at %q, %v, want it in %s", c.name, tool, p, err, c.dir)
 		}
 		if got := e.Get("CLAUDE_CONFIG_DIR"); got != c.home {
@@ -51,7 +52,7 @@ func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) { //nolint:parallelt
 			t.Errorf("%s: a child is handed the process's own config home: %v", c.name, got)
 		}
 	}
-	if _, err := From(With(t.Context(), "", nil)).LookPath(tool); !errors.Is(err, exec.ErrNotFound) {
+	if _, err := From(With(t.Context(), "", nil)).LookPath(tool, exec.LookPath); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a fleet with no PATH finds a program: %v", err)
 	}
 	if v, ok := From(With(t.Context(), "", []string{"A=1", "A=2"})).Lookup("A"); v != "2" || !ok {

@@ -22,7 +22,7 @@ func init() { //nolint:gochecknoinits // before the package's TestMain, which ta
 	if v := os.Getenv(Says); v != "" { //nolint:forbidigo // the stand-in's own environment, what the test reads
 		wd, err := os.Getwd()
 		fmt.Printf("says %s\nin %s %v\n", v, wd, err) //nolint:forbidigo // the stand-in's answer
-		os.Exit(0)                                    //nolint:forbidigo,revive // a stand-in's end
+		os.Exit(0)                                    //nolint:forbidigo // a stand-in's end
 	}
 }
 
@@ -37,8 +37,9 @@ func Check(t *testing.T, programVar string, run func(context.Context) ([]byte, e
 	}
 	t.Setenv(programVar, exe) // the process's own is the stand-in too, and says it is the process's
 	t.Setenv(Says, "the process's own")
-	dirs := map[string]string{"acme": isolate.TempDir(t), "tidy": isolate.TempDir(t)}
-	for _, fleet := range []string{"acme", "tidy", "acme"} {
+	const one, other = "acme", "tidy"
+	dirs := map[string]string{one: isolate.TempDir(t), other: isolate.TempDir(t)}
+	for _, fleet := range []string{one, other, one} {
 		vars := append(os.Environ(), programVar+"="+exe, Says+"="+fleet) //nolint:forbidigo // the test's own, with the fleet's over it
 		out, err := run(environ.With(t.Context(), dirs[fleet], vars))
 		if err != nil {

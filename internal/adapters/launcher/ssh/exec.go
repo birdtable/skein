@@ -76,7 +76,7 @@ func sshPath(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrSSHInTest
 	}
-	p, err := e.LookPath(sshProgram)
+	p, err := e.LookPath(sshProgram, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoSSH, err)
 	}
