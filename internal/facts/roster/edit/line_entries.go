@@ -49,7 +49,8 @@ func SetEntry(src []byte, name string, set map[string]string, unset ...string) (
 	return []byte(d.String()), nil
 }
 
-// RemoveEntry is src without name's [agents] line.
+// RemoveEntry is src without name's [agents] line and the comments and blank
+// lines above it, which are the line's.
 func RemoveEntry(src []byte, name string) ([]byte, error) {
 	if _, err := entryAt(src, name); err != nil {
 		return nil, err
