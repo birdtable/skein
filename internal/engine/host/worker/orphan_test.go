@@ -1,9 +1,9 @@
 package worker
 
 import (
-	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,7 +23,10 @@ import (
 // one fleet until it is killed.
 func TestTheEngineThatIsKilled(t *testing.T) {
 	t.Parallel()
-	args := flag.Args()
+	var args []string
+	if i := slices.Index(os.Args, "--"); i >= 0 {
+		args = os.Args[i+1:]
+	}
 	if len(args) != 3 {
 		return // run without them it keeps nothing: TestAKilledEngineLeavesNoWorker gives them
 	}
