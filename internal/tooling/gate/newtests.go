@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
+	"io/fs"
 	"maps"
 	"math"
 	"os"
@@ -279,22 +281,87 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 // A part is one of the hosted run's jobs side by side, k of n. The zero value is the whole list.
 type part struct{ k, n int }
 
-// share is the part's tests: all of them sorted by package and then name, dealt in turn, so the n
-// parts hold each test exactly once and a package's slow tests do not all land in one part.
-func (p part) share(tests map[string][]string) map[string][]string {
+// share is the part's tests, dealt by the seconds times lists, one not listed counting as
+// unlisted: the heaviest first, each to the part with the least time so far, then the fewest
+// tests, then the first, so the n parts hold each test exactly once. With nothing listed the
+// tests, sorted by package and then name, are dealt in turn.
+func (p part) share(tests map[string][]string, times map[testID]float64) map[string][]string {
 	if p.n == 0 {
 		return tests
 	}
-	out, i := map[string][]string{}, 0
-	for _, pkg := range slices.Sorted(maps.Keys(tests)) {
-		for _, name := range slices.Sorted(slices.Values(tests[pkg])) {
-			if i%p.n == p.k-1 {
-				out[pkg] = append(out[pkg], name)
-			}
-			i++
+	var all []testID
+	for pkg, names := range tests {
+		for _, name := range names {
+			all = append(all, testID{pkg, name})
 		}
 	}
+	secs := func(t testID) float64 {
+		if s, ok := times[t]; ok {
+			return s
+		}
+		return unlisted
+	}
+	slices.SortFunc(all, func(a, b testID) int {
+		return cmp.Or(cmp.Compare(secs(b), secs(a)), cmp.Compare(a.pkg, b.pkg), cmp.Compare(a.name, b.name))
+	})
+	load, held, out := make([]float64, p.n), make([]int, p.n), map[string][]string{}
+	for _, t := range all {
+		k := 0
+		for i := range load {
+			if cmp.Or(cmp.Compare(load[i], load[k]), cmp.Compare(held[i], held[k])) < 0 {
+				k = i
+			}
+		}
+		load[k] += secs(t)
+		held[k]++
+		if k == p.k-1 {
+			out[t.pkg] = append(out[t.pkg], t.name)
+		}
+	}
+	for _, names := range out {
+		slices.Sort(names)
+	}
 	return out
+}
+
+// A testID is one test: its package as ./folder and its name.
+type testID struct{ pkg, name string }
+
+// unlisted is the seconds a test the times file does not list is dealt as.
+const unlisted = 1.0
+
+// readTimes reads the times file, a test a line: its package, its name and the seconds new-tests
+// said it took; blank lines and # lines are comments. No file named, or none there, lists no test.
+func readTimes(file string) (map[testID]float64, error) {
+	if file == "" {
+		return nil, nil
+	}
+	body, err := os.ReadFile(file) //nolint:gosec // the table the Taskfile names
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	times, n := map[testID]float64{}, 0
+	for line := range strings.Lines(string(body)) {
+		n++
+		f := strings.Fields(line)
+		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
+			continue
+		}
+		s := -1.0
+		if len(f) == 3 {
+			if v, err := strconv.ParseFloat(f[2], 64); err == nil {
+				s = v
+			}
+		}
+		if !(s >= 0) || math.IsInf(s, 1) {
+			return nil, fmt.Errorf("%s:%d: want <package> <test> <seconds>, got %q", file, n, strings.TrimSpace(line))
+		}
+		times[testID{f[0], f[1]}] = s
+	}
+	return times, nil
 }
 
 // readPart reads "k/n", k from 1 to n.
@@ -334,7 +401,7 @@ func touched(file string) (map[string][]string, error) {
 func newTests(ctx context.Context, out string, args []string, doors testDoors, o, e *lines) int {
 	a, ok := newTestsArgs(args)
 	if !ok {
-		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
+		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] [-times <file>] <diff>\n")
 		return 2
 	}
 	of := ""
@@ -364,7 +431,12 @@ func newTests(ctx context.Context, out string, args []string, doors testDoors, o
 	}
 	if a.part.n > 0 {
 		all := countTests(tests)
-		tests = a.part.share(tests)
+		times, err := readTimes(a.times)
+		if err != nil {
+			e.f("gate new-tests: the tests' times: %v\n", err)
+			return 2
+		}
+		tests = a.part.share(tests, times)
 		o.f("new-tests: part %d of %d: %d of %d changed tests\n", a.part.k, a.part.n, countTests(tests), all)
 		if len(tests) == 0 {
 			return 0
@@ -463,12 +535,13 @@ type newTestsWords struct {
 	race          bool
 	limit         time.Duration
 	budgets, diff string
+	times         string
 	heads         int
 	part          part
 }
 
 // newTestsArgs reads new-tests' words: -race, then -part and k/n, then -timeout and its duration, then -budgets and
-// its file, then -heads and its count, then the diff; and false for any other words. A count
+// its file, then -heads and its count, then -times and its file, then the diff; and false for any other words. A count
 // under 1, a branch with no merge on it, is 1: one head, the branch's own.
 func newTestsArgs(args []string) (newTestsWords, bool) {
 	w := newTestsWords{heads: 1}
@@ -499,6 +572,9 @@ func newTestsArgs(args []string) (newTestsWords, bool) {
 			return w, false
 		}
 		w.heads, args = max(n, 1), args[2:]
+	}
+	if len(args) > 2 && args[0] == "-times" {
+		w.times, args = args[1], args[2:]
 	}
 	if len(args) != 1 {
 		return w, false
