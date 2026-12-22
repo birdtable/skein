@@ -40,8 +40,9 @@ vars:
   TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
   # new-tests' time for each of its shuffled runs, a hang's detector and a fixed number: each go test holds
   # its runs times it, so a loaded machine slows the check and does not fail it (its budget, the quick tests'
-  # own time, and CI's unloaded runner hold the speed).
-  NEW_TEST_TIMEOUT: 30s
+  # own time, and CI's unloaded runner hold the speed). The race build comes out of the same time, and an
+  # acceptance case that starts a fleet takes 40 to 53 s a run under race on a hosted runner.
+  NEW_TEST_TIMEOUT: 90s
   # The repo-checks member's own timeout, a hang's detector and a fixed number: its packages are a build and
   # a run of tooling/repo's tests, 25 to 73 s a push under load, which the 60 s above cut off (SKEIN_REPO_TIMEOUT sets it, else SKEIN_TEST_TIMEOUT, the one a push hook passes on).
   REPO_TIMEOUT: '{{default (default "180s" .SKEIN_TEST_TIMEOUT) .SKEIN_REPO_TIMEOUT}}'
