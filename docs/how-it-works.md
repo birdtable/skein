@@ -164,9 +164,12 @@ What it costs, so you can choose:
   check who answers at the port. While the Engine is down another account can take the port,
   read a session's token there and let its tool calls through.
 - A session's token is in its settings file, which only your account can read. The agent can
-  read it too, and it speaks for that agent alone. It is not taken back when the session ends:
-  it holds until `engine/hook.key` in skein's state folder is removed and the Engine starts
-  again, after which each agent that asks over http needs a new start.
+  read it too, and it speaks for that agent alone, at this port alone: it can ask whether a tool
+  call would be let through, and each call it asks about goes in that agent's record and counts
+  toward its limits. It gives no command and reads no fleet.
+- The token is not taken back when the session ends: it holds until `engine/hook.key` in skein's
+  state folder is removed and the Engine starts again, after which each agent that asks over
+  http needs a new start.
 - A port you change or remove reaches a session at its next start. Until then it asks at the
   old one, so start the agents again after the Engine.
 

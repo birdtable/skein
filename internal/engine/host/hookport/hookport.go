@@ -30,7 +30,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Path is the one path the port answers, the event and an entry's guard
+// Path is the one path the port answers, Config's event and an entry's guard
 // word after it: POST Path/<event> or Path/<event>/<guard>.
 const Path = spec.HookPortPath
 
@@ -44,13 +44,16 @@ type Decider interface {
 }
 
 // Config is what the port runs over: the port itself, the key its tokens
-// are signed under, who answers, the runtime its sessions run, how long
-// each entry has, and each question's id.
+// are signed under, who answers, the runtime its sessions run, the one
+// event they ask here, how long each entry has, and each question's id. Any
+// other event is refused, so a token that got out can't say its agent
+// stopped, or was prompted.
 type Config struct {
 	Port    int
 	Key     []byte
 	Decider Decider
 	Runtime string
+	Event   string
 	Budget  func(event, guard string) time.Duration
 	NewID   func(time.Time) string
 }
@@ -94,8 +97,8 @@ func Serve(ctx context.Context, l net.Listener, c Config) error {
 // Handler answers the port's one call.
 func Handler(c Config) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+Path+"/{event}", c.ask)
-	mux.HandleFunc("POST "+Path+"/{event}/{guard}", c.ask)
+	mux.HandleFunc("POST "+Path+"/"+c.Event, c.ask)
+	mux.HandleFunc("POST "+Path+"/"+c.Event+"/{guard}", c.ask)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, page := r.Header["Origin"]; page || r.Host != Addr(c.Port) {
 			http.Error(w, "this port answers a session's hook, never a web page", http.StatusForbidden)
@@ -114,8 +117,8 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "skein does not know this session's hook token", http.StatusUnauthorized)
 		return
 	}
-	started, event, guard := time.Now(), r.PathValue("event"), r.PathValue("guard")
-	by := started.Add(c.Budget(event, guard))
+	started, guard := time.Now(), r.PathValue("guard")
+	by := started.Add(c.Budget(c.Event, guard))
 	ctx, cancel := context.WithDeadline(r.Context(), by)
 	defer cancel()
 	payload, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPayload))
@@ -123,7 +126,7 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the event did not read", http.StatusBadRequest)
 		return
 	}
-	a, err := c.Decider.Decide(ctx, spec.HookAsk{Contract: spec.DoorVersion, ID: c.NewID(started), Runtime: c.Runtime, Event: event, Guard: guard,
+	a, err := c.Decider.Decide(ctx, spec.HookAsk{Contract: spec.DoorVersion, ID: c.NewID(started), Runtime: c.Runtime, Event: c.Event, Guard: guard,
 		Caller: caller, Payload: payload, Started: started, By: by})
 	switch {
 	case err != nil:
