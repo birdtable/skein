@@ -16,10 +16,11 @@ import (
 )
 
 // heldTwice lists session id twice in Claude's list, two live pids in a
-// folder that is no agent's: one resumed by hand beside the other.
+// folder that is no agent's: one resumed by hand beside the other. They are
+// this test's process and its parent, which every system has.
 func (p *project) heldTwice(t *testing.T, id string) {
 	t.Helper()
-	p.heldBy(t, id, 1, os.Getpid())
+	p.heldBy(t, id, os.Getppid(), os.Getpid())
 }
 
 // heldBy lists session id once for each of pids.
@@ -64,7 +65,7 @@ func TestAResumeIntoASessionAnotherProcessHoldsIsRefused(t *testing.T) {
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if !strings.Contains(out, "session "+id[:8]+" is already held by pid 1") || !strings.Contains(out, "resumed by hand") || len(p.starts()) != 1 || p.closes() != 0 || len(lines(t)) != before {
+	if !strings.Contains(out, "session "+id[:8]+" is already held by pid ") || !strings.Contains(out, "pid "+strconv.Itoa(os.Getppid())+" (started") || !strings.Contains(out, "pid "+strconv.Itoa(os.Getpid())+" (started") || !strings.Contains(out, "resumed by hand") || len(p.starts()) != 1 || p.closes() != 0 || len(lines(t)) != before {
 		t.Fatalf("dry up: exit %d starts %v closes %d\n%s", code, p.starts(), p.closes(), out)
 	}
 	dryRun(t, false)

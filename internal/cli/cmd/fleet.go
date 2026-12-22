@@ -76,6 +76,14 @@ type crew struct {
 	phaseAhead *lifecycle.PhaseAhead
 	// lines is a round's own session (roundLines), nil for the process's.
 	lines *look.Session
+	// planted is the fault a test plants in this fleet's rounds
+	// (loop.PlantedFault), nil for none.
+	planted func(context.Context)
+	// restedAt is when the Engine stopped by itself, where fl's worker is
+	// its first since, zero else (rested.go), and ended is told how each of
+	// its rounds ended, nil for nobody (RoundEnded).
+	restedAt time.Time
+	ended    func(spec.EngineRound)
 }
 
 // openFleet reads the project at file: its config, kept while its files

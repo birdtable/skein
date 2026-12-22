@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -57,6 +58,9 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			p.fake.Hold("acme", "builder")
 			p.session(t, map[string]string{"builder": c.state})
 			noGates(t)
+			if err := os.MkdirAll(envDirs(t).State, 0o700); err != nil { // the Engine that ran made it
+				t.Fatal(err)
+			}
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
 			withParkWorker(t, door, p.file)
 			if c.down {

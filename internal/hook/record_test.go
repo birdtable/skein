@@ -91,7 +91,7 @@ func TestTheMachinesDepsKeepTheEvent(t *testing.T) { //nolint:paralleltest // se
 func TestTheInboxWakesTheAgentOnce(t *testing.T) {
 	x := newFixture(t, "shop-lead", "building")
 	path, _ := inbox.Path(x.d.Dirs, "acme", "shop-lead")
-	if err := inbox.Post(x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "1", At: at, From: "builder-2", Text: "builder-2 stalled for 22m"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "1", At: at, From: "builder-2", Text: "builder-2 stalled for 22m"}); err != nil {
 		t.Fatal(err)
 	}
 	payload := `{"hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`
@@ -121,7 +121,7 @@ func (failWriter) Write([]byte) (int, error) { return 0, errors.New("write /dev/
 func TestAHookCutOffBetweenTheReadAndTheWakeLeavesTheNoteHeld(t *testing.T) {
 	x := newFixture(t, "shop-lead", "building")
 	path, _ := inbox.Path(x.d.Dirs, "acme", "shop-lead")
-	if err := inbox.Post(x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "1", At: at, From: "hub", Text: "wind down"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "1", At: at, From: "hub", Text: "wind down"}); err != nil {
 		t.Fatal(err)
 	}
 	payload := `{"hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`

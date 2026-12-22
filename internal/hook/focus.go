@@ -16,6 +16,7 @@ package hook
 // leaves the record as it is and says so in the line.
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -90,7 +91,7 @@ func releaseHeld(d Deps) {
 	}
 	for _, n := range notes {
 		if n.Hold != "" {
-			_ = inbox.Kick(d.Dirs, d.Env.Project, d.Env.Agent, d.now()) //nolint:errcheck // the watch's next round writes it again
+			_ = inbox.Kick(context.Background(), d.Dirs, d.Env.Project, d.Env.Agent, d.now()) //nolint:errcheck,forbidigo // go.concurrency.1: the inbox bounds its own wait, and a hook is no round's step; the watch's next round writes it again
 			return
 		}
 	}

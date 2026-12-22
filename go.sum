@@ -60,8 +60,8 @@ github.com/birdtable/go-proc v0.43.0 h1:AOrm5a2T3GDgT4b5uOq0FSxdCF0q0z0DdJrhhzRS
 github.com/birdtable/go-proc v0.43.0/go.mod h1:LTVC1Dssapw0WnG5XwFCYLrQXETBbImvCPVibULsKBE=
 github.com/birdtable/go-run v0.12.2 h1:XHdSn6BQPVENDKc/TZg9oGN7tV29JhZBB4xcgK83KM8=
 github.com/birdtable/go-run v0.12.2/go.mod h1:zxJT6UZK7PujCMVpzu0P1S/reCa9ZeW4g4/49b0f690=
-github.com/birdtable/go-shell v0.2.2 h1:7nw+EzapF0L5HZmKRvBevNaP9Y33CxycGoTrWrpyX0c=
-github.com/birdtable/go-shell v0.2.2/go.mod h1:pXmCdeL2sEN6c4nlRoG4vdk/zpMH3DRMPXSQisuhPig=
+github.com/birdtable/go-shell v0.3.0 h1:9g4KMSg2jCzwj22qOC499G570cHuK9h73R8dEQ5R8s8=
+github.com/birdtable/go-shell v0.3.0/go.mod h1:pXmCdeL2sEN6c4nlRoG4vdk/zpMH3DRMPXSQisuhPig=
 github.com/birdtable/go-socket v0.9.4 h1:2VYQQgN6z7O05x5iNzHX6GxDy5Rrv4fVnGd7CguAfbw=
 github.com/birdtable/go-socket v0.9.4/go.mod h1:3Zdhcup89//b8E1rWAiUjGVWboKK1hEh+bHPhkQYu3s=
 github.com/birdtable/go-sql v0.4.1 h1:ScGtG6zODNbu8jW7IJGMEo4eSSVWJlRFW5OcT7zjPnA=

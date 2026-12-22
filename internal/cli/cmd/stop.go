@@ -145,7 +145,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	asked := fleetNow()
 	deadline, unheard := asked.Add(wait), asked.Add(min(deliverWait, wait))
 	for {
-		if why, ok := fl.Settled(a.Name, s.Request); ok {
+		if why, ok := fl.Settled(ctx, a.Name, s.Request); ok {
 			con.Info("%s", con.Note(why))
 			break
 		}
@@ -250,14 +250,14 @@ func dryStop(ctx context.Context, s stopping, midTurn bool) {
 
 // askStop writes s's request (D7, 1) and logs it.
 func askStop(ctx context.Context, fl *crew, s *stopping) int {
-	r, err := fl.Stand.Ask(s.Name, s.Session, callerOf(ctx))
+	r, err := fl.Stand.Ask(ctx, s.Name, s.Session, callerOf(ctx))
 	if err != nil {
 		s.Failed = fmt.Sprintf("could not write the stand-down request: %v", err)
 		return ui.Die("%s", s.Failed)
 	}
 	s.Request = r
 	con.Change("ask %s to stand down  session %s", s.Name, s.Session)
-	fl.Stand.Log(s.Name, loop.Requested, "asked by "+r.By, nil)
+	fl.Stand.Log(ctx, s.Name, loop.Requested, "asked by "+r.By, nil)
 	return 0
 }
 
@@ -292,7 +292,7 @@ func pastBound(fl *crew, s stopping, deadline, unheard time.Time, wait time.Dura
 // state it is in, and what its worktree holds that is not saved (B-661,
 // B-666). Its request stays, for the session to read.
 func unsettled(ctx context.Context, fl *crew, s stopping, waited time.Duration) string {
-	st := string(fl.AskedState(s.Name, s.Session, fl.World.Observed[s.Name].State))
+	st := string(fl.AskedState(ctx, s.Name, s.Session, fl.World.Observed[s.Name].State))
 	switch l, n, _ := liveOf(ctx, fl, s.Name, "", s.Session); {
 	case n == 0:
 		st = "not running in any process the runtime's list holds" // a state read was another session's, in the folder
@@ -351,8 +351,8 @@ func deliveredWord(fl *crew, name string, r loop.Request) string {
 // standing is a stop's and a park's side of the machine (loop.Stand).
 type standing struct{ fl *crew }
 
-func (m standing) Ask(agent, session, by string) (loop.Request, error) {
-	r, err := standdowns.Ask(m.fl.Dirs, m.fl.Roster.Project, agent, session, by, fleetNow())
+func (m standing) Ask(ctx context.Context, agent, session, by string) (loop.Request, error) {
+	r, err := standdowns.Ask(ctx, m.fl.Dirs, m.fl.Roster.Project, agent, standdowns.Request{Session: session, By: by, Asked: fleetNow()})
 	return asLoop(r), err
 }
 
@@ -360,23 +360,23 @@ func (m standing) Delivered(agent string, r loop.Request) bool {
 	return standdowns.Delivered(m.fl.Dirs, m.fl.Roster.Project, agent, standdowns.Request{Nonce: r.Nonce})
 }
 
-func (m standing) Refuse(agent string, r loop.Request) {
-	_ = standdowns.Refused(m.fl.Dirs, m.fl.Roster.Project, agent, standdowns.Request{Nonce: r.Nonce}) //nolint:errcheck // unmarked, the next stop reads this request as answered (B-110)
+func (m standing) Refuse(ctx context.Context, agent string, r loop.Request) {
+	_ = standdowns.Refused(ctx, m.fl.Dirs, m.fl.Roster.Project, agent, standdowns.Request{Nonce: r.Nonce}) //nolint:errcheck // unmarked, the next stop reads this request as answered (B-110)
 }
 
-func (m standing) Clear(agent string) {
-	_ = standdowns.Clear(m.fl.Dirs, m.fl.Roster.Project, agent) //nolint:errcheck // a stale request names an old session, which no hook answers
+func (m standing) Clear(ctx context.Context, agent string) {
+	_ = standdowns.Clear(ctx, m.fl.Dirs, m.fl.Roster.Project, agent) //nolint:errcheck // a stale request names an old session, which no hook answers
 }
 
-func (m standing) Live(agent, session string) (contract.State, bool) {
-	l, n, _ := liveOf(rootCtx(), m.fl, agent, "", session)
+func (m standing) Live(ctx context.Context, agent, session string) (contract.State, bool) {
+	l, n, _ := liveOf(ctx, m.fl, agent, "", session)
 	return l.State, n == 1 && l.Session == session
 }
 
 func (m standing) Dir(a plan.Agent) string { return workDir(m.fl, a) }
 
-func (m standing) Session(a plan.Agent, o plan.Observed, dir string) string {
-	session, _ := askedSession(rootCtx(), m.fl, a.Name, dir, recordedSession(m.fl, a.Name, o))
+func (m standing) Session(ctx context.Context, a plan.Agent, o plan.Observed, dir string) string {
+	session, _ := askedSession(ctx, m.fl, a.Name, dir, recordedSession(m.fl, a.Name, o))
 	return session
 }
 
@@ -385,22 +385,24 @@ func (standing) Unsaved(ctx context.Context, dir string, made bool) (string, spe
 	return why, spec.Settled{Dirty: st.Dirty, Unpushed: st.Unpushed}
 }
 
-func (m standing) Rebind(agent, session string) { rebindIfMoved(m.fl, agent, session) }
+func (m standing) Rebind(ctx context.Context, agent, session string) {
+	rebindIfMoved(ctx, m.fl, agent, session)
+}
 
 func (m standing) Retire(ctx context.Context, h spec.Handle, s spec.Settled) error {
 	return lifecycle.Retire(ctx, m.fl.Launcher, m.fl.Roster.Project, h, s)
 }
 
-func (m standing) Prune(ctx context.Context, agent string, stood bool) {
-	pruneStopped(ctx, m.fl, agent, stood)
+func (m standing) Prune(ctx context.Context, s loop.Stopping, stood bool) {
+	pruneStopped(ctx, m.fl, s, stood)
 }
 
 func (m standing) Gone(agent string) { waitGone(m.fl.report, agent) }
 
 func (m standing) Holds() plan.Holds { return holdsOf(m.fl.Dirs, m.fl.Roster.Project) }
 
-func (m standing) Log(agent string, e loop.Event, reason string, exit *int) {
-	logStopExit(rootCtx(), m.fl, agent, [...]string{ledger.Requested, ledger.Closed, ledger.RefusedStop, parkedAction, ledger.FailedAction}[e], reason, exit)
+func (m standing) Log(ctx context.Context, agent string, e loop.Event, reason string, exit *int) {
+	logStopExit(context.WithoutCancel(ctx), m.fl, agent, [...]string{ledger.Requested, ledger.Closed, ledger.RefusedStop, parkedAction, ledger.FailedAction}[e], reason, exit)
 }
 
 func (standing) Change(format string, a ...any) { con.Change(format, a...) }

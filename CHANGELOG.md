@@ -9,6 +9,53 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.5.1 (22 December 2026)
+
+skein does much less while nothing happens, and it runs on Windows itself for the first time, as a preview.
+
+This is the first 0.5 to download. v0.5.0 has a tag and was never published, since its release run was red on macOS, so what it changed is new here too: [its own notes](https://github.com/birdtable/skein/blob/v0.5.0/.changes/v0.5.0.md) say it line by line, and the list below is what came after it.
+
+- **The Engine acts when something happens.** A crash, a finished turn or a note reaches the one agent it is about, at once; the round over the whole fleet is only the backup. The Engine stops by itself once nothing has needed it for five minutes, and a command that needs it starts it again.
+- **Sending and looking are cheaper.** `skein send` plans from what the Engine last read, and `skein status` starts no git for a clone in which nothing moved. Each open database has lost four threads for each core.
+- **A fix for every system: the push gate.** Since v0.4.0 it judged the folder a session sat in, not the one the command ran in, so a push could pass a hold, or be refused by the wrong one. Each command is now judged in the folder it runs in. A push whose repo is set apart from its folder, and one run through `skein job`, are held where a plain push is.
+- **One folder, one agent.** A session is known by the folder it works in, however its path is written, and one in a folder below the agent's is seen too. No second session starts beside it, and `prune`, `remove` and `rename` leave its files alone.
+- **Less goes unsaid.** A start that ran though its launcher failed after it is kept in the ledger, a day's run log goes on when it is full, and a changed file that holds a roster's clone back is named.
+- **Windows is a preview.** It runs a fleet, built from source with a tmux such as psmux. Some of skein's tests still fail there, and v0.5.0's notes say what is not proven. WSL is still the tested way.
+
+Not in this version, though v0.5.0 said it would be: each fleet still has its own worker process. The code that moves it into the Engine is here, switched off, until it has run for longer.
+
+skein and skein-engine speak door 44: install both together, since a pair of different releases refuse each other, and restart the Engine after you update.
+
+**Before you update: make a backup.** The first 0.5 raises the version of skein's databases the first time its Engine opens them, and an older skein-engine does not start on them. To be able to go back, run `skein backup --to <folder> --apply` first, with the version you have. To go back, `skein restore` is not enough, since it needs the older Engine running. Stop the Engine (`skein engine stop --apply`), put the older programs in place and check the Engine is still stopped. In skein's state folder (`~/.local/state/skein`, or `$XDG_STATE_HOME/skein`), move `_machine/machine.duckdb` and each `<project>/fleet.duckdb`, with any `.wal` file beside them, somewhere safe. Copy the backup's `machine-<time>.duckdb` to `_machine/machine.duckdb` and each `fleet-<project>-<time>.duckdb` to `<project>/fleet.duckdb`. Then run `skein engine start --apply`. What was recorded since the backup is not in it.
+These steps come from reading the code; nobody has tried them from end to end yet.
+
+A build of v0.5.0 updates with no such step: the databases and the door are the same.
+
+- `skein remove` names the files git ignores in the worktree it deletes (an .env, a build folder), in its dry run and again just before. Where that list cannot be read, the worktree stays and remove says why.
+- A folder named in another case is now read as the one folder it is, where the system says so, as on Windows. A clone written `c:\code\fleet` in machine.toml and found as `C:\Code\Fleet` read as two, so the watch could fast-forward the main clone a roster's agents work in, which it leaves alone, and a roster opened by such a path said nothing of being behind its origin.
+- When a roster's clone is behind its origin and a person has changed a file in it since the watch last read it, each round now names that file (`skein.toml is changed and not committed`). It said the clone had changed while it was read, at every round, and never which file to commit.
+- A watch no longer takes a folder skein makes for itself for a change of the config. On Windows `State`, `Cache` and `plugins` are in the folder machine.toml is in, so a first watch ran a round that said `changed: ` and that folder, with nothing in the config changed. It now watches `machine.toml` and `machine.md` there by name.
+- Each database the Engine holds open no longer carries DuckDB's async threads, four for each core (48 on a machine of 12). With several fleets the Engine runs far fewer threads and takes a little less memory, and its reads and writes work as before.
+- On Windows, skein no longer warns that an agent's hooks can't run for want of `/bin/sh`: Git runs them with its own shell. A hook manager or `node` installed as `.exe` or `.cmd` is found on the PATH.
+- `task release` on Windows now runs changie and writes the batch. It says `batched` only after changie worked, on every system.
+- A day's run log takes lines past about 760 KB, where skein stopped writing them for the rest of the day. It is read whole up to 1 MiB, and a full day's log goes on in a further file of the day, `2026-12-09_02.md`, which is read as the newer one. While the fleet's writes fail, `skein log now` says the line is held and not written, since when and why, and after 3 minutes the lead of an agent whose line waits is told.
+- The ledger takes the line that says a lead was told of a hook that cannot run, so the lead is told once and not again at every start. The list of skein's own action words, which a ledger verifier reads, now holds `orchestrator` and `given` too.
+- The push gate now holds a push whose repo is set apart from the folder it runs in.
+- skein reads Claude Code 2.1.355 as tested: its session list has the keys and types of 2.1.312, so `status` and `doctor` no longer call a machine that runs it untested.
+- skein now knows a session by the folder it works in, however that folder is written. One started by hand in an agent's folder under another letter case (`c:\` for `C:\`) is the agent's to `skein start`, `status`, `prune` and `remove` where the system says the two are one folder, so no second session starts beside it. A session in a folder below the agent's, which `prune` and `remove` did not see, now keeps the agent's files, with the ones git ignores in its worktree, and is named; a start beside one goes ahead, and its plan says so in one line.
+- A push or a denied command after `skein job <name> --` is now held: the gate did not read it.
+- The push gate reads more ways of naming a program on Windows.
+- After the Engine has stopped by itself because nothing needed it, the next command that starts it no longer has every fleet read at once. A fleet is read when something of it moves, or at its safety round, and at once where its config, its ledger or a session moved while the Engine was down.
+- Fix: on Windows the push gate judges a push in the folder it runs in where the line goes up from a folder on a drive. `cd 'C:\a\b' && cd ..` was read as the session's own folder. A path that climbs above its drive, such as `../../../tmp/x`, is one only Git Bash can place, so the push is refused, and the answer says to name the folder with its drive. Also there: `/c/repo` is read as `C:/repo`, Git Bash's default.
+- While the list of projects can't be read, as when the Engine is down, a command that `SKEIN_PROJECT` names a fleet for stops and says so, where it ran on the `skein.toml` in the current folder though that was another fleet's. Every command that takes `--apply` waits up to 10 s for an Engine that is being restarted, as `skein send` does; the `skein engine` commands don't.
+- A start whose session ran though its launcher failed after it, as where tmux could not label or close it, is now kept in the ledger with what failed, so no later round starts the agent a second time. A line the ledger does not take is warned of in the output of the round or the command.
+- A session in an agent's folder is known by the short name Windows keeps for it too (`BUILDE~1` for `builder-2`), to `skein start`, `status`, `prune` and `remove`. `skein rename` no longer moves a worktree another session works in or below: it refuses and names the session. A clean `skein stop` deletes none of its agent's old scratch while another session works in the agent's folder.
+- On Windows, the fix skein prints for a config file it will not read now says a step needs an administrator, not root.
+- A proof's line that says `load=unread`, as one made on Windows does, is read again: its tiers' seconds were dropped with it. The load stays not read, never 0.
+- A round set off by one agent's event no longer reads the whole fleet as running outside skein's launcher, which left every agent alone until a later round.
+- A tool call that waits out an Engine restart keeps its own time for the answer. An Engine that came back late in the 10 s wait could have the call refused as slow.
+- Fix: the push gate and a deny rule know the program they name in any case, with `.exe` or without.
+- `skein engine stop` no longer spends 5 seconds waiting on its own fleets' workers before it tells them to end. On a busy machine that wait could make the stop fail with `process <pid> still holds the Engine's lock` though the Engine was stopping.
 ## v0.5.0 (22 December 2026)
 
 skein does much less while nothing happens, and it runs on Windows itself for the first time, as a preview.
@@ -22,6 +69,9 @@ skein does much less while nothing happens, and it runs on Windows itself for th
 Not in this version: each fleet still has its own worker process. It moves into the Engine in v0.5.1.
 
 skein and skein-engine speak door 44 in this release: install both together, since a pair of different releases refuse each other, and restart the Engine after you update.
+
+**Before you update: make a backup.** v0.5.0 raises the version of skein's databases the first time its Engine opens them, and an older skein-engine does not start on them. To be able to go back, run `skein backup --to <folder> --apply` first, with the version you have. To go back, `skein restore` is not enough, since it needs the older Engine running. Stop the Engine (`skein engine stop --apply`), put the older programs in place and check the Engine is still stopped. In skein's state folder (`~/.local/state/skein`, or `$XDG_STATE_HOME/skein`), move `_machine/machine.duckdb` and each `<project>/fleet.duckdb`, with any `.wal` file beside them, somewhere safe. Copy the backup's `machine-<time>.duckdb` to `_machine/machine.duckdb` and each `fleet-<project>-<time>.duckdb` to `<project>/fleet.duckdb`. Then run `skein engine start --apply`. What was recorded since the backup is not in it.
+These steps come from reading the code; nobody has tried them from end to end yet.
 
 - machine.toml's new `[push] gate = "light"` makes a branch push's hook run only the checks that start no compiler, the secret and name checks and the read-only scans, and leave the tests, the systems' lists and lint to the hosted run, which the hook's summary names as left to hosted CI. Unset, or `"full"`, the hook runs what it ran before. `SKEIN_PUSH_GATE` sets it for one push.
 - `skein up` and `skein plan` fetch the phase file while they read the fleet, not after it, so a fleet with a phase no longer waits for that fetch before its plan: about 0.9 s of up on a machine with four fleets. They still read the phase as the remote holds it now.

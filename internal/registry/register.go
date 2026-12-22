@@ -37,7 +37,7 @@ func Register(d paths.Dirs, name, file string, now time.Time) (bool, error) {
 }
 
 // Up starts the Engine of d's state folder and waits for its socket, as a
-// command's start does; the binary wires it (cmd/skein/wire_engineclient.go).
+// command's start does; the binary wires it (cmd/internal/wire/wire_engineclient.go).
 // A writer that finds the Engine not answering calls it once and writes
 // again, and with none wired, or one that can't start it, the write
 // refuses, naming why.

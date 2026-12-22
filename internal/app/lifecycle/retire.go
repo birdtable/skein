@@ -17,10 +17,12 @@ type Remover interface {
 // A Retiring is what `skein remove --apply` does with the folder of an
 // agent it takes out of the roster: Remove, a worktree skein added that is
 // clean and pushed, or Kept, why it stays. Both empty is no folder there.
+// Ignored is what a removal deletes that git ignores there.
 type Retiring struct {
 	Main, Dir string
 	Remove    bool
 	Kept      string
+	Ignored   []string
 }
 
 // RetireWorktree is what w's folder comes to as its agent leaves the roster,

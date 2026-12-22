@@ -72,7 +72,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		}
 		return writeNow(ctx, w, nowRuns(fl, r.Repo, r.Folder()), a.Team, who, text)
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the run log is written by the fleet's worker under the Engine, and this fleet has none: "+names.Expand(names.Tool+" {engine} start"))))
 	}

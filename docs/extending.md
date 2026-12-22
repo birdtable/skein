@@ -53,7 +53,7 @@ by method, and runs its suite.
 2. Register it: tmux and Superset register into the `spec.Launchers` they are given
    (`tmux.Register`), and a launcher that hosts only one runtime's command line, as
    `internal/adapters/launcher/claudebg` does, registers itself into the registry it is
-   given (`claudebg.Register`). Its `cmd/skein/wire_<name>.go` registers it into a
+   given (`claudebg.Register`). Its `cmd/internal/wire/wire_<name>.go`, a function `Commands` there calls, registers it into a
    `spec.Launchers` of its own and hands that to `wireLaunchers`, which puts it in
    `spec.Wired` wrapped by `edges.WrapLauncher`, so every call it makes is recorded
    (`TestEveryAdapterIsWrapped`). The wrapper carries only `spec.Launcher`'s methods: a

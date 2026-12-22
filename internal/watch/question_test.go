@@ -59,7 +59,7 @@ func TestARecordedQuestionIsKeptAndToldToItsLeadNotAPerson(t *testing.T) {
 	var to []string
 	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return now }, Notifier: push,
 		Notify: routes, Unattended: true,
-		Post: func(_ paths.Dirs, _, agent string, n spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, agent string, n spec.InboxNote) error {
 			posted, to = append(posted, n), append(to, agent)
 			return nil
 		}}

@@ -41,9 +41,8 @@
 # It holds no secret. Its token reads the repository's contents, go-lib keeps no credential in the git config and only reads Go's caches.
 # Every job that runs skein's tests takes its modules through the public Go module proxy alone, as a
 # program that imports skein fetches them (.github/ci/prepare.sh). go-lib's other jobs use Go's
-# default proxy until birdtable/ci#67 lets the call pin it. Only standard runners, which are free on a public repo. Every action and called workflow is
-# pinned to a full commit sha; the comment names birdtable/ci's branch and the day of the commit,
-# as it has no release.
+# default proxy until birdtable/ci#67 lets the call pin it. Only standard runners, which are free on a public repo. birdtable/ci is
+# called at main, so its fixes reach the next run; an outside action is pinned to a full commit sha.
 name: test
 
 on:
@@ -80,7 +79,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     permissions:
       contents: read
-    uses: birdtable/ci/.github/workflows/go-lib.yml@a46dbc584e4c02468156a8cc0f14cd79fb9aaa85 # main
+    uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
       select: domain
       # skein's selection, gta and its policy, read from the head against the base: every file it
@@ -241,7 +240,13 @@ jobs:
         {"task": "ci-new-tests-3"}, {"task": "ci-new-tests-4"},
         {"task": "ci-new-tests-5"}, {"task": "ci-new-tests-6"},
         {"task": "ci-new-tests-7"}, {"task": "ci-new-tests-8"},
-        {"task": "ci-new-tests-9"}, {"task": "ci-new-tests-10"}, {"task": "ci-os-files"}]
+        {"task": "ci-new-tests-9"}, {"task": "ci-new-tests-10"},
+        {"task": "ci-new-tests-11"}, {"task": "ci-new-tests-12"},
+        {"task": "ci-new-tests-13"}, {"task": "ci-new-tests-14"},
+        {"task": "ci-new-tests-15"}, {"task": "ci-new-tests-16"},
+        {"task": "ci-new-tests-17"}, {"task": "ci-new-tests-18"},
+        {"task": "ci-new-tests-19"}, {"task": "ci-new-tests-20"},
+        {"task": "ci-os-files"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green, and on a
@@ -256,7 +261,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@efd5139522dc7e9e458aa7936a994758f6516d3e # main
+      - uses: birdtable/ci/actions/verdict@main
         with:
           # On a draft labelled ci:full the call ends green having run no test, so verdict reads one
           # failed need named for why in its place.

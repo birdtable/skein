@@ -120,7 +120,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	path, _ := marks.Path(envDirs(t), "acme", "builder")
-	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+liveB+`", "file_path": "`+path+`"}`))
+	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+liveB+`", "file_path": `+js(path)+`}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
 	if code := Hook("claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
@@ -155,7 +155,7 @@ func TestAStopOnAnAgentThatNeverReadsItEndsWithinItsBoundNamingWhatItAsked(t *te
 	swap(t, &deliverWait, 100*time.Millisecond)
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: time.Hour}) })
 	for _, want := range []string{
-		"builder has not settled in 100ms: session 11111111 (pid 1) is idle",
+		"builder has not settled in 100ms: session 11111111 (pid " + fmt.Sprint(alive()) + ") is idle",
 		"not delivered: no hook of that session has read it",
 		"its worktree holds what is not saved: 1 changed path not committed",
 	} {

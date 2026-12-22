@@ -142,7 +142,7 @@ func TestAStartALimitHoldsSaysUntilWhenAndIsNoNeed(t *testing.T) {
 func TestAnAgentAStopHoldsIsHeldByYouNeverPaused(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
-	if err := plan.HoldsAt(cfg.Dirs.State, "acme").HoldStopped([]string{"builder-2"}, "stop", readtest.Now); err != nil {
+	if err := plan.HoldsAt(cfg.Dirs.State, "acme").HoldStopped(t.Context(), []string{"builder-2"}, "stop", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
@@ -168,10 +168,10 @@ func TestAParkedOrAsleepAgentIsNotHeldByYou(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
 	holds := plan.HoldsAt(cfg.Dirs.State, "acme")
-	if err := holds.HoldParked("builder-2", "operator", "", readtest.Now); err != nil {
+	if err := holds.HoldParked(t.Context(), "builder-2", "operator", "", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := holds.HoldAsleep("shop-lead", readtest.Now); err != nil {
+	if err := holds.HoldAsleep(t.Context(), "shop-lead", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})

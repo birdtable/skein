@@ -82,7 +82,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 		}
 	}
 	keep := stepsFor(p, o.Name)
-	keep.Warnings = fl.homeWrites(ctx, keep)
+	keep.Warnings = append(fl.homeWrites(ctx, keep), fl.beside(ctx, keep)...)
 	if o.JSON {
 		// The exit is the human form's: a queued or held start ends on its
 		// action's code in both, so a script reads one.

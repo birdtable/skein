@@ -154,7 +154,7 @@ func BoundLive(b state.Binding, agent string, reads []spec.SessionRead) (spec.Se
 		if rd.Err != nil {
 			continue
 		}
-		if got, _ := state.Match(rd, "", one); got != "" {
+		if got, _ := state.Match(rd, "", one, nil); got != "" {
 			return rd, true
 		}
 	}

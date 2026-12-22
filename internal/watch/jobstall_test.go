@@ -32,7 +32,7 @@ func TestJobStallNote(t *testing.T) {
 	var posted []spec.InboxNote
 	var to []string
 	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return now },
-		Post: func(_ paths.Dirs, _, agent string, n spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, agent string, n spec.InboxNote) error {
 			posted, to = append(posted, n), append(to, agent)
 			return nil
 		}}

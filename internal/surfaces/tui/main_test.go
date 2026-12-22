@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // helperEnv makes the test binary run the app on its pty, for TestPtyXterm, instead of
@@ -39,8 +40,8 @@ func TestMain(m *testing.M) {
 			// the interrupt comes once the app has drawn, as a kill from
 			// outside would, and a timer leaves the app's loop free
 			time.AfterFunc(3*time.Second, func() {
-				if p, err := os.FindProcess(os.Getpid()); err == nil {
-					_ = p.Signal(os.Interrupt)
+				if err := standin.Note(os.Getpid()).Signal(os.Interrupt); err != nil {
+					panic(err) // no interrupt was sent, so the test would wait for nothing
 				}
 			})
 		}
@@ -49,7 +50,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	// the binary wires them (cmd/skein/wire_transcript.go, wire_claude.go),
+	// the binary wires them (cmd/internal/wire/wire_transcript.go, wire_claude.go),
 	// so the screens read the transcripts as a person's would
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(claude.SessionFiles{})

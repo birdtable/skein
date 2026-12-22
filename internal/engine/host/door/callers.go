@@ -11,10 +11,13 @@ import (
 
 // callers is who calls the door: each call open now, a reader following the
 // commits among them, and when the last one ended. The Engine's own calls,
-// its workers' and its check of its own door, are left out, and so is "are
-// you up", which asks for nothing.
+// a loop's inside it among them, and its workers' are left out, and so is
+// "are you up", which asks for nothing.
 type callers struct {
-	mu   sync.Mutex
+	mu sync.Mutex
+	// own is whether a call with these headers is this process's own, nil
+	// for none.
+	own  func(http.Header) bool
 	now  func() time.Time
 	open map[string]int
 	last time.Time
@@ -39,7 +42,7 @@ func (c *callers) count(next http.Handler) http.Handler {
 			return
 		}
 		who := asker(r.Header.Get(spec.EngineAskerHeader))
-		own := who == WorkerAsker || who == spec.EngineProgram
+		own := who == WorkerAsker || c.own != nil && c.own(r.Header)
 		if !c.enter(r, who, own) {
 			refuse(w, http.StatusServiceUnavailable, fmt.Errorf("%w: it is stopping, since nothing needed it", spec.ErrEngineDown))
 			return

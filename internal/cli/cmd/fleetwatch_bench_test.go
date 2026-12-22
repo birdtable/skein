@@ -44,7 +44,7 @@ func BenchmarkAHeldFleetsRound(b *testing.B) {
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	ctx := context.Background()
 	nudged := map[string]int{}
-	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, func(string, ...any) {})
+	bg := beside.New(b.Context(), fl.Dirs, fl.Roster.Project, fl.Now, func(string, ...any) {})
 	defer bg.Wait()
 	b.ReportAllocs()
 	b.ResetTimer()

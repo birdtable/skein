@@ -1,10 +1,10 @@
 gui/502/dev.skein.acme = {
 	active count = 1
-	path = /Users/you/Library/LaunchAgents/dev.skein.acme.plist
+	path = /Users/someone/Library/LaunchAgents/dev.skein.acme.plist
 	type = LaunchAgent
 	state = running
 
-	program = /Users/you/.local/bin/skein
+	program = /Users/someone/.local/bin/skein
 	runs = 6
 	pid = 41448
 	immediate reason = semaphore

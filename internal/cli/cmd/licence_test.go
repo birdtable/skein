@@ -31,11 +31,11 @@ maker = { kind = "builder", repo = "me/acme" }
 	p.worktree(t, "maker")
 	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "" })
 	work = t.TempDir()
-	cfg := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein")
+	cfg := filepath.Join(envDirs(t).Config)
 	if err := os.MkdirAll(cfg, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"work\", dir = \""+work+"\" }]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(p.claude, "agents"), 0o700); err != nil {

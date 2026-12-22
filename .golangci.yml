@@ -1415,7 +1415,7 @@ linters:
       - path: ^internal/domain/roster/roster_test\.go$
         linters: [paralleltest]
       # skein's lint baseline: a finding on a line no ticket can fix in place, each row
-      # Cmd's one read of skein's folders, a global that cmd/skein wires, until the
+      # Cmd's one read of skein's folders, a global that cmd/internal/wire sets, until the
       # commands are handed a Dirs by the root.
       - path: ^internal/cli/cmd/dirs\.go$
         linters: [gochecknoglobals]

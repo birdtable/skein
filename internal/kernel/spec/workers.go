@@ -18,6 +18,10 @@ type Fleet struct {
 	File string
 	Env  map[string]string
 	Kept bool
+	// RestedAt is when the Engine stopped by itself, nothing of any fleet's
+	// alive, where this fleet's worker is its first since then: its first
+	// round waits for something to move. Zero for every other worker.
+	RestedAt time.Time
 }
 
 // Same is whether f and g are one fleet, as listed: name, file and
@@ -41,13 +45,19 @@ type FleetList interface {
 }
 
 // Workers is what the Engine runs its workers with: one per fleet Fleets
-// lists, each a process of its own, so a fault in one ends no other.
+// lists, each a process of its own unless Inside is set, so a fault in one
+// ends no other.
 type Workers struct {
 	// Program is the worker's program, by its full path, and Args what it
 	// runs a fleet with. Env is a fleet's worker's whole environment.
 	Program string
 	Args    func(Fleet) []string
 	Env     func(Fleet) []string
+	// Inside, when not nil, is a fleet's worker in this process, run in
+	// Program's place until its context ends, which carries the fleet's Env
+	// and its roster's folder: a step (kernel/step), so a panic in it is how
+	// that fleet's worker ended and no other's. nil runs Program.
+	Inside func(ctx context.Context, f Fleet) error
 	// Log, when not nil, is the file a run's stdout and stderr are appended
 	// to, its folder made, opened for each run and closed after it.
 	Log func(Fleet) (string, error)
@@ -65,6 +75,10 @@ type Workers struct {
 	// held, said once, until its fleet is listed anew. Most 0 is no bound.
 	Most   int
 	Window time.Duration
+	// RestedAt is when the Engine's last run stopped by itself, where this
+	// one follows it, zero else: the first worker of each kept fleet on the
+	// first list is told it (Fleet.RestedAt), and none after.
+	RestedAt time.Time
 	// Say is told each start, end and read that failed.
 	Say func(format string, a ...any)
 	// Keeping, when not nil, is told each listed fleet's keeping state.

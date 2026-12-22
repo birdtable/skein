@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	atomicfile "github.com/birdtable/go-files/write"
 )
@@ -118,7 +119,7 @@ func copyDatabase(ctx context.Context, c *sql.Conn, part string) (err error) {
 	if err != nil {
 		return err
 	}
-	return closeOnce(copied)
+	return closeBounded(part, closeWait+time.Second, copied)
 }
 
 // removePart removes a part file, its log and the folder it was written

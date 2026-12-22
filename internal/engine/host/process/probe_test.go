@@ -51,7 +51,7 @@ type posted struct {
 	refuse error
 }
 
-func (p *posted) Post(_, _, agent string, n spec.InboxNote) error {
+func (p *posted) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	if p.refuse != nil {
 		return p.refuse
 	}

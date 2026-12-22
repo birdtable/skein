@@ -108,8 +108,8 @@ finds the Engine down asks once more after half a second, since a swap leaves a 
 neither Engine holds the lock. A planned restart says so for as long as that moment lasts:
 `skein engine restart`, an `up` that starts the unit again and an install's swap the login unit
 brings back leave a mark, `engine/restarting.json` in skein's state folder, and while it is
-there a tool call waits as above though nothing holds the lock, and so does `skein send`. The
-Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
+there a tool call waits as above though nothing holds the lock, and so does every `skein`
+command that takes `--apply`, the `skein engine` ones aside. The Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
 old counts for nothing. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
 doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
 in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
@@ -318,6 +318,12 @@ Each fleet's ledger gets a `rested` line, and the next command that needs the En
 tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
 engine` and `skein status` say whether start at login is on, and what keeps the Engine up, when it
 will stop, or how it last stopped.
+
+The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
+timer was set. Each fleet is read at its first event, or at its safety round. It is read at once
+where something moved while the Engine was down (its config, a line of its ledger, a session), where
+any of that can't be read, and after every other end of the Engine: a person's stop, a crash, or an
+upgrade.
 
 An Engine its login unit started never stops by itself, and with the unit installed every start
 goes through it, a command's too: `skein up --apply --watch` on a Mac installs it, so there the

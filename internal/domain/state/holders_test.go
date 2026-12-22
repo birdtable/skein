@@ -202,15 +202,15 @@ func TestRunningIsTheAgentsLiveSessionWhoeverStartedIt(t *testing.T) {
 		{Record: spec.Session{PID: 9, SessionID: "s4", Name: "hub", Cwd: dir}},
 	}
 	claims := []spec.Session{{PID: 79564, SessionID: "s1"}, {PID: 77, Name: "hub"}, {PID: 78, SessionID: "s2"}}
-	hs, unread := Running(reads, claims, "hub", dir, "s1", alive)
+	hs, unread := Running(reads, claims, Seat{"hub", dir, "s1"}, alive, nil)
 	if len(unread) != 0 || len(hs) != 2 || hs[0].PID != 30 || hs[1].PID != 79564 || hs[0].Started.IsZero() {
 		t.Fatalf("running: %+v, unread %v", hs, unread)
 	}
-	if hs, _ := Running(nil, claims, "hub", dir, "", alive); len(hs) != 0 {
+	if hs, _ := Running(nil, claims, Seat{"hub", dir, ""}, alive, nil); len(hs) != 0 {
 		t.Errorf("a fresh start with no session matched %+v", hs)
 	}
 	reads = append(reads, spec.SessionRead{Record: spec.Session{PID: 8, Name: "hub", Cwd: dir}})
-	if _, unread := Running(reads, nil, "hub", dir, "", alive); len(unread) != 1 || !strings.Contains(unread[0], "pid 8") {
+	if _, unread := Running(reads, nil, Seat{"hub", dir, ""}, alive, nil); len(unread) != 1 || !strings.Contains(unread[0], "pid 8") {
 		t.Errorf("an unread liveness: %v", unread)
 	}
 }

@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -134,7 +135,7 @@ func importDatabase(ctx context.Context, part, dir string) (*sql.DB, error) {
 	}
 	// IMPORT takes no bound value: the path is quoted as a string literal.
 	if _, err := db.ExecContext(ctx, "IMPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"'"); err != nil {
-		return nil, errors.Join(fmt.Errorf("read the database into its copy: %w", err), closeOnce(db))
+		return nil, errors.Join(fmt.Errorf("read the database into its copy: %w", err), closeBounded(part, closeWait+time.Second, db))
 	}
 	return db, nil
 }

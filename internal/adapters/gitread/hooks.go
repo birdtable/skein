@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -238,6 +239,11 @@ type HookFinding = spec.HookFinding
 // it, a shim of a manager the repo does not track, a hook that does nothing,
 // and a hook that could not be read. It reads nothing more and runs nothing.
 func (h Hooks) Findings(path string) []HookFinding {
+	return h.findings(path, filepath.Separator)
+}
+
+// findings is Findings on a system whose path separator is sep.
+func (h Hooks) findings(path string, sep rune) []HookFinding {
 	var out []HookFinding
 	for _, hk := range h.Hooks {
 		f := HookFinding{Hook: hk.Name, Path: hk.Path}
@@ -246,7 +252,7 @@ func (h Hooks) Findings(path string) []HookFinding {
 			out = append(out, f)
 			continue
 		}
-		if hk.Interpreter != "" && !OnPath(hk.Interpreter, path) {
+		if hk.Interpreter != "" && !interpreterFound(hk.Interpreter, path, sep) {
 			g := f
 			g.Kind, g.Need = HookInterpreter, hk.Interpreter
 			out = append(out, g)
@@ -257,7 +263,7 @@ func (h Hooks) Findings(path string) []HookFinding {
 			out = append(out, f)
 		case hk.Manager != "":
 			for _, m := range managers {
-				if m.name == hk.Manager && m.bin != "" && !OnPath(m.bin, path) {
+				if m.name == hk.Manager && m.bin != "" && !onPath(m.bin, path, sep) {
 					f.Kind, f.Need = HookNeedsProgram, m.bin
 					out = append(out, f)
 				}
@@ -270,21 +276,47 @@ func (h Hooks) Findings(path string) []HookFinding {
 	return out
 }
 
-// OnPath is whether name resolves to an executable file: a path as it is, a
-// name in a folder of path (a list as the OS writes it).
-func OnPath(name, path string) bool {
+// interpreterFound is whether a hook naming interpreter runs on path. Git for
+// Windows runs a hook by the last part of its first line's path, so /bin/sh
+// is its own sh and /usr/local/bin/node is the node on the PATH.
+func interpreterFound(interpreter, path string, sep rune) bool {
+	if sep != '\\' {
+		return onPath(interpreter, path, sep)
+	}
+	switch name := pathpkg.Base(interpreter); name {
+	case "bash", "dash", "perl", "sh": // Git for Windows ships these and finds them itself
+		return true
+	default:
+		return onPath(name, path, sep)
+	}
+}
+
+// OnPath is whether name resolves to a program: a path as it is, a name in a
+// folder of path (a list as the OS writes it).
+func OnPath(name, path string) bool { return onPath(name, path, filepath.Separator) }
+
+func onPath(name, path string, sep rune) bool {
 	if strings.Contains(name, "/") {
-		return executable(name)
+		return program(name, sep)
 	}
 	for _, d := range filepath.SplitList(path) {
-		if d != "" && executable(filepath.Join(d, name)) {
+		if d != "" && program(filepath.Join(d, name), sep) {
 			return true
 		}
 	}
 	return false
 }
 
-func executable(p string) bool {
+// program is whether p is a file a session can run. Windows keeps no
+// executable bit: there a program is a file, under its own name or with the
+// ending a program or a package manager's wrapper has.
+func program(p string, sep rune) bool {
+	if sep == '\\' {
+		return slices.ContainsFunc([]string{"", ".exe", ".cmd", ".bat"}, func(end string) bool {
+			st, err := os.Stat(p + end)
+			return err == nil && st.Mode().IsRegular()
+		})
+	}
 	st, err := os.Stat(p)
 	return err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0
 }

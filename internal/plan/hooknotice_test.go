@@ -26,7 +26,7 @@ func (hooked) HookFindings(_ context.Context, dir, _ string) ([]spec.HookFinding
 // leads is a spec.Inbox that keeps each note posted, by agent.
 type leads struct{ notes map[string][]spec.InboxNote }
 
-func (l *leads) Post(_, _, agent string, n spec.InboxNote) error {
+func (l *leads) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	l.notes[agent] = append(l.notes[agent], n)
 	return nil
 }

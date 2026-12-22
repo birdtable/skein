@@ -6,7 +6,10 @@ package loop
 // worker's rounds and a stop's waits read the whole fleet, so a quiet fleet
 // of forty asked a few thousand times a minute. A read asks once an agent.
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // notesRead is a crew's Mail for one read: each agent's held notes asked
 // once, and asked again only after the crew writes to that agent's inbox.
@@ -34,19 +37,19 @@ func (m *notesRead) Held(project, agent string) (Held, error) {
 	return h, err
 }
 
-func (m *notesRead) Drop(project, agent, id, why string, at time.Time) error {
+func (m *notesRead) Drop(ctx context.Context, project, agent, id, why string, at time.Time) error {
 	delete(m.held, notesKey(project, agent))
-	return m.Mail.Drop(project, agent, id, why, at)
+	return m.Mail.Drop(ctx, project, agent, id, why, at)
 }
 
-func (m *notesRead) Post(project, agent string, n Note) error {
+func (m *notesRead) Post(ctx context.Context, project, agent string, n Note) error {
 	delete(m.held, notesKey(project, agent))
-	return m.Mail.Post(project, agent, n)
+	return m.Mail.Post(ctx, project, agent, n)
 }
 
-func (m *notesRead) Kick(project, agent string, at time.Time) error {
+func (m *notesRead) Kick(ctx context.Context, project, agent string, at time.Time) error {
 	delete(m.held, notesKey(project, agent))
-	return m.Mail.Kick(project, agent, at)
+	return m.Mail.Kick(ctx, project, agent, at)
 }
 
 // readNotesOnce puts c's Mail behind one read's answers and returns what

@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -48,22 +49,27 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 }
 
 // Park is a round's park of a, for the start act names: the hold,
-// then the close, in the round that planned it. A failed close lets the hold
-// go, and it runs on.
+// then the close and its line, one act of ctx's step, in the round that
+// planned it. A failed close lets the hold go, and it runs on.
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
 	if why := c.stillIdle(ctx, a, o, "was parked"); why != "" {
 		return LeftAsItWas + why, nil
 	}
 	holds := c.Stand.Holds()
-	if err := holds.HoldParked(a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
-		return "", fmt.Errorf("holding it parked: %w", err)
-	}
-	if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
-		_ = holds.LetGo(a.Name) //nolint:errcheck,contextcheck // the close's failure is what is said; the holds' calls bound their own wait
-		return "", fmt.Errorf("closing it: %w", err)
+	if err := step.Act(ctx, func(ctx context.Context) error {
+		if err := holds.HoldParked(ctx, a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()); err != nil {
+			return fmt.Errorf("holding it parked: %w", err)
+		}
+		if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+			_ = holds.LetGo(ctx, a.Name) //nolint:errcheck // the close's failure is what is said
+			return fmt.Errorf("closing it: %w", err)
+		}
+		c.Stand.Log(ctx, a.Name, Parked, "parked: "+act.Reason, nil)
+		return nil
+	}); err != nil {
+		return "", err
 	}
 	c.Stand.Gone(a.Name)
-	c.Stand.Log(a.Name, Parked, "parked: "+act.Reason, nil)
 	return "parked to make room", nil
 }
 
@@ -75,19 +81,19 @@ func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.O
 // and nothing was closed.
 func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, by string, reread func(context.Context), within time.Duration) (string, error) {
 	holds := c.Stand.Holds()
-	if err := holds.HoldParked(a.Name, by, "", c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
+	if err := holds.HoldParked(ctx, a.Name, by, "", c.Now()); err != nil {
 		return "", NotHeld{fmt.Errorf("could not hold %s parked, so nothing was closed: %w", a.Name, err)}
 	}
 	reread(ctx)
 	if why := c.Unparkable(a); why != "" || ctx.Err() != nil {
-		_ = holds.LetGo(a.Name) //nolint:errcheck,contextcheck // the holds' calls bound their own wait; it runs on, and a hold left keeps it down only once it ends
+		_ = holds.LetGo(ctx, a.Name) //nolint:errcheck // it runs on, and a hold left keeps it down only once it ends
 		if why == "" {
 			why = a.Name + " is not parked, and is left as it was: reading what runs took past " + within.String()
 		}
 		return why, nil
 	}
 	if err := c.Launcher.Close(context.WithoutCancel(ctx), c.World.Observed[a.Name].Handle, time.Second); err != nil {
-		_ = holds.LetGo(a.Name) //nolint:errcheck,contextcheck // the holds' calls bound their own wait; the close's failure is what is said
+		_ = holds.LetGo(ctx, a.Name) //nolint:errcheck // the close's failure is what is said
 		return "", fmt.Errorf("could not close %s: %w", a.Name, err)
 	}
 	c.Stand.Gone(a.Name)
@@ -106,7 +112,7 @@ func (c *Crew) ParkForNotes(ctx context.Context, name string, reread func(contex
 		return "", false
 	}
 	why := "parked at its prompt by " + plan.BySkein + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"
-	c.Stand.Log(name, Parked, why, nil)
+	c.Stand.Log(ctx, name, Parked, why, nil)
 	return why, true
 }
 

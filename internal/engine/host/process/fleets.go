@@ -45,7 +45,13 @@ type Fleets struct {
 	lastUse map[string]time.Time
 	usedBy  map[string]string
 	closing map[string]chan struct{}
-	ends    closings // the closes running now (endlimit.go)
+	// ended is set as the engine closes its databases to stop: none opens
+	// after (openOne).
+	ended bool
+	// restedAt is when the run before this one stopped by itself, zero
+	// where it ended in another way (runs.go).
+	restedAt time.Time
+	ends     closings // the closes running now (endlimit.go)
 	// copyWait is how long the stop's closes wait for copying (closeAll).
 	copyWait time.Duration
 	sends    spec.SendLog // the machine's database, under mu: a restore changes it
@@ -510,16 +516,26 @@ func (f *Fleets) Sends() (spec.SendLog, error) {
 // closeAll closes every database still open, the fleets' and the machine's,
 // as the engine stops. What holds copying is waited for, but keeps no other
 // database open meanwhile: past copyWait the rest are closed first, and what
-// was opened again while waiting is closed after.
+// was opened again while waiting is closed after. None opens after that: an
+// act that a fleet's loop inside this process was left with may still write,
+// and no one would close what it opened.
 func (f *Fleets) closeAll() error {
 	if f.holdCopies(cmp.Or(f.copyWait, closeLimit/4)) {
 		defer f.copying.Unlock()
-		return f.closeOpen()
+		return f.closeLast()
 	}
 	err := f.closeOpen()
 	f.copying.Lock()
 	defer f.copying.Unlock()
-	return errors.Join(err, f.closeOpen())
+	return errors.Join(err, f.closeLast())
+}
+
+// closeLast is closeOpen, with none to open again (openOne).
+func (f *Fleets) closeLast() error {
+	f.mu.Lock()
+	f.ended = true
+	f.mu.Unlock()
+	return f.closeOpen()
 }
 
 // closeOpen closes the databases open now side by side, so one whose close

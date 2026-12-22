@@ -1,6 +1,9 @@
 package loop
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // A Note is one note held in an agent's inbox, as a round judges it.
 type Note struct {
@@ -34,18 +37,25 @@ type Held struct {
 	Withheld func(now time.Time) bool
 }
 
+// Out is why a note was taken out unread, by whom and when.
+type Out struct {
+	Why, By string
+	At      time.Time
+}
+
 // Mail is the agents' inboxes, the operator's focus and the record of what
-// became of a note: what a round takes from the machine for its notes.
+// became of a note: what a round takes from the machine for its notes. Each
+// write is an act of ctx's step, and ctx's end does not stop it.
 type Mail interface {
 	Held(project, agent string) (Held, error)
-	Drop(project, agent, id, why string, at time.Time) error
-	Post(project, agent string, n Note) error
-	Kick(project, agent string, at time.Time) error
+	Drop(ctx context.Context, project, agent, id, why string, at time.Time) error
+	Post(ctx context.Context, project, agent string, n Note) error
+	Kick(ctx context.Context, project, agent string, at time.Time) error
 	// Focus is, by agent, the operator's focus on it, no entry or none
 	// where it is not with it, with def the length of a focus typed with none.
 	Focus(project string, agents []string, now time.Time, def time.Duration) map[string]Focus
 	// Dropped and Released record a note taken out unread, and one
 	// delivered after a focus held it.
-	Dropped(project, agent string, n Note, why, by string, at time.Time)
-	Released(project, agent, id string, held time.Duration, at time.Time)
+	Dropped(ctx context.Context, project, agent string, n Note, out Out)
+	Released(ctx context.Context, project, agent, id string, held time.Duration, at time.Time)
 }

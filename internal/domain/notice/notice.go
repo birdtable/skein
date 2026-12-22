@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // An Ask is something open this round that a person may be told of: its
@@ -475,13 +476,26 @@ func (r Round) markCut(ctx context.Context, rows []spec.Notice) []error {
 
 // sendBatch sends b as one message and keeps each of its rows, sent or
 // failed, in the store and in rows at its index. A failed send is tried
-// again after a wait that doubles.
-func (r Round) sendBatch(ctx context.Context, b, rows []spec.Notice, at map[noticeKey]int) (bool, []error) {
+// again after a wait that doubles. It is one act of ctx's step: a round left
+// behind sends nothing, and what it had begun to send has its rows, so the
+// next round does not send it again.
+func (r Round) sendBatch(ctx context.Context, b, rows []spec.Notice, at map[noticeKey]int) (sent bool, errs []error) {
+	err := step.Act(ctx, func(ctx context.Context) error {
+		sent, errs = r.sendAndKeep(ctx, b, rows, at)
+		return nil
+	})
+	return sent, appendErr(errs, err)
+}
+
+// sendAndKeep is sendBatch's act. The rows are kept though ctx ended as b was
+// sent: it went.
+func (r Round) sendAndKeep(ctx context.Context, b, rows []spec.Notice, at map[noticeKey]int) (bool, []error) {
 	var errs []error
 	text, err := r.text(b)
 	if err == nil {
 		err = r.Send(ctx, b, text)
 	}
+	kept := context.WithoutCancel(ctx)
 	for _, n := range b {
 		n.Attempts, n.Tried = n.Attempts+1, r.Now
 		if err != nil {
@@ -492,7 +506,7 @@ func (r Round) sendBatch(ctx context.Context, b, rows []spec.Notice, at map[noti
 		} else {
 			n.State, n.Err, n.Sent, n.Failing = spec.NoticeSent, "", r.Now, time.Time{}
 		}
-		if perr := r.Store.PutNotice(ctx, n); perr != nil {
+		if perr := r.Store.PutNotice(kept, n); perr != nil {
 			errs = append(errs, perr)
 			continue
 		}

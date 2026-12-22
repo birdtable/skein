@@ -72,13 +72,13 @@ type applied struct {
 
 func (x *applied) deps() Deps {
 	return Deps{Launcher: x.l, Runtime: &claude.Claude{Alive: proc.Alive},
-		Spec: func(a Agent) (spec.StartSpec, error) {
+		Spec: func(_ context.Context, a Agent) (spec.StartSpec, error) {
 			if a.Name == "broken" {
 				return spec.StartSpec{}, errors.New("its worktree is not there")
 			}
 			return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name}, nil
 		},
-		Record: func(_ paths.Dirs, e config.Effective, flags ...string) error {
+		Record: func(_ context.Context, _ paths.Dirs, e config.Effective, flags ...string) error {
 			x.record = append(x.record, e.Agent)
 			if x.flags == nil {
 				x.flags = map[string][]string{}
@@ -86,7 +86,7 @@ func (x *applied) deps() Deps {
 			x.flags[e.Agent] = flags
 			return nil
 		},
-		Log: func(l spec.LedgerLine) error { x.lines = append(x.lines, l); return nil },
+		Log: func(_ context.Context, l spec.LedgerLine) error { x.lines = append(x.lines, l); return nil },
 		NewID: func() (string, error) {
 			x.ids++
 			return "0f1e2d3c-4b5a-4968-8776-65544332211" + string(rune('0'+x.ids%10)), nil
@@ -177,7 +177,7 @@ func TestEachStepOfAStartCanFailAndSaysWhich(t *testing.T) {
 	}{
 		"close": {Action{Do: Restart, Then: Start, Agent: "b"}, func(_ *Deps, l *fakelauncher.Launcher) { l.Fail["close"] = boom }, "closing its dead pane"},
 		"record": {Action{Do: Start, Agent: "b"}, func(d *Deps, _ *fakelauncher.Launcher) {
-			d.Record = func(paths.Dirs, config.Effective, ...string) error { return boom }
+			d.Record = func(context.Context, paths.Dirs, config.Effective, ...string) error { return boom }
 		}, "recording its config"},
 		"id":      {Action{Do: Start, Agent: "b"}, func(d *Deps, _ *fakelauncher.Launcher) { d.NewID = func() (string, error) { return "", boom } }, "boom"},
 		"runtime": {Action{Do: Start, Agent: "b"}, func(d *Deps, _ *fakelauncher.Launcher) { d.NewID = func() (string, error) { return "not-a-uuid", nil } }, "not a UUID"},
@@ -193,7 +193,7 @@ func TestEachStepOfAStartCanFailAndSaysWhich(t *testing.T) {
 	}
 	x := &applied{l: fakelauncher.New()}
 	d := x.deps()
-	d.Log, d.Now, d.Launched = nil, nil, func(Agent, string) error { return boom }
+	d.Log, d.Now, d.Launched = nil, nil, func(context.Context, Agent, string) error { return boom }
 	if res := Apply(ctx, Plan{Project: "acme", Actions: []Action{{Do: Start, Agent: "b"}}}, []Agent{agent("b", "builder", "", "", 0, 0)}, nil, d); res[0].Err != "" {
 		t.Errorf("a lost session id is not a failed start: %+v", res)
 	}
@@ -388,7 +388,7 @@ func TestApplyTrustsTheDirectoriesItAddsBeforeTheStart(t *testing.T) {
 	var asked []string
 	d := x.deps()
 	d.Runtime = addTruster{Runtime: d.Runtime, asked: &asked, l: x.l}
-	d.Spec = func(a Agent) (spec.StartSpec, error) {
+	d.Spec = func(_ context.Context, a Agent) (spec.StartSpec, error) {
 		return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name, AddDirs: []string{"/box/fleet", "/box/scratch"}}, nil
 	}
 	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
@@ -436,7 +436,7 @@ func TestApplyWritesNoTrustWhenTrustFoldersIsFalse(t *testing.T) {
 	var asked []string
 	d := x.deps()
 	d.Runtime = bothTruster{truster{Runtime: d.Runtime, asked: &asked, l: x.l}, addTruster{asked: &asked, l: x.l}}
-	d.Spec = func(a Agent) (spec.StartSpec, error) {
+	d.Spec = func(_ context.Context, a Agent) (spec.StartSpec, error) {
 		return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name, AddDirs: []string{"/box/fleet"}}, nil
 	}
 	d.NoTrust = true

@@ -208,7 +208,7 @@ func TestARunUnderWayIsSaidAndNotRunTwice(t *testing.T) {
 // inbox is a spec.Inbox that keeps each note posted, by whom it is for.
 type inbox struct{ notes []string }
 
-func (i *inbox) Post(_, _, agent string, n spec.InboxNote) error {
+func (i *inbox) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	i.notes = append(i.notes, agent+": "+n.Text)
 	return nil
 }

@@ -7,6 +7,7 @@ package spec
 // facts/inbox: a store is reached through its port, never imported.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -35,8 +36,10 @@ type InboxNote struct {
 
 // An Inbox is where notes wait for an agent.
 type Inbox interface {
-	// Post appends n to the agent's inbox under the state folder state.
-	Post(state, project, agent string, n InboxNote) error
+	// Post appends n to the agent's inbox under the state folder state, as an
+	// act of ctx's step: refused once the step was left, and never for ctx's
+	// end.
+	Post(ctx context.Context, state, project, agent string, n InboxNote) error
 	// Pending is how many notes wait, undelivered, for the agent, under the
 	// state folder state. It is an error and never 0 when it could not be
 	// read.
@@ -53,7 +56,7 @@ type InboxLister interface {
 // An InboxNudger is an Inbox that can nudge a running agent's hook to
 // deliver what is held for it, delivering nothing of its own.
 type InboxNudger interface {
-	Nudge(state, project, agent string) error
+	Nudge(ctx context.Context, state, project, agent string) error
 }
 
 var (
