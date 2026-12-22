@@ -138,6 +138,9 @@ type ProjectSummary struct {
 	Total    int `json:"total"`
 	NeedsYou int `json:"needsYou"`
 	Failed   int `json:"failed"` // stopped unexpectedly
+	// Unread is the declared agents whose state was not read: in none of the
+	// counts above, and never off (R5). Null where its roster was not read.
+	Unread *int `json:"unread"`
 	// Heartbeat is turns a minute across the project, the last 30 minutes.
 	Heartbeat *float64 `json:"heartbeat"`
 	// TokensToday is input plus output across the project since local midnight.

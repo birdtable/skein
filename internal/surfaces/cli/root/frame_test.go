@@ -80,6 +80,12 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	if !strings.Contains(out.String(), "A project writes its agents down once") || !strings.Contains(out.String(), names.Status) {
 		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
 	}
+	// the app's own words, which its frame holds in colour or in plain text
+	for _, drawn := range []string{"\x1b", "[Fleets]", "All fleets", "Needs you", "↵"} {
+		if strings.Contains(out.String(), drawn) {
+			t.Errorf("bare skein off a terminal drew the app's screen, %q:\n%s", drawn, out.String())
+		}
+	}
 	// it ends on skein's table of endings, the one docs/exit-codes.md is written from
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), ending.Summary()) {
 		t.Errorf("help does not end on the table %q:\n%s", ending.Summary(), out.String())
@@ -132,20 +138,21 @@ func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:parallelte
 	}
 }
 
-// skein tui is listed in help under the commands a person comes for, by its
-// name in names.
+// skein tui is out of the help: bare skein is the app now, and the old name
+// only refuses, naming it, for one release.
 //
-// What it costs when this fails: the terminal app is built and nobody finds it.
-func TestHelpListsTui(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+// What it costs when this fails: help offers a name that only says to type
+// another.
+func TestHelpHidesTui(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	for _, c := range newRoot("", "").Commands() {
 		if c.Name() == names.TUI {
-			if c.GroupID != groupMain || c.Hidden {
-				t.Errorf("skein %s is in group %q, hidden %v", names.TUI, c.GroupID, c.Hidden)
+			if !c.Hidden {
+				t.Errorf("skein %s is listed in help", names.TUI)
 			}
 			return
 		}
 	}
-	t.Errorf("help lists no skein %s", names.TUI)
+	t.Errorf("no skein %s to refuse with", names.TUI)
 }
 
 func sameSet(a, b []string) bool {

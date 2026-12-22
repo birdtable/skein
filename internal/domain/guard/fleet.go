@@ -71,9 +71,9 @@ func (g Cap) Check(_ context.Context, s contract.Start) contract.Verdict {
 		return unreadV("the project's cap is %d, and skein.toml must give one of at least 1", g.Max)
 	}
 	if s.Fleet.Running >= g.Max {
-		return refusedV("cap %d reached (%d running)", g.Max, s.Fleet.Running)
+		return refusedV("cap %d reached (%d running)", g.Max, s.Fleet.Running).At(s.Fleet.Running, g.Max)
 	}
-	return contract.Verdict{Reason: fmt.Sprintf("%d of cap %d running", s.Fleet.Running, g.Max)}
+	return contract.Verdict{Reason: fmt.Sprintf("%d of cap %d running", s.Fleet.Running, g.Max)}.At(s.Fleet.Running, g.Max)
 }
 
 // Share is each team's share of the cap: floor(share × cap) seats, and at
@@ -100,7 +100,7 @@ func (g Share) Check(_ context.Context, s contract.Start) contract.Verdict {
 	}
 	seats, n := contract.Seats(share, g.Cap), s.Fleet.ByTeam[s.Team]
 	if n >= seats {
-		return refusedV("team %s's share %g of cap %d is %d, and %d run", s.Team, share, g.Cap, seats, n)
+		return refusedV("team %s's share %g of cap %d is %d, and %d run", s.Team, share, g.Cap, seats, n).At(n, seats)
 	}
 	return contract.Verdict{Reason: fmt.Sprintf("team %s: %d of %d seats", s.Team, n, seats)}
 }
@@ -120,7 +120,7 @@ func (KindMax) Check(_ context.Context, s contract.Start) contract.Verdict {
 		return v
 	}
 	if n := s.Fleet.ByKind[s.Kind]; n >= s.KindMax {
-		return refusedV("kind %s runs %d of its max %d", s.Kind, n, s.KindMax)
+		return refusedV("kind %s runs %d of its max %d", s.Kind, n, s.KindMax).At(n, s.KindMax)
 	}
 	return contract.Verdict{Reason: fmt.Sprintf("kind %s: %d of max %d", s.Kind, s.Fleet.ByKind[s.Kind], s.KindMax)}
 }
@@ -209,13 +209,15 @@ func (g Machine) Check(_ context.Context, s contract.Start) contract.Verdict {
 		return unreadV("the machine's sessions could not be counted: %s", s.Fleet.MachineUnread)
 	}
 	if s.Fleet.Machine >= *g.Cap {
-		return refusedV("machine cap %d reached (%s)", *g.Cap, byProject(s.Fleet.MachineBy))
+		return refusedV("machine cap %d reached (%s)", *g.Cap, byProject(s.Fleet.MachineBy)).At(s.Fleet.Machine, *g.Cap)
 	}
 	if ok, kept := (Places{Total: *g.Cap, Floors: g.Floors, Held: s.Fleet.MachineBy}).Take(s.Project); !ok {
-		return refusedV("machine cap %d: other fleets' floors keep %d of its places, and %d are free (%s)",
-			*g.Cap, kept, *g.Cap-s.Fleet.Machine, byProject(s.Fleet.MachineBy))
+		v := refusedV("machine cap %d: other fleets' floors keep %d of its places, and %d are free (%s)",
+			*g.Cap, kept, *g.Cap-s.Fleet.Machine, byProject(s.Fleet.MachineBy)).At(s.Fleet.Machine, *g.Cap)
+		v.Level.Kept = kept
+		return v
 	}
-	return contract.Verdict{Reason: fmt.Sprintf("%d of machine cap %d", s.Fleet.Machine, *g.Cap)}
+	return contract.Verdict{Reason: fmt.Sprintf("%d of machine cap %d", s.Fleet.Machine, *g.Cap)}.At(s.Fleet.Machine, *g.Cap)
 }
 
 func byProject(m map[string]int) string {
