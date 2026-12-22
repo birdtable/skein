@@ -55,7 +55,7 @@ func TestStatusSaysThePruneThatRuns(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t), Cache: isolate.TempDir(t)}
 	at := time.Date(2026, 12, 14, 12, 1, 0, 0, time.UTC)
 	stop := make(chan struct{})
-	r := beside.New(d, "acme", func() time.Time { return at }, nil)
+	r := beside.New(t.Context(), d, "acme", func() time.Time { return at }, nil)
 	r.Start(context.Background(), "prune", time.Hour, func(context.Context) (string, error) { <-stop; return "", nil })
 	w, unread := WorkerOf(d, "acme", nil)
 	if got := w.Running(); len(got) != 1 || got[0] != "prune running since 12:01Z" || len(unread) > 1 {

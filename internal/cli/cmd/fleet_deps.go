@@ -56,7 +56,9 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 		Woke: func(ctx context.Context, a plan.Agent) error {
 			return holdsOf(fl.Dirs, fl.Roster.Project).LetGo(ctx, a.Name)
 		},
-		Claim:   func(agent string) (func(), bool) { return loop.Claim(fl.Roster.Project, agent) },
+		Claim: func(ctx context.Context, agent string) (func(), bool) {
+			return loop.Claim(ctx, fl.Roster.Project, agent)
+		},
 		Outside: fl.outside()}
 }
 

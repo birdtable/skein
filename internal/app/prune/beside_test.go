@@ -20,7 +20,7 @@ func round(ctx context.Context, s Scheduled, bg *beside.Runner, bound time.Durat
 	if s.Due() == "" {
 		return false
 	}
-	release, err := s.Hold()
+	release, err := s.Hold(ctx)
 	if err != nil {
 		return false
 	}
@@ -60,7 +60,7 @@ func TestASlowPruneLeavesTheRoundsTimeUnchanged(t *testing.T) {
 			}
 			return nil, ctx.Err()
 		}}
-	bg := beside.New(d, "tidy", time.Now, nil)
+	bg := beside.New(t.Context(), d, "tidy", time.Now, nil)
 	// the walk blocks until walked, closed only below: the round returning
 	// at all, the walk still kept as running, is the round not waiting on it
 	if !round(context.Background(), s, bg, time.Minute) {
@@ -73,7 +73,7 @@ func TestASlowPruneLeavesTheRoundsTimeUnchanged(t *testing.T) {
 	if last, err := agentdir.LastPruned(d.State); err != nil || !last.IsZero() {
 		t.Fatalf("the mark while the walk runs: %v, %v; want none until it ends", last, err)
 	}
-	if round(context.Background(), s, beside.New(paths.Dirs{Cache: isolate.TempDir(t)}, "shop", time.Now, nil), time.Minute) {
+	if round(context.Background(), s, beside.New(t.Context(), paths.Dirs{Cache: isolate.TempDir(t)}, "shop", time.Now, nil), time.Minute) {
 		t.Fatal("another fleet's round started a second prune while one ran")
 	}
 	close(walked)

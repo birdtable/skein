@@ -110,7 +110,7 @@ type Deps struct {
 	// Claim, when set, claims a start of agent for the fleet, and is false
 	// where a start of it is in flight already (loop.Claim): Apply makes no
 	// second. nil claims nothing.
-	Claim func(agent string) (release func(), ok bool)
+	Claim func(ctx context.Context, agent string) (release func(), ok bool)
 	// Outside, when set, runs slow outside the fleet's turn its caller
 	// holds, and takes the turn again before it returns: Apply makes each
 	// claimed start's folder and launch there, so a round waits on no git
@@ -165,7 +165,7 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 	if d.Claim == nil {
 		return d.each(ctx, p.Project, p.Actions, by, obs, pr)
 	}
-	claimed, release := d.claim(p.Actions)
+	claimed, release := d.claim(ctx, p.Actions)
 	defer release()
 	var out []Result
 	var inTurn, launches []Action
@@ -201,14 +201,14 @@ const LaunchInFlight = "its start is in flight already: left to that start, whic
 // claim claims each agent acts start, true where this Apply claimed it and
 // false where a start of it is in flight already, and answers the release
 // of every claim it took.
-func (d Deps) claim(acts []Action) (map[string]bool, func()) {
+func (d Deps) claim(ctx context.Context, acts []Action) (map[string]bool, func()) {
 	claimed := map[string]bool{}
 	var releases []func()
 	for _, act := range acts {
 		if _, seen := claimed[act.Agent]; seen || !act.Starts() {
 			continue
 		}
-		release, ok := d.Claim(act.Agent)
+		release, ok := d.Claim(ctx, act.Agent)
 		claimed[act.Agent] = ok
 		releases = append(releases, release)
 	}

@@ -6,11 +6,13 @@ package prune
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Scheduled is one round's look at the Engine's prune: the fleet's own
@@ -66,8 +68,15 @@ func (s Scheduled) Next() time.Time {
 
 // Hold takes the machine's one Engine's prune for a prune Due says runs:
 // agentdir.ErrPruning where another process's runs now, which this round
-// leaves to it.
-func (s Scheduled) Hold() (release func(), err error) { return agentdir.HoldPrune(s.Dirs.State) }
+// leaves to it. It is let go too where ctx's step, the one the prune runs in
+// and not the round that found it due, is left.
+func (s Scheduled) Hold(ctx context.Context) (release func(), err error) {
+	release, err = agentdir.HoldPrune(s.Dirs.State)
+	if err != nil {
+		return nil, err
+	}
+	return step.Hold(ctx, release)
+}
 
 // Prune plans each roster's agents' folders, the fleet's own and every
 // registered project's, a stopped fleet's too, and deletes what each plan
@@ -100,21 +109,22 @@ func (s Scheduled) Prune(ctx context.Context) (gone []Item, failed []string) {
 		gone = append(gone, went...)
 	}
 	if s.Weights != nil {
-		if err := s.Weights.Save(s.Dirs.State); err != nil {
+		if err := step.Act(ctx, func(context.Context) error { return s.Weights.Save(s.Dirs.State) }); err != nil {
 			failed = append(failed, "the prune's weights were not kept, so the next one walks every folder: "+err.Error())
 		}
 	}
 	if ctx.Err() != nil {
 		return gone, failed
 	}
-	if err := agentdir.MarkPruned(s.Dirs.State, s.Now); err != nil {
+	if err := step.Act(ctx, func(context.Context) error { return agentdir.MarkPruned(s.Dirs.State, s.Now) }); err != nil {
 		failed = append(failed, "the prune's mark was not written, so the next round prunes again: "+err.Error())
 	}
 	return gone, failed
 }
 
 // apply deletes items one at a time, each in the fleet's turn where Turn is
-// set, and stops where ctx ends: what went, and what could not.
+// set, and stops where ctx ends or its step is left: what went, and what
+// could not.
 func (s Scheduled) apply(ctx context.Context, items []Item) (went []Item, errs []error) {
 	for _, it := range items {
 		if ctx.Err() != nil {
@@ -127,8 +137,14 @@ func (s Scheduled) apply(ctx context.Context, items []Item) (went []Item, errs [
 				break
 			}
 		}
-		errs = append(errs, Apply([]Item{it})...)
+		err := step.Act(ctx, func(context.Context) error { return errors.Join(Apply([]Item{it})...) })
 		release()
+		if errors.Is(err, step.ErrLeft) {
+			break // it was not deleted, and nor is the rest
+		}
+		if err != nil {
+			errs = append(errs, err)
+		}
 		went = append(went, it)
 	}
 	return went, errs
@@ -143,7 +159,7 @@ func (s Scheduled) Run(ctx context.Context) (gone []Item, failed []string) {
 	if why == "" {
 		return nil, nil
 	}
-	release, err := s.Hold()
+	release, err := s.Hold(ctx)
 	if err != nil {
 		return nil, nil
 	}

@@ -73,7 +73,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	feed := newCapture(ctx, fl)
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
-	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
+	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
 	defer bg.Wait()
 	rows := rowsAfter(ctx, &fl, clocks.anchor)
 	var rd *engine.Round
