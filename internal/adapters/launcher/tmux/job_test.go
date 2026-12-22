@@ -25,6 +25,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
+// niceOf prints the nice of the process its last word names, 0 for perl's own.
+const niceOf = `perl -e 'print getpriority(0, $ARGV[0])'`
+
 // HoldJob gives each record the id of the command's tree as
 // soon as the command runs, a tree whose leader leads the command's group,
 // so skein job can write it into the slot for jobs.Stop; with no record it
@@ -57,16 +60,19 @@ func TestAHeldJobReportsTheTreeItLeads(t *testing.T) { //nolint:paralleltest // 
 // the job strictly below it. A holder already at nice 10 or more (a
 // runner's test process) is in the low band: go-proc's low start is the
 // nice of the thread that starts the job plus 10, and that thread can be at
-// 0 where the process's own, which ps reads, is 10, so the job is held to
+// 0 where the process's own is 10, so the job is held to
 // no higher than the holder's nice, the same band, which is right.
 //
 // What it costs when this fails: a heavy run at the caller's own priority
 // slows every hook while it runs.
+//
+// It asks perl, which both systems ship, and not ps: macOS runs no setuid
+// program behind a job's signal block, where this test runs too.
 func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // serial: HoldJob forwards the process's own interrupt and terminate, and reads jobLeft, which another test swaps
 	ni := func(pid string) int {
-		out, err := exec.CommandContext(t.Context(), "sh", "-c", `ps -o ni= -p "$0"`, pid).Output() //nolint:gosec // reads the nice of this test's own process
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", niceOf+` "$0"`, pid).Output() //nolint:gosec // reads the nice of this test's own process
 		if err != nil {
-			t.Fatalf("ps: %v", err)
+			t.Fatalf("the nice of %s: %v", pid, err)
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(string(out)))
 		if err != nil {
@@ -75,7 +81,7 @@ func TestAHeldJobRunsBelowItsCaller(t *testing.T) { //nolint:paralleltest // ser
 		return n
 	}
 	file := filepath.Join(isolate.TempDir(t), "nice")
-	code, err := HoldJob(context.Background(), io.Discard, []string{"sh", "-c", "sh -c 'ps -o ni= -p $$' > " + file})
+	code, err := HoldJob(context.Background(), io.Discard, []string{"sh", "-c", niceOf + " 0 > " + file + "; exit $?"})
 	if err != nil || code != 0 {
 		t.Fatalf("exit %d, %v", code, err)
 	}

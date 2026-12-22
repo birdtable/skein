@@ -1,0 +1,4 @@
+body: |-
+  - On macOS a command run by `skein job` can signal only the processes of its own run, so a test that kills by a wrong number no longer ends skein, your agents' sessions or your terminals. Where macOS can't hold a command to that, `skein job` refuses to run it and says why. Inside such a run macOS also refuses `ps`, `sudo` and a program that starts a sandbox of its own. A job that has to signal other processes, a restart or a deploy, sets `signals_outside = true` under its `[jobs.<name>]` in machine.toml.
+  - On Linux and Windows a job runs as before, and `skein job` now says in one line that its command can signal any process of yours.
+time: 2026-12-22T19:00:00.000000+01:00

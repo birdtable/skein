@@ -227,6 +227,38 @@ warn of a rule that catches more than one, of an example two jobs catch and of o
 like a gate that no job catches. Only these lines are tested: skein reads no tool's file, a
 package.json or a Makefile, to find them. With no examples, nothing is listed.
 
+## A job's signals
+
+On macOS a command run by `skein job`, and everything it starts, can signal only the processes of
+its own run. A signal to any other process fails with "operation not permitted", so a test that
+kills by a wrong number ends nothing of yours. This is for accidents, not for a program you do not
+trust: the command can still ask launchd or a daemon to act, and an agent can edit machine.toml.
+
+Where macOS can't hold a command to that, `skein job` does not run it. It ends refused and says
+why; where macOS says so only as the command starts, it ends 126 with the reason. `doctor` warns of
+it before any job runs.
+
+Two kinds of program do not work inside such a run, because macOS refuses them there: one that
+starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. A run
+that ends red says so in its last line. `SKEIN_JOB_CONFINED=1` in the command's environment says it is
+inside one.
+
+A job whose commands have to signal other processes, a restart or a deploy, opts out:
+
+```
+# ~/.config/skein/machine.toml
+[jobs.restart]
+slots = 1
+signals_outside = true   # its commands can signal any process of yours
+```
+
+`check`, `doctor` and `skein job` name each job that opts out. A command's own flags can't.
+
+On Linux and Windows skein does not do this yet. The command runs as it always has, and `skein job`
+says `this run is not confined, it can signal any process of yours` with why. A job that opts out
+says the same. The reason is also in the slot (`skein job --json`) and in the run's `job taken`
+line in the ledger, as `unconfined`.
+
 ## A repo's setup step
 
 A repo whose worktrees each need a command run before work starts (an install) says so in
