@@ -1,0 +1,5 @@
+body: |-
+  - `skein engine` no longer names itself as why the Engine is up. A round of the Engine's rest that
+    fell while it was answering could say "skein engine is connected" in place of the real reason, or of
+    when it stops.
+time: 2026-12-22T19:30:00Z
