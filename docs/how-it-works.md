@@ -264,7 +264,8 @@ over with `skein up --apply --watch` has it from then on; any other gets it with
 `send` or other command that acts, and keeps it until the Engine stops. The worker sleeps until the
 Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
 only from then until `skein down` takes the fleet back, which ends the worker, so a fleet nobody
-handed over is never reconciled. Such a fleet's
+handed over is never reconciled. The Engine tells that fleet's leads so once, after 3 minutes, while
+their sessions run, and `skein status` says it while an agent is up. Such a fleet's
 commands each run from the roster and in the environment of the shell they were typed in; a fleet
 handed over runs them in the environment it was handed over with. A worker is replaced only when its
 fleet is handed over from another roster file or environment than the worker runs with.
