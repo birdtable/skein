@@ -207,7 +207,7 @@ func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
 		row   string
 		page  []string
 	}{
-		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "the oldest here 4 hours ago"}},
+		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "Measured today."}},
 		"one never":   {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{}), "1.5 GiB · backed up 3 hours ago · 1 never backed up", []string{"512 MiB     never backed up"}},
 		"never":       {sizes, taken(spec.DatabaseBackup{}, spec.DatabaseBackup{}), "1.5 GiB · never backed up", nil},
 		"one unread":  {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Error: "no such folder"}), "1.5 GiB · backed up 3 hours ago · 1 backup unread", []string{"its backup is unread: no such folder"}},

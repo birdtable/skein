@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -94,8 +95,15 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 		return tui.Did{Unsure: true, Says: "skein " + args[0] + " did not finish: " + why}
 	}
 	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
+	unsure := code == ending.Code(ending.NotReady) || code != 0 && silent
+	if why := failedWith(errs); code != 0 && why != "" {
+		says = why
+		if strings.Contains(why, proc.NoWayOut) { // nothing was started there, for sure
+			says, unsure = "this terminal can't start it. Open a new one from the Start menu and run "+reasons.StartEngine()+" --apply.", false
+		}
+	}
 	return tui.Did{
-		OK: code == 0, Says: says, Unsure: code == ending.Code(ending.NotReady) || code != 0 && silent,
+		OK: code == 0, Says: says, Unsure: unsure,
 		Queued: code == ending.Code(ending.Refused) && strings.HasPrefix(says, args[1]+" is queued"),
 	}
 }
@@ -121,6 +129,25 @@ func (h appHand) Pausable(ctx context.Context) tui.Pausable {
 		}
 	}
 	return tui.Pausable{N: n}
+}
+
+// failedWith is the last failure a command said on stderr, "" for none: what
+// it stopped on, where stdout ends on the step it was at. Warnings beside it
+// are no reason.
+func failedWith(errs string) string {
+	const opens = "error: "
+	why, in := "", false
+	for l := range strings.Lines(errs) {
+		l = strings.TrimRight(l, "\r\n")
+		if rest, ok := strings.CutPrefix(l, opens); ok {
+			why, in = rest, true
+		} else if rest, ok := strings.CutPrefix(l, strings.Repeat(" ", len(opens))); ok && in {
+			why += " " + strings.TrimSpace(rest)
+		} else {
+			in = false
+		}
+	}
+	return strings.TrimSpace(why)
 }
 
 // closingLine is a command's last line without the word it opens on, from

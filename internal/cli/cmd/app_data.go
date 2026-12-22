@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -166,7 +167,7 @@ func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.Ma
 	}
 	page.Lines = append(page.Lines, tui.MacLine{})
 	if !measured.IsZero() {
-		page.Lines = append(page.Lines, tui.MacLine{Text: "The Engine measures the sizes once in a while, the oldest here " + doctor.Age(now.Sub(measured)) + " ago.", Dim: true})
+		page.Lines = append(page.Lines, tui.MacLine{Text: measuredOn(measured, now), Dim: true})
 	}
 	if b.unread != "" {
 		page.Lines = append(page.Lines, tui.MacLine{Text: "The backups are unread: " + b.unread, Dim: true})
@@ -176,6 +177,23 @@ func dataRowOf(sizes []spec.DatabaseGrowth, b backupsRead, now time.Time) tui.Ma
 	}
 	r.Page = page
 	return r
+}
+
+// measuredOn is the day the oldest size on the page was measured, as a person
+// counts days: by the clock of the place now is in.
+func measuredOn(at, now time.Time) string {
+	day := func(t time.Time) time.Time {
+		y, m, d := t.In(now.Location()).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	switch days := int(day(now).Sub(day(at)) / (24 * time.Hour)); {
+	case days <= 0:
+		return "Measured today."
+	case days == 1:
+		return "Measured yesterday."
+	default:
+		return "Measured " + strconv.Itoa(days) + " days ago."
+	}
 }
 
 // databaseName is a database as a person knows it: its fleet, or this

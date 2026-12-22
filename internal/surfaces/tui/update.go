@@ -105,7 +105,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case appliedMsg:
 		m.applied(msg.err)
 	case tea.PasteMsg:
-		m.typeFolder(msg.Content)
+		m.paste(msg.Content)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {

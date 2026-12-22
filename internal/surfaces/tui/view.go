@@ -322,6 +322,9 @@ func (m *Model) barKeys() []widgets.Key {
 			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
 		}
 	default:
+		if m.canStartEngine() {
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
+		}
 		if m.maker != nil {
 			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
 		}

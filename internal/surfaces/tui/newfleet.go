@@ -161,14 +161,10 @@ func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	return true
 }
 
-// typeFolder adds typed or pasted text to the folder being edited, up to its
-// first line end or control character.
+// typeFolder adds typed or pasted text to the folder being edited.
 func (m *Model) typeFolder(text string) {
 	if m.screen != ScreenNewFleet || !m.nf.typing {
 		return
-	}
-	if at := strings.IndexFunc(text, func(r rune) bool { return r < ' ' }); at >= 0 {
-		text = text[:at]
 	}
 	before, after := m.nf.halves()
 	m.nf.set(append(before, []rune(text)...), after)
