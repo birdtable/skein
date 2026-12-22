@@ -34,9 +34,6 @@ type proofBench struct {
 
 func newProofBench(t *testing.T) *proofBench {
 	t.Helper()
-	if _, err := exec.LookPath("sh"); err != nil {
-		t.Skip("no sh")
-	}
 	tmp := isolate.TempDir(t)
 	machine := map[string]string{
 		"XDG_CONFIG_HOME": isolate.TempDir(t), "XDG_STATE_HOME": isolate.TempDir(t), "XDG_DATA_HOME": isolate.TempDir(t),
@@ -95,7 +92,7 @@ func mustLook(t *testing.T, name string) string {
 	t.Helper()
 	p, err := exec.LookPath(name)
 	if err != nil {
-		t.Skip("no " + name)
+		t.Fatalf("no %s: %v", name, err)
 	}
 	return p
 }
@@ -112,7 +109,7 @@ func (b *proofBench) write(path, body string, mode os.FileMode) {
 
 func (b *proofBench) git(dir string, args ...string) string {
 	b.t.Helper()
-	c := exec.Command("git", args...)
+	c := exec.CommandContext(b.t.Context(), "git", args...) //nolint:gosec // git, with this test's own arguments
 	c.Dir, c.Env = dir, b.env
 	out, err := c.CombinedOutput()
 	if err != nil {
@@ -134,7 +131,7 @@ func (b *proofBench) commit(name string) (tree string) {
 func (b *proofBench) log(lines ...string) {
 	b.t.Helper()
 	path := filepath.Join(b.seed, "docs", "runs", b.today+".md")
-	old, _ := os.ReadFile(path) //nolint:errcheck // the seed wrote it
+	old, _ := os.ReadFile(path) // the seed wrote it
 	b.write(path, string(old)+strings.Join(lines, "\n")+"\n", 0o600)
 	b.git(b.seed, "commit", "-q", "-am", "a verdict")
 	b.git(b.seed, "push", "-q", "origin", "main")

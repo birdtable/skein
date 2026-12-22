@@ -7,13 +7,14 @@ package hook
 // no runtime's file (P12).
 
 import (
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Runtime is the runtime word on the hook line.
-const Runtime = "claude"
+// Runtime is the runtime word on the hook line: hookask's.
+const Runtime = hookask.Runtime
 
 // Claude's event names (hooks): app/hooks's, where Record reads them (#940).
 const (
@@ -57,14 +58,14 @@ const (
 // that delivers the notes held while the session started (#398, B-600):
 // asyncRewake, as FileChanged's, so its exit 2 wakes a session idle at
 // its prompt, and apart from the brief's entry, which must answer first.
-const WakeAtBind = "wake"
+const WakeAtBind = hookask.WakeAtBind
 
 // WaitAtStop is the word after Stop on its second entry, the one that
 // waits while the session sits at its prompt and wakes it when a watched
 // file changes, read by its size and time, not by a file event, which a
 // loaded fseventsd drops: asyncRewake, so its exit 2 wakes the idle
 // session, as FileChanged's would have.
-const WaitAtStop = "wait"
+const WaitAtStop = hookask.WaitAtStop
 
 // Closed are the guards that fail closed, with Claude's own switch,
 // onFailure "block" (v2.1.295+): a hook that can't start, times out or

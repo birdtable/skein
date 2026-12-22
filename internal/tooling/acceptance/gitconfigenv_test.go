@@ -162,7 +162,7 @@ func mustLook(t *testing.T, name string) string {
 	t.Helper()
 	p, err := exec.LookPath(name)
 	if err != nil {
-		t.Skip("no " + name)
+		t.Fatalf("no %s: %v", name, err)
 	}
 	return p
 }
