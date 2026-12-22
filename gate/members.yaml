@@ -1,9 +1,12 @@
 # The members of skein's gate: one line each, with its tier,
 # its kind, the Taskfile task that runs it (run), its cost in seconds on the fleet's Mac (the
 # order a summary lists failures in), the CPUs it holds (weight), the systems it runs on (os),
-# whether it needs the network (net), and full: true for a member a branch push leaves to the
-# push to main. after names a member it waits
-# for. Each member's time limit is its row in gate/budgets.yaml, which hatch budget judges.
+# whether it needs the network (net), full: true for a member a branch push leaves to the
+# push to main, and compiles: true for a branch member that starts a compiler or a test, which a
+# light push (machine.toml's [push] gate = "light", or SKEIN_PUSH_GATE=light) leaves to the
+# hosted run. after names a member it waits
+# for. required: true is a member no system skips. Each member's time limit is its row in
+# gate/budgets.yaml, which hatch budget judges.
 #
 # go tool -modfile=tools/task.mod task <tier> runs a tier: its own members and every tier's
 # before it, all of them past the first red, then gate summary. The hooks run the tiers through
@@ -18,18 +21,20 @@ members:
   # runs static checks that take seconds and, of the tests, only the repo's own checks and the
   # tests the branch adds or changes (new-tests): every other test,
   # build and scan of the tree is full, in the push to main and in verify, proven once on the drain.
+  # A light push runs the members that start no compiler alone, and names the others in its summary
+  # as left to hosted CI.
   - {id: armed, tier: pre-push, kind: other, run: armed, cost: 1, os: [darwin, linux, windows], net: false}
-  - {id: names, tier: pre-push, kind: scan, run: names, cost: 5, os: [darwin, linux], net: false}
+  - {id: names, tier: pre-push, kind: scan, run: names, cost: 5, os: [darwin, linux, windows], net: false, required: true}
   - {id: merge-subjects, tier: pre-push, kind: scan, run: merge-subjects, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: register-placeholder, tier: pre-push, kind: other, run: register-placeholder, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: golden-ticket, tier: pre-push, kind: other, run: golden-ticket, cost: 1, os: [darwin, linux, windows], net: false}
   - {id: budget-rise, tier: pre-push, kind: other, run: budget-rise, cost: 1, os: [darwin, linux, windows], net: false}
-  - {id: repo-checks, tier: pre-push, kind: scan, run: repo-checks, cost: 5, os: [darwin, linux, windows], net: false}
-  - {id: new-tests, tier: pre-push, kind: tests, run: new-tests, cost: 10, os: [darwin, linux, windows], net: false}
+  - {id: repo-checks, tier: pre-push, kind: scan, run: repo-checks, cost: 5, os: [darwin, linux, windows], net: false, compiles: true}
+  - {id: new-tests, tier: pre-push, kind: tests, run: new-tests, cost: 10, os: [darwin, linux, windows], net: false, compiles: true}
   - {id: tempdirs, tier: pre-push, kind: scan, run: tempdirs, cost: 1, os: [darwin, linux, windows], net: false}
-  - {id: os-files, tier: pre-push, kind: scan, run: os-files, cost: 3, os: [darwin, linux, windows], net: false}
+  - {id: os-files, tier: pre-push, kind: scan, run: os-files, cost: 3, os: [darwin, linux, windows], net: false, compiles: true}
   - {id: secrets, tier: pre-push, kind: scan, run: secrets, cost: 10, os: [darwin, linux, windows], net: false}
-  - {id: lint, tier: pre-push, kind: lint, run: lint, cost: 30, weight: 2, os: [darwin, linux, windows], net: false, proof: go}
+  - {id: lint, tier: pre-push, kind: lint, run: lint, cost: 30, weight: 2, os: [darwin, linux, windows], net: false, proof: go, compiles: true}
   - {id: tests, tier: pre-push, kind: tests, run: tests, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
   - {id: tests-machine, tier: pre-push, kind: tests, run: tests-machine, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
   - {id: actionlint, tier: pre-push, kind: lint, run: actionlint, cost: 3, os: [darwin, linux, windows], net: false}

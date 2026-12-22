@@ -205,7 +205,8 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 		t.Fatalf("hatch names hash: exit %d\n%s", code, digest)
 	}
 	list := write(t, t.TempDir(), "r7.list", digest)
-	p := newPlant(t, spec{members: member("names", "pre-push", 1, ""), budgets: limit("names", 60)})
+	// The clone's own row, so a system it leaves out is skipped here as on a push.
+	p := newPlant(t, spec{members: realRow(t, "names"), budgets: limit("names", 60)})
 	base := commitAll(t, p.dir, "the base names "+word+", and is not pushed")
 	commitAll(t, p.dir, "a commit that names "+word)
 	out, _ := p.run(t, nil, "names", "BASE="+base, "R7LIST="+list)
@@ -231,6 +232,50 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 	short = gitIn(t, p.dir, "rev-parse", "--short", "HEAD")
 	if rc := strings.TrimSpace(p.result("names.rc")); rc != "1" || !strings.Contains(out, short) || strings.Contains(out, word) {
 		t.Errorf("a drain's own commit naming the word: exit %q, want 1 naming %s and never the word\n%s", rc, short, out)
+	}
+}
+
+// realRow is id's line in the clone's gate/members.yaml.
+func realRow(t *testing.T, id string) string {
+	t.Helper()
+	for l := range strings.Lines(read(t, "gate/members.yaml")) {
+		if strings.Contains(l, "{id: "+id+",") {
+			return l
+		}
+	}
+	t.Fatalf("gate/members.yaml has no member %s", id)
+	return ""
+}
+
+// The names check is skipped on no system: a push that reaches the public repo
+// with its messages unread cannot be taken back.
+func TestTheNamesCheckIsSkippedOnNoSystem(t *testing.T) {
+	t.Parallel()
+	for _, goos := range []string{"darwin", "linux", "windows", "freebsd"} {
+		var out, errs strings.Builder
+		c := cfg{members: filepath.Join(root(t), "gate", "members.yaml"), out: isolate.TempDir(t)}
+		if code := skip(c, "names", goos, push{kind: "branch"}, &lines{w: &out}, &lines{w: &errs}); code != 1 {
+			t.Errorf("on %s the names check is skipped (exit %d): %s%s", goos, code, out.String(), errs.String())
+		}
+	}
+}
+
+// Where the names check can't read the messages, the push is refused and says
+// that, and not that a message names a word.
+func TestANamesCheckThatCannotRunRefusesAndSaysSo(t *testing.T) {
+	t.Parallel()
+	p := newPlant(t, spec{members: realRow(t, "names"), budgets: limit("names", 60)})
+	commitAll(t, p.dir, "the base")
+	commitAll(t, p.dir, "a clean message")
+	for name, vars := range map[string][]string{
+		"no list":          {"BASE=HEAD~1", "R7LIST=" + filepath.ToSlash(filepath.Join(isolate.TempDir(t), "none.list"))},
+		"a base not there": {"BASE=no-such-rev", "R7LIST=" + filepath.ToSlash(write(t, isolate.TempDir(t), "r7.list", ""))},
+	} {
+		out, _ := p.run(t, nil, "names", vars...)
+		rc := strings.TrimSpace(p.result("names.rc"))
+		if rc == "0" || rc == "" || !strings.Contains(out, "names: could not check") || strings.Contains(out, "names a private word") {
+			t.Errorf("%s: exit %q, want a refusal saying it could not check\n%s", name, rc, out)
+		}
 	}
 }
 
@@ -402,5 +447,44 @@ func hookCase(t *testing.T, hp hookPlant, ref, newRoute, want string) {
 		if code != 0 || !strings.Contains(out, want) || strings.Contains(out, map[string]string{"ran drain": "ran branch", "ran branch": "ran drain"}[want]) {
 			t.Errorf("exit %d, want %q alone\n%s", code, want, out)
 		}
+	}
+}
+
+// A branch push reads its change against the nearest of origin/main and the
+// origin drain branches: a branch stacked on a drain reads against that
+// drain, and a branch off main against main, past a drain that landed and
+// one beside it. Only the drains that hold one of the branch's own commits
+// are counted, which a push at load 20 took 36 s to do for every drain.
+//
+// What it costs when this fails: a stacked branch lints and scans all its
+// drain holds again, or every push waits half a minute before its members.
+func TestABranchPushReadsAgainstTheNearestDrain(t *testing.T) {
+	t.Parallel()
+	p := newPlant(t, spec{tasks: "  pb:\n    cmds: ['echo base={{.BASE}}']\n"})
+	main := commitAll(t, p.dir, "main")
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/main", main)
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/drain-landed", main)
+	gitIn(t, p.dir, "checkout", "-q", "-b", "beside")
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/drain-beside", commitAll(t, p.dir, "beside"))
+	gitIn(t, p.dir, "checkout", "-q", "-b", "drain", main)
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/drain-a", commitAll(t, p.dir, "a drain's merge"))
+	commitAll(t, p.dir, "stacked on the drain")
+	none := filepath.Join(p.dir, "no-skein")
+	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
+	base := func() string {
+		out, code := p.run(t, pushEnv(none, branch...), "pb")
+		if code != 0 {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+		_, b, _ := strings.Cut(out, "base=")
+		return strings.TrimSpace(b)
+	}
+	if got := base(); got != "origin/drain-a" {
+		t.Errorf("a branch stacked on drain-a reads against %q, want origin/drain-a", got)
+	}
+	gitIn(t, p.dir, "checkout", "-q", "-b", "off-main", main)
+	commitAll(t, p.dir, "off main")
+	if got := base(); got != "origin/main" {
+		t.Errorf("the control: a branch off main reads against %q, want origin/main", got)
 	}
 }

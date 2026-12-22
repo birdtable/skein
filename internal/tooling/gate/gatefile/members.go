@@ -29,7 +29,14 @@ type Member struct {
 	// race, accept, lint, fuzz) stands for, which a release on that tree
 	// skips, as scripts/release ran make release-mac without RELEASE_GO (#888).
 	GoProof bool
-	Line    int
+	// Compiles is a branch member that starts a compiler or a test (go
+	// list, go test, a type-check), which a light push leaves to the
+	// hosted run: machine.toml's [push] gate = "light".
+	Compiles bool
+	// Required is a member no system skips: what it would have caught cannot
+	// be taken back, so where it can't run it is red.
+	Required bool
+	Line     int
 }
 
 // Members reads gate/members.yaml at path.
@@ -58,7 +65,8 @@ func Members(path string) ([]Member, error) {
 // system, a cost above 0 and a weight above 0 (1 when the row has none).
 func member(r Row) (Member, error) {
 	m := Member{ID: r.Str("id"), Tier: r.Str("tier"), Kind: r.Str("kind"), Run: r.Str("run"),
-		OS: r.List("os"), After: r.List("after"), Net: r.Str("net") == yes, Full: r.Str("full") == yes, GoProof: r.Str("proof") == "go", Line: r.Line}
+		OS: r.List("os"), After: r.List("after"), Net: r.Str("net") == yes, Full: r.Str("full") == yes, GoProof: r.Str("proof") == "go",
+		Compiles: r.Str("compiles") == yes, Required: r.Str("required") == yes, Line: r.Line}
 	if m.ID == "" || m.Run == "" || m.Kind == "" {
 		return m, fmt.Errorf("line %d: a member has an id, a kind and a run", r.Line)
 	}

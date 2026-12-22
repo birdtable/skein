@@ -96,10 +96,13 @@ vars:
   # and the origin drain branches: a branch stacked on a drain adds a few commits to it, and read
   # against main it linted and scanned everything the drain holds, which is public already and which
   # the drain's own proof checks. Every other run, a drain's push too, reads against origin/main.
+  # Only a drain that holds one of the branch's own commits can be nearer than main, so those alone
+  # are counted (for-each-ref --contains): a count for each of the 145 drains took 36 s at load 20.
   BASE:
     sh: >-
-      {{if and .BRANCHPUSH (not .DRAIN)}}b=origin/main; if n=$(git rev-list --count "$b..HEAD" 2>/dev/null); then
-      for r in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/drain-*'); do
+      {{if and .BRANCHPUSH (not .DRAIN)}}b=origin/main; if n=$(git rev-list --count "$b..HEAD" 2>/dev/null) && [ "$n" -gt 0 ]; then
+      a=; for c in $(git rev-list "$b..HEAD"); do a="$a --contains=$c"; done;
+      for r in $(git for-each-ref --format='%(refname:short)' $a 'refs/remotes/origin/drain-*'); do
       c=$(git rev-list --count "$r..HEAD"); if [ "$c" -lt "$n" ]; then b=$r; n=$c; fi; done; fi; echo "$b"{{else}}echo origin/main{{end}}
   # A full push of a tree E2E proved with task verify skips the check:
   # skein proven's line, and empty where skein is not installed or the tree is not proven. A push
@@ -394,14 +397,15 @@ tasks:
       V: {sh: 'go -C {{.ROOT}} list -modfile=tools/gitleaks.mod -m -f "{{"{{"}}.Version{{"}}"}}" github.com/zricethezav/gitleaks/v8'}
     cmds:
       - go build -modfile=tools/gitleaks.mod -trimpath -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Version={{trimPrefix "v" .V}}" -o {{.GITLEAKS}} github.com/zricethezav/gitleaks/v8
-  # member runs CMD as member ID: skipped where gate skip says (another system, or a branch push
-  # for a full member), its exit kept, its time judged by hatch budget, and a test member's
+  # member runs CMD as member ID: skipped where gate skip says (another system, a branch push
+  # for a full member, or a branch push the hook runs, push, for a member marked compiles where this
+  # machine's push is light: machine.toml's [push] gate, or SKEIN_PUSH_GATE), its exit kept, its time judged by hatch budget, and a test member's
   # slowest tests printed when it is red or over its limit. It never fails, so every member runs.
   member:
     internal: true
     label: '{{.ID}}'
     deps: [reset, tools-bin]
-    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else}}branch{{end}}']
+    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else if .BRANCHPUSH}}push{{else}}branch{{end}}']
     vars: *tools
     cmds:
       - '{{.G}} start {{.ID}}'
@@ -463,9 +467,13 @@ tasks:
           # R7's repo test reads it. A message is scanned on stdin, its words kept out of the log.
           # A drain's push reads the commits no origin ref holds yet, the ones it is about to publish.
           CMD: >-
-            l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} && bad=0 &&
-            for c in $(git rev-list {{if .DRAIN}}HEAD --not --remotes=origin{{else}}{{.BASE}}..HEAD{{end}}); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
-            { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
+            no() { echo "names: could not check the pushed messages, so the push is refused: $1"; exit 1; };
+            l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} || no "R7's list was not written";
+            cs=$(git rev-list {{if .DRAIN}}HEAD --not --remotes=origin{{else}}{{.BASE}}..HEAD{{end}}) || no "git could not list the commits";
+            bad=0; for c in $cs; do m=$(git log -1 --format=%B "$c") || no "git could not read a message";
+            rc=0; printf '%s\n' "$m" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 || rc=$?;
+            case $rc in 0) ;; 1) echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1;;
+            *) no "hatch names exit $rc";; esac; done;
             [ "$bad" = 0 ]
   merge-subjects:
     desc: No merge the push carries, that no origin ref holds yet, names an agent's branch in its subject
@@ -1272,6 +1280,11 @@ tasks:
     cmds:
       - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1'
       - '{{.G}} judge new-tests'
+  ci-os-files:
+    desc: test.yml's OS files (a go-lib extra-check) - no Go file built on some systems and not on others without its row in gate/exemptions.yaml, go list for four systems (os-files, which a light push leaves to it)
+    cmds:
+      - '{{.CHILD}} os-files {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
+      - '{{.G}} judge os-files'
   ci-licences:
     desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
     cmds:

@@ -75,6 +75,7 @@ var unwrapped = map[string]string{
 	"wire_proc.go: proc.When":                               "parses a process's start text from the table; it calls nothing outside skein",
 	"wire_gitread.go: gitread.Read":                         "the view's worktree status, kept per worktree behind its own time, read raw as the view always has: an edge event per read would follow every page's poll",
 	"wire_engineclient.go: engineclient.WorkerMemoryTeller": "a worker tells the Engine its Go memory every 15 seconds, a reading and not an action: an edge event a beat would fill the record with them",
+	"wire_gitread.go: gitread.KeepIn":                       "names the folder a clone's kept facts are written to, a setting: it calls nothing outside skein",
 	"wire_gitread.go: gitread.DefaultBranch":                "the view's trust check of a worktree's repository, read raw as the view always has: an edge event per read would follow every page's poll",
 }
 
