@@ -67,7 +67,8 @@ func TestOnlyAWorkingAgentIsReadForItsSilence(t *testing.T) {
 }
 
 // A read that could not say what the agent does leaves its timer, and
-// silence_read turned off takes it, whenever it was to come.
+// silence_read turned off takes every agent's, whenever it was to come and
+// whether or not the round read it.
 //
 // What it costs when this fails: one unread list, and an agent that hung is
 // not read for its silence; or a read a person turned off is still made.
@@ -83,6 +84,7 @@ func TestAnUnreadAgentKeepsItsSilenceTimerAndOffTakesIt(t *testing.T) {
 		one := "builder-1 silence_read 2m0s"
 		f.want(t, "unread", one)
 		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
+		s.Heard("builder-2", spec.SpoolToolBefore, time.Now()) // which the next round does not read
 		after = 0
 		s.Read("builder-1", statecontract.Working, time.Now(), time.Now())
 		time.Sleep(time.Hour)

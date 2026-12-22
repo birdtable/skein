@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // soonRows is one working agent's last event, dated on its first read so
@@ -232,7 +233,11 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				done := make(chan int)
 				go func() { done <- watchMeasured(ctx, fl, cost) }()
 				until(func() bool { return len(cost.Last()) > 0 })
-				time.Sleep(300 * time.Millisecond) // past any round the first one's own files woke
+				// until the rounds the first one's own files woke are over: one
+				// that ran after the fault is planted would take it
+				for n := 0; n < len(cost.Last()); time.Sleep(time.Second) {
+					n = len(cost.Last())
+				}
 				mend := spoil(t, p)
 				stream.moves <- spec.Moved{Project: "acme"}
 				if !until(func() bool { return again() == 1 }) {
@@ -240,11 +245,48 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				}
 				mend()
 				if !until(func() bool { return again() > 1 }) {
-					t.Error("the round that read nothing was not made again")
+					var ran []string
+					for _, r := range cost.Last() {
+						ran = append(ran, r.Why+" failed: "+r.Failed)
+					}
+					t.Errorf("the round that read nothing was not made again; the rounds were %q", ran)
 				}
 				cancel()
 				return <-done
 			})
 		})
 	}
+}
+
+// Rounds that read nothing one after another are made again after a minute,
+// two, four and so on, 10 at the most, one for the whole fleet whatever woke
+// each; one that reads starts again from a minute.
+//
+// What it costs when this fails: a config home whose list never answers has
+// the fleet read whole each minute, or once an agent, for ever.
+func TestARoundThatKeepsReadingNothingIsMadeAgainLater(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		c := &workerClocks{timers: loop.NewTimers()}
+		wakes := []plan.Wake{{Why: "the safety round"}, {Why: "a3 stalls", Agents: []string{"a3"}}, {Why: "a4 stalls", Agents: []string{"a4"}}}
+		waits := func() (got []time.Duration) {
+			for i := range 6 {
+				c.again(wakes[i%len(wakes)])
+				got = append(got, time.Until(c.timers.Next()))
+				time.Sleep(time.Second)
+			}
+			return got
+		}
+		want := []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 10 * time.Minute, 10 * time.Minute}
+		if got := waits(); !slices.Equal(got, want) {
+			t.Errorf("made again after %v, want %v", got, want)
+		}
+		c.answered()
+		if next := c.timers.Next(); !next.IsZero() {
+			t.Errorf("a round that read leaves one to be made again in %s", time.Until(next))
+		}
+		if got := waits(); !slices.Equal(got, want) {
+			t.Errorf("once a round read, made again after %v, want %v", got, want)
+		}
+	})
 }

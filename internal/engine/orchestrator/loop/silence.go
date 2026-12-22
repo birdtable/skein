@@ -50,7 +50,7 @@ func (s Silence) Read(agent string, state statecontract.State, last, asOf time.T
 	after := s.After()
 	switch {
 	case after <= 0:
-		s.Timers.Set(silenceSource, []string{agent}, nil)
+		s.Timers.Set(silenceSource, nil, nil) // off for every agent, read by this round or not
 		return
 	case state == statecontract.Unknown:
 		return
