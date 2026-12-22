@@ -332,6 +332,13 @@ func (s *Store) LedgerPicked(ctx context.Context, machine string, pick spec.Ledg
 	return s.joined(ctx, machine, 0, f, w)
 }
 
+// unreadableRow is SQL true of a joined row that a reader may not read as a
+// line: no payload, one that is not its digest's, or one of no schema this
+// release reads. A filtered read keeps these too, so its reader counts them
+// as a whole read does (R5); a readable one among them it leaves out again.
+const unreadableRow = `CASE WHEN c.bytes IS NULL OR sha256(c.bytes) <> lower(hex(l.payload_digest)) THEN true` +
+	` ELSE NOT regexp_matches(decode(c.bytes), '"schema":[12][,}]') END`
+
 // A rowFilter narrows a read of the ledger's rows: SQL after its WHERE, of
 // placeholders alone, and their values.
 type rowFilter struct {
@@ -394,10 +401,14 @@ func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64) (_
 // a join to all of it built its hash table of every payload, the database's
 // size in memory, which a bound below it refused.
 func (s *Store) joinedRange(ctx context.Context, machine string, lo, hi uint64, f rowFilter, w io.Writer) (err error) {
-	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?` + f.where + `)` + //nolint:gosec // column names from this file; the values bound
+	keep := ""
+	if f.where != "" {
+		keep = ` WHERE (true` + f.where + `) OR ` + unreadableRow
+	}
+	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?)` + //nolint:gosec // column names from this file; the values bound
 		` SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") +
 		` FROM l LEFT JOIN (SELECT digest, bytes FROM content WHERE digest IN (SELECT lower(hex(payload_digest)) FROM l)) c` +
-		` ON c.digest = lower(hex(l.payload_digest)) ORDER BY l.seq`
+		` ON c.digest = lower(hex(l.payload_digest))` + keep + ` ORDER BY l.seq`
 	rs, err := s.db.QueryContext(ctx, q, append([]any{machine, lo, hi}, f.args...)...)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)

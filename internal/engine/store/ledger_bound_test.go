@@ -96,4 +96,14 @@ func TestAWholeLedgerReadStaysUnderTheMemoryBound(t *testing.T) {
 			t.Fatalf("machine %q after %d: %d lines, want %d in machine and seq order", c.machine, c.after, len(got), len(c.want))
 		}
 	}
+
+	// A pick over the same batches holds its bound, though it reads every
+	// payload to keep the unreadable ones: these are all readable.
+	var none bytes.Buffer
+	if err := w.LedgerPicked(t.Context(), "box", spec.LedgerPick{Actions: []string{"no line's action"}}, &none); err != nil {
+		t.Fatalf("a pick: %.200s", err)
+	}
+	if none.Len() != 0 {
+		t.Fatalf("a pick of no line's action: %d bytes of lines", none.Len())
+	}
 }
