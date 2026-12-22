@@ -48,7 +48,7 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 			return err
 		},
 		Log: tee(ctx, plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
-		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
+		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow), //nolint:contextcheck // plan.Deps.Queue is given no context
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
 		Woke: func(a plan.Agent) error {

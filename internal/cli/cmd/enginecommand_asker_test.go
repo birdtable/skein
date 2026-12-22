@@ -93,7 +93,7 @@ func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:parallelt
 //
 // What it costs when this fails: the ledger says one fleet's agent sent a
 // note another fleet's did.
-func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) { //nolint:paralleltest // serial: it sets the environment
+func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) {
 	d := envDirs(t)
 	t.Setenv("SKEIN_AGENT", "someone-else")
 	for _, who := range []string{"hub", ""} {
@@ -124,7 +124,7 @@ func TestCommandsSideBySideTellOnlyTheirOwnCaller(t *testing.T) { //nolint:paral
 		for range 50 {
 			_ = tee(ctx, log)(ledger.Line{Agent: args[argAgent], Action: ledger.Started})
 			tell(ctx, spec.EngineActionDone, args[argAgent], "")
-			_ = tee(t.Context(), log)(ledger.Line{Agent: "a-round's", Action: ledger.Started})
+			_ = tee(t.Context(), log)(ledger.Line{Agent: "a-round's", Action: ledger.Started}) //nolint:contextcheck // a round's context, beside the Command's and not under it
 		}
 		return 0
 	}

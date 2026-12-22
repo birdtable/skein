@@ -106,7 +106,7 @@ func startAgain(ctx context.Context, fl *crew, t Target, resume bool) error {
 	if err := pluginFor(fl, keep); err != nil {
 		return err
 	}
-	res := plan.Apply(ctx, keep, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	res := plan.Apply(ctx, keep, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 	if len(res) == 1 && res[0].Err != "" {
 		return fmt.Errorf("%s did not start: %s", t.Agent.Name, res[0].Err)
 	}
@@ -135,7 +135,7 @@ func handLife(ctx context.Context, fl *crew, command string, args map[string]str
 // lifeRun is one of the two acts in the worker, from its Command's args
 // against the roster at file.
 func lifeRun(ctx context.Context, command, file string, args map[string]string) int {
-	fl, code := commandFleet(ctx, command, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := commandFleet(ctx, command, file)
 	if fl == nil {
 		return code
 	}

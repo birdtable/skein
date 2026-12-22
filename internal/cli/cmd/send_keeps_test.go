@@ -189,7 +189,7 @@ func TestALongNoteIsRefusedOrKeptWholeNeverCutAndCalledDelivered(t *testing.T) {
 //
 // What it costs when this fails: the command is the way round the note
 // limit, and every note an agent in a loop sends wakes its receiver.
-func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) { //nolint:paralleltest // serial: it sets the environment and swaps EngineKept and the dry run, the package's own
+func TestAnAgentsSendMeetsTheNoteLimit(t *testing.T) {
 	p := landed(t)
 	t.Setenv("SKEIN_AGENT", "hub") // the caller: an agent's session, not the operator
 	t.Setenv("SKEIN_PROJECT", "acme")

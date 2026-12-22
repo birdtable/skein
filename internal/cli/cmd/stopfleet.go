@@ -25,7 +25,7 @@ import (
 
 // StopFleet stands every running agent down, or o.Team's.
 func StopFleet(o StopOptions) int {
-	ctx := context.Background()
+	ctx := rootCtx()
 	fl, code := stopsFleet(ctx, o)
 	if fl == nil {
 		return code
@@ -341,11 +341,11 @@ func releaseLine() string { return names.Expand(names.Tool + " {up} --apply") }
 func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string
-	holds, err := h.ReadStopped()
+	holds, err := h.ReadStopped() //nolint:contextcheck // the holds' calls bound their own wait
 	step := "reading the holds"
 	if err == nil {
 		step = "taking " + heldWhom(holds, agents) + " out of the holds"
-		out, err = h.ReleaseStopped(agents)
+		out, err = h.ReleaseStopped(agents) //nolint:contextcheck // the holds' lock bounds its own wait
 	}
 	if err != nil {
 		whom := heldWhom(holds, agents)

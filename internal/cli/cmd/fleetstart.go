@@ -158,7 +158,7 @@ func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words st
 		return "; room would be made by parking " + strings.Join(who, ", "), false
 	}
 	var parked, refused []string
-	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) { //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) {
 		if r.Err != "" {
 			refused = append(refused, r.Agent+" ("+r.Err+")")
 			continue

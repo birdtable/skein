@@ -81,7 +81,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) //nolint:contextcheck // the launch rows bound their own wait (launchWait)
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
 		return blindEnd()
 	}
@@ -168,7 +168,7 @@ func pluginFor(fl *crew, p plan.Plan) error {
 
 // applyPlan does p; the plugin is written already (pluginFor).
 func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]string) int {
-	res := plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, prompts)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	res := plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, prompts))
 	sleeps := map[string]bool{}
 	for _, a := range p.Actions {
 		sleeps[a.Agent] = a.Do == plan.Sleep || a.Do == plan.Park

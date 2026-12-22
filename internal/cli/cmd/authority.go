@@ -49,7 +49,7 @@ func refuseFlagForAgent(ctx context.Context, flag string) int {
 // openFleetOn is startFleet, then --account's refusal of a label that matches
 // no home.
 func openFleetOn(ctx context.Context, file, asked string) (*crew, int) {
-	fl, code := startFleet(ctx, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := startFleet(ctx, file)
 	if fl == nil {
 		return nil, code
 	}

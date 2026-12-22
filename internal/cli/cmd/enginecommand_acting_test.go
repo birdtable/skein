@@ -21,7 +21,7 @@ func TestACommandIsItsOwnContextsAlone(t *testing.T) { //nolint:paralleltest // 
 	var beside, seen *acting
 	var who string
 	commandRuns[logNowCommand] = func(ctx context.Context, _ string, _ map[string]string) int {
-		beside = commandOf(t.Context())
+		beside = commandOf(t.Context()) //nolint:contextcheck // a round's context, beside the Command's and not under it
 		who, seen = logNowCaller(ctx)
 		return 0
 	}

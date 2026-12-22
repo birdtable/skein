@@ -107,7 +107,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		if err := writeInstance(fl.Dirs, in); err != nil { //nolint:contextcheck // the Engine's call is bounded by launchWait, as every launches call here
 			return false, "", err
 		}
-		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(ctx, map[string]string{name: o.Task})) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(ctx, map[string]string{name: o.Task}))
 		if len(res) == 1 && res[0].Err != "" {
 			return false, "", fmt.Errorf("%s", res[0].Err)
 		}

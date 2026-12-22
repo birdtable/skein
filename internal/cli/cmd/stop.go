@@ -75,7 +75,7 @@ func Stop(o StopOptions) int {
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}
-	ctx := context.Background()
+	ctx := rootCtx()
 	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code

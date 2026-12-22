@@ -36,7 +36,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	}
 	door := commandDoor(fl)
 	if door == nil {
-		return releaseStopped(ctx, fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' calls bound their own wait
+		return releaseStopped(ctx, fl, agents)
 	}
 	keep := plan.Plan{}
 	for _, name := range held {
@@ -78,7 +78,7 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 // at once, and a round under way reads a hold it lifts as still held,
 // leaving the start to the next.
 func liftFromArgs(ctx context.Context, file string, args map[string]string) int {
-	fl, code := commandFleet(ctx, lifeLift, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := commandFleet(ctx, lifeLift, file)
 	if fl == nil {
 		return code
 	}
@@ -86,7 +86,7 @@ func liftFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if args[argAgents] != "" {
 		agents = strings.Split(args[argAgents], ",")
 	}
-	return releaseStopped(ctx, fl, agents) //nolint:contextcheck // the holds' lock bounds its own wait
+	return releaseStopped(ctx, fl, agents)
 }
 
 // lifted says line, a release made: to the caller, in the worker.
