@@ -59,6 +59,11 @@ func TestEngineStart(t *testing.T) { //nolint:paralleltest // serial: it swaps E
 		}
 		says(t, "the start", out, "dev.skein.engine", "resumed acme  hub", "the Engine is up")
 	})
+	t.Run("three fleets", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		swap(t, &list.have, append(list.have[:1:1], spec.Fleet{Name: "ops", File: p.file}, spec.Fleet{Name: "tidy", File: p.file}))
+		out, _ := run(t, &waitDoor{fakeDoor: &fakeDoor{}}, stopped(), false, "")
+		says(t, "the end", out, "the Engine is up: 3 fleets resumed")
+	})
 	t.Run("dry run", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door, unit := &waitDoor{fakeDoor: &fakeDoor{}}, stopped()
 		out, _ := run(t, door, unit, true, "")
