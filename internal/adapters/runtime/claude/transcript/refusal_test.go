@@ -29,6 +29,11 @@ func TestLastRefusal(t *testing.T) {
 	}
 	auto := `"toolDenialKind":"automode-blocked",`
 	config := `"toolDenialKind":"permission-rule","permissionDecision":{"source":"config","circuitBreaker":"dangerousRemoval"},`
+	// a settings rule's line as the runtime writes it, which names no breaker
+	rule := `"toolDenialKind":"permission-rule","permissionDecision":{"decision":"reject","source":"config",` +
+		`"reasonType":"rule","ruleSource":"projectSettings","reasonCode":"rule:projectSettings"},`
+	prompt := `{"type":"user","message":{"role":"user","content":"go on"}}`
+	meta := `{"type":"user","isMeta":true,"message":{"role":"user","content":"a hook's words"}}`
 	words := "Denied by the auto mode classifier. Reason: [Unauthorized Persistence]. post acme-planted-word"
 	at := time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
 	ran := []string{call("b", "false"), result("b", "", "ok")}
@@ -42,6 +47,9 @@ func TestLastRefusal(t *testing.T) {
 	}{
 		{"the classifier", refused, spec.RefusedCall{Tool: "Bash", Rule: "Unauthorized Persistence", At: at}, true},
 		{"a settings rule", []string{call("a", "false"), result("a", config, "no")}, spec.RefusedCall{Tool: "Bash", Rule: "dangerousRemoval", At: at}, true},
+		{"a settings rule with no breaker", []string{call("a", "false"), result("a", rule, "no")}, spec.RefusedCall{Tool: "Bash", Rule: "rule:projectSettings", At: at}, true},
+		{"a prompt after it", append(append([]string{}, refused...), prompt), spec.RefusedCall{}, false},
+		{"the runtime's own line after it", append(append([]string{}, refused...), meta), spec.RefusedCall{Tool: "Bash", Rule: "Unauthorized Persistence", At: at}, true},
 		{"a subagent's call after it", append(append([]string{}, refused...), side...), spec.RefusedCall{Tool: "Bash", Rule: "Unauthorized Persistence", At: at}, true},
 		{"a call that ran after it", append(append([]string{}, refused...), ran...), spec.RefusedCall{}, false},
 		{"a hook", []string{call("a", "false"), result("a", `"toolDenialKind":"permission-rule","permissionDecision":{"source":"hook"},`, "no")}, spec.RefusedCall{}, false},

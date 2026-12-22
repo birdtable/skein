@@ -2,10 +2,12 @@ package transcript
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -47,8 +49,10 @@ type refusalLine struct {
 	Timestamp   string `json:"timestamp"`
 	IsSidechain bool   `json:"isSidechain"`
 	DenialKind  string `json:"toolDenialKind"`
+	Meta        bool   `json:"isMeta"`
 	Decision    struct {
 		Source  string `json:"source"`
+		Code    string `json:"reasonCode"`
 		Breaker string `json:"circuitBreaker"`
 	} `json:"permissionDecision"`
 	Message struct {
@@ -76,26 +80,69 @@ func refusalFrom(f io.ReaderAt, size, chunk int64) (spec.RefusedCall, bool, erro
 			return spec.RefusedCall{}, false, err
 		}
 		var l refusalLine
-		var blocks []refusalBlock
-		// a prompt's content is a string: no blocks, so no call or result
-		if json.Unmarshal(bytes.TrimSpace(b), &l) != nil || l.IsSidechain || json.Unmarshal(l.Message.Content, &blocks) != nil {
+		if json.Unmarshal(bytes.TrimSpace(b), &l) != nil || l.IsSidechain {
 			continue
 		}
-		for _, bl := range blocks {
-			switch {
-			case use == "" && l.Type == lineUser && bl.Type == "tool_result":
-				rule, refused := refusedBy(l, bl)
-				at, err := time.Parse(time.RFC3339Nano, l.Timestamp)
-				if !refused || err != nil || bl.UseID == "" {
-					return spec.RefusedCall{}, false, nil //nolint:nilerr // a result with no time read is no refusal, not a failed read
-				}
-				use, out = bl.UseID, spec.RefusedCall{Rule: redact.Shapes().String(rule), At: at.UTC()}
-			case use != "" && l.Type == lineAssistant && bl.Type == "tool_use" && bl.ID == use:
+		if use != "" {
+			if bl, ok := blockOf(l, lineAssistant, func(bl refusalBlock) bool { return bl.Type == "tool_use" && bl.ID == use }); ok {
 				out.Tool = cut(bl.Name, maxID)
 				return out, true, nil
 			}
+			continue
 		}
+		// A prompt after the newest result starts a turn of its own, which
+		// ends on no call: an earlier refusal is not its.
+		if prompted(l) {
+			return spec.RefusedCall{}, false, nil
+		}
+		bl, ok := blockOf(l, lineUser, func(bl refusalBlock) bool { return bl.Type == "tool_result" })
+		if !ok {
+			continue
+		}
+		if out, ok = refusedResult(l, bl); !ok {
+			return spec.RefusedCall{}, false, nil
+		}
+		use = bl.UseID
 	}
+}
+
+// blockOf is the first block is takes on l, a line of the type from. A
+// content that is a string has no blocks, so no call or result.
+func blockOf(l refusalLine, from string, is func(refusalBlock) bool) (refusalBlock, bool) {
+	var blocks []refusalBlock
+	if l.Type != from || json.Unmarshal(l.Message.Content, &blocks) != nil {
+		return refusalBlock{}, false
+	}
+	i := slices.IndexFunc(blocks, is)
+	if i < 0 {
+		return refusalBlock{}, false
+	}
+	return blocks[i], true
+}
+
+// refusedResult is the refusal the result bl on l says, its tool unset, false
+// where it says none or its time does not read.
+func refusedResult(l refusalLine, bl refusalBlock) (spec.RefusedCall, bool) {
+	rule, refused := refusedBy(l, bl)
+	at, err := time.Parse(time.RFC3339Nano, l.Timestamp)
+	if !refused || err != nil || bl.UseID == "" {
+		return spec.RefusedCall{}, false
+	}
+	return spec.RefusedCall{Rule: redact.Shapes().String(rule), At: at.UTC()}, true
+}
+
+// prompted is whether l is a prompt: a user line the runtime did not add
+// itself, whose content is text.
+func prompted(l refusalLine) bool {
+	if l.Type != lineUser || l.Meta {
+		return false
+	}
+	var text string
+	if json.Unmarshal(l.Message.Content, &text) == nil {
+		return true
+	}
+	var blocks []refusalBlock
+	return json.Unmarshal(l.Message.Content, &blocks) == nil && len(blocks) > 0 && blocks[0].Type == "text"
 }
 
 // refusedBy is the rule that refused the result bl on l, "" where the
@@ -108,7 +155,7 @@ func refusedBy(l refusalLine, bl refusalBlock) (string, bool) {
 		}
 		return "", true
 	case l.DenialKind == deniedByRule && l.Decision.Source == sourceConfig:
-		return cut(l.Decision.Breaker, maxID), true
+		return cut(cmp.Or(l.Decision.Breaker, l.Decision.Code), maxID), true
 	}
 	return "", false
 }

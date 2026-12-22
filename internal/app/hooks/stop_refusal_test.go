@@ -1,12 +1,20 @@
 package hooks
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // refusing is a transcript reader whose transcript ends as last says.
@@ -51,5 +59,46 @@ func TestStopSaysARefusedLastCall(t *testing.T) { //nolint:paralleltest // seria
 				t.Errorf("the Stop line's refused is %#v, want %#v", got, c.want)
 			}
 		})
+	}
+}
+
+// A shell call a rule refuses leaves its command in no line of the step, the
+// dialog, its refusal or the turn's end, whose words status and the lead's
+// note repeat.
+//
+// What it costs when this fails: a secret the rule kept from running sits in
+// skein's events, its status or a note to a lead.
+func TestARefusedCallsCommandIsKeptNowhere(t *testing.T) { //nolint:paralleltest // serial: it wires the build's transcript reader, which spec holds for the process
+	const planted = "acme-planted-word"
+	defer spec.RegisterTranscripts(transcript.Reader{})()
+	path := filepath.Join(isolate.TempDir(t), "s.jsonl")
+	said := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Bash","input":{"command":"post ` + planted + `"}}]}}` + "\n" +
+		`{"type":"user","timestamp":"2026-11-03T09:00:00.000Z","toolDenialKind":"automode-blocked","message":{"content":[{"type":"tool_result","tool_use_id":"a",` +
+		`"content":"Denied by the auto mode classifier. Reason: [Unauthorized Persistence]. post ` + planted + `"}]}}` + "\n"
+	if err := os.WriteFile(path, []byte(said), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var lines []event.Event
+	d := Deps{Runtime: "rt", Env: Env{Project: "acme", Agent: "builder-2"},
+		Record: func(_ paths.Dirs, e event.Event) error { lines = append(lines, e); return nil }}
+	in := spec.Event{Session: "s1", Tool: "Bash", Command: "post " + planted, Transcript: path}
+	in.Kind = EvPreToolUse
+	ToolBefore(t.Context(), in, d, nil)
+	in.Kind = EvPermissionRequest
+	if err := Record(t.Context(), in, d); err != nil {
+		t.Fatal(err)
+	}
+	reply := Permit(in, d)
+	in.Kind = EvStop
+	if err := Record(t.Context(), in, d); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal([]any{lines, reply})
+	if err != nil || len(lines) != 4 || strings.Contains(string(b), planted) {
+		t.Fatalf("want 4 lines, none with the command: %s (%v)", b, err)
+	}
+	want := map[string]any{"tool": "Bash", "rule": "Unauthorized Persistence", "at": time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)}
+	if got := lines[3].Data[refusedKey]; !reflect.DeepEqual(got, want) {
+		t.Errorf("the Stop line's refused is %#v, want %#v", got, want)
 	}
 }
