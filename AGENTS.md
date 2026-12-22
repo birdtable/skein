@@ -79,7 +79,7 @@ run).
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run. It also holds the hook's p99 under 300 ms
-    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine's worker (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
+    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the Engine's worker (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein` or `cmd/skein-hook`, and the small hook program's size and best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
     no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`).
   - `task release-mac`, the release tier: every member of every tier over every package, and every
@@ -200,9 +200,10 @@ reads.
 **What runs where.** Each tree is proven once: a builder's head on its own machine (the changed
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
 the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
-nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
+nothing, labelled or not. A builder's pull request runs no `test.yml` job unless it carries the
 label `ci:full`, given once to a change of `.github/`, packaging or OS-only code; each later push runs it again.
-A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
+A draft runs no test, `ci:full` or not, and its `verdict` is red with `ci:full` (`draft: no test ran`).
+A drain's pull request (and one labelled `ci:full`) once it is not a draft runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
@@ -221,7 +222,7 @@ check of what a pull request publishes, on every pull request, a draft too, sinc
 is public once pushed: when it is opened, reopened, labelled or marked ready, on an edit of its title or body, and on a
 push only where `test.yml` runs on one (a pull request labelled `ci:full`); any other push is the push hook's to check,
 and its skipped run cancels nothing. A pull request's `test.yml` run starts when it is labelled, marked ready or pushed to; opening
-and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`, a draft or not; a push to any
+and reopening start nothing. A push runs jobs only on a pull request labelled `ci:full`; a push to any
 other, a drain's included, leaves a run that skips every job. A drain still a draft runs nothing, and marking it ready
 starts it. A push to a ready drain without `ci:full` proves nothing, so `test`, `static` and `proof` are red at its head
 (a skipped required check would count as passed): set it back to draft and ready again, or give a label again; a pull request opened ready runs nothing until labelled. A newer run cancels the `public-text.yml` run before it; an edit
@@ -408,6 +409,9 @@ funny. The CLI can't.
 ## Repo orientation
 
     cmd/skein/             main
+    cmd/skein-hook/        the small hook program: reads the session's environment and the event,
+                           asks skein-engine and writes its answer out; anything else, and an ask
+                           the Engine did not answer, it hands to skein beside it (app/hookask)
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
                            state folder): opens the machine's database, listens on a
                            socket in skein's sockets folder (the run folder, else its own

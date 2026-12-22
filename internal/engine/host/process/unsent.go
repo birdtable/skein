@@ -63,7 +63,7 @@ type takeRound struct{ last string }
 // run is one round of takeIn.
 func (r *takeRound) run(ctx context.Context, c Config, f *Fleets) {
 	why := ""
-	if err := c.TakeIn(func(e spec.SpoolEvent, payload []byte) error { return f.putUnsent(ctx, e, payload) }); err != nil {
+	if err := c.TakeIn(func(e spec.SpoolEvent, payload []byte) error { return f.putUnsent(ctx, e, payload, true) }); err != nil {
 		why = err.Error()
 	}
 	say := said(c.Say)
@@ -95,18 +95,23 @@ func waiting(c Config, now time.Time) string {
 // TakeIn is door.Keeper's: what fleet's hooks kept unsent taken in now, by
 // the one writer that takes in every event, so taking one in twice keeps it
 // once; one that can't be taken in is said by takeIn's loop.
-func (f *Fleets) TakeIn(ctx context.Context, fleet string) {
+func (f *Fleets) TakeIn(ctx context.Context, fleet string) { f.takeOf(ctx, fleet, false) }
+
+// takeOf is one take-in of fleet's unsent events, below the writer's
+// requests where later, no caller waiting on it.
+func (f *Fleets) takeOf(ctx context.Context, fleet string, later bool) {
 	if f.takeFleet == nil {
 		return
 	}
 	_ = f.takeFleet(fleet, func(e spec.SpoolEvent, payload []byte) error { //nolint:errcheck // said by takeIn's loop
-		return f.putUnsent(ctx, e, payload)
+		return f.putUnsent(ctx, e, payload, later)
 	})
 }
 
 // putUnsent writes e's row, and the content it names, in its fleet's
-// database.
-func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
+// database: below the writer's requests where later, else as one, so a
+// call that waits for it is not held while the writer has others.
+func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte, later bool) error {
 	// A take-in is the Engine's own work, not a use of the fleet, so it never keeps its
 	// database open.
 	rows, err := f.Ledger(door.WithAsker(ctx, door.WorkerAsker), e.Project, true)
@@ -119,14 +124,14 @@ func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byt
 	}
 	ctx, cancel := context.WithTimeout(ctx, unsentAgain)
 	defer cancel()
-	if later, ok := rows.(eventsLater); ok {
-		return later.PutEventLater(ctx, e, payload)
+	if below, ok := rows.(eventsLater); ok && later {
+		return below.PutEventLater(ctx, e, payload)
 	}
 	return record.PutEvent(ctx, e, payload)
 }
 
 // eventsLater is a database that writes an event below every request, as the
-// intake does: a take-in is nobody's answer, and waits for none.
+// intake does, for a take-in that is nobody's answer.
 type eventsLater interface {
 	PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 }
@@ -155,7 +160,7 @@ func (f *Fleets) takeSoon(ctx context.Context, fleet string) {
 			}
 			f.soon[fleet] = false
 			f.soonMu.Unlock()
-			f.TakeIn(ctx, fleet)
+			f.takeOf(ctx, fleet, true)
 		}
 	}()
 }

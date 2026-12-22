@@ -9,6 +9,16 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.4.15 (22 December 2026)
+
+A release of fixes: a tool call waits out the Engine's restart, an agent and its lead are told of a climb toward the context limit once, and a fleet let go stays let go. v0.4.14 was tagged and never published, so its changes come with this version too: they are listed under v0.4.14 in CHANGELOG.md. skein and skein-engine speak door 38 in this release: install both together, since a pair of different releases refuse each other.
+
+- A tool call that meets skein's Engine mid-restart, as every install's swap is, waits up to 10 s for it to answer instead of being refused at once as `engine_down`; one it still doesn't answer is refused as `engine_restarting`, saying to try again, and only a stopped Engine asks for a person.
+- The Engine's worker keeps less of the last day of a fleet's events between its rounds: each row keeps only the data keys the watch reads, so a busy fleet's worker holds a smaller heap, and what the watch tells is the same.
+- A Bash, Monitor, PowerShell or AskUserQuestion call starts one hook process, not two: the plain PreToolUse entry now leaves those tools to their guard's entry, which records the step and runs the plain entry's guards first.
+- An agent and its lead are told of one climb toward the context limit once. A round that could not read an agent's context no longer ends the warning it had sent, and a note whose sending could not be recorded is not put in the inbox a second time.
+- A fleet the Engine has just let go is no longer owned again while its database closes, which could refuse the next command for that fleet.
+- A store write that skein's Engine gives up on, as it does when it stops mid-write, no longer returns a value its writer is still setting, and a database compaction stopped midway is waited for before what it holds is closed.
 ## v0.4.14 (16 December 2026)
 
 A release about the machine and the Engine: a start that waits on the machine's cap, memory or disk starts as soon as room frees in any fleet, macOS's memory pressure is read before its floor, and status, a send and a round ask the Engine, git and Superset for much less. skein and skein-engine speak door 38 in this release: install both together, since a pair of different releases refuse each other.

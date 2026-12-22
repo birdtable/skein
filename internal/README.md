@@ -25,7 +25,10 @@ If you're looking for something, start here.
                  agentrows/, the Engine's worker's rows: the fleet's Orchestrator row until
                  the engine commits it as it is, then each agent's agent_state, what moved
                  sent whole and a running agent's sign of life once a minute, to the socket
-                 through spec.EngineRows, keeping only what it last sent
+                 through spec.EngineRows, keeping only what it last sent;
+                 hookask/, a hook's question to skein-engine, shared by skein's own hook and
+                 the small hook program (cmd/skein-hook): who the session is, each entry's
+                 budget, the ask through a restart, and an unanswered ask handed to skein
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
     formation/   skein.toml read from its file into domain/roster's types, which check every
