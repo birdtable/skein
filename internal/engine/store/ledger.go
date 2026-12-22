@@ -314,19 +314,49 @@ func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, li
 	return rows, rs.Err()
 }
 
+// LedgerPicked writes machine's lines of pick, as LedgerAfter writes them.
+// A line's time is kept to the microsecond, so the time asked is a
+// microsecond early: the reader picks again.
+func (s *Store) LedgerPicked(ctx context.Context, machine string, pick spec.LedgerPick, w io.Writer) error {
+	var f rowFilter
+	if !pick.Since.IsZero() {
+		f.where += ` AND "at" >= ?`
+		f.args = append(f.args, pick.Since.UTC().Truncate(time.Microsecond).Add(-time.Microsecond))
+	}
+	if len(pick.Actions) > 0 {
+		f.where += ` AND action IN (` + strings.TrimSuffix(strings.Repeat("?, ", len(pick.Actions)), ", ") + `)`
+		for _, a := range pick.Actions {
+			f.args = append(f.args, a)
+		}
+	}
+	return s.joined(ctx, machine, 0, f, w)
+}
+
+// A rowFilter narrows a read of the ledger's rows: SQL after its WHERE, of
+// placeholders alone, and their values.
+type rowFilter struct {
+	where string
+	args  []any
+}
+
 // joinedAfter is LedgerAfter's lines with their payloads joined to them,
 // written as they come, machine by machine in seq ranges of joinedBatch: one
 // query over a whole ledger sorted every payload at once, which the memory
 // bound refused. The last seq of each machine is taken first, so lines
 // written meanwhile are not in the answer.
 func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w io.Writer) error {
+	return s.joined(ctx, machine, after, rowFilter{}, w)
+}
+
+// joined is joinedAfter of the rows f keeps.
+func (s *Store) joined(ctx context.Context, machine string, after uint64, f rowFilter, w io.Writer) error {
 	ends, err := s.ledgerEnds(ctx, machine, after)
 	if err != nil {
 		return err
 	}
 	for _, e := range ends {
 		for lo := after; lo < e.seq; lo += joinedBatch {
-			if err := s.joinedRange(ctx, e.machine, lo, min(lo+joinedBatch, e.seq), w); err != nil {
+			if err := s.joinedRange(ctx, e.machine, lo, min(lo+joinedBatch, e.seq), f, w); err != nil {
 				return err
 			}
 		}
@@ -363,12 +393,12 @@ func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64) (_
 // content its lines name alone: content holds every event's payload too, and
 // a join to all of it built its hash table of every payload, the database's
 // size in memory, which a bound below it refused.
-func (s *Store) joinedRange(ctx context.Context, machine string, lo, hi uint64, w io.Writer) (err error) {
-	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?)` + //nolint:gosec // column names from this file; the values bound
+func (s *Store) joinedRange(ctx context.Context, machine string, lo, hi uint64, f rowFilter, w io.Writer) (err error) {
+	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?` + f.where + `)` + //nolint:gosec // column names from this file; the values bound
 		` SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") +
 		` FROM l LEFT JOIN (SELECT digest, bytes FROM content WHERE digest IN (SELECT lower(hex(payload_digest)) FROM l)) c` +
 		` ON c.digest = lower(hex(l.payload_digest)) ORDER BY l.seq`
-	rs, err := s.db.QueryContext(ctx, q, machine, lo, hi)
+	rs, err := s.db.QueryContext(ctx, q, append([]any{machine, lo, hi}, f.args...)...)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)
 	}

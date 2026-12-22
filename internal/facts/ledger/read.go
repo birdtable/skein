@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -35,6 +36,41 @@ func ReadAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad
 		tail = lines[max(after, 0):]
 	}
 	return tail, len(lines), bad, nil
+}
+
+// ReadPick is Read's lines of pick alone, asked of the wired Book where it
+// picks, so a reader of a few lines is not sent the whole chain; the lines
+// are picked here too, whatever the Book or the Engine sent.
+func ReadPick(d paths.Dirs, project string, pick spec.LedgerPick) (out []Line, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, err
+	}
+	return readPick(b, d, project, pick)
+}
+
+// readPick is ReadPick of the Book b.
+func readPick(b Book, d paths.Dirs, project string, pick spec.LedgerPick) (out []Line, bad int, err error) {
+	var lines []Line
+	if p, ok := b.(Picker); ok {
+		lines, bad, err = p.LinesPick(d, project, pick)
+	} else {
+		lines, bad, err = b.Lines(d, project)
+	}
+	if err != nil {
+		return nil, bad, err
+	}
+	for _, l := range lines {
+		if !l.At.Before(pick.Since) && (len(pick.Actions) == 0 || slices.Contains(pick.Actions, l.Action)) {
+			out = append(out, l)
+		}
+	}
+	return out, bad, nil
+}
+
+// A Picker is a Book that asks for the lines of a pick alone.
+type Picker interface {
+	LinesPick(d paths.Dirs, project string, pick spec.LedgerPick) ([]Line, int, error)
 }
 
 // ReadPast is ReadAfter for a process that holds none of the chain: the
