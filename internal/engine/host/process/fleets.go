@@ -67,6 +67,9 @@ type Fleets struct {
 	// timed is told, without waiting, each time a fleet's timers may have
 	// moved: one set or dropped, or its database opened (clock.go).
 	timed chan struct{}
+	// fresh is told, without waiting, each time a fleet's database is
+	// opened, so its unsent events' folder is watched (unsent.go).
+	fresh chan struct{}
 	// say, where set, is told what the engine logs of a fleet's database,
 	// such as a transaction that held its writer long.
 	say  func(format string, a ...any)
@@ -103,7 +106,7 @@ func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, onCall: map[string]called{}}
 	f.stream = newStream(f.ownedNames)
-	f.taken, f.timed = make(chan struct{}, 1), make(chan struct{}, 1)
+	f.taken, f.timed, f.fresh = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }
 
@@ -436,12 +439,21 @@ func (f *Fleets) Ledger(ctx context.Context, name string, write bool) (door.Rows
 	return f.handOut(ctx, name, db), nil
 }
 
-// opened tells the weighing, without waiting, that a fleet's database was
-// opened, so its agents' folders are weighed now, not at the next tick
-// (weigh.go).
+// opened tells the loops that a fleet's database was opened: the weighing,
+// so its agents' folders are weighed now, not at the next tick (weigh.go),
+// the clock, so its timers are read (clock.go), and the take-in, so its
+// unsent events' folder is watched (unsent.go).
 func (f *Fleets) opened() {
+	tellNow(f.taken)
+	f.timersMoved()
+	tellNow(f.fresh)
+}
+
+// tellNow wakes the loop that waits on ch, without waiting on it: a wake it
+// has not taken yet stands for this one too.
+func tellNow(ch chan<- struct{}) {
 	select {
-	case f.taken <- struct{}{}:
+	case ch <- struct{}{}:
 	default:
 	}
 }

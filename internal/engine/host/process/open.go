@@ -52,7 +52,6 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 	f.used[name] = f.now()
 	f.wire(name, db)
 	f.opened()
-	f.timersMoved()
 	return db, nil
 }
 
