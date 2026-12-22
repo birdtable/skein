@@ -1,3 +1,0 @@
-body: |-
-    - After a switch of account skein links each idle agent to Remote Control again without a person. Claude Code 2.1.347 stopped taking a name after `/remote-control`, so skein's line reached agents as a message and linked nothing. skein now types the bare line, answers the "Enable Remote Control" dialog on tmux, ssh and Superset, and logs `relinked` only once it sees the link. The agent comes back under its own name; with `approve_moves` on, skein then parks and resumes it to give back `<project> · <agent>`. `plan` and `status` name each agent with no link or the short name, and `status` says when a session waits for you to choose its account.
-time: 2026-12-22T21:00:00Z

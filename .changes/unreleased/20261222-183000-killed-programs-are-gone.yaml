@@ -1,2 +1,0 @@
-body: '- Fix: on Windows skein waits, for a bounded time, until a command it ended has exited. Before, the command could still write to a file for a moment.'
-time: 2026-12-22T18:30:00.000000+01:00

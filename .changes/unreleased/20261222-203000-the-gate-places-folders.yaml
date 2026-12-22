@@ -1,2 +1,0 @@
-body: '- The push gate reads a line''s folders, wrappers and shells through go-shell v0.4.0. A line with `env.exe` or `bash.exe` in it is read as one with `env` or `bash` is, where v0.5.1 asked for the lower-case name. Two names of one folder, by a link, a `..` or another letter case, are compared by the disk. A push from a folder the same line makes is refused: make the folder in a call of its own, then push.'
-time: 2026-12-22T20:30:00.000000+01:00
