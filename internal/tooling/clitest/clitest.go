@@ -278,6 +278,10 @@ func confined(t testing.TB) map[string]string {
 		// test's own
 		"SKEIN_SUPERSET":          stand["superset"],
 		"SKEIN_FAKE_SUPERSET_DIR": t.TempDir(),
+		// Orca only ever the fake, holding nothing in a folder of the
+		// test's own
+		"SKEIN_ORCA":          stand["orca"],
+		"SKEIN_FAKE_ORCA_DIR": t.TempDir(),
 		// launchd only ever the fake; the plists land in the case's own
 		// HOME, the one folder go-proc/service writes them to
 		"SKEIN_LAUNCHCTL":          stand["launchctl"],
@@ -346,7 +350,7 @@ func Claude(t testing.TB) string {
 // standinNames are the programs confined points at skein's Go stand-in.
 // gh stays absent (no ticket is read).
 func standinNames() []string {
-	return []string{"claude", "superset", "launchctl", "tmux", "hatch", "systemctl"}
+	return []string{"claude", "superset", "orca", "launchctl", "tmux", "hatch", "systemctl"}
 }
 
 // standins is each case's stand-ins by name, placed once for the case and

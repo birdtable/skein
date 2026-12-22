@@ -1187,7 +1187,7 @@ func (l Launcher) check() error {
 	case l.Kind == "" && l.Host == "":
 		return nil
 	case l.Kind != LauncherSSH:
-		return fmt.Errorf("launcher.kind %q: machine.toml's [launcher] chooses ssh only; tmux, superset and claude are the roster's launcher key", l.Kind)
+		return fmt.Errorf("launcher.kind %q: machine.toml's [launcher] chooses ssh only; tmux, superset, orca and claude are the roster's launcher key", l.Kind)
 	case l.Host == "":
 		return errors.New("launcher.host is not set: the ssh launcher needs the host it reaches")
 	case strings.HasPrefix(l.Host, "-") || strings.ContainsFunc(l.Host, unicode.IsSpace):

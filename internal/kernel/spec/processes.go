@@ -32,8 +32,10 @@ type Proc struct {
 	Name      string // the program's base name, never its arguments
 	// Start is the start time in the form a session record writes as procStart.
 	Start string
-	RSS   int64   // resident bytes, shown and never summed
-	CPU   float64 // a percent of one core, as ps reports it
+	// Born is Start as a time, zero where the system gave none.
+	Born time.Time
+	RSS  int64   // resident bytes, shown and never summed
+	CPU  float64 // a percent of one core, as ps reports it
 	// Used is the CPU time, user and system, the process has used in its
 	// life, and UsedRead whether the system gave it: an unread one is not 0.
 	Used     time.Duration

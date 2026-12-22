@@ -59,7 +59,7 @@ const reposFolder = "repos"
 func commonWords() []string {
 	return []string{"acme", "agent", "builder", "fleet", "hub", "lead", "main", "notes", "reviewer", "scout", "shop", "skein", "team", "tidy", "web",
 		// the integrations, which the engine names on purpose
-		"claude", "codex", "tmux", "superset",
+		"claude", "codex", "tmux", "superset", "orca",
 		// the places a folder named in a roster is under
 		"worktrees", reposFolder, "docs", "runs", "agents", "home", "users", "git-repositories", "gitrepositories"}
 }

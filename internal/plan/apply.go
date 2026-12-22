@@ -723,10 +723,14 @@ type launch struct {
 	did, session, dir, before string
 }
 
-// keepLaunch records l, a launch of a for act: the setup step beside it, its
+// keepLaunch records l, a launch of a for act: the setup step beside it, the
+// old terminals its launcher left open, its
 // session's id, its lead told of its repo's hooks, and its line.
 func (d Deps) keepLaunch(ctx context.Context, project string, a Agent, act Action, l launch) {
 	before := l.before + d.setup(ctx, l.h, act.Setup)
+	for _, t := range spec.LeftOpen(d.Launcher, project, a.Name) {
+		before += "; left open its old " + t
+	}
 	if d.Launched != nil {
 		if err := d.Launched(ctx, a, l.session); err != nil {
 			// The session runs and is not minted again: the line names it,

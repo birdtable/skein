@@ -52,8 +52,8 @@ view's page, `skein-engine` or `skein-hook`: it plans and checks a roster but st
 from the release archive first. On Windows, use WSL; Windows itself, with psmux as its tmux, is a
 build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 
-skein drives [Claude Code](https://claude.ai/code), tmux or [Superset](https://superset.sh),
-git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
+skein drives [Claude Code](https://claude.ai/code), tmux, [Superset](https://superset.sh) or
+[Orca](https://github.com/stablyai/orca), git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
 usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch hook arm`).
 
 ## Quick start
@@ -168,7 +168,7 @@ what an agent gets and the file and line each value came from.
 
 - skein never runs as root and holds no credential: it uses the git, gh and Claude logins
   already on the machine. The Engine listens on a socket only you can reach.
-- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session.
+- **The launchers.** `tmux`, `superset`, `orca` and `claude --bg` host an agent's session.
 - **The ssh launcher, opt-in.** machine.toml's `[launcher]` can name it, and it is not usable
   yet: no start runs over ssh. [SECURITY.md](SECURITY.md) says what you
   trust with it.

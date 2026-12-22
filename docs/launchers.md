@@ -25,6 +25,50 @@ go test ./internal/adapters/launcher/claudebg/ -run TestContract
 Any launcher's own `TestContract` is the same command with its package. A launcher passes
 when every row passes or is skipped with a reason.
 
+## The launchers here
+
+| launcher | hosts a session as | what it can't do |
+|---|---|---|
+| `tmux` | a tmux session | name the session's pid |
+| `superset` | a Superset workspace | name the session's pid |
+| `orca` | a terminal in Orca | label a terminal, so its own record says which are skein's; open Orca; outlive Orca's terminal host |
+| `claude` | nothing yet: `claude --bg` is a stub | run anything |
+
+What Orca needs before its first start, and where we have seen it run, is in
+[configuration.md](configuration.md#the-orca-launcher).
+
+After a restart Orca brings an agent's old tab back as an empty shell. A start closes it first,
+when Orca lists it and nobody has used it since. Orca lists no tab that nobody has opened since the
+restart, so such a tab stays, an empty shell, until the agent's next start after someone opened it.
+
+Superset (Paradev, by its new name) marks each tab with what its agent does: working, needs you,
+done. It also keeps an agent's old tab, and opening one runs the agent again, in a terminal skein
+knows nothing of. It marks from what its own hook tells it, and runs again only an agent whose
+session that hook named. So skein starts an agent through a script of its own, whose hook hands
+Superset's what the agent does and never which session it is: the marks stay, and a click on an old
+tab opens a plain shell at most. The agent's own `superset` calls keep Superset's real folder, which
+holds its login. One by its full path goes through a link to the same login, which Superset 2.0.21
+follows; under a Superset that puts a new file in the link's place, that one login stays in the
+agent's folder in skein's state, `<agent>.terminal/home/config.json`, and the agent's tab has no
+mark for as long as the file is there. It goes with the agent's workspace, or when you delete it.
+Where Superset has no such hook, or it has moved, the agent runs without a mark; `skein status` and
+`skein tui` show its state either way.
+
+A start closes an old terminal skein made for the agent only while Superset lists it as ended, asked
+again right before the close, and so does the close a round makes of an agent that died. One
+Superset leaves out of its list, as Superset 2 does with each one that ended, may hold a shell you
+opened, so nothing in it is ended: once a tab shows the agent, the old tab is put away, and the
+start's line gives the command that opens it again. One that runs stays where it is, and the start's
+line names it.
+
+One case the launcher can't close: an agent an older skein started, whose old tab you open before
+the next start. It runs again there, and the start is refused while it does, naming its pid; close
+that tab and start again. We read this in the source of Superset 2.0.21 and have run it only against
+the stand-in.
+
+Suite row `restart`: after a restart and a start, twice over, the agent has one session and one
+place in the launcher's program. A launcher whose stand-in plays no restart skips it, saying so.
+
 ## The handle
 
 A handle is the launcher's own record of a session: opaque to everything else, and kept as
