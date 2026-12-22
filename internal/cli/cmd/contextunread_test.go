@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -27,12 +28,13 @@ func TestAnUnreadContextReachesTheWatch(t *testing.T) {
 		"held-unread":     {State: "held by you"},
 		"exited-unread":   {State: "exited"},
 		"unknown-but-low": {Context: &low},
+		"rise-unread":     {State: "working", Context: &low, ContextRise: &spec.ContextRise{Unread: true}},
 	} {
 		g.gatherAgent(context.Background(), r, formation.Agent{Name: name}, s)
 	}
 	// an agent that is down has no climb to keep open; one whose state was not
 	// read may be running, and is not told twice for it
-	if want := map[string]bool{"unread": true, "unknown": true, "unknown-but-low": true}; !maps.Equal(g.contextUnread, want) {
+	if want := map[string]bool{"unread": true, "unknown": true, "unknown-but-low": true, "rise-unread": true}; !maps.Equal(g.contextUnread, want) {
 		t.Errorf("contexts unread: %v, want %v", g.contextUnread, want)
 	}
 	said := contextsUnread([]string{"the session list: unread", "the agents' contexts: skein-engine did not answer"})

@@ -1,5 +1,5 @@
 {
-  "note": "large send and up cgo_calls are back at the old fixture's limits (41,500 and 55,000) on the fixture with a binding per agent: the Engine lists the bindings in one query and the worker's watch round reads them in one list. Measured at the small sizes, 40 agents: send 40,692 to 15,704, up 40,824 to 19,641. send and up cgo_calls for one agent at 40 agents are held to 1.2 times those at 10. Each holds the the launcher calls and git reads of a command line's own process, from its trace, held at every size, the small one too. A send asks git twice (ls-remote and config of the agent it wakes) and tmux under once a run; an up asks tmux once and git never. A plan that read every repo's main clone where it starts in none read 6 and 4 on the fixture's four clones.",
+  "note": "large send and up cgo_calls are back at the old fixture's limits (41,500 and 55,000) on the fixture with a binding per agent: the Engine lists the bindings in one query and the worker's watch round reads them in one list. Measured at the small sizes, 40 agents: send 40,692 to 15,704, up 40,824 to 19,641. send and up cgo_calls for one agent at 40 agents are held to 1.2 times those at 10. Each holds the the launcher calls and git reads of a command line's own process, from its trace, held at every size, the small one too. A send asks git twice (ls-remote and config of the agent it wakes) and tmux under once a run; an up asks tmux once and git never. A status asks git nothing of a clone in which nothing moved since the last command read it: the run warms it with one status first. A plan that read every repo's main clone where it starts in none read 6 and 4 on the fixture's four clones.",
   "ratio": {
     "round": {"ledger_asks": 1.25, "ledger_lines": 1.5, "alloc_bytes": 1.05, "processes": 1},
     "status": {"alloc_bytes": 1.5, "cgo_calls": 2.1},
@@ -19,6 +19,7 @@
     "up": {"cgo_calls": 1.2}
   },
   "each": {
+    "status": {"git_reads": 0},
     "send": {"launcher_calls": 1, "git_reads": 2},
     "up": {"launcher_calls": 1, "git_reads": 0}
   }

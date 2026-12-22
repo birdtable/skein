@@ -192,3 +192,39 @@ func TestAPrintAsSeenMovesOnlyOnAStat(t *testing.T) {
 		t.Errorf("after a write: Moved = %q, %v", path, moved)
 	}
 }
+
+// A saved print read back stands while its paths do and moves when one
+// does, one that was not there included; a young print is not saved, and a
+// file that holds no path is refused.
+//
+// What it costs when this fails: a command trusts a fact another process
+// kept after the files it rests on moved, for ever where it rests on none.
+func TestASavedPrintMovesAsTheOneItWasSavedFrom(t *testing.T) {
+	t.Parallel()
+	old := time.Now().Add(-time.Hour)
+	f := &files{by: map[string]info{"config": {size: 1, mod: old, mode: 0o600}}}
+	b, err := Take(f.stat, time.Now(), []string{"config", "packed-refs"}).Save()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Saved(f.stat, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path, moved := p.Moved(); moved {
+		t.Fatalf("read back, it moved at %q with nothing changed", path)
+	}
+	f.set("packed-refs", info{size: 1, mod: old})
+	if path, moved := p.Moved(); !moved || path != "packed-refs" {
+		t.Errorf("a file that appeared: Moved = %q, %v", path, moved)
+	}
+	f.set("config", info{size: 1, mod: time.Now()})
+	if _, err := Take(f.stat, time.Now(), []string{"config"}).Save(); err == nil {
+		t.Error("a young print was saved")
+	}
+	for _, bad := range []string{"", "[]", "null", "{"} {
+		if _, err := Saved(f.stat, []byte(bad)); err == nil {
+			t.Errorf("%q was read as a print", bad)
+		}
+	}
+}
