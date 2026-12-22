@@ -13,8 +13,8 @@ import (
 )
 
 // A move starts a round only where the plan reads what moved: a ledger line
-// of any action but the watch's own, a guard's answer and the Engine's
-// keeping; a session's start, end, turn's end or wait; and the Engine's word
+// of any action but the watch's own, a guard's answer, a job's slot let go and
+// the Engine's keeping; a session's start, end, turn's end or wait; and the Engine's word
 // to read the fleet again. A tool call, a turn's start, a sample and the
 // rows a round writes start none, and the round's why names the agent.
 //
@@ -33,6 +33,7 @@ func TestAMoveStartsARoundOnlyWhereThePlanReadsIt(t *testing.T) {
 		{spec.Moved{Table: spec.MovedLedger, What: spec.LedgerWatch}, ""},
 		{spec.Moved{Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerDecision}, ""},
 		{spec.Moved{Table: spec.MovedLedger, What: spec.LedgerSwept}, ""},
+		{spec.Moved{Table: spec.MovedLedger, What: "job taken"}, ""},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolTurnEnd}, "changed: the session of builder-2, turn.end"},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolSessionEnd}, "changed: the session of builder-2, session.end"},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolToolBefore}, ""},
