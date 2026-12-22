@@ -159,8 +159,8 @@ func removedOrphans(ctx context.Context, d paths.Dirs, t, after *config.Tree, ag
 // is not the agent's may work in its folder: remove deletes the folder's
 // ignored files, and stands down only the agent's own session.
 func removableOrRefuse(name string, s Settle) int {
-	if s.OtherCase != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused(name+" stays in the roster, and its folder as it is: "+s.OtherCase)))
+	if s.Beside != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(name+" stays in the roster, and its folder as it is: "+s.Beside)))
 	}
 	return settledOrRefuse(name, s)
 }

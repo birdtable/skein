@@ -46,26 +46,18 @@ func engineAnswering(ctx context.Context, d paths.Dirs) (int, error) {
 }
 
 // startsEngine is engineAnswering for a start of d's, when it is asked.
-func startsEngine(d paths.Dirs) httphook.Engine {
-	return func() (int, error) {
-		ctx, cancel := waitAtMost(answeringWait)
-		defer cancel()
-		return engineAnswering(ctx, d)
-	}
-}
-
-// waitAtMost is a context of its own that ends after wait.
-func waitAtMost(wait time.Duration) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), wait) //nolint:forbidigo // loop.Starter hands a start no context; this bounds its own
+func startsEngine(ctx context.Context, d paths.Dirs) httphook.Engine {
+	return func() (int, error) { return engineAnswering(ctx, d) }
 }
 
 // versionWait is the longest a start waits for the runtime to say its version.
 const versionWait = 10 * time.Second
 
-// runtimeVersion asks the runtime called name its version, when it is asked.
-func runtimeVersion(name string) func() (string, error) {
+// runtimeVersion asks the runtime called name its version, when it is
+// asked, in the environment ctx carries.
+func runtimeVersion(ctx context.Context, name string) func() (string, error) {
 	return func() (string, error) {
-		ctx, cancel := waitAtMost(versionWait)
+		ctx, cancel := context.WithTimeout(ctx, versionWait)
 		defer cancel()
 		info, err := spec.Wired.Runtime(name).Maker.Make(nil, nil, nil).Detect(ctx)
 		return info.Version, err

@@ -4,6 +4,7 @@ package loop
 // Nothing here reads or writes the machine: Starter does.
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -33,7 +34,7 @@ type Licence struct {
 type Starter interface {
 	// Ready makes a's folders ready for a start, and clears what was asked
 	// of its last run.
-	Ready(a plan.Agent) (Folders, error)
+	Ready(ctx context.Context, a plan.Agent) (Folders, error)
 	NewID() (string, error)
 	// Env is what the runtime and skein's hooks are told of every start.
 	Env(subagentModel string) map[string]string
@@ -41,13 +42,13 @@ type Starter interface {
 	// is passed, and what its hooks need in the settings file's environment
 	// and nowhere else: c is who the session is, home its config home and
 	// dir its folder.
-	Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (string, map[string]string, error)
+	Plugin(ctx context.Context, a plan.Agent, c spec.HookCaller, home, dir string) (string, map[string]string, error)
 	// MCP writes the MCP file a names into state, and is "" where a names
 	// no servers.
-	MCP(a plan.Agent, state string) (string, error)
+	MCP(ctx context.Context, a plan.Agent, state string) (string, error)
 	Licence(a plan.Agent) (Licence, error)
 	// Settings writes a's settings file at path.
-	Settings(a plan.Agent, s spec.SettingsSpec, path string) error
+	Settings(ctx context.Context, a plan.Agent, s spec.SettingsSpec, path string) error
 	// CannotCarry is whether agent's launcher cannot carry an account, and
 	// that launcher's name.
 	CannotCarry(agent string) (string, bool)
@@ -59,9 +60,9 @@ type Starter interface {
 
 // Spec writes a's settings and MCP files and returns its start's spec: the
 // launch line, from config.Effective alone.
-func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
+func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.StartSpec, error) {
 	f, e := c.Roster, a.Effective
-	at, err := c.Start.Ready(a)
+	at, err := c.Start.Ready(ctx, a)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
@@ -89,8 +90,8 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 		s.Prompt = e.StartPrompt
 	}
 	s.Roster = filepath.Join(c.Tree.Dir(), formation.FileName)
-	s.Wake, s.WakeMark = c.Wake(f.Project, a.Name)
-	if s.MCPConfig, err = c.Start.MCP(a, at.State); err != nil {
+	s.Wake, s.WakeMark = c.Wake(ctx, f.Project, a.Name)
+	if s.MCPConfig, err = c.Start.MCP(ctx, a, at.State); err != nil {
 		return spec.StartSpec{}, err
 	}
 	s.MCPBeside = s.MCPConfig != "" && !e.Strict()
@@ -110,13 +111,13 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	if s.Wake != "" {
 		who.Carried = s.WakeMark
 	}
-	dir, asks, err := c.Start.Plugin(a, who, l.Dir, at.Dir)
+	dir, asks, err := c.Start.Plugin(ctx, a, who, l.Dir, at.Dir)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
 	s.PluginDir = dir
 	maps.Copy(env, asks)
-	err = c.Start.Settings(a, spec.SettingsSpec{Allow: e.Allow, Deny: e.Deny, Env: env, RemoteControl: e.RemoteControl, StrictMCP: e.Strict(),
+	err = c.Start.Settings(ctx, a, spec.SettingsSpec{Allow: e.Allow, Deny: e.Deny, Env: env, RemoteControl: e.RemoteControl, StrictMCP: e.Strict(),
 		Inbound: e.Inbound, PluginsEnabled: e.PluginsEnabled, SkillsEnabled: e.SkillsEnabled, ClaudeAISkills: e.ClaudeAISkills, Home: l.Dir, Dir: at.Dir}, s.Settings)
 	if err != nil {
 		return spec.StartSpec{}, err

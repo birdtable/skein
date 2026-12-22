@@ -8,7 +8,6 @@ package engineclient
 // other process (a hook, a command) is never answered from memory.
 
 import (
-	"os"
 	"sync"
 	"time"
 
@@ -76,4 +75,4 @@ func forget() {
 }
 
 // who is how this process names itself; a test names another.
-var who = func() string { return askerName(os.Args) } //nolint:gochecknoglobals // the test's seam
+var who = self //nolint:gochecknoglobals // the test's seam

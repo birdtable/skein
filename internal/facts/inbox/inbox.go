@@ -26,6 +26,7 @@ import (
 	fwrite "github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // A Note is one message skein delivers: who it is about or from, and what.
@@ -151,32 +152,41 @@ func BodyPath(d paths.Dirs, project, agent, id string) (string, error) {
 
 // KeepBody writes a long note's text at BodyPath, 0600 in a 0700 folder,
 // for the pointer note that names it.
-func KeepBody(d paths.Dirs, project, agent, id, text string) (string, error) {
+func KeepBody(ctx context.Context, d paths.Dirs, project, agent, id, text string) (string, error) {
 	path, err := BodyPath(d, project, agent, id)
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return "", err
-	}
-	return path, fwrite.File(path, []byte(text), fwrite.Mode(0o600))
+	return path, act(ctx, func(context.Context) error {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		return fwrite.File(path, []byte(text), fwrite.Mode(0o600))
+	})
+}
+
+// act is do, a write to an inbox, as one act of ctx's step, the wake file
+// with the row: refused once the step was left. ctx's end does not stop it,
+// as a note says what happened already, and do bounds its own wait.
+func act(ctx context.Context, do func(context.Context) error) error {
+	return step.Act(context.WithoutCancel(ctx), do)
 }
 
 // Post holds n for the agent in the wired Store, its text cut at MaxText
 // and on one line, and a note with no id given one for its time.
-func Post(d paths.Dirs, project, agent string, n Note) error {
-	return postTo(store(), d, project, agent, n)
+func Post(ctx context.Context, d paths.Dirs, project, agent string, n Note) error {
+	return postTo(ctx, store(), d, project, agent, n)
 }
 
 // postTo is Post into s. A note with no text holds nothing: it is a
 // nudge, which wakes the agent's hook and delivers what is held, as a
 // stand-down request asks of it.
-func postTo(s Store, d paths.Dirs, project, agent string, n Note) error {
+func postTo(ctx context.Context, s Store, d paths.Dirs, project, agent string, n Note) error {
 	if n.Text == "" {
 		if _, err := folder(d, project, agent); err != nil {
 			return err
 		}
-		return s.Nudge(d, project, agent)
+		return act(ctx, func(ctx context.Context) error { return s.Nudge(ctx, d, project, agent) })
 	}
 	if len(n.Text) > MaxText {
 		n.Text = n.Text[:MaxText] + "…"
@@ -185,7 +195,7 @@ func postTo(s Store, d paths.Dirs, project, agent string, n Note) error {
 	if n.ID == "" {
 		n.ID = newID(n.At)
 	}
-	return s.Post(d, project, agent, n)
+	return act(ctx, func(ctx context.Context) error { return s.Post(ctx, d, project, agent, n) })
 }
 
 // appendWait is how long a line waits for another process's append to the
@@ -196,21 +206,21 @@ const appendWait = 10 * time.Second
 // held across processes, a torn last line ended first, a link at the name
 // refused, and the file never moved aside, so the hook watching it sees it
 // grow. The folder must be there.
-func appendLine(path string, line []byte) error {
-	return inRoot(path, func(ctx context.Context, root *os.Root, name string) error {
+func appendLine(ctx context.Context, path string, line []byte) error {
+	return inRoot(ctx, path, func(ctx context.Context, root *os.Root, name string) error {
 		return fwrite.Append(ctx, root, name, line, 0, fwrite.Unbounded())
 	})
 }
 
 // inRoot runs fn on the file at path opened as its folder's root, under
 // appendWait.
-func inRoot(path string, fn func(ctx context.Context, root *os.Root, name string) error) error {
+func inRoot(ctx context.Context, path string, fn func(ctx context.Context, root *os.Root, name string) error) error {
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
 	defer root.Close() //nolint:errcheck // fn's error is the one returned
-	ctx, cancel := context.WithTimeout(context.Background(), appendWait)
+	ctx, cancel := context.WithTimeout(ctx, appendWait)
 	defer cancel()
 	return fn(ctx, root, filepath.Base(path))
 }
@@ -219,9 +229,9 @@ func inRoot(path string, fn func(ctx context.Context, root *os.Root, name string
 // session's FileChanged hook fires and delivers what is held: a note
 // written while it started, or one its hook missed. It delivers nothing of
 // its own.
-func Nudge(d paths.Dirs, project, agent string) error {
+func Nudge(ctx context.Context, d paths.Dirs, project, agent string) error {
 	s := store()
-	return s.Nudge(d, project, agent)
+	return act(ctx, func(ctx context.Context) error { return s.Nudge(ctx, d, project, agent) })
 }
 
 // Held is the notes not yet delivered, oldest first, without taking them,
@@ -243,20 +253,20 @@ func HeldPast(d paths.Dirs, project, agent string, carried int) ([]Note, int, er
 	return s.Held(d, project, agent, carried)
 }
 
-// Drop withdraws the held note id from the agent's inbox, with why. A note
-// already taken is not brought back by it, and not touched.
-func Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
+// Drop withdraws the held notes out names from the agent's inbox, with why. A
+// note already taken is not brought back by it, and not touched.
+func Drop(ctx context.Context, d paths.Dirs, project, agent string, out spec.LetGo) error {
 	s := store()
-	return s.Drop(d, project, agent, id, why, at)
+	return act(ctx, func(ctx context.Context) error { return s.Drop(ctx, d, project, agent, out) })
 }
 
 // TakeTo marks every note up to mark, from Held, delivered, once the wake
 // that carries them is written. A note written
 // after Held read is left for the FileChanged hook, and a mark below what
 // is taken already takes nothing back.
-func TakeTo(d paths.Dirs, project, agent string, mark int) error {
+func TakeTo(ctx context.Context, d paths.Dirs, project, agent string, mark int) error {
 	s := store()
-	return s.TakeTo(d, project, agent, mark)
+	return act(ctx, func(ctx context.Context) error { return s.TakeTo(ctx, d, project, agent, mark) })
 }
 
 // Pending is how many notes wait in the agent's inbox, not yet delivered,
@@ -376,31 +386,35 @@ func HeldFrom(d paths.Dirs, project, agent, from string) ([]Note, error) {
 // Move holds the notes still held for agent from for agent to, in their
 // order, then takes them from from, and is how many moved: a renamed agent
 // keeps what was sent to it. A note handed out and not taken is held again
-// as not yet handed.
-func Move(d paths.Dirs, project, from, to string) (int, error) {
-	return moveIn(store(), d, project, from, to)
+// as not yet handed. It is one act of ctx's step, so no note is held for both.
+func Move(ctx context.Context, d paths.Dirs, project, from, to string) (n int, err error) {
+	err = act(ctx, func(ctx context.Context) (err error) {
+		n, err = moveIn(ctx, store(), d, project, from, to)
+		return err
+	})
+	return n, err
 }
 
 // moveIn is Move in s.
-func moveIn(s Store, d paths.Dirs, project, from, to string) (int, error) {
+func moveIn(ctx context.Context, s Store, d paths.Dirs, project, from, to string) (int, error) {
 	notes, mark, err := s.Held(d, project, from, 0)
 	if err != nil || len(notes) == 0 {
 		return 0, err
 	}
 	for _, n := range notes {
 		n.Redelivered = false
-		if err := s.Post(d, project, to, n); err != nil {
+		if err := s.Post(ctx, d, project, to, n); err != nil {
 			return 0, err
 		}
 	}
-	return len(notes), s.TakeTo(d, project, from, mark)
+	return len(notes), s.TakeTo(ctx, d, project, from, mark)
 }
 
 // Replace withdraws the notes held for agent that n's sender sent about
 // n's ticket, now that a newer one stands for them, and returns them. A
 // note with no ticket replaces nothing: only a sender who named the ticket
 // says the two are about one thing.
-func Replace(d paths.Dirs, project, agent string, n Note, at time.Time) ([]Note, error) {
+func Replace(ctx context.Context, d paths.Dirs, project, agent string, n Note, at time.Time) ([]Note, error) {
 	if n.Ticket == "" {
 		return nil, nil
 	}
@@ -413,7 +427,7 @@ func Replace(d paths.Dirs, project, agent string, n Note, at time.Time) ([]Note,
 		if h.Ticket != n.Ticket || h.ID == n.ID || h.Quiet {
 			continue
 		}
-		if err := Drop(d, project, agent, h.ID, "replaced by a newer note from "+n.From+" on "+n.Ticket, at); err != nil {
+		if err := Drop(ctx, d, project, agent, spec.LetGo{IDs: []string{h.ID}, At: at, Why: "replaced by a newer note from " + n.From + " on " + n.Ticket}); err != nil {
 			return out, err
 		}
 		out = append(out, h)
@@ -423,7 +437,7 @@ func Replace(d paths.Dirs, project, agent string, n Note, at time.Time) ([]Note,
 
 // Kick writes the agent's watched file and holds no note, so its
 // FileChanged hook fires and delivers the notes a focus held back.
-func Kick(d paths.Dirs, project, agent string, at time.Time) error {
+func Kick(ctx context.Context, d paths.Dirs, project, agent string, at time.Time) error {
 	s := store()
-	return s.Kick(d, project, agent, at)
+	return act(ctx, func(ctx context.Context) error { return s.Kick(ctx, d, project, agent, at) })
 }

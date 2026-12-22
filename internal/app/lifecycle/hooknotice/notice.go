@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Action is the ledger action of a lead told of a hook that cannot run.
@@ -76,21 +77,23 @@ func told(lines []ledger.Line, project string, f Fact) bool {
 	})
 }
 
-// Ports are where Tell sends a note, Post to lead's inbox, and where it
+// Ports are where Tell sends a note, Post to Lead's inbox, and where it
 // records one told, Record a ledger line.
 type Ports struct {
-	Post   func(lead string, n spec.InboxNote) error
-	Record func(ledger.Line) error
+	Lead   string
+	Post   func(ctx context.Context, lead string, n spec.InboxNote) error
+	Record func(ctx context.Context, l ledger.Line) error
 }
 
-// Tell sends lead one note for each of facts that lines, the project's
+// Tell sends p.Lead one note for each of facts that lines, the project's
 // ledger as read, do not hold told, and appends the line that keeps it
 // told, through p. A note whose post fails is not recorded,
 // so a later start sends it; a note posted whose line could not be
 // appended may be sent again, which is said in the error. It returns the
 // notes sent and the first error, and never stops for one: the start goes
-// on whatever it returns.
-func Tell(project, lead string, facts []Fact, lines []ledger.Line, now time.Time, p Ports) (sent []spec.InboxNote, err error) {
+// on whatever it returns. A note and its line are one act of ctx's step, so
+// neither is left without the other.
+func Tell(ctx context.Context, project string, facts []Fact, lines []ledger.Line, now time.Time, p Ports) (sent []spec.InboxNote, err error) {
 	keep := func(e error) {
 		if err == nil {
 			err = e
@@ -101,14 +104,23 @@ func Tell(project, lead string, facts []Fact, lines []ledger.Line, now time.Time
 			continue
 		}
 		n := f.Note(now)
-		if e := p.Post(lead, n); e != nil {
-			keep(fmt.Errorf("the note to %s on %s: %w", lead, f.Agent, e))
-			continue
-		}
-		sent = append(sent, n)
 		l := ledger.Line{Schema: ledger.Schema, At: now, Project: project, Agent: f.Agent, Action: Action, By: From, Reason: f.Reason()}
-		if e := p.Record(l); e != nil {
-			keep(fmt.Errorf("the note to %s on %s was sent, and its ledger line was not written, so a later start may send it again: %w", lead, f.Agent, e))
+		posted := false
+		e := step.Act(ctx, func(ctx context.Context) error {
+			if e := p.Post(ctx, p.Lead, n); e != nil {
+				return fmt.Errorf("the note to %s on %s: %w", p.Lead, f.Agent, e)
+			}
+			posted = true
+			if e := p.Record(ctx, l); e != nil {
+				return fmt.Errorf("the note to %s on %s was sent, and its ledger line was not written, so a later start may send it again: %w", p.Lead, f.Agent, e)
+			}
+			return nil
+		})
+		if posted {
+			sent = append(sent, n)
+		}
+		if e != nil {
+			keep(e)
 			continue
 		}
 		lines = append(lines, l)
@@ -132,9 +144,12 @@ func Run(ctx context.Context, d paths.Dirs, project, lead string, facts []Fact, 
 	if err != nil {
 		return nil, err
 	}
-	return Tell(project, lead, facts, lines, now, Ports{
-		Post:   func(lead string, n spec.InboxNote) error { return in.Post(d.State, project, lead, n) },
-		Record: func(l ledger.Line) error { return ledger.AppendContext(ctx, d, l) },
+	return Tell(ctx, project, facts, lines, now, Ports{
+		Lead: lead,
+		Post: func(ctx context.Context, lead string, n spec.InboxNote) error {
+			return in.Post(ctx, d.State, project, lead, n)
+		},
+		Record: func(ctx context.Context, l ledger.Line) error { return ledger.AppendDone(ctx, d, l) },
 	})
 }
 

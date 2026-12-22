@@ -2,8 +2,8 @@ package main
 
 // The ledger and the events as this process's own code reaches them: from
 // the fleets' databases it holds open, through each one's writer, never over
-// its own socket, so a hook's answer waits on no request to the door it is
-// answering behind.
+// its own socket, so a hook's answer and a fleet's loop here (loops.go) wait
+// on no request to the door they are answering behind.
 
 import (
 	"context"

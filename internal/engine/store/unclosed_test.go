@@ -153,10 +153,10 @@ func TestASwapWhoseCloseHangsNeitherPutsNorOpens(t *testing.T) {
 	if _, err := Open(t.Context(), path); !errors.Is(err, spec.ErrNotClosed) {
 		t.Errorf("an open meanwhile: %v, want %v", err, spec.ErrNotClosed)
 	}
-	release()
-	if err := s.Close(); err != nil {
-		t.Error(err)
+	if err := s.Close(); !errors.Is(err, spec.ErrNotClosed) {
+		t.Errorf("a close of the store while the swap's close has not returned: %v, want %v", err, spec.ErrNotClosed)
 	}
+	release()
 }
 
 // A file is refused from the moment its close starts, not only once the close

@@ -12,6 +12,8 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // slowhook is the test hook, built once for the package's tests.
@@ -80,10 +82,9 @@ func TestATimedOutHookLeavesNoProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	child := standin.Note(pid)
 	if alive := waitGone(pid, 5*time.Second); alive {
-		if p, err := os.FindProcess(pid); err == nil {
-			_ = p.Kill() // the test's own leftover, ended so the run leaves none
-		}
+		_ = child.Signal(os.Kill) // the test's own leftover, ended so the run leaves none
 		t.Errorf("the hook's child %d outlived the hook", pid)
 	}
 }

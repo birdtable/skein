@@ -4,12 +4,14 @@ package cmd
 // lifecycle's RetireWorktree over folderReads, and its remove through
 // GitWrite, never forced. Only a worktree skein added, read clean and
 // pushed once its agent stood down, goes; any other folder stays, and the
-// plan says why (R1, R3).
+// plan says why (R1, R3). What git ignores in it goes with it, so each is
+// named first, and a folder whose ignored files can't be read stays (R5).
 
 import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -50,12 +52,28 @@ func cleanAfter(agent string) spec.Settled {
 
 // retiringOf is what remove does with tg's worktree, by l, the project's
 // launchers, and s, the folder's reading.
-func retiringOf(tg Target, l spec.Launcher, s spec.Settled) lifecycle.Retiring {
+func retiringOf(ctx context.Context, tg Target, l spec.Launcher, s spec.Settled) lifecycle.Retiring {
 	w, err := retireWant(tg)
 	if err != nil {
 		return lifecycle.Retiring{Dir: tg.Dir, Kept: fmt.Sprintf("where it is could not be read (%v)", err)}
 	}
-	return lifecycle.RetireWorktree(folderReads, l, w, s)
+	rt := lifecycle.RetireWorktree(folderReads, l, w, s)
+	if !rt.Remove {
+		return rt
+	}
+	if rt.Ignored, err = folderReads.Ignored(ctx, rt.Dir); err != nil {
+		rt.Remove, rt.Kept = false, fmt.Sprintf("its ignored files could not be read (%v), so what a remove would delete is not known", err)
+	}
+	return rt
+}
+
+// ignoredNames is ignored as one line, each name escaped for a terminal.
+func ignoredNames(ignored []string) string {
+	out := make([]string, len(ignored))
+	for i, f := range ignored {
+		out[i] = ui.Name(f)
+	}
+	return strings.Join(out, ", ")
 }
 
 // planRetireOf says in the plan what remove does with tg's worktree: for a
@@ -67,9 +85,9 @@ func planRetireOf(ctx context.Context, tg Target, l spec.Launcher, lerr error, r
 	case lerr != nil:
 		planRetire(lifecycle.Retiring{Dir: tg.Dir, Kept: fmt.Sprintf("the project's launchers could not be read (%v)", lerr)}, tg.Agent.Name, running)
 	case running:
-		planRetire(retiringOf(tg, l, cleanAfter(tg.Agent.Name)), tg.Agent.Name, true)
+		planRetire(retiringOf(ctx, tg, l, cleanAfter(tg.Agent.Name)), tg.Agent.Name, true)
 	default:
-		planRetire(retiringOf(tg, l, folderNow(ctx, tg, true)), tg.Agent.Name, false)
+		planRetire(retiringOf(ctx, tg, l, folderNow(ctx, tg, true)), tg.Agent.Name, false)
 	}
 }
 
@@ -84,12 +102,19 @@ func planRetire(rt lifecycle.Retiring, agent string, running bool) {
 	case rt.Kept != "":
 		con.Info("the worktree %s stays: %s", ui.Name(rt.Dir), rt.Kept)
 	}
+	if rt.Remove && len(rt.Ignored) > 0 {
+		when := ""
+		if running {
+			when = ", as it is now"
+		}
+		con.Change("delete with it what git ignores there%s: %s", when, ignoredNames(rt.Ignored))
+	}
 }
 
 // retire removes tg's worktree once its agent has stood down, read again
 // now, and says what stays and why.
 func retire(ctx context.Context, tg Target, l spec.Launcher) {
-	rt := retiringOf(tg, l, folderNow(ctx, tg, true))
+	rt := retiringOf(ctx, tg, l, folderNow(ctx, tg, true))
 	switch {
 	case rt.Kept != "":
 		con.Info("%s", con.Attn(fmt.Sprintf("the worktree %s stays: %s", ui.Name(rt.Dir), rt.Kept)))
@@ -97,6 +122,10 @@ func retire(ctx context.Context, tg Target, l spec.Launcher) {
 	case GitWrite == nil:
 		con.Info("%s", con.Attn(fmt.Sprintf("the worktree %s stays: this build removes no worktree", ui.Name(rt.Dir))))
 	default:
+		// read again since the plan, and said before it goes
+		if len(rt.Ignored) > 0 {
+			con.Info("deleting with the worktree %s what git ignores there: %s", ui.Name(rt.Dir), ignoredNames(rt.Ignored))
+		}
 		if err := lifecycle.RemoveWorktree(ctx, GitWrite, rt); err != nil {
 			con.Info("%s", con.Attn(fmt.Sprintf("the worktree %s stays: %v", ui.Name(rt.Dir), err)))
 		}

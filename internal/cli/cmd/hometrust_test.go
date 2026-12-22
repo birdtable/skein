@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
@@ -47,7 +48,7 @@ maker = { kind = "builder", repo = "me/acme" }
 		{"start --json", "maker", func() int { return Start(StartOptions{File: p.file, Name: "maker", JSON: true}) }},
 		{"run", "builder-", func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) }},
 		{"release", "maker", func() int {
-			_ = inbox.Post(envDirs(t), "acme", "maker", inbox.Note{ID: "n-1", At: fleetNow(), From: "hub", Text: "B-1 is yours"})
+			_ = inbox.Post(t.Context(), envDirs(t), "acme", "maker", inbox.Note{ID: "n-1", At: fleetNow(), From: "hub", Text: "B-1 is yours"})
 			return Release(ReleaseOptions{File: p.file, Name: "maker"})
 		}},
 		{"send", "maker", func() int { return Send(SendOptions{File: p.file, Name: "maker", Text: "B-2 is yours"}) }},
@@ -55,8 +56,12 @@ maker = { kind = "builder", repo = "me/acme" }
 	} {
 		out, _ := capture(t, c.run)
 		says(t, c.name, out, c.agent, "has not trusted /box/acme", `--apply trusts it first, setting projects[`, `/box/acme`, `].hasTrustDialogAccepted in the .claude.json of home default (once per clone)`)
+		named := scratch
+		if strings.HasSuffix(c.name, "--json") {
+			named = strings.Trim(js(scratch), `"`)
+		}
 		if c.name != "run" { // an instance's scratch is named for the instance
-			says(t, c.name, out, "a directory this start adds: --apply trusts it first, setting projects[", scratch)
+			says(t, c.name, out, "a directory this start adds: --apply trusts it first, setting projects[", named)
 		}
 	}
 	if b, _ := os.ReadFile(global); string(b) != "{}" { //nolint:errcheck // the test's own file

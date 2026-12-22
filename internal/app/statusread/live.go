@@ -45,7 +45,7 @@ func (r Reader) LiveOf(ctx context.Context, reads []spec.SessionRead, name, dir,
 		case tied:
 			n++
 			l = got
-		case dir != "" && s.Cwd != "" && state.Within(s.Cwd, dir):
+		case dir != "" && s.Cwd != "" && state.Within(s.Cwd, dir, spec.WiredSameFolder()):
 			folder = append(folder, got)
 		}
 	}

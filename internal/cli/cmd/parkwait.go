@@ -83,7 +83,7 @@ func parkedAt(ctx context.Context, fl *crew, a plan.Agent, o ParkOptions) int {
 	why := "parked at its prompt by " + callerOf(ctx) + ": no stand-down; its worktree and its conversation are kept"
 	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
 		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", callerOf(ctx), age.Round(time.Minute))
-		_ = standdowns.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
+		_ = standdowns.Clear(ctx, fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
 		con.Info("%s", why)
 	}
 	logStopExit(ctx, fl, a.Name, parkedAction, why, nil)

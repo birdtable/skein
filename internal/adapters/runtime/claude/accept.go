@@ -161,8 +161,12 @@ func (c *Claude) acceptDecision(ctx context.Context, label, mode string) (write 
 // whose key was read. It says what it recorded, "" when there was nothing to
 // do; a home or a version it could not read, or a Claude outside AcceptTested,
 // is an error that wraps spec.ErrNotRecorded and nothing is written. It is
-// spec.Accepter.
-func (c *Claude) Accept(ctx context.Context, label, mode string) (string, error) {
+// spec.Accepter, and an act of ctx's step.
+func (c *Claude) Accept(ctx context.Context, label, mode string) (recorded string, err error) {
+	return wrote(ctx, func(ctx context.Context) (string, error) { return c.accept(ctx, label, mode) })
+}
+
+func (c *Claude) accept(ctx context.Context, label, mode string) (string, error) {
 	h, err := c.acceptDecision(ctx, label, mode)
 	if err != nil || h == nil {
 		return "", err

@@ -3,7 +3,6 @@ package engineclient
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -21,7 +20,7 @@ func (c Client) Send(ctx context.Context, m spec.HostMessage) (spec.HostMessage,
 		return m, err
 	}
 	var got spec.EngineDelivered
-	if err := c.call(ctx, http.MethodPost, spec.EngineMessagePath, body, &got); err != nil {
+	if err := c.act(ctx, spec.EngineMessagePath, body, &got); err != nil {
 		return m, err
 	}
 	if err := contract(got.Contract); err != nil {

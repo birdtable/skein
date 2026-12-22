@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -43,15 +44,17 @@ func SetupBeside(l spec.Launcher, mark func(workspace.Setup) (undo func() error,
 		if !ok {
 			return fmt.Errorf("%s runs nothing beside a session: run skein %s --apply in %s", on.Name(), names.Warm, s.Dir)
 		}
-		undo, err := mark(s)
-		if err != nil {
-			return err
-		}
-		env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
-		if err := b.Beside(ctx, h, s.Dir, env, []string{exe, names.Warm, "--apply", "--again"}); err != nil {
-			return errors.Join(err, undo())
-		}
-		return nil
+		return step.Act(ctx, func(ctx context.Context) error { // the run and the mark that says it is under way
+			undo, err := mark(s)
+			if err != nil {
+				return err
+			}
+			env := map[string]string{"SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
+			if err := b.Beside(ctx, h, s.Dir, env, []string{exe, names.Warm, "--apply", "--again"}); err != nil {
+				return errors.Join(err, undo())
+			}
+			return nil
+		})
 	}
 }
 

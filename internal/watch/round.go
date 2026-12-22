@@ -27,7 +27,7 @@ type Deps struct {
 	Dirs paths.Dirs
 	// Waits is the record a told wait is removed from.
 	Waits  spec.WaitRecord
-	Post   func(d paths.Dirs, project, agent string, n spec.InboxNote) error
+	Post   func(ctx context.Context, d paths.Dirs, project, agent string, n spec.InboxNote) error
 	Record func(d paths.Dirs, e spec.SpoolEvent) error
 	// Notices are the fleet's notice rows, which skein-engine keeps: the
 	// memory of who was told what. nil is no engine.
@@ -61,12 +61,12 @@ type Deps struct {
 // unsent; each is refused by name where nothing is wired.
 // This package imports neither store.
 func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
-	d.Post = func(dirs paths.Dirs, project, agent string, n spec.InboxNote) error {
+	d.Post = func(ctx context.Context, dirs paths.Dirs, project, agent string, n spec.InboxNote) error {
 		in, err := spec.WiredInbox()
 		if err != nil {
 			return err
 		}
-		return in.Post(dirs.State, project, agent, n)
+		return in.Post(ctx, dirs.State, project, agent, n)
 	}
 	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error { return spec.SpoolAppend(ctx, dirs.State, events, e) }
 	if l, err := spec.WiredLedger(d.Dirs.State); err == nil {
@@ -243,7 +243,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		case n.Step == 0:
 			text += then(f)
 		}
-		return d.Post(d.Dirs, project, n.To, spec.InboxNote{ID: noteID(rows), At: d.Now(), From: from, Text: text})
+		return d.Post(ctx, d.Dirs, project, n.To, spec.InboxNote{ID: noteID(rows), At: d.Now(), From: from, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
 			return errors.New(spec.NoticeNoChannel)

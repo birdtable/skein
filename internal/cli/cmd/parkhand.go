@@ -37,7 +37,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again"))), true
 	}
-	door, ctx := commandDoor(fl), handWaiting(ctx, fl, wait)
+	door, ctx := commandDoor(ctx, fl), handWaiting(ctx, fl, wait)
 	if door == nil {
 		return 0, false
 	}

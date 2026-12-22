@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
 	"github.com/birdtable/skein/internal/kernel/spec/configfake"
 )
@@ -29,6 +30,7 @@ var configs configfake.ByState
 // this process as the binary reaches the Engine's table.
 func init() { //nolint:gochecknoinits // wires the adapter as cmd/skein does (X-204)
 	cmd.ReadDirs = func() (paths.Dirs, error) { return dirs.ReadHere(os.Getenv) }
+	spec.RegisterSameFolder(dirs.SameFolder)
 	bound.Use(bindings.Rows)
 	config.Use(configs.Rows)
 }

@@ -112,7 +112,7 @@ func TestStepIDsFollowTurns(t *testing.T) {
 	}
 	for i, e := range turn {
 		if e.event == "ask a stand-down" {
-			if _, err := marks.Ask(s.dirs, "acme", "builder-2", "s1", "operator", time.Date(2026, 11, 4, 3, 0, 0, 0, time.UTC)); err != nil {
+			if _, err := marks.Ask(t.Context(), s.dirs, "acme", "builder-2", marks.Request{Session: "s1", By: "operator", Asked: time.Date(2026, 11, 4, 3, 0, 0, 0, time.UTC)}); err != nil {
 				t.Fatal(err)
 			}
 			continue

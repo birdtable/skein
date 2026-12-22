@@ -51,6 +51,7 @@ func Launcher(t *testing.T, factory func(*testing.T) LauncherCase) {
 		{"Resume is the handle again, or ErrNotSupported without native resume", resumeOrNotSupported},
 		{"CloseSettled refuses an unsettled session and touches nothing", closeRefusesUnsettled},
 		{"Send types where it can and is ErrNotSupported where it cannot", sendWhereItCan},
+		{"Screen shows the pane and PressEnter presses, wherever Send types", screenWhereItTypes},
 		{"List holds what it started, and not after a settled stop", listHoldsStarted},
 		{"Open names no command for another launcher's handle, and runs nothing", openOthersNothing},
 		{"Outside is read where it runs, unread where it runs nothing, and an outside session is left alone (R2)", outsideReadOrUnread},
@@ -136,6 +137,44 @@ func sendWhereItCan(t *testing.T, c LauncherCase) {
 	err := c.Launcher.Send(t.Context(), h, "hello")
 	if c.Launcher.Capabilities().Send != (err == nil) || (err != nil && !errors.Is(err, spec.ErrNotSupported)) {
 		t.Errorf("Send with Caps.Send %v: %v", c.Launcher.Capabilities().Send, err)
+	}
+}
+
+// screenWhereItTypes: a launcher that types into a session can also read
+// what its pane shows and press Enter there, so a line that opens a dialog
+// is never typed where nothing could see or answer it. One that types
+// nothing presses nothing.
+//
+// What it costs when this fails: after an account switch, a relink on that
+// launcher leaves each agent at Claude Code's dialog, taking every key, and
+// a person has to answer it by hand.
+func screenWhereItTypes(t *testing.T, c LauncherCase) {
+	t.Helper()
+	h := start(t, c)
+	s, ok := spec.ScreenOf(c.Launcher)
+	if !c.Launcher.Capabilities().Send {
+		if ok {
+			if err := s.PressEnter(t.Context(), h); !errors.Is(err, spec.ErrNotSupported) {
+				t.Errorf("PressEnter without Caps.Send: %v, want ErrNotSupported", err)
+			}
+		}
+		return
+	}
+	if !ok {
+		t.Fatalf("%s types into a session and cannot read its pane or press Enter", c.Launcher.Name())
+	}
+	if err := c.Launcher.Send(t.Context(), h, "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Screen(t.Context(), h); err != nil || !strings.Contains(got, "hello") {
+		t.Errorf("Screen after hello was typed: %q, %v", got, err)
+	}
+	before := c.Reached()
+	if err := s.PressEnter(t.Context(), h); err != nil {
+		t.Errorf("PressEnter: %v", err)
+	}
+	if c.Runs && c.Reached() == before {
+		t.Error("PressEnter reached no runner")
 	}
 }
 

@@ -93,6 +93,8 @@ type Launcher interface {
 	Name() string
 	Capabilities() LauncherCaps
 	// Start hosts c for agent and returns its handle, labelled for project.
+	// A handle with a Key beside an error is a session that runs, or may,
+	// though its start did not finish: the caller keeps a record of it.
 	Start(ctx context.Context, project, agent string, c Command) (Handle, error)
 	// Resume hosts c again in h. ErrNotSupported without NativeResume.
 	Resume(ctx context.Context, h Handle, c Command) (Handle, error)
@@ -398,13 +400,23 @@ type Besider interface { //nolint:iface // a launcher role: tmux and the fake fi
 }
 
 // A Screened launcher can read what a session's pane shows and press Enter
-// in it: what a relink needs to close the Remote Control panel its line
-// opens. A launcher without it leaves the panel to a person.
+// in it: what a relink needs to answer the dialog its line opens. Every
+// launcher that types has it, which the contract suite holds.
 type Screened interface {
 	// Screen is the text h's pane shows now.
 	Screen(ctx context.Context, h Handle) (string, error)
 	// PressEnter presses Enter in h's pane, taking what is selected.
 	PressEnter(ctx context.Context, h Handle) error
+}
+
+// PressEnter presses Enter in h's pane through l, ErrNotSupported where l
+// cannot.
+func PressEnter(ctx context.Context, l Launcher, h Handle) error {
+	s, ok := ScreenOf(l)
+	if !ok {
+		return ErrNotSupported
+	}
+	return s.PressEnter(ctx, h)
 }
 
 // ScreenOf is l as a Screened, where it can read a pane.

@@ -57,6 +57,13 @@ func (k Kept) Keep(l Entry) error {
 	return write.File(filepath.Join(k.Dir, l.name()), append(b, '\n'), write.Mode(0o600))
 }
 
+// errBadLines is kept files that do not read as lines.
+var errBadLines = errors.New("kept lines that do not read")
+
+// Unlisted is whether err, Waiting's, left the folder itself unread, so
+// whether a line waits is not known.
+func Unlisted(err error) bool { return err != nil && !errors.Is(err, errBadLines) }
+
 // Waiting is the lines kept, oldest first; a file that does not
 // read as a line is left where it is and named in the error beside the rest.
 func (k Kept) Waiting() ([]Entry, error) {
@@ -95,7 +102,7 @@ func (k Kept) Waiting() ([]Entry, error) {
 		lines[i] = h.e
 	}
 	if len(bad) > 0 {
-		return lines, fmt.Errorf("kept lines that do not read, left in %s: %s", k.Dir, strings.Join(bad, ", "))
+		return lines, fmt.Errorf("%w, left in %s: %s", errBadLines, k.Dir, strings.Join(bad, ", "))
 	}
 	return lines, nil
 }
@@ -103,6 +110,52 @@ func (k Kept) Waiting() ([]Entry, error) {
 // Done lets go of l, written.
 func (k Kept) Done(l Entry) error {
 	err := os.Remove(filepath.Join(k.Dir, l.name()))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// failingFile marks that the writes of the lines kept are failing: not a
+// .json, so Waiting does not read it as a line.
+const failingFile = "failing"
+
+type failing struct {
+	Since time.Time `json:"since"`
+	Why   string    `json:"why"`
+}
+
+// Failed marks a write that failed at now for why, and is when the spell of
+// failures began.
+func (k Kept) Failed(now time.Time, why string) (time.Time, error) {
+	since := now
+	if was, _, ok := k.Failing(); ok {
+		since = was
+	}
+	if err := os.MkdirAll(k.Dir, 0o700); err != nil {
+		return since, err
+	}
+	b, err := json.Marshal(failing{Since: since, Why: why})
+	if err != nil {
+		return since, err
+	}
+	return since, write.File(filepath.Join(k.Dir, failingFile), b, write.Mode(0o600))
+}
+
+// Failing is when and why the writes began to fail, false where the last
+// one did not; a mark that does not read is none.
+func (k Kept) Failing() (since time.Time, why string, ok bool) {
+	b, err := os.ReadFile(filepath.Join(k.Dir, failingFile))
+	var f failing
+	if err != nil || json.Unmarshal(b, &f) != nil {
+		return time.Time{}, "", false
+	}
+	return f.Since, f.Why, true
+}
+
+// Recovered takes the mark away.
+func (k Kept) Recovered() error {
+	err := os.Remove(filepath.Join(k.Dir, failingFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

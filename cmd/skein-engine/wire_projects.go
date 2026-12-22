@@ -15,7 +15,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
+func init() { wireProjects() } //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
+
+func wireProjects() {
 	spec.RegisterProjectRows(func(state string) spec.ProjectRows { return engineclient.AtSocket(state) })
 }
 

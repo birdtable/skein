@@ -64,6 +64,16 @@ A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` le
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
+On macOS a job's command can signal only its own processes (docs/configuration.md, "A job's
+signals"), and that holds for skein's tests too. No Mac sets `signals_outside` on `check`, `heavy-test`
+or another job that runs tests: machine.toml's jobs are every fleet's on that machine. So a test
+
+- signals only what it started, by the process it holds and never by a number it read;
+- runs no setuid program, `ps` among them, which macOS refuses there: go-proc reads the processes;
+- skips there only where it needs a process outside the run, by `SKEIN_JOB_CONFINED`, which skein sets
+  in a confined run, and never by a command that failed. `TestAJobSignalsOnlyItsOwnProcesses` is the
+  one that does. No hosted run is confined, and a skip off its `allowed-skips` list is red there.
+
 ## What a tier does
 
 A tier runs its own members and the members of every tier before it, side by side, and every
@@ -87,11 +97,19 @@ call, rows an hour and memory. Each figure's limit and the design's target are i
 `internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
 `gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
-held.
+held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
+Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
+
+The same run then builds a regression into skein-engine and the worker
+(`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
+a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
+the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
+makes several of its own.
 
 A limit only falls: the change that earns it lowers the number in `silent.json`, to what the run
 measured plus its noise. A new figure comes with a judge and a planted regression its control goes
-red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs.
+red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs, and a row in
+the plant and in `silentPlants` where a program's own code can move it.
 
 ## Which packages a push tests
 
@@ -127,11 +145,12 @@ does not bring in the tests that call it. No test changed is green at once; `tas
 Beside a live fleet (the Engine's lock is held, or can't be read), `new-tests` leaves out the acceptance suite and every
 package whose tests import `enginetest`, says which, and leaves them to the drain's hosted run.
 Each counted test is printed with its seconds over all its runs (`took: ./pkg TestX 2.50 s over 10 runs`).
-The drain's runs in ten jobs side by side (`ci-new-tests-1` to `-10`, `PART=k/10`): the changed tests are dealt to
+The drain's runs in twenty jobs side by side (`ci-new-tests-1` to `-20`, `PART=k/20`): the changed tests are dealt to
 the parts by the seconds `gate/testtimes.txt` lists, the heaviest first, each to the part with the least time so far,
 one not listed counting as 1 s. A row is `<package> <test> <seconds>`, from a run's `took:` line; with none listed the
 tests, sorted by package and name, are dealt in turn. Each runs in exactly one part, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
+10 minutes is the most go-lib gives a job, so a drain that outgrows its parts takes more of them.
 Each run has `NEW_TEST_TIMEOUT` (90 s) of its own, so each go test holds its runs times it: a
 loaded machine slows the check and does not fail it, and a new test's speed is held where runs are
 unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s for each head the push carries: a

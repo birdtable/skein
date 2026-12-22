@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -44,5 +45,22 @@ func TestRecordReturnsItsWriteErrorAndWritesOnlyForASkeinSession(t *testing.T) {
 func TestFromAndWhyReadWhatTheyAreGiven(t *testing.T) {
 	if From("take #42") != "" || Why("idle_prompt") != "idle" || Why("agent_needs_input") != "question" || Why("elicitation_dialog") != "elicitation" || Why("x") != "x" {
 		t.Error("From or Why")
+	}
+}
+
+// A failed turn's why is its error's type, and another account's session's
+// is its own, with the type kept beside it.
+//
+// What it costs when this fails: a switched session's turn reads as any
+// failed one, and no one is told that it waits on a person.
+func TestAFailedTurnsWhyNamesAnotherAccountsSession(t *testing.T) {
+	t.Parallel()
+	ev := spec.Event{Error: "invalid_request"}
+	if d := dataOf(EvStopFailure, ev); d["why"] != "invalid_request" {
+		t.Errorf("%v", d)
+	}
+	ev.OtherAccount = true
+	if d := dataOf(EvStopFailure, ev); d["why"] != contract.TurnAccount || d["error"] != "invalid_request" {
+		t.Errorf("%v", d)
 	}
 }

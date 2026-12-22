@@ -3,7 +3,6 @@ package engineclient
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -27,7 +26,7 @@ func (c Client) Export(ctx context.Context, fleet, name string) (spec.EngineExpo
 	slow := c
 	slow.timeout = ExportTimeout
 	var out spec.EngineExported
-	if err := slow.call(ctx, http.MethodPost, spec.EngineExportPath, body, &out); err != nil {
+	if err := slow.act(ctx, spec.EngineExportPath, body, &out); err != nil {
 		return spec.EngineExported{}, err
 	}
 	return out, contract(out.Contract)

@@ -52,22 +52,25 @@ func Commands(line string) ([][]string, error) {
 var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 
 // Named is words with a Windows program's .exe, in any case, taken off its
-// program, so a rule for gh holds gh.exe. The path stays as the line wrote
-// it, since a rule may name it; git alone, which the gate reads itself, is
-// git by any path and in any case.
+// program, with the dots and spaces after it that Windows drops, so a rule
+// for gh holds gh.exe. The path stays as the line wrote it, since a rule may
+// name it; git alone, which the gate reads itself, is git however the line
+// names it (Program).
 func Named(words []string) []string {
 	const exe = ".exe"
 	if len(words) == 0 {
 		return words
 	}
 	w := words[0]
-	at := len(w) - len(exe)
-	if at <= 0 || !strings.EqualFold(w[at:], exe) {
-		return words
+	bare := strings.TrimRight(w, ". ")
+	if at := len(bare) - len(exe); at > 0 && strings.EqualFold(bare[at:], exe) {
+		w = bare[:at]
 	}
-	w = w[:at]
-	if strings.EqualFold(w[strings.LastIndexAny(w, `/\`)+1:], gitCmd) {
+	if Program(w) == gitCmd {
 		w = gitCmd
+	}
+	if w == words[0] {
+		return words
 	}
 	return append([]string{w}, words[1:]...)
 }
@@ -107,7 +110,8 @@ func gitGlobals(w []string) []string {
 // that follow, or none, and a word may hold * and ? as a glob. A pattern
 // word that is a flag, as -n, matches only a word the command reads as an
 // option, and reads it as the command does (flags.go). Both name their
-// program as Named does, so a rule may be written with .exe or without.
+// program as Named does, so a rule may be written with .exe or without, and
+// a program is the rule's in any case, as Windows and a Mac's disk find it.
 func Match(pattern string, words []string) bool {
 	return readArgv(words).match(Named(strings.Fields(pattern)), 0)
 }
@@ -117,7 +121,7 @@ func Match(pattern string, words []string) bool {
 // rule whose literal words appear in it at all: the gate holds what it
 // can't read, so it fails closed.
 func Gated(patterns []string, line string) (rule string, command []string, err error) {
-	cmds, err := Commands(line)
+	cmds, err := Judged(line)
 	if err != nil {
 		bare := strings.ToLower(exeEnd.ReplaceAllString(line, ""))
 		for _, p := range patterns {

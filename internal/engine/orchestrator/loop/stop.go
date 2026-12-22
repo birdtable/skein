@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -41,24 +42,24 @@ type Stand interface {
 type Requests interface {
 	// Ask writes a stand-down of agent's session, and Asked reads the one
 	// written. Refuse marks it refused, and Clear takes it away.
-	Ask(agent, session, by string) (Request, error)
+	Ask(ctx context.Context, agent, session, by string) (Request, error)
 	Asked(agent string) (Request, error)
 	Delivered(agent string, r Request) bool
-	Refuse(agent string, r Request)
-	Clear(agent string)
+	Refuse(ctx context.Context, agent string, r Request)
+	Clear(ctx context.Context, agent string)
 }
 
 // Sessions are the agents' sessions as they run.
 type Sessions interface {
 	// Live is the state of agent's session, and false where it is not the
 	// one session of agent's that runs.
-	Live(agent, session string) (contract.State, bool)
+	Live(ctx context.Context, agent, session string) (contract.State, bool)
 	// Dir is where a's work is, and Session the session a stand-down of a
 	// asks, "" where none is known.
 	Dir(a plan.Agent) string
-	Session(a plan.Agent, o plan.Observed, dir string) string
+	Session(ctx context.Context, a plan.Agent, o plan.Observed, dir string) string
 	// Rebind moves agent's record to session, where it ran elsewhere.
-	Rebind(agent, session string)
+	Rebind(ctx context.Context, agent, session string)
 	// Gone waits for a closed session's process to end.
 	Gone(agent string)
 }
@@ -69,12 +70,13 @@ type Closing interface {
 	// it is clean and pushed, with what was counted.
 	Unsaved(ctx context.Context, dir string, made bool) (string, spec.Settled)
 	// Retire takes away what the launcher made for a closed session, and
-	// Prune its old scratch.
+	// Prune its old scratch, s being the session as it was closed.
 	Retire(ctx context.Context, h spec.Handle, s spec.Settled) error
-	Prune(ctx context.Context, agent string, stood bool)
+	Prune(ctx context.Context, s Stopping, stood bool)
 	// Holds is the fleet's holds, of the agents held down.
 	Holds() plan.Holds
-	Log(agent string, e Event, reason string, exit *int)
+	// Log records e, done already: ctx's end does not stop it.
+	Log(ctx context.Context, agent string, e Event, reason string, exit *int)
 }
 
 // Words are what the command prints, and the refusals that name the
@@ -137,34 +139,39 @@ func (o StopOutcome) Said() string {
 func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 	why, settled := c.Stand.Unsaved(ctx, s.Dir, s.Made)
 	if why != "" {
-		c.Stand.Log(s.Name, RefusedStop, "refused stop: "+why, nil)
-		c.Stand.Refuse(s.Name, s.Request)
+		c.Stand.Log(ctx, s.Name, RefusedStop, "refused stop: "+why, nil)
+		c.Stand.Refuse(ctx, s.Name, s.Request)
 		c.Stand.Attn("unsaved: " + why)
 		return StopOutcome{Why: why, Code: ending.Code(ending.Refused)}
 	}
 	// accepted: a session resumed outside skein becomes the record's now,
 	// so its next start resumes it; a refused stop moves nothing
-	c.Stand.Rebind(s.Name, s.Session)
+	c.Stand.Rebind(ctx, s.Name, s.Session)
 	// read before the close ends the session it reads
-	stood := c.StoodDown(s.Name, s.Request)
+	stood := c.StoodDown(ctx, s.Name, s.Request)
 	h := c.World.Observed[s.Name].Handle
 	if h.Key == "" {
 		h = s.Handle
 	}
 	said := StopOutcome{Stood: stood}.Said()
-	if err := c.Launcher.Close(ctx, h, time.Second); err != nil {
-		msg := fmt.Sprintf("%s: %s, and closing it failed: %v", s.Name, said, err)
-		return StopOutcome{Why: msg, Code: c.Stand.Die(msg)}
-	}
-	c.Stand.Clear(s.Name)
-	c.Stand.Change("close %s  %s", s.Name, said)
 	// The record already says closed: a session that ended gives its words
 	// as they are, where a clean one keeps its "closed: ".
 	reason := said
 	if stood {
 		reason = "closed: " + said
 	}
-	c.Stand.Log(s.Name, Closed, reason, nil)
+	if err := step.Act(ctx, func(ctx context.Context) error { // the close and its line, neither left without the other
+		if err := c.Launcher.Close(ctx, h, time.Second); err != nil {
+			return err
+		}
+		c.Stand.Clear(ctx, s.Name)
+		c.Stand.Log(ctx, s.Name, Closed, reason, nil)
+		return nil
+	}); err != nil {
+		msg := fmt.Sprintf("%s: %s, and closing it failed: %v", s.Name, said, err)
+		return StopOutcome{Why: msg, Code: c.Stand.Die(msg)}
+	}
+	c.Stand.Change("close %s  %s", s.Name, said)
 	// Clean and pushed, and closed: what the launcher made for it goes too,
 	// with R3's reading as its proof: a session that ended, not stood down,
 	// keeps it. A failure leaves it for a person, and the stop stands.
@@ -173,12 +180,12 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 		c.Stand.Attn(fmt.Sprintf("%s's workspace is left: %v", s.Name, err))
 		if errors.Is(err, spec.ErrKept) {
 			// something still holds it, said with which source: kept, not failed
-			c.Stand.Log(s.Name, Closed, "kept its workspace: "+err.Error(), nil)
+			c.Stand.Log(ctx, s.Name, Closed, "kept its workspace: "+err.Error(), nil)
 		} else {
-			c.Stand.Log(s.Name, FailedAction, "retiring its workspace: "+err.Error(), nil)
+			c.Stand.Log(ctx, s.Name, FailedAction, "retiring its workspace: "+err.Error(), nil)
 		}
 	}
-	c.Stand.Prune(ctx, s.Name, stood) // its old scratch, as skein prune takes it
+	c.Stand.Prune(ctx, s, stood) // its old scratch, as skein prune takes it
 	return StopOutcome{Closed: true, Stood: stood}
 }
 
@@ -187,12 +194,12 @@ func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 // waiting on a stand-down, which reads the fleet again every few hundred
 // milliseconds, and no held note decides one: from its first ask, the
 // crew's reads ask each agent's held notes once (NotesOnce).
-func (c *Crew) Settled(name string, r Request) (string, bool) {
+func (c *Crew) Settled(ctx context.Context, name string, r Request) (string, bool) {
 	c.NotesOnce = true
 	switch {
 	case !c.World.Observed[name].Held:
 		return name + "'s session has ended", true
-	case c.StoodDown(name, r):
+	case c.StoodDown(ctx, name, r):
 		return name + " was told, and is idle at its prompt", true
 	}
 	return "", false
@@ -202,17 +209,17 @@ func (c *Crew) Settled(name string, r Request) (string, bool) {
 // idle at its prompt, with the request delivered. A session that ended,
 // crashed or closed by hand during the wait did not, and what its
 // launcher made is kept.
-func (c *Crew) StoodDown(name string, r Request) bool {
+func (c *Crew) StoodDown(ctx context.Context, name string, r Request) bool {
 	o := c.World.Observed[name]
-	return o.Held && c.Stand.Delivered(name, r) && c.AskedState(name, r.Session, o.State) == contract.Idle
+	return o.Held && c.Stand.Delivered(name, r) && c.AskedState(ctx, name, r.Session, o.State) == contract.Idle
 }
 
 // AskedState is the state of session, the one name's stand-down asked: its
 // own reading where it runs (a session resumed outside skein, which status
 // reads beside the recorded one until the record moves), else what status
 // read for name.
-func (c *Crew) AskedState(name, session string, read contract.State) contract.State {
-	if st, ok := c.Stand.Live(name, session); ok {
+func (c *Crew) AskedState(ctx context.Context, name, session string, read contract.State) contract.State {
+	if st, ok := c.Stand.Live(ctx, name, session); ok {
 		return st
 	}
 	return read
@@ -242,6 +249,7 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 			// Closed at its prompt: down, it is on-demand, and its
 			// next start resumes it.
 			c.Agents[i].Parked, c.Agents[i].OnDemand = true, true
+			c.Agents[i].Relinking = h.By == plan.BySkein && h.For == plan.RelinkHold
 			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok:
 			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
@@ -254,6 +262,22 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 	return nil
 }
 
+// askAsleep asks agent's session to stand down and holds it asleep, with the
+// line that says why: one act of ctx's step.
+func (c *Crew) askAsleep(ctx context.Context, agent, session, why string) error {
+	return step.Act(ctx, func(ctx context.Context) error {
+		r, err := c.Stand.Ask(ctx, agent, session, plan.BySkein)
+		if err != nil {
+			return fmt.Errorf("writing the stand-down request: %w", err)
+		}
+		if err := c.Stand.Holds().HoldAsleep(ctx, agent, c.Now()); err != nil {
+			return fmt.Errorf("holding it asleep: %w", err)
+		}
+		c.Stand.Log(ctx, agent, Requested, "asked by "+r.By+": "+why, nil)
+		return nil
+	})
+}
+
 // Sleep is a round's stand-down of an idle agent, one step a round: its
 // pane closed where the process has ended, else asked, and closed once it
 // has settled.
@@ -264,10 +288,15 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 	holds := c.Stand.Holds()
 	switch {
 	case o.Dead:
-		if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+		if err := step.Act(ctx, func(ctx context.Context) error {
+			if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+				return err
+			}
+			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left down until skein start", o.Exit)
+			return nil
+		}); err != nil {
 			return "", fmt.Errorf("closing its pane: %w", err)
 		}
-		c.Stand.Log(a.Name, Closed, "closed: its process had exited; left down until skein start", o.Exit)
 		return "closed its pane, left down", nil
 	case a.Stopped != "":
 		// A stop's close, refused once, tried again now it has settled:
@@ -285,18 +314,13 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		}
 		return "", errors.New(out.Why)
 	case !a.Asleep:
-		session := c.Stand.Session(a, o, c.Stand.Dir(a))
+		session := c.Stand.Session(ctx, a, o, c.Stand.Dir(a))
 		if session == "" {
 			return "", fmt.Errorf("no session id is known for %s, so nothing can be asked of it", a.Name)
 		}
-		r, err := c.Stand.Ask(a.Name, session, plan.BySkein)
-		if err != nil {
-			return "", fmt.Errorf("writing the stand-down request: %w", err)
+		if err := c.askAsleep(ctx, a.Name, session, act.Reason); err != nil {
+			return "", err
 		}
-		if err := holds.HoldAsleep(a.Name, c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
-			return "", fmt.Errorf("holding it asleep: %w", err)
-		}
-		c.Stand.Log(a.Name, Requested, "asked by "+r.By+": "+act.Reason, nil)
 		return "asked to stand down, held asleep", nil
 	}
 	out, err := c.closeAsked(ctx, a)
@@ -306,7 +330,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 	case out.Closed:
 		return out.Said() + ", closed, asleep", nil
 	case out.Code == ending.Code(ending.Refused):
-		if err := holds.LetGo(a.Name); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
+		if err := holds.LetGo(ctx, a.Name); err != nil {
 			return "", fmt.Errorf("%s; and letting its asleep hold go: %w", out.Why, err)
 		}
 		return "left running: " + out.Why + " (R3)", nil

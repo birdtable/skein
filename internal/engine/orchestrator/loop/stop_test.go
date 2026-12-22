@@ -22,23 +22,23 @@ type stand struct {
 func (s *stand) Unsaved(context.Context, string, bool) (string, spec.Settled) {
 	return s.unsaved, spec.Settled{}
 }
-func (*stand) Delivered(string, Request) bool             { return true }
-func (*stand) Live(string, string) (contract.State, bool) { return "", false }
-func (s *stand) Log(_ string, _ Event, reason string, _ *int) {
+func (*stand) Delivered(string, Request) bool                              { return true }
+func (*stand) Live(context.Context, string, string) (contract.State, bool) { return "", false }
+func (s *stand) Log(_ context.Context, _ string, _ Event, reason string, _ *int) {
 	s.done = append(s.done, "log "+reason)
 }
-func (s *stand) Refuse(string, Request) { s.done = append(s.done, "refuse") }
-func (s *stand) Clear(string)           { s.done = append(s.done, "clear") }
-func (s *stand) Rebind(string, string)  { s.done = append(s.done, "rebind") }
-func (*stand) Change(string, ...any)    {}
-func (*stand) Attn(string)              {}
+func (s *stand) Refuse(context.Context, string, Request) { s.done = append(s.done, "refuse") }
+func (s *stand) Clear(context.Context, string)           { s.done = append(s.done, "clear") }
+func (s *stand) Rebind(context.Context, string, string)  { s.done = append(s.done, "rebind") }
+func (*stand) Change(string, ...any)                     {}
+func (*stand) Attn(string)                               {}
 func (s *stand) Retire(_ context.Context, _ spec.Handle, p spec.Settled) error {
 	if p.StoodDown {
 		s.done = append(s.done, "retire")
 	}
 	return nil
 }
-func (s *stand) Prune(context.Context, string, bool) { s.done = append(s.done, "prune") }
+func (s *stand) Prune(context.Context, Stopping, bool) { s.done = append(s.done, "prune") }
 
 // closes is a launcher that counts its closes.
 type closes struct {

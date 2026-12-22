@@ -91,6 +91,19 @@ func ReadSilentLimits() (SilentLimits, error) {
 	return l, nil
 }
 
+// anyTable is the rows' limit of each table silent.json does not name, so a
+// table that starts to grow is over a limit nobody had to write.
+const anyTable = "*"
+
+// held is what f is held to, a SilentLimit of nothing where it is not held.
+func (l SilentLimits) held(f Figure) SilentLimit {
+	by := l[f.Name]
+	if v, ok := by[f.Of]; ok || f.Name != SilentRows {
+		return v
+	}
+	return by[anyTable]
+}
+
 // CheckSilent is each limit measured breaks, one line each, in measured's
 // order: none is a pass. A figure over its limit breaks it; so does a figure
 // not read that has a limit, since a read that fails would otherwise hold
@@ -101,7 +114,7 @@ func CheckSilent(measured []Figure, limits SilentLimits) []string {
 	seen := map[[2]string]bool{}
 	for _, f := range measured {
 		seen[[2]string{f.Name, f.Of}] = true
-		most := limits[f.Name][f.Of].Limit
+		most := limits.held(f).Limit
 		switch {
 		case most == nil:
 		case !f.Read:
@@ -113,7 +126,7 @@ func CheckSilent(measured []Figure, limits SilentLimits) []string {
 	}
 	for _, u := range silentUnits {
 		for of, l := range limits[u.figure] {
-			if l.Limit != nil && !seen[[2]string{u.figure, of}] {
+			if l.Limit != nil && of != anyTable && !seen[[2]string{u.figure, of}] {
 				out = append(out, fmt.Sprintf("%s %s: a limit of %s, and the run measured no such figure", of, u.figure, figureNum(*l.Limit)))
 			}
 		}
@@ -128,7 +141,7 @@ func SilentTable(what string, measured []Figure, limits SilentLimits) string {
 	fmt.Fprintf(&b, "silent budget: %s\n", what)
 	fmt.Fprintf(&b, "%-14s %-8s %12s %10s %10s  %s\n", "figure", "of", "measured", "limit", "target", "unit")
 	for _, f := range measured {
-		l := limits[f.Name][f.Of]
+		l := limits.held(f)
 		unit, _ := unitOf(f.Name)
 		v := unreadCell
 		if f.Read {

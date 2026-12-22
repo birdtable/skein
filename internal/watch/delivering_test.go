@@ -13,7 +13,7 @@ import (
 // postedInbox is an inbox that keeps each note posted, by agent.
 type postedInbox struct{ posted map[string][]spec.InboxNote }
 
-func (p *postedInbox) Post(_, _, agent string, n spec.InboxNote) error {
+func (p *postedInbox) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	p.posted[agent] = append(p.posted[agent], n)
 	return nil
 }
@@ -30,7 +30,7 @@ func TestDeliveringGoesThroughWhatTheBuildWired(t *testing.T) { //nolint:paralle
 	d := Delivering(t.Context(), nil, Deps{})
 	dirs := paths.Dirs{State: "/var/lib/skein"}
 	restoreIn, restoreSpool := spec.RegisterInbox(nil), spec.RegisterSpoolAppend(nil)
-	if err := d.Post(dirs, "acme", "hub", spec.InboxNote{Text: "x"}); !errors.Is(err, spec.ErrNotRegistered) {
+	if err := d.Post(t.Context(), dirs, "acme", "hub", spec.InboxNote{Text: "x"}); !errors.Is(err, spec.ErrNotRegistered) {
 		t.Errorf("a post with no inbox wired: %v, want it refused by name", err)
 	}
 	if err := d.Record(dirs, spec.SpoolEvent{}); !errors.Is(err, spec.ErrNotRegistered) {
@@ -47,7 +47,7 @@ func TestDeliveringGoesThroughWhatTheBuildWired(t *testing.T) { //nolint:paralle
 		return nil
 	}))
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	if err := d.Post(dirs, "acme", "hub", spec.InboxNote{ID: "n1", At: at, From: "builder-2", Text: "builder-2 is stalled"}); err != nil {
+	if err := d.Post(t.Context(), dirs, "acme", "hub", spec.InboxNote{ID: "n1", At: at, From: "builder-2", Text: "builder-2 is stalled"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Record(dirs, spec.SpoolEvent{TS: at, Project: "acme", Kind: spec.SpoolNotified}); err != nil {

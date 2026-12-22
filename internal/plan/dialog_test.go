@@ -59,7 +59,7 @@ func TestAStartIntoTheAccountDialogIsAvoidedOrToldToItsLead(t *testing.T) {
 		}
 		var got []told
 		d := x.deps()
-		d.Tell = func(parent, agent, text string) error {
+		d.Tell = func(_ context.Context, parent, agent, text string) error {
 			got = append(got, told{parent, agent, text})
 			return nil
 		}

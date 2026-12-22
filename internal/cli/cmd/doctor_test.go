@@ -32,6 +32,7 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	def, cfg := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", def)
 	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	settings := filepath.Join(def, "settings.json")
 	if err := os.WriteFile(settings, []byte(`{"autoContinueAtUsageLimit": false, "cleanupPeriodDays": 14}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -61,10 +62,10 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	}
 
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.9.0")
-	if err := os.MkdirAll(filepath.Join(cfg, "skein"), 0o700); err != nil {
+	if err := os.MkdirAll(envDirs(t).Config, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = \""+filepath.Join(def, "gone")+"\" }]\n[guards]\naccount = false\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(envDirs(t).Config, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = '"+filepath.Join(def, "gone")+"' }]\n[guards]\naccount = false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int { return Doctor(DoctorOptions{}) })
@@ -148,7 +149,7 @@ func TestDoctorNamesAContractMismatchPerAgentWithItsFix(t *testing.T) {
 // among them.
 func TestPlanAndDoctorWarnWhenMachineTomlHasNoNotify(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestPlanAndDoctorSayNothingIsSentWithNoRoute(t *testing.T) { //nolint:paral
 		want         int
 	}{{"no route", fmt.Sprintf(twoAgents, 2), 1}, {"a route", fmt.Sprintf(twoAgents, 2) + route, 0}} {
 		p := newProject(t, c.roster)
-		mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml") // newProject's
+		mt := filepath.Join(envDirs(t).Config, "machine.toml") // newProject's
 		if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -419,6 +420,7 @@ func TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses(t *testing.T) {
 func TestDoctorGivesNoVersionNoteOnARead2_1_312(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_CSWAP_DIR", "../../adapters/account/cswap/testdata/cswap")
 	for v, tested := range map[string]bool{"2.1.312": true, "2.1.313": false} {
 		t.Setenv("FAKE_CLAUDE_VERSION", v)
@@ -492,7 +494,7 @@ func TestDoctorSizesTheFoldersDiskWatchLists(t *testing.T) { //nolint:parallelte
 	if err := os.WriteFile(filepath.Join(planted, "a"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[disk]\nwatch = [\""+planted+"\"]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[disk]\nwatch = ['"+planted+"']\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	lines := doctorSizes(d, &DoctorReport{})

@@ -41,7 +41,7 @@ The suite's start row holds the first four and the version.
 
 ## Start
 
-> Start hosts c for agent and returns its handle, labelled for project.
+> Start hosts c for agent and returns its handle, labelled for project. A handle with a Key beside an error is a session that runs, or may, though its start did not finish: the caller keeps a record of it.
 
 Suite row `start`: the handle is the launcher's, for the agent, with a key and this
 build's version; the launcher holds the session; and the pid it names is the pid the

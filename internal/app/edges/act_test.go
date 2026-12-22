@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/leftstep"
 )
 
-// Every method of the launcher's, git's write's, hatch's and the forge's
-// edges that is not named here as a read is refused for a step that was
+// Every method of the launcher's, git's write's, hatch's, the forge's and the
+// notifier's edges that is not named here as a read is refused for a step that was
 // left, and nothing underneath is called nor recorded. A method added later
 // is held to it until it is named a read.
 //
@@ -25,6 +26,7 @@ func TestNoWrittenEdgeActsForAStepThatWasLeft(t *testing.T) { //nolint:parallelt
 	if err != nil {
 		t.Fatal(err)
 	}
+	push := &stubNotifier{routes: []spec.Route{{Kind: "topic", Addr: "https://ntfy.example.com/acme"}}}
 	for _, e := range []struct {
 		of     any
 		reads  []string
@@ -34,6 +36,7 @@ func TestNoWrittenEdgeActsForAStepThatWasLeft(t *testing.T) { //nolint:parallelt
 		{&gitWriteEdge{g: stubGitWrite{asked: &asked}, r: r}, []string{"Flipped", "Unwrap"}, 6},
 		{&armerEdge{r: r}, []string{"Armed"}, 1}, // with no armer under it, a call is a nil's panic
 		{wrappedForge{rec: r}, []string{"Checks", "DefaultBranch", "HostedProof", "Protection", "Pulls", "Reviews", "Run", "RunLog", "Runs", "State", "States"}, 1},
+		{notifier{Notifier: push, rec: r}, []string{"Name", "Routes"}, 1},
 	} {
 		var writes []string
 		for m := range reflect.TypeOf(e.of).Methods() {
@@ -46,8 +49,8 @@ func TestNoWrittenEdgeActsForAStepThatWasLeft(t *testing.T) { //nolint:parallelt
 		}
 		leftstep.Refused(t, e.of, writes...)
 	}
-	if len(inner.calls)+len(asked)+recorded != 0 {
-		t.Errorf("a step that was left reached the launcher %v and git %v, with %d edges recorded; want none", inner.calls, asked, recorded)
+	if len(inner.calls)+len(asked)+push.calls+recorded != 0 {
+		t.Errorf("a step that was left reached the launcher %v, git %v and the push channel %d times, with %d edges recorded; want none", inner.calls, asked, push.calls, recorded)
 	}
 	if _, err := l.List(leftstep.Context(t), "acme"); err != nil || len(inner.calls) != 1 {
 		t.Errorf("a read for it: %v, %v; want it made", err, inner.calls)

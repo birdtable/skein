@@ -27,8 +27,11 @@ func TestDoctorWarnsOfAClonesOnAWindowsDriveUnderWSL(t *testing.T) { //nolint:pa
 	// the drives are mounted under a folder of the test's own, as wsl.conf's
 	// [automount] root can move them, so no folder under /mnt is made or read
 	mount := isolate.TempDir(t)
+	if !strings.HasPrefix(mount, "/") {
+		t.Skip("wsl.conf names a folder from /, and none is here") //nolint:forbidigo // tests.admission.5: a native Windows build is never a WSL machine
+	}
 	home := filepath.Join(mount, "c", "skein")
-	p := newProject(t, strings.Replace(twoAgentsOnTmux(), "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+home+"\"\n", 1))
+	p := newProject(t, strings.Replace(twoAgentsOnTmux(), "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = '"+home+"'\n", 1))
 	was := MachineInfo
 	swap(t, &MachineInfo, func(s string) machine.Info { i := was(s); i.WSL = spec.Yes; return i })
 	read := 0

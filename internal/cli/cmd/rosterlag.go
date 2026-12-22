@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -196,11 +197,22 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 	}
 	// read again just before the merge: still on its branch, clean, and an
 	// ancestor of origin's, as it was read above (#663's review)
-	if now, err := gitread.LagOf(ctx, clone); err != nil || !now.FastForward() || now.Behind != l.Behind {
+	now, err := gitread.LagOf(ctx, clone)
+	if err == nil && now.Behind == l.Behind && !now.FastForward() {
+		return left(behindLine(clone, now, ""), now.Why()) // l was kept from before a person's change, which moves no git file
+	}
+	if err != nil || !now.FastForward() || now.Behind != l.Behind {
 		const why = "it changed while it was read, and is read again at the next round"
 		return left(refusedLine(clone, l, why), why)
 	}
-	if err := GitWrite.FastForward(ctx, clone, l.Default, filepath.Join(gitDir, "index.lock")); err != nil {
+	applied := fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
+	if err := step.Act(ctx, func(ctx context.Context) error { // the merge and its line are one act: neither is left without the other
+		if err := GitWrite.FastForward(ctx, clone, l.Default, filepath.Join(gitDir, "index.lock")); err != nil {
+			return err
+		}
+		_ = ledger.AppendDone(ctx, d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: applied, By: by}) //nolint:errcheck // a lost line is lost; the fleet worker's log has it
+		return nil
+	}); err != nil {
 		why := err.Error()
 		if errors.Is(err, workspace.ErrLocked) {
 			why += ", the roster is fast-forwarded at a later round"
@@ -209,8 +221,7 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 		first, _, _ := strings.Cut(why, "\n")
 		return left(behindLine(clone, l, why), "the fast-forward failed: "+strings.TrimSuffix(first, ":"))
 	}
-	s.Applied = fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
-	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: s.Applied, By: by}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+	s.Applied = applied
 	return s
 }
 

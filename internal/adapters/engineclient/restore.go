@@ -3,7 +3,6 @@ package engineclient
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -20,7 +19,7 @@ func (c Client) Restore(ctx context.Context, name, backup string) (string, error
 	slow := c
 	slow.timeout = BackupTimeout
 	var out spec.EngineRestored
-	if err := slow.call(ctx, http.MethodPost, spec.EngineRestorePath, body, &out); err != nil {
+	if err := slow.act(ctx, spec.EngineRestorePath, body, &out); err != nil {
 		return "", err
 	}
 	return out.Kept, contract(out.Contract)

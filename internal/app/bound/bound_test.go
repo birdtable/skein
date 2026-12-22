@@ -9,7 +9,9 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/leftstep"
 )
 
 // Every field of the binding comes back through bound as it went in: the
@@ -164,5 +166,21 @@ func TestACachedFleetReadsEachAgentFromOneList(t *testing.T) {
 		if _, err := bound.NewCache(down, "acme").Read(t.Context(), agent); err == nil || errors.Is(err, bound.ErrNone) {
 			t.Errorf("%s with an Engine that does not answer: %v, want unread", agent, err)
 		}
+	}
+}
+
+// A step that was left binds nothing.
+//
+// What it costs when this fails: a round its fleet gave up on puts an agent
+// back on the session the next round has just replaced.
+func TestAStepThatWasLeftBindsNothing(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	b := bound.Binding{Project: "acme", Agent: "hub", SessionID: "s-1"}
+	if err := bound.Write(leftstep.Context(t), d, b); !errors.Is(err, step.ErrLeft) {
+		t.Errorf("a binding written for a step that was left: %v, want it refused", err)
+	}
+	if got, err := bound.Read(t.Context(), d, "acme", "hub"); !errors.Is(err, bound.ErrNone) {
+		t.Errorf("after it hub is bound to %+v, %v; want no binding", got, err)
 	}
 }

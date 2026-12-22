@@ -47,6 +47,7 @@ func decide(getenv func(string) string, skein string) process.Decide {
 		}
 		m := hook.Machine(d)
 		m = hook.FromRegistry(m, d) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		m.Ticket = nil              // an answer here waits on no call to the forge, whatever is wired for a loop
 		m.Jobs = hook.JobsAs(d, skein)
 		m.Bind, m.Bound = hook.BindingsIn(ctx, binds)
 		if ask.Guard == "" {

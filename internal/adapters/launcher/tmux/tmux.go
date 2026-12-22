@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -92,8 +93,11 @@ func (t *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 			// The session runs and carries no label, so no List would ever
 			// find it: a start that failed would leave a session skein did
 			// not start running (R2). It has had milliseconds, nothing to
-			// save, so it is closed.
-			_, _ = t.Run(ctx, []string{"tmux", "kill-session", "-t", exact(name)}) //nolint:errcheck // the label's error is the one reported
+			// save, so it is closed, though ctx ended meanwhile. One that
+			// could not be closed runs on, and its handle says so.
+			if _, kerr := t.Run(context.WithoutCancel(ctx), []string{"tmux", "kill-session", "-t", exact(name)}); kerr != nil && exitCode(kerr) <= 0 {
+				return spec.NewHandle(t.Name(), agent, name, nil), fmt.Errorf("%w; closing the session it left: %w", err, kerr)
+			}
 			return spec.Handle{}, err
 		}
 	}
@@ -162,8 +166,8 @@ func (t *Launcher) pressEnter(ctx context.Context, h spec.Handle) error {
 func (t *Launcher) List(ctx context.Context, project string) ([]spec.Handle, error) {
 	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
 	if err != nil {
-		if exitCode(err) > 0 {
-			return nil, nil // no tmux server running: no sessions
+		if noServer(err) {
+			return nil, nil
 		}
 		return nil, err
 	}
@@ -183,7 +187,7 @@ func (t *Launcher) List(ctx context.Context, project string) ([]spec.Handle, err
 func (t *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
 	if err != nil {
-		if exitCode(err) > 0 {
+		if noServer(err) {
 			return nil, nil
 		}
 		return nil, err
@@ -233,6 +237,21 @@ func (t *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec
 		}
 	}
 	return hold, h, nil
+}
+
+// noServer is whether err is tmux's own word that no server runs, psmux's
+// too, so a list is empty. Any other failure leaves it unread (R5).
+func noServer(err error) bool {
+	var e *ExitError
+	if !errors.As(err, &e) || e.Status <= 0 {
+		return false
+	}
+	if strings.Contains(e.Stderr, "no server running") {
+		return true
+	}
+	// tmux's words where its socket is gone, or left by a server that is
+	return strings.Contains(e.Stderr, "error connecting to") &&
+		(strings.Contains(e.Stderr, "No such file or directory") || strings.Contains(e.Stderr, "Connection refused"))
 }
 
 // exitCode is the status a command exited with, -1 when err is not an exit.

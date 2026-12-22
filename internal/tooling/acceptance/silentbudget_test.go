@@ -4,6 +4,7 @@ package acceptance
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
 )
 
@@ -36,7 +38,8 @@ const silentAgents = 9
 // and the design's target. With SKEIN_BUDGET_SCALE=1 the window is ten
 // minutes and a figure over its limit fails; without it the window is a
 // minute, which prints the table and holds none, as the figures are rates.
-// The controls that each figure goes red on its planted regression are
+// That the limits go red on a regression is
+// TestTheSilentBudgetRedsAPlantedRegression, and that each judge does is
 // perf's TestEachSilentFigureRedsItsPlantedRegression.
 //
 // It runs only with SKEIN_BENCH=1.
@@ -59,35 +62,16 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 	if scale {
 		window = 10 * time.Minute
 	}
-	fleet := quietFleet(t)
+	fleet := quietFleet(t, installedEngine(t, nil))
 	ctx, cancel := context.WithTimeout(t.Context(), window+idleWait+time.Minute)
 	defer cancel()
-	rest, err := perf.SampleMemory(perf.SilentMemory, fleet.watched, perf.ReadProcess)
-	if err != nil {
-		t.Fatal(err)
-	}
-	figs, err := perf.SampleQuiet(ctx, fleet.watched, window, perf.ReadProcess)
-	if err != nil {
-		t.Fatal(err)
-	}
+	figs := fleet.atRest(ctx, t, window)
 	idle, err := idleMemory(ctx, t, fleet.client, fleet.watched)
 	if err != nil {
 		t.Fatal(err)
 	}
-	figs = append(figs, append(rest, idle...)...)
-	// The rows are read with the Engine stopped, as it holds the file
-	// otherwise: the count taken at the window's start, and again once
-	// the Engine has stopped cleanly after it and the memory figures,
-	// which need it up.
-	if r := fleet.engine.Stop(); r.Code != 0 {
-		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
-	}
-	after, err := fleet.rows(ctx)
-	if err != nil {
-		figs = append(figs, perf.Figure{Name: perf.SilentRows, Of: "fleet", Unread: fmt.Sprintf("the second read failed: %v", err)})
-	} else {
-		figs = append(figs, perf.RowFiguresNet(fleet.before, after, fleet.cold, window)...)
-	}
+	figs = append(figs, idle...)
+	figs = append(figs, fleet.rowsGained(ctx, t)...)
 	calls, err := perf.CallFigures(ctx, fleet.hooks, perf.SilentTools, fleet.answer)
 	if err != nil {
 		t.Fatal(err)
@@ -104,6 +88,87 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 	}
 }
 
+// plantedWindow is how long the planted run is watched: every figure in it is
+// a rate or a size, and each plant is many times what the window rounds off.
+const plantedWindow = 2 * time.Minute
+
+// silentPlants is what testdata/silentplant.go.txt adds to each figure, a
+// little under what it does where the count is of the system's own making (a
+// tick two of which share a wake-up) or its first and last fall outside the
+// window. Memory's cross the design's targets, which are its limits.
+func silentPlants() []perf.Plant {
+	return []perf.Plant{
+		{Name: perf.SilentCPU, Of: "engine", Adds: 0.5}, {Name: perf.SilentCPU, Of: "worker", Adds: 0.5},
+		{Name: perf.SilentWakeups, Of: "engine", Adds: 150}, {Name: perf.SilentWakeups, Of: "worker", Adds: 150},
+		{Name: perf.SilentMemory, Of: "engine", Adds: 320}, {Name: perf.SilentMemory, Of: "worker", Adds: 160},
+		{Name: perf.SilentRows, Of: "ledger", Adds: 240}, {Name: perf.SilentRows, Of: "content", Adds: 240},
+	}
+}
+
+// The silent budget's limits, in the run that holds them, go red on a
+// regression: the same quiet fleet under a real skein-engine and worker
+// built with testdata/silentplant.go.txt in them, sampled the same way, is
+// over the limit of each figure the plant moves, by the plant's own size.
+//
+// Two figures are not planted here. The memory after the idle close is the
+// at-rest read again and would hold the run for the ten minutes a database
+// takes to close; the calls count the plugin's entries, which no regression
+// in a program moves. perf's tests plant both.
+//
+// It runs only with SKEIN_BENCH=1, apart from the quiet run, whose figures
+// its load would move.
+//
+// What it costs when this fails: the hosted run stays green on an Engine
+// that works, wakes, grows or writes while nothing happens.
+func TestTheSilentBudgetRedsAPlantedRegression(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("SKEIN_BENCH") != "1" {
+		t.Log("silent budget   planted run not made: it runs a real Engine on a quiet fleet only with SKEIN_BENCH=1")
+		return
+	}
+	limits, err := perf.ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fleet := quietFleet(t, plantedEngine(t))
+	ctx, cancel := context.WithTimeout(t.Context(), plantedWindow+2*time.Minute)
+	defer cancel()
+	figs := fleet.atRest(ctx, t, plantedWindow)
+	figs = append(figs, fleet.rowsGained(ctx, t)...)
+	t.Log("\n" + perf.SilentTable(fmt.Sprintf("a planted regression, %d agents at their prompt, a window of %s", silentAgents, plantedWindow), figs, limits))
+	for _, through := range perf.CheckPlanted(figs, limits, silentPlants()) {
+		t.Error(through)
+	}
+}
+
+// plantedEngine is installedEngine with the plant built into skein-engine
+// and into the skein beside it, by an overlay, so no shipped file holds it.
+func plantedEngine(t *testing.T) string {
+	t.Helper()
+	root := repoRoot(t)
+	plant := filepath.Join(root, "internal", "tooling", "acceptance", "testdata", "silentplant.go.txt")
+	folder := isolate.TempDir(t)
+	programs := []string{"skein-engine", "skein"}
+	replace := map[string]string{}
+	for _, p := range programs {
+		replace[filepath.Join(root, "cmd", p, "silentplant.go")] = plant
+	}
+	b, err := json.Marshal(map[string]map[string]string{"Replace": replace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlay := filepath.Join(isolate.TempDir(t), "overlay.json")
+	if err := os.WriteFile(overlay, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range programs {
+		if out, code := isolate.Exec(t, root, nil, "", "go", "build", "-overlay", overlay, "-o", filepath.Join(folder, p), "./cmd/"+p); code != 0 {
+			t.Fatalf("build the planted %s: exit %d:\n%s", p, code, out)
+		}
+	}
+	return filepath.Join(folder, programs[0])
+}
+
 // quietMachine is what the silent run holds of its fleet: the Engine and
 // the worker to watch, the Engine's process, the plugin's hooks, the rows
 // the fleet's database held at the window's start and the way to read it.
@@ -111,6 +176,7 @@ type quietMachine struct {
 	watched []perf.Watched
 	engine  *clitest.Process
 	client  engineclient.Client
+	warm    time.Time // when the window's Engine had warmed up, from which its rows count
 	hooks   []byte
 	before  map[string]int64 // what the database held after the cold cycle
 	cold    map[string]int64 // what the cold cycle gained: one restart, no window
@@ -118,20 +184,50 @@ type quietMachine struct {
 	answer  perf.Answer
 }
 
-// quietFleet is the silent run's machine: the Engine up, the fleet's
+// atRest is the memory of the Engine and the worker as the window starts, and
+// what each costs over it.
+func (m quietMachine) atRest(ctx context.Context, t *testing.T, window time.Duration) []perf.Figure {
+	t.Helper()
+	rest, err := perf.SampleMemory(perf.SilentMemory, m.watched, perf.ReadProcess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	figs, err := perf.SampleQuiet(ctx, m.watched, window, perf.ReadProcess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(figs, rest...)
+}
+
+// rowsGained stops the Engine, which holds the fleet's database while it
+// runs, and is the rows each table gained since it warmed up. Every figure
+// that needs the Engine up is read before it.
+func (m quietMachine) rowsGained(ctx context.Context, t *testing.T) []perf.Figure {
+	t.Helper()
+	took := time.Since(m.warm)
+	if r := m.engine.Stop(); r.Code != 0 {
+		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
+	}
+	after, err := m.rows(ctx)
+	if err != nil {
+		return []perf.Figure{{Name: perf.SilentRows, Of: "fleet", Unread: fmt.Sprintf("the second read failed: %v", err)}}
+	}
+	return perf.RowFiguresNet(m.before, after, m.cold, took)
+}
+
+// quietFleet is the silent run's machine, on engineProgram: the Engine up, the fleet's
 // silentAgents agents started and at their prompt, the Engine owning the
 // fleet, and a round ended after its first, a cold start's, which the
 // window leaves out. It is the Engine and the fleet's worker, as the sampler
 // watches them. The Engine is stopped once and started again after the
 // fleet's database is read, as the Engine holds the file while it runs: what
 // the window's rows count is what the fleet's database gained from that read.
-func quietFleet(t *testing.T) quietMachine {
+func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
-	engineProgram := installedEngine(t, nil)
 	engine, client := engineUp(ctx, t, engineProgram, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -211,6 +307,7 @@ func quietFleet(t *testing.T) quietMachine {
 		t.Fatalf("own tidy again: %v\n%s", err, engine.Out())
 	}
 	warmUp(ctx, t, client)
+	warm := time.Now()
 
 	plugin, err := runtimeclaude.HooksJSON(hook.Plugin(filepath.Join(dir, "skein")))
 	if err != nil {
@@ -223,7 +320,7 @@ func quietFleet(t *testing.T) quietMachine {
 		}
 		return nil
 	}
-	return quietMachine{watched: engineAndWorker(ctx, t, client, "tidy"), engine: engine, client: client, hooks: plugin, before: cycled, cold: cold, rows: rows, answer: answer}
+	return quietMachine{watched: engineAndWorker(ctx, t, client, "tidy"), engine: engine, client: client, warm: warm, hooks: plugin, before: cycled, cold: cold, rows: rows, answer: answer}
 }
 
 // warmUp waits for the worker's first round and one after it, the cold
@@ -236,8 +333,10 @@ func warmUp(ctx context.Context, t *testing.T, client engineclient.Client) {
 
 // idleWait is how long after the window the run waits for the fleet's
 // database to close from disuse (the Engine's idle close) before it reads
-// the memory a closed one leaves.
-const idleWait = 2 * time.Minute
+// the memory a closed one leaves: the ten minutes one goes unused and the
+// minute between looks, since one that closed within the window is opened
+// again by the worker's next round.
+const idleWait = 12 * time.Minute
 
 // idleMemory is the memory figures after the database's idle close: read
 // once the Engine no longer lists the fleet's database among those it holds
@@ -265,7 +364,7 @@ func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, w
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(10 * time.Second):
+		case <-time.After(time.Second): // it is closed only until the worker's next round
 		}
 	}
 	var out []perf.Figure

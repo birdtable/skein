@@ -11,6 +11,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +31,9 @@ type Entry struct {
 	// not written where its file already holds it, since the try that kept
 	// it may have landed.
 	Once bool
+	// Wrote, where set, is told the file the lines went to: File, or a
+	// further file of its day where File was full.
+	Wrote func(file string)
 	// Pause waits d or ends with ctx; nil is a timer. A test hands in a
 	// pause that records.
 	Pause func(ctx context.Context, d time.Duration) error
@@ -58,17 +63,23 @@ func AppendAll(ctx context.Context, forge spec.Forge, l Entry, texts []string, r
 	if l.Once {
 		pauses = nil
 	}
-	passed, sent := false, l.Once
-	for moved, wait := 0, 0; ; {
+	try, sent := tries{pauses: pauses, retries: retries}, l.Once
+	for {
 		if err := ctx.Err(); err != nil {
-			return "", ended(l, err, passed)
+			return "", ended(l, err, try.passed)
 		}
 		at, err := forge.RunLog(ctx, l.Repo, l.File, "")
-		missing := texts
-		if err == nil && sent {
-			if missing = notIn(at.Text, texts); len(missing) == 0 {
-				return at.Commit, nil
+		missing := unwritten(at.Text, texts, sent)
+		if len(missing) == 0 {
+			wrote(l)
+			return at.Commit, nil
+		}
+		if full(at.Text, missing, err) {
+			if l, err = onward(l); err != nil {
+				return "", err
 			}
+			texts = missing // a line an earlier file holds is written
+			continue
 		}
 		var commit string
 		if err == nil {
@@ -76,24 +87,102 @@ func AppendAll(ctx context.Context, forge spec.Forge, l Entry, texts []string, r
 			commit, err = forge.PutRunLog(ctx, spec.RunLogPut{Repo: l.Repo, Runs: l.Runs, File: l.File,
 				Text: withLines(at.Text, missing), Parent: at.Commit, Message: l.Message})
 		}
-		switch {
-		case errors.Is(err, spec.ErrRunLogTransient) && wait < len(pauses):
-			passed = true
-			if perr := pause(ctx, l, pauses[wait]); perr != nil {
-				return "", ended(l, perr, passed)
+		if err != nil {
+			if err = try.again(ctx, l, err); err != nil {
+				return "", err
 			}
-			wait++
 			continue
-		case errors.Is(err, spec.ErrRunLogMoved) && moved < retries:
-			moved++
-			continue
-		case errors.Is(err, spec.ErrRunLogMoved):
-			return "", fmt.Errorf("%s in %s: %d tries, each met the file moved by another line first: %w", l.File, l.Repo, moved+1, err)
-		case err != nil:
-			return "", err
 		}
+		wrote(l)
 		return commit, readBack(ctx, forge, l, texts, commit)
 	}
+}
+
+// unwritten is which of texts are still to write over a file read as text:
+// all of them before a write was sent, and after it those text does not
+// hold. A full file's text comes with its refusal, so a write that landed
+// before the file grew past what the forge writes is seen there.
+func unwritten(text string, texts []string, sent bool) []string {
+	if !sent {
+		return texts
+	}
+	return notIn(text, texts)
+}
+
+// full is whether a file read as text, or refused with err, takes no
+// missing lines more.
+func full(text string, missing []string, err error) bool {
+	if err != nil {
+		return errors.Is(err, spec.ErrRunLogFull)
+	}
+	return len(withLines(text, missing)) > spec.RunLogMost
+}
+
+// onward is l in the further file of its day, for a full one.
+func onward(l Entry) (Entry, error) {
+	next, ok := further(l.File)
+	if !ok {
+		return l, fmt.Errorf("%s in %s: it and every further file of its day is full: %w", l.File, l.Repo, spec.ErrRunLogFull)
+	}
+	l.File = next
+	return l, nil
+}
+
+// tries are the new tries of one write: a wait after each failure that
+// passes, and another turn after each time the file had moved.
+type tries struct {
+	pauses       []time.Duration
+	retries      int
+	waits, moved int
+	passed       bool // a failure that passes was met
+}
+
+// again is nil where l's write is tried again after err, its pause made,
+// and else the error the write ends on.
+func (t *tries) again(ctx context.Context, l Entry, err error) error {
+	switch {
+	case errors.Is(err, spec.ErrRunLogTransient) && t.waits < len(t.pauses):
+		t.passed = true
+		if perr := pause(ctx, l, t.pauses[t.waits]); perr != nil {
+			return ended(l, perr, t.passed)
+		}
+		t.waits++
+		return nil
+	case errors.Is(err, spec.ErrRunLogMoved) && t.moved < t.retries:
+		t.moved++
+		return nil
+	case errors.Is(err, spec.ErrRunLogMoved):
+		return fmt.Errorf("%s in %s: %d tries, each met the file moved by another line first: %w", l.File, l.Repo, t.moved+1, err)
+	}
+	return err
+}
+
+func wrote(l Entry) {
+	if l.Wrote != nil {
+		l.Wrote(l.File)
+	}
+}
+
+// furtherName is a day's log's name without its .md, and which further
+// file of the day it is.
+var furtherName = regexp.MustCompile(`^(.*/[0-9]{4}-[0-9]{2}-[0-9]{2})(?:_([0-9]{2}))?\.md$`)
+
+// further is the file of the same day after file: _02, _03 and on, which
+// sort after the day's own by name, so the newest line is still read first.
+// False past _99, or for a name that is no day's log.
+func further(file string) (string, bool) {
+	m := furtherName.FindStringSubmatch(file)
+	if m == nil {
+		return "", false
+	}
+	n := 1
+	if m[2] != "" {
+		n, _ = strconv.Atoi(m[2]) //nolint:errcheck // two digits, by the pattern
+	}
+	if n >= 99 {
+		return "", false
+	}
+	return fmt.Sprintf("%s_%02d.md", m[1], n+1), true
 }
 
 // oneLineEach is why one of texts can't be a run log's line, nil where

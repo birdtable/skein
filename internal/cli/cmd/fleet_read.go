@@ -138,6 +138,9 @@ func (l logIndex) Runs(agent string) plan.Runs       { return plan.Runs(l.x.Runs
 // NoRelink is machine.toml's [accounts] relink = false.
 func (r reading) NoRelink() bool { return !machineOf(r.fl.Tree.Machine).Accounts.Relinks() }
 
+// MovesApproved is machine.toml's [accounts] approve_moves.
+func (r reading) MovesApproved() bool { return r.fl.approvesMoves() }
+
 func (r reading) Pick(pin string) (spec.Account, error) { return r.fl.found.Account(pin) }
 
 // logLines is the ledger as read, as the loop asks of it.

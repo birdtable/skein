@@ -27,9 +27,9 @@ func Register() func() {
 
 var _ spec.LedgerBook = Port{}
 
-// WriteLine is Append of l.
-func (p Port) WriteLine(l spec.LedgerLine) error {
-	return Append(p.Dirs, LineOf(l))
+// WriteLine is AppendDone of l.
+func (p Port) WriteLine(ctx context.Context, l spec.LedgerLine) error {
+	return AppendDone(ctx, p.Dirs, LineOf(l))
 }
 
 // LedgerLines is Read of project, each line as a spec.LedgerLine.

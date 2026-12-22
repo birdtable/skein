@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -226,7 +225,7 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 	if err != nil || len(e.Denies) == 0 {
 		return "", ""
 	}
-	cmds, err := gate.Commands(in.Command)
+	cmds, err := gate.Judged(in.Command)
 	if err != nil {
 		return "", ""
 	}
@@ -267,7 +266,7 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	if d.PushedRoster == nil || d.Default == nil || !strings.Contains(in.Command, "push") {
 		return "", false
 	}
-	cmds, err := dir.Of(in.Command)
+	cmds, err := dir.Of(system(), in.Cwd, in.Command)
 	if err != nil {
 		return "", false
 	}
@@ -286,31 +285,6 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	return "", t.loaded > 0 && t.other == 0
 }
 
-// systemDir is the folder d of a Bash line as the system names it, whose
-// separator is sep: where sep is \, Git Bash's /c/repo is C:/repo. Any other
-// d is as it was written.
-func systemDir(d string, sep rune) string {
-	if sep != '\\' || len(d) < 2 || d[0] != '/' || (d[1]|0x20 < 'a' || d[1]|0x20 > 'z') || (len(d) > 2 && d[2] != '/') {
-		return d
-	}
-	return strings.ToUpper(d[1:2]) + ":/" + strings.TrimPrefix(d[2:], "/")
-}
-
-// shellsOwn is whether d, a folder systemDir gave, is one only the shell can
-// place: where sep is \, /tmp/repo with no drive, which Git Bash mounts
-// wherever it was told to.
-func shellsOwn(d string, sep rune) bool { return sep == '\\' && strings.HasPrefix(d, "/") }
-
-// unplaced says that to, a folder as a line names it, is one only the shell
-// can place, "" when the system can: read as it stands it would be another
-// folder, on the drive skein runs from.
-func unplaced(to string, sep rune) string {
-	if at := systemDir(to, sep); shellsOwn(at, sep) {
-		return at + ", a folder only Git Bash knows"
-	}
-	return ""
-}
-
 // tally is what a line's pushes were found to be: rosters that load, and
 // everything else.
 type tally struct {
@@ -321,16 +295,19 @@ type tally struct {
 // push judges one git push of the line, whose words from "push" on are
 // words, and is why it is refused, "" when it is not.
 func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
-	if why := unplaced(c.Dir, filepath.Separator); why != "" {
-		return "skein gate: this push is refused: it runs in " + why + ", so where it lands can't be read: name the folder with its drive, as git -C C:/repo push, or cd there in a call of its own and push from it"
+	if c.Unplaced != "" {
+		return "skein gate: this push is refused: it runs in " + c.Unplaced + ", so where it lands can't be read: name the folder with its drive, as git -C C:/repo push, or cd there in a call of its own and push from it"
 	}
-	at := folderAt(in.Cwd, c.Dir)
-	pushes, ok := gate.Pushes(append([]string{"git"}, words...))
-	def, err := d.Default(d.ctx(), at)
 	if c.Unknown != "" {
 		t.other++
 		return ""
 	}
+	at := c.Dir
+	if at != in.Cwd && !d.there(at) {
+		return "skein gate: this push is refused: it runs in " + at + ", a folder that can't be read, so what it carries can't be: make the folder in a call of its own, then push"
+	}
+	pushes, ok := gate.Pushes(append([]string{"git"}, words...))
+	def, err := d.Default(d.ctx(), at)
 	if !ok || err != nil {
 		return t.unread(at, ok, err, d)
 	}
