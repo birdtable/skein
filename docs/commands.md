@@ -118,6 +118,10 @@ skein status --project acme
 SKEIN_PROJECT=acme skein park builder-2 --apply
 ```
 
+The Engine keeps the list of projects. While it can't be read, a command that `--project` names a
+fleet for stops and says so, and so does one that `SKEIN_PROJECT` names a fleet for, unless the
+`skein.toml` in the current folder is that fleet's: it never runs on another's. `--file` needs no list.
+
 ## Where a slow command spent its time
 
 `SKEIN_STATUS_TRACE=1 skein status` (or `send`, `up` or any command) prints one `trace <what> <elapsed>`
