@@ -27,14 +27,18 @@ func riseIn(paths []string, q spec.ContextAsk, at time.Time, memo *Rises) *spec.
 		readFloor = half
 	}
 	var best []spec.TranscriptReading
+	unread := false
 	for _, p := range paths {
 		rs, err := memo.replies(p, at.Add(-q.Window), readFloor)
+		unread = unread || err != nil
 		if err == nil && len(rs) > 0 && (len(best) == 0 || rs[0].At.After(best[0].At)) {
 			best = rs
 		}
 	}
 	r := warnedRise(best, at, q.Window, floor, int64(q.Limit))
-	if !r.Read && r.Since.IsZero() {
+	// another file's warning stands; with none found, the unread one may hold it
+	r.Unread = unread && r.Since.IsZero()
+	if !r.Read && r.Since.IsZero() && !r.Unread {
 		return nil
 	}
 	r.Share = q.Share
