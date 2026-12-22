@@ -33,7 +33,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	if len(names) == 0 || was.ReadAt.IsZero() {
 		return nil, p, nil, false
 	}
-	next := reread(was) //nolint:contextcheck // as planRound's
+	next := reread(ctx, was)
 	next.takeLedger()
 	if fl, p, ok = planNamed(ctx, was, next, names, nil); !ok {
 		return nil, p, nil, false
@@ -42,7 +42,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	if now, moved := fl.movedInTurn(); moved {
 		more, one := movers(fl.Mark, now)
 		if one {
-			next = reread(fl) //nolint:contextcheck // as planRound's
+			next = reread(ctx, fl)
 			next.ledger = &now
 			fl, p, ok = planNamed(ctx, fl, next, more, fl.of)
 		}
@@ -86,7 +86,7 @@ func planNamed(ctx context.Context, was, next *crew, names, already []string) (*
 			return next, p, true
 		}
 		already = next.of
-		was, next = next, reread(next) //nolint:contextcheck // as planRound's
+		was, next = next, reread(ctx, next)
 		next.ledger = was.ledger
 	}
 }
@@ -128,7 +128,7 @@ func (fl *crew) keepReading(ctx context.Context) {
 // printRound is printPlanSince for fl's round: one of some agents says
 // nothing of the rest, so what was told of them stays told.
 func (fl *crew) printRound(p plan.Plan, before map[string]bool) map[string]bool {
-	now := printPlanSince(p, before)
+	now := printPlanSince(fl.out(), p, before)
 	if len(fl.of) > 0 {
 		maps.Copy(now, before)
 	}

@@ -24,7 +24,7 @@ func TestEachEndingSaysItsWordLastAndHowToGoOn(t *testing.T) {
 		{Refused("not Debian"), "refused", "", 1},
 		{Failed("the step did not work"), "failed", "", 1},
 	} {
-		Ended = nil
+		Ended.Store(nil)
 		plainStreams(t)
 		var code int
 		out := capture(t, &os.Stdout, func() { code = End(tc.e) })
@@ -35,7 +35,7 @@ func TestEachEndingSaysItsWordLastAndHowToGoOn(t *testing.T) {
 		if tc.next != "" && !strings.Contains(lines[len(lines)-1], tc.next) {
 			t.Errorf("%s: the line to type is not the last line: %q", tc.word, out)
 		}
-		if Ended == nil || Ended.Word() != tc.word {
+		if e := Ended.Load(); e == nil || e.Word() != tc.word {
 			t.Errorf("%s: the run log would not know this run's word", tc.word)
 		}
 	}

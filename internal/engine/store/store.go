@@ -134,8 +134,9 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db: db, hot: hot}, nil
 }
 
-// Close closes the database, once no read holds it (closeOnce).
-func (s *Store) Close() error { return closeOnce(s.db) }
+// Close closes the database, once no read holds it (closeOnce), or says its
+// close has not returned (closeBounded).
+func (s *Store) Close() error { return closeBounded(s.hot.path, s.hot.within(), s.db) }
 
 // closeOnce closes db and returns once no read holds it, or says one still
 // does after closeWait. The driver opens a path through DuckDB's cache of
@@ -176,6 +177,9 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sq
 	if strings.ContainsAny(path, "?#") {
 		return nil, nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
 	}
+	if err := checkClosed(path); err != nil {
+		return nil, nil, err
+	}
 	var folders []string
 	if path != "" {
 		abs, err := filepath.Abs(path)
@@ -195,7 +199,7 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sq
 	if err != nil {
 		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
-	hot := &preparing{inner: c, remake: remake, open: map[uint64]int{}, bound: share.Memory}
+	hot := &preparing{path: path, inner: c, remake: remake, open: map[uint64]int{}, bound: share.Memory}
 	return sql.OpenDB(hot), hot, nil
 }
 

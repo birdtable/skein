@@ -46,8 +46,15 @@ func Use(b Book) {
 	Register()
 }
 
+// Wired is whether a Book was wired, which a program that drops an
+// append's error asks as it starts.
+func Wired() bool {
+	_, err := book()
+	return err == nil
+}
+
 func book() (Book, error) {
-	if b := wired.Load(); b != nil {
+	if b := wired.Load(); b != nil && *b != nil {
 		return *b, nil
 	}
 	return nil, ErrUnwired
