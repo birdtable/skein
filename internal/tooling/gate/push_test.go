@@ -205,7 +205,8 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 		t.Fatalf("hatch names hash: exit %d\n%s", code, digest)
 	}
 	list := write(t, t.TempDir(), "r7.list", digest)
-	p := newPlant(t, spec{members: member("names", "pre-push", 1, ""), budgets: limit("names", 60)})
+	// The clone's own row, so a system it leaves out is skipped here as on a push.
+	p := newPlant(t, spec{members: realRow(t, "names"), budgets: limit("names", 60)})
 	base := commitAll(t, p.dir, "the base names "+word+", and is not pushed")
 	commitAll(t, p.dir, "a commit that names "+word)
 	out, _ := p.run(t, nil, "names", "BASE="+base, "R7LIST="+list)
@@ -231,6 +232,50 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 	short = gitIn(t, p.dir, "rev-parse", "--short", "HEAD")
 	if rc := strings.TrimSpace(p.result("names.rc")); rc != "1" || !strings.Contains(out, short) || strings.Contains(out, word) {
 		t.Errorf("a drain's own commit naming the word: exit %q, want 1 naming %s and never the word\n%s", rc, short, out)
+	}
+}
+
+// realRow is id's line in the clone's gate/members.yaml.
+func realRow(t *testing.T, id string) string {
+	t.Helper()
+	for l := range strings.Lines(read(t, "gate/members.yaml")) {
+		if strings.Contains(l, "{id: "+id+",") {
+			return l
+		}
+	}
+	t.Fatalf("gate/members.yaml has no member %s", id)
+	return ""
+}
+
+// The names check is skipped on no system: a push that reaches the public repo
+// with its messages unread cannot be taken back.
+func TestTheNamesCheckIsSkippedOnNoSystem(t *testing.T) {
+	t.Parallel()
+	for _, goos := range []string{"darwin", "linux", "windows", "freebsd"} {
+		var out, errs strings.Builder
+		c := cfg{members: filepath.Join(root(t), "gate", "members.yaml"), out: isolate.TempDir(t)}
+		if code := skip(c, "names", goos, push{kind: "branch"}, &lines{w: &out}, &lines{w: &errs}); code != 1 {
+			t.Errorf("on %s the names check is skipped (exit %d): %s%s", goos, code, out.String(), errs.String())
+		}
+	}
+}
+
+// Where the names check can't read the messages, the push is refused and says
+// that, and not that a message names a word.
+func TestANamesCheckThatCannotRunRefusesAndSaysSo(t *testing.T) {
+	t.Parallel()
+	p := newPlant(t, spec{members: realRow(t, "names"), budgets: limit("names", 60)})
+	commitAll(t, p.dir, "the base")
+	commitAll(t, p.dir, "a clean message")
+	for name, vars := range map[string][]string{
+		"no list":          {"BASE=HEAD~1", "R7LIST=" + filepath.ToSlash(filepath.Join(isolate.TempDir(t), "none.list"))},
+		"a base not there": {"BASE=no-such-rev", "R7LIST=" + filepath.ToSlash(write(t, isolate.TempDir(t), "r7.list", ""))},
+	} {
+		out, _ := p.run(t, nil, "names", vars...)
+		rc := strings.TrimSpace(p.result("names.rc"))
+		if rc == "0" || rc == "" || !strings.Contains(out, "names: could not check") || strings.Contains(out, "names a private word") {
+			t.Errorf("%s: exit %q, want a refusal saying it could not check\n%s", name, rc, out)
+		}
 	}
 }
 
