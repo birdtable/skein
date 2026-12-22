@@ -67,7 +67,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if why := fl.Unparkable(a); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	if code := fl.talkRefuses(ledger.WithYouPark, a.Name); code != 0 {
+	if code := fl.talkRefuses(ctx, ledger.WithYouPark, a.Name); code != 0 {
 		return code
 	}
 	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)

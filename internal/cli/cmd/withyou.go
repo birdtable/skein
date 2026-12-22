@@ -1,8 +1,8 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -25,10 +25,14 @@ func (fl *crew) withYou(name string) string {
 
 // talkRefuses refuses an agent's park or stop of one the operator
 // has focused on, and counts it. A person's own park or stop goes through,
-// since it is theirs to make. verb is the ledger's what: ledger.WithYouPark
+// since it is theirs to make, and one skein can't tell the caller of does
+// not. verb is the ledger's what: ledger.WithYouPark
 // or ledger.WithYouStop.
-func (fl *crew) talkRefuses(verb string, targets ...string) int {
-	by := os.Getenv("SKEIN_AGENT")
+func (fl *crew) talkRefuses(ctx context.Context, verb string, targets ...string) int {
+	_, by, err := asker(ctx)
+	if err != nil {
+		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+	}
 	if by == "" {
 		return 0
 	}
@@ -38,7 +42,7 @@ func (fl *crew) talkRefuses(verb string, targets ...string) int {
 			continue
 		}
 		if !con.DryRun() {
-			_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, t, verb, why, by)) //nolint:errcheck // the refusal is said below
+			_ = ledger.AppendContext(ctx, fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, t, verb, why, by)) //nolint:errcheck // the refusal is said below
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is %s: the operator focused on it, and a %s of it by %s waits until the focus ends. "+
 			"It is theirs to %s sooner, or to end the focus with /skein:unfocus in its session",

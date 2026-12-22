@@ -97,7 +97,7 @@ func Stop(o StopOptions) int {
 	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
 		return code
 	}
-	if code := fl.talkRefuses(ledger.WithYouStop, a.Name); code != 0 {
+	if code := fl.talkRefuses(ctx, ledger.WithYouStop, a.Name); code != 0 {
 		return code
 	}
 	if code, ended := stopHanded(ctx, fl, *a, o); ended || code != 0 {

@@ -56,7 +56,7 @@ func StopFleet(o StopOptions) int {
 	if code := mayAct(ctx, fl, names.Stop, targets...); code != 0 {
 		return code
 	}
-	if code := fl.talkRefuses(ledger.WithYouStop, targets...); code != 0 {
+	if code := fl.talkRefuses(ctx, ledger.WithYouStop, targets...); code != 0 {
 		return code
 	}
 	again := fleetStopLine(o)
