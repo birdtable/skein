@@ -123,16 +123,25 @@ const hookPush = "push"
 // whose status fails, so on a hook's branch push the status then asks left.
 const skipFailed = 2
 
+// testMembers are the branch members that run tests, named here for the push
+// whose members file can't say which members compile.
+var testMembers = []string{"new-tests", "repo-checks"}
+
 // left is 0, the member left out, when a failed gate skip on a hook's branch
-// push is for a member marked compiles, or one that can't be read; else 1,
-// and the member runs.
+// push is for a member marked compiles; where the members file can't be read
+// it is for the members that run tests alone, so the scans and the names
+// check still run. Else 1, and the member runs.
 func left(c cfg, id, kind string, o, e *lines) int {
 	if kind != hookPush {
 		return 1
 	}
 	why := hostedCI + ": gate skip failed"
 	ms, err := gatefile.Members(c.members)
-	if err == nil && !slices.ContainsFunc(ms, func(m gatefile.Member) bool { return m.ID == id && m.Compiles }) {
+	leave := slices.Contains(testMembers, id)
+	if err == nil {
+		leave = slices.ContainsFunc(ms, func(m gatefile.Member) bool { return m.ID == id && m.Compiles })
+	}
+	if !leave {
 		return 1
 	}
 	if err := writeIn(c.out, id+".skipped", why+"\n"); err != nil {
