@@ -348,7 +348,7 @@ func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
 //
 // What it costs when this fails: a typo of three letters is answered with
 // commands that have nothing to do with it, or skein "" panics.
-func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) {
+func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	r := newRoot("", "")
 	for typed, want := range map[string]string{
 		"sta":    "Did you mean start or status or stop?",
