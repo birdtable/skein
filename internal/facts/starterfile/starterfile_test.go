@@ -113,7 +113,7 @@ func TestWhatIsThereIsToldFromWhatCantBeRead(t *testing.T) {
 //
 // What it costs when this fails: skein init writes its files in a folder the
 // person is not in.
-func TestTheFolderIsTheOneTheCommandRunsIn(t *testing.T) {
+func TestTheFolderIsTheOneTheCommandRunsIn(t *testing.T) { //nolint:paralleltest // moves the process to another folder
 	dir := isolate.TempDir(t)
 	t.Chdir(dir)
 	got, err := Cwd()
