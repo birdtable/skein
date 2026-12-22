@@ -187,7 +187,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	if on {
 		logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
 		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
-		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
+		loopsWiring{commands: wire.Commands, getenv: getenv, skein: skein, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
 		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
 		work, answers = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers)
 		last, listed = rounds.of, func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) }

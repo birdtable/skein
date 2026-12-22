@@ -44,11 +44,12 @@ func runsLoops(getenv func(string) string) (bool, error) {
 }
 
 // loopsWiring is what wiring the loops takes: the wiring the two programs
-// share, this engine's folders, machine and environment, the fleets' rows,
+// share, the skein beside this engine, its folders, machine and environment, the fleets' rows,
 // logs and last rounds, and where it says a thing.
 type loopsWiring struct {
 	commands func(wire.Program) // wire.Commands
 	getenv   func(string) string
+	skein    string // the skein beside this program
 	state    string
 	machine  string
 	rows     *ownRows
@@ -69,7 +70,7 @@ func (l loopsWiring) wire() {
 	s.SetDryRun(false)
 	cmd.SetConsole(s)
 	cmd.SetBuild(version, commit)
-	l.commands(wire.Program{Version: version, Commit: commit, Getenv: l.getenv, Hook: func() bool { return false }, Loops: true})
+	l.commands(wire.Program{Version: version, Commit: commit, Skein: l.skein, Getenv: l.getenv, Hook: func() bool { return false }, Loops: true})
 	wireOwn(l.machine)
 	wireSeams(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
