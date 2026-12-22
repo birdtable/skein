@@ -1,0 +1,2 @@
+body: '- When a roster''s clone is behind its origin and a person has changed a file in it since the watch last read it, each round now names that file (`skein.toml is changed and not committed`). It said the clone had changed while it was read, at every round, and never which file to commit.'
+time: 2026-12-22T15:05:00.000000+01:00

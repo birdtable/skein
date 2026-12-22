@@ -123,8 +123,8 @@ type Runs interface {
 // runtime's own list. Nothing it reads changes anything.
 func (c *Crew) Read(ctx context.Context, h Host) {
 	defer c.readNotesOnce()()
-	c.seedFromKept(ctx)
-	w, team := c.begin(h) //nolint:contextcheck // the sweep under its stops bounds its own ticket reads
+	SeedFromKept(ctx, c.Dirs, c.Roster.Project)
+	w, team := c.begin(ctx, h)
 	held, all, listErr := c.listOnce(ctx)
 	if listErr != nil {
 		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", c.Launcher.Name(), listErr)
@@ -155,7 +155,7 @@ func (c *Crew) now() time.Time {
 // begin is a read's start, what costs little: the world of the roster's
 // agents, each by its config and binding, with the stops that hold them,
 // and each agent's team.
-func (c *Crew) begin(h Host) (plan.World, map[string]string) {
+func (c *Crew) begin(ctx context.Context, h Host) (plan.World, map[string]string) {
 	f, t := c.Roster, c.Tree
 	w := plan.World{Project: f.Project, Observed: map[string]plan.Observed{}, Since: map[string]time.Time{}}
 	w.Fleet.ByTeam, w.Fleet.ByKind, w.Fleet.MachineBy = map[string]int{}, map[string]int{}, map[string]int{}
@@ -173,10 +173,10 @@ func (c *Crew) begin(h Host) (plan.World, map[string]string) {
 		}
 		team[a.Name] = a.Team
 		b, err := h.Bound(a.Name)
-		c.Agents = append(c.Agents, c.Counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e,
+		c.Agents = append(c.Agents, c.Counted(ctx, commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e,
 			OnDemand: a.OnDemand(), Adopted: err == nil && b.Adopted}, b, err)))
 	}
-	if err := c.HoldStopped(); err != nil {
+	if err := c.HoldStopped(ctx); err != nil {
 		w.Unread = "the stops that hold agents down: " + err.Error()
 	}
 	return w, team

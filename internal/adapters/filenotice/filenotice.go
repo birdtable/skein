@@ -11,6 +11,8 @@ import (
 	"context"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // A Notices is the paths watched for one waiter.
@@ -26,7 +28,7 @@ func New(ctx context.Context) (*Notices, error) {
 		return nil, err
 	}
 	n := &Notices{w: w, moved: make(chan struct{}, 1)}
-	go n.fold(ctx)
+	step.Go(ctx, func() { n.fold(ctx) })
 	return n, nil
 }
 

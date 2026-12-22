@@ -96,7 +96,7 @@ func TestMain(m *testing.M) {
 	// the repository's root is read as the binary reads it
 	GitRead = gitread.DefaultBranch{}
 	// skein's folders, read from the test's environment as the binary reads its own
-	ReadDirs = testDirs
+	ReadDirs, ReadDirsIn = testDirs, dirs.ReadHere
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in
 	UseService(service.New())

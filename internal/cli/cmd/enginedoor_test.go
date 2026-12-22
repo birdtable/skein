@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -94,6 +93,7 @@ type fakeEngineUnit struct {
 	spec.Service
 	job      spec.ServiceJob
 	stateErr error
+	startErr error
 	starts   int
 	door     *fakeDoor
 }
@@ -112,6 +112,9 @@ func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error)
 
 func (f *fakeEngineUnit) Start(context.Context, string) error {
 	f.starts++
+	if f.startErr != nil {
+		return f.startErr
+	}
 	f.door.upAt = f.door.ups + 1 // it answers from the next call on
 	return nil
 }
@@ -136,7 +139,8 @@ func engineHere(t *testing.T, door *fakeDoor, unit *fakeEngineUnit) {
 // What it costs when this fails: a person's start runs its own round with
 // the Engine down, beside the worker's rounds, or waits on an Engine
 // nothing started.
-func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
+	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	run := func(t *testing.T, door *fakeDoor, unit *fakeEngineUnit, dry bool) (string, spec.EngineDoor, error) {
 		t.Helper()
@@ -221,7 +225,7 @@ func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:parallelte
 	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
 	engineHere(t, door, unit)
 	swap(t, &launchdHere, false) // up --watch hands over onto the Engine's list here, never through the machine's launchctl
-	runsAs(t, filepath.Join(isolate.TempDir(t), "skein"))
+	runsAs(t, skeinIn(t, isolate.TempDir(t)))
 
 	dryRun(t, true)
 	capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })

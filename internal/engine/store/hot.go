@@ -3,6 +3,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql/driver"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"reflect"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // The hot statements are the few run again and again, with the same text
@@ -43,6 +45,8 @@ func hot(q string) string {
 // under the same *sql.DB (swap.go), and record the writer's statements
 // while the copy is made (record.go).
 type preparing struct {
+	// path is the database's file, absolute, "" for one in memory.
+	path string
 	// mu holds inner, gen, open and swapping.
 	mu sync.Mutex
 	// inner is the driver's connector of the file now in place, and gen its
@@ -57,6 +61,9 @@ type preparing struct {
 	swapping chan struct{}
 	// remake is a connector of the file at the database's path again.
 	remake func() (driver.Connector, error)
+	// closeWithin, when not zero, is how long a close of the file is waited
+	// for instead of within's own: the tests set it.
+	closeWithin time.Duration
 	// rec, while a compaction copies, is where the writer's statements go.
 	rec atomic.Pointer[recorder]
 	// bound is the memory the database is held to (its share), which a
@@ -66,6 +73,12 @@ type preparing struct {
 	// prepared and the runs that reused one, and ran every statement run
 	// without rows: the tests read them.
 	prepared, reused, ran atomic.Int64
+}
+
+// within is how long a close of the database is waited for: closeWait and a
+// second more, which leaves closeOnce to say a read holds it.
+func (c *preparing) within() time.Duration {
+	return cmp.Or(c.closeWithin, closeWait+time.Second)
 }
 
 // Driver is the driver of the connector it wraps.

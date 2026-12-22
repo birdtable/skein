@@ -112,7 +112,7 @@ func (f *Fleets) shut(name string) error {
 	ch := make(chan struct{})
 	f.closing[name] = ch
 	f.mu.Unlock()
-	err := db.Close()
+	err := f.ends.close(name, db)
 	f.mu.Lock()
 	delete(f.closing, name)
 	close(ch)

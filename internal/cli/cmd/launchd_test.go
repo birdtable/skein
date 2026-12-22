@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit/fake"
+
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -43,6 +45,13 @@ func runsAs(t *testing.T, bin string) {
 	if err := os.WriteFile(engine.Beside(bin), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// skeinIn is where skein is in dir, by the name this system runs it by, as
+// go-testkit names a program it places. Nothing is placed in dir.
+func skeinIn(t *testing.T, dir string) string {
+	t.Helper()
+	return filepath.Join(dir, filepath.Base(fake.Program(t, isolate.TempDir(t), "skein")))
 }
 
 // aBinary is an executable stand-in for a skein binary, by its real path.
@@ -402,7 +411,7 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	// no login service, for the whole case: an up that went wrong reaches
 	// the Engine's list, never the machine's launchctl
 	swap(t, &launchdHere, false)
-	bin := filepath.Join(isolate.TempDir(t), "skein")
+	bin := skeinIn(t, isolate.TempDir(t))
 	runsAs(t, bin)
 	dryRun(t, false)
 	for _, o := range []PlanOptions{{PastLimit: true}, {Account: "work"}} {

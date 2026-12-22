@@ -25,7 +25,7 @@ cap = 2
 [agents]
 hub = { kind = "lead", repo = "me/acme" }
 `)
-	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein")
+	dir := filepath.Join(envDirs(t).Config)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

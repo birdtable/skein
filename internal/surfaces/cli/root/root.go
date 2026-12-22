@@ -109,7 +109,9 @@ func Execute(stamped, commit string) int {
 	}
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
-	cmd.SetConsole(session(terminal()))
+	t := terminal()
+	cmd.SetConsole(session(t))
+	cmd.Lines = func(string) *look.Session { return session(t) } // a round's, told to the run log as the run's own
 	args := os.Args[1:]
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
@@ -512,6 +514,12 @@ func resolveRoster(c *cobra.Command) error {
 	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project}
 	picked = false
 	d, _ := cmd.FoldersOrUnread() // unread, the registry reads as none and the load says what is missing
+	if c.Name() == names.Send && c.Parent() == c.Root() {
+		// the registry that names the send's fleet is the Engine's, unread while it restarts
+		if code := cmd.OutwaitsRestart(c.Context(), d.State); code != 0 {
+			return exitErr(code)
+		}
+	}
 	f, code := cmd.ResolveRoster(d, rosterAsk)
 	if code != 0 {
 		return exitErr(code)

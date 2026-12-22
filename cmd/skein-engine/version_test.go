@@ -26,7 +26,7 @@ func TestTheEngineSaysItsBuild(t *testing.T) {
 	if r.Code != 0 || !strings.HasPrefix(r.Stdout, "skein-engine v") || r.Stderr != "" {
 		t.Errorf("skein-engine --version: code %d, want 0 and its build on stdout:\n%s", r.Code, r.Out())
 	}
-	if _, err := os.Stat(filepath.Join(home, "s")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Dir(stateIn(t, home))); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("--version made the state folder: %v", err)
 	}
 }

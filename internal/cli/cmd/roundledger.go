@@ -16,7 +16,7 @@ import (
 // the round's ledger, so a round asks for it twice: once to read, once in
 // the turn. It returns the fleet as the plan read it.
 func planRound(ctx context.Context, fl *crew, turn func() (release func())) (*crew, plan.Plan, int, func()) {
-	fl = reread(fl) //nolint:contextcheck // reread takes no context: the roster's read bounds its own, as the watch's round always called it
+	fl = reread(ctx, fl)
 	fl.takeLedger()
 	p, code := planFor(ctx, fl)
 	release := turn()
@@ -24,7 +24,7 @@ func planRound(ctx context.Context, fl *crew, turn func() (release func())) (*cr
 		return fl, p, code, release
 	}
 	if now, moved := fl.movedInTurn(); moved {
-		fl = reread(fl) //nolint:contextcheck // as above
+		fl = reread(ctx, fl)
 		fl.ledger = &now
 		p, code = planFor(ctx, fl)
 	}
