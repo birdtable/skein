@@ -409,7 +409,7 @@ func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
 	for _, n := range names {
 		fmt.Fprintf(&src, "\nfunc %s(t *testing.T) {}\n", n)
 	}
-	diff := fmt.Sprintf("+++ b/%s\n@@ -0,0 +1,%d @@\n", file, strings.Count(src.String(), "\n"))
+	diff := fmt.Sprintf("+++ b/%s\n@@ -0,0 +1,%d @@\n", filepath.ToSlash(file), strings.Count(src.String(), "\n"))
 	for path, body := range map[string]string{file: src.String(), filepath.Join(dir, "new-tests.diff"): diff} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatal(err)
@@ -459,11 +459,11 @@ func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
 	}
 
 	code, said := newTestsWith(t, "")
-	if code != 0 || !strings.Contains(said, "ok: ./"+filepath.Dir(file)) || strings.Contains(said, "red:") {
+	if code != 0 || !strings.Contains(said, "ok: ./"+filepath.ToSlash(filepath.Dir(file))) || strings.Contains(said, "red:") {
 		t.Errorf("a slow test and nine quick ones, all passing: exit %d, want 0:\n%s", code, said)
 	}
 	code, said = newTestsWith(t, "TestQuick4")
-	if code != 1 || !strings.Contains(said, "red: ./"+filepath.Dir(file)+" TestQuick4 ran 0 of 10 times (none ran") || strings.Count(said, "red:") != 1 {
+	if code != 1 || !strings.Contains(said, "red: ./"+filepath.ToSlash(filepath.Dir(file))+" TestQuick4 ran 0 of 10 times (none ran") || strings.Count(said, "red:") != 1 {
 		t.Errorf("a quick test that never ran: exit %d, want 1 naming it:\n%s", code, said)
 	}
 
