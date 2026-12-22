@@ -91,6 +91,9 @@ type Formation struct {
 	Project  string `toml:"project"`
 	Skein    string `toml:"skein"`
 	Launcher string `toml:"launcher"`
+	// RosterLauncher is the launcher the file names where machine.toml's is
+	// over it in Launcher, "" where Launcher is the file's (TakeLauncher).
+	RosterLauncher string `toml:"-"`
 	// Runtime is the project's default runtime, "" for claude. An agent or
 	// a kind may name another.
 	Runtime string `toml:"-"`

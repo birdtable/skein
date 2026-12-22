@@ -124,6 +124,20 @@ past it. Each round of `skein up --watch` tells the agent's lead once per item a
 through its inbox and never a person's channel, and the ledger keeps a `budget.warned` line. None
 of this stops an agent.
 
+**This machine's launcher.** A roster names one launcher for every machine that runs it. A
+machine that has another names its own in `machine.toml`, and `skein.toml` stays as it is:
+
+```
+# ~/.config/skein/machine.toml
+[launcher]
+kind = "tmux"   # or superset, or claude
+```
+
+It is over the roster's launcher and over each one a kind's or an agent's file names, so every
+agent on this machine runs on it. `skein doctor` says which launcher is used and the file and
+line that named it, and `skein config show NAME` says so for one agent. Park the project's agents
+before you change it: a running session stays on the launcher that started it.
+
 **The ssh launcher, opt-in.** machine.toml can name another machine of yours that skein
 reaches over ssh: machine.toml's `[launcher]` with `kind = "ssh"` and the
 `host`. It is never a roster's key and never a default. skein runs the system `ssh` by its

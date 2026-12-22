@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor/hostfacts"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/logins"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -82,8 +83,11 @@ type DoctorReport struct {
 	// with no roster.
 	Floor *DoctorFloor `json:"floor,omitempty"`
 	Disk  []string     `json:"disk"` // free, scratch, the [disk] watch folders
+	// Launcher is the launcher the roster's agents run on here and the file
+	// that named it, nil with no roster.
+	Launcher *config.LauncherChoice `json:"launcher,omitempty"`
 	// SSH is the ssh launcher's host and what doctor found of it, only where
-	// machine.toml chose the launcher.
+	// machine.toml chose it.
 	SSH []doctor.SSHHost `json:"ssh,omitempty"`
 	// Dirs are the folders skein made, each with the roster that owns it,
 	// an orphan marked.
@@ -258,7 +262,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	r.Runs = lifecycle.RunsGrowth(dirs, project, limit, now())
 	readDisk(dirs, file, project, &r)
 	r.Warnings = append(r.Warnings, foreignEngines(ctx, dirs)...)
-	r.Floor = rosterFloor(dirs, file)
+	r.Floor, r.Launcher = rosterFloor(dirs, file), rosterLauncher(dirs, file)
 	guardsOff := statusRead{dirs: dirs}.guardsOff
 	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), stoppedEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
 	switch {
