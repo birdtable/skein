@@ -162,6 +162,7 @@ func FuzzParseConfig(f *testing.F) {
 	f.Add([]byte("[floor]\nwrite = true\n"))
 	f.Add([]byte("[disk]\nwatch = [\"/var/cache\", \"\", 3]\n"))
 	f.Add([]byte("[jobs.t]\nslots = 1\nexamples = [\"make race\", \"\"]\n"))
+	f.Add([]byte("[push]\ngate = \"light\"\nhosted = [\"new-tests\", \"\"]\n"))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		c, err := ParseConfig("machine.toml", b)
 		if err != nil {
