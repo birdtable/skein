@@ -423,7 +423,8 @@ tasks:
   # gofmt over the tracked Go files, named one by one, as git lists them, and a file the work tree
   # deleted left out, which gofmt cannot read (25q's proof 4): hatch fmt's gofmt -l . walked the
   # tree, into a folder another member was rewriting, and stopped on one just removed. Its exit
-  # is hatch fmt's: red on a file it lists, or on one it cannot parse.
+  # is hatch fmt's: red on a file it lists, or on one it cannot parse. The list goes to gofmt
+  # through xargs: in one command line it is past Windows's 32,767 characters.
   fmt:
     desc: gofmt over the tracked Go files
     vars:
@@ -434,7 +435,7 @@ tasks:
         vars:
           ID: fmt
           CMD: >-
-            l=$(gofmt -l{{range splitLines .GOFILES}}{{if and . (not (has . (splitLines $.GONE)))}} {{shellQuote .}}{{end}}{{end}}) &&
+            l=$(printf '%s\0'{{range splitLines .GOFILES}}{{if and . (not (has . (splitLines $.GONE)))}} {{shellQuote .}}{{end}}{{end}} | xargs -0 -n 200 gofmt -l) &&
             { [ -z "$l" ] || { echo "gofmt would change:"; echo "$l"; false; }; }
   secrets-staged:
     desc: gitleaks over what is staged (hatch secrets)
