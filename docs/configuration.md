@@ -622,6 +622,17 @@ it is read: `"2m"` unless set, at least `"10s"`, and `"off"` for never. Each
 of its events, a tool call among them, puts the read off, and it is read once
 a silence, so a long build costs one read.
 
+A round acts on what the events said, so an event that never reached the
+Engine leaves an agent looking as it did before. machine.toml's `[engine]
+audit_read` is how often a fleet's worker checks for that while a session
+lives: `"6h"` unless set, at least `"1m"`, and `"off"` for never. It holds what
+the events said of each agent against Claude's own session list. One that
+differs is read again a minute later, alone, and if it still differs with no
+event between, that is one event missed: `skein engine` counts them by kind
+since the worker started (`audit` under `processes` in `--json`), and the
+ledger keeps a line of each, `event missed`. An agent whose turn ended with
+background tasks still running is passed over, since Claude lists it as busy.
+
 ```toml
 [sweep]
 every = "1m"           # a round at least this often

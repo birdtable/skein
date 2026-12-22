@@ -73,7 +73,20 @@ type EngineProcess struct {
 	// Served is the last commands the worker served, each measured as a
 	// round is, Why its command's name.
 	Served []EngineRound `json:"served,omitempty"`
-	Unread []string      `json:"unread,omitempty"`
+	// Audit is what a worker's audits found that no event told, absent where
+	// it makes none.
+	Audit  *EngineAudit `json:"audit,omitempty"`
+	Unread []string     `json:"unread,omitempty"`
+}
+
+// EngineAudit is a worker's audits since it started: how many it made and
+// when the last, and the Misses they found, the events the Engine was never
+// told of, in all and by the event's kind.
+type EngineAudit struct {
+	Audits  int            `json:"audits"`
+	LastAt  *time.Time     `json:"last_at,omitempty"`
+	Misses  int            `json:"misses"`
+	ByEvent map[string]int `json:"by_event"`
 }
 
 // The roles of an EngineProcess.
@@ -93,6 +106,11 @@ type EngineRoute struct {
 	CallsMinute int     `json:"calls_minute"`
 	MeanMS      float64 `json:"mean_ms"`
 	MaxMS       float64 `json:"max_ms"`
+	// P50MS and P99MS are the median and the 99th percentile of the
+	// route's latest calls by the asker, at most the last 256: what a
+	// tool call's answer is held to, read under load.
+	P50MS float64 `json:"p50_ms"`
+	P99MS float64 `json:"p99_ms"`
 }
 
 // EngineAskerHeader is the request header that names the command asking.
@@ -118,6 +136,8 @@ type EngineWorkerMemory struct {
 	// a round is, Why its command's name: absent from a worker that serves
 	// none, and from one of a release before.
 	Served []EngineRound `json:"served,omitempty"`
+	// Audit is what its audits found, absent from a worker that makes none.
+	Audit *EngineAudit `json:"audit,omitempty"`
 }
 
 // EngineRound is one round of a worker, as the worker measured it from its

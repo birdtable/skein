@@ -52,6 +52,9 @@ const (
 	// after a sweep: its bytes before and after, or why it did not run or
 	// failed, the file then as it was (CompactedLine).
 	Compacted = spec.LedgerCompacted
+	// Missed is the audit's line for an event the Engine was never told of,
+	// the agent's it was, its kind the reason's.
+	Missed = spec.LedgerMissed
 )
 
 // KindOK is the check an action must pass before Append writes its line:

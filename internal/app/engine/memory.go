@@ -28,7 +28,7 @@ func TellMemory(ctx context.Context, tell func(context.Context, spec.EngineWorke
 		for {
 			var ms runtime.MemStats
 			runtime.ReadMemStats(&ms)
-			_ = tell(ctx, spec.EngineWorkerMemory{PID: os.Getpid(), Fleet: fleet, GoHeapInuse: int64(ms.HeapInuse), GoSys: int64(ms.Sys), Rounds: rounds.Last(), Served: rounds.Served()}) //nolint:errcheck,gosec // a reading that is not sent is tried again; a process's memory is far below 2^63
+			_ = tell(ctx, spec.EngineWorkerMemory{PID: os.Getpid(), Fleet: fleet, GoHeapInuse: int64(ms.HeapInuse), GoSys: int64(ms.Sys), Rounds: rounds.Last(), Served: rounds.Served(), Audit: rounds.Audited()}) //nolint:errcheck,gosec // a reading that is not sent is tried again; a process's memory is far below 2^63
 			select {
 			case <-ctx.Done():
 				return
