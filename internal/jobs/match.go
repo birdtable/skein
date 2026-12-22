@@ -229,12 +229,17 @@ func carried(jobs map[string]machine.Job, command string) (string, Need, bool) {
 		return "", Need{}, false
 	}
 	for _, w := range parts {
-		dash := slices.Index(w, "--") // after the name, and any flag of skein job's own
+		dash := slices.Index(w, "--")
 		if !wrapped(strings.Join(w, " ")) || dash < 3 || dash == len(w)-1 {
 			continue
 		}
-		if n, ok := Outside(jobs, w[2], w[dash+1:]); ok {
-			return w[2], n, true
+		at := slices.IndexFunc(w[2:dash], func(a string) bool { return !strings.HasPrefix(a, "-") })
+		if at < 0 {
+			continue // no job named, which skein job refuses itself
+		}
+		name := w[2+at] // the first word that is no flag: skein job's own may come before it
+		if n, ok := Outside(jobs, name, w[dash+1:]); ok {
+			return name, n, true
 		}
 	}
 	return "", Need{}, false
