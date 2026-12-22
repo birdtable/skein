@@ -1,0 +1,2 @@
+body: '- An agent and its lead are told of one climb toward the context limit once. A round that could not read an agent''s context no longer ends the warning it had sent, and a note whose sending could not be recorded is not put in the inbox a second time.'
+time: 2026-12-22T07:00:00.000000+01:00
