@@ -7,11 +7,14 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"io"
 	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The hot statements are the few run again and again, with the same text
@@ -64,6 +67,9 @@ type preparing struct {
 	// closeWithin, when not zero, is how long a close of the file is waited
 	// for instead of within's own: the tests set it.
 	closeWithin time.Duration
+	// hung, once a swap's close has not returned in time, is closed as it
+	// does: until then Close says the file is not closed.
+	hung <-chan struct{}
 	// rec, while a compaction copies, is where the writer's statements go.
 	rec atomic.Pointer[recorder]
 	// bound is the memory the database is held to (its share), which a
@@ -143,8 +149,15 @@ func (c *preparing) current(gen uint64) bool {
 // database closes.
 func (c *preparing) Close() error {
 	c.mu.Lock()
-	inner := c.inner
+	inner, hung := c.inner, c.hung
 	c.mu.Unlock()
+	if hung != nil {
+		select {
+		case <-hung:
+		default:
+			return fmt.Errorf("%w: %s", spec.ErrNotClosed, c.path)
+		}
+	}
 	if cl, ok := inner.(io.Closer); ok {
 		return cl.Close()
 	}
