@@ -94,11 +94,14 @@ type Config struct {
 	Probes    func(fleet string) ([]spec.Probe, error)
 	ProbeRun  spec.ProbeRun
 	ProbeLine ProbeLine
-	// HookPort, when not nil, serves the http hook's port, its questions
-	// answered by d, until ctx ends, and returns once it is closed. It says
-	// what went wrong itself: a port that can't be opened stops no Engine,
-	// and the sessions that ask at it are refused (R9).
-	HookPort func(ctx context.Context, d door.Decider)
+	// HookPort, when not nil, opens the http hook's port as soon as the
+	// lock is held, so a call made while the Engine opens waits for it, and
+	// gives what serves it: its questions answered by d until ctx ends,
+	// returning once it is closed. A port opened and never served closes
+	// with the ctx it was opened under. It says what went wrong itself: a
+	// port that can't be opened stops no Engine, and the sessions that ask
+	// at it are refused (R9).
+	HookPort func(ctx context.Context) (serve func(ctx context.Context, d door.Decider))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -188,6 +191,12 @@ func Run(ctx context.Context, c Config) (err error) {
 		}
 		defer func() { err = errors.Join(err, held.Release()) }()
 	}
+	serveHooks := func(context.Context, door.Decider) {}
+	if c.HookPort != nil {
+		pctx, closePort := context.WithCancel(ctx)
+		defer closePort()
+		serveHooks = c.HookPort(pctx)
+	}
 	now := c.Now
 	if now == nil {
 		now = time.Now
@@ -256,9 +265,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	ported := make(chan struct{})
 	go func() {
 		defer close(ported)
-		if c.HookPort != nil {
-			c.HookPort(wctx, fl)
-		}
+		serveHooks(wctx, fl)
 	}()
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)

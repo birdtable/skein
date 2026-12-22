@@ -93,6 +93,9 @@ type Looked struct {
 	// folder), each with its value and where it came from; empty where
 	// machine.toml was not read.
 	Worker []string `json:"worker,omitempty"`
+	// HTTPHook is how machine.toml's [engine] http_hook stands, in words
+	// (app/httphook), "" where it was not asked.
+	HTTPHook string `json:"http_hook,omitempty"`
 
 	run  spec.EngineOwnRun
 	keep []spec.Keeping
@@ -187,6 +190,9 @@ func (o Looked) Lines() []string {
 		for _, w := range o.Worker {
 			ls = append(ls, "  "+w)
 		}
+	}
+	if o.HTTPHook != "" {
+		ls = append(ls, "HTTP hook", "  "+o.HTTPHook)
 	}
 	ls = append(ls, o.jobLines()...)
 	ls = append(ls, processLines(o.Processes)...)

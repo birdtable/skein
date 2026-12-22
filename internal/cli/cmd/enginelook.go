@@ -44,6 +44,7 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 	}
 	got.SafetyRound, got.SilenceRead, got.AuditRead = safetyWords(d), silenceWords(d), auditReadWords(d)
 	got.Worker = workerWords(d)
+	got.HTTPHook = httpHookWords(ctx, d)
 	if asJSON {
 		return printJSON(got)
 	}

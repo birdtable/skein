@@ -365,7 +365,10 @@ by its path, and the imports against the grain in the layer baseline, warning as
 skein-engine. A slow Engine is not a down one: with no answer inside the entry's time limit,
 an Engine that speaks another release's door included, the plain tool-call entry answers
 alone from local files and lets the call through where a guard needs the Engine's counts,
-keeping its lines, each marked answered alone with why, for the Engine to take in. Only the
+keeping its lines, each marked answered alone with why, for the Engine to take in. (Where
+`[engine] http_hook` has a session ask over http, the Engine's port gives that answer itself
+where the Engine is slow over it; with no Engine at the port no program is there to answer
+alone, and every tool call is refused.) Only the
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
 guards, gate and ask), saying what failed with its reason token, and any other event passes.
 A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's entry alone,
