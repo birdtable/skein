@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -50,6 +52,13 @@ func FleetLoop(ctx context.Context, f spec.Fleet) error {
 	fl, code := workerFleet(ctx, EngineWorkerOptions{Fleet: f.File})
 	if fl == nil {
 		return fmt.Errorf("the fleet at %s could not be opened: exit %d", f.File, code)
+	}
+	e, err := environ.From(ctx)
+	if err != nil {
+		return err
+	}
+	if fl.planted, err = loop.PlantedFault(e.Get(loop.PlantedFaultEnv), fl.Roster.Project); err != nil {
+		return err
 	}
 	if EngineRows != nil {
 		fl.Rows = agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
