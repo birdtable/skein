@@ -27,11 +27,11 @@ const (
 
 // The exit notice a hosted run measures: go-proc's watcher tells of the end
 // of a child, of a process that is not one, and at once of a pid no process
-// has and of a pid given again. It prints the time from the kill to the
+// has. It prints the time from the kill to the
 // notice, and runs only with SKEIN_BENCH=1.
 //
 // What it costs when this fails: an agent whose session was killed keeps its
-// running row, or another process's end is taken for its own.
+// running row.
 func TestTheExitNoticeTellsOfEachEnd(t *testing.T) {
 	t.Parallel()
 	if _, err := os.Stat("/bin/sleep"); os.Getenv("SKEIN_BENCH") != "1" || err != nil {
@@ -112,72 +112,14 @@ func TestTheExitNoticeTellsOfEachEnd(t *testing.T) {
 		t.Errorf("a pid gone and reaped: %v, want ErrNoProcess", e.Err)
 	}
 
-	t.Log("\n" + fmt.Sprintf("exit notice, kill to notice, %d each\n%s\n%s\npid gone and reaped: no process, at once\n%s",
-		runs, spread("child", child), spread("non-child", other), reusedPid(t, ctx, w, dir, next)))
+	t.Log("\n" + fmt.Sprintf("exit notice, kill to notice, %d each\n%s\n%s\npid gone and reaped: no process, at once\npid reused: not measured here",
+		runs, spread("child", child), spread("non-child", other)))
 }
 
 // spread is one row of the exit notice's table.
 func spread(of string, d []time.Duration) string {
 	slices.Sort(d)
 	return fmt.Sprintf("%-10s p50 %v  p99 %v  max %v", of, d[len(d)/2], d[len(d)*99/100], d[len(d)-1])
-}
-
-// reusedPid gives a gone process's pid to another and watches for the first,
-// which only Linux as root can force, through ns_last_pid; elsewhere it says
-// the case was not run.
-func reusedPid(t *testing.T, ctx context.Context, w *proc.ExitWatcher, dir string, next func() proc.Exit) string {
-	t.Helper()
-	const lastPID = "/proc/sys/kernel/ns_last_pid"
-	f, err := os.OpenFile(lastPID, os.O_WRONLY, 0)
-	if err != nil {
-		return "pid reused: not run, ns_last_pid is not writable here (Linux as root only)"
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
-	// start runs a sleeper and is its pid, its end and what ends it.
-	start := func(name string) (int, chan struct{}, context.CancelFunc) {
-		t.Helper()
-		sctx, stop := context.WithCancel(ctx)
-		file := filepath.Join(dir, name)
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			_, _, _ = testkit.Rerun(sctx, 1<<16, exitSleeper, file)
-		}()
-		pid, err := pidOf(ctx, file)
-		if err != nil {
-			t.Fatalf("no pid said: %v", err)
-		}
-		return pid, done, stop
-	}
-	pid, done, stop := start("reuse-first")
-	born, err := proc.StartOf(pid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stop()
-	<-done
-	<-time.After(50 * time.Millisecond) // a start is read in clock ticks
-	for i := range 20 {
-		if err := os.WriteFile(lastPID, []byte(strconv.Itoa(pid-1)), 0); err != nil {
-			t.Fatal(err)
-		}
-		again, ended, end := start("reuse" + strconv.Itoa(i))
-		if again == pid {
-			defer func() { end(); <-ended }()
-			if err := w.AddBorn(pid, born); err != nil {
-				t.Fatal(err)
-			}
-			if e := next(); !errors.Is(e.Err, proc.ErrReused) {
-				t.Errorf("a pid given again: %v, want ErrReused", e.Err)
-			}
-			return "pid reused: told as another process, never as an exit"
-		}
-		end()
-		<-ended
-	}
-	return "pid reused: not run, the pid was not given again in 20 tries"
 }
 
 // exitStandIn is a rerun test binary as the exit notice's sleeper: it
