@@ -9,20 +9,21 @@ import (
 // A Fleet is one project the Engine runs a worker for: its name, its
 // skein.toml by its full path, and the environment its worker runs with,
 // over the Engine's own: what the up that handed it over had, as a watch's
-// own unit carried it before the Engine. OnCall is a fleet the Engine does
-// not own, whose worker answers its Commands alone, makes no round, and
-// ends once none waits.
+// own unit carried it before the Engine. Kept is a fleet the Engine owns.
+// One it does not own has the same worker, from its first Command on, which
+// runs each Command in the environment and from the roster of its caller, and
+// makes rounds only from when the Engine keeps the fleet.
 type Fleet struct {
-	Name   string
-	File   string
-	Env    map[string]string
-	OnCall bool
+	Name string
+	File string
+	Env  map[string]string
+	Kept bool
 }
 
-// Same is whether f and g are one fleet, as listed: name, file,
-// environment, and whether on call.
+// Same is whether f and g are one fleet, as listed: name, file and
+// environment.
 func (f Fleet) Same(g Fleet) bool {
-	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env) && f.OnCall == g.OnCall
+	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env)
 }
 
 // A FleetList is the fleets the Engine was handed: up --apply --watch hands
@@ -50,8 +51,10 @@ type Workers struct {
 	// Log, when not nil, is the file a run's stdout and stderr are appended
 	// to, its folder made, opened for each run and closed after it.
 	Log func(Fleet) (string, error)
-	// Fleets is the list, read again each Every.
+	// Fleets is the list, read again each time Moved tells, and after Every
+	// whatever was told, for a move that was not. A nil Moved tells nothing.
 	Fleets func() ([]Fleet, error)
+	Moved  <-chan struct{}
 	Every  time.Duration
 	// Again is how long a fleet's worker that ended waits before it runs
 	// again while the fleet is listed, and Grace how long one being ended

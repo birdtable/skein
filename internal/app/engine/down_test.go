@@ -27,7 +27,10 @@ type traces struct {
 }
 
 func (t traces) LogTail(int) ([]string, error) { return t.log, nil }
-func (t traces) Panics() (string, error)       { return t.panics, t.panicErr }
+func (traces) Restarting(time.Time) bool       { return false }
+
+func (traces) LastStop() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
+func (t traces) Panics() (string, error)                { return t.panics, t.panicErr }
 
 // Each way of stopping reads as its own line, from what the service manager
 // says of the unit; one

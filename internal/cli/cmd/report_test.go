@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -54,8 +56,8 @@ func fleetAt(t *testing.T, now time.Time) string {
 	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "s-hub", Config: old.Hash, At: now}); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":`+js(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600)
-	_ = os.WriteFile(filepath.Join(sessions, "102.json"), []byte(`{"pid":102,"cwd":`+js(lead)+`,"sessionId":"s-lead","status":"waiting","waitingFor":"permission prompt","procStart":"b"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":`+strconv.Quote(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(sessions, "102.json"), []byte(`{"pid":102,"cwd":`+strconv.Quote(lead)+`,"sessionId":"s-lead","status":"waiting","waitingFor":"permission prompt","procStart":"b"}`), 0o600)
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a", 102: "b"}[pid], nil })
 	rows := engineReads{events: []spec.SpoolEvent{
 		// oldest first, as the Engine returns them
@@ -175,7 +177,7 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 	}
 }
 
-// A watch round hands back the first stall to come due: fleetAt's hub is
+// A watch round hands back when a stall comes due: fleetAt's hub is
 // busy with its last event, a tool step, 30 minutes old, so a round 20
 // minutes ago finds no silence yet and comes due as stall_after passes, 15
 // minutes ago, naming the hub; a round now, with the silence already found,
@@ -184,7 +186,7 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 // What it costs when this fails: the worker's rounds move on events, and a
 // silence is the absence of one: the hub is told of at the next safety round,
 // or never where that round is off.
-func TestAWatchRoundHandsBackTheFirstStallToComeDue(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and event source
+func TestAWatchRoundHandsBackWhenAStallComesDue(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and event source
 	t.Cleanup(inbox.Register())
 	now := time.Now()
 	fleetAt(t, now)
@@ -197,11 +199,18 @@ func TestAWatchRoundHandsBackTheFirstStallToComeDue(t *testing.T) { //nolint:par
 		t.Fatal(err)
 	}
 	st, code := ReadStatus(t.Context(), envDirs(t), f.Path())
-	_, due, err := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
-	if err != nil || !due.At.Equal(now.Add(-15*time.Minute)) || due.Why != "hub reaches stall_after with no event" {
-		t.Errorf("20 minutes ago: %+v %v, want the hub's silence at %s", due, err, now.Add(-15*time.Minute))
+	_, found, err := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now.Add(-20*time.Minute), nil)
+	silences := func(g fleet) []spec.Clocked {
+		return slices.DeleteFunc(g.clocks, func(c spec.Clocked) bool { return c.Rule != spec.ClockSilence })
 	}
-	if _, due, _ := watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now, nil); !due.At.IsZero() {
+	if due := silences(found); err != nil || len(due) != 1 || due[0].Agent != "hub" || !due[0].At.Equal(now.Add(-15*time.Minute)) || due[0].Why != "hub reaches stall_after with no event" {
+		t.Errorf("20 minutes ago: %+v %v, want the hub's silence alone at %s", due, err, now.Add(-15*time.Minute))
+	}
+	if !found.heard["hub"].Equal(now.Add(-30 * time.Minute)) {
+		t.Errorf("the hub was last heard at %s, want 30 minutes ago", found.heard["hub"])
+	}
+	_, found, _ = watchRound(t.Context(), f, roundStatus{st, code == 0}, &nfake.Fake{}, now, nil)
+	if due := silences(found); len(due) != 0 {
 		t.Errorf("a silence already found comes due again: %+v", due)
 	}
 }

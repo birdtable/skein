@@ -140,7 +140,7 @@ func TestTheInstalledSkeinWritesTheMachinesPlugin(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(m.conf, "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = '"+m.candidate+"'\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = \""+m.candidate+"\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got, from := installedSkein(envDirs(t)); got != m.candidate || !strings.Contains(from, "machine.toml") {
@@ -164,7 +164,7 @@ func TestDoctorNamesAPluginThatRunsAnotherSkein(t *testing.T) {
 	if err := (claude.Plugin{}).WritePlugin(filepath.Join(m.data, "skein", "plugins", "claude-0123456789ab"), hook.Plugin(gone)); err != nil {
 		t.Fatal(err)
 	}
-	r := readPlugins(envDirs(t))
+	r := readPlugins(t.Context(), envDirs(t))
 	if r.Installed != m.installed || r.From != "PATH" || r.Machine != m.candidate {
 		t.Errorf("read: %+v", r)
 	}
@@ -190,7 +190,7 @@ func TestASkeinPathThatDoesNotRunFailsClosed(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(m.conf, "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = '"+missing+"'\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = \""+missing+"\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	want := "machine.toml [skein] path names " + missing + ", which does not run"
@@ -203,7 +203,7 @@ func TestASkeinPathThatDoesNotRunFailsClosed(t *testing.T) {
 	if _, _, err := startPlugin(envDirs(t)); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a start's plugin: %v", err)
 	}
-	if w := strings.Join(pluginWarnings(envDirs(t), readPlugins(envDirs(t))), "\n"); !strings.Contains(w, want) {
+	if w := strings.Join(pluginWarnings(envDirs(t), readPlugins(t.Context(), envDirs(t))), "\n"); !strings.Contains(w, want) {
 		t.Errorf("doctor: %s", w)
 	}
 }

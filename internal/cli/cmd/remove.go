@@ -20,6 +20,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -68,7 +69,7 @@ func Remove(o RemoveOptions) int {
 	ctx := context.Background()
 	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
-	if code := settledOrRefuse(a.Name, s); code != 0 {
+	if code := removableOrRefuse(a.Name, s); code != 0 {
 		return code
 	}
 	src, err := os.ReadFile(o.File)
@@ -87,11 +88,11 @@ func Remove(o RemoveOptions) int {
 	if s.Running {
 		con.Change("stop %s  through its stand-down first: its work committed and pushed, or it stays (R3)", a.Name)
 	}
-	con.Change("remove %s from %s  %s", a.Name, t.Formation.Name(), formation.EntryText(src, a.Name))
+	con.Change("remove %s from %s  %s", a.Name, t.Formation.Name(), edit.EntryText(src, a.Name))
 	if sh.collapse {
 		con.Change("remove [teams.%s] from %s  fewer than two agents are no team, and a team of one has no lead", a.Team, t.Formation.Name())
 		for _, b := range sh.stay {
-			con.Change("set %s's team in %s  %s", b.Name, t.Formation.Name(), formation.EntryText(next, b.Name))
+			con.Change("set %s's team in %s  %s", b.Name, t.Formation.Name(), edit.EntryText(next, b.Name))
 		}
 	}
 	keeps(d, t, after, sh.stay)
@@ -118,7 +119,7 @@ func Remove(o RemoveOptions) int {
 		if err := Life.StandDown(ctx, tg); err != nil {
 			return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s could not stand down, so it runs on and stays in the roster: %v", a.Name, err))))
 		}
-		if code := settledOrRefuse(a.Name, Life.Settled(ctx, tg)); code != 0 {
+		if code := removableOrRefuse(a.Name, Life.Settled(ctx, tg)); code != 0 {
 			return code
 		}
 	}
@@ -152,6 +153,16 @@ func removedOrphans(ctx context.Context, d paths.Dirs, t, after *config.Tree, ag
 		return nil
 	}
 	return slices.DeleteFunc(found, func(o spec.Orphan) bool { return o.Agent != agent })
+}
+
+// removableOrRefuse is settledOrRefuse, and refuses too where a session that
+// is not the agent's may work in its folder: remove deletes the folder's
+// ignored files, and stands down only the agent's own session.
+func removableOrRefuse(name string, s Settle) int {
+	if s.OtherCase != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(name+" stays in the roster, and its folder as it is: "+s.OtherCase)))
+	}
+	return settledOrRefuse(name, s)
 }
 
 // settledOrRefuse is 0 when s lets the agent go: nothing unsaved and
@@ -217,11 +228,11 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 
 // shrunk is src without a, and with its team gone when it collapses.
 func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([]byte, error) {
-	next, err := formation.RemoveEntry(src, a.Name)
+	next, err := edit.RemoveEntry(src, a.Name)
 	if err != nil || !sh.collapse {
 		return next, err
 	}
-	if next, err = formation.RemoveTeam(next, a.Team); err != nil {
+	if next, err = edit.RemoveTeam(next, a.Team); err != nil {
 		return nil, err
 	}
 	for _, b := range sh.stay {
@@ -229,7 +240,7 @@ func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([
 		if b.ReportsTo == a.Name || (b.ReportsTo != "" && b.ReportsTo == f.Teams[a.Team].Lead) {
 			unset = append(unset, "reports_to")
 		}
-		if next, err = formation.SetEntry(next, b.Name, nil, unset...); err != nil {
+		if next, err = edit.SetEntry(next, b.Name, nil, unset...); err != nil {
 			return nil, err
 		}
 	}

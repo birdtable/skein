@@ -54,6 +54,10 @@ func EngineRuns(t *testing.T, factory func(*testing.T) spec.EngineRuns) {
 		LastSeenAt: at.Add(4 * time.Hour), StoppedAt: at.Add(4 * time.Hour), StopReason: spec.EngineStopSignal}
 	put(late)
 	runs(box, first, stopped, late)
+	rested := spec.EngineRun{Machine: "rests", StartedAt: at, StartedBy: spec.EngineStartedByHand,
+		LastSeenAt: at.Add(time.Hour), StoppedAt: at.Add(time.Hour), StopReason: spec.EngineStopRested}
+	put(rested)
+	runs("rests", rested)
 	runs("other", away)
 	for _, bad := range []spec.EngineRun{
 		{Machine: box, LastSeenAt: at, StartedBy: spec.EngineStartedByHand},

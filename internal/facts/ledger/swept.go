@@ -27,6 +27,6 @@ func SweptReason(s spec.Swept, rule spec.SweepRule) string {
 // SweptLine is the line after head on machine's chain that says what a
 // sweep of project's database did to s's table at at, under rule.
 func SweptLine(head spec.Head, machine, project string, at time.Time, s spec.Swept, rule spec.SweepRule) ([]byte, error) {
-	return Next(head, Line{Machine: machine, At: at.UTC(), Project: project, Action: Swept, By: "engine",
+	return Next(head, Line{Machine: machine, At: at.UTC(), Project: project, Action: Swept, By: byEngine,
 		Config: rule.Config, Reason: SweptReason(s, rule)})
 }

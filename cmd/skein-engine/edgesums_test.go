@@ -35,7 +35,7 @@ import (
 func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	now := time.Now().UTC().Truncate(time.Second)
 	target := strings.Repeat("a", 1200) // a path's digest and more: a row as long as a call's can be
@@ -89,7 +89,7 @@ func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 			t.Fatalf("it did not listen within 10 s: %q", said.String())
 		}
 	}
-	c := engineclient.AtSocket(stateIn(t, home))
+	c := engineclient.AtSocket(filepath.Join(home, "s", "skein"))
 	read, cancelRead := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancelRead()
 	sums, unread := doctor.CalledFrom(read, c, now.Add(-doctor.EdgeWindow), now)

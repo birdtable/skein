@@ -36,11 +36,16 @@ func ReadTable() (Table, error) {
 // tableOf is go-proc's sample as the slot's table, read at now: the start as
 // a record writes it (FormatStart), the CPU time used, and CPU as the
 // process's average over its life, as ps's is. A resident size or CPU time the system would not give is
-// 0 here, which spec.Proc can't tell from an idle process.
+// 0 here, which spec.Proc can't tell from an idle process. A process whose
+// parent's pid names a younger one has no parent, 0: Windows keeps the pid of
+// a parent that ended and gives it out again, so it names a stranger.
 func tableOf(procs map[int]goproc.Proc, now time.Time) Table {
 	t := make(Table, len(procs))
 	for pid, g := range procs {
 		p := Proc{PID: pid, PPID: g.PPID, Name: g.Name, Start: FormatStart(g.Born), Born: g.Born.Time()}
+		if par, ok := procs[g.PPID]; ok && par.Born.Time().After(g.Born.Time()) && !g.Born.Time().IsZero() {
+			p.PPID = 0
+		}
 		if g.ResidentRead {
 			p.RSS = g.Resident
 		}

@@ -28,10 +28,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
@@ -40,6 +42,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/adapters/probe"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
@@ -97,8 +100,9 @@ func main() {
 			_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
 			return 0
 		}
-		stop := dayLog(os.Getenv)
+		stop := sync.OnceFunc(dayLog(os.Getenv))
 		defer stop()
+		flushLog = stop
 		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
@@ -162,16 +166,31 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			runs = append(runs, r)
 		}
 	}
-	go whenReplaced(ctx, runs, end)
+	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
 	machine := event.LocalMachine()
 	useInbox(machine)
 	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+	rows := &ownRows{}
+	wireSeams(rows, d.State, say)
+	if err := unwired(d.State); err != nil {
+		say("does not start: %v", err)
+		return 1
+	}
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
 	c := process.Config{
-		Lock:   filepath.Join(d.State, process.LockName),
-		Folder: door.Dir(sockets),
-		Record: func(addr string) error { return door.Record(d.State, addr) },
+		Lock:    filepath.Join(d.State, process.LockName),
+		Abandon: endNow,
+		Folder:  door.Dir(sockets),
+		Record: func(addr string) error {
+			if err := door.Record(d.State, addr); err != nil {
+				return err
+			}
+			if err := engineclient.ClearRestart(d.State); err != nil { // it is back
+				say("%v", err)
+			}
+			return nil
+		},
 		Listening: func(addr string) {
 			say("listening at %s", addr)
 			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again
@@ -179,8 +198,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      held,
+		HandRows:       rows.hand,
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
+		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
 		StartedBy:      startedBy(getenv),
@@ -188,9 +209,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         decide(getenv, skein),
+		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
+		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
+		ProbeRun:       probe.Runner{}.RunProbe,
+		ProbeLine:      ledger.ProbeLine,
+		Wake:           wakes(skein, withoutUnit(os.Environ())),
 		Compact:        compactRule(d),
 		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,
@@ -200,15 +226,23 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err
 		},
-		Machine: machine,
-		State:   d.State,
-		Inbox:   hostInbox(machine),
-		TakeIn:  func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
-		Waiting: func() (int, time.Time, error) { return unsent.Waiting(d.State) },
+		Machine:     machine,
+		State:       d.State,
+		Inbox:       hostInbox(machine),
+		UnsentMoved: unsentMoved(d.State, watching(ctx, say, "an event kept unsent is taken in"), say),
+		TakeIn:      func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
+		Waiting:     func() (int, time.Time, error) { return unsent.Waiting(d.State) },
+		Answers:     func(ctx context.Context) bool { return engineclient.AtSocket(d.State).Up(ctx) == nil },
+		RestAfter:   restAfter(d),
+		Rested:      ledger.RestedLine,
+		Alive:       proc.Alive,
+		Jobs:        jobRuns(d),
+		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
 		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
 			return unsent.TakeInProject(d.State, fleet, put)
 		},
 	}
+	c.Stopped = marksRestart(c.StartedBy, d.State, c.Stopped)
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {
 		say("%v: it ends, and its login unit starts the new one", why)
@@ -227,23 +261,77 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 }
 
 // whenReplaced ends ctx, with spec.ErrEngineReplaced naming how, once one of runs is
-// another file than the one read as the engine started, read at each
-// matching of the workers to the fleets.
-func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.CancelCauseFunc) {
-	tick := time.NewTicker(workersEvery)
-	defer tick.Stop()
+// another file than the one read as the engine started. It looks when n
+// tells one of them moved, again programAgain later while one is not there,
+// as between an install's remove and its write, and after programMost
+// whatever was told: a link put in a link's place moves no file it watches.
+// It ends the engine only once the files are quiet for programAgain, so an
+// install still writing one, or yet to write the other, is waited out and
+// the login unit starts whole programs, once.
+func whenReplaced(ctx context.Context, n notices, runs []osmachine.Started, end context.CancelCauseFunc) {
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
+		next := programMost
 		for _, r := range runs {
-			if why := r.Changed(); why != "" {
+			// Watched before it is read, so what moves after the read is told,
+			// and again at each look: a file put back is a new one to watch.
+			if err := n.Watch(r.Path); errors.Is(err, fs.ErrNotExist) {
+				next = programAgain
+			}
+			if r.Changed() == "" {
+				continue
+			}
+			if !settled(ctx, n.Moved(), runs) {
+				return
+			}
+			if why := r.Changed(); why != "" { // "" while it is gone again: the next look says
 				end(fmt.Errorf("%w: %s", spec.ErrEngineReplaced, why))
 				return
 			}
 		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-n.Moved():
+		case <-time.After(next):
+		}
+	}
+}
+
+// settled waits until runs' files have not moved for programAgain, told or
+// read; false when ctx ends first. They are read as well since Windows tells
+// of no write to a file still open.
+func settled(ctx context.Context, moved <-chan struct{}, runs []osmachine.Started) bool {
+	for {
+		var now []osmachine.Started
+		for _, r := range runs {
+			if s, err := osmachine.Running(r.Path); err == nil {
+				now = append(now, s)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-moved:
+			continue
+		case <-time.After(programAgain):
+		}
+		if !slices.ContainsFunc(now, func(s osmachine.Started) bool { return s.Changed() != "" }) {
+			return true
+		}
+	}
+}
+
+// marksRestart is stopped, which first leaves the mark of a planned restart
+// where this run, by, is its login unit's and ends since its program was
+// replaced: the unit starts the new one. With no unit nothing does, so none
+// is left.
+func marksRestart(by, state string, stopped func(spec.EngineStop) error) func(spec.EngineStop) error {
+	return func(s spec.EngineStop) error {
+		var err error
+		if s.Reason == spec.EngineStopReplaced && by == spec.EngineStartedByService {
+			err = engineclient.MarkRestart(state, s.At)
+		}
+		return errors.Join(err, stopped(s))
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,14 +20,17 @@ import (
 	"testing"
 	"time"
 
+	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // Program is skein-engine as it is built, once for the process.
@@ -67,8 +71,9 @@ func Beside(t *testing.T) string {
 }
 
 // Start gives env a state folder short enough for a socket's path, starts
-// skein-engine on it in dir, and returns once it answers. The Engine is
-// stopped by its saved id when t ends, or sooner by the stop returned. A system it can't start on, with no
+// the Engine on it as a person does, skein engine start in dir, and returns
+// once it answers. The Engine is stopped as a person stops it when t ends, or
+// sooner by the stop returned. A system it can't start on, with no
 // Unix socket or no cgo, skips the test. Call it before the case writes to
 // its state folder: what env named before is not carried over.
 func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
@@ -82,38 +87,191 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 	return Again(t, dir, env)
 }
 
-// Again starts skein-engine on env as Start left it, its state folder and
-// its machine.toml kept, for a case that stopped the one Start gave it,
-// and returns once it answers. It is stopped as Start's is.
+// startedAs is what skein engine start says of the Engine it started.
+var startedAs = regexp.MustCompile(`started skein-engine as process (\d+)`)
+
+// Again is Start on env as Start left it, its state folder and
+// its machine.toml kept, for a case that stopped the one Start gave it.
 func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
-	p := clitest.StartOther(t, Beside(t), dir, env)
+	Beside(t)
+	at := maps.Clone(env)     // as it is now: a case changes env after
+	delete(at, "SKEIN_AGENT") // only a person starts or stops the Engine
+	r := clitest.RunIn(t, dir, at, "engine", "start", "--apply")
+	pid := 0
+	if m := startedAs.FindStringSubmatch(r.Out()); m != nil {
+		pid, _ = strconv.Atoi(m[1]) //nolint:errcheck // digits alone, as startedAs matched them
+	}
+	born, bornErr := gp.StartOf(pid)
+	stop = sync.OnceFunc(func() {
+		if now, err := gp.StartOf(pid); err == nil && now.Equal(born) { // the same process, not a later one with its pid
+			stopEngine(t, dir, at, pid, born)
+		}
+	})
+	if pid != 0 && bornErr == nil {
+		t.Cleanup(stop)
+		running.Store(at["XDG_STATE_HOME"], stop)
+	}
+	if r.Code != 0 {
+		skipOrFail(t, r.Out()+Output(at))
+	}
+	if pid == 0 || bornErr != nil {
+		t.Fatalf("skein engine start left no Engine of its own running (%v):\n%s", bornErr, r.Out())
+	}
+	return stop
+}
+
+// stopWithin is how long an Engine that does not stop as it is asked is
+// given to end on its signal before it is killed.
+const stopWithin = 30 * time.Second
+
+// stopEngine stops the Engine at pid, started at born, with skein engine
+// stop, and fails t where it, or a process it started, is still running
+// after: a worker that outlives its Engine is a leak, and a stop that finds
+// no Engine on env's state folder, whose exit is 0, stopped nothing. What is
+// left is ended.
+func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born gp.Born) {
+	t.Helper()
+	// The tree is read before the Engine ends: once it has, nothing names
+	// the children it leaves.
+	table, _ := gp.Table() //nolint:errcheck // a tree not read has nothing to check after
+	engine := standin.NotedAs(pid, born)
+	below := standin.Below(engine, table)
+	r := clitest.RunIn(t, dir, env, "engine", "stop", "--apply")
+	if r.Code != 0 || !endedWithin(pid, born, 5*time.Second) {
+		t.Errorf("skein engine stop --apply: exit %d, and the Engine it was to stop, process %d, had not ended:\n%s\nthe Engine said:\n%s", r.Code, pid, r.Out(), Output(env))
+		_, _ = engine.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
+		return
+	}
+	var left []int
+	for _, n := range below {
+		end, err := n.End(5 * time.Second)
+		switch {
+		case errors.Is(err, standin.ErrStartUnread):
+			t.Errorf("skein-engine's %v", err)
+		case err == nil && len(end.Signalled) > 0:
+			left = append(left, n.PID)
+		}
+	}
+	if len(left) > 0 {
+		t.Errorf("skein-engine left %d process(es) running after it stopped (pids %v); they were ended, but the Engine must stop what it starts", len(left), left)
+	}
+}
+
+// PutsBackSocket has the record of the Engine's socket in state, skein's
+// state folder, put back as it is now when t ends, for a case about to name
+// a socket of its own there: the Engine Start gave the case is stopped by a
+// skein that finds it by this record. Call it after Start, whose stop then
+// comes later.
+func PutsBackSocket(t *testing.T, state string) {
+	t.Helper()
+	record := filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketRecord)
+	was, err := os.ReadFile(record) //nolint:gosec // the test's own state folder
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	none := err != nil
+	t.Cleanup(func() {
+		if none {
+			err = os.Remove(record)
+		} else {
+			err = os.WriteFile(record, was, 0o600) //nolint:gosec // as above
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Error(err)
+		}
+	})
+}
+
+// endedWithin is whether the process pid, started at born, is gone within
+// wait: a later process with its pid is not it.
+func endedWithin(pid int, born gp.Born, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; time.Sleep(50 * time.Millisecond) {
+		if now, err := gp.StartOf(pid); err != nil || !now.Equal(born) {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
+	}
+}
+
+// AsService starts skein-engine itself on env, as the login service that
+// holds its unit loaded runs it, for a case whose fake launchctl or
+// systemctl holds the unit: the fake runs no program. It is stopped by its
+// saved id when t ends, or sooner by the stop returned.
+func AsService(t *testing.T, dir string, env map[string]string) (stop func()) {
+	t.Helper()
+	return AsServiceOf(t, Beside(t), dir, env)
+}
+
+// AsServiceOf is AsService with the skein-engine at program, for a case
+// whose Engine has a worker of the case's own beside it.
+func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop func()) {
+	t.Helper()
+	p := clitest.StartOther(t, program, dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	if err := client(env).Await(ctx, time.Now().Add(30*time.Second)); err != nil {
-		out := p.Out()
-		if strings.Contains(out, door.ErrNotHere.Error()) || strings.Contains(out, "built without cgo") {
-			t.Skipf("skein-engine can't start on this system, and said why: %s", out)
-		}
-		t.Fatalf("skein-engine did not answer: %v\n%s", err, out)
+		skipOrFail(t, err.Error()+"\n"+p.Out())
 	}
-	engines.Store(env["XDG_STATE_HOME"], p)
+	services.Store(env["XDG_STATE_HOME"], p)
+	running.Store(env["XDG_STATE_HOME"], func() {
+		if r := p.Stop(); r.Code != 0 {
+			t.Errorf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
+		}
+	})
 	return func() { p.Stop() }
 }
 
-// engines is the Engine each state folder's Start or Again last started,
-// for Output.
-var engines sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
+// running is how the Engine last started on each state folder is stopped,
+// for Stop.
+var running sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
 
-// Output is what the Engine on env's state folder has printed so far, for a
-// case that fails and wants the Engine's own words in its message: none
-// where no Engine was started there.
-func Output(env map[string]string) string {
-	v, _ := engines.Load(env["XDG_STATE_HOME"])
-	if p, ok := v.(*clitest.Process); ok {
-		return p.Out()
+// Stop stops the Engine that runs on env's state folder now, whether Start,
+// Again or AsService started it, and fails t where it does not end cleanly:
+// an up --apply --watch puts the login service's in the place of the one
+// Start gave the case, whose own stop then stops nothing.
+func Stop(t *testing.T, env map[string]string) {
+	t.Helper()
+	v, _ := running.Load(env["XDG_STATE_HOME"])
+	stop, ok := v.(func())
+	if !ok {
+		t.Fatalf("no Engine was started on %s", env["XDG_STATE_HOME"])
 	}
-	return ""
+	stop()
+}
+
+// skipOrFail ends a test whose Engine did not start: out is what was said. A
+// system with no Unix socket or no cgo skips it, any other cause fails it.
+func skipOrFail(t *testing.T, out string) {
+	t.Helper()
+	if strings.Contains(out, door.ErrNotHere.Error()) || strings.Contains(out, "built without cgo") {
+		t.Skipf("skein-engine can't start on this system, and said why: %s", out)
+	}
+	t.Fatalf("skein-engine did not start:\n%s", out)
+}
+
+// services is the Engine each state folder's AsService last started, for
+// Output.
+var services sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
+
+// Output is what the Engine on env's state folder has said so far, in its
+// log and where it ran as a service in its own output too, for a case that
+// fails and wants the Engine's own words in its message: none where no
+// Engine was started there.
+func Output(env map[string]string) string {
+	var said strings.Builder
+	if v, ok := services.Load(env["XDG_STATE_HOME"]); ok {
+		if p, ok := v.(*clitest.Process); ok {
+			said.WriteString(p.Out())
+		}
+	}
+	for _, name := range []string{spec.EngineLogFile, spec.EnginePanicFile} {
+		b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", names.Engine, name)) //nolint:errcheck,gosec // a log not written says nothing; it is the test's own state folder
+		said.Write(b)
+	}
+	return said.String()
 }
 
 // DiskOff is the line an acceptance case's machine.toml starts with: the

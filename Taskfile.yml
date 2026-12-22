@@ -41,8 +41,9 @@ vars:
   TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
   # new-tests' time for each of its shuffled runs, a hang's detector and a fixed number: each go test holds
   # its runs times it, so a loaded machine slows the check and does not fail it (its budget, the quick tests'
-  # own time, and CI's unloaded runner hold the speed).
-  NEW_TEST_TIMEOUT: 30s
+  # own time, and CI's unloaded runner hold the speed). The race build comes out of the same time, and an
+  # acceptance case that starts a fleet takes 40 to 53 s a run under race on a hosted runner.
+  NEW_TEST_TIMEOUT: 90s
   # The repo-checks member's own timeout, a hang's detector and a fixed number: its packages are a build and
   # a run of tooling/repo's tests, 25 to 73 s a push under load, which the 60 s above cut off (SKEIN_REPO_TIMEOUT sets it, else SKEIN_TEST_TIMEOUT, the one a push hook passes on).
   REPO_TIMEOUT: '{{default (default "180s" .SKEIN_TEST_TIMEOUT) .SKEIN_REPO_TIMEOUT}}'
@@ -343,7 +344,7 @@ tasks:
   tier-verify:
     desc: The verify tier's members, then their summary
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
-           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate]
+           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls]
     cmds: [{task: summary, vars: {TIER: verify}}]
   tier-release:
     desc: The release tier, every member of every tier; it needs FULL=1
@@ -351,7 +352,7 @@ tasks:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, repo-checks, new-tests, os-files, secrets, lint, tests, tests-machine,
-           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, fuzz, secrets-history,
+           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, register-placeholder, build, race, linked-tmp, hook-p99, kept-p50, hook-gate, silent-controls, fuzz, secrets-history,
            smoke-install, licences]
     cmds: [{task: summary, vars: {TIER: release}}]
 
@@ -524,7 +525,7 @@ tasks:
           CMD: >-
             git diff -U0 --no-renames --diff-filter=AM {{.BASE}}...HEAD -- '*_test.go' > {{.OUT}}/new-tests.diff &&
             heads=$(git rev-list --count --first-parent --merges {{.BASE}}..HEAD) &&
-            {{.G}} new-tests {{if .RACE}}-race {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
+            {{.G}} new-tests {{if .RACE}}-race {{end}}{{if .PART}}-part {{.PART}} {{end}}-timeout {{.NEW_TEST_TIMEOUT}} -budgets {{.BUDGETS}} -heads "$heads" {{.OUT}}/new-tests.diff
   os-files:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     # A branch push lists the module for four systems only when its diff can move a Go file between them
@@ -782,6 +783,20 @@ tasks:
             l=$({{.G}} linktmp) && { r=0; TMPDIR=$l {{.HATCH}} tests --timeout {{.LINKED_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
             --json {{.OUT}}/linked-tmp.json -count=1 -timeout {{.LINKED_TIMEOUT}} {{.LINKED_PKGS}} || r=$?;
             {{.G}} linkdone "$l" || true; [ $r = 0 ]; }
+  # The silent budget's controls: each figure's judge goes red on its planted regression and passes
+  # the quiet one. The limits themselves are held on the hosted budget run.
+  silent-controls:
+    desc: Each silent budget figure goes red on its planted regression (internal/tooling/perf)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: silent-controls
+          JSON: '1'
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/silent-controls.json -count=1 -timeout {{.TEST_TIMEOUT}} ./internal/tooling/perf
+
   # The hook's own budget: its 99th percentile over cold starts, in an empty home, under
   # 300 ms; with the load above the CPUs it says "not measured: load".
   hook-p99:
@@ -1276,10 +1291,55 @@ tasks:
     cmds:
       - '{{.CHILD}} hook-gate {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge hook-gate'
-  ci-new-tests:
-    desc: test.yml's new tests (a go-lib extra-check) - the tests the change adds or changes, each package's run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+  ci-new-tests-1:
+    desc: test.yml's new tests, part 1 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
     cmds:
-      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1'
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=1/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-2:
+    desc: test.yml's new tests, part 2 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=2/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-3:
+    desc: test.yml's new tests, part 3 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=3/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-4:
+    desc: test.yml's new tests, part 4 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=4/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-5:
+    desc: test.yml's new tests, part 5 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=5/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-6:
+    desc: test.yml's new tests, part 6 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=6/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-7:
+    desc: test.yml's new tests, part 7 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=7/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-8:
+    desc: test.yml's new tests, part 8 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=8/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-9:
+    desc: test.yml's new tests, part 9 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=9/10'
+      - '{{.G}} judge new-tests'
+  ci-new-tests-10:
+    desc: test.yml's new tests, part 10 of 10 (a go-lib extra-check) - a tenth of the tests the change adds or changes, each run ten times shuffled under the race detector, a test over 5 s a run twice (new-tests RACE=1)
+    cmds:
+      - '{{.CHILD}} new-tests {{.PASS}} BASE={{shellQuote .CI_BASE}} RACE=1 PART=10/10'
       - '{{.G}} judge new-tests'
   ci-os-files:
     desc: test.yml's OS files (a go-lib extra-check) - no Go file built on some systems and not on others without its row in gate/exemptions.yaml, go list for four systems (os-files, which a light push leaves to it)

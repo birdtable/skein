@@ -18,21 +18,37 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // writing marks a context whose worker runs a writer: a line sent is held.
 type writing struct{}
 
 // Writing starts the writer of the lines held for r's project, which writes
-// them through forge every r.Every until ctx ends, saying with say what it
-// could not write, and is ctx marked so that Send holds a line. With no
-// forge, or no folder to hold lines in, it starts nothing and is ctx, and
+// them through forge every r.Every until ctx ends or stop is called, saying
+// with say what it could not write; stop returns once it has ended. With no
+// forge, or no folder to hold lines in, it starts nothing. A line sent is
+// held for it where its context is Holding's.
+func Writing(ctx context.Context, forge spec.Forge, r Runs, say func(format string, a ...any)) (stop func()) {
+	if forge == nil || r.Kept.Dir == "" {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	ended := make(chan struct{})
+	step.Go(ctx, func() {
+		defer close(ended)
+		r.writes(ctx, forge, say)
+	})
+	return func() { cancel(); <-ended }
+}
+
+// Holding is ctx marked so that Send holds a line, for the writer Writing
+// starts with the same forge and r: ctx as it is where that starts none, and
 // Send writes each line at once.
-func Writing(ctx context.Context, forge spec.Forge, r Runs, say func(format string, a ...any)) context.Context {
+func Holding(ctx context.Context, forge spec.Forge, r Runs) context.Context {
 	if forge == nil || r.Kept.Dir == "" {
 		return ctx
 	}
-	go r.writes(ctx, forge, say)
 	return context.WithValue(ctx, writing{}, true)
 }
 
@@ -55,7 +71,7 @@ func (r Runs) writes(ctx context.Context, forge spec.Forge, say func(format stri
 }
 
 // Send is a's line held for the writer where ctx's worker runs one
-// (Writing), and its commit "", or written now as Write writes it where none
+// (Holding), and its commit "", or written now as Write writes it where none
 // runs or the line could not be held.
 func Send(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, error) {
 	if ctx.Value(writing{}) == nil {

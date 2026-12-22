@@ -47,15 +47,14 @@ var (
 // machine's count of the messages
 // its agents send, whichever fleet they are of, Room what its agents and
 // jobs hold of the things it shares (room.go), JobHistory skein job's runs
-// (jobruns.go), and Sizes each database's size a day (below). OnCall has a
-// worker answer
-// the Commands of a fleet not owned, whose roster is file, in env over the
-// engine's own, and makes no round for it. What the machine's database holds
+// (jobruns.go), and Sizes each database's size a day (below). Reach gives a
+// fleet not owned, whose roster is file, a worker where it has none, started
+// in env over the engine's own; one owned with file has its own. What the machine's database holds
 // for every fleet at once is its MachineKeeper. A refusal wraps one of the
 // errors above.
 type Keeper interface {
 	Own(f spec.Fleet) ([]spec.EngineFleet, error)
-	OnCall(name, file string, env map[string]string) error
+	Reach(name, file string, env map[string]string) error
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(ctx context.Context, fleet string) (Rows, error)
@@ -96,13 +95,14 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 
 // handler is Handler with stop, which ends the engine on a person's machine
 // Command (machine.go); nil takes none.
-func handler(k Keeper, stop func()) http.Handler { return serving(k, newCommands(time.Now), stop) }
+func handler(k Keeper, stop func()) http.Handler {
+	return serving(k, newCommands(time.Now), newRouteStats(time.Now), stop)
+}
 
 // serving is handler with c, the Commands the door holds, which its Door
 // keeps so a worker's end reaches them (Door.Ended).
-func serving(k Keeper, c *commands, stop func()) http.Handler {
+func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler {
 	mux := http.NewServeMux()
-	stats := newRouteStats(time.Now)
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
@@ -138,7 +138,7 @@ func serving(k Keeper, c *commands, stop func()) http.Handler {
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	readingRoutes(mux, time.Now)
+	readingRoutes(mux, k, time.Now)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c.stop = stop

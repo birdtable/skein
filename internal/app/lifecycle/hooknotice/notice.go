@@ -124,7 +124,7 @@ func Run(ctx context.Context, d paths.Dirs, project, lead string, facts []Fact, 
 	if len(facts) == 0 {
 		return nil, nil
 	}
-	lines, _, err := ledger.Read(d, project)
+	lines, _, err := ledger.ReadPick(d, project, spec.LedgerPick{Actions: []string{Action}})
 	if err != nil {
 		return nil, fmt.Errorf("the ledger, read to send each hook notice once: %w", err)
 	}

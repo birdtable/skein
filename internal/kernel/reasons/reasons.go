@@ -130,10 +130,11 @@ func DoorMismatch(engine, skein string) string {
 	return fmt.Sprintf("door mismatch: skein-engine speaks door %s and this skein door %s; restart the Engine so both are one release: %s", engine, skein, RestartEngine())
 }
 
-// StartEngine is the command a person types to start a stopped Engine. A
-// command an agent types never starts it.
+// StartEngine is the command a person types to start a stopped Engine: at a
+// terminal it shows what it starts and asks. A command an agent types never
+// starts it.
 func StartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Start + " --apply"
+	return names.Tool + " " + names.Engine + " " + names.Start
 }
 
 // NotUp is what a tool call says when skein's Engine is down, which refuses
@@ -143,12 +144,11 @@ func NotUp() string {
 	return "skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: " + StartEngine()
 }
 
-// OffTheList is what the fleet name, missing from the Engine's list, is
-// told: the Engine isn't keeping it, so nothing restarts its agents or brings
-// them back after a reboot, and the line that has it keep the fleet, typed in
-// folder, the folder of its roster.
-func OffTheList(name, folder string) string {
-	return "The Engine isn't keeping " + name + ", so nothing restarts its agents or brings them back after a reboot. In " + folder + ", run: " + names.Tool + " " + names.Up + " --apply --watch"
+// Rested is NotUp where the Engine's last run stopped by itself, nothing
+// having needed it for after: nothing fell, and it is still a person's to
+// start.
+func Rested(after string) string {
+	return "skein's Engine stopped by itself, since nothing had needed it for " + after + ", so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: " + StartEngine()
 }
 
 // StartIt is the line status ends with while the Engine is down.

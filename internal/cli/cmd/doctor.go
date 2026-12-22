@@ -191,7 +191,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	}
 	r.Access.Findings, r.Layouts, r.Orphans, r.Unseen = []DoctorFinding{}, []DoctorLayout{}, []DoctorOrphan{}, []DoctorUnseen{}
 	deadProjects(dirs, &r)
-	r.Plugin = readPlugins(dirs)
+	r.Plugin = readPlugins(ctx, dirs)
 	r.Warnings = append(append(r.Warnings, hostFaults(ctx)...), pluginWarnings(dirs, r.Plugin)...)
 	if r.Plugin.Unread != "" {
 		r.Unread = append(r.Unread, "skein's plugin: "+r.Plugin.Unread)
@@ -216,7 +216,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 			r.Warnings = append(r.Warnings, fmt.Sprintf("claude %s is a version skein has not read the session list of (tested: %v); it is read tolerantly, and a key it lost reads as unknown", info.Version, tested))
 		}
 	}
-	found, homes, _, err := machineHomes(dirs)
+	found, homes, _, err := machineHomesIn(ctx, dirs)
 	if err != nil {
 		r.Unread = append(r.Unread, "the config homes: "+err.Error())
 		return r
@@ -257,9 +257,10 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	project, limit := loadedRoster(dirs, file).RunsWarn()
 	r.Runs = lifecycle.RunsGrowth(dirs, project, limit, now())
 	readDisk(dirs, file, project, &r)
+	r.Warnings = append(r.Warnings, foreignEngines(ctx, dirs)...)
 	r.Floor = rosterFloor(dirs, file)
 	guardsOff := statusRead{dirs: dirs}.guardsOff
-	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
+	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), stoppedEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)
 	switch {
 	case errors.Is(found.ReportErr, account.ErrNoSwitcher):
 	case found.ReportErr != nil:
@@ -285,7 +286,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	hostfacts.SSHInto(ctx, cfg.Launcher.SSH, SSHProbe, SSHNeeds, &r.SSH, &r.Unread)
 	on := cfg.Guards.AccountGuard()
 	r.Guard.Account = map[bool]string{true: "on", false: "off"}[on]
-	dir, _ := account.Dir() //nolint:errcheck // no home folder leaves the switcher unread, which the guard's verdict says
+	dir, _ := switcherIn(ctx) //nolint:errcheck // no home folder leaves the switcher unread, which the guard's verdict says
 	g := &guard.Account{Accounts: accountsAt(dir, func() []account.Home { return found.Homes }), On: on, Reserve: cfg.Guards.AccountReserve, Now: now}
 	acct, pickErr := found.Account(account.Auto)
 	v := g.Check(ctx, guard.Start{Account: account.Auto, Acct: acct, PickErr: pickErr})
@@ -337,6 +338,7 @@ func printDoctor(r DoctorReport) {
 	}
 	con.Log("%s %s", con.Column("machine.toml", 14), con.Note(r.Machine))
 	con.Log("%s %s %s", con.Column("skein", 14), r.Plugin.Installed, con.Note("installed (from "+r.Plugin.From+")"))
+	con.Log("%s %s", con.Column("http hook", 14), con.Note(r.Plugin.HTTPHook))
 	printLocks(r.Locks)
 	printEach(con.Note, "jobs  ", r.Jobs)
 	printAccess(r)

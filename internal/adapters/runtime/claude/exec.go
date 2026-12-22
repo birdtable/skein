@@ -21,6 +21,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -99,8 +100,8 @@ func (*Claude) EnvSettings() []string { return slices.Clone(EnvSettings) }
 // program is the claude to run: SKEIN_CLAUDE when it is set, which must be
 // an absolute path, or claude on PATH. Under go test only SKEIN_CLAUDE is
 // run, so no test can reach the machine's own.
-func program() (string, error) {
-	if p := os.Getenv("SKEIN_CLAUDE"); p != "" {
+func program(e environ.Env) (string, error) {
+	if p := e.Get("SKEIN_CLAUDE"); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("SKEIN_CLAUDE=%q is not an absolute path", p)
 		}
@@ -109,18 +110,18 @@ func program() (string, error) {
 	if testing.Testing() {
 		return "", ErrInTest
 	}
-	p, err := exec.LookPath(binary)
+	p, err := e.LookPath(binary, func() (string, error) { return exec.LookPath(binary) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrMissing, err)
 	}
 	return p, nil
 }
 
-// env is the environment of a call: skein's own, with CLAUDE_CONFIG_DIR
+// env is the environment of a call: e, the fleet's or skein's own, with CLAUDE_CONFIG_DIR
 // set to dir, or taken out for the default home.
-func env(dir string) []string {
+func env(e environ.Env, dir string) []string {
 	var out []string
-	for _, kv := range os.Environ() {
+	for _, kv := range e.List() {
 		if !strings.HasPrefix(kv, ConfigDirVar+"=") {
 			out = append(out, kv)
 		}
@@ -140,14 +141,18 @@ func run(ctx context.Context, c Call, timeout time.Duration, limit int) ([]byte,
 	if !readOnly(c.Args) {
 		return nil, fmt.Errorf("%s: %w", c, ErrNotAllowed)
 	}
-	path, err := program()
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", c, err)
+	}
+	path, err := program(e)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c, err)
 	}
 	runcost.Started(runcost.Name("claude", c.Args...))
 	defer runcost.Trace("claude " + strings.Join(c.Args, " "))()
 	r, err := gp.Run(ctx, gp.Cmd{
-		Path: path, Args: c.Args, Env: env(c.ConfigDir),
+		Path: path, Args: c.Args, Dir: e.Dir(), Env: env(e, c.ConfigDir),
 		Timeout: timeout, MaxOutput: limit,
 	})
 	ended, _ := errors.AsType[gp.Ended](err)

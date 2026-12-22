@@ -103,6 +103,9 @@ type Config struct {
 	Store Store `toml:"store"`
 	// Inbox is [inbox]: how long a long note's file is kept once delivered.
 	Inbox Inbox `toml:"inbox"`
+	// Probes are [[probe]]: commands the Engine runs on a timer, each
+	// telling its agent only when it fails (probe.go).
+	Probes []Probe `toml:"probe"`
 	// Push is [push]: how much a repo's push hook runs here (push.go).
 	Push Push `toml:"push"`
 }
@@ -913,6 +916,7 @@ func (c Config) check() error {
 		}
 	}
 	errs = append(errs, c.checkJobs()...)
+	errs = append(errs, c.checkProbes()...)
 	errs = append(errs, c.checkFleets()...)
 	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
 	return errors.Join(errs...)

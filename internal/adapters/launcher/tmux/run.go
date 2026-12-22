@@ -10,12 +10,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -44,8 +43,8 @@ func (e *ExitError) Error() string {
 // ExitCode is the status it exited with.
 func (e *ExitError) ExitCode() int { return e.Status }
 
-// run runs path with argv's arguments under limit and max, in this process's
-// environment less the variables unset names, waits for it, and reads its
+// run runs path with argv's arguments under limit and max, in the environment
+// and folder ctx carries less the variables unset names, waits for it, and reads its
 // output. It is for the short query and kill calls, whose server must already
 // be running; the call that may start the server is detached instead, so the
 // server outlives the worker (server.go, #615).
@@ -54,18 +53,17 @@ func run(ctx context.Context, path string, argv, unset []string, limit time.Dura
 	defer cancel()
 	c := exec.CommandContext(ctx, path, argv[1:]...) //nolint:gosec // argv, of the one program Exec runs
 	c.Stdin = nil
-	if len(unset) > 0 {
-		c.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { //nolint:forbidigo // tmux gets this process's environment, as with no Env set, less what the session is to lack
-			k, _, _ := strings.Cut(kv, "=")
-			return slices.ContainsFunc(unset, func(u string) bool { return strings.EqualFold(u, k) })
-		})
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
 	}
+	c.Dir, c.Env = e.Dir(), environLess(e, unset)
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
 	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
-	err := c.Run()
+	err = c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("%q: did not answer in %s", argv, limit)

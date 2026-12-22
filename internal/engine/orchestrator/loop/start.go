@@ -37,8 +37,11 @@ type Starter interface {
 	NewID() (string, error)
 	// Env is what the runtime and skein's hooks are told of every start.
 	Env(subagentModel string) map[string]string
-	// Plugin is the folder of skein's plugin, "" where none is passed.
-	Plugin() (string, error)
+	// Plugin is the folder of skein's plugin for a's session, "" where none
+	// is passed, and what its hooks need in the settings file's environment
+	// and nowhere else: c is who the session is, home its config home and
+	// dir its folder.
+	Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (string, map[string]string, error)
 	// MCP writes the MCP file a names into state, and is "" where a names
 	// no servers.
 	MCP(a plan.Agent, state string) (string, error)
@@ -87,9 +90,6 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	}
 	s.Roster = filepath.Join(c.Tree.Dir(), formation.FileName)
 	s.Wake, s.WakeMark = c.Wake(f.Project, a.Name)
-	if s.PluginDir, err = c.Start.Plugin(); err != nil {
-		return spec.StartSpec{}, err
-	}
 	if s.MCPConfig, err = c.Start.MCP(a, at.State); err != nil {
 		return spec.StartSpec{}, err
 	}
@@ -103,6 +103,19 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	if !l.Default {
 		s.ConfigDir = l.Dir
 	}
+	// what the hook program reads of the session's environment, for a token
+	// that stands in for it
+	who := spec.HookCaller{Project: f.Project, Agent: a.Name, StartID: startID, Config: e.Hash,
+		Home: s.Home, Account: s.Account, AccountBy: s.AccountBy}
+	if s.Wake != "" {
+		who.Carried = s.WakeMark
+	}
+	dir, asks, err := c.Start.Plugin(a, who, l.Dir, at.Dir)
+	if err != nil {
+		return spec.StartSpec{}, err
+	}
+	s.PluginDir = dir
+	maps.Copy(env, asks)
 	err = c.Start.Settings(a, spec.SettingsSpec{Allow: e.Allow, Deny: e.Deny, Env: env, RemoteControl: e.RemoteControl, StrictMCP: e.Strict(),
 		Inbound: e.Inbound, PluginsEnabled: e.PluginsEnabled, SkillsEnabled: e.SkillsEnabled, ClaudeAISkills: e.ClaudeAISkills, Home: l.Dir, Dir: at.Dir}, s.Settings)
 	if err != nil {

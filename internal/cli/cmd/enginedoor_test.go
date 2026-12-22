@@ -94,6 +94,7 @@ type fakeEngineUnit struct {
 	spec.Service
 	job      spec.ServiceJob
 	stateErr error
+	startErr error
 	starts   int
 	door     *fakeDoor
 }
@@ -112,6 +113,9 @@ func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error)
 
 func (f *fakeEngineUnit) Start(context.Context, string) error {
 	f.starts++
+	if f.startErr != nil {
+		return f.startErr
+	}
 	f.door.upAt = f.door.ups + 1 // it answers from the next call on
 	return nil
 }
@@ -127,7 +131,7 @@ func engineHere(t *testing.T, door *fakeDoor, unit *fakeEngineUnit) {
 
 // A person's command finds the Engine up and starts nothing; finds it
 // down and its unit stopped, and has the service start it, said in one
-// line, or says it would in a dry run and starts nothing (R1); finds no
+// line and then how long that took, or says it would in a dry run and starts nothing (R1); finds no
 // unit, and starts the program beside skein itself; finds a unit it can't
 // read, and is refused, saying why and how to start it (R9); finds a socket
 // it can't read, and says so and goes on. An agent's command never asks the
@@ -157,10 +161,14 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 	t.Run("stopped", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 		out, got, down := run(t, &fakeDoor{}, unit, false)
-		if got == nil || down != nil || unit.starts != 1 || strings.Count(out, "\n") != 1 {
+		if got == nil || down != nil || unit.starts != 1 {
 			t.Errorf("a stopped Engine: door %v, down %v, %d starts, want one, said:\n%s", got, down, unit.starts, out)
 		}
-		says(t, "the start", out, "start", "dev.skein.engine", "the Engine, which does not answer on its socket")
+		said := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+		if len(said) != 2 || !strings.HasPrefix(strings.TrimSpace(said[1]), "Engine started (") {
+			t.Fatalf("the start: want two lines, the second that the Engine started:\n%s", out)
+		}
+		says(t, "the start", said[0], "start", "dev.skein.engine", "the Engine, which does not answer on its socket")
 	})
 	t.Run("dry run", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}

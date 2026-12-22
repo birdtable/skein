@@ -34,7 +34,7 @@ func TestStatusNamesARunningAgentsHeldNotes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":`+js(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a"}[pid], nil })

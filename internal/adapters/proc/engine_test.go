@@ -3,11 +3,18 @@ package proc
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	gp "github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // An Engine start that a Windows job refuses to let go says so and says the
@@ -19,7 +26,7 @@ import (
 func TestAnEngineAJobWillNotLetGoNamesTheWayOut(t *testing.T) {
 	t.Parallel()
 	err := startErr(fmt.Errorf("%w: a job outside the caller's own does not let it go", gp.ErrNoBreakaway))
-	if !errors.Is(err, gp.ErrNoBreakaway) || !strings.Contains(err.Error(), "in a new terminal window") || !strings.Contains(err.Error(), "skein engine start --apply") {
+	if !errors.Is(err, gp.ErrNoBreakaway) || !strings.Contains(err.Error(), "in a new terminal window") || !strings.Contains(err.Error(), reasons.StartEngine()) {
 		t.Errorf("a refused breakaway: %v, want it to name the way out", err)
 	}
 	other := errors.New("no such program")
@@ -48,5 +55,34 @@ func TestTheEngineStartsBrokenAwayAndAllowsBreakaway(t *testing.T) {
 	}
 	if d.Path != "C:/skein/skein-engine.exe" || !slices.Equal(d.Env, env) {
 		t.Errorf("the Engine start changed its program or environment: %+v", d)
+	}
+}
+
+// endsAtOnce names, in a child's environment, this test binary run as an
+// Engine that ends as it starts (TestMain).
+const endsAtOnce = "PROC_TEST_ENDS_AT_ONCE"
+
+// A started Engine's end is told once its process has ended, and its pid is
+// the process's own.
+//
+// What it costs when this fails: a command waits its whole 30 s on an Engine
+// that ended at once.
+func TestAStartedEnginesEndIsTold(t *testing.T) {
+	t.Parallel()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran, err := StartEngine(exe, filepath.Join(isolate.TempDir(t), "engine", "out.log"), append(testkit.Clean(os.Environ()), endsAtOnce+"=1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ran.PID <= 0 || ran.PID == os.Getpid() {
+		t.Errorf("its pid is %d", ran.PID)
+	}
+	select {
+	case <-ran.Ended:
+	case <-time.After(time.Minute): // a hang, not a limit
+		t.Fatal("its end was not told")
 	}
 }

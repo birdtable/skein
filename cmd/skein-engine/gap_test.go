@@ -31,7 +31,7 @@ import (
 func TestTheProgramStartedAgainSaysItWasDown(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {

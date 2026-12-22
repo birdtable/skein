@@ -28,12 +28,9 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 }
 
 // WorkerArgs is skein's line for f's worker: engine worker on its roster,
-// applying, on call where f is, logging to log when it is not "".
+// applying, logging to log when it is not "".
 func WorkerArgs(f spec.Fleet, log string) []string {
 	args := []string{names.Engine, names.Worker, "--apply", "--fleet", f.File}
-	if f.OnCall {
-		args = append(args, "--on-call")
-	}
 	if log != "" {
 		args = append(args, "--log", log)
 	}
@@ -62,6 +59,15 @@ func Unset(env map[string]string, keys ...string) map[string]string {
 		}
 	}
 	return env
+}
+
+// Exact is env, a caller's as Env carries it, with each variable environ sets
+// that Env would carry and env does not name named "": a process with
+// environ that takes it has the caller's alone of what one is carried, and
+// nothing of another caller's.
+func Exact(env map[string]string, environ []string, keys ...string) map[string]string {
+	carried := slices.Collect(maps.Keys(Env("", environ, keys...)))
+	return Unset(maps.Clone(env), carried...)
 }
 
 // WorkerEnv is f's worker's environment: environ, the Engine's own, under

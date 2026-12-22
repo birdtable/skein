@@ -3,12 +3,15 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -56,7 +59,7 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 			"rules    stopped keeping at 13:02, after it ended 5 times (see engine.log)", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, nil},
 		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"none handed"}},
 		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"last_round_s": 4`, `"kept": false`, `"hook_p99_ms": null`}, nil},
-		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start --apply"}, []string{"since"}},
+		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start"}, []string{"since"}},
 	} {
 		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.l })
 		said, code := capture(t, func() int { return EngineLookRun(t.Context(), d, c.json) })
@@ -72,6 +75,36 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 			if strings.Contains(said, w) {
 				t.Errorf("%s: has %q:\n%s", c.name, w, said)
 			}
+		}
+	}
+}
+
+// skein engine says how long a working agent goes unheard before it is
+// read and how often the events are audited, and that either is off where
+// machine.toml turns it off.
+//
+// What it costs when this fails: a person can't tell why a hung agent was
+// not read, or takes a count of no audit for a count of no miss.
+func TestTheEngineSaysItsSilenceReadAndItsAudit(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string][2]string{
+		"":                                   {"a working agent unheard for 2m0s is read: engine.silence_read", "every 6h0m0s while a session lives"},
+		"[engine]\nsilence_read = \"off\"\n": {"off: engine.silence_read in machine.toml", "every 6h0m0s"},
+		"[engine]\naudit_read = \"off\"\n":   {"a working agent unheard for 2m0s", "off: engine.audit_read in machine.toml"},
+	} {
+		d := paths.Dirs{Config: isolate.TempDir(t)}
+		file, err := machine.ConfigPath(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := [2]string{silenceWords(d), auditReadWords(d)}; !strings.HasPrefix(got[0], want[0]) || !strings.HasPrefix(got[1], want[1]) {
+			t.Errorf("%q: %q, want %q", body, got, want)
 		}
 	}
 }

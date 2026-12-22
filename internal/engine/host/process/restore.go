@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A Restorer puts the backup file in the place of the closed database of the
@@ -22,6 +23,7 @@ type Restorer interface {
 // owned, still on the list for the next start. The name "" is the machine's
 // database (restoreMachine).
 func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, error) {
+	defer f.listMoved() // once both locks are free: the list, or who is owned, may be another
 	f.copying.Lock()
 	defer f.copying.Unlock()
 	f.mu.Lock()
@@ -37,7 +39,10 @@ func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, erro
 		return "", errors.New("this engine restores no database")
 	}
 	var kept string
-	err := f.closeOne(name)
+	err := f.shut(name)                    // with f.mu free: a close that hangs keeps no other database open
+	if errors.Is(err, spec.ErrNotClosed) { // the file may still be held: not replaced, nor opened until the close returns
+		return "", fmt.Errorf("%s's database did not close, so nothing is restored: %w", name, err)
+	}
 	if err != nil {
 		err = fmt.Errorf("%s's database did not close, so nothing is restored: %w", name, err)
 	} else {
@@ -62,6 +67,9 @@ func (f *Fleets) restoreMachine(ctx context.Context, backup string) (string, err
 	}
 	var kept string
 	err := f.closeMachine()
+	if errors.Is(err, spec.ErrNotClosed) {
+		return "", fmt.Errorf("the machine's database did not close, so nothing is restored, and no send is counted until the engine starts again: %w", err)
+	}
 	if err != nil {
 		err = fmt.Errorf("the machine's database did not close, so nothing is restored: %w", err)
 	} else {
@@ -82,5 +90,5 @@ func (f *Fleets) closeMachine() error {
 		return nil
 	}
 	f.machine, f.sends = nil, nil
-	return m.Close()
+	return f.ends.close("", m)
 }

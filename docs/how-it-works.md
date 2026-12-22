@@ -22,6 +22,10 @@ under both. An agent idle at its
 prompt can be parked to make room: closed with its worktree and conversation kept, and resumed
 by its next start.
 
+An agent idle at its prompt waits for its next note on one read held open at skein-engine: it asks
+nothing while nothing comes, and the note answers the read and wakes it. Every 30 seconds it looks
+at its own files as well, and with no Engine to ask it looks every 2, so a note is never lost.
+
 ## Status is the runtime's own
 
 Whether an agent is working, idle or waiting on you comes from Claude Code itself: its hook
@@ -53,30 +57,34 @@ and the machine has one of its own.
 **When the Engine is down.** A person's `up`, `start`, `run`, `park` or `send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
-up at login. That command says so in one line, and `skein doctor` says it while it runs that
+up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
 way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's is
 the one Engine. Where an Engine runs under a unit, `up --apply --watch` hands its fleet over and
 leaves the Engine as it is, saying so where this shell's unit differs; `skein engine restart`, a
 person's, loads the new one, and an agent's session is refused any load, unload or run again of
-the Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
-not ready (exit 4), saying what failed and `skein engine start --apply`. On macOS a reload
+the Engine. A command refuses only where the Engine can't be brought up within 30s, or at once
+where the program it started ends before it answers and no other Engine is coming up: it ends
+not ready (exit 4), saying what failed and `skein engine start`, which shows what it
+starts and asks at a terminal, and takes `--apply` where there is none. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
 is tried again after a wait, five times over about 15 seconds, and one that still fails says
 whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restarts an Engine
 that was loaded and ended; one that was never loaded has nothing to restart it until your next
-login or `skein engine start --apply`. Command by command:
+login or `skein engine start`. Command by command:
 
 | Command | With the Engine down |
 |---|---|
 | `skein up`, `start`, `run`, `park`, `send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
+| `skein report`, `usage`, `job history`, `export --apply` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `report` and `usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` and `export` have nothing else to print and exit 4 |
 | `skein stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
 | `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
 | `skein verify` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
-| `skein status`, `plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread |
-| `skein engine start --apply` | starts it |
-| an agent's own command, `skein engine log` | never starts it |
+| `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
+| `skein plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
+| `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
+| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history` or `export --apply` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -97,7 +105,12 @@ stops it, it ends its workers and closes its databases last, which can take tens
 A tool call that finds the socket closed while the lock is held waits for the Engine to come
 back, asking again every quarter second for up to 10 s from the call's start, and a call that
 finds the Engine down asks once more after half a second, since a swap leaves a moment when
-neither Engine holds the lock. An Engine that answers in that time answers the call. One that
+neither Engine holds the lock. A planned restart says so for as long as that moment lasts:
+`skein engine restart`, an `up` that starts the unit again and an install's swap the login unit
+brings back leave a mark, `engine/restarting.json` in skein's state folder, and while it is
+there a tool call waits as above though nothing holds the lock, and so does `skein send`. The
+Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
+old counts for nothing. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
 doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
 in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
 again in a minute", so an agent asks a person only when the Engine is stopped. The plain
@@ -119,7 +132,8 @@ the retry. The tokens are one set, in `kernel/reasons`:
 | token | when | retry |
 |---|---|---|
 | `engine_down` | nothing holds the Engine's lock | no |
-| `engine_restarting` | it held its lock and took no call for the whole 10 s wait | safe |
+| `engine_rested` | the same, and its last run stopped by itself since nothing needed it | no |
+| `engine_restarting` | it held its lock, or a planned restart left its mark, and it took no call for the whole 10 s wait | safe |
 | `engine_slow` | it is up and gave no answer in time, or the call to it failed | safe |
 | `engine_unread` | no answer, and its lock couldn't be read | safe |
 | `door_mismatch` | it and the hook are of two releases | no |
@@ -139,8 +153,36 @@ into an installed unit. A fleet's worker that ends is run again by the Engine af
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
 Engine's log, until its fleet is handed over again or the Engine starts again.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
-reads (90 unless set, at least 1). Starting the Engine at boot with nobody logged in is yours to set up:
+reads (90 unless set, at least 1). `http_hook` has tool calls
+asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
 a login item on macOS, `loginctl enable-linger` on Linux.
+
+**Tool calls over http.** Each tool call starts a small program that asks the Engine about it.
+With `http_hook = 48417` (any free port from 1024) under `[engine]` in machine.toml, Claude
+Code asks the Engine itself, on 127.0.0.1, and starts none. It is off unless set. To turn it on:
+set the port, start the Engine again, run `skein setup --apply`, and start each agent again.
+`skein engine` and `skein doctor` say whether it is on. A session asks this way only where its
+Claude Code is 2.1.295 or later, it runs on this machine, its Bash sandbox is off, no setting
+limits http hooks and the Engine is up as it starts; any other starts as before, and its start
+says why.
+
+What it costs, so you can choose:
+- A tool call no Engine answers is refused, always. An Engine that is starting again takes the
+  call once it holds its lock, and answers it when it is open. Before that, and where it opens too
+  slowly, the refusal is Claude Code's own, which does not say the Engine is restarting. Where
+  the Engine is only slow, it answers a plain tool call alone from local files, as the program would.
+- **Leave it off where other accounts you don't trust use the machine.** Claude Code does not
+  check who answers at the port. While the Engine is down another account can take the port,
+  read a session's token there and let its tool calls through.
+- A session's token is in its settings file, which only your account can read. The agent can
+  read it too, and it speaks for that agent alone, at this port alone: it can ask whether a tool
+  call would be let through, and each call it asks about goes in that agent's record and counts
+  toward its limits. It gives no command and reads no fleet.
+- The token is not taken back when the session ends: it holds until `engine/hook.key` in skein's
+  state folder is removed and the Engine starts again, after which each agent that asks over
+  http needs a new start.
+- A port you change or remove reaches a session at its next start. Until then it asks at the
+  old one, so start the agents again after the Engine.
 
 **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set, at
 least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker, which the
@@ -148,7 +190,8 @@ Engine runs again. The Engine asks its own door "are you up" every `door_every` 
 `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
 Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
 machine.toml, a time in whole seconds. `safety_round` is another: how often a fleet's worker runs
-a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none). `skein status` says when the fleet's worker last finished
+a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `"off"` for none).
+`silence_read` is how long a working agent goes unheard before it is read (`"2m"` unless set; `"off"` for never), and `audit_read` how often what the events said is held against Claude's own list, to count any that never came (`"6h"` unless set; `"off"` for never). `skein status` says when the fleet's worker last finished
 a round.
 
 **Where a worker's memory goes.** `worker_profile = "<folder>"` under `[engine]` in machine.toml, or `SKEIN_WORKER_PROFILE=<folder>` in the Engine's environment (which wins), makes each worker write its allocation profile into the folder as each round ends (`allocs-<time>.pprof`, the last 5 kept); unset, it writes nothing. Two profiles a round apart give that round: `go tool pprof -sample_index=alloc_space -top -base <earlier> <skein binary> <later>`.
@@ -216,6 +259,16 @@ fleet starts until the fleet is listed anew or the Engine starts again), and whe
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
+**One worker a fleet.** Every fleet has the same kind of worker, and one at a time. A fleet handed
+over with `skein up --apply --watch` has it from then on; any other gets it with its first `start`,
+`send` or other command that acts, and keeps it until the Engine stops. The worker sleeps until the
+Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
+only from then until `skein down` takes the fleet back, which ends the worker, so a fleet nobody
+handed over is never reconciled. Such a fleet's
+commands each run from the roster and in the environment of the shell they were typed in; a fleet
+handed over runs them in the environment it was handed over with. A worker is replaced only when its
+fleet is handed over from another roster file or environment than the worker runs with.
+
 **The Engine's background jobs.** The door answers `GET /engine/jobs` with one row for each
 database's writer (the machine's, then each owned fleet's, named `writer skein`) and one for the
 intake lane below it, which the history's intake and the sweep share: busy with what and since when
@@ -237,9 +290,38 @@ largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
 `hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a worker's with its last
 `rounds`) and `routes`, null where unread. With the Engine down it prints one line,
-`skein engine start --apply`, and ends not ready (4). An agent reads it too, the hub
+`skein engine start`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.
+
+**The Engine stops when nothing needs it.** With no login unit installed, the Engine stops by
+itself once nothing has needed it for `rest_after` under `[engine]` in machine.toml (`"5m"` unless
+set, `"10s"` at least).
+What needs it:
+
+- a live session of any agent, in any fleet on the machine, since its hook asks the Engine at every
+  tool call and never starts it;
+- a start that waits, for room, memory, an account's reset or anything else;
+- a timer or a wake that would start, wake or retry an agent;
+- a `[[probe]]` of a fleet it owns, which it runs for as long as machine.toml names it;
+- what a fleet's worker would still do by itself, as its last round said: an agent that fell and is
+  started again later. One `[sweep] restart_max` holds waits for a person, so it does not count;
+- a command that waits for its answer, or an open view;
+- work of its own: a backup, an export, a sweep, an event not stored yet, a `skein job`.
+
+What it can't read counts as needing it: a session that names no process, or a fleet whose last
+round failed. As it stops, a call that comes waits while it looks once more, so a start queued at
+that moment keeps it up; a call it no longer takes finds it down, and an Engine started then waits
+for the old one to close. An agent parked or stopped with nothing to come does not keep it up.
+
+Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
+tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
+engine` and `skein status` say whether start at login is on, and what keeps the Engine up, when it
+will stop, or how it last stopped.
+
+An Engine its login unit started never stops by itself, and with the unit installed every start
+goes through it, a command's too: `skein up --apply --watch` on a Mac installs it, so there the
+Engine stays up. Windows has no login unit, so there it always may stop.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it

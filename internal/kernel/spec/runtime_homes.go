@@ -4,7 +4,11 @@ package spec
 // session (#862): the three capabilities status, doctor, open and adopt reach
 // beyond the session list, so none of them imports the runtime (P12).
 
-import "context"
+import (
+	"context"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
+)
 
 // DefaultLabel is the default home's label.
 const DefaultLabel = "default"
@@ -19,9 +23,9 @@ type FoundTranscript struct {
 
 // A HomeReader finds a runtime's config homes and what is in them.
 type HomeReader interface {
-	// EnvHome is the home this process's environment names, the default
-	// one under home, the person's home folder skein read at its start.
-	EnvHome(home string) (Home, error)
+	// EnvHome is the home the environment e names, the default one under
+	// home, the person's home folder skein read at its start.
+	EnvHome(e environ.Env, home string) (Home, error)
 	// HomesOf is found as homes, and each that could not be used, with why.
 	HomesOf(found []ConfigHome) (homes []Home, unread []string)
 	// IsSessionID is whether s is a whole session id.
@@ -90,7 +94,7 @@ func UnacceptedNote(ctx context.Context, homes []Home, label, mode string) strin
 }
 
 // EnvHome finds no home and fails with the stand-in's error.
-func (m missingRuntime) EnvHome(string) (Home, error) { return Home{}, m.err }
+func (m missingRuntime) EnvHome(environ.Env, string) (Home, error) { return Home{}, m.err }
 
 // HomesOf uses no home: each is unread, with why.
 func (m missingRuntime) HomesOf(found []ConfigHome) ([]Home, []string) {

@@ -140,11 +140,13 @@ jobs:
         "github.com/birdtable/skein/internal/tooling/acceptance/enginetest",
         "github.com/birdtable/skein/internal/tooling/ask",
         "github.com/birdtable/skein/internal/tooling/golive/cmd/golive",
+        "github.com/birdtable/skein/internal/tooling/leftstep",
         "github.com/birdtable/skein/internal/tooling/r7names",
         "github.com/birdtable/skein/internal/tooling/r7names/r7list",
         "github.com/birdtable/skein/internal/tooling/register/table",
         "github.com/birdtable/skein/internal/tooling/standin/claude",
         "github.com/birdtable/skein/internal/tooling/standin/program",
+        "github.com/birdtable/skein/internal/tooling/twofleets",
         "github.com/birdtable/skein/schema/ddl/cmd/ddl"]
       # Each a skip by design on a runner: a test's own child process, launchd's tests on Linux and
       # systemd's on macOS, a launcher that hosts no session, the bench that runs only by hand.
@@ -235,7 +237,11 @@ jobs:
       # their own reach and honour CI_FULL.
       extra-checks: >-
         [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**"]},
-        {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}, {"task": "ci-os-files"}]
+        {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests-1"}, {"task": "ci-new-tests-2"},
+        {"task": "ci-new-tests-3"}, {"task": "ci-new-tests-4"},
+        {"task": "ci-new-tests-5"}, {"task": "ci-new-tests-6"},
+        {"task": "ci-new-tests-7"}, {"task": "ci-new-tests-8"},
+        {"task": "ci-new-tests-9"}, {"task": "ci-new-tests-10"}, {"task": "ci-os-files"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green, and on a

@@ -1,5 +1,5 @@
 // Package worker is the Engine's one worker per fleet: it reads the fleets
-// it was handed, runs a worker for each, ends the worker of a fleet taken
+// it was handed each time they move, runs a worker for each, ends the worker of a fleet taken
 // off the list, and runs a worker that ended again after a pause while its
 // fleet is still listed. Each worker is a process of its own, so a fault in
 // one fleet's, an exit, a panic or a fatal error, ends that process alone:
@@ -14,7 +14,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -35,16 +37,20 @@ const lifetime = 100 * 365 * 24 * time.Hour
 // is held here as well (proc.Cmd.Stream).
 const maxOutput = 8 << 20
 
-// running is one fleet's worker: its fleet, how to end it, and its end.
+// running is one fleet's worker: its fleet, how to end it, its end, and
+// whether it is held, so not run again (keep).
 type running struct {
 	fleet spec.Fleet
 	end   context.CancelFunc
 	done  chan struct{}
+	held  atomic.Bool
 }
 
 // Run runs a worker for each fleet w.Fleets lists until ctx ends, and then
-// ends every worker and waits for each. A list that can't be read leaves
-// the workers as they were, and is said.
+// ends every worker and waits for each. It sleeps until w.Moved tells the
+// list moved or a worker is done for good, and reads the list again after
+// w.Every whatever was told. A list that can't be read leaves the workers as
+// they were, and is said.
 func Run(ctx context.Context, w spec.Workers) error {
 	c := pool{w}
 	if c.Program == "" || !filepath.IsAbs(c.Program) {
@@ -62,6 +68,7 @@ func Run(ctx context.Context, w spec.Workers) error {
 		}
 	}
 	workers := map[string]*running{}
+	done := make(chan struct{}, 1) // told as a worker is done, so its fleet, listed again meanwhile, has one again
 	defer func() {
 		for _, w := range workers {
 			w.end()
@@ -76,25 +83,28 @@ func Run(ctx context.Context, w spec.Workers) error {
 		if fleets, err := c.Fleets(); err != nil {
 			c.say("could not read the fleets: %v; every worker runs on as it was", err)
 		} else {
-			c.match(ctx, workers, fleets)
+			c.match(ctx, workers, fleets, done)
 		}
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-c.Moved:
+		case <-done:
 		case <-tick.C:
 		}
 	}
 }
 
 // match starts a worker for each fleet in fleets that has none, and ends
-// the worker of each fleet no longer in it, or listed with another file. A
-// worker on call is not ended for leaving the list: it ends itself once no
-// Command waits, so none is cut off while it applies one. A worker that
+// the worker of each fleet no longer in it, or kept with another file or
+// environment than the worker runs with (serves), or kept now where its
+// worker was held before it was. A worker that
 // ended is forgotten, so its fleet listed again has one again. Once ctx
 // has ended, no worker starts: a stop that came while match waited on a
 // worker's end has ended the others too, and fleets is the list from
-// before it.
-func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet) {
+// before it. Each worker it starts tells done, without waiting, once it is
+// done.
+func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet, done chan<- struct{}) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
 		listed[f.Name] = f
@@ -108,7 +118,8 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		default:
 		}
 		f, ok := listed[name]
-		if ok && f.Same(w.fleet) || !ok && w.fleet.OnCall {
+		anew := w.held.Load() && f.Kept && !w.fleet.Kept
+		if ok && !anew && c.serves(w.fleet, f) {
 			continue
 		}
 		c.say("%s is off the list, or listed anew: its worker ends", name)
@@ -128,8 +139,14 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		w := &running{fleet: f, end: end, done: make(chan struct{})}
 		workers[f.Name] = w
 		go func() {
-			defer close(w.done)
-			c.keep(wctx, f)
+			defer func() {
+				close(w.done)
+				select {
+				case done <- struct{}{}:
+				default: // a tell not taken yet stands for this one too
+				}
+			}()
+			c.keep(wctx, f, &w.held)
 		}()
 	}
 }
@@ -138,13 +155,13 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 // ctx ends. The pause is Again, doubled for each other end in Window; a
 // worker that ended Most times in Window is held, said once, until ctx
 // ends: its fleet listed anew has a keep of its own.
-func (c pool) keep(ctx context.Context, f spec.Fleet) {
+func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool) {
 	var ends []time.Time
 	since := time.Now()
 	c.keeping(spec.Keeping{Fleet: f.Name, State: spec.KeepingKept, Since: since})
 	for {
 		c.say("%s's worker starts", f.Name)
-		why, clean := c.once(ctx, f)
+		why := c.once(ctx, f)
 		if c.Ended != nil {
 			c.Ended(f, why) // its Commands in hand answered before a worker of f runs again
 		}
@@ -153,18 +170,10 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 			c.say("%s's worker is ended", f.Name)
 			return
 		}
-		// A worker on call ends of itself once its wait for a Command ends
-		// with none, and its time on call is the Command's bound, longer
-		// than that wait: it is often still listed, and that end is no crash,
-		// so no pause, no count toward Most and no "off the list" after.
-		// Listed still, it has a worker again at the next reading (match).
-		if f.OnCall && (clean || !c.listed(f)) {
-			c.say("%s's worker on call ended: %s; no Command waits for it", f.Name, why)
-			return
-		}
 		ends = c.recent(append(ends, time.Now()))
 		if c.Most > 0 && len(ends) >= c.Most {
 			k := spec.Keeping{Fleet: f.Name, State: spec.KeepingHeld, Since: ends[len(ends)-1], Ends: len(ends)}
+			held.Store(true)
 			c.keeping(k)
 			c.say("%s", k.Say(why, c.Window))
 			<-ctx.Done()
@@ -208,30 +217,40 @@ func (c pool) recent(ends []time.Time) []time.Time {
 	return slices.DeleteFunc(ends, func(t time.Time) bool { return last.Sub(t) >= c.Window })
 }
 
-// listed is whether f is still on the list as it was. A list that can't be
+// serves is whether the worker that runs with was is the worker of f as
+// listed now. A fleet that is not kept is served by any worker of its name,
+// since each of its Commands brings its own roster and environment; one that
+// is kept, by a worker of its roster whose whole environment is the one it
+// would be started with, so a fleet kept from the shell that gave it its
+// worker keeps that worker.
+func (c pool) serves(was, f spec.Fleet) bool {
+	return was.Name == f.Name && (!f.Kept || was.File == f.File && slices.Equal(c.Env(was), c.Env(f)))
+}
+
+// listed is whether f is still on the list, its worker the one the list
+// asks for. A list that can't be
 // read keeps f: the worker of a fleet nobody took off runs again.
 func (c pool) listed(f spec.Fleet) bool {
 	fleets, err := c.Fleets()
 	if err != nil {
 		return true
 	}
-	return slices.ContainsFunc(fleets, f.Same)
+	return slices.ContainsFunc(fleets, func(l spec.Fleet) bool { return c.serves(f, l) })
 }
 
-// once runs f's worker to its end and is how it ended, and whether that was
-// a clean exit, code 0 and no signal. A panic in this process while it
+// once runs f's worker to its end and is how it ended. A panic in this process while it
 // starts or runs one is how it ended too, never the Engine's end.
-func (c pool) once(ctx context.Context, f spec.Fleet) (why string, clean bool) {
+func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 	defer func() {
 		if r := recover(); r != nil {
-			why, clean = fmt.Sprintf("its start panicked: %v", r), false
+			why = fmt.Sprintf("its start panicked: %v", r)
 		}
 	}()
 	var out io.Writer
 	if c.Log != nil {
 		w, err := appendTo(c.Log(f))
 		if err != nil {
-			return "its log could not be opened: " + err.Error(), false
+			return "its log could not be opened: " + err.Error()
 		}
 		defer w.Close()                //nolint:errcheck // the log of a run that ended; nothing is read from it here
 		out = clock.NewStamped(w, nil) // each line of the worker's crash log carries its time in UTC
@@ -251,13 +270,13 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string, clean bool) {
 	var ended proc.Ended
 	switch {
 	case errors.As(err, &ended):
-		return "ended by " + ended.Why, false
+		return "ended by " + ended.Why
 	case err != nil:
-		return err.Error(), false
+		return err.Error()
 	case r.Signal != nil:
-		return "killed by " + r.Signal.String(), false
+		return "killed by " + r.Signal.String()
 	}
-	return fmt.Sprintf("exit %d", r.Code), r.Code == 0
+	return fmt.Sprintf("exit %d", r.Code)
 }
 
 // workerCmd is the command once runs for fleet f, its crash streams to out.
@@ -305,4 +324,23 @@ func runAtLow(ctx context.Context, out io.Writer, cmd proc.Cmd, run func(context
 		return run(ctx, cmd)
 	}
 	return r, err
+}
+
+// commandWait is the longest one of the Engine's own commands may take, a
+// start among them.
+const commandWait = 10 * time.Minute
+
+// Command runs program once with args in dir under env, for what the Engine
+// does of its own as a person would. An end other than exit 0 is an error
+// with the last of what it wrote.
+func Command(ctx context.Context, program, dir string, args, env []string) error {
+	r, err := proc.Run(ctx, proc.Cmd{Path: program, Args: args, Dir: dir, Env: env, Timeout: commandWait, MaxOutput: maxOutput})
+	if err != nil {
+		return err
+	}
+	if r.Code == 0 && r.Signal == nil {
+		return nil
+	}
+	out := strings.TrimSpace(string(r.Stdout) + string(r.Stderr))
+	return fmt.Errorf("%s ended %d: %s", strings.Join(args, " "), r.Code, out[max(0, len(out)-500):])
 }

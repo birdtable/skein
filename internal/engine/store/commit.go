@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -74,8 +75,31 @@ func (s *Store) commit(ctx context.Context, ws []write) []error {
 	return errs
 }
 
-// inOne makes ws in one transaction: all of them, or none when one fails.
+// undoKey is the context key a write finds its transaction's undos under.
+type undoKey struct{}
+
+// onRollback has undo called if the transaction ctx's write is made in does
+// not commit: what the write changed in memory goes back with its rows, so
+// the write made again finds the memory as it was. Undos are called the
+// latest first.
+func onRollback(ctx context.Context, undo func()) {
+	if to, ok := ctx.Value(undoKey{}).(*[]func()); ok {
+		*to = append(*to, undo)
+	}
+}
+
+// inOne makes ws in one transaction: all of them, or none when one fails,
+// and then what they changed in memory is undone (onRollback).
 func (s *Store) inOne(ctx context.Context, ws []write) (err error) {
+	var undos []func()
+	defer func() {
+		if err != nil {
+			for _, undo := range slices.Backward(undos) {
+				undo()
+			}
+		}
+	}()
+	ctx = context.WithValue(ctx, undoKey{}, &undos)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

@@ -82,6 +82,7 @@ func TestAKeptWorldIsTheWorldTheRoundRead(t *testing.T) {
 	at := time.Unix(1_800_000_000, 0).UTC()
 	c := &Crew{World: plan.World{Observed: map[string]plan.Observed{"builder-2": o}, Fleet: fleet, Boot: at}, Reads: []spec.SessionRead{r}}
 	c.Roster, c.Now, c.Mark = &formation.Formation{Project: "acme"}, func() time.Time { return at }, plan.MarkNow(ledgerOf(3))
+	c.ReadAt = at // as Read leaves it
 	c.Dirs = paths.Dirs{State: isolate.TempDir(t), Cache: isolate.TempDir(t)}
 	c.listed = Listing{Agents: []Seen{{Name: "builder-2", Session: "0f1e2d3c"}}}
 	c.Agents = []plan.Agent{{Name: "builder-2"}}
@@ -168,7 +169,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 	}
 	s := Snapshot{At: at, Lines: 2, Log: &KeptLog{}}
 	young := 15 * time.Second
-	if (&Crew{}).ReadFrom(nil, Snapshot{At: at, Lines: 2}, at.Add(time.Second), young, ledgerOf(2)) {
+	if (&Crew{}).ReadFrom(t.Context(), nil, Snapshot{At: at, Lines: 2}, at.Add(time.Second), young, ledgerOf(2)) {
 		t.Error("a world was taken that kept no answer of the ledger")
 	}
 	for name, c := range map[string]struct {
@@ -180,7 +181,7 @@ func TestAKeptWorldIsTakenOnlyYoungWholeAndBeforeTheLedgerMoves(t *testing.T) {
 		"after the ledger move": {at.Add(time.Second), ledgerOf(3)},
 		"with the ledger down":  {at.Add(time.Second), func(int) ([]spec.LedgerLine, int, int, error) { return nil, 0, 0, errors.New("down") }},
 	} {
-		if (&Crew{}).ReadFrom(nil, s, c.now, young, c.ledger) {
+		if (&Crew{}).ReadFrom(t.Context(), nil, s, c.now, young, c.ledger) {
 			t.Errorf("a world was taken %s", name)
 		}
 	}

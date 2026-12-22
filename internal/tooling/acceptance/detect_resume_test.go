@@ -11,7 +11,8 @@ import (
 
 // Through the binary against the fake tmux: a parked builder whose last reply
 // was past resume_max starts fresh, and one whose context can't be read
-// resumes, never counted as 0 or as past.
+// resumes, never counted as past. That it is not counted as 0 either no
+// plan's words show: internal/cli/cmd's resume_unread_test.go holds it.
 //
 // What it costs when this fails: a full session is resumed only to compact,
 // or a conversation is dropped because its size was not read.

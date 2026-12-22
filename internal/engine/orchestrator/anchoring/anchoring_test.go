@@ -1,6 +1,7 @@
 package anchoring_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http/httptest"
@@ -133,7 +134,8 @@ func TestAnAnchorThenAGapThenAnAnchor(t *testing.T) {
 }
 
 // A send is due when the cadence has passed since the newest row and there
-// is something to say: a head not yet answered for, or a gap to fill.
+// is something to say: a head not yet answered for, or a gap to fill. Each
+// round tells when to run again: when that comes, or a cadence from now.
 //
 // What it costs when this fails: a quiet fleet asks the service every hour
 // for the head it already holds, or a gap stays a gap until the next line.
@@ -144,11 +146,12 @@ func TestARoundAsksOnlyWhenDue(t *testing.T) {
 		head  spec.Head
 		last  *spec.AnchorRow
 		asked int
+		next  time.Duration // past now, a cadence unless set
 	}{
 		"an empty chain":                 {head: spec.Head{}},
 		"the first line":                 {head: head(1), asked: 1},
-		"a new head before its time":     {head: head(2), last: &spec.AnchorRow{Head: head(1), Receipt: "a"}},
-		"a gap before its time":          {head: head(1), last: &spec.AnchorRow{Head: head(1), Reason: "down"}},
+		"a new head before its time":     {head: head(2), last: &spec.AnchorRow{Head: head(1), Receipt: "a"}, next: 59 * time.Minute},
+		"a gap before its time":          {head: head(1), last: &spec.AnchorRow{Head: head(1), Reason: "down"}, next: 59 * time.Minute},
 		"an answered head, unmoved":      {head: head(1), last: &spec.AnchorRow{Head: head(1), Receipt: "a", At: start().at.Add(-time.Hour)}},
 		"a gap, its head unmoved":        {head: head(1), last: &spec.AnchorRow{Head: head(1), Reason: "down", At: start().at.Add(-time.Hour)}, asked: 1},
 		"a new head once its time comes": {head: head(2), last: &spec.AnchorRow{Head: head(1), Receipt: "a", At: start().at.Add(-time.Hour)}, asked: 1},
@@ -164,8 +167,13 @@ func TestARoundAsksOnlyWhenDue(t *testing.T) {
 			}
 			a := &counting{err: down}
 			round := anchoring.Round{Machine: "box", Anchor: a, Kind: "tsa", Every: time.Hour, Record: rec, Now: start().now}
+			var next time.Duration
+			round.Next = func(at time.Time) { next = at.Sub(start().at) }
 			if err := round.Run(t.Context()); err != nil {
 				t.Fatal(err)
+			}
+			if want := cmp.Or(tc.next, time.Hour); next != want {
+				t.Errorf("runs again in %s, want %s", next, want)
 			}
 			if a.asked != tc.asked {
 				t.Errorf("asked %d times, want %d", a.asked, tc.asked)
@@ -206,5 +214,31 @@ func TestAFailureIsStillARow(t *testing.T) {
 	round.Record = full
 	if err := round.Run(t.Context()); !errors.Is(err, full.fail) {
 		t.Errorf("a row the record refuses: %v", err)
+	}
+}
+
+// The anchor's timer comes due every past the newest row, a gap's or a
+// receipt's for an older head; a chain never anchored is due now, and an
+// empty one or a head already anchored waits on no time.
+//
+// What it costs when this fails: an idle fleet wakes for a chain that has
+// not moved, or a moved one is never sent outside.
+func TestTheAnchorsTimerComesDueWhenTheAnchorDoes(t *testing.T) {
+	t.Parallel()
+	at := start().at
+	for name, c := range map[string]struct {
+		state spec.AnchorState
+		want  time.Time
+		waits bool
+	}{
+		"empty":           {spec.AnchorState{}, time.Time{}, false},
+		"never anchored":  {spec.AnchorState{Head: head(1)}, time.Time{}, true},
+		"already held":    {spec.AnchorState{Head: head(1), Last: &spec.AnchorRow{At: at, Head: head(1), Receipt: "r"}}, time.Time{}, false},
+		"the chain moved": {spec.AnchorState{Head: head(2), Last: &spec.AnchorRow{At: at, Head: head(1), Receipt: "r"}}, at.Add(time.Hour), true},
+		"a gap":           {spec.AnchorState{Head: head(1), Last: &spec.AnchorRow{At: at, Head: head(1), Reason: "down"}}, at.Add(time.Hour), true},
+	} {
+		if got, waits := anchoring.Next(c.state, time.Hour); !got.Equal(c.want) || waits != c.waits {
+			t.Errorf("%s: %s %v, want %s %v", name, got, waits, c.want, c.waits)
+		}
 	}
 }

@@ -21,7 +21,7 @@ func readDirs() (paths.Dirs, error) {
 }
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
-	cmd.ReadDirs = readDirs
+	cmd.ReadDirs, cmd.ReadDirsIn = readDirs, dirs.ReadHere
 	bound.Wire()   // an agent's binding in those folders, as the view reads it
 	machine.Wire() // and the config files in them, read only where no other account can write them
 	bound.Use(bindingRows)

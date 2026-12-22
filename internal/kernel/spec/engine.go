@@ -34,11 +34,10 @@ const (
 // pending commands, the given copies and the ledger do.
 const EngineFleetQuery = "fleet"
 
-// OnCallQueue is what a worker on call asks by for fleet's Commands. A
-// Command for a fleet the Engine does not own is held under it, so the
-// fleet's own worker, let go a moment before and ending, never takes one it
-// would not live to answer.
-func OnCallQueue(fleet string) string { return fleet + "@on-call" }
+// EngineKeptQuery is the query key by which a fleet's worker, asking for
+// its next Command, says whether it takes its fleet to be kept: "true" or
+// "false". The engine answers at once where that is not so any more.
+const EngineKeptQuery = "kept"
 
 // EngineStartWait is how long skein engine start waits, after it has the
 // service manager start the Engine, for its socket to answer "up".
@@ -108,9 +107,9 @@ var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 var ErrEngineNeverRan = fmt.Errorf("%w: no engine has run here", ErrEngineDown)
 
 // ErrEngineRestarting is the ErrEngineDown of an engine that is starting or
-// stopping: its socket takes no call while its lock is held, or its program
-// was replaced moments ago. A hook waits for it before it refuses; every
-// other caller takes it as down.
+// stopping: its socket takes no call while its lock is held, or whoever
+// stopped it left the mark that it is coming back (EngineRestartFile). A hook
+// waits for it before it refuses; every other caller takes it as down.
 var ErrEngineRestarting = fmt.Errorf("%w: it is restarting", ErrEngineDown)
 
 // ErrDoorMismatch is a message across the Engine's door that one side

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
@@ -42,12 +43,17 @@ func run(ctx context.Context, path string, argv []string, limit time.Duration, m
 	defer cancel()
 	c := exec.CommandContext(ctx, path, argv[1:]...) //nolint:gosec // argv, of the one program each runner runs
 	c.Stdin = nil
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
+	c.Dir, c.Env = e.Dir(), e.List()
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
 	runcost.Started(runcost.Name("superset", argv[1:]...))
 	defer runcost.Trace("superset " + strings.Join(argv[1:min(len(argv), 3)], " "))()
-	err := c.Run()
+	err = c.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("%q: did not answer in %s", argv, limit)

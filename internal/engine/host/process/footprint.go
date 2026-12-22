@@ -29,6 +29,7 @@ type footprinter interface {
 // then each owned fleet's by name, read now. A database closes under no read:
 // copying is held for reading, as a backup holds it.
 func (f *Fleets) footprints(ctx context.Context) []spec.EngineDatabase {
+	defer f.caughtUp()
 	f.copying.RLock()
 	defer f.copying.RUnlock()
 	f.mu.Lock()

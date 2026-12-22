@@ -1,0 +1,9 @@
+# name	type	nullable	key
+project	text	no	1
+name	text	no	2
+last_run_at	time	no	0
+failing_since	time	yes	0
+code	integer	no	0
+output	text	no	0
+unread	integer	no	0
+why	text	no	0

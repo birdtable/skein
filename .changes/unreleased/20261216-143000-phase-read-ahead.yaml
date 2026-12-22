@@ -1,2 +1,0 @@
-body: '- `skein up` and `skein plan` fetch the phase file while they read the fleet, not after it, so a fleet with a phase no longer waits for that fetch before its plan: about 0.9 s of up on a machine with four fleets. They still read the phase as the remote holds it now.'
-time: 2026-12-16T14:30:00.000000+00:00

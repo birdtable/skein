@@ -123,13 +123,13 @@ func (c *Crew) NotWhole(mark plan.Mark) string {
 // from later than now, where the ledger moved since s, by read, where s
 // kept no answer of the ledger for an agent read now, or where an instance
 // s names is not one now.
-func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
+func (c *Crew) ReadFrom(ctx context.Context, h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
 	if age := now.Sub(s.At); age < 0 || age > young || s.Log == nil || plan.MovedSince(read, s.Lines, s.Bad) {
 		return false
 	}
 	h = keptHost{h, s.Log}
 	defer c.readNotesOnce()()
-	w, _ := c.begin(h)
+	w, _ := c.begin(ctx, h)
 	for _, name := range s.Instances {
 		in, ok := h.Instance(name)
 		if !ok {
@@ -192,15 +192,17 @@ func SeedIndex(d paths.Dirs, project string, world json.RawMessage) {
 	}
 }
 
-// seedFromKept is seedIndex from the world the Engine's worker kept last,
-// asked only where this process's index has read nothing: a command's
-// first read, never a round of a worker whose index is warm.
-func (c *Crew) seedFromKept(ctx context.Context) {
-	if !ledger.IndexOf(c.Dirs, c.Roster.Project).ReadNone() {
+// SeedFromKept starts this process's index of project's ledger from the
+// world the Engine's worker kept last (Index.Seed), asked only where the
+// index has read nothing: a command's first read, never a round of a worker
+// whose index is warm.
+func SeedFromKept(ctx context.Context, d paths.Dirs, project string) {
+	x := ledger.IndexOf(d, project)
+	if !x.ReadNone() {
 		return
 	}
-	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
-		c.seedIndex(s)
+	if s, err := sendWorld(ctx, d, project); err == nil && s.Index != nil {
+		x.Seed(*s.Index)
 	}
 }
 
@@ -215,13 +217,14 @@ const KeptYoung = 15 * time.Second
 // it returns; otherwise everything is read live, and it returns none. A
 // kept world is one read whole, so it only ever makes a state older, never
 // idle (R5). A start's launch reads again live, whichever this was: who
-// holds its session and the project's room (R4).
-func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
+// holds its session and the project's room (R4). past is the ledger as that
+// is asked of it, once this process's index is seeded from the kept world.
+func (c *Crew) ReadKept(ctx context.Context, h Host, past plan.Ledger) []string {
 	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
 		c.seedIndex(s)
 		now := c.Now()
 		reach, vouched := c.keptReach(ctx, s, now)
-		if c.ReadFrom(h, s, now, reach, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
+		if c.ReadFrom(ctx, h, s, now, reach, past) {
 			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
 			if vouched {
 				line += ", no agent moved since"
@@ -267,7 +270,7 @@ func (c *Crew) keepWorld() {
 		return
 	}
 	project := c.Roster.Project
-	if s, ok := c.Snapshot(c.Now(), c.Mark); ok && m.KeepMeasure(project, observed, s) == nil {
+	if s, ok := c.Snapshot(c.ReadAt, c.Mark); ok && m.KeepMeasure(project, observed, s) == nil {
 		return
 	}
 	_ = m.DropMeasure(project, observed) //nolint:errcheck // a world the cache keeps is refused by its age, as above

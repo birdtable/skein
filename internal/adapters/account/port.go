@@ -1,6 +1,7 @@
 package account
 
 import (
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -38,9 +39,19 @@ func Sight(dir string) (spec.SwitcherSight, error) {
 	return s, err
 }
 
+// ownDir is Dir in the process's own environment, for the view, which a person
+// runs.
+func ownDir() (string, error) {
+	e, err := environ.Own()
+	if err != nil {
+		return "", err
+	}
+	return Dir(e)
+}
+
 // Wire wires cswap's files as the build's spec.ViewAccounts.
 func Wire() func() {
-	return spec.RegisterViewAccounts(spec.ViewAccounts{Dir: Dir, Read: Sight,
+	return spec.RegisterViewAccounts(spec.ViewAccounts{Dir: ownDir, Read: Sight,
 		Homes: func(d paths.Dirs, dir string, extra []spec.ExtraHome, def spec.Home) []spec.ConfigHome {
 			var xs []Extra
 			for _, x := range extra {

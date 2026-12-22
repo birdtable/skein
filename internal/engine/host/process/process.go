@@ -9,10 +9,12 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -84,6 +86,28 @@ type Config struct {
 	// read at each run written, so a change takes no restart; nil keeps
 	// every run.
 	JobHistoryKeep func() time.Duration
+	// Probes, when not nil, is a fleet's [[probe]]s, read again at least
+	// once a minute: each is run by ProbeRun once every Every, and its agent
+	// told when it fails, ProbeLine writing the ledger's line (probe.go).
+	// Wake, when not nil, wakes agent of the owned fleet f for the note held
+	// for it, inside the guards on a start.
+	Wake func(ctx context.Context, f spec.EngineFleet, agent string) error
+	// It needs what the Host's delivery needs.
+	Probes    func(fleet string) ([]spec.Probe, error)
+	ProbeRun  spec.ProbeRun
+	ProbeLine ProbeLine
+	// HookPort, when not nil, opens the http hook's port as soon as the
+	// lock is held, so a call made while the Engine opens waits for it, and
+	// gives what serves it: its questions answered by d until ctx ends,
+	// returning once it is closed. A port opened and never served closes
+	// with the ctx it was opened under. It says what went wrong itself: a
+	// port that can't be opened stops no Engine, and the sessions that ask
+	// at it are refused (R9).
+	HookPort func(ctx context.Context) (serve func(ctx context.Context, d door.Decider))
+	// HandRows, when not nil, is given the way to the fleets' rows once the
+	// databases can be opened, before the Engine listens, so the program's
+	// own code records without a request to its own door.
+	HandRows func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -113,6 +137,11 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// UnsentMoved, when not nil, has the folders unsent events are kept in
+	// watched, each of fleets' made where it is not there, and is told once
+	// one of them moved. It is called again before each look, so a folder
+	// new since is watched too; nil from it is no notice (unsent.go).
+	UnsentMoved func(fleets []string) <-chan struct{}
 	// Waiting, when not nil, says how many unsent events wait and when the
 	// oldest was kept, for the line that says a delay is a delay
 	// (unsent.go).
@@ -122,10 +151,35 @@ type Config struct {
 	// session's start, kept unsent since it never asks the Engine, binds its
 	// agent before the session's first prompt is counted (decide.go).
 	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// Exits, when not nil, begins the system's notice of processes ending,
+	// until ctx ends, by which the end of a session's process is kept in its
+	// agent's state at once (exits.go); nil leaves it to the round.
+	Exits func(ctx context.Context) (spec.ExitWatch, error)
 	// StartedBy is who started this run, spec.EngineStartedByService or
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
 	StartedBy string
+	// RestAfter, when not nil, is how long the engine goes with nothing
+	// needing it before it ends its own run, read again at each ask; nil,
+	// or a run its login unit started, never ends itself (rest.go). Rested
+	// is each owned fleet's ledger line for that stop, Alive reads the
+	// process table for the sessions that need it, and Jobs is a skein job
+	// that runs on this machine, "" for none.
+	RestAfter func() time.Duration
+	// Answers, when not nil, is whether the engine that holds the lock takes
+	// calls: one that does not is stopping, and its lock is waited for.
+	Answers func(ctx context.Context) bool
+	Rested  RestedLine
+	// Stopped, when not nil, keeps how this run ended where a client reads
+	// it with the engine down, told at the start with no reason.
+	Stopped func(spec.EngineStop) error
+	Alive   spec.Liveness
+	Jobs    func() (string, error)
+	// CloseLimit is how long the stop gives the databases' closes together,
+	// closeLimit when zero, and Abandon, when not nil, ends the process
+	// where they have not returned by then (endlimit.go).
+	CloseLimit time.Duration
+	Abandon    func()
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -142,16 +196,24 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	if c.Lock != "" {
-		held, herr := hold(c.Lock)
+		held, herr := holdOnceFree(ctx, c.Lock, c.Answers)
 		if herr != nil {
 			return herr
 		}
 		defer func() { err = errors.Join(err, held.Release()) }()
 	}
+	serveHooks := func(context.Context, door.Decider) {}
+	if c.HookPort != nil {
+		pctx, closePort := context.WithCancel(ctx)
+		defer closePort()
+		serveHooks = c.HookPort(pctx)
+	}
 	now := c.Now
 	if now == nil {
 		now = time.Now
 	}
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil) // after its stop is recorded, which reads the cause
 	fl := NewFleets(now)
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
@@ -162,7 +224,15 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, closeDatabases()) }()
+	reached := make(chan struct{})
+	go leaveHeld(ctx, c, fl, closeDatabases, reached)
+	defer func() {
+		close(reached) // endCloses has its own limit
+		err = errors.Join(err, endCloses(c, fl, closeDatabases))
+	}()
+	if c.HandRows != nil {
+		c.HandRows(fl.Ledger)
+	}
 	seen, stopped := fl.recordsRun(ctx, c, now)
 	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
@@ -188,11 +258,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
+	fl.tellsKept(d.Kept)
 	ended := runWorkers(wctx, c, fl, d.Ended)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	swept := make(chan struct{})
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
+	probed := make(chan struct{})
+	go func() { defer close(probed); fl.probing(wctx, c, now) }() // probe.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
 	idled := make(chan struct{})
@@ -201,16 +274,32 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
+	if c.Workers.Program != "" {
+		fl.lastRound = d.LastRound
+	}
+	rested := make(chan struct{})
+	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
+	exited := make(chan struct{})
+	go func() { defer close(exited); fl.watchExits(wctx, c, now) }() // exits.go
+	ported := make(chan struct{})
+	go func() {
+		defer close(ported)
+		serveHooks(wctx, fl)
+	}()
+	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
 	<-swept
+	<-probed
 	<-measured
 	<-weighed
 	<-idled
 	<-taken
+	<-rested
+	<-exited
+	<-ported
 	return errors.Join(err, <-ended)
 }
 
@@ -237,8 +326,8 @@ func beside(ctx context.Context, w spec.Workers) <-chan error {
 
 // openDatabases opens the machine's database through c.Databases and hands
 // it to fl, which opens each fleet's as it owns it; the close it returns
-// closes every fleet's database and then the machine's, as Run's stop does.
-// No Databases is none to open or close.
+// closes every fleet's database and the machine's, side by side, as Run's
+// stop does, once however often it is asked. No Databases is none to open or close.
 func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, error) {
 	if c.Databases == nil {
 		return func() error { return nil }, nil
@@ -254,7 +343,8 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 	fl.files, _ = c.Databases.(Filer)   //nolint:errcheck // not one is none: each database's files say unread
 	fl.Opens(ctx, c.Databases)
-	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
+	fl.copyWait = cmp.Or(c.CloseLimit, closeLimit) / 4
+	return sync.OnceValue(fl.closeAll), nil
 }
 
 // ownListed owns again each fleet its list names (listOf), as a new
@@ -277,19 +367,13 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 
 // runWorkers runs c's worker over fl's fleets until ctx ends, following
 // the list as it changes where c has one, and tells answer each worker's
-// end by the queue it asked by (Door.Ended); the channel gets its end, nil
+// end by its fleet (Door.Ended); the channel gets its end, nil
 // at once where c runs no worker.
-func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(queue, why string)) <-chan error {
+func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, why string)) <-chan error {
 	w := c.Workers
 	fl.keeping = w.Keeping
-	w.Ended = func(f spec.Fleet, why string) {
-		if f.OnCall {
-			answer(spec.OnCallQueue(f.Name), why)
-			return
-		}
-		answer(f.Name, why)
-	}
-	w.Fleets = fl.Workers
+	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
+	w.Fleets, w.Moved = fl.Workers, fl.listed
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }
 		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(read, said(c.Say)); return fl.Workers() }

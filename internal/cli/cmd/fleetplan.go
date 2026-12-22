@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 
+	look "github.com/birdtable/go-console/ui"
+
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -62,16 +64,16 @@ func ordinal(n int) string {
 
 // printPlan is the plan as a person reads it: what starts through Change,
 // so a dry run says "would", then the queue in order, then what is left.
-func printPlan(p plan.Plan) { printPlanSince(p, nil) }
+func printPlan(p plan.Plan) { printPlanSince(con, p, nil) }
 
-// printPlanSince is printPlan for a watch's round, which prints a line that
+// printPlanSince is printPlan on to, for a watch's round, which prints a line that
 // states how things stay (the counts, a leave, a queue place, a refusal, a
 // warning, a sleep whose process has exited) only when the round before did
 // not print it, so a watch with nothing new says nothing again. What
 // a round does (a start, a park, a stand-down) is printed every time it is
 // planned. It returns the lines this round held back or printed, for the
 // next. before nil prints everything.
-func printPlanSince(p plan.Plan, before map[string]bool) map[string]bool {
+func printPlanSince(to *look.Session, p plan.Plan, before map[string]bool) map[string]bool {
 	now := map[string]bool{}
 	// told is whether line is new since the round before; either way the next round compares to it.
 	told := func(line string) bool {
@@ -93,50 +95,56 @@ func printPlanSince(p plan.Plan, before map[string]bool) map[string]bool {
 		counts += fmt.Sprintf(", %d blocked", n)
 	}
 	if told("plan " + p.Project + counts) {
-		con.Log("%s", con.Bold("plan "+p.Project)+con.Note(counts))
+		to.Log("%s", to.Bold("plan "+p.Project)+to.Note(counts))
 	}
-	printFindings(p, told)
-	for _, a := range p.Actions {
-		switch {
-		case a.Do == plan.Clone:
-			con.Change("clone %s", a.Reason)
-		case a.Do == plan.Worktree:
-			con.Change("add worktree %s", a.Reason)
-		case a.Do == plan.Include:
-			con.Change("%s %s", a.Do, a.Reason)
-		case a.Starts():
-			con.Change("%s %s  %s%s", a.Do, a.Agent, a.Reason, where(a))
-		case a.Do == plan.Sleep && a.Down():
-			if told(fmt.Sprintf("%s %s  %s", a.Do, a.Agent, a.Reason)) {
-				con.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
-			}
-		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park: // an arm named by the start it goes ahead of, as the JSON names it
-			con.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
-		}
-	}
+	printFindings(to, p, told)
+	printActs(to, p, told)
 	folds := blockedFolds(p.Actions)
 	for _, a := range p.Actions {
 		switch a.Do {
 		case plan.Queued, plan.Wait:
-			printQueued(a, told)
+			printQueued(to, a, told)
 		case plan.Refused:
 			if told(a.Do + " " + a.Agent + " " + a.Reason) {
-				con.Info("%s%s%s", con.Column(con.Bad(a.Do), 13), con.Column(a.Agent, 20), a.Reason)
+				to.Info("%s%s%s", to.Column(to.Bad(a.Do), 13), to.Column(a.Agent, 20), a.Reason)
 			}
 		case plan.Blocked:
-			printBlocked(a, folds, told)
+			printBlocked(to, a, folds, told)
 		case plan.Leave:
 			if told("leave " + a.Agent + " " + a.Reason) {
-				con.Info("%s%s%s", con.Column(con.Note("leave"), 13), con.Column(a.Agent, 20), con.Note(a.Reason))
+				to.Info("%s%s%s", to.Column(to.Note("leave"), 13), to.Column(a.Agent, 20), to.Note(a.Reason))
 			}
 		}
 	}
 	for _, w := range p.Warnings {
 		if told("warning: " + w) {
-			con.Info("%s", con.Attn("warning: "+w))
+			to.Info("%s", to.Attn("warning: "+w))
 		}
 	}
-	return printNotes(p, told, printChanges(p, told, now)) // plan_changes.go
+	return printNotes(to, p, told, printChanges(to, p, told, now)) // plan_changes.go
+}
+
+// printActs prints on to what p does, each act every time it is planned, but
+// a sleep whose process has exited only when told says it is new.
+func printActs(to *look.Session, p plan.Plan, told func(string) bool) {
+	for _, a := range p.Actions {
+		switch {
+		case a.Do == plan.Clone:
+			to.Change("clone %s", a.Reason)
+		case a.Do == plan.Worktree:
+			to.Change("add worktree %s", a.Reason)
+		case a.Do == plan.Include:
+			to.Change("%s %s", a.Do, a.Reason)
+		case a.Starts():
+			to.Change("%s %s  %s%s", a.Do, a.Agent, a.Reason, where(a))
+		case a.Do == plan.Sleep && a.Down():
+			if told(fmt.Sprintf("%s %s  %s", a.Do, a.Agent, a.Reason)) {
+				to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
+			}
+		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park: // an arm named by the start it goes ahead of, as the JSON names it
+			to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
+		}
+	}
 }
 
 // where is the home and account a start or a queued one runs on, for its
@@ -177,7 +185,7 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
 	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
-	planStep("notes", func() { p.Notes = append(fl.runtimeNotes(), fl.hooksNote()...) })
+	planStep("notes", func() { p.Notes = append(append(fl.runtimeNotes(), fl.hooksNote()...), fl.probeNotes()...) })
 	planStep("changes", func() {
 		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
 	})

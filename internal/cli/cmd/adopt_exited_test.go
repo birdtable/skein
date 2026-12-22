@@ -31,7 +31,7 @@ func TestAdoptBindsAnExitedSessionFromItsRecord(t *testing.T) { //nolint:paralle
 	if err := os.MkdirAll(filepath.Dir(rec), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	body := `{"pid":5101,"procStart":"Sun Dec  6 05:00:00 2026","sessionId":"` + id + `","cwd":` + js(dir) + `,"name":"poc","status":"idle","startedAt":1796533200000,"statusUpdatedAt":1796533300000,"kind":"interactive"}`
+	body := `{"pid":5101,"procStart":"Sun Dec  6 05:00:00 2026","sessionId":"` + id + `","cwd":"` + dir + `","name":"poc","status":"idle","startedAt":1796533200000,"statusUpdatedAt":1796533300000,"kind":"interactive"}`
 	if err := os.WriteFile(rec, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}

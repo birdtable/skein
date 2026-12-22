@@ -173,6 +173,7 @@ func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	})}
 	go func() { _ = srv.Serve(l) }()
 	t.Cleanup(func() { _ = srv.Close() })
+	enginetest.PutsBackSocket(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := os.WriteFile(record, []byte(addr+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

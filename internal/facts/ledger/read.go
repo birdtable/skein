@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -35,6 +36,41 @@ func ReadAfter(d paths.Dirs, project string, after int) (tail []Line, total, bad
 		tail = lines[max(after, 0):]
 	}
 	return tail, len(lines), bad, nil
+}
+
+// ReadPick is Read's lines of pick alone, asked of the wired Book where it
+// picks, so a reader of a few lines is not sent the whole chain; the lines
+// are picked here too, whatever the Book or the Engine sent.
+func ReadPick(d paths.Dirs, project string, pick spec.LedgerPick) (out []Line, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, err
+	}
+	return readPick(b, d, project, pick)
+}
+
+// readPick is ReadPick of the Book b.
+func readPick(b Book, d paths.Dirs, project string, pick spec.LedgerPick) (out []Line, bad int, err error) {
+	var lines []Line
+	if p, ok := b.(Picker); ok {
+		lines, bad, err = p.LinesPick(d, project, pick)
+	} else {
+		lines, bad, err = b.Lines(d, project)
+	}
+	if err != nil {
+		return nil, bad, err
+	}
+	for _, l := range lines {
+		if !l.At.Before(pick.Since) && (len(pick.Actions) == 0 || slices.Contains(pick.Actions, l.Action)) {
+			out = append(out, l)
+		}
+	}
+	return out, bad, nil
+}
+
+// A Picker is a Book that asks for the lines of a pick alone.
+type Picker interface {
+	LinesPick(d paths.Dirs, project string, pick spec.LedgerPick) ([]Line, int, error)
 }
 
 // ReadPast is ReadAfter for a process that holds none of the chain: the
@@ -122,14 +158,26 @@ func HeldSince(lines []Line, agent string) (time.Time, bool) {
 	return spec.LedgerHeldSince(lines, agent)
 }
 
+// aside is whether a line of action says nothing of what became of its
+// agent's run: a guard's answer to it, a line about its notes, its budget's
+// warning, a probe's failure told to it, or an event of its the Engine was
+// not told of.
+func aside(action string) bool {
+	switch action {
+	case spec.LedgerDecision, spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed:
+		return true
+	}
+	return spec.LedgerNotes(action)
+}
+
 // ClosedSince is whether agent's last line in the log is a close: its pane
 // was closed after its process exited, and nothing has started, resumed or
-// adopted it since. A guard's decision is passed over: it records an answer
-// to the agent, not what became of its run.
+// adopted it since. A line that says nothing of its run is passed over
+// (aside).
 func ClosedSince(lines []Line, agent string) bool {
 	closed := false
 	for _, l := range lines {
-		if l.Agent == agent && l.Action != spec.LedgerDecision {
+		if l.Agent == agent && !aside(l.Action) {
 			closed = l.Action == Closed
 		}
 	}
@@ -138,11 +186,12 @@ func ClosedSince(lines []Line, agent string) bool {
 
 // LastRan is when agent's last line in the log is a start, a resume or an
 // adoption, and zero when its last line is anything else or it has none: a
-// run that no line of skein's ended. A guard's decision is passed over.
+// run that no line of skein's ended. A line that says nothing of its run is
+// passed over (aside).
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
-		if l.Agent != agent || l.Action == spec.LedgerDecision || l.Action == Relinked {
+		if l.Agent != agent || aside(l.Action) || l.Action == Relinked {
 			continue
 		}
 		switch l.Action {

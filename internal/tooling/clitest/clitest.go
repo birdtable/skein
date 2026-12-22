@@ -392,7 +392,9 @@ type Process struct {
 	state  *os.ProcessState
 	// left is each process of the tree, the leader apart, still running
 	// once the leader had ended: what Stop ended and the test is told of.
-	left []int
+	left []standin.Noted
+	// unread names each of those left alone because its start was not read.
+	unread []error
 }
 
 // runEnv is a run's environment: what this package's Main lets through
@@ -431,8 +433,7 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	}
 	// what skein measures again (facts/derived) is under the run's own
 	// HOME, as with no XDG_CACHE_HOME: the test binary's is the whole
-	// package's, and a run's environment stays the same from part to part
-	// of a case that sets its HOME, which an Engine's worker on call holds
+	// package's
 	if _, set := env["XDG_CACHE_HOME"]; !set {
 		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
 	}
@@ -591,7 +592,11 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 	// AllowBreakaway so a session host a started skein-engine's worker brings up
 	// can leave the Engine's tree, as under a person's Engine (go-proc v0.42.0);
 	// off Windows this changes nothing.
-	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, AllowBreakaway: true})
+	// A test killed by its time limit runs no cleanup, so the system ends the
+	// tree. It ties it to the thread of control it knows: on Linux and macOS a
+	// starter that execs itself ends the tree though its pid lives. A helper
+	// only: an agent's session outlives what starts it and never has this.
+	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, AllowBreakaway: true, EndWithParent: true})
 	if err != nil {
 		if tree.ID != "" {
 			_ = proc.Stop(tree.ID) //nolint:errcheck // it is stopped either way
@@ -602,7 +607,14 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 	t.Cleanup(func() {
 		p.Stop()
 		if len(p.left) > 0 {
-			t.Errorf("%s left %d process(es) of its tree running after it ended (pids %v); they were ended, but the program must stop what it starts", filepath.Base(bin), len(p.left), p.left)
+			pids := make([]int, len(p.left))
+			for i, n := range p.left {
+				pids[i] = n.PID
+			}
+			t.Errorf("%s left %d process(es) of its tree running after it ended (pids %v); they were ended, but the program must stop what it starts", filepath.Base(bin), len(pids), pids)
+		}
+		for _, err := range p.unread {
+			t.Errorf("%s's %v", filepath.Base(bin), err)
 		}
 	})
 	return p
@@ -623,6 +635,13 @@ func (p *Process) Stop() Result {
 	// The tree is read before the leader ends: once it has, nothing names
 	// the children it leaves.
 	pids, _ := proc.Pids(p.tree.ID) //nolint:errcheck // a tree not read has nothing to check after
+	// Each start is noted now, so a pid given again meanwhile is left alone.
+	var below []standin.Noted
+	for _, pid := range pids {
+		if pid != p.tree.Leader.Pid() {
+			below = append(below, standin.Note(pid))
+		}
+	}
 	go p.wait()
 	_ = proc.Interrupt(p.tree.ID) //nolint:errcheck // a tree already gone is stopped
 	select {
@@ -631,20 +650,21 @@ func (p *Process) Stop() Result {
 		_ = proc.Stop(p.tree.ID) //nolint:errcheck // the wait below says how it ended
 		<-p.done
 	}
-	p.endLeft(pids)
+	p.endLeft(below)
 	return p.result()
 }
 
-// endLeft ends each of pids, read before the leader ended, that still runs
-// and is not the leader, and notes it in left. A child that outlives its
-// parent is a leak: an Engine's worker kept a day's memory this way.
-func (p *Process) endLeft(pids []int) {
-	for _, pid := range pids {
-		if pid == p.tree.Leader.Pid() {
-			continue
-		}
-		if end, err := proc.EndTree(pid, 5*time.Second); err == nil && len(end.Signalled) > 0 {
-			p.left = append(p.left, pid)
+// endLeft ends each of below, noted before the leader ended, that is still the
+// process noted, and keeps it in left. A child that outlives its parent is a
+// leak: an Engine's worker kept a day's memory this way.
+func (p *Process) endLeft(below []standin.Noted) {
+	for _, n := range below {
+		end, err := n.End(5 * time.Second)
+		switch {
+		case errors.Is(err, standin.ErrStartUnread):
+			p.unread = append(p.unread, err)
+		case err == nil && len(end.Signalled) > 0:
+			p.left = append(p.left, n)
 		}
 	}
 }

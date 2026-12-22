@@ -649,15 +649,34 @@ The Engine's worker runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
 - a ledger line the plan reads (a start, stop, park, note or queue change,
-  but not the watch's own line or a guard's answer);
+  but not the watch's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
+- the end of an agent's process, by the system's own notice, so a crash or a
+  kill no hook tells of is seen at once (an agent whose session recorded no
+  process, or a system with no such notice, waits for the safety round);
 - a file the roster was read from changing: skein.toml, machine.toml, a
   kind's or an agent's file, or one of the instruction files;
 - memory freed while a start waits on it;
 - an agent of another fleet on the machine closed, parked or ended, while a
   start waits on the machine cap, memory or the disk, since that room is the
   machine's;
-- a held start's time.
+- a held start's time;
+- a rule's time coming for an agent with nothing else happening: its
+  `idle_timeout`, `restart_after` or restart gap, its park for a start that
+  waits on room, a stall, a held note, a wait on a person, a turn to
+  continue, or the end of your focus on it;
+- a working agent unheard for `silence_read`.
+
+A round started by one agent's session, process, ledger line or time reads that agent
+alone: its session in the launcher, its status and its folder. The rest of
+the plan is made from the last read of the whole fleet, and an agent the
+plan would start, stop or park that this round has not read is read first
+and the plan made again. The first round, the safety round, a changed file,
+freed memory and another fleet's end read the whole
+fleet, and so does any round whose last whole read left something unread.
+A round that failed, or that could not read Claude's session list, is made
+again a minute later, then after twice as long each time, 10 minutes at the
+most, until one reads it.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent
@@ -665,6 +684,23 @@ that went down with its work unfinished. machine.toml's `[engine]
 safety_round` sets the safety round for every fleet on the machine (a time
 of `"10s"` or more), and `"off"` turns it off. Unset, `[sweep] every`
 decides. `skein engine` says which applies.
+
+An agent whose session hung, or whose stop was lost, says nothing. machine.toml's
+`[engine] silence_read` is how long a working agent may go unheard before
+it is read: `"2m"` unless set, at least `"10s"`, and `"off"` for never. Each
+of its events, a tool call among them, puts the read off, and it is read once
+a silence, so a long build costs one read.
+
+A round acts on what the events said, so an event that never reached the
+Engine leaves an agent looking as it did before. machine.toml's `[engine]
+audit_read` is how often a fleet's worker checks for that while a session
+lives: `"6h"` unless set, at least `"1m"`, and `"off"` for never. It holds what
+the events said of each agent against Claude's own session list. One that
+differs is read again a minute later, alone, and if it still differs with no
+event between, that is one event missed: `skein engine` counts them by kind
+since the worker started (`audit` under `processes` in `--json`), and the
+ledger keeps a line of each, `event missed`. An agent whose turn ended with
+background tasks still running is passed over, since Claude lists it as busy.
 
 ```toml
 [sweep]
@@ -755,3 +791,34 @@ when nothing stands open and nothing is unread, 1 when something stands open
 notice, a stall, a start still queued) and 4 when something could not be read,
 even beside an open item. An unread count is never 0. The report lists each
 reason; `--json` prints the verdict.
+
+## Probes
+
+A check that needs no model turn is a `[[probe]]` in machine.toml: a command the Engine runs on a
+timer, which tells its agent only when it fails. A probe that passes costs no token.
+
+```toml
+# machine.toml
+[[probe]]
+name    = "disk"                    # told apart by its name; each is used once
+command = ["df", "-h", "/"]         # the program and its arguments, never a shell line
+every   = "10m"                     # at least 1m
+agent   = "hub"                     # the roster agent told when the command exits non-zero
+timeout = "30s"                     # optional, 30s unset, never past every
+```
+
+The command runs with a bare environment, in a folder of skein's own and within its timeout; skein
+does not sandbox what it does. `skein check` refuses an empty command, an unnamed agent, an `every`
+under a minute or not a time, a `timeout` past `every` and a name used twice, and warns of a probe
+whose agent this roster does not name: machine.toml is the whole machine's, so another project's
+roster may. Each fleet whose roster names the agent runs the probe.
+
+The Engine runs a probe `every` after its last run, which the fleet's database keeps, so a restart
+neither repeats a run nor skips one; `skein plan` names each one. While a fleet the Engine keeps has
+a probe, the Engine does not stop by itself, whatever `rest_after` says, since nothing else would
+run it. A command that exits 0 tells nobody. A non-zero exit sends its agent one note, with the exit code and the end of the output,
+redacted, as much of it as fits the note's 1,000 bytes, and wakes the agent as `skein release`
+does, inside the checks on a start; a stop still holds it down. It sends no more while the failure
+lasts, whatever the exit code becomes; the next pass re-arms it. A run that reads nothing (a
+program not found, a timeout, output past 8 MiB) wakes
+nobody: the first and the third in a row are a `probe.unread` line in the ledger.

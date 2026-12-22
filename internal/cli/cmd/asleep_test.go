@@ -302,7 +302,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 				return code
 			}
 			printPlan(pl)
-			plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(nil))
+			plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(t.Context(), nil))
 			return 0
 		})
 		return out
@@ -432,7 +432,7 @@ func TestUpRestartsAnOnDemandAgentTheHostRebootKilled(t *testing.T) {
 // memoryShort is a machine 150 MB short of its memory floor for one start.
 func memoryShort(t *testing.T) {
 	t.Helper()
-	mt := filepath.Join(envDirs(t).Config, "machine.toml")
+	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("[memory]\navailable = \"6G\"\n"), 0o600)
 	swap(t, &MachineInfo, func(string) machine.Info {

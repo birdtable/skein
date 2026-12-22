@@ -280,6 +280,7 @@ CREATE TABLE IF NOT EXISTS engine_runs (
   last_seen_at TIMESTAMPTZ NOT NULL,
   stopped_at TIMESTAMPTZ,
   stop_reason VARCHAR CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  rested BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (machine, started_at)
 );
 CREATE TABLE IF NOT EXISTS events (
@@ -666,6 +667,17 @@ CREATE TABLE IF NOT EXISTS prices (
   per_search DECIMAL(18, 9),
   version VARCHAR,
   PRIMARY KEY (model, from_day)
+);
+CREATE TABLE IF NOT EXISTS probe_runs (
+  project VARCHAR NOT NULL,
+  name VARCHAR NOT NULL,
+  last_run_at TIMESTAMPTZ NOT NULL,
+  failing_since TIMESTAMPTZ,
+  code BIGINT NOT NULL,
+  output VARCHAR NOT NULL,
+  unread BIGINT NOT NULL CHECK (unread >= 0),
+  why VARCHAR NOT NULL,
+  PRIMARY KEY (project, name)
 );
 CREATE TABLE IF NOT EXISTS projects (
   name VARCHAR NOT NULL,

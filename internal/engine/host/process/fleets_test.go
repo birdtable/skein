@@ -152,80 +152,119 @@ func TestFleetsFollowTheList(t *testing.T) {
 	}
 }
 
-// A fleet not owned is put on call by a Command: its worker is listed on
-// call, in the environment the Command's caller ran in, for the Command's
-// bound from the last one, and then not; a caller in another environment
-// is refused while it is on call. An owned
-// fleet's own worker answers its Commands, so it is never on call; another
-// roster under an owned name, or a name on call with another, is refused;
-// and a fleet owned once on call has its own worker in place of that one.
+// A Command gives a fleet not owned the worker every fleet has, not kept: it
+// is listed as the first Command had it until the engine stops, and a
+// Command from another shell or another copy of the roster changes nothing,
+// since the worker runs each from its own. An owned fleet has its worker;
+// another roster under an owned name is refused, and a name skein.toml does
+// not allow. Owned once it has a worker, a fleet is listed once, kept, and
+// let go it is not listed. Each owning and each letting go is told, so its
+// worker is.
 //
 // What it costs when this fails: a fleet never handed over gets no worker
-// for its Command, or one on call that never ends and makes rounds.
-func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
+// for its Command, two of them, or one that is changed for another between
+// two Commands.
+func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	f := NewFleets(func() time.Time { return at })
+	var told []string
+	f.tellsKept(func(fleet string) { told = append(told, fleet) })
 	acme, tidy, other := roster(t, "skein.toml"), roster(t, "tidy.toml"), roster(t, "other.toml")
 	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"} // the caller's, as its Command carries it
 	if _, err := f.Own(spec.Fleet{Name: "acme", File: acme}); err != nil {
 		t.Fatal(err)
 	}
-	workers := func() []spec.Fleet {
+	lists := func(when string, want ...spec.Fleet) {
 		t.Helper()
 		w, err := f.Workers()
 		if err != nil {
 			t.Fatal(err)
 		}
-		return w
+		if !slices.EqualFunc(w, want, func(a, b spec.Fleet) bool { return a.Same(b) && a.Kept == b.Kept }) {
+			t.Errorf("%s: the workers %+v, want %+v", when, w, want)
+		}
 	}
-	if err := f.OnCall("tidy", tidy, env); err != nil {
-		t.Fatalf("tidy on call: %v", err)
+	kept, reached := spec.Fleet{Name: "acme", File: acme, Kept: true}, spec.Fleet{Name: "tidy", File: tidy, Env: env}
+	for _, c := range []spec.Fleet{reached, {Name: "acme", File: acme, Env: env}, {Name: "tidy", File: tidy, Env: map[string]string{"PATH": "/usr/bin"}}, {Name: "tidy", File: other, Env: env}} {
+		if err := f.Reach(c.Name, c.File, c.Env); err != nil {
+			t.Errorf("a Command of %s from %s: %v, want it to have its worker", c.Name, c.File, err)
+		}
 	}
-	if err := f.OnCall("acme", acme, env); err != nil {
-		t.Errorf("acme, owned, on call: %v, want nothing to do", err)
+	lists("after four Commands", kept, reached)
+	f.keeping = &spec.KeepingBook{}
+	for _, name := range []string{"acme", "tidy"} {
+		f.keeping.Put(spec.Keeping{Fleet: name, State: spec.KeepingKept, Since: at})
 	}
-	want := []spec.Fleet{{Name: "acme", File: acme}, {Name: "tidy", File: tidy, Env: env, OnCall: true}}
-	if w := workers(); len(w) != 2 || !w[0].Same(want[0]) || !w[1].Same(want[1]) {
-		t.Errorf("the workers: %+v, want %+v", w, want)
+	if k := f.Keeping(); len(k) != 1 || k[0].Fleet != "acme" {
+		t.Errorf("the fleets the engine says it keeps: %+v, want acme alone: nobody handed tidy over", k)
 	}
-	if err := f.OnCall("acme", other, env); !errors.Is(err, door.ErrHeld) {
-		t.Errorf("acme on call from another roster: %v, want it held", err)
+	at = at.Add(24 * time.Hour)
+	lists("a day on", kept, reached)
+	if err := f.Reach("acme", other, env); !errors.Is(err, door.ErrHeld) {
+		t.Errorf("acme from another roster: %v, want it held", err)
 	}
-	// off the list, a fleet's refusal names that cause and the line that hands it over
-	offList := func(roster string) string {
-		return "The Engine isn't keeping tidy, so nothing restarts its agents or brings them back after a reboot. In " + filepath.Dir(roster) + ", run: skein up --apply --watch"
-	}
-	if err := f.OnCall("tidy", other, env); err == nil || err.Error() != offList(other) {
-		t.Errorf("tidy on call from another roster: %v, want %q", err, offList(other))
-	}
-	if err := f.OnCall("tidy", tidy, map[string]string{"PATH": "/usr/bin"}); err == nil || err.Error() != offList(tidy) {
-		t.Errorf("tidy on call for a caller in another environment: %v, want %q", err, offList(tidy))
-	}
-	if err := f.OnCall("Tidy!", tidy, env); !errors.Is(err, door.ErrInvalid) {
+	if err := f.Reach("Tidy!", tidy, env); !errors.Is(err, door.ErrInvalid) {
 		t.Errorf("a name skein.toml does not allow: %v", err)
 	}
 
-	at = at.Add(spec.EngineCommandBound - time.Second)
-	if err := f.OnCall("tidy", tidy, env); err != nil { // the next Command renews it
+	if _, err := f.Own(spec.Fleet{Name: "tidy", File: tidy, Env: env}); err != nil {
 		t.Fatal(err)
 	}
-	at = at.Add(spec.EngineCommandBound - time.Second)
-	if w := workers(); len(w) != 2 || !w[1].OnCall {
-		t.Errorf("a bound after the first Command and within the second's: %+v, want tidy on call", w)
+	reached.Kept = true
+	lists("tidy owned", kept, reached)
+	if _, err := f.LetGo("tidy"); err != nil {
+		t.Fatal(err)
 	}
-	at = at.Add(time.Second)
-	if w := workers(); len(w) != 1 || w[0].Name != "acme" {
-		t.Errorf("past the last Command's bound: %+v, want acme alone", w)
+	lists("tidy let go", kept)
+	if want := []string{"acme", "tidy", "tidy"}; !slices.Equal(told, want) {
+		t.Errorf("told %v, want %v: each owned and let go, and no Command", told, want)
 	}
+}
 
-	if err := f.OnCall("tidy", tidy, env); err != nil {
-		t.Fatal(err)
+// Whatever moves the fleets that have a worker wakes the workers' reading,
+// and what moves none does not: a fleet owned, its new environment, a
+// Command's worker, a let-go, and a restore, which may bring another list.
+//
+// What it costs when this fails: a fleet waits up to a minute for its
+// worker, or the Engine at rest reads its list over and over.
+func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
+	t.Parallel()
+	f := NewFleets(time.Now)
+	acme, tidy := roster(t, "skein.toml"), roster(t, "tidy.toml")
+	own := func(env map[string]string) func() error {
+		return func() error { _, err := f.Own(spec.Fleet{Name: "acme", File: acme, Env: env}); return err }
 	}
-	if _, err := f.Own(spec.Fleet{Name: "tidy", File: tidy}); err != nil {
-		t.Fatal(err)
+	reach := func() error { return f.Reach("tidy", tidy, nil) }
+	for _, c := range []struct {
+		what  string
+		do    func() error
+		wakes bool
+	}{
+		{"a fleet owned", own(nil), true},
+		{"the same fleet owned again", own(nil), false},
+		{"its new environment", own(map[string]string{"PATH": "/opt/bin"}), true},
+		{"a Command's worker", reach, true},
+		{"a second Command of it", reach, false},
+		{"a read of the workers", func() error { _, err := f.Workers(); return err }, false},
+		{"a let-go", func() error { _, err := f.LetGo("acme"); return err }, true},
+		{"a restore", func() error { _, _ = f.Restore(t.Context(), "", "/b/machine"); return nil }, true}, // refused, with no database; it wakes whatever came of it
+	} {
+		if err := c.do(); err != nil {
+			t.Fatalf("%s: %v", c.what, err)
+		}
+		if got := woken(f); got != c.wakes {
+			t.Errorf("%s wakes the workers' reading: %t, want %t", c.what, got, c.wakes)
+		}
 	}
-	if w := workers(); len(w) != 2 || w[1].Name != "tidy" || w[1].OnCall {
-		t.Errorf("tidy owned while on call: %+v, want its own worker, not on call", w)
+}
+
+// woken is whether f's workers' reading was woken since woken last looked.
+func woken(f *Fleets) bool {
+	select {
+	case <-f.listed:
+		return true
+	default:
+		return false
 	}
 }

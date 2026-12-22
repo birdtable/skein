@@ -9,7 +9,7 @@ import (
 // fuzzFloor is the fewest Fuzz targets the tree may hold. A PR that adds
 // a target raises it to the new count, and nothing lowers it. A count above it
 // is green: two PRs that each add one merge without a red.
-const fuzzFloor = 30
+const fuzzFloor = 34
 
 // fuzzFunc is a target's line, as go test finds one.
 var fuzzFunc = regexp.MustCompile(`(?m)^func Fuzz[A-Za-z0-9_]*\(`)

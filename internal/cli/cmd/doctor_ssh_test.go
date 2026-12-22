@@ -52,7 +52,7 @@ func TestDoctorListsTheSSHHostOnlyWhereMachineTomlChoseIt(t *testing.T) { //noli
 // writeMachine puts body in the test's own config home as machine.toml.
 func writeMachine(t *testing.T, body string) {
 	t.Helper()
-	dir := filepath.Join(envDirs(t).Config)
+	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

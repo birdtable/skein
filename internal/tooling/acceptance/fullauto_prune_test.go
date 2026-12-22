@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
@@ -57,11 +55,7 @@ func fullAutoPrune(t *testing.T) {
 		}
 	}
 	first := orphan("gone")
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = engine.LetGo(t.Context(), "tidy") }()
+	keptByTheEngine(t, dir, env, run)
 	gone("the Engine's first prune", first, 2*time.Minute)
 	later := orphan("left")
 	gone("the Engine's next prune, prune_every after the first", later, every+2*time.Minute)

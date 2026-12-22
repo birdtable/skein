@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -45,7 +46,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Dirs.State = filepath.Join(envDirs(t).State)
+	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
 	rows := sharedHooks(t, cfg.Dirs.State)
 	cfg.LastHooks = rowsOf(rows)
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{hooks: rows} })

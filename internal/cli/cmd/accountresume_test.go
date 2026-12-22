@@ -98,8 +98,8 @@ cap = 2
 builder = { kind = "builder", repo = "me/acme" }
 `)
 	work := t.TempDir()
-	machine := filepath.Join(envDirs(t).Config, "machine.toml")
-	writeFile(t, machine, "[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }]\n")
+	machine := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	writeFile(t, machine, "[accounts]\nhomes = [{ label = \"work\", dir = \""+work+"\" }]\n")
 	wt := p.worktree(t, "builder")
 	dryRun(t, false)
 	if o, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 {

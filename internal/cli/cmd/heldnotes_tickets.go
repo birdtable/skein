@@ -15,8 +15,8 @@ var ticketState = func(ctx context.Context, ticket string) (string, error) { //n
 // asked is fl with what the round's code takes from the command: where it
 // prints, whether it is a dry run, who runs it and how a ticket is read.
 func asked(fl *crew) *crew {
-	fl.Say, fl.Dry = func(f string, a ...any) { con.Info(f, a...) }, func() bool { return con.DryRun() }
-	fl.By, fl.TicketState, fl.Mail, fl.Start, fl.Stand = caller(), ticketState, mailbox{fl.Dirs}, starting{fl}, standing{fl}
+	fl.Say, fl.Dry = func(f string, a ...any) { fl.out().Info(f, a...) }, func() bool { return fl.out().DryRun() }
+	fl.By, fl.TicketState, fl.Mail, fl.Start, fl.Stand = caller(), ticketState, mailbox{fl.Dirs, &fl.focus}, starting{fl}, standing{fl}
 	fl.Again = fl.again
 	return fl
 }

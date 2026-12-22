@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -162,6 +163,39 @@ func TestUnendedCountsTheStartsSinceSkeinLastEndedARun(t *testing.T) {
 	for _, end := range []string{Closed, Parked, Requested, Expired} {
 		if got := Unended(append(lines, line(7, "hub", end)), "hub"); got != nil {
 			t.Errorf("%s ended the last run, and: %v", end, got)
+		}
+	}
+}
+
+// A note posted to an agent, the count of one from outside its chain, one
+// left held or dropped, and what a focus on the agent held say nothing of
+// its run, nor do a guard's answer, a budget's warning, a probe's failure and
+// an event the Engine was not told of: the walks and the index answer of its last start and its close
+// what they answered before the line.
+//
+// What it costs when this fails: an agent sent any note since its start is
+// no longer known to have run, so a reboot that took it down is not read as
+// a crash and nothing restarts it, and restart_after counts from no start;
+// and one closed, then sent a note, is closed again every round.
+func TestANoteChangesNothingTheLedgerSaysOfARun(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	started := []Line{{Seq: 1, Hash: "1", At: at, Agent: "lead-1", Action: Started}}
+	closed := append(slices.Clone(started), Line{Seq: 2, Hash: "2", At: at.Add(time.Minute), Agent: "lead-1", Action: Closed})
+	for _, note := range []string{Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou,
+		spec.LedgerDecision, spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed} {
+		for name, before := range map[string][]Line{"started": started, "closed": closed} {
+			n := len(before) + 1
+			after := append(slices.Clone(before), Line{Seq: int64(n), Hash: "note", At: at.Add(time.Hour), Agent: "lead-1", Action: note})
+			if got, want := LastRan(after, "lead-1"), LastRan(before, "lead-1"); !got.Equal(want) {
+				t.Errorf("%s, then %s: last ran %v, want %v as before the note", name, note, got, want)
+			}
+			if got, want := ClosedSince(after, "lead-1"), ClosedSince(before, "lead-1"); got != want {
+				t.Errorf("%s, then %s: closed %v, want %v as before the note", name, note, got, want)
+			}
+			x := &Index{agents: map[string]*folds{}}
+			fed(t, x, after)
+			answersAsWalks(t, x, after, name+", then "+note)
 		}
 	}
 }

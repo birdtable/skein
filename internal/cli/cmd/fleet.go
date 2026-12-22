@@ -6,8 +6,12 @@ package cmd
 // World the planner reads, R4's guards in order, and the start's files.
 
 import (
+	"cmp"
+	"context"
 	"errors"
 	"time"
+
+	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -17,11 +21,13 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/talk"
 )
 
 // The seams the fleet commands read the machine through, which the tests
@@ -49,7 +55,12 @@ type crew struct {
 	// ledger is the fleet's ledger as the round took it (takeLedger), which
 	// every reader in the round reads; nil outside a round.
 	ledger *ledger.Taken
-	found  account.Found
+	// once is the fleet's ledger as a command's one read takes it, on the
+	// first ask (ledgerOnce); nil outside such a read.
+	once func() ledger.Taken
+	// focus is the command's last read of the operator's focus (mailbox).
+	focus talk.Taken
+	found account.Found
 	// report is the status the world was read from, with its runtime readings.
 	report  StatusReport
 	budgets budgetsKept
@@ -58,9 +69,13 @@ type crew struct {
 	// turn is the fleet's turn the command holds, which its starts step
 	// out of while they launch; nil for a round, which holds its own.
 	turn *heldTurn
+	// of is the agents the round read, none where it read the whole fleet.
+	of []string
 	// phaseAhead is plan's and up's fresh phase read, begun before the
 	// fleet's read (aheadPhase); nil until then.
 	phaseAhead *lifecycle.PhaseAhead
+	// lines is a round's own session (roundLines), nil for the process's.
+	lines *look.Session
 }
 
 // openFleet reads the project at file: its config, kept while its files
@@ -68,7 +83,12 @@ type crew struct {
 // the machine's config homes, with d the folders its command read at its
 // start. A failure has been printed, and code says how.
 func openFleet(d paths.Dirs, file string) (*crew, int) {
-	t, code := keptTree(d, file)
+	return openFleetIn(context.Background(), d, file) //nolint:forbidigo // a command a person runs, in the process's own environment
+}
+
+// openFleetIn is openFleet in the environment ctx carries.
+func openFleetIn(ctx context.Context, d paths.Dirs, file string) (*crew, int) {
+	t, code := keptTree(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if t == nil {
 		return nil, code
 	}
@@ -76,11 +96,11 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("%s: %v", t.Formation.Path(), err))
 	}
-	found, homes, _, err := machineHomes(d)
+	found, homes, _, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not find Claude's config homes: %v", err))
 	}
-	cswap, err := account.Dir()
+	cswap, err := switcherIn(ctx)
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where the account switcher keeps its files: %v", err))
 	}
@@ -140,9 +160,27 @@ func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 	}}, nil
 }
 
+// callerOf is who runs the command of ctx, as caller names them: the caller
+// of the Command ctx carries, else this process's.
+func callerOf(ctx context.Context) string {
+	if a := commandOf(ctx); a != nil {
+		return cmp.Or(a.agent, formation.Operator)
+	}
+	return caller()
+}
+
+// callerUnread is who runs work that names no caller in a process of several
+// fleets. No agent can have the name, since a roster refuses it with its
+// space, and it is not the operator's, so a check of who asks refuses it.
+const callerUnread = "caller unread"
+
 // caller is who runs this command: the agent whose session it is, or the
-// operator.
+// operator. A process of several fleets is no agent's session and no
+// person's command, so there it is callerUnread.
 func caller() string {
+	if environ.Several() {
+		return callerUnread
+	}
 	if a := agentEnv(); a != "" {
 		return a
 	}

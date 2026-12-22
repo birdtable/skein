@@ -400,6 +400,11 @@ func (w *Writer) LedgerAfter(ctx context.Context, machine string, after uint64, 
 	return w.s.LedgerAfter(ctx, machine, after, out)
 }
 
+// LedgerPicked reads the database directly, as Store's does.
+func (w *Writer) LedgerPicked(ctx context.Context, machine string, pick spec.LedgerPick, out io.Writer) error {
+	return w.s.LedgerPicked(ctx, machine, pick, out)
+}
+
 // LedgerLines reads the database directly, as Store's does.
 func (w *Writer) LedgerLines(ctx context.Context, machine string, out io.Writer) error {
 	return w.s.LedgerLines(ctx, machine, out)

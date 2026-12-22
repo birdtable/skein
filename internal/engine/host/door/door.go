@@ -11,9 +11,11 @@ package door
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -68,11 +70,32 @@ func Record(state, addr string) error {
 	return nil
 }
 
+// RecordStop writes s beside the socket's record in state, whose folder
+// Record made private: how the engine's last run ended, for a client that
+// finds it down.
+func RecordStop(state string, s spec.EngineStop) error {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(state, Folder, spec.EngineStopFile)
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return err
+	}
+	if err := filewrite.File(file, append(b, '\n'), filewrite.Mode(Mode)); err != nil {
+		return fmt.Errorf("skein-engine's last stop %s: %w", file, err)
+	}
+	return nil
+}
+
 // A Door is the listening socket and the Keeper its calls reach.
 type Door struct {
 	l *listen.Listener
 	k Keeper
 	c *commands
+	// calls is who calls it (callers.go).
+	calls *callers
+	stats *routeStats
 }
 
 // Open listens at Name in folder, an absolute path, its calls answered by
@@ -129,7 +152,7 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
 	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
-	return &Door{l: l, k: k, c: newCommands(time.Now)}, nil
+	return &Door{l: l, k: k, c: newCommands(time.Now), calls: newCallers(time.Now), stats: newRouteStats(time.Now)}, nil
 }
 
 // Addr is the socket's path.
@@ -142,15 +165,39 @@ func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(serving(d.k, d.c, stop)), o)
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, stop))), o)
 	return errors.Join(err, d.l.Close())
 }
 
-// Ended is told that the worker asking by queue, a fleet's name or its
-// spec.OnCallQueue, ended, why: each Command it took and did not answer is
-// answered not done, since it may be partly applied, and its caller waits
-// no longer. Whoever runs the workers tells it each end (spec.Workers).
-func (d *Door) Ended(queue, why string) { d.c.ended(queue, why) }
+// Asked is one caller with a call open now, by the name it gives itself, ""
+// for none, and when the last call that ended did. The Engine's own calls
+// are no caller's.
+func (d *Door) Asked() (open string, last time.Time) { return d.calls.asked() }
+
+// Hold has the calls that come wait until LetIn, false where one is open or
+// ended since the last Asked; LetIn lets them go on, or refuses them, gone,
+// as an Engine that is down.
+func (d *Door) Hold() bool { return d.calls.hold() }
+
+// LetIn ends a Hold.
+func (d *Door) LetIn(gone bool) { d.calls.letIn(gone) }
+
+// LastRound is the last round fleet's worker told, false where none did.
+func (d *Door) LastRound(fleet string) (spec.EngineRound, bool) { return d.stats.lastRound(fleet) }
+
+// Ended is told that fleet's worker ended, why: each Command it took and did
+// not answer is answered not done, since it may be partly applied, and its
+// caller waits no longer. Whoever runs the workers tells it each end
+// (spec.Workers).
+func (d *Door) Ended(fleet, why string) { d.c.ended(fleet, why) }
+
+// Kept is told each time fleet is owned or let go: its worker's wait for a
+// Command ends, and the worker is told which.
+func (d *Door) Kept(fleet string) {
+	d.c.mu.Lock()
+	defer d.c.mu.Unlock()
+	d.c.wakes(fleet)
+}
 
 // Close closes a socket never served, removing it; Serve closes its own.
 func (d *Door) Close() error { return d.l.Close() }

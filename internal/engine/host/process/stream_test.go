@@ -135,4 +135,29 @@ func TestTheStreamKeepsTheAgentAndWhatEachMoveNames(t *testing.T) {
 	if first.Agent != "hub" || first.What != spec.SpoolToolBefore {
 		t.Errorf("a move as it came: %+v", first)
 	}
+	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	begun := spec.Moved{Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolSessionStart, At: at, Source: "resume"}
+	late := begun
+	late.At, late.Source = at.Add(-time.Hour), "startup" // taken in after the newer one
+	s.moved("acme", []spec.Moved{begun, late})
+	if m := next(t, slow); !m.At.Equal(at) || m.Source != "resume" {
+		t.Errorf("folded with one taken in late: %+v, want the newer's time and source", m)
+	}
+}
+
+// A stale reading is a move on the stream, naming its fleet.
+//
+// What it costs when this fails: the fleet's worker never hears that a read
+// found its reading stale.
+func TestAStaleReadingIsAMoveOnTheStream(t *testing.T) {
+	t.Parallel()
+	f := &Fleets{stream: newStream(func() []string { return nil })}
+	moved, err := f.Follow(t.Context(), spec.StreamCursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.ReadingStale("acme")
+	if m := next(t, moved); what(m) != "acme/"+spec.MovedReading {
+		t.Errorf("the move is %+v", m)
+	}
 }
