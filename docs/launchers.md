@@ -47,8 +47,10 @@ knows nothing of. It marks from what its own hook tells it, and runs again only 
 session that hook named. So skein starts an agent through a script of its own, whose hook hands
 Superset's what the agent does and never which session it is: the marks stay, and a click on an old
 tab opens a plain shell at most. The agent's own `superset` calls keep Superset's real folder, which
-holds its login. Where Superset has no such hook, or it has moved, the agent runs without a mark;
-`skein status` and `skein tui` show its state either way.
+holds its login. One by its full path goes through a link to the same login, which Superset 2.0.21
+follows; under a Superset that puts a new file in the link's place, that one login stays in the
+agent's folder, and its next start has no mark. Where Superset has no such hook, or it has moved,
+the agent runs without a mark; `skein status` and `skein tui` show its state either way.
 
 A start closes an old terminal skein made for the agent only while Superset lists it as ended, asked
 again right before the close, and so does the close a round makes of an agent that died. One

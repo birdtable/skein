@@ -154,3 +154,54 @@ func TestAnAgentRunsWhereSupersetHasNoHook(t *testing.T) {
 		})
 	}
 }
+
+// A login file of its own in the agent's folder means this Superset puts a new
+// file where a link stood, so the person's folder no longer gets what an
+// agent's call writes. A start keeps that file, and gives the agent Superset's
+// real folder from then on, with no mark.
+//
+// What it costs when this fails: a start throws a new login away, or the
+// person's Superset is signed out by an agent's call.
+func TestALoginWrittenInTheAgentsFolderIsKept(t *testing.T) {
+	t.Parallel()
+	home, _ := supersetHome(t)
+	script, err := (&Launcher{Records: isolate.TempDir(t)}).agentScript("acme", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ranAs(t, home, script, "true")
+	ours := filepath.Join(filepath.Dir(script), "home")
+	for _, name := range []string{"config.json", "other.json"} {
+		if err := os.WriteFile(filepath.Join(home, name), []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(ours, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keeps := func(name string) {
+		t.Helper()
+		if b, err := os.ReadFile(filepath.Join(ours, name)); err != nil || string(b) != "new\n" {
+			t.Errorf("%s is %q, %v; want the new one kept", name, b, err)
+		}
+	}
+	write := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(ours, name), []byte("new\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("other.json")
+	ranAs(t, home, script, "true")
+	keeps("other.json")
+
+	if err := os.RemoveAll(filepath.Join(ours, "config.json")); err != nil {
+		t.Fatal(err)
+	}
+	write("config.json")
+	got := ranAs(t, home, script, `echo "ran home=$SUPERSET_HOME_DIR ids=$SUPERSET_TERMINAL_ID."`)
+	if want := "ran home=" + filepath.ToSlash(home) + " ids=."; !strings.Contains(got, want) {
+		t.Errorf("said %s, want %s", got, want)
+	}
+	keeps("config.json")
+}

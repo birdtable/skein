@@ -23,8 +23,10 @@ import (
 const scriptName = "agent.sh"
 
 // agentText runs a program in a Superset terminal. The rest of Superset's
-// folder is linked, for what else reads it there. Where Superset has no hook
-// the program runs all the same.
+// folder is linked, for what else reads it there: Superset 2.0.21 writes its
+// login, and the lock beside it, where the link leads. A file that is no link
+// was written here, and is never written over. Where Superset has no hook the
+// program runs all the same.
 const agentText = `#!/bin/sh
 # Written by skein: it starts an agent whose hook tells Superset what the agent
 # does, and never which session it is.
@@ -32,13 +34,19 @@ here=$(cd "$(dirname "$0")" && pwd)
 home=${SUPERSET_HOME_DIR:-$PARADEV_HOME_DIR}
 term=${SUPERSET_TERMINAL_ID:-$PARADEV_TERMINAL_ID}
 unset HOOKNAMES
+login=$here/home/config.json
+if [ -e "$login" ] && [ ! -L "$login" ]; then
+  # this Superset puts a new file where a link stood: a login written here would
+  # never reach the person's, so the agent has Superset's own folder and no mark
+  home=
+fi
 if [ -n "$here" ] && [ -n "$term" ] && [ -n "$home" ] && [ "$home" != "$here/home" ] && [ -x "$home/hooks/notify.sh" ]; then
   for e in "$home"/* "$home"/.[!.]* "$home"/hooks/*; do
     name=${e#"$home"/}
     at=$here/home/$name
     case $name in hooks | hooks/notify.sh) continue ;; esac
     [ -e "$e" ] || continue
-    if [ -d "$at" ] && [ ! -L "$at" ]; then continue; fi
+    if [ -e "$at" ] && [ ! -L "$at" ]; then continue; fi
     ln -sfn "$e" "$at" 2>/dev/null
   done
   SKEIN_SUPERSET_HOME=$home
