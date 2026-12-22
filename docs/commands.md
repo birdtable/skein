@@ -51,7 +51,7 @@ under it; a top agent and a person act on anyone.
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
 | `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein doctor` | what this machine gives skein, read-only |
-| `skein prune` | the agents' folders in skein's state that may go; an agent's stay while a session works in its folder or below it |
+| `skein prune` | the agents' folders in skein's state that may go; an agent's stay while a session works in its folder or below it. It says why each kept folder stays and how much would be freed, then asks; `--yes` answers in advance, `--dry-run` lists and exits 0, and with no terminal and no `--yes` it exits 2. An agent is refused |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. With `--tier TIER` it asks this machine's job history for a green run that proves the tier on the tree (`[jobs.NAME.proves]`), which a repo's own hook can ask before its tier. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
@@ -72,6 +72,10 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer |
 | `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
+| `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
+| `skein data backup` | `skein backup`, below |
+| `skein data restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
+| `skein data export` | write every table of the fleet's database to Parquet with `--apply`; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |
 | `skein restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, and with `--apply` put it in the database's place; `--from` names the backups' folder (else `to` under `[backup]`), `--backup` the backup the plan named, refused once it is no longer the newest, and `--machine` restores the machine's own database |
@@ -100,9 +104,16 @@ one day only.
 **Exporting.** `skein export <fleet> --apply` has `skein-engine` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
 rows and a sum of the files. The Engine checks the folder against its sum before it answers.
-`--name` names the folder, the time in UTC when unset.
+`--name` names the folder, the time in UTC when unset. `skein data export --to <folder>` puts it in
+that folder instead, named for the fleet and the time: the Engine writes it beside the database,
+copies it there, checks the copy and removes the first.
 
-**Restoring.** `skein restore --apply` has the Engine put the newest backup in the fleet
+**Restoring.** `skein data restore` asks for the backup's name, typed in full, before anything
+moves. `--yes` answers in advance; where ledger lines were written after the backup, or can't be
+counted, it is refused unless `--backup` names that backup too. With no terminal and no `--yes` it
+exits 2. `--dry-run` and `--json` give the plan alone.
+
+`skein restore --apply` has the Engine put the newest backup in the fleet
 database's place, keep the replaced one beside it, write one `gap` line in the restored ledger
 naming the backup's time, and check the ledger's chain. `skein restore --machine` does the same
 for the machine's own database, which holds no ledger, so there is no `gap` line and no chain to
