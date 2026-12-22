@@ -88,6 +88,13 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			t.Helper()
 			file := acme(t)
 			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
+			// the README's fleet is kept by the Engine and its notices reach its
+			// operator, so status has nothing to warn of
+			t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
+			machineToml(t, "[notify]\nntfy = \"https://box.example.com/acme\"\n")
+			if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, file)}); err != nil {
+				t.Fatal(err)
+			}
 			return func() int { return Status(envDirs(t), StatusOptions{File: file, Tree: true}) }
 		}},
 		{"init", "skein init", true, func(t *testing.T) func() int {

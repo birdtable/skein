@@ -91,10 +91,10 @@ type Fleets struct {
 	say  func(format string, a ...any)
 	keep func(spec.Fleet) error
 	drop func(name string) error
-	// unread is whether the list could not be read when last followed, and
-	// refused each listed fleet's refusal, so each is said once.
+	// unread is whether the list could not be read when last followed, so it
+	// is said once, and refused each listed fleet that is not owned, and why.
 	unread  bool
-	refused map[string]string
+	refused map[string]unkept
 	// reached is each fleet a Command gave a worker, by name, until it is
 	// owned (Reach), and keptMoved, where set, is told each fleet owned or
 	// let go, with mu held: it must not call back.
@@ -129,7 +129,7 @@ type Fleets struct {
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
-		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, reached: map[string]spec.Fleet{}}
+		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}}
 	f.stream = newStream(f.ownedNames)
 	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
@@ -273,6 +273,7 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 	f.owned[fl.Name] = spec.EngineFleet{Name: fl.Name, File: fl.File, Since: f.now().UTC()}
 	f.env[fl.Name] = fl.Env
 	delete(f.reached, fl.Name)
+	delete(f.refused, fl.Name)
 	f.moved(fl.Name)
 	return nil
 }
@@ -282,7 +283,14 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 // the next start to own.
 func (f *Fleets) restore(listed []spec.Fleet, say func(format string, a ...any)) {
 	for _, fl := range listed {
-		if _, err := f.own(fl, false); err != nil && say != nil {
+		_, err := f.own(fl, false)
+		if err == nil {
+			continue
+		}
+		f.mu.Lock()
+		f.refused[fl.Name] = unkept{name: fl.Name, file: fl.File, why: err.Error()}
+		f.mu.Unlock()
+		if say != nil {
 			say("%s is on the list of fleets this engine owns, and is not owned: %v", fl.Name, err)
 		}
 	}
@@ -313,6 +321,7 @@ func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format strin
 	for _, l := range listed {
 		byName[l.Name] = l
 	}
+	maps.DeleteFunc(f.refused, func(name string, _ unkept) bool { _, ok := byName[name]; return !ok })
 	f.letGoUnlisted(byName, say)
 	f.ownListed(listed, say)
 }
@@ -353,11 +362,10 @@ func (f *Fleets) ownListed(listed []spec.Fleet, say func(format string, a ...any
 			err = f.take(l, false)
 		}
 		switch {
-		case err != nil && f.refused[l.Name] != err.Error():
-			f.refused[l.Name] = err.Error()
+		case err != nil && f.refused[l.Name].why != err.Error():
+			f.refused[l.Name] = unkept{name: l.Name, file: l.File, why: err.Error()}
 			say("%s is on the list of fleets this engine owns, and is not owned: %v", l.Name, err)
 		case err == nil:
-			delete(f.refused, l.Name)
 			say("%s is on the list of fleets this engine owns, so it owns it", l.Name)
 		}
 	}

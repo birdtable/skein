@@ -76,7 +76,7 @@ login or `skein engine start`. Command by command:
 |---|---|
 | `skein up`, `start`, `run`, `park`, `send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
-| `skein report`, `usage`, `job history`, `export --apply` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `report` and `usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` and `export` have nothing else to print and exit 4 |
+| `skein report`, `usage`, `job history`, `export --apply`, `data`, `data restore` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `report` and `usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history`, `export` and `data` have nothing else to print and exit 4 |
 | `skein stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
 | `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
@@ -84,7 +84,7 @@ login or `skein engine start`. Command by command:
 | `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
 | `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
-| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history` or `export --apply` says the past is unread and ends not ready (exit 4) |
+| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history`, `data` or `export --apply` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -264,7 +264,8 @@ over with `skein up --apply --watch` has it from then on; any other gets it with
 `send` or other command that acts, and keeps it until the Engine stops. The worker sleeps until the
 Engine hands it a command, and the Engine tells it when the fleet is handed over: it makes rounds
 only from then until `skein down` takes the fleet back, which ends the worker, so a fleet nobody
-handed over is never reconciled. Such a fleet's
+handed over is never reconciled. The Engine tells that fleet's leads so once, after 3 minutes, while
+their sessions run, and `skein status` says it while an agent is up. Such a fleet's
 commands each run from the roster and in the environment of the shell they were typed in; a fleet
 handed over runs them in the environment it was handed over with. A worker is replaced only when its
 fleet is handed over from another roster file or environment than the worker runs with.

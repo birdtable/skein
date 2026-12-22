@@ -65,6 +65,23 @@ type Verdict struct {
 	// PastLimit is a full account --past-limit let through: the start runs,
 	// and its ledger line says so.
 	PastLimit bool `json:"past_limit,omitempty"`
+	// Level is where a counted limit stands, nil for a guard that counts
+	// nothing and for a count not read.
+	Level *Level `json:"level,omitempty"`
+}
+
+// A Level is a counted limit: how many run, the most that may, and, of the
+// machine's places, how many other fleets' floors keep.
+type Level struct {
+	Used int `json:"used"`
+	Max  int `json:"max"`
+	Kept int `json:"kept,omitempty"`
+}
+
+// At is v with its limit's level: used of most.
+func (v Verdict) At(used, most int) Verdict {
+	v.Level = &Level{Used: used, Max: most}
+	return v
 }
 
 // A Held is a process other than the agent's own that holds the session a

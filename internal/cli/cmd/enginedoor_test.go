@@ -20,6 +20,7 @@ type fakeDoor struct {
 	own, letGo  []string
 	ownErr, err error
 	owned       []spec.EngineFleet
+	refused     map[string]string
 	// sent is each Command handed to it; applied, where set, is what its
 	// worker did with one, and with none set it has no worker; applyErr is
 	// a Command sent whose answer failed.
@@ -56,7 +57,7 @@ func (f *fakeDoor) Fleets(context.Context) (spec.EngineFleets, error) {
 	if f.upAt == 0 {
 		return spec.EngineFleets{}, spec.ErrEngineDown
 	}
-	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: f.owned}, nil
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: f.owned, Refused: f.refused}, nil
 }
 
 func (f *fakeDoor) Up(context.Context) error {

@@ -86,10 +86,12 @@ type EngineFleet struct {
 }
 
 // EngineFleets answers an own, a let-go and the read of what the engine
-// owns: every fleet it owns after the call, by name.
+// owns: every fleet it owns after the call, by name. Refused is why it does
+// not own each fleet its list names all the same, by name.
 type EngineFleets struct {
-	Contract int           `json:"contract"`
-	Fleets   []EngineFleet `json:"fleets"`
+	Contract int               `json:"contract"`
+	Fleets   []EngineFleet     `json:"fleets"`
+	Refused  map[string]string `json:"refused,omitempty"`
 }
 
 // EngineRefusal is a request the engine refused, and why.

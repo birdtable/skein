@@ -68,7 +68,7 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 	beats, tok, toks := 0, int64(0), false
 	day := w.now.Truncate(24 * time.Hour)
 	accts := map[string]bool{}
-	working, read := 0, false
+	working, unknown, read := 0, 0, false
 	for i, ag := range p.agents {
 		a := snap.Agents[i] // the declared agents come first, in roster order
 		if contract.State(a.State).Running() {
@@ -77,7 +77,11 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 		// An unknown state is not counted as not working, since unread is not
 		// idle; when no
 		// agent's was read, the count is unread.
-		read = read || a.State != string(contract.Unknown)
+		if a.State == string(contract.Unknown) {
+			unknown++
+		} else {
+			read = true
+		}
 		if a.State == string(contract.Working) {
 			working++
 		}
@@ -102,6 +106,7 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 			}
 		}
 	}
+	s.Unread = new(unknown)
 	if read || len(p.agents) == 0 {
 		s.Working = ptr(working)
 	}
