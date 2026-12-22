@@ -69,6 +69,33 @@ func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 	}
 }
 
+// A push whose repo is set apart from its folder can't be read, so it is
+// held where the phase holds any repo, though the session's own folder is
+// the one repo let through.
+//
+// What it costs when this fails: a push of a held repo lands from a session
+// that sits in an allowed one.
+func TestAPushWhoseRepoIsSetAsideIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, line string }{
+		{"GIT_DIR=", "GIT_DIR=/work/shop/.git git push"},
+		{"a value the shell expands", "GIT_DIR=$d git push"},
+		{"--git-dir", "git --git-dir=/work/shop/.git push"},
+		{"env -C", "env -C /work/shop git push"},
+		{"in a skein job", "skein job push -- env -C /work/shop git push origin x"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := newGuardWorld(t, "builder-2", pausedFile)
+			w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil }
+			r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: driven(c.line), Cwd: "/work/hq"}, nil, w.d)
+			if !strings.Contains(r.Deny, "can't be read") {
+				t.Errorf("%q: denied %q, want it held as unread", c.line, r.Deny)
+			}
+		})
+	}
+}
+
 // skein job runs what follows its --, so a push there is held as one is:
 // by the phase, by a deny rule of the roster's, and by the landing rule.
 //

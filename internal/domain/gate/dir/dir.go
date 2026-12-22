@@ -37,8 +37,8 @@ type Command struct {
 	// among them for the cwd; nil when no cd came before it.
 	Maybe []string
 	// Unknown is why the directory can't be read, "" when it can: a cd or -C to a word the shell
-	// expands, cd with no directory or to -, popd, or git's --git-dir or --work-tree, which
-	// name a repo that is not the directory's.
+	// expands, cd with no directory or to -, popd, or a repo that is not the directory's: git's
+	// --git-dir or --work-tree, GIT_DIR and its like, or env's -C (elsewhere.go).
 	Unknown string
 }
 
@@ -55,6 +55,7 @@ func Of(line string) ([]Command, error) {
 		return nil, err
 	}
 	var cds []step
+	aside := setAside(cmds)
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
 		w := gate.Named(c.Words)
@@ -74,6 +75,9 @@ func Of(line string) ([]Command, error) {
 			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, own)
 			if cmd.Unknown == "" {
 				cmd.Unknown = unknown
+			}
+			if cmd.Unknown == "" {
+				cmd.Unknown = aside
 			}
 		default:
 			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
