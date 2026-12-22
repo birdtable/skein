@@ -117,7 +117,7 @@ func TestARestoreThatFailsAtTheEndLosesNothing(t *testing.T) {
 	}
 	// a hard stop leaves the writes in the database's log
 	database := filepath.Join(stopped, "fleet.duckdb")
-	killAt(t, killMarker, "after-commit", database)
+	killAt(t, "after-commit", database)
 	copied(t, database, whole)
 	copied(t, database+".wal", whole+".wal")
 	want := shape(t, whole)
