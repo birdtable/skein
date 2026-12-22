@@ -26,8 +26,10 @@ type Bound struct {
 	// CommandHome is the home a command put the agent on, "" for none, and
 	// By the binding's word for that.
 	CommandHome, By string
-	// PID is the binding's own process, nil where none is recorded.
-	PID *int
+	// PID is the binding's own process, nil where none is recorded, and
+	// PIDStart when it started, "" where that was not.
+	PID      *int
+	PIDStart string
 	// Adopted is a binding adopt wrote, and Closed one it wrote of a session
 	// already closed.
 	Adopted, Closed bool
@@ -138,9 +140,16 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.observeEnds(&c.World, h)
 	c.observeCrash(&c.World, h)
 	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads, git's status of a folder, are bounded
-	if c.Watching && c.Mark.Taken() {
-		c.keepWorld()
+	c.ReadAt = c.now()
+	c.KeepRead()
+}
+
+// now is c's clock, the machine's where c has none.
+func (c *Crew) now() time.Time {
+	if c.Now == nil {
+		return time.Now()
 	}
+	return c.Now()
 }
 
 // begin is a read's start, what costs little: the world of the roster's
@@ -217,16 +226,7 @@ func (c *Crew) countHeld(ctx context.Context, w *plan.World, host Host, held []s
 		roster[a.Name] = true
 	}
 	for i, s := range c.States(ctx, held) {
-		h, hold, err := held[i], s.Hold, s.Err
-		o := plan.Observed{Handle: h}
-		switch {
-		case err != nil || hold.Is == spec.HoldUnread:
-			o.Held, o.State, o.Why = true, contract.Unknown, fmt.Sprintf("the launcher could not say whether it still runs: %v", err)
-		case hold.Is == spec.HoldHeld:
-			o.Held = true
-		default:
-			o.Dead, o.Exit, o.Kept = true, hold.Exit, kept(c.Launcher, h.Launcher)
-		}
+		h, o := held[i], c.observedAs(held[i], s)
 		w.Observed[h.Agent] = o
 		if o.Dead {
 			continue
@@ -250,6 +250,21 @@ func (c *Crew) countHeld(ctx context.Context, w *plan.World, host Host, held []s
 			w.Fleet.ByTeam[tm]++
 		}
 	}
+}
+
+// observedAs is the session at h as its launcher's word s on it says: held,
+// held with its state unknown where it could not say, or dead.
+func (c *Crew) observedAs(h spec.Handle, s HeldState) plan.Observed {
+	o := plan.Observed{Handle: h}
+	switch {
+	case s.Err != nil || s.Hold.Is == spec.HoldUnread:
+		o.Held, o.State, o.Why = true, contract.Unknown, fmt.Sprintf("the launcher could not say whether it still runs: %v", s.Err)
+	case s.Hold.Is == spec.HoldHeld:
+		o.Held = true
+	default:
+		o.Dead, o.Exit, o.Kept = true, s.Hold.Exit, kept(c.Launcher, h.Launcher)
+	}
+	return o
 }
 
 // commandBound is ag on the home a command put it on, while its binding b (read
@@ -320,7 +335,7 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 	o.BoundSize = h.Size(o.Home, o.Session)
 	h.Holders(o, reads)
 	if b, err := h.Bound(agent); err == nil && b.PID != nil {
-		o.OwnPID = *b.PID
+		o.OwnPID, o.OwnStart = *b.PID, b.PIDStart
 	}
 }
 

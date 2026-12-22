@@ -37,7 +37,7 @@ func feedRound(ctx context.Context, feed *appcapture.Feed, fl *crew) {
 	cands, _ := candidates(ctx, fl.Dirs, fl.Roster)
 	var agents []appcapture.Agent
 	for _, c := range cands {
-		if c.Dir != "" {
+		if c.Dir != "" && fl.readNow(c.Agent) {
 			live := transcriptOf(c.Binding)
 			agents = append(agents, appcapture.Agent{Name: c.Agent, Folders: rd.Folders(statusread.HomeDirs(fl.Homes), c.Dir, live), Live: live})
 		}

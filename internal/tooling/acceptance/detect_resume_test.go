@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // Through the binary against the fake tmux: a parked builder whose last reply
@@ -17,6 +19,7 @@ import (
 // or a conversation is dropped because its size was not read.
 func TestAContextPastResumeMaxStartsFreshAndAnUnreadOneResumes(t *testing.T) {
 	t.Parallel()
+	unreadContextStaysUnread(t)
 	_, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -43,5 +46,20 @@ func TestAContextPastResumeMaxStartsFreshAndAnUnreadOneResumes(t *testing.T) {
 	writeFile(t, tx, "{}\n")
 	if r := run("start", "builder"); !strings.Contains(r.Out(), "resume: its conversation") || strings.Contains(r.Out(), "resume_max") {
 		t.Errorf("an unread context: exit %d:\n%s", r.Code, r.Out())
+	}
+}
+
+// unreadContextStaysUnread holds the half no plan's words show, since a
+// context of 0 and an unread one both resume: what the detector hands the plan
+// for a context that was not read is unread, never 0.
+func unreadContextStaysUnread(t *testing.T) {
+	t.Helper()
+	w := plan.World{Observed: map[string]plan.Observed{}}
+	observe.Ends(&w, observe.Endings{
+		Log:     func() (observe.EndLog, error) { return nil, os.ErrNotExist },
+		Context: func(string) (int64, bool) { return 0, false },
+	})
+	if used, ok := w.Context("builder"); ok {
+		t.Fatalf("an unread context reads %d tokens", used)
 	}
 }

@@ -267,7 +267,7 @@ func (c *Crew) keepWorld() {
 		return
 	}
 	project := c.Roster.Project
-	if s, ok := c.Snapshot(c.Now(), c.Mark); ok && m.KeepMeasure(project, observed, s) == nil {
+	if s, ok := c.Snapshot(c.ReadAt, c.Mark); ok && m.KeepMeasure(project, observed, s) == nil {
 		return
 	}
 	_ = m.DropMeasure(project, observed) //nolint:errcheck // a world the cache keeps is refused by its age, as above
