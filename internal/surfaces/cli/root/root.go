@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -67,7 +68,7 @@ func exitFor(err error) int {
 }
 
 // unknownCommand is the root's Args: a word that is no command is a typo,
-// answered with the commands it is close to. Prefix matching stays
+// answered with the commands it is close to (closeTo). Prefix matching stays
 // off, so a near word is only ever suggested, never run. cobra's
 // SuggestionsFor reads an unset SuggestionsMinimumDistance as 0, no edit at
 // all, so the root sets its own.
@@ -76,10 +77,29 @@ func unknownCommand(c *cobra.Command, args []string) error {
 		return nil
 	}
 	msg := fmt.Sprintf("unknown command %q for %q", args[0], c.CommandPath())
-	if s := c.SuggestionsFor(args[0]); len(s) > 0 {
+	if s := closeTo(c, args[0]); len(s) > 0 {
 		msg += ". Did you mean " + strings.Join(s, " or ") + "?"
 	}
 	return errors.New(msg)
+}
+
+// closeTo is c's commands typed may stand for: cobra's, which are two edits
+// away at most whatever the word's length, less those that neither begin as
+// typed does nor are near it as skein's other typos are (nearest.Name), which
+// takes one edit for a short word. A command that names typed as its own
+// (SuggestFor) stays. An empty word stands for none.
+func closeTo(c *cobra.Command, typed string) []string {
+	if typed == "" { // cobra has every command begin with it
+		return nil
+	}
+	return slices.DeleteFunc(c.SuggestionsFor(typed), func(name string) bool {
+		if strings.EqualFold(name[:1], typed[:1]) || nearest.Name(strings.ToLower(typed), []string{name}) != "" {
+			return false
+		}
+		return !slices.ContainsFunc(c.Commands(), func(s *cobra.Command) bool {
+			return s.Name() == name && slices.ContainsFunc(s.SuggestFor, func(own string) bool { return strings.EqualFold(own, typed) })
+		})
+	})
 }
 
 // terminal is what the process's streams can do, read once a run: a test
@@ -323,10 +343,11 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
 		}
-		if c == root && !cmd.CanAsk() {
+		if c == root && !cmd.CanAsk() && !c.Flags().Changed("project") {
 			// bare skein off a terminal prints its help and reads no
 			// roster: no "project x, the only one registered" a script
-			// could take for an answer
+			// could take for an answer. A --project named is still
+			// looked up, so one skein doesn't know is refused.
 			return nil
 		}
 		return resolveRoster(c)
@@ -351,8 +372,8 @@ At a terminal it asks to apply it, and skein on its own opens the app.
 	return root
 }
 
-// rerun runs argv in a fresh tree: the menu's pick, and a dry run a person
-// said yes to. newRoot sets it.
+// rerun runs argv in a fresh tree: a dry run a person said
+// yes to. newRoot sets it.
 var rerun func(argv []string) error
 
 // annotationApplyUsage is what a command's --apply says in its help, which
@@ -371,7 +392,7 @@ func withApply(c *cobra.Command, usage string) *cobra.Command {
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
 		// the flag sets the dry run only when it is given, and the session
-		// outlives a run in the tests and the menu
+		// outlives a run in the tests
 		if f := c.Flags().Lookup("apply"); f == nil || !f.Changed {
 			cmd.Console().SetDryRun(true)
 		}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	look "github.com/birdtable/go-console/ui"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -89,6 +90,28 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 	// it ends on skein's table of endings, the one docs/exit-codes.md is written from
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), ending.Summary()) {
 		t.Errorf("help does not end on the table %q:\n%s", ending.Summary(), out.String())
+	}
+}
+
+// Bare skein told a --project skein doesn't know is refused as a usage error
+// that names it, off a terminal and at one, and prints no help and opens no app.
+//
+// What it costs when this fails: a mistyped fleet ends 0 on the help, and a
+// script takes it for an answer.
+func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:paralleltest // swaps the session's console
+	for _, at := range []bool{false, true} {
+		var out bytes.Buffer
+		useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: at, Accessible: at}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
+		r := newRoot("", "")
+		r.SetOut(&out)
+		r.SetArgs([]string{"--project", "ghost"})
+		var code exitCode
+		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
+			t.Errorf("at a terminal %t, skein --project ghost ended %v, want %d:\n%s", at, err, ending.Code(ending.Usage), out.String())
+		}
+		if s := out.String(); !strings.Contains(s, "ghost: not a registered project") || strings.Contains(s, "A project writes its agents down once") {
+			t.Errorf("at a terminal %t, skein --project ghost doesn't refuse ghost by name, or prints the help:\n%s", at, s)
+		}
 	}
 }
 
@@ -338,6 +361,30 @@ func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "Did you mean") || !strings.Contains(err.Error(), want) {
 			t.Errorf("skein %s: %v, want a suggestion of %s", typed, err, want)
 		}
+	}
+}
+
+// A short word is offered the commands it begins or begins like, one edit
+// away or two, and not one that is as many edits away and nothing like it:
+// data is two from sta. A word a command names as its own is offered it, and
+// an empty word, as an unset variable gives, is offered none.
+//
+// What it costs when this fails: a typo of three letters is answered with
+// commands that have nothing to do with it, or skein "" panics.
+func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	r := newRoot("", "")
+	for typed, want := range map[string]string{
+		"sta":    "Did you mean start or status or stop?",
+		"tsop":   "Did you mean stop?",
+		"dta":    "Did you mean data?",
+		"roster": "Did you mean check?",
+	} {
+		if err := unknownCommand(r, []string{typed}); err == nil || !strings.HasSuffix(err.Error(), ". "+want) {
+			t.Errorf("skein %s: %v, want %q", typed, err, want)
+		}
+	}
+	if err := unknownCommand(r, []string{""}); err == nil || strings.Contains(err.Error(), "Did you mean") {
+		t.Errorf("skein \"\": %v, want it unknown, with no command offered", err)
 	}
 }
 
