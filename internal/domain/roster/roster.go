@@ -326,6 +326,28 @@ func (f *Formation) ProofTiers() []string {
 	return f.Runs.Tiers
 }
 
+// tiersToAdd is the key a roster with no tiers is told to add, with two made-up
+// tiers that show both forms.
+const tiersToAdd = `tiers = ["race", "vuln=reused"], with the tiers your train owes,`
+
+// NoTiers says that no train line proves a tree and the lines to add, where the
+// roster keeps run logs or holds a landing for a verdict and names no tiers; ""
+// elsewhere. check, status and doctor say it.
+func (f *Formation) NoTiers() string {
+	held := f.Gate != nil && f.Gate.LandRequires == LandVerdict
+	switch {
+	case len(f.ProofTiers()) > 0:
+		return ""
+	case f.Runs != nil && held:
+		return "[runs] names no tiers, so no train line proves a tree and [gate] land_requires has a landing refused for want of one: add " + tiersToAdd + " under [runs] in skein.toml"
+	case f.Runs != nil:
+		return "[runs] names no tiers, so no train line proves a tree: add " + tiersToAdd + " under [runs] in skein.toml"
+	case held:
+		return "[gate] land_requires holds a landing for a verdict and there is no [runs], so no run proves a tree: add [runs] with repo = \"<owner>/<name>\" and " + tiersToAdd + " to skein.toml"
+	}
+	return ""
+}
+
 // RunsFor is where team's run logs are: the team's own runs, else the
 // project's [runs], and false when neither is set. at names the table it
 // came from, as check and config show print it.

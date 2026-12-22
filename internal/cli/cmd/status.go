@@ -54,6 +54,8 @@ type StatusReport struct {
 	Sync []string `json:"sync,omitempty"`
 	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed.
 	Unarmed []string `json:"unarmed,omitempty"`
+	// Tiers says that the roster names no tiers, so no train line proves a tree, and the line to add; "" elsewhere.
+	Tiers string `json:"tiers,omitempty"`
 	// Roster says the roster's clone is behind its origin, so what was pushed
 	// to it is not what runs; "" when it is in step or can't be told.
 	Roster  string `json:"roster,omitempty"`

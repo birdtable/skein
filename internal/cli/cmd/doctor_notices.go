@@ -10,10 +10,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// readNotices is readHost, then the notices' warning of the roster at file.
+// readNotices is readHost, then the notices' warning of the roster at file, and
+// that it names no tiers.
 func readNotices(ctx context.Context, d paths.Dirs, file string, r *DoctorReport) {
 	readHost(ctx, d, file, r)
 	if t := loadedRoster(d, file); t != nil {
 		r.Warnings = append(r.Warnings, statusread.Notices{State: d.State, Reads: EngineReads}.Warnings(ctx, Engine.List, t.Formation.Project)...)
+		if said := t.Formation.NoTiers(); said != "" {
+			r.Warnings = append(r.Warnings, said)
+		}
 	}
 }

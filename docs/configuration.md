@@ -429,8 +429,8 @@ tiers = ["unit", "race", "vuln=reused", "browser=unreached"]
 
 Each is the tier's key on the line, whose value must be its seconds (`race=88`), or, for one written
 `key=word`, its seconds or that word. A line short of one, or with any other value, proves nothing, and with no
-`tiers` no train line proves a tree: `skein proven` says so, and a push that `land_requires` holds is
-refused. `on`, `start`, `end`, `bin` and `load` are the line's own and no tier. The tiers are the
+`tiers` no train line proves a tree: `skein proven` says so, a push that `land_requires` holds is
+refused, and `check`, `status` and `doctor` say which line to add. `on`, `start`, `end`, `bin` and `load` are the line's own and no tier. The tiers are the
 project's, so a team's `runs` takes none.
 
 ## What the record keeps

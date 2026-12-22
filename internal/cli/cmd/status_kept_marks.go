@@ -19,6 +19,7 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	sr := statusRead{dirs: d}
 	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))
+	r.Tiers = f.NoTiers()
 	var lag string
 	if r.Roster, lag = rosterBehind(ctx, d, f, f.Path(), false); lag != "" {
 		r.Unread = append(r.Unread, rosterUnread(lag))
