@@ -146,7 +146,8 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 	dir := isolate.TempDir(t)
 	file := filepath.Join(dir, "p", "p_test.go")
 	src := "package p\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) {}\n\nfunc TestSlow(t *testing.T) {}\n"
-	diff := "+++ b/" + file + "\n@@ -0,0 +1,7 @@\n"
+	// slashes, as git writes a diff's paths on every system
+	diff := "+++ b/" + filepath.ToSlash(file) + "\n@@ -0,0 +1,7 @@\n"
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -183,8 +184,8 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 		t.Fatalf("exit %d, go test asked %d times, want 0 and 2 (two runs of both, eight more of the quick one):\n%s\n%s\n%s", code, len(asked), strings.Join(asked, "\n"), out.String(), errs.String())
 	}
 	for _, says := range []string{
-		"slow: ./" + filepath.Dir(file) + " TestSlow took 30 s a run, over 5 s: 2 shuffled runs, not 10, and new-tests' budget leaves them out",
-		"ok: ./" + filepath.Dir(file) + " TestQuick 10, TestSlow 2 shuffled runs",
+		"slow: ./" + filepath.ToSlash(filepath.Dir(file)) + " TestSlow took 30 s a run, over 5 s: 2 shuffled runs, not 10, and new-tests' budget leaves them out",
+		"ok: ./" + filepath.ToSlash(filepath.Dir(file)) + " TestQuick 10, TestSlow 2 shuffled runs",
 		"new-tests: 60 s of slow tests left out of its budget",
 	} {
 		if !strings.Contains(out.String(), says) {
