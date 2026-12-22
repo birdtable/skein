@@ -73,3 +73,11 @@ func (j ServiceJob) Ended() string {
 	}
 	return EndedCrashed
 }
+
+// EngineStarted is a start of the Engine's program by a command, where no
+// service runs it: its process, and Ended, closed once that process has
+// ended. nil is an end nobody watches for.
+type EngineStarted struct {
+	PID   int
+	Ended <-chan struct{}
+}

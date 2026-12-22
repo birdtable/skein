@@ -62,7 +62,8 @@ way; `skein up --apply --watch` installs the unit, stopping that Engine first so
 the one Engine. Where an Engine runs under a unit, `up --apply --watch` hands its fleet over and
 leaves the Engine as it is, saying so where this shell's unit differs; `skein engine restart`, a
 person's, loads the new one, and an agent's session is refused any load, unload or run again of
-the Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
+the Engine. A command refuses only where the Engine can't be brought up within 30s, or at once
+where the program it started ends before it answers and no other Engine is coming up: it ends
 not ready (exit 4), saying what failed and `skein engine start`, which shows what it
 starts and asks at a terminal, and takes `--apply` where there is none. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
