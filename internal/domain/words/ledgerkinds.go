@@ -60,6 +60,8 @@ var LedgerKinds = []LedgerKind{
 	{"compacted", rel041},
 	{"bare-repaired", rel043},
 	{"relinked", rel048},
+	{"probe.failed", rel050},
+	{"probe.unread", rel050},
 	{"note left held", rel048},
 	{"event missed", rel050},
 	// Kinds a line may carry that this build does not write.

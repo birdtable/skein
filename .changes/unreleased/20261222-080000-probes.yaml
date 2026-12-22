@@ -1,0 +1,2 @@
+body: '- A check that needs no model turn: a [[probe]] in machine.toml is a command the Engine runs on a timer. It tells its agent once when the command fails, and nothing while it passes.'
+time: 2026-12-22T08:00:00.000000+00:00
