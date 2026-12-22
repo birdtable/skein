@@ -45,7 +45,8 @@ func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 		t.Fatal(err)
 	}
 	// ended and waited for before the case's folder goes: a cleanup runs
-	// before the ones registered ahead of it, ShortDir's removal
+	// before the ones registered ahead of it, ShortDir's removal, and a
+	// system may refuse to remove the lock a live Engine holds open
 	t.Cleanup(func() { cancel(); p.Wait() })
 	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
 	return p, addr
@@ -115,7 +116,7 @@ func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
 	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")), home
+		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")).Env(placedPairs(home)...), home
 }
 
 // The Engine alone chooses its socket's folder, from its own environment,
@@ -135,16 +136,16 @@ func TestAClientWithAnotherTempFolderReachesTheEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
-		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp)
+		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp).Env(placedPairs(home)...)
 	p, addr := listening(t, b)
 	resolved, err := filepath.EvalSymlinks(tmp) // the door answers with its folder's real path
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(addr, resolved+string(filepath.Separator)) {
+	if !aPipe(t, addr) && !strings.HasPrefix(addr, resolved+string(filepath.Separator)) {
 		t.Errorf("it listened at %s, not in its own temp folder %s", addr, resolved)
 	}
-	if err := engineclient.At(filepath.Join(home, "s", "skein")).Up(t.Context()); err != nil {
+	if err := engineclient.At(stateIn(t, home)).Up(t.Context()); err != nil {
 		t.Errorf("a client with another temp folder: %v, want the Engine up", err)
 	}
 	if err := p.Interrupt(); err != nil {
@@ -169,7 +170,7 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 	if r.Code != 2 || !strings.Contains(r.Stderr, "skein-engine: takes no arguments") {
 		t.Errorf("skein-engine foo: code %d, want 2 with its line:\n%s", r.Code, r.Out())
 	}
-	if _, err := os.Stat(filepath.Join(home, "s")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Dir(stateIn(t, home))); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("an argument refused made the state folder: %v", err)
 	}
 
@@ -180,7 +181,7 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 	if r := p.Wait(); r.Code != 0 || !strings.Contains(r.Stderr, "skein-engine: stopped") {
 		t.Errorf("a signal: code %d, want 0 and its stopped line:\n%s", r.Code, r.Out())
 	}
-	if want := filepath.Join(door.Folder, door.Name); !strings.HasSuffix(addr, want) {
+	if want := filepath.Join(door.Folder, door.Name); !aPipe(t, addr) && !strings.HasSuffix(addr, want) {
 		t.Errorf("it listened at %s, not at its run folder's %s", addr, want)
 	}
 	if _, err := os.Stat(addr); !errors.Is(err, fs.ErrNotExist) {
@@ -245,7 +246,7 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 		t.Fatalf("a second engine of the same user listens at %s", addr)
 	}
 	r := second.Wait()
-	held := filepath.Join(home, "s", "skein", process.LockName)
+	held := filepath.Join(stateIn(t, home), process.LockName)
 	h, _, err := lock.Holder(held + ".note")
 	if err != nil || h.By == 0 {
 		t.Fatalf("the first engine's lock names no holder: %+v %v", h, err)

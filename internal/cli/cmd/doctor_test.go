@@ -64,7 +64,7 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(cfg, "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = \""+filepath.Join(def, "gone")+"\" }]\n[guards]\naccount = false\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = '"+filepath.Join(def, "gone")+"' }]\n[guards]\naccount = false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int { return Doctor(DoctorOptions{}) })
@@ -148,7 +148,7 @@ func TestDoctorNamesAContractMismatchPerAgentWithItsFix(t *testing.T) {
 // among them.
 func TestPlanAndDoctorWarnWhenMachineTomlHasNoNotify(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestPlanAndDoctorSayNothingIsSentWithNoRoute(t *testing.T) { //nolint:paral
 		want         int
 	}{{"no route", fmt.Sprintf(twoAgents, 2), 1}, {"a route", fmt.Sprintf(twoAgents, 2) + route, 0}} {
 		p := newProject(t, c.roster)
-		mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml") // newProject's
+		mt := filepath.Join(envDirs(t).Config, "machine.toml") // newProject's
 		if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -492,7 +492,7 @@ func TestDoctorSizesTheFoldersDiskWatchLists(t *testing.T) { //nolint:parallelte
 	if err := os.WriteFile(filepath.Join(planted, "a"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[disk]\nwatch = [\""+planted+"\"]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[disk]\nwatch = ['"+planted+"']\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	lines := doctorSizes(d, &DoctorReport{})
