@@ -17,7 +17,7 @@ type Exporter interface {
 }
 
 // exportRoute adds the export to mux, where k can make one: a name that is
-// not one folder's, with no path in it, is refused.
+// neither one folder's, with no path in it, nor a folder's full path is refused.
 func exportRoute(mux *http.ServeMux, k Keeper) {
 	e, ok := k.(Exporter)
 	if !ok {
@@ -29,7 +29,7 @@ func exportRoute(mux *http.ServeMux, k Keeper) {
 			return
 		}
 		if !ExportName(m.Name) {
-			refuse(w, http.StatusBadRequest, fmt.Errorf("an export is named by one folder's name, with no path in it: got %q", m.Name))
+			refuse(w, http.StatusBadRequest, fmt.Errorf("an export is named by one folder's name, with no path in it, or by a new folder's full path: got %q", m.Name))
 			return
 		}
 		out, err := e.Export(r.Context(), m.Project, m.Name)
@@ -43,7 +43,10 @@ func exportRoute(mux *http.ServeMux, k Keeper) {
 }
 
 // ExportName is whether name can name an export: one folder's name, with
-// no path in it.
+// no path in it, or a folder's full path.
 func ExportName(name string) bool {
+	if filepath.IsAbs(name) {
+		return filepath.Clean(name) == name && filepath.Dir(name) != name
+	}
 	return name != "" && name != "." && name == filepath.Base(name) && filepath.IsLocal(name)
 }

@@ -106,6 +106,9 @@ type Looked struct {
 	now  time.Time
 }
 
+// Run is the Engine's own run, as it answered.
+func (l Looked) Run() spec.EngineOwnRun { return l.run }
+
 // Look reads the Engine's own run and its fleets' keeping state. A socket
 // that does not answer is spec.ErrEngineDown; a fleets' read that fails is
 // said in Unread and leaves the rest.

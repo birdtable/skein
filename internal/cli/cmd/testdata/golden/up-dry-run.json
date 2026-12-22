@@ -11,7 +11,11 @@
         {
           "guard": "cap",
           "refused": false,
-          "reason": "0 of cap 2 running"
+          "reason": "0 of cap 2 running",
+          "level": {
+            "used": 0,
+            "max": 2
+          }
         },
         {
           "guard": "share",

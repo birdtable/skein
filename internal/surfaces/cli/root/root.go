@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -67,7 +68,7 @@ func exitFor(err error) int {
 }
 
 // unknownCommand is the root's Args: a word that is no command is a typo,
-// answered with the commands it is close to. Prefix matching stays
+// answered with the commands it is close to (closeTo). Prefix matching stays
 // off, so a near word is only ever suggested, never run. cobra's
 // SuggestionsFor reads an unset SuggestionsMinimumDistance as 0, no edit at
 // all, so the root sets its own.
@@ -76,10 +77,29 @@ func unknownCommand(c *cobra.Command, args []string) error {
 		return nil
 	}
 	msg := fmt.Sprintf("unknown command %q for %q", args[0], c.CommandPath())
-	if s := c.SuggestionsFor(args[0]); len(s) > 0 {
+	if s := closeTo(c, args[0]); len(s) > 0 {
 		msg += ". Did you mean " + strings.Join(s, " or ") + "?"
 	}
 	return errors.New(msg)
+}
+
+// closeTo is c's commands typed may stand for: cobra's, which are two edits
+// away at most whatever the word's length, less those that neither begin as
+// typed does nor are near it as skein's other typos are (nearest.Name), which
+// takes one edit for a short word. A command that names typed as its own
+// (SuggestFor) stays. An empty word stands for none.
+func closeTo(c *cobra.Command, typed string) []string {
+	if typed == "" { // cobra has every command begin with it
+		return nil
+	}
+	return slices.DeleteFunc(c.SuggestionsFor(typed), func(name string) bool {
+		if strings.EqualFold(name[:1], typed[:1]) || nearest.Name(strings.ToLower(typed), []string{name}) != "" {
+			return false
+		}
+		return !slices.ContainsFunc(c.Commands(), func(s *cobra.Command) bool {
+			return s.Name() == name && slices.ContainsFunc(s.SuggestFor, func(own string) bool { return strings.EqualFold(own, typed) })
+		})
+	})
 }
 
 // terminal is what the process's streams can do, read once a run: a test
@@ -268,7 +288,7 @@ and closes the gap through a launcher, tmux or Superset. Status is read
 from Claude Code's own session records, whichever launcher started a session.
 
 Anything that changes something says what it would do and stops, until --apply.
-At a terminal it asks to apply it, and skein on its own offers the commands.
+At a terminal it asks to apply it, and skein on its own opens the app.
 
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
@@ -282,32 +302,22 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		// Two edits: a swapped pair (stauts) or a dropped letter (pln).
 		SuggestionsMinimumDistance: 2,
 	}
-	// At a terminal, ask which project where none resolves, then
-	// offer the commands and run the pick. Anywhere else, print the help
-	// and the registered projects, because a pipe waiting on a keypress is
-	// a hang.
+	// At a terminal, open the app on every fleet skein knows, this
+	// folder's selected. Anywhere else, print the help, because a pipe
+	// waiting on a keypress is a hang.
 	root.RunE = func(c *cobra.Command, _ []string) error {
 		if !cmd.CanAsk() {
-			err := c.Help()
-			if d, unread := cmd.FoldersOrUnread(); unread == "" {
-				cmd.ProjectsHint(d)
-			}
-			return err
+			// the help alone, exit 0: no fleet or count a script could
+			// take for an answer
+			return c.Help()
 		}
-		resolved := rosterFile
-		roster := file(c)
-		argv, picked := cmd.Menu(roster)
-		if !picked {
-			// Somebody who picked quit, or pressed Ctrl-C, has said they want
-			// nothing, and a page of help is the one thing they ruled out.
-			return nil
+		// this folder's fleet is the roster named or the one here: never
+		// the only one registered, which is not this folder's
+		here := ""
+		if rosterFile == rosterAsk.File || c.Flags().Changed("project") {
+			here = rosterFile
 		}
-		// The roster asked for or picked goes with the pick, so its command
-		// does not ask again.
-		if c.Flags().Changed("file") || c.Flags().Changed("project") || roster != resolved {
-			argv = append(argv, "--file", roster)
-		}
-		return rerun(argv)
+		return exitErr(cmd.App(here))
 	}
 	rerun = func(argv []string) error {
 		// A fresh tree rather than re-entering this one: cobra keeps parsed
@@ -333,6 +343,13 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
 		}
+		if c == root && !cmd.CanAsk() && !c.Flags().Changed("project") {
+			// bare skein off a terminal prints its help and reads no
+			// roster: no "project x, the only one registered" a script
+			// could take for an answer. A --project named is still
+			// looked up, so one skein doesn't know is refused.
+			return nil
+		}
 		return resolveRoster(c)
 	}
 	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"}, &cobra.Group{ID: groupMore, Title: "more"})
@@ -355,8 +372,8 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 	return root
 }
 
-// rerun runs argv in a fresh tree: the menu's pick, and a dry run a person
-// said yes to. newRoot sets it.
+// rerun runs argv in a fresh tree: a dry run a person said
+// yes to. newRoot sets it.
 var rerun func(argv []string) error
 
 // annotationApplyUsage is what a command's --apply says in its help, which
@@ -375,7 +392,7 @@ func withApply(c *cobra.Command, usage string) *cobra.Command {
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
 		// the flag sets the dry run only when it is given, and the session
-		// outlives a run in the tests and the menu
+		// outlives a run in the tests
 		if f := c.Flags().Lookup("apply"); f == nil || !f.Changed {
 			cmd.Console().SetDryRun(true)
 		}
@@ -541,7 +558,7 @@ func waitsForRestart(c *cobra.Command) bool {
 // of the machine. A command not named here stops.
 func rosterless(c *cobra.Command) bool {
 	if c == c.Root() {
-		return true // the help, or the menu, whose pick resolves its own
+		return true // the help, or the app, which opens on every fleet
 	}
 	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
 	top := c
@@ -553,6 +570,8 @@ func rosterless(c *cobra.Command) bool {
 		return true
 	case names.Restore:
 		return given("machine")
+	case names.Data:
+		return c.Name() == names.Data || c.Name() == names.Backup || given("machine") || given("fleet")
 	case names.Proven:
 		return given("hosted") || given("tier")
 	}

@@ -117,6 +117,17 @@ func ContractMismatch(theirs, ours string) string {
 	return fmt.Sprintf("contract mismatch: the caller speaks contract %s and this skein %s; update the plugin and skein on this host to one release", theirs, ours)
 }
 
+// NotKept says that the Engine does not keep project, whose roster is in
+// folder: never handed to it, or, with refusal, on its list and not owned,
+// for that reason.
+func NotKept(project, folder, refusal string) string {
+	if refusal != "" {
+		return fmt.Sprintf("the Engine can't keep %s, so nothing restarts its agents, and tries again every minute: %s", project, refusal)
+	}
+	return fmt.Sprintf("the Engine isn't keeping %s: nothing restarts its agents or brings them back after a reboot. In %s, run: %s",
+		project, folder, names.Expand(names.Tool+" {up} --apply --watch"))
+}
+
 // RestartEngine is the command a person types to stop the Engine and start
 // it again, as the skein installed on this host.
 func RestartEngine() string {
