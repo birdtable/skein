@@ -132,7 +132,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		os.Stdin, os.Stdout, os.Stderr = stdin, stdout, stderr //nolint:forbidigo // put back
 		_, _ = fin.Close(), fout.Close()
 		b, _ := os.ReadFile(out)
-		return code, string(b)
+		return code, strings.ReplaceAll(string(b), `\\`, `\`) // the answer is JSON, which doubles a Windows path's separators
 	}
 	old := filepath.Join(state, "acme", "agents", "builder-2", "inbox.jsonl")
 	if _, said := hook("SessionStart", `{"session_id":"s1","source":"startup"}`); strings.Contains(said, "inbox.jsonl") || !strings.Contains(said, filepath.Join("builder-2", "wake")) {
