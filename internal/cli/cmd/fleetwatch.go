@@ -112,7 +112,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		_, found, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
 		untold.Say(err, fl.warn, to.Info)
 		contexts.say(fl, st.Unread)
-		clocks.set(fl, wake, p, found, began) //nolint:contextcheck // a miss's line is written by ledger.Append, which takes no context
+		clocks.set(ctx, fl, wake, p, found, began)
 		cost.Audit(clocks.found())
 	}
 	w := &plan.Watcher{Triggers: triggers, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },

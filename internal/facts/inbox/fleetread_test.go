@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -48,7 +49,7 @@ func TestAReadOfAFleetReadsItsInboxesInOneList(t *testing.T) { //nolint:parallel
 	Use(c)
 	t.Cleanup(func() { Use(NewMemory()) })
 	for i, a := range agents {
-		if err := Post(d, "acme", a, Note{ID: fmt.Sprintf("n-%d", i), At: time.Now(), From: "hub", Text: "the next ticket"}); err != nil {
+		if err := Post(t.Context(), d, "acme", a, Note{ID: fmt.Sprintf("n-%d", i), At: time.Now(), From: "hub", Text: "the next ticket"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,13 +70,13 @@ func TestAReadOfAFleetReadsItsInboxesInOneList(t *testing.T) { //nolint:parallel
 	if one, all := c.one.Load(), c.all.Load(); one != 0 || all != 1 {
 		t.Errorf("a read of %d agents: %d agents' reads and %d lists, want none and 1", len(agents), one, all)
 	}
-	if err := Post(d, "acme", "hub", Note{ID: "n-late", At: time.Now(), From: "builder-1", Text: "done"}); err != nil {
+	if err := Post(t.Context(), d, "acme", "hub", Note{ID: "n-late", At: time.Now(), From: "builder-1", Text: "done"}); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := Pending(d, "acme", "hub"); err != nil || n != 2 || c.all.Load() != 2 {
 		t.Errorf("after a post in the read: hub has %d pending, %v, after %d lists; want 2 after 2", n, err, c.all.Load())
 	}
-	if err := Drop(d, "acme", "hub", "n-late", "withdrawn", time.Now()); err != nil {
+	if err := Drop(t.Context(), d, "acme", "hub", spec.LetGo{IDs: []string{"n-late"}, At: time.Now(), Why: "withdrawn"}); err != nil {
 		t.Fatal(err)
 	}
 	end()

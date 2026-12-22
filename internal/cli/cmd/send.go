@@ -30,6 +30,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/runcost"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
@@ -108,7 +109,7 @@ func sendIn(ctx context.Context, o SendOptions) int {
 		n.Hold = win.String()
 	}
 	if long {
-		if n.Text, code = keepBody(fl, o.Name, text); code != 0 {
+		if n.Text, code = keepBody(ctx, fl, o.Name, text); code != 0 {
 			return code
 		}
 	}
@@ -120,13 +121,12 @@ func sendIn(ctx context.Context, o SendOptions) int {
 			return code
 		}
 	}
-	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
+	if err := postHeld(ctx, fl, o.Name, n, with); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
 	outchain.Posted(ctx, fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
-		_ = ledger.AppendDone(ctx, fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
 		con.Info("%s", heldWords(o.Name, with))
 		return 0
 	}
@@ -192,14 +192,14 @@ func noteText(o SendOptions) (text string, long bool, code int) {
 
 // keepBody keeps text, too long for one note, in a file name reads, and is
 // the pointer to it that is posted; a dry run says it would.
-func keepBody(fl *crew, name, text string) (pointer string, code int) {
+func keepBody(ctx context.Context, fl *crew, name, text string) (pointer string, code int) {
 	path, err := inbox.BodyPath(fl.Dirs, fl.Roster.Project, name, inbox.BodyID(text))
 	if err != nil {
 		return "", ending.As(ending.Failed, ui.Die("could not tell where to keep the note for %s: %v", name, err))
 	}
 	if con.DryRun() {
 		con.Info("would keep the note's %d characters in %s", utf8.RuneCountInString(text), path)
-	} else if _, err := inbox.KeepBody(fl.Dirs, fl.Roster.Project, name, inbox.BodyID(text), text); err != nil {
+	} else if _, err := inbox.KeepBody(ctx, fl.Dirs, fl.Roster.Project, name, inbox.BodyID(text), text); err != nil {
 		return "", ending.As(ending.Failed, ui.Die("could not keep the note for %s, so nothing was posted: %v", name, err))
 	}
 	return inbox.Pointer(text, path), 0
@@ -228,12 +228,15 @@ func replaceHeld(ctx context.Context, d paths.Dirs, project, agent string, n *in
 	} else {
 		n.Seen = seen
 	}
-	old, err := inbox.Replace(d, project, agent, *n, fleetNow())
-	for _, h := range old {
-		why := "replaced by " + n.ID + ", a newer note from " + n.From + " on " + n.Ticket
-		_ = ledger.AppendDone(ctx, d, ledger.DropLine(fleetNow(), project, agent, h.ID, h.From, h.Ticket, why, n.From)) //nolint:errcheck // the note is out; the ledger line is its record
-		con.Info("withdrew the note %s held for %s: %s", h.ID, agent, why)
-	}
+	err := step.Act(ctx, func(ctx context.Context) error { // each note out, with its line
+		old, err := inbox.Replace(ctx, d, project, agent, *n, fleetNow())
+		for _, h := range old {
+			why := "replaced by " + n.ID + ", a newer note from " + n.From + " on " + n.Ticket
+			_ = ledger.AppendDone(ctx, d, ledger.DropLine(fleetNow(), project, agent, h.ID, h.From, h.Ticket, why, n.From)) //nolint:errcheck // the note is out; the ledger line is its record
+			con.Info("withdrew the note %s held for %s: %s", h.ID, agent, why)
+		}
+		return err
+	})
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not withdraw the notes %s's new one replaces, so nothing was posted: %v", agent, err))
 	}
@@ -371,7 +374,7 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 // session at its prompt parked, where nobody is with it, so its next start,
 // the fleet's next round's, carries them.
 func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
-	if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
+	if err := inbox.Nudge(ctx, fl.Dirs, fl.Roster.Project, name); err != nil {
 		told(ctx, enginecmd.NudgeFailed(name, err.Error()))
 		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
 	}
@@ -396,4 +399,18 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	done := lifecycle.Taken(name, notes, left, err) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(ctx, enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
+}
+
+// postHeld posts n to agent to's inbox, with the line that says a focus
+// holds it where with is one: one act of ctx's step.
+func postHeld(ctx context.Context, fl *crew, to string, n inbox.Note, with talk.State) error {
+	return step.Act(ctx, func(ctx context.Context) error {
+		if err := inbox.Post(ctx, fl.Dirs, fl.Roster.Project, to, n); err != nil {
+			return err
+		}
+		if with.With {
+			_ = ledger.AppendDone(ctx, fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, to, ledger.HeldNote+" "+n.ID, with.Reason(), n.From)) //nolint:errcheck // the note is posted either way
+		}
+		return nil
+	})
 }

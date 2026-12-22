@@ -236,7 +236,7 @@ func RenameAgent(ctx context.Context, d paths.Dirs, project, old, newName string
 	if err := r.MoveBinding(ctx, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and its binding did not: %w", err)
 	}
-	if _, err := inbox.Move(d, project, old, newName); err != nil {
+	if _, err := inbox.Move(ctx, d, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and the notes held for %s did not: %w", old, err)
 	}
 	return nil

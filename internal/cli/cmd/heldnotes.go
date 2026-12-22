@@ -4,12 +4,14 @@ package cmd
 // spool has it, and the ledger.
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/talk"
 )
 
@@ -47,18 +49,18 @@ func (m mailbox) Held(project, agent string) (loop.Held, error) {
 	return held, nil
 }
 
-func (m mailbox) Drop(project, agent, id, why string, at time.Time) error {
-	return inbox.Drop(m.d, project, agent, id, why, at)
+func (m mailbox) Drop(ctx context.Context, project, agent, id, why string, at time.Time) error {
+	return inbox.Drop(ctx, m.d, project, agent, spec.LetGo{IDs: []string{id}, At: at, Why: why})
 }
 
 // Post posts what a round tells an agent: its id, sender, words and whether
 // it is quiet.
-func (m mailbox) Post(project, agent string, n loop.Note) error {
-	return inbox.Post(m.d, project, agent, inbox.Note{ID: n.ID, At: n.At, From: n.From, Quiet: n.Quiet, Text: n.Text})
+func (m mailbox) Post(ctx context.Context, project, agent string, n loop.Note) error {
+	return inbox.Post(ctx, m.d, project, agent, inbox.Note{ID: n.ID, At: n.At, From: n.From, Quiet: n.Quiet, Text: n.Text})
 }
 
-func (m mailbox) Kick(project, agent string, at time.Time) error {
-	return inbox.Kick(m.d, project, agent, at)
+func (m mailbox) Kick(ctx context.Context, project, agent string, at time.Time) error {
+	return inbox.Kick(ctx, m.d, project, agent, at)
 }
 
 func (m mailbox) Focus(project string, agents []string, now time.Time, def time.Duration) map[string]loop.Focus {
@@ -72,10 +74,10 @@ func (m mailbox) Focus(project string, agents []string, now time.Time, def time.
 	return with
 }
 
-func (m mailbox) Dropped(project, agent string, n loop.Note, why, by string, at time.Time) {
-	_ = ledger.Append(m.d, ledger.DropLine(at, project, agent, n.ID, n.From, n.Ticket, why, by)) //nolint:errcheck // the note is out; the ledger line is its record
+func (m mailbox) Dropped(ctx context.Context, project, agent string, n loop.Note, out loop.Out) {
+	_ = ledger.AppendDone(ctx, m.d, ledger.DropLine(out.At, project, agent, n.ID, n.From, n.Ticket, out.Why, out.By)) //nolint:errcheck // the note is out; the ledger line is its record
 }
 
-func (m mailbox) Released(project, agent, id string, held time.Duration, at time.Time) {
-	_ = ledger.Append(m.d, ledger.ReleasedLine(at, project, agent, id, held)) //nolint:errcheck // the note is delivered either way
+func (m mailbox) Released(ctx context.Context, project, agent, id string, held time.Duration, at time.Time) {
+	_ = ledger.AppendDone(ctx, m.d, ledger.ReleasedLine(at, project, agent, id, held)) //nolint:errcheck // the note is delivered either way
 }

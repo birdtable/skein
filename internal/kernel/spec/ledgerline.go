@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -166,9 +167,10 @@ func LedgerEnded[L LedgerRow](lines []L, agent string) (ran, clean Tri) {
 // Orchestrator's plan writes its starts and holds through it, and the plan's
 // rounds and the view read the ledger through it, importing no facts/ledger.
 type LedgerBook interface {
-	// WriteLine appends l to the ledger of l.Project, bounded by the
-	// ledger's own wait: its callers hold no context.
-	WriteLine(l LedgerLine) error
+	// WriteLine appends l, the line of what was done, to the ledger of
+	// l.Project, bounded by the ledger's own wait, as an act of ctx's step:
+	// refused once the step was left, and never for ctx's end.
+	WriteLine(ctx context.Context, l LedgerLine) error
 	// LedgerLines is every line of project's ledger, oldest first, and how
 	// many did not parse.
 	LedgerLines(project string) ([]LedgerLine, int, error)

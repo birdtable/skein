@@ -17,18 +17,18 @@ import (
 func TestStopsAtOnceKeepEveryHold(t *testing.T) {
 	t.Parallel()
 	holds := HoldsIn(&holdfake.Holds{}, "acme")
-	if err := holds.HoldStopped([]string{"gone"}, "stop", t0); err != nil {
+	if err := holds.HoldStopped(t.Context(), []string{"gone"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
 	const n = 24
 	var wg sync.WaitGroup
 	errs := make(chan error, n+2)
 	for i := range n {
-		wg.Go(func() { errs <- holds.HoldStopped([]string{fmt.Sprintf("builder-%d", i)}, "stop", t0) })
+		wg.Go(func() { errs <- holds.HoldStopped(t.Context(), []string{fmt.Sprintf("builder-%d", i)}, "stop", t0) })
 	}
-	wg.Go(func() { errs <- holds.HoldParked("parked", "park", "", t0) })
+	wg.Go(func() { errs <- holds.HoldParked(t.Context(), "parked", "park", "", t0) })
 	wg.Go(func() {
-		_, err := holds.ReleaseStopped([]string{"gone"})
+		_, err := holds.ReleaseStopped(t.Context(), []string{"gone"})
 		errs <- err
 	})
 	wg.Wait()

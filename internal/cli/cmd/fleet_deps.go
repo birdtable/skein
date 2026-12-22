@@ -35,24 +35,26 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 	return plan.Deps{Launcher: fl.Launcher, Runtime: fl.runtime(), NoTrust: !fl.Roster.Trusts(), ApproveMoves: fl.approvesMoves(),
 		Provide: fl.Provide, Running: fl.launchCheck, Seats: fl.seats(), Room: fl.roomTurn(), Pause: pause,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: lifecycle.ArmWired, Setup: lifecycle.SetupBeside(fl.Launcher, warm.Marker(fl.Dirs, fleetNow)),
-		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
+		Spec: func(ctx context.Context, a plan.Agent) (spec.StartSpec, error) {
+			return fl.Spec(ctx, a, prompts[a.Name])
+		},
 		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
-		Launched: func(a plan.Agent, s string) error {
-			err := writeLaunched(fl.Dirs, fl.Roster.Project, a.Name, s)
+		Launched: func(ctx context.Context, a plan.Agent, s string) error {
+			err := writeLaunched(ctx, fl.Dirs, fl.Roster.Project, a.Name, s)
 			if mark, ok := fl.Taken[a.Name]; ok {
 				delete(fl.Taken, a.Name)
-				if terr := inbox.TakeTo(fl.Dirs, fl.Roster.Project, a.Name, mark); terr != nil {
+				if terr := inbox.TakeTo(ctx, fl.Dirs, fl.Roster.Project, a.Name, mark); terr != nil {
 					err = errors.Join(err, fmt.Errorf("its inbox: marking the notes it started with taken: %w", terr))
 				}
 			}
 			return err
 		},
-		Log: tee(ctx, plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
-		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow), //nolint:contextcheck // plan.Deps.Queue is given no context
+		Log: teeLine(ctx, plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
+		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
-		Woke: func(a plan.Agent) error {
-			return holdsOf(fl.Dirs, fl.Roster.Project).LetGo(a.Name)
+		Woke: func(ctx context.Context, a plan.Agent) error {
+			return holdsOf(fl.Dirs, fl.Roster.Project).LetGo(ctx, a.Name)
 		},
 		Claim:   func(agent string) (func(), bool) { return loop.Claim(fl.Roster.Project, agent) },
 		Outside: fl.outside()}

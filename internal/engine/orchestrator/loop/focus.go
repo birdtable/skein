@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -16,7 +17,7 @@ type Focus struct {
 // MarkWithYou sets each roster agent's WithYou from the operator's
 // /skein:focus and /skein:unfocus in the spool, one read for the round
 // A roster with [talk] window = "never" marks none.
-func (c *Crew) MarkWithYou() {
+func (c *Crew) MarkWithYou(ctx context.Context) {
 	win, ok := c.Roster.TalkWindow()
 	if !ok {
 		return
@@ -31,7 +32,7 @@ func (c *Crew) MarkWithYou() {
 		a.WithYou, a.WithYouUntil = with[a.Name].Why, with[a.Name].Until
 		if a.WithYou == "" {
 			if c.SweepOnly == "" { // a send nudges its own agent, and the others are the Engine's worker's to kick
-				c.kick(a.Name)
+				c.kick(ctx, a.Name)
 			}
 			continue
 		}
@@ -50,12 +51,12 @@ func (c *Crew) MarkWithYou() {
 // hook that may not come. Only the Engine's worker's rounds kick, so a
 // command's read asks no agent's notes for it; the next round kicks.
 // A dry run writes nothing.
-func (c *Crew) kick(name string) {
+func (c *Crew) kick(ctx context.Context, name string) {
 	if c.Dry() || !c.Watching {
 		return
 	}
 	if held, err := c.Mail.Held(c.Roster.Project, name); err == nil && slices.ContainsFunc(held.Notes, func(n Note) bool { return n.Focused }) {
-		_ = c.Mail.Kick(c.Roster.Project, name, c.Now()) //nolint:errcheck // the next round writes it again
+		_ = c.Mail.Kick(ctx, c.Roster.Project, name, c.Now()) //nolint:errcheck // the next round writes it again
 	}
 }
 
@@ -63,14 +64,14 @@ func (c *Crew) kick(name string) {
 // hook fires only for a note written after the session started.
 // They are marked taken once its launch is recorded, and mark is the
 // inbox line they run to, which its bind delivers only what came after.
-func (c *Crew) Wake(project, agent string) (wake string, mark int) {
+func (c *Crew) Wake(ctx context.Context, project, agent string) (wake string, mark int) {
 	held, err := c.Mail.Held(project, agent)
 	if err != nil || len(held.Notes) == 0 || held.Withheld(c.Now()) {
 		return "", 0
 	}
 	for _, n := range held.Notes {
 		if n.Focused && !c.Dry() {
-			c.Mail.Released(project, agent, n.ID, c.Now().Sub(n.At), c.Now())
+			c.Mail.Released(ctx, project, agent, n.ID, c.Now().Sub(n.At), c.Now())
 		}
 	}
 	if c.Taken == nil {

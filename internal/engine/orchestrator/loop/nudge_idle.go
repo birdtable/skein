@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -15,7 +16,7 @@ import (
 // turn posts its note and leaves; this is the delivery it leaves to the
 // round's end, outside the turn. An agent is nudged once
 // for each count of notes it holds; said keeps that count.
-func nudgeIdle(dirs paths.Dirs, project string, running map[string]string, said map[string]int, withYou func(string) string) []string {
+func nudgeIdle(ctx context.Context, dirs paths.Dirs, project string, running map[string]string, said map[string]int, withYou func(string) string) []string {
 	in, err := spec.WiredInbox()
 	if err != nil {
 		return nil
@@ -37,7 +38,7 @@ func nudgeIdle(dirs paths.Dirs, project string, running map[string]string, said 
 		if said[name] == n {
 			continue
 		}
-		if err := nudger.Nudge(dirs.State, project, name); err != nil {
+		if err := nudger.Nudge(ctx, dirs.State, project, name); err != nil {
 			out = append(out, fmt.Sprintf("could not nudge %s's inbox: %v", name, err))
 			continue
 		}

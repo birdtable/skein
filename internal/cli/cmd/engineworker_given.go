@@ -35,7 +35,7 @@ func givenAfter(ctx context.Context, versions *lifecycle.Recorder) func(c *crew)
 // to copies: all of them or none, replacing what the fleet held of each.
 func sendGiven(ctx context.Context, c *crew, versions *lifecycle.Recorder, copies spec.GivenCopies) error {
 	at := c.Now()
-	rows, err := versions.GivenAll(loop.Configs(c.Agents), at) //nolint:contextcheck // a runtime's probe bounds itself, as Record's does
+	rows, err := versions.GivenAll(ctx, loop.Configs(c.Agents), at)
 	if err != nil {
 		return err
 	}

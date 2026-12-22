@@ -26,7 +26,7 @@ func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) { //nolint:par
 		t.Fatalf("up: exit %d\n%s", code, out)
 	}
 	p.session(t, map[string]string{"builder": "idle"})
-	if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "stop --all", fleetNow()); err != nil {
+	if err := holdsOf(envDirs(t), "acme").HoldStopped(t.Context(), []string{"builder"}, "stop --all", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) }); code != 0 {
@@ -62,7 +62,7 @@ func TestADryRunOfASendLeavesNoLineOfANoteLeftHeld(t *testing.T) { //nolint:para
 	t.Cleanup(inbox.Register())
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
-	if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "stop --all", fleetNow()); err != nil {
+	if err := holdsOf(envDirs(t), "acme").HoldStopped(t.Context(), []string{"builder"}, "stop --all", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, true)

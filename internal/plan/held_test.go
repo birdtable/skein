@@ -31,7 +31,7 @@ func TestARefusedStartWritesItsLineOncePerReason(t *testing.T) {
 		}
 		d := x.deps()
 		d.LastQueued = ledger.LastQueued(lines)
-		d.Queue = func(agent, _ string, _ bool) { queued = append(queued, agent) }
+		d.Queue = func(_ context.Context, agent, _ string, _ bool) { queued = append(queued, agent) }
 		Apply(ctx, Plan{Project: "acme", Actions: []Action{{Do: do, Agent: "b1", Reason: reason}}}, nil, nil, d)
 	}
 	held := func() (out []string) {

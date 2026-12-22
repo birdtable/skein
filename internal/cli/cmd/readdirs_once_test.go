@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -99,7 +100,7 @@ func TestStatusReadsTheLedgerUnderItsFolders(t *testing.T) { //nolint:parallelte
 // each read was asked under.
 type askedInbox struct{ asked []string }
 
-func (a *askedInbox) Post(state, _, _ string, _ spec.InboxNote) error {
+func (a *askedInbox) Post(_ context.Context, state, _, _ string, _ spec.InboxNote) error {
 	a.asked = append(a.asked, state)
 	return nil
 }
@@ -236,7 +237,7 @@ type postsTo struct {
 	states []string
 }
 
-func (p *postsTo) Post(d paths.Dirs, project, agent string, n inbox.Note) error {
+func (p *postsTo) Post(ctx context.Context, d paths.Dirs, project, agent string, n inbox.Note) error {
 	p.states = append(p.states, d.State)
-	return p.Store.Post(d, project, agent, n)
+	return p.Store.Post(ctx, d, project, agent, n)
 }

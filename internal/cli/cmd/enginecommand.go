@@ -69,6 +69,13 @@ func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 	}
 }
 
+// teeLine is tee of a log that takes the context of what it records.
+func teeLine[L any](ctx context.Context, log func(context.Context, L) error) func(context.Context, L) error {
+	return func(at context.Context, l L) error {
+		return tee(ctx, func(l L) error { return log(at, l) })(l)
+	}
+}
+
 // told keeps line among what the worker's Command did, with nothing written.
 func told(ctx context.Context, line any) { _ = tee(ctx, func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 

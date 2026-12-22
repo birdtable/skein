@@ -29,7 +29,7 @@ func TestTheStopWaitsAndWakesWithNoFileEvent(t *testing.T) {
 	x.d.Wait = WaitClock{Poll: time.Millisecond, Limit: time.Minute, Ended: func() bool { return ended }}
 	post := func(id, text string) {
 		t.Helper()
-		if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: id, At: at, From: "hub", Text: text}); err != nil {
+		if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: id, At: at, From: "hub", Text: text}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -93,7 +93,7 @@ func TestTheStopWaitStartsNothingInPrintMode(t *testing.T) {
 	x.d.Watchers = watchers(x.d.Dirs, x.d.Says, func(spec.Event, map[string]any) {})
 	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")
 	x.d.Wait.Sleep = func(time.Duration) { t.Fatal("a wait started in print mode") }
-	if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 		t.Fatal(err)
 	}
 	if code := x.run(EvStop, WaitAtStop, `{"session_id": "s-1"}`); code != 0 || x.err.Len() != 0 {
