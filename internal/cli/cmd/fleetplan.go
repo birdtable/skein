@@ -183,6 +183,7 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("place", func() { place(ctx, fl, &p) })
 	planStep("inbound", func() { p.Warnings = append(p.Warnings, fl.inbound(ctx)...) })
 	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
+	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
 	planStep("notes", func() { p.Notes = append(append(fl.runtimeNotes(), fl.hooksNote()...), fl.probeNotes()...) })

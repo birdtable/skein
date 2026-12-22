@@ -65,9 +65,10 @@ type Settle struct {
 	// Unread is what could not be read, "" when everything was: the
 	// agent may be running, or may have work that is not saved.
 	Unread string
-	// OtherCase is why nothing of the agent's may be deleted, whatever the
-	// rest says (otherCase); remove alone reads it.
-	OtherCase string
+	// Beside is why nothing of the agent's may be deleted, whatever the rest
+	// says: a session not its own works in its folder (besideIn). remove
+	// alone reads it.
+	Beside string
 }
 
 // Life is the Lifecycle the commands use. Tests put a fake in its place.
@@ -123,7 +124,7 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 		return Settle{Unread: noHomes + err.Error()}
 	}
 	s := running(agent, cands, unbound, reads, unread)
-	s.OtherCase = otherCase(agent, cands, reads)
+	s.Beside = besideIn(agent, cands, reads)
 	return s
 }
 
@@ -139,7 +140,7 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 // with a dead pid reads as gone, but a session the records miss may run
 // (as status's blind marks every agent unknown then). Holding is the safe
 // side, so a move or an archive waits for a list that reads. So is a session
-// in the agent's folder in another letter case (otherCase).
+// not the agent's that works in its folder or below it (besideIn).
 func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Context, agent, dir string) (bool, string) {
 	return func(ctx context.Context, agent, dir string) (bool, string) {
 		reads, unread, noList, err := readListing(ctx, sr.dirs)
@@ -159,7 +160,7 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 		}
 		s := running(agent, cands, unbound, reads, unread)
 		if !s.Running && s.Unread == "" {
-			s.Unread = otherCase(agent, cands, reads)
+			s.Unread = besideIn(agent, cands, reads)
 		}
 		return s.Running, s.Unread
 	}

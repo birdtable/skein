@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -71,7 +72,7 @@ func TestUpArmsARepoOnceAndCheckIsRedUntilItIs(t *testing.T) { //nolint:parallel
 	dryRun(t, true)
 	out, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
-	want := "would arm builder-1 me/acme's hooks from .githooks on refs/remotes/origin/main into " + o.main + "/.git/hatch-hooks"
+	want := "would arm builder-1 me/acme's hooks from .githooks on refs/remotes/origin/main into " + filepath.Join(o.main, ".git", "hatch-hooks")
 	if strings.Count(flat, want) != 1 || strings.Index(flat, want) > strings.Index(flat, "would start builder-1") || len(h.armed) != 0 {
 		t.Fatalf("the dry run: want %q once, ahead of the starts, arming nothing (%q)\n%s", want, h.armed, out)
 	}

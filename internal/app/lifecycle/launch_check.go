@@ -48,7 +48,7 @@ func LaunchCheck(ctx context.Context, l Launch) (string, error) {
 			return "", fmt.Errorf("the machine's %s command lines: %w", c.Program(), err)
 		}
 	}
-	hs, unread := state.Running(listed.Reads, claims, l.Name, l.Dir, l.Session, l.Alive)
+	hs, unread := state.Running(listed.Reads, claims, state.Seat{Name: l.Name, Dir: l.Dir, Session: l.Session}, l.Alive, spec.WiredSameFolder())
 	if len(unread) > 0 {
 		return "", errors.New(strings.Join(unread, "; "))
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Check is check of the formation file at path and every config file
@@ -96,7 +97,7 @@ func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Init(o) })
-	says(t, "init", out, "would write", "skein.toml", "docs/runs/2026-10-21.md", "skein init --apply")
+	says(t, "init", out, "would write", "skein.toml", filepath.Join("docs", "runs", "2026-10-21.md"), "skein init --apply")
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
@@ -162,6 +163,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
@@ -171,19 +173,22 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
+	// outside every folder of the project, and absolute on every system
+	elsewhere := isolate.TempDir(t)
+	at := func(names ...string) string { return js(filepath.Join(append([]string{elsewhere}, names...)...)) }
+	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
 	if err := os.MkdirAll(hub, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "shop-lead", SessionID: "s-lead"}); err != nil {
 		t.Fatal(err)
 	}
-	write("101.json", `{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`)
-	write("102.json", `{"pid":102,"cwd":"/w/superset/acme/ticket-7","sessionId":"s-lead","status":"idle","procStart":"b"}`)
-	write("103.json", `{"pid":103,"cwd":"/w/other/notes","status":"waiting","procStart":"c"}`)
+	write("101.json", `{"pid":101,"cwd":`+js(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`)
+	write("102.json", `{"pid":102,"cwd":`+at("superset", "acme", "ticket-7")+`,"sessionId":"s-lead","status":"idle","procStart":"b"}`)
+	write("103.json", `{"pid":103,"cwd":`+at("other", "notes")+`,"status":"waiting","procStart":"c"}`)
 	write("104.json", `{"pid":104,"cwd":"/w/acme/builder-2",`)
-	write("105.json", `{"pid":105,"cwd":"/w/other/gone","status":"busy","procStart":"old"}`)
-	write("106.json", `{"pid":106,"cwd":"`+filepath.Join(data, "skein", "other", "agents", "builder-2")+`","sessionId":"s-o","status":"busy","procStart":"d"}`)
+	write("105.json", `{"pid":105,"cwd":`+at("other", "gone")+`,"status":"busy","procStart":"old"}`)
+	write("106.json", `{"pid":106,"cwd":`+js(filepath.Join(envDirs(t).Data, "other", "agents", "builder-2"))+`,"sessionId":"s-o","status":"busy","procStart":"d"}`)
 	swap(t, &proc.StartOf, func(pid int) (string, error) {
 		return map[int]string{101: "a", 102: "b", 103: "c", 105: "new", 106: "d"}[pid], nil
 	})
@@ -259,6 +264,7 @@ func TestTheHookNeverStopsASession(t *testing.T) {
 // the agent is matched to nothing, or a broken payload stops a session.
 func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	swap(t, &hookNow, func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) })
 	payload := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","transcript_path":"/h/.claude/projects/x/0f1e.jsonl","cwd":"/w/acme/hub","source":"clear"}`
 

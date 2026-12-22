@@ -64,6 +64,7 @@ func TestMain(m *testing.M) {
 	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
 	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
 	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	spec.RegisterSameFolder(dirs.SameFolder) // a folder in another letter case is asked of this machine (wire_dirs.go)
 	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
 	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)

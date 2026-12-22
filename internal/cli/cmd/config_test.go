@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // golden holds got to testdata/golden/name; SKEIN_GOLDEN=write (make
@@ -43,6 +44,12 @@ func acmeTree(t *testing.T) string {
 	}
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t))                    // where Windows has them
+	if at := envDirs(t).Config; at != filepath.Join(xdg, "skein") { // no XDG layout: the machine's files go where skein reads them
+		if err := os.CopyFS(at, os.DirFS(filepath.Join(xdg, "skein"))); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return "../../config/testdata/acme/skein.toml"
 }
 
@@ -78,6 +85,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := filepath.Join(dir, "skein.toml")
 	if err := os.WriteFile(roster, []byte(soloRoster), 0o600); err != nil {
 		t.Fatal(err)
@@ -139,6 +147,7 @@ func TestGoldenInit(t *testing.T) {
 			t.Errorf("--team %d wrote kinds/", n)
 		}
 		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 		if out, code := capture(t, func() int { return Check(filepath.Join(dir, "skein.toml")) }); code != 0 || strings.Contains(out, "warning") {
 			t.Errorf("--team %d: check exit %d:\n%s", n, code, out)
 		}
@@ -160,6 +169,7 @@ func TestGoldenInit(t *testing.T) {
 func TestGoldenAddGrowsASoloProjectWithoutChangingIt(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := filepath.Join(dir, "skein.toml")
 	if err := os.WriteFile(roster, []byte(soloRoster), 0o600); err != nil {
 		t.Fatal(err)
@@ -216,6 +226,7 @@ func TestGoldenAddGrowsASoloProjectWithoutChangingIt(t *testing.T) {
 // What it costs when this fails: add rewrites a kind's file that an old roster's role already takes.
 func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	dir := t.TempDir()
 	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
 	roster := filepath.Join(dir, "skein.toml")
