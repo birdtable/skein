@@ -54,11 +54,8 @@ func js(s string) string {
 
 // slashed is out with each spelling of the path p, a \ in it escaped or a /
 // or as it is, made name, and what follows it in the path written with /: a
-// golden holds one form of a path. A p with no \ in it is only replaced.
+// golden holds one form of a path.
 func slashed(out, p, name string) string {
-	if !strings.Contains(p, `\`) {
-		return strings.ReplaceAll(out, p, name)
-	}
 	for _, form := range []string{strings.Trim(js(p), `"`), p, filepath.ToSlash(p)} {
 		rest := regexp.MustCompile(regexp.QuoteMeta(form) + `((?:[\\/]{1,2}[\w.-]+)*)`)
 		out = rest.ReplaceAllStringFunc(out, func(m string) string {

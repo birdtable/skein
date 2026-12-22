@@ -78,10 +78,10 @@ func killAt(t *testing.T, marker string, args ...string) string {
 		t.Fatalf("the child ended (%v) before it printed %q:\n%s%s", ended, marker, said.String(), stderr.String())
 	}
 	// a kill is no signal on every system: where it is none the child ends
-	// with a status, as a failed test does, which says so
+	// with status 1, as a failed test does, which says so
 	sig, signalled := testkit.Signal(ended)
 	var status *osexec.ExitError
-	if !killed || !errors.As(ended, &status) || signalled && sig != os.Kill || strings.Contains(said.String(), "FAIL") {
+	if !killed || !errors.As(ended, &status) || signalled && sig != os.Kill || !signalled && status.ExitCode() != 1 || strings.Contains(said.String(), "FAIL") {
 		t.Fatalf("killed at %q, the child ended %v, not by the kill:\n%s%s", marker, ended, said.String(), stderr.String())
 	}
 	return said.String()
