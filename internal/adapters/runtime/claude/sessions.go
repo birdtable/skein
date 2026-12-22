@@ -53,8 +53,9 @@ func List(ctx context.Context, run Runner, alive spec.Liveness, homes []Home) Li
 				got[i].reads, got[i].unread, got[i].noList = listHome(ctx, run, alive, h)
 				return nil
 			})()
-			if err != nil { // a home lost to a panic is unread, never one with no session
-				got[i] = one{unread: []string{fmt.Sprintf("%s: %v", h.Label, err)}}
+			if err != nil { // a home lost to a panic has no list read, which holds a start
+				lost := fmt.Sprintf("%s: %v", h.Label, err)
+				got[i] = one{unread: []string{lost}, noList: lost}
 			}
 		})
 	}
