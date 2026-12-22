@@ -160,11 +160,14 @@ func (e Env) Home() string { return e.Get(appdirs.HomeVar) }
 
 // LookPath is the full path of the program name on this environment's PATH,
 // found by look, exec.LookPath, which the one that starts the program hands
-// in (R8). A PATH folder that is not an absolute path is passed over: what it
+// in (R8). own is that one's lookup of the same name on the process's PATH,
+// for an Env that is the process's: written there with the name in it, it is
+// where gate/runs.txt's check reads which program the package starts. A PATH
+// folder that is not an absolute path is passed over: what it
 // names depends on where the process stands, which is no fleet's.
-func (e Env) LookPath(name string, look func(string) (string, error)) (string, error) {
+func (e Env) LookPath(name string, own func() (string, error), look func(string) (string, error)) (string, error) {
 	if !e.own {
-		return look(name)
+		return own()
 	}
 	if filepath.Base(name) != name {
 		return "", fmt.Errorf("%q is a path, not a program's name", name)

@@ -70,6 +70,11 @@ processes[].served[].children int64
 processes[].served[].starts map[string]int64 omitempty
 processes[].served[].unread []string omitempty
 processes[].served[].failed string omitempty
+processes[].audit *spec.EngineAudit omitempty
+processes[].audit.audits int
+processes[].audit.last_at *time.Time omitempty
+processes[].audit.misses int
+processes[].audit.by_event map[string]int
 processes[].unread []string omitempty
 routes []spec.EngineRoute
 routes[].route string
@@ -78,3 +83,5 @@ routes[].calls int
 routes[].calls_minute int
 routes[].mean_ms float64
 routes[].max_ms float64
+routes[].p50_ms float64
+routes[].p99_ms float64

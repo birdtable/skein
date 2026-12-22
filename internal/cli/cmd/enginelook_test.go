@@ -80,15 +80,17 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 }
 
 // skein engine says how long a working agent goes unheard before it is
-// read, and that the read is off where machine.toml turns it off.
+// read and how often the events are audited, and that either is off where
+// machine.toml turns it off.
 //
 // What it costs when this fails: a person can't tell why a hung agent was
-// not read, or that somebody turned the read off.
-func TestTheEngineSaysItsSilenceRead(t *testing.T) {
+// not read, or takes a count of no audit for a count of no miss.
+func TestTheEngineSaysItsSilenceReadAndItsAudit(t *testing.T) {
 	t.Parallel()
-	for body, want := range map[string]string{
-		"":                                   "a working agent unheard for 2m0s is read: engine.silence_read",
-		"[engine]\nsilence_read = \"off\"\n": "off: engine.silence_read in machine.toml",
+	for body, want := range map[string][2]string{
+		"":                                   {"a working agent unheard for 2m0s is read: engine.silence_read", "every 6h0m0s while a session lives"},
+		"[engine]\nsilence_read = \"off\"\n": {"off: engine.silence_read in machine.toml", "every 6h0m0s"},
+		"[engine]\naudit_read = \"off\"\n":   {"a working agent unheard for 2m0s", "off: engine.audit_read in machine.toml"},
 	} {
 		d := paths.Dirs{Config: isolate.TempDir(t)}
 		file, err := machine.ConfigPath(d)
@@ -101,7 +103,7 @@ func TestTheEngineSaysItsSilenceRead(t *testing.T) {
 		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got := silenceWords(d); !strings.HasPrefix(got, want) {
+		if got := [2]string{silenceWords(d), auditReadWords(d)}; !strings.HasPrefix(got[0], want[0]) || !strings.HasPrefix(got[1], want[1]) {
 			t.Errorf("%q: %q, want %q", body, got, want)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -66,7 +67,7 @@ func Team(o TeamOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s: %v", ui.Name(o.File), err))
 	}
-	next, err := formation.AddTeam(src, o.Team, o.Share, o.Lead)
+	next, err := edit.AddTeam(src, o.Team, o.Share, o.Lead)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err))
 	}
@@ -76,12 +77,12 @@ func Team(o TeamOptions) int {
 		if m.Parent() == formation.Operator {
 			set["reports_to"] = o.Lead
 		}
-		if next, err = formation.SetEntry(next, m.Name, set); err != nil {
+		if next, err = edit.SetEntry(next, m.Name, set); err != nil {
 			return ending.As(ending.Usage, ui.Die("%s", err))
 		}
 	}
 	if o.Cap > 0 && o.Cap != f.Cap {
-		if next, err = formation.SetTop(next, "cap", strconv.Itoa(o.Cap)); err != nil {
+		if next, err = edit.SetTop(next, "cap", strconv.Itoa(o.Cap)); err != nil {
 			return ending.As(ending.Usage, ui.Die("%s", err))
 		}
 	}
@@ -91,11 +92,11 @@ func Team(o TeamOptions) int {
 	}
 	kindFile := kindFileFor(t, leadKind)
 
-	con.Change("add [teams.%s] to %s  share = %s, lead = %q", o.Team, t.Formation.Name(), formation.ShareText(o.Share), o.Lead)
-	con.Change("add %s to %s  %s", o.Lead, t.Formation.Name(), formation.EntryText(next, o.Lead))
+	con.Change("add [teams.%s] to %s  share = %s, lead = %q", o.Team, t.Formation.Name(), edit.ShareText(o.Share), o.Lead)
+	con.Change("add %s to %s  %s", o.Lead, t.Formation.Name(), edit.EntryText(next, o.Lead))
 	planKindFile(kindFile, leadKind)
 	for _, m := range members {
-		con.Change("set %s's team in %s  %s", m.Name, t.Formation.Name(), formation.EntryText(next, m.Name))
+		con.Change("set %s's team in %s  %s", m.Name, t.Formation.Name(), edit.EntryText(next, m.Name))
 	}
 	if after.Formation.Cap != f.Cap {
 		con.Change("set cap in %s  %d → %d", t.Formation.Name(), f.Cap, after.Formation.Cap)

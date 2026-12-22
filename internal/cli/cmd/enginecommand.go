@@ -197,12 +197,17 @@ func commandDo(fl *crew, file string) func(context.Context, spec.EngineCommand) 
 	return func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 		d := fl.Dirs
 		if c.Env != nil {
-			var err error
-			if ctx, err = environ.Over(ctx, c.Env); err != nil {
+			// the worker may have been started by another caller, whose
+			// variables this one does not have
+			e, err := environ.From(ctx)
+			if err == nil {
+				ctx, err = environ.Over(ctx, engine.Exact(c.Env, e.List(), carriedVars()...))
+			}
+			if err != nil {
 				return spec.EngineApplied{Declined: "the worker could not take the command's environment: " + err.Error()}
 			}
 			if ReadDirsIn != nil {
-				e, _ := environ.From(ctx) //nolint:errcheck // the one Over carries
+				e, _ = environ.From(ctx) //nolint:errcheck // the one Over carries
 				if d, err = ReadDirsIn(e.Get); err != nil {
 					return spec.EngineApplied{Declined: "the worker could not read skein's folders in the command's environment: " + err.Error()}
 				}

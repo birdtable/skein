@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/app/beside"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/watch"
@@ -26,6 +27,7 @@ const (
 	fromPrune  = "prune"
 	fromAnchor = "anchor"
 	fromRetry  = "retry"
+	fromAudit  = "audit"
 )
 
 // watchRetry is how long after a round that read nothing it is made again,
@@ -45,6 +47,8 @@ type workerClocks struct {
 	after *atomic.Int64
 	// stall is [notify] stall_after, as after is
 	stall  *atomic.Int64
+	audit  *loop.Audit   // of the events, against what claude's list says
+	every  time.Duration // [engine] audit_read as the last round read it
 	anchor func(*crew)
 	unread int      // the rounds since the last that read, one after another
 	onDisk []string // the starts the last round queued on the disk floor
@@ -52,7 +56,7 @@ type workerClocks struct {
 
 // newClocks is fl's worker's timers, none set.
 func newClocks(ctx context.Context, fl *crew) *workerClocks {
-	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}}
+	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit()}
 	c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return time.Duration(c.after.Load()) }}
 	c.anchor = anchorsWith(ctx, func(at time.Time) { c.keepUp(fromAnchor, at) })
 	c.settings(fl)
@@ -67,10 +71,25 @@ func (c *workerClocks) settings(fl *crew) {
 	c.stall.Store(int64(stall))
 }
 
-// heard is an event on the Engine's stream: one that says its agent works
-// puts off its silence read and its stall, and reads nothing.
+// heard is a move of an agent's on the Engine's stream, which reads nothing:
+// an event that says its agent works puts off its silence read and its
+// stall, and the audit believes each. A close or a park is its session's
+// end, which a launcher's close may leave the session no time to tell.
 func (c *workerClocks) heard(m spec.Moved) {
 	now := time.Now()
+	switch m.Table {
+	case "":
+		c.audit.Lost(now)
+		return
+	case spec.MovedLedger:
+		c.audit.Heard(m.Agent, spec.SpoolSessionEnd, "", now)
+		return
+	}
+	at := m.At
+	if at.IsZero() {
+		at = now
+	}
+	c.audit.Heard(m.Agent, m.What, m.Source, at)
 	c.silence.Heard(m.Agent, m.What, now)
 	if loop.Works(m.What) {
 		c.timers.Later(fromWatch, spec.Clocked{Agent: m.Agent, Rule: spec.ClockSilence, At: now.Add(time.Duration(c.stall.Load())), Why: m.Agent + " " + watch.StallWhy})
@@ -99,6 +118,44 @@ func (c *workerClocks) set(fl *crew, wake plan.Wake, p plan.Plan, found fleet, b
 		return
 	}
 	c.answered()
+	c.audited(fl, began)
+}
+
+// audited gives the audit what claude's list said of each agent fl's round
+// read, from began on: all of them, in a round of the whole fleet begun once
+// one was owed. Each miss is a line of the ledger, since the count ends with
+// the worker.
+func (c *workerClocks) audited(fl *crew, began time.Time) {
+	c.every = machineOf(fl.Tree.Machine).Engine.AuditReads()
+	if EngineStream == nil {
+		c.every = 0 // nothing tells this worker of an event
+	}
+	owed := len(fl.of) == 0 && c.audit.Owed(c.every, began)
+	live := false
+	var names []string
+	for _, a := range fl.report.Agents {
+		names = append(names, a.Name)
+		live = live || contract.State(a.State).Running()
+		if !fl.readNow(a.Name) {
+			continue
+		}
+		if missed := c.audit.Read(a.Name, a.says, began, owed); missed != "" {
+			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Name, Action: ledger.Missed, Reason: "no " + missed + " event told of it: the audit found it otherwise", By: fl.By}) //nolint:errcheck // a lost line is lost; the count is told all the same
+		}
+	}
+	if owed {
+		c.audit.Ran(began)
+	}
+	c.audit.Keep(names)
+	c.timers.Set(fromAudit, nil, c.audit.Due(live, c.every, time.Now()))
+}
+
+// found is what the audits found, nil where none is made.
+func (c *workerClocks) found() *spec.EngineAudit {
+	if c.every <= 0 {
+		return nil
+	}
+	return c.audit.Told()
 }
 
 // answered is that a round read what it was to: nothing is to be made again.

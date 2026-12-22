@@ -59,6 +59,19 @@ type InboxWaiter interface { //nolint:iface // port: the engine's client impleme
 	HeldNotesWithin(ctx context.Context, project, machine, agent string, wait time.Duration) ([]HeldNote, error)
 }
 
+// InboxNoteWaiter is an InboxRows that can hold a read until a note comes:
+// NoteWithin answers the agent's held notes marked after after once one of
+// them is not quiet, none where its inbox was nudged or wait passed, and
+// NudgeNotes ends the reads held so for agent, marking no note.
+type InboxNoteWaiter interface { //nolint:iface // port: the engine's client implements it and the inbox calls it, outside this package
+	NoteWithin(ctx context.Context, project, machine, agent string, after int64, wait time.Duration) ([]HeldNote, error)
+	NudgeNotes(ctx context.Context, project, machine, agent string, at time.Time) error
+}
+
+// ErrNoNoteWait is rows that cannot hold a read until a note comes, whose
+// reader looks for itself.
+var ErrNoNoteWait = errors.New("these inbox rows hold no read until a note comes")
+
 // LetGo is the notes IDs of an agent's inbox let go At: taken by its
 // session where Why is empty, dropped unread for Why where it is not.
 type LetGo struct {

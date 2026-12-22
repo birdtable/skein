@@ -21,9 +21,9 @@ const (
 // committed moved, each once, in the order first written; a commit that
 // moved none tells nothing. A write names a table where it was queued to
 // one, and a ledger line or an event names its agent and what it was (a
-// line's action, an event's kind) wherever in a transaction it is written.
-// Each spec.Moved holds Table, Agent and What alone; the stream fills the
-// rest. It is told on the writer's goroutine before the writes' callers are
+// line's action, an event's kind with its time and a start's source)
+// wherever in a transaction it is written. The stream fills in each
+// spec.Moved's Project and Cursor. It is told on the writer's goroutine before the writes' callers are
 // answered, so it must not wait: a caller told its write committed knows
 // its table was announced. A later Announce replaces tell; nil stops it.
 func (w *Writer) Announce(tell func(moved []spec.Moved)) {

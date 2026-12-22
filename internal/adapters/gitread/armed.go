@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -25,15 +27,15 @@ func (ArmReads) Cloned(main string) bool {
 // and the commit it is at, in one read; "" where origin/HEAD is not set.
 // Kept on the clone's git files (gitFiles).
 func (ArmReads) Default(ctx context.Context, main string) (name, at string, err error) {
-	d, err := keptIn(&defaults, main, main, nil, func() (defaultRead, error) {
+	d, err := keptIn(&defaults, "default", main, main, nil, func() (defaultRead, error) {
 		name, at, err := Default(ctx, main)
 		return defaultRead{name, at}, err
 	})
-	return d.name, d.at, err
+	return d.Name, d.At, err
 }
 
 // defaultRead is Default's answer.
-type defaultRead struct{ name, at string }
+type defaultRead struct{ Name, At string }
 
 // HooksOnRef is the first of folders that ref holds as a folder, in the
 // order given, read from the clone's objects with nothing checked out; ""
@@ -45,7 +47,7 @@ func (ArmReads) HooksOnRef(ctx context.Context, clone, ref string, folders []str
 	}
 	_, common := gitDirs(clone)
 	key := clone + "\x00" + ref + "\x00" + strings.Join(folders, "\x00")
-	return keptIn(&onRefs, key, clone, []string{filepath.Join(common, filepath.FromSlash(ref))}, func() (string, error) {
+	return keptIn(&onRefs, "hooks-on-ref", key, clone, []string{filepath.Join(common, filepath.FromSlash(ref))}, func() (string, error) {
 		return hooksOnRef(ctx, clone, ref, folders)
 	})
 }
@@ -93,23 +95,29 @@ func (a ArmReads) Managers(ctx context.Context, dir string) (string, []string, e
 // PointsArmed is whether git in dir runs its hooks from the folder hatch
 // arms, read as the config holds it and never by running hatch: status's
 // cheap reading. where is the folder git runs them from.
-// Kept on the clone's git files and the account's own git config.
+// Kept on the clone's git files and the account's own git config, and on
+// disk only where none of them includes another file, whose change no stat
+// of these would show.
 func (a ArmReads) PointsArmed(ctx context.Context, dir string) (ok bool, where string, err error) {
 	var global []string
 	if a.Home != "" {
 		global = []string{filepath.Join(a.Home, ".gitconfig"), filepath.Join(a.Home, ".config", "git", "config")}
 	}
-	p, err := keptIn(&pointed, a.Home+"\x00"+dir, dir, global, func() (pointsRead, error) {
+	key, more := a.Home+"\x00"+dir, append(global, worktreeConfig(dir))
+	p, err := pointed.Get(key, onDisk("points", key, func(pointsRead) bool { return !includes(dir, global) }, func(began time.Time) (pointsRead, fingerprint.Print, error) {
 		ok, where, err := a.pointsArmed(ctx, dir)
-		return pointsRead{ok, where}, err
-	})
-	return p.ok, p.where, err
+		if err != nil {
+			return pointsRead{}, fingerprint.Print{}, err
+		}
+		return pointsRead{ok, where}, fingerprint.Take(os.Stat, began, append(gitFiles(dir), more...)), nil
+	}))
+	return p.OK, p.Where, err
 }
 
 // pointsRead is PointsArmed's answer.
 type pointsRead struct {
-	ok    bool
-	where string
+	OK    bool
+	Where string
 }
 
 // pointsArmed is PointsArmed read from git.

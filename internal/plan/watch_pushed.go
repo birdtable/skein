@@ -3,8 +3,9 @@ package plan
 // The watch's trigger on what the Engine is told: the Engine's
 // stream of commits, followed for one fleet, in place of a poll of its
 // ledger. A round starts on a ledger line whose action the plan reads, on a
-// session's event that moves what the plan reads of the agent, and when the
-// Engine says to read the whole fleet again. A tool call, a guard's answer,
+// session's event that moves what the plan reads of the agent, on a read that
+// found the fleet's reading stale, and when the Engine says to read the whole
+// fleet again. A tool call, a guard's answer,
 // a sample and the round's own rows start none: an agent at work wrote a
 // line or an event for each, and each ran a round.
 //
@@ -26,8 +27,8 @@ type Follow func(ctx context.Context, after spec.StreamCursor) (<-chan spec.Move
 // quietLines are the ledger actions no reader of the plan reads, so a line
 // of one starts no round: the watch's own line, a guard's answer to a hook
 // (passed over by every fold in facts/ledger's index), a job's slot let go
-// (it names no agent, and the jobs that wait watch the slots), and the
-// Engine's keeping of the database. Every other action starts one, the Engine's gap
+// (it names no agent, and the jobs that wait watch the slots), a round's own
+// audit, and the Engine's keeping of the database. Every other action starts one, the Engine's gap
 // among them: facts/ledger's folds read each
 // line of an agent, whatever its action, for ClosedSince and LastRan, so an
 // action the plan seems not to read is read there.
@@ -37,6 +38,7 @@ var quietLines = map[string]bool{ //nolint:gochecknoglobals // a fixed list, rea
 	spec.LedgerSwept:     true,
 	spec.LedgerCompacted: true,
 	spec.LedgerJobTaken:  true,
+	spec.LedgerMissed:    true,
 }
 
 // sessionEvents are the event kinds that move what a round reads of an
@@ -61,6 +63,8 @@ func Reads(m spec.Moved) (string, bool) {
 	switch m.Table {
 	case "":
 		return "the Engine: read the whole fleet again", true
+	case spec.MovedReading:
+		return "a read found the reading stale", true
 	case spec.MovedLedger:
 		if quietLines[m.What] {
 			return "", false
@@ -107,7 +111,8 @@ func agentOr(agent string) string {
 // the fleet holds a start queued on the machine's room (Plan.OnMachineRoom),
 // another fleet's move that Frees takes fires too; nil is never. heard, when
 // set, is told every event of project's agents as it comes, a tool call's
-// among them, which starts no round.
+// among them, which starts no round, each close and park of one, and the
+// Engine's word that some were lost, a Table of "" with no agent.
 func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration, waiting func() bool, heard func(spec.Moved)) Trigger {
 	moved, err := follow(ctx, spec.StreamCursor{})
 	return func(ctx context.Context, ch chan<- Event) {
@@ -150,7 +155,7 @@ func relay(ctx context.Context, moved <-chan spec.Moved, to told, at *spec.Strea
 				return true
 			}
 			*at = m.Cursor
-			if to.heard != nil && m.Project == to.project && m.Table == spec.MovedEvents && m.Agent != "" {
+			if to.heard != nil && m.Project == to.project && tells(m) {
 				to.heard(m)
 			}
 			if e, ok := wakes(m, to.project, to.waiting); ok {
@@ -158,6 +163,19 @@ func relay(ctx context.Context, moved <-chan spec.Moved, to told, at *spec.Strea
 			}
 		}
 	}
+}
+
+// tells is whether m says what an agent does, or that moves were lost.
+func tells(m spec.Moved) bool {
+	switch m.Table {
+	case "":
+		return true
+	case spec.MovedEvents:
+		return m.Agent != ""
+	case spec.MovedLedger:
+		return m.Agent != "" && (m.What == spec.LedgerClosed || m.What == spec.LedgerParked)
+	}
+	return false
 }
 
 // wakes is the event a round of project's runs for at m: a move of its own

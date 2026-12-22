@@ -65,6 +65,34 @@ func (w inboxRowsEdge) HeldNotesWithin(ctx context.Context, project, machine, ag
 	return notes, err
 }
 
+// NoteWithin is spec.InboxNoteWaiter's, recorded where it fails; over rows
+// that hold no read until a note comes it says so, and the inbox's reader
+// looks for itself.
+func (w inboxRowsEdge) NoteWithin(ctx context.Context, project, machine, agent string, after int64, wait time.Duration) (notes []spec.HeldNote, err error) {
+	held, ok := w.rows.(spec.InboxNoteWaiter)
+	if !ok {
+		return nil, spec.ErrNoNoteWait
+	}
+	e, err := w.r.run(w.adapter, "inbox-held", project, func() (Sent, error) {
+		notes, err = held.NoteWithin(ctx, project, machine, agent, after, wait)
+		return Sent{}, err
+	})
+	if err != nil && ctx.Err() == nil { // a wait its caller gave up is no failure of the edge
+		w.r.record(e)
+	}
+	return notes, err
+}
+
+// NudgeNotes is spec.InboxNoteWaiter's, recorded; over rows that hold no
+// read it says so.
+func (w inboxRowsEdge) NudgeNotes(ctx context.Context, project, machine, agent string, at time.Time) error {
+	held, ok := w.rows.(spec.InboxNoteWaiter)
+	if !ok {
+		return spec.ErrNoNoteWait
+	}
+	return w.call(ctx, "inbox-nudge", project, func() error { return held.NudgeNotes(ctx, project, machine, agent, at) })
+}
+
 // FleetHeldNotes is spec.InboxFleetRows', recorded where it fails; over
 // rows that cannot list a fleet's notes it says so, and the inbox reads
 // each agent's instead.

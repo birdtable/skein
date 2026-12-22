@@ -33,7 +33,8 @@ func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 	b, _ := os.ReadFile(roster)
 	asleep := strings.Replace(string(b), `repo = "me/tidy" }`+"\n", `repo = "me/tidy", start = "on-demand" }`+"\n"+
 		`builder-2 = { kind = "builder", repo = "me/tidy", start = "on-demand" }`+"\n", 1)
-	if err := os.WriteFile(roster, []byte(asleep), 0o600); err != nil || asleep == string(b) {
+	both := strings.Replace(asleep, "cap      = 1\n", "cap      = 2\n", 1) // init's cap holds the second agent back
+	if err := os.WriteFile(roster, []byte(both), 0o600); err != nil || asleep == string(b) || both == asleep {
 		t.Fatalf("the roster init wrote, %v:\n%s", err, b)
 	}
 	for _, a := range []string{"builder", "builder-2"} {

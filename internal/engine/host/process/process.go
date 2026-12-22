@@ -84,6 +84,21 @@ type Config struct {
 	// read at each run written, so a change takes no restart; nil keeps
 	// every run.
 	JobHistoryKeep func() time.Duration
+	// Probes, when not nil, is a fleet's [[probe]]s, read again at least
+	// once a minute: each is run by ProbeRun once every Every, and its agent
+	// told when it fails, ProbeLine writing the ledger's line (probe.go).
+	// Wake, when not nil, wakes agent of the owned fleet f for the note held
+	// for it, inside the guards on a start.
+	Wake func(ctx context.Context, f spec.EngineFleet, agent string) error
+	// It needs what the Host's delivery needs.
+	Probes    func(fleet string) ([]spec.Probe, error)
+	ProbeRun  spec.ProbeRun
+	ProbeLine ProbeLine
+	// HookPort, when not nil, serves the http hook's port, its questions
+	// answered by d, until ctx ends, and returns once it is closed. It says
+	// what went wrong itself: a port that can't be opened stops no Engine,
+	// and the sessions that ask at it are refused (R9).
+	HookPort func(ctx context.Context, d door.Decider)
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -113,6 +128,11 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// UnsentMoved, when not nil, has the folders unsent events are kept in
+	// watched, each of fleets' made where it is not there, and is told once
+	// one of them moved. It is called again before each look, so a folder
+	// new since is watched too; nil from it is no notice (unsent.go).
+	UnsentMoved func(fleets []string) <-chan struct{}
 	// Waiting, when not nil, says how many unsent events wait and when the
 	// oldest was kept, for the line that says a delay is a delay
 	// (unsent.go).
@@ -194,6 +214,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	swept := make(chan struct{})
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
+	probed := make(chan struct{})
+	go func() { defer close(probed); fl.probing(wctx, c, now) }() // probe.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
 	idled := make(chan struct{})
@@ -202,16 +224,25 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
+	ported := make(chan struct{})
+	go func() {
+		defer close(ported)
+		if c.HookPort != nil {
+			c.HookPort(wctx, fl)
+		}
+	}()
+	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
 	<-swept
+	<-probed
 	<-measured
 	<-weighed
 	<-idled
 	<-taken
+	<-ported
 	return errors.Join(err, <-ended)
 }
 

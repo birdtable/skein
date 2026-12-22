@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -73,7 +74,7 @@ func Rename(o RenameOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s: %v", ui.Name(o.File), err))
 	}
-	next, err := formation.RenameAgent(src, a.Name, o.New)
+	next, err := edit.RenameAgent(src, a.Name, o.New)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err))
 	}
@@ -89,7 +90,7 @@ func Rename(o RenameOptions) int {
 	}
 	files, oldState, newState, haveState, oldDir, newDir, moveTree := rp.files, rp.oldState, rp.newState, rp.haveState, rp.oldDir, rp.newDir, rp.moveTree
 
-	con.Change("rename %s to %s in %s  %s", a.Name, o.New, t.Formation.Name(), formation.EntryText(next, o.New))
+	con.Change("rename %s to %s in %s  %s", a.Name, o.New, t.Formation.Name(), edit.EntryText(next, o.New))
 	for _, c := range namedBy(f, a.Name) {
 		con.Change("point %s at %s in %s", c, o.New, t.Formation.Name())
 	}

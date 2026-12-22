@@ -51,9 +51,7 @@ func fullAutoNotices(t *testing.T) {
 	}
 	// The started agent has no hook event, which the fleet's round tells the operator.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: roster}); err != nil {
-		t.Fatal(err)
-	}
+	keptByTheEngine(t, dir, env, run)
 	toOperator := func(state string) []spec.Notice {
 		t.Helper()
 		var got []spec.Notice
@@ -101,8 +99,8 @@ func fullAutoNotices(t *testing.T) {
 		t.Errorf("with tell = [%q], the %s notice about builder never reached the operator's channel", cut[0].Kind, cut[0].Kind)
 	}
 
-	if _, err := engine.LetGo(t.Context(), "tidy"); err != nil {
-		t.Fatal(err)
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "builder", "--apply", "--wait", "20s")

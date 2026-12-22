@@ -51,7 +51,8 @@ func deadlineOf(event, guard string, handed *hookask.Handed, now time.Time) time
 // recording entry exits 0 and a closed guard refuses, naming the budget,
 // whatever a store is still doing (R9). An entry that asked the engine is no
 // different: the plain PreToolUse entry, which answers alone when the engine
-// is slow, exits 0 where even that did not finish.
+// is slow, exits 0 where even that did not finish, unless it was handed an
+// ask whose cause refuses the call (refusedWith).
 func Run(runtime, event, guard string, d Deps) int {
 	budget := budgetOf(event, guard)
 	ctx, cancel := context.WithDeadline(d.ctx(), deadlineOf(event, guard, d.Handed, time.Now()))
@@ -76,6 +77,11 @@ func Run(runtime, event, guard string, d Deps) int {
 	case <-ctx.Done():
 	}
 	if asked {
+		if d.Handed != nil {
+			if code, why, ok := refusedWith(d.Handed.Err()); ok {
+				return unanswered(event, guard, code, why, nil, d) // known as it was handed, however late this is
+			}
+		}
 		if alone(event, guard) {
 			return 0 // R9: the plain entry's guards fail open, and nothing could decide in time
 		}

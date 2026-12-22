@@ -61,6 +61,15 @@ func Unset(env map[string]string, keys ...string) map[string]string {
 	return env
 }
 
+// Exact is env, a caller's as Env carries it, with each variable environ sets
+// that Env would carry and env does not name named "": a process with
+// environ that takes it has the caller's alone of what one is carried, and
+// nothing of another caller's.
+func Exact(env map[string]string, environ []string, keys ...string) map[string]string {
+	carried := slices.Collect(maps.Keys(Env("", environ, keys...)))
+	return Unset(maps.Clone(env), carried...)
+}
+
 // WorkerEnv is f's worker's environment: environ, the Engine's own, under
 // f's, which the up that handed f over had, and the fleet it is, named in
 // fleetVar. A variable f names "" is not set.

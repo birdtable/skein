@@ -56,15 +56,9 @@ func tenAgents() string {
 	return b.String()
 }
 
-// An event decides for the agent it names: with ten agents running, one
-// turn's end planted on the Engine's stream asks the launcher about that
-// agent alone, and reads no other's folder.
-//
-// What it costs when this fails: every turn that ends anywhere in a fleet
-// reads the whole fleet, a launcher call an agent, about every 10 s while
-// its agents work.
-func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
-	swap(t, &watchGap, 10*time.Millisecond)
+// tenRunning is ten agents at their prompts, each held by the launcher.
+func tenRunning(t *testing.T) *project {
+	t.Helper()
 	p := newProject(t, tenAgents())
 	idle := map[string]string{}
 	for i := range 10 {
@@ -74,6 +68,15 @@ func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest
 		idle[name] = "idle"
 	}
 	p.session(t, idle)
+	return p
+}
+
+// eventRound is p's worker run for its first round, a read of the whole
+// fleet, and the one event then wakes: what woke it, what the launcher was
+// asked in it, and the folders whose git status it read.
+func eventRound(t *testing.T, p *project, event func(moves chan<- spec.Moved)) (why string, asked, folders []string) {
+	t.Helper()
+	swap(t, &watchGap, 10*time.Millisecond)
 	dryRun(t, false)
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	git := &statusCounter{Git: GitRead}
@@ -99,15 +102,14 @@ func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest
 	}
 	cost := &engine.Rounds{Now: time.Now, CPU: func() (time.Duration, error) { return time.Second, nil }}
 	ended := func(n int) bool {
-		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) { //nolint:forbidigo // sleep-polls: a real worker's round, over real files, which signals nothing
 			if len(cost.Last()) >= n {
 				return true
 			}
 		}
 		return false
 	}
-	var whole, one []string
-	var why string
+	var whole []string
 	capture(t, func() int {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -119,26 +121,40 @@ func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest
 		}
 		whole = slices.Clone(p.fake.Calls)
 		git.taken()
-		stream.moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "a3", What: spec.SpoolTurnEnd}
+		event(stream.moves)
 		if !ended(2) {
 			t.Error("the event was not acted on")
 			return 0
 		}
 		why = cost.Last()[1].Why
-		one = slices.Clone(p.fake.Calls[len(whole):])
+		asked = slices.Clone(p.fake.Calls[len(whole):])
 		cancel()
 		return <-done
+	})
+	if !slices.Contains(whole, "state a7") {
+		t.Fatalf("the first round did not read the whole fleet, so the test counts nothing: %v", whole)
+	}
+	return why, asked, git.taken()
+}
+
+// An event decides for the agent it names: with ten agents running, one
+// turn's end planted on the Engine's stream asks the launcher about that
+// agent alone, and reads no other's folder.
+//
+// What it costs when this fails: every turn that ends anywhere in a fleet
+// reads the whole fleet, a launcher call an agent, about every 10 s while
+// its agents work.
+func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
+	why, asked, folders := eventRound(t, tenRunning(t), func(moves chan<- spec.Moved) {
+		moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "a3", What: spec.SpoolTurnEnd}
 	})
 	if why != "changed: the session of a3, turn.end" {
 		t.Fatalf("the round after ran for %q, not for the event, so the test counts another's reads", why)
 	}
-	if !slices.Contains(whole, "state a7") {
-		t.Fatalf("the first round did not read the whole fleet, so the test counts nothing: %v", whole)
+	if want := []string{"state a3"}; !slices.Equal(asked, want) {
+		t.Errorf("a3's turn ended, and the launcher was asked %v, want %v", asked, want)
 	}
-	if want := []string{"state a3"}; !slices.Equal(one, want) {
-		t.Errorf("a3's turn ended, and the launcher was asked %v, want %v", one, want)
-	}
-	if other := slices.DeleteFunc(git.taken(), func(dir string) bool { return dir == "a3" }); len(other) > 0 {
+	if other := slices.DeleteFunc(folders, func(dir string) bool { return dir == "a3" }); len(other) > 0 {
 		t.Errorf("a3's turn ended, and git read the folders of %v", other)
 	}
 }
@@ -150,15 +166,7 @@ func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest
 // What it costs when this fails: skein starts, stops or parks an agent on
 // what a round read of it minutes ago.
 func TestAPlanReadsAnotherAgentBeforeItActsOnIt(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams
-	p := newProject(t, tenAgents())
-	idle := map[string]string{}
-	for i := range 10 {
-		name := fmt.Sprintf("a%d", i)
-		p.worktree(t, name)
-		p.fake.Hold("acme", name)
-		idle[name] = "idle"
-	}
-	p.session(t, idle)
+	p := tenRunning(t)
 	// a5's process exited, so the whole read plans its restart
 	p.fake.Exit("acme", "a5", 1)
 	was := wholeRead(t, p)
@@ -254,7 +262,7 @@ func TestAnAgentsEndStartsWhatWaitedOnItsRoom(t *testing.T) { //nolint:parallelt
 // What it costs when this fails: a round plans from agents nobody read, or
 // from a roster that is no longer the project's.
 func TestARoundReadsTheWholeFleetWhereTheLastCantStandInForIt(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams
-	for name, c := range map[string]struct {
+	for name, c := range map[string]struct { //nolint:paralleltest // serial, as the test: each case swaps the package's seams
 		names []string
 		spoil func(t *testing.T, p *project, was *crew)
 		of    bool // the round reads only names

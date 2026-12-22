@@ -196,7 +196,10 @@ func TestTheClockSleepsUntilATimerIsDue(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		done := make(chan struct{})
 		go func() { defer close(done); c.run(ctx, f) }()
-		sleep := func(d time.Duration) { time.Sleep(d); synctest.Wait() }
+		sleep := func(d time.Duration) {
+			time.Sleep(d) //nolint:forbidigo // the synctest bubble's clock: no real time passes
+			synctest.Wait()
+		}
 		quiet := func(what string) {
 			t.Helper()
 			before := dbs["acme"].read()

@@ -88,7 +88,7 @@ func program(e environ.Env) (gh string, fake bool, err error) {
 	if testing.Testing() {
 		return "", false, errors.New("under go test, gh runs only the program SKEIN_GH names")
 	}
-	gh, err = e.LookPath("gh", exec.LookPath)
+	gh, err = e.LookPath("gh", func() (string, error) { return exec.LookPath("gh") }, exec.LookPath)
 	return gh, false, err
 }
 

@@ -525,7 +525,11 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 		t.Fatalf("could not make the binary's output file: %v", err)
 	}
 	defer out.Close() //nolint:errcheck // the child holds its own copy
-	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out})
+	// A test killed by its time limit runs no cleanup, so the system ends the
+	// tree. It ties it to the thread of control it knows: on Linux and macOS a
+	// starter that execs itself ends the tree though its pid lives. A helper
+	// only: an agent's session outlives what starts it and never has this.
+	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, EndWithParent: true})
 	if err != nil {
 		if tree.ID != "" {
 			_ = proc.Stop(tree.ID) //nolint:errcheck // it is stopped either way
