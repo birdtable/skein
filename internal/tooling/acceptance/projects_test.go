@@ -48,12 +48,12 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 		t.Errorf("list: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	// A bare skein away from any project lists them below its help.
-	if r := from(); r.Code != 0 || !strings.Contains(r.Out(), "registered projects") || !strings.Contains(r.Out(), "tidy") {
-		t.Errorf("bare skein: exit %d:\n%s", r.Code, r.Out())
-	}
-	if r := run(); strings.Contains(r.Out(), "registered projects") {
-		t.Errorf("bare skein inside a project lists the others:\n%s", r.Out())
+	// A bare skein off a terminal prints its help alone and ends 0, away
+	// from any project or in one: no fleet a script could take for an answer.
+	for _, r := range []clitest.Result{from(), run()} {
+		if r.Code != 0 || !strings.Contains(r.Out(), "USAGE") || strings.Contains(r.Out(), "tidy") {
+			t.Errorf("bare skein: exit %d, want 0 and the help alone:\n%s", r.Code, r.Out())
+		}
 	}
 
 	// The roster goes: the list marks it, doctor names it, forget drops it.

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/go-files/treesum"
 	files "github.com/birdtable/go-files/write"
@@ -63,10 +64,14 @@ type exportSum struct {
 // a new folder name under exports beside the database, and answers that
 // folder. The tables are read in one transaction. A name already taken is
 // refused and left as it is; an export that fails takes its folder with it.
-// Parquet keeps a duration to the millisecond.
+// Parquet keeps a duration to the millisecond. A name that is a full path is
+// the new folder itself, wherever it is (exportAway).
 func (s *Store) Export(ctx context.Context, name string) (dir string, m Manifest, err error) {
+	if filepath.IsAbs(name) && filepath.Clean(name) == name {
+		return s.exportAway(ctx, name)
+	}
 	if name == "." || name != filepath.Base(name) || !filepath.IsLocal(name) {
-		return "", m, fmt.Errorf("export to %q: the name is one folder's, with no path in it", name)
+		return "", m, fmt.Errorf("export to %q: it is one folder's name, with no path in it, or a folder's full path", name)
 	}
 	var file sql.NullString
 	if err := s.db.QueryRowContext(ctx,
@@ -95,6 +100,50 @@ func (s *Store) Export(ctx context.Context, name string) (dir string, m Manifest
 	}
 	return dir, m, nil
 }
+
+// awayPart ends the name of the export beside the database that one to a full
+// path is copied from.
+const awayPart = ".export-part"
+
+// exportAway exports into the new folder dest. The database may write only
+// beside itself, so the export is made there and copied, and the one beside
+// it goes, as a backup's part does. One a stopped process left goes first.
+func (s *Store) exportAway(ctx context.Context, dest string) (_ string, m Manifest, err error) {
+	awaying.Lock()
+	defer awaying.Unlock()
+	if _, err := os.Lstat(dest); err == nil {
+		return "", m, fmt.Errorf("export to %s: %w", dest, fs.ErrExist)
+	}
+	var file sql.NullString
+	if err := s.db.QueryRowContext(ctx, "SELECT path FROM duckdb_databases() WHERE database_name = current_database()").Scan(&file); err != nil {
+		return "", m, fmt.Errorf("find the database's folder: %w", err)
+	}
+	if file.String == "" {
+		return "", m, errors.New("export: a database in memory has no folder to export from")
+	}
+	part := filepath.Join(filepath.Dir(file.String), exportsFolder, awayPart)
+	if err := os.RemoveAll(part); err != nil {
+		return "", m, fmt.Errorf("export to %s: %w", dest, err)
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(part)) }()
+	if _, m, err = s.Export(ctx, awayPart); err != nil {
+		return "", Manifest{}, err
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		return "", Manifest{}, fmt.Errorf("export to %s: %w", dest, err)
+	}
+	if err := os.Mkdir(dest, 0o700); err != nil {
+		return "", Manifest{}, fmt.Errorf("export to %s: %w", dest, err)
+	}
+	if err := os.CopyFS(dest, os.DirFS(part)); err != nil {
+		return "", Manifest{}, errors.Join(fmt.Errorf("export to %s: %w", dest, err), os.RemoveAll(dest))
+	}
+	return dest, m, nil
+}
+
+// awaying lets one export to a full path run at a time in this process, so a
+// part found under its name is one a stopped process left.
+var awaying sync.Mutex //nolint:gochecknoglobals // one part under one name at a time, whichever database
 
 // Export is Store's Export: it only reads the database, so it does not wait
 // in the writer's queue.

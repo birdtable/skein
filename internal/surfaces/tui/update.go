@@ -1,41 +1,228 @@
 package tui
 
 import (
+	"context"
+	"time"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 )
 
-// Init asks the terminal for its ground, so the look draws each role's half for it.
-func (m *Model) Init() tea.Cmd { return tea.RequestBackgroundColor }
+// readEvery is how often the counts are read again while the app is open.
+const readEvery = 10 * time.Second
 
-// Update takes the terminal's size and ground, puts an error on the error line,
-// and does what the keymap says of a key: quits, or opens and closes the help overlay.
+// readFor is how long one reading of the world may take before it is given up.
+const readFor = 30 * time.Second
+
+// worldMsg is a world read, and whether it holds the counts.
+type worldMsg struct {
+	world  World
+	counts bool
+}
+
+// readMsg asks for the counts again.
+type readMsg struct{}
+
+// read is the command that reads the world through m's source: none where m
+// has no source.
+func (m *Model) read(counts bool) tea.Cmd {
+	src, parent := m.src, m.ctx
+	if src == nil || parent == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(parent, readFor)
+		defer cancel()
+		return worldMsg{world: src(ctx, counts), counts: counts}
+	}
+}
+
+// Init asks the terminal for its ground, so the look draws each role's half for
+// it, and reads the fleets and the Engine at once.
+func (m *Model) Init() tea.Cmd { return tea.Batch(tea.RequestBackgroundColor, m.read(false)) }
+
+// Update takes the terminal's size and ground, the world as read, an error for
+// the error line, and does what the keymap says of a key: quits, moves the
+// selection, or opens and closes the help overlay. A world without its counts
+// asks for them, and one with them asks again after readEvery. A fleet's
+// overview left has its warnings seen.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
+	was := m.Fleet()
+	cmd := m.update(msg)
+	if was != "" && m.Fleet() != was {
+		m.leave(was)
+	}
+	return cmd
+}
+
+// update is Update on the screen on show.
+func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
 		m.look.Dark = msg.IsDark()
+	case worldMsg:
+		m.see(msg.world)
+		if !msg.counts {
+			return m.read(true)
+		}
+		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
+	case readMsg:
+		if m.screen == ScreenStart || m.screen == ScreenStarting {
+			return tea.Batch(m.read(true), m.readRoster())
+		}
+		return m.read(true)
+	case engineMsg:
+		return m.startedEngine(msg)
+	case rosterMsg:
+		m.seeRoster(msg.roster)
+	case macMsg:
+		return m.seeMac(msg)
+	case macTickMsg:
+		return m.readMac(msg.opening)
+	case stopReadMsg:
+		return m.seeStop(msg)
+	case stoppedMsg:
+		return m.ranStop(msg)
+	case appliedMsg:
+		m.applied(msg.err)
+	case tea.PasteMsg:
+		m.typeFolder(msg.Content)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
 			m.err = msg.Err.Error()
 		}
 	case tea.KeyPressMsg:
-		a := keys.Lookup(msg.String(), m.scopes()...)
-		switch a {
-		case keys.Quit:
-			return tea.Quit
-		case keys.ToggleHelp:
-			m.help = !m.help
-		case keys.CloseHelp:
-			m.help = false
-		case keys.Left, keys.Down, keys.Up, keys.Right:
-			m.sel = m.sel.Move(a, len(m.rows), len(boardCols()))
-		case keys.None, keys.Park, keys.Job:
-			// no screen takes a park or a job
+		return m.key(msg)
+	case holdMsg:
+		return m.seeHold(msg)
+	case didMsg:
+		return m.did(msg)
+	}
+	return nil
+}
+
+// key takes a key press: a screen being typed into takes it as text, and any
+// other as the keymap says.
+func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
+	if m.finding && !m.help {
+		return m.findKey(msg)
+	}
+	if m.screen == ScreenStop && m.stop.typing {
+		return m.stopKey(msg)
+	}
+	a := keys.Lookup(msg.String(), m.scopes()...)
+	if m.screen == ScreenStart && !m.help && m.startKey(a, msg) {
+		return nil
+	}
+	if m.screen == ScreenNewFleet && !m.help {
+		if cmd, took := m.newFleetKey(a, msg); took {
+			return cmd
 		}
+	}
+	return m.press(a)
+}
+
+// press does what action a says on the screen on show.
+func (m *Model) press(a keys.Action) tea.Cmd {
+	switch a {
+	case keys.Quit:
+		return tea.Quit
+	case keys.ToggleHelp:
+		m.help = !m.help
+	case keys.CloseHelp:
+		m.help = false
+	case keys.Down, keys.Up:
+		m.move(a)
+	case keys.Left:
+		m.tab(-1)
+	case keys.Right:
+		m.tab(1)
+	case keys.Open:
+		return m.open()
+	case keys.Back:
+		if m.screen == ScreenStarting {
+			return m.leaveRun()
+		}
+		if m.screen == ScreenStop {
+			return m.leaveStop()
+		}
+		m.back()
+	case keys.OpenMac:
+		return m.openMac()
+	case keys.NewFleet:
+		m.openNewFleet()
+	case keys.Find:
+		m.startFind()
+	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace, keys.Next, keys.Edit, keys.Home, keys.End, keys.Clear:
+		// no screen yet takes a park or a job, and a filter and the new-fleet
+		// steps take their own
+	}
+	return nil
+}
+
+// move moves the selection of the screen on show by one row.
+func (m *Model) move(a keys.Action) {
+	switch m.screen {
+	case ScreenStart:
+		m.pickSel = keys.Selection{Row: m.pickSel}.Move(a, len(m.shown()), 1).Row
+	case ScreenStarting:
+		m.run.sel = keys.Selection{Row: m.run.sel}.Move(a, m.runRows(), 1).Row
+	case ScreenFleet:
+		m.act, m.placed = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row, true
+	case ScreenFleets:
+		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
+	case ScreenMac:
+		m.moveMac(a)
+	case ScreenStop:
+		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
+	case ScreenNewFleet:
+	}
+}
+
+// open is ↵: on Fleets the selected row's fleet, or This computer for a need
+// of no fleet; on an overview the screen its selected action opens; on Start it
+// starts the agent picked, and where a guard holds that, what the row says.
+func (m *Model) open() tea.Cmd {
+	switch m.screen {
+	case ScreenFleets:
+		if m.onEngine() {
+			return m.startEngine()
+		}
+		if f, ok := m.selected(); ok {
+			m.openFleet(f.Name)
+		} else if len(m.picks()) > 0 {
+			return m.openMac()
+		}
+	case ScreenFleet:
+		if m.onEngine() {
+			return m.startEngine()
+		}
+		if to, ok := m.opens(); ok && to == ScreenStart {
+			return m.openStart(m.fleet)
+		}
+	case ScreenStart:
+		if m.canAct() {
+			return m.ask(m.picked())
+		}
+	case ScreenStarting:
+		return m.choose()
+	case ScreenStop:
+		return m.chooseStop()
+	case ScreenMac:
+		if m.onEngine() {
+			return m.startEngine()
+		}
+		if m.onStop() {
+			return m.openStop()
+		}
+		if on := m.macOn(); on != "" {
+			m.macPage, m.macTop = on, 0
+		}
+	case ScreenNewFleet:
 	}
 	return nil
 }

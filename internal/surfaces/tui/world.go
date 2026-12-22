@@ -1,0 +1,266 @@
+package tui
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+)
+
+// Engine is the Engine as the brand line tells it.
+type Engine int
+
+// The Engine's states. Unread is the zero value: a reading that failed, or
+// none yet, is never up (R5).
+const (
+	EngineUnread   Engine = iota
+	EngineUp              // it answers
+	EngineNeverRan        // no Engine has run here: a new Mac, quiet until it matters
+	EngineDown            // it ran and does not answer
+	EngineOther           // it answers as another release
+)
+
+// A World is what the app reads: this skein's version, the Engine, and
+// every fleet skein knows. Counted is whether the fleets' counts have come
+// back, read or not: until then each fleet is "reading", and after it one not
+// Read is unread. It never says by itself that nothing needs a person.
+type World struct {
+	Version string
+	Engine  Engine
+	// EngineWhy is what could not be read of the Engine, or the command that
+	// fixes one that is down or another version.
+	EngineWhy string
+	// EngineEnded is how the Engine that is down stopped, a sentence, "" where
+	// none is known, and EngineDownAt when: zero where that was not said.
+	EngineEnded  string
+	EngineDownAt time.Time
+	EngineRested bool // it stopped by itself, with nothing to do
+	Fleets       []Fleet
+	// Unread is why the fleets skein knows could not be read, the cause alone:
+	// never an empty list that reads as none.
+	Unread  string
+	Counted bool
+	// Needs is what needs a person across every fleet, oldest first, and At
+	// when it was read, which each need's age is counted to.
+	Needs []Need
+	At    time.Time
+}
+
+// unreadWords is why the fleets could not be read and what to do about it: the
+// cause first, the Engine's in a person's words.
+func (w World) unreadWords() []string {
+	cause, fix := w.Unread, ""
+	switch w.Engine {
+	case EngineOther:
+		cause, fix = "the Engine runs another version of skein.", w.EngineWhy
+	case EngineDown:
+		cause, fix = "the Engine isn't running.", w.EngineWhy
+	case EngineUnread, EngineUp, EngineNeverRan:
+	}
+	out := []string{"Couldn't read your fleets: " + cause}
+	if fix != "" {
+		out = append(out, "Run "+fix+". This screen then fills in by itself.")
+	}
+	return out
+}
+
+// inOrder is the fleets as the app lists them: this folder's, those with
+// something running or needing a person, then the rest, each in the order
+// they came.
+func inOrder(fleets []Fleet) []Fleet {
+	rank := func(f Fleet) int {
+		switch {
+		case f.Here:
+			return 0
+		case f.Running > 0 || f.NeedsYou > 0:
+			return 1
+		}
+		return 2
+	}
+	out := slices.Clone(fleets)
+	slices.SortStableFunc(out, func(a, b Fleet) int { return rank(a) - rank(b) })
+	return out
+}
+
+// open is how many agents run across every fleet whose counts were read.
+func (w World) open() int {
+	n := 0
+	for _, f := range w.Fleets {
+		if f.Read {
+			n += f.Running
+		}
+	}
+	return n
+}
+
+// A Fleet is one fleet skein knows: its name, whether it is this folder's,
+// its agents, and of them how many run and how many need a person. Read is
+// whether the counts were read; Why is why not, short and with no folder in it,
+// for a row, and Detail the same in full, for the fleet's own screen, where
+// there is more to say.
+type Fleet struct {
+	Name              string
+	Dir               string // the folder its roster is in, as a person writes it (~ for the home)
+	Here              bool
+	Agents            int
+	Names             []string // the agents it declares, as the filter finds them
+	Running, NeedsYou int
+	Down              int // stopped unexpectedly, never folded into off
+	Unread            int // whose state was not read, never folded into off (R5)
+	Read              bool
+	Why, Detail       string
+	// Warnings is the settings warnings the fleet's files carry, each named
+	// so a line moving does not make it another. WarnWhy is why they could
+	// not be read: unread, never none (R5).
+	Warnings []string
+	WarnWhy  string
+}
+
+// A Source reads the world: with counts false, the fleets and the Engine,
+// at once; with counts true, what runs in each fleet as well, which takes
+// longer. The command wires it; a test hands in a world.
+type Source func(ctx context.Context, counts bool) World
+
+// engineWord is the brand line's word on the Engine: "" while it is up, at rest
+// or has never run, so a newcomer never meets the word until it matters.
+func (w World) engineWord() string {
+	switch w.Engine {
+	case EngineUp, EngineNeverRan:
+		return ""
+	case EngineDown:
+		if w.atRest() || w.counting() {
+			return ""
+		}
+		return "Engine down"
+	case EngineOther:
+		return "Engine: another version"
+	case EngineUnread:
+	}
+	if w.EngineWhy == "" {
+		return "Engine unread"
+	}
+	return "Engine unread: " + w.EngineWhy
+}
+
+// fleetsTab is the first tab's name, and the Fleets screen's title.
+const fleetsTab = "Fleets"
+
+// tabs is the tab bar for the tab on: Fleets, then each fleet that is this
+// folder's, the one on, or has something running or needing a person, with
+// its count of what needs one, then the first quiet of the others; the rest
+// fold to more.
+func (w World) tabs(on string, quiet int) ([]widgets.Tab, int) {
+	out := []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
+	more := 0
+	var rest []widgets.Tab
+	for _, f := range w.Fleets {
+		t := widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on}
+		switch {
+		case f.Here || f.Running > 0 || f.NeedsYou > 0:
+			out = append(out, t)
+		case quiet > 0 || t.On:
+			rest = append(rest, t)
+			quiet--
+		default:
+			more++
+		}
+	}
+	return append(out, rest...), more
+}
+
+// fleetLine is f as the Fleets screen's row: its name in a column of width
+// cells, its agents, what runs, and whether it is this folder's. A fleet whose
+// roster was not read names no agents: nobody counted them (R5).
+func (w World) fleetLine(f Fleet, width int) string {
+	agents := strconv.Itoa(f.Agents) + " agents"
+	if f.Agents == 1 {
+		agents = "1 agent"
+	}
+	line := padTo(f.Name, width) + "   "
+	if f.Agents > 0 || f.Why == "" {
+		line += padTo(agents, 10) + "   "
+	}
+	line += w.running(f)
+	if f.Here {
+		line += "   ← this folder"
+	}
+	return line
+}
+
+// find is the fleet named name.
+func (w World) find(name string) (Fleet, bool) {
+	for _, f := range w.Fleets {
+		if f.Name == name {
+			return f, true
+		}
+	}
+	return Fleet{}, false
+}
+
+// overview is what f's own screen says beside the count on its edge: why f is
+// unread, or that none of its agents runs, and "" where the edge says it all.
+func (w World) overview(f Fleet) string {
+	switch {
+	case !f.Read && f.Why != "":
+		return "Couldn't read what runs in " + f.Name + ": " + cmp.Or(f.Detail, f.Why)
+	case !f.Read && !w.Counted:
+		return ""
+	case !f.Read:
+		return "Couldn't read what runs in " + f.Name + "."
+	case f.Unread > 0:
+		return "Couldn't read what " + strconv.Itoa(f.Unread) + " of its " + strconv.Itoa(f.Agents) + " agents do."
+	case f.Running > 0 || f.NeedsYou > 0:
+		return ""
+	case f.Agents == 0:
+		return "It has no agents yet."
+	case f.Agents == 1:
+		return "Its one agent isn't running."
+	}
+	return "None of its " + strconv.Itoa(f.Agents) + " agents is running."
+}
+
+// edge is the count on the top edge of f's own screen: the word alone where f
+// is unread, whose reason the screen itself says.
+func (w World) edge(f Fleet) string {
+	if !f.Read && (w.Counted || f.Why != "") {
+		return wordUnread
+	}
+	return w.running(f)
+}
+
+// running is what runs in f, in a person's words: nothing, a count and how
+// many of it need a person, "reading" until the counts come, and unread with
+// why where they could not be read. The agents not read are counted apart, and
+// "nothing running" is said only where there are none.
+func (w World) running(f Fleet) string {
+	switch {
+	case !f.Read && f.Why != "":
+		return "unread: " + f.Why
+	case !f.Read && !w.Counted:
+		return wordReading
+	case !f.Read:
+		return wordUnread
+	}
+	s := strconv.Itoa(f.Running) + " running"
+	if w.Engine == EngineDown && f.Running > 0 {
+		s = strconv.Itoa(f.Running) + " open, tool calls refused"
+	}
+	switch {
+	case f.Running == 0 && f.NeedsYou == 0 && f.Unread == 0:
+		s = "nothing running"
+	case f.NeedsYou == 1:
+		s += " (1 needs you)"
+	case f.NeedsYou > 1:
+		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
+	}
+	if f.Down > 0 {
+		s += " · " + strconv.Itoa(f.Down) + " down"
+	}
+	if f.Unread > 0 {
+		s += " · " + strconv.Itoa(f.Unread) + " unread"
+	}
+	return s
+}

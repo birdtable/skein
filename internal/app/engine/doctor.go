@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -63,8 +64,7 @@ func (d Doctor) Warnings() []string {
 	case d.ListErr != nil:
 		return append(out, fmt.Sprintf("whether %s is handed to the Engine could not be read: %v", d.Project, d.ListErr))
 	case !d.Handed:
-		return append(out, fmt.Sprintf("the Engine isn't keeping %s: nothing restarts its agents or brings them back after a reboot. In %s, run: %s",
-			d.Project, d.Folder, d.Up))
+		return append(out, reasons.NotKept(d.Project, d.Folder, ""))
 	case d.EngineErr != nil:
 		return append(out, fmt.Sprintf("whether the Engine is loaded could not be read: %v", d.EngineErr))
 	case !job.Installed:

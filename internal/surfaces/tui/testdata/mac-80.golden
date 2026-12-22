@@ -1,0 +1,24 @@
+ :● skein  v0.5.0
+  Fleets  ╎  acme   shop   tidy   docs
+╭─ This computer ──────────────────────────────────────────────────────────────╮
+│                                                                              │
+│   Engine      running                                                        │
+│   Accounts    2 accounts                                                     │
+│               work in use: 93% of its session used, 10% of its week          │
+│   Disk        unread: no volume was named                                    │
+│   Job slots   build 2 of 2 free                                              │
+│               heavy-test 1 of 1 free                                         │
+│               lint 1 of 1 free                                               │
+│               tests 0 of 2 free, 1 waiting                                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  esc  fleets   q  quit   ?  help                                $ skein doctor

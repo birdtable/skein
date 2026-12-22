@@ -34,10 +34,14 @@ func tellStop(t *testing.T, addr string) {
 	}
 }
 
+// waitHeader marks the wait for a Command, so the engine's door says when it
+// holds it (Config.OwnCall).
+const waitHeader = "Test-Waits"
+
 // waitsForACommand asks the engine at addr for acme's next Command, as its
-// worker does, asking told once the engine has answered one ask, and returns
-// when the engine answers or cuts the next, or ctx ends.
-func waitsForACommand(ctx context.Context, addr string, asking func()) {
+// worker does, and returns when the engine answers or cuts the second ask,
+// which is marked with waitHeader, or ctx ends.
+func waitsForACommand(ctx context.Context, addr string) {
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return dial.Local(ctx, addr)
 	}}}
@@ -47,14 +51,16 @@ func waitsForACommand(ctx context.Context, addr string, asking func()) {
 		if err != nil {
 			return
 		}
+		if kept {
+			req.Header.Set(waitHeader, "yes")
+		}
 		if res, err := client.Do(req); err == nil {
 			_, _ = io.Copy(io.Discard, res.Body)
 			_ = res.Body.Close()
 		}
 	}
 	get(false) // answered at once: the fleet is kept
-	asking()
-	get(true) // held open until there is a Command
+	get(true)  // held open until there is a Command
 }
 
 // A person's stop tells the workers to end as it is taken, not once the door
@@ -70,6 +76,14 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 	at, asking, first := make(chan string, 1), make(chan struct{}), make(chan string, 1)
 	kept := make(chan spec.EngineStop, 1)
 	addr, _ := engine(t, Config{
+		// the door asks this of a call it has in hand, so a stop told after
+		// it can't close the door before the wait has reached it
+		OwnCall: func(h http.Header) bool {
+			if h.Get(waitHeader) != "" {
+				close(asking)
+			}
+			return false
+		},
 		Stopped: func(s spec.EngineStop) error {
 			if s.Reason != "" {
 				kept <- s
@@ -83,7 +97,7 @@ func TestAPersonsStopEndsTheWorkersBeforeTheDoorCutsTheirCalls(t *testing.T) {
 				cut := make(chan struct{})
 				go func() {
 					defer close(cut)
-					waitsForACommand(call, <-at, func() { close(asking) })
+					waitsForACommand(call, <-at)
 				}()
 				<-ctx.Done()
 				select {

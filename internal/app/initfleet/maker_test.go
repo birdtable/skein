@@ -1,0 +1,55 @@
+package initfleet
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// The app's maker plans in the folder typed, ~ included, writes the roster
+// skein init would, and refuses a folder that is
+// not there, holds a fleet already, or has a name no fleet can take.
+//
+// What it costs when this fails: the app writes a roster in another folder
+// than the one it showed, or one with no version pinned.
+func TestTheMakerWritesWhatInitWould(t *testing.T) {
+	t.Parallel()
+	home := isolate.TempDir(t)
+	dir := filepath.Join(home, "acme")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	m := Maker{Home: home}
+	if lines, err := m.Plan("~/acme", 2); err != nil || len(lines) != 3 || !strings.HasSuffix(lines[0], "run in tmux, at most 2 at once") || !strings.Contains(lines[2], `"me/acme", which stands in for yours`) {
+		t.Fatalf("the plan is %q, %v", lines, err)
+	}
+	if name, shown, err := m.Check("~/acme"); err != nil || name != "acme" || shown != "~/acme" {
+		t.Errorf("~/acme is %q at %q, %v", name, shown, err)
+	}
+	if err := m.Apply(t.Context(), "~/acme", 2); err != nil {
+		t.Fatal(err)
+	}
+	want, err := Make(Options{Dir: isolate.TempDir(t), Project: "acme", Pin: DefaultPin, Team: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, formation.FileName)); err != nil || string(got) != string(want.Body) {
+		t.Errorf("the roster is not init's (%v):\n%s", err, got)
+	}
+	if err := os.Mkdir(filepath.Join(home, "2048-game"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for typed, want := range map[string]error{"~/gone": errNoFolder, "~/acme/" + formation.FileName: errFile, "~/acme": errTaken, "~/2048-game": errName} {
+		if _, _, err := m.Check(typed); !errors.Is(err, want) {
+			t.Errorf("%s is refused with %v, not %v", typed, err, want)
+		}
+		if _, err := m.Plan(typed, 1); !errors.Is(err, want) {
+			t.Errorf("%s is planned in, or refused with %v, not %v", typed, err, want)
+		}
+	}
+}

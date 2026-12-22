@@ -1,0 +1,276 @@
+package cmd
+
+// What the app starts and pauses agents through: skein's own commands, run as
+// a person types them, their words read back and not printed over the screen.
+// What a start would meet is the start's own dry run, so the app never weighs
+// a guard itself (R4).
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/proc"
+	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/tui"
+)
+
+// actWithin is the longest a start or a pause the app runs may take: a start
+// may make a worktree and wait for the fleet's turn.
+const actWithin = 10 * time.Minute
+
+// ranSelf is a run of skein's own command: what it wrote and its exit.
+type ranSelf func(ctx context.Context, args []string, within time.Duration) (stdout, stderr string, code int, err error)
+
+// runSelf runs this binary.
+func runSelf(ctx context.Context, args []string, within time.Duration) (stdout, stderr string, code int, err error) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", "", -1, err
+	}
+	return proc.Self(ctx, self, args, within)
+}
+
+// appHand is the app's hand over the fleets s reads.
+type appHand struct {
+	s   *appSource
+	run ranSelf
+}
+
+// handFor is the app's hand, for a person alone: in an agent's session it is
+// none, and the app shows each command and runs nothing.
+func handFor(s *appSource, agent string, run ranSelf) tui.Hand {
+	if agent != "" {
+		return nil
+	}
+	return appHand{s: s, run: run}
+}
+
+// Run runs skein with args and says how it ended. One that was cut off, or
+// failed with no word of why, may have done what it was asked first: unsure,
+// never a plain no.
+func (h appHand) Run(ctx context.Context, args []string) tui.Did {
+	out, errs, code, err := h.run(ctx, args, actWithin)
+	if code < 0 || err != nil && code == 0 {
+		why := "it was ended"
+		if err != nil {
+			why = err.Error()
+		}
+		return tui.Did{Unsure: true, Says: "skein " + args[0] + " did not finish: " + why}
+	}
+	says, silent := closingLine(out, errs), strings.TrimSpace(out+errs) == ""
+	return tui.Did{
+		OK: code == 0, Says: says, Unsure: code == ending.Code(ending.NotReady) || code != 0 && silent,
+		Queued: code == ending.Code(ending.Refused) && strings.HasPrefix(says, args[1]+" is queued"),
+	}
+}
+
+// Pausable is what the Engine's stop would pause first, from that stop's own
+// dry run: the parks it lists, or why it would make none.
+func (h appHand) Pausable(ctx context.Context) tui.Pausable {
+	out, errs, code, err := h.run(ctx, []string{names.Engine, names.Stop, "--park-first"}, time.Minute)
+	if err != nil && code <= 0 {
+		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
+	}
+	if code != 0 {
+		says := closingLine(out, errs)
+		for _, open := range []string{"the Engine was not stopped, and no agent was parked: ", "the Engine was not stopped: "} {
+			says = strings.TrimPrefix(says, open)
+		}
+		return tui.Pausable{Why: says}
+	}
+	n := 0
+	for l := range strings.Lines(out) {
+		if f := strings.Fields(l); len(f) > 2 && f[0] == "would" && f[1] == names.Park {
+			n++
+		}
+	}
+	return tui.Pausable{N: n}
+}
+
+// closingLine is a command's last line without the word it opens on, from
+// what it printed, else from its errors.
+func closingLine(out, errs string) string {
+	text := cmp.Or(strings.TrimSpace(out), strings.TrimSpace(errs))
+	last := strings.TrimSpace(text[strings.LastIndex(text, "\n")+1:])
+	if word, rest, ok := strings.Cut(last, "  "); ok && (!strings.Contains(word, " ") || word == ending.NotReady) {
+		last = strings.TrimSpace(rest)
+	}
+	return cmp.Or(last, "it said nothing of why")
+}
+
+// Hold is what a start of agent in fleet would meet, from the start's own
+// dry run, with the agents whose pause would make room for it.
+func (h appHand) Hold(ctx context.Context, fleet, agent string) tui.Hold {
+	out := tui.Hold{Agent: agent, At: time.Now()}
+	stdout, errs, code, err := h.run(ctx, []string{names.Start, agent, "--project", fleet, "--json"}, time.Minute)
+	if err != nil && code <= 0 {
+		out.Unread = err.Error()
+		return out
+	}
+	var p plan.Plan
+	if json.Unmarshal([]byte(stdout), &p) != nil {
+		out.Unread = closingLine(stdout, errs)
+		return out
+	}
+	a, ok := actionFor(p, agent)
+	if !ok {
+		out.Unread = "the plan names no step for it"
+		return out
+	}
+	f, agents, err := h.fleet(ctx, fleet)
+	var want formation.Agent
+	if f != nil {
+		want, _ = f.Agent(agent)
+	}
+	holdOf(&out, fleet, want, a)
+	switch {
+	case len(out.Limits) == 0:
+	case err != nil:
+		out.IdleWhy = err.Error()
+	default:
+		out.Idle = idleFor(a.Guard, agent, f, agents)
+	}
+	return out
+}
+
+// fleet is fleet's roster and its agents as read now.
+func (h appHand) fleet(ctx context.Context, fleet string) (*formation.Formation, []api.Agent, error) {
+	rd, err := h.s.reader()
+	if err != nil {
+		return nil, nil, err
+	}
+	snap, err := rd.Snapshot(ctx, fleet, time.Time{})
+	if err != nil {
+		return nil, nil, err
+	}
+	projects, err := h.s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, p := range projects {
+		if p.Name == fleet && p.Formation != nil {
+			return p.Formation, snap.Agents, nil
+		}
+	}
+	return nil, nil, errors.New("its roster was not read")
+}
+
+// holdOf puts what a says of its start in out: that it starts, or what holds
+// it, the full limit first, then the other of the fleet's cap and this
+// computer's. want is the agent as the roster declares it.
+func holdOf(out *tui.Hold, fleet string, want formation.Agent, a plan.Action) {
+	switch {
+	case a.Starts():
+		out.Starts, out.Resumes = true, a.Do != plan.Start
+		return
+	case a.Do == plan.Leave:
+		out.Why = "it needs no start: " + a.Reason
+		return
+	}
+	out.Queues, out.Why = a.Do == plan.Queued || a.Do == plan.Wait, a.Reason
+	of := map[string]string{guard.NameCap: fleet, guard.NameShare: want.Team, guard.NameKind: a.Kind, guard.NameMachine: ""}
+	if _, counted := of[a.Guard]; !counted || !out.Queues {
+		return
+	}
+	limit := func(name string) (tui.Limit, bool) {
+		for _, v := range a.Verdicts {
+			if v.Guard != name {
+				continue
+			}
+			l := tui.Limit{Guard: name, Of: of[name], Full: v.Refused && v.Level != nil, Unread: v.Unread}
+			if v.Level != nil {
+				l.Used, l.Max, l.Kept = v.Level.Used, v.Level.Max, v.Level.Kept
+			}
+			return l, v.Unread || v.Level != nil
+		}
+		return tui.Limit{}, false
+	}
+	full, ok := limit(a.Guard)
+	if !ok || !full.Full {
+		return // a count not read holds it, which its reason says
+	}
+	out.Limits = append(out.Limits, full)
+	other := guard.NameMachine
+	if a.Guard == guard.NameMachine {
+		other = guard.NameCap
+	}
+	if l, ok := limit(other); ok {
+		out.Limits = append(out.Limits, l)
+	}
+}
+
+// idleFor is f's agents idle at their prompt whose pause makes room for
+// agent, held by the guard named by, longest idle first. Left out, as a
+// round's own pauses leave them out, are an agent at the top and a lead with
+// an agent up or queued under it.
+func idleFor(by, agent string, f *formation.Formation, agents []api.Agent) []tui.Idle {
+	want, _ := f.Agent(agent)
+	leads := leadsOver(agents)
+	var out []tui.Idle
+	for _, a := range agents {
+		has, declared := f.Agent(a.Name)
+		if !declared || a.Name == agent || contract.State(a.State) != contract.Idle || a.Lead() == "" || leads[a.Name] {
+			continue
+		}
+		if freesRoom(by, has, want) {
+			out = append(out, tui.Idle{Name: a.Name, Since: a.Since})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b tui.Idle) int {
+		switch {
+		case a.Since == nil && b.Since == nil:
+			return 0
+		case a.Since == nil:
+			return 1 // how long is unread: after those that were
+		case b.Since == nil:
+			return -1
+		}
+		return a.Since.Compare(*b.Since)
+	})
+	return out
+}
+
+// leadsOver is every agent with one up or queued under it, at any depth.
+func leadsOver(agents []api.Agent) map[string]bool {
+	leads, lead := map[string]bool{}, map[string]string{}
+	for _, a := range agents {
+		lead[a.Name] = a.Lead()
+	}
+	for _, a := range agents {
+		if s := a.Standing(); s != api.StandingRunning && s != api.StandingQueued {
+			continue
+		}
+		for up := a.Lead(); up != "" && !leads[up]; up = lead[up] {
+			leads[up] = true
+		}
+	}
+	return leads
+}
+
+// freesRoom is whether a pause of has makes room for want under the guard
+// named by: any agent's for the cap and the machine, its team's for a share,
+// its kind's for a kind's max. No pause is sure to free enough memory, and
+// none frees another guard.
+func freesRoom(by string, has, want formation.Agent) bool {
+	switch by {
+	case guard.NameCap, guard.NameMachine:
+		return true
+	case guard.NameShare:
+		return has.Team == want.Team
+	case guard.NameKind:
+		return has.Role == want.Role
+	}
+	return false
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -270,5 +271,66 @@ func TestAHeldFolderThatCantBeListedTellsTheLead(t *testing.T) {
 	case <-told:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the lead was not told within 10s")
+	}
+}
+
+// A line no worker took is kept with why, and the next writer puts it on
+// the log once, in its team's file where the day's is there, whether a
+// writer's turn or another line's write takes it. Held for 3 minutes it is
+// overdue, for its writer to be told once and for status until it is
+// written.
+//
+// What it costs when this fails: a line that said held never lands, or
+// lands in two files, or its writer hears of it every minute (B-727).
+func TestALineNoWorkerTookIsKeptAndWrittenByTheNextWriter(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
+	r := heldRuns(t, time.Hour)
+	r = nowline.Keeping(r, state, "acme")
+	const team, own = "docs/runs/shop/2026-12-09.md", "docs/runs/2026-12-09.md"
+	for _, c := range []struct {
+		name  string
+		write func(f *runlog.FakeForge) error
+		own   string
+	}{
+		{"a writer's turn", func(f *runlog.FakeForge) error { _, err := nowline.Flush(t.Context(), f, r); return err }, ""},
+		{"another line's write", func(f *runlog.FakeForge) error {
+			_, _, err := nowline.Write(t.Context(), f, r, nowline.Ask{Who: "hub", Text: "next", At: at})
+			return err
+		}, "NOW (hub): 03:07Z next\n"},
+	} {
+		if _, err := nowline.Hold(r, nowline.Ask{Team: "shop", Who: "lead", Text: "held one", At: at}, "no worker for acme"); err != nil {
+			t.Fatal(err)
+		}
+		untold := nowline.Untold(state)
+		if got, err := untold.Overdue(time.Now()); err != nil || len(got) != 0 {
+			t.Fatalf("%s: a line just held is overdue: %+v, %v", c.name, got, err)
+		}
+		later := time.Now().Add(nowline.LeadAfter + time.Second)
+		got, err := untold.Overdue(later)
+		if err != nil || len(got) != 1 || got[0].Who != "lead" || got[0].Project != "acme" || got[0].Why != "no worker for acme" {
+			t.Fatalf("%s: overdue %+v, %v; want lead's line and why", c.name, got, err)
+		}
+		if err := untold.Told(got[0]); err != nil {
+			t.Fatal(err)
+		}
+		if again, _ := untold.Overdue(later); len(again) != 0 {
+			t.Errorf("%s: told, and still to tell: %+v", c.name, again)
+		}
+		all, _ := nowline.Overdue(state, "acme", later)
+		if said := nowline.OverdueSaid(all); !strings.Contains(said, "1 run-log line is held") || !strings.Contains(said, "no worker for acme") {
+			t.Errorf("%s: status says %q", c.name, said)
+		}
+		f := &runlog.FakeForge{Files: map[string]string{team: "NOW (lead): first\n"}}
+		if err := c.write(f); err != nil {
+			t.Fatal(err)
+		}
+		if f.Files[team] != "NOW (lead): first\nNOW (lead): 03:07Z held one\n" || f.Files[own] != c.own {
+			t.Errorf("%s: the team's log %q, the day's own %q", c.name, f.Files[team], f.Files[own])
+		}
+		if left, _ := os.ReadDir(r.Kept.Dir); len(left) != 0 {
+			t.Errorf("%s: %d files left once it was written, the told mark among them", c.name, len(left))
+		}
 	}
 }
