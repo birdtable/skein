@@ -171,8 +171,17 @@ type Config struct {
 	// Stopped, when not nil, keeps how this run ended where a client reads
 	// it with the engine down, told at the start with no reason.
 	Stopped func(spec.EngineStop) error
-	Alive   spec.Liveness
-	Jobs    func() (string, error)
+	// LastStop, when not nil, is how the run before this one ended, read as
+	// this one starts, and Build this program's build: after a stop of that
+	// run's own, by the same build, no fleet is read until something moves
+	// (spec.Workers.RestedAt).
+	LastStop func() (spec.EngineStop, bool, error)
+	Build    string
+	// LastRound, when not nil, is the last round of a fleet whose worker
+	// runs in this process, which tells its rounds here and not at the door.
+	LastRound func(fleet string) (spec.EngineRound, bool)
+	Alive     spec.Liveness
+	Jobs      func() (string, error)
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -264,6 +273,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
 	if works(c.Workers) {
 		fl.lastRound = d.LastRound
+		if c.LastRound != nil {
+			fl.lastRound = c.LastRound
+		}
 	}
 	rested := make(chan struct{})
 	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
@@ -363,7 +375,7 @@ func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, wh
 	w := c.Workers
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
-	w.Fleets, w.Moved = fl.Workers, fl.listed
+	w.Fleets, w.Moved, w.RestedAt = fl.Workers, fl.listed, fl.restedAt
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }
 		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(read, said(c.Say)); return fl.Workers() }

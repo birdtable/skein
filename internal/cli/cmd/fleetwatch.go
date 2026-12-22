@@ -71,7 +71,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
-	planted := fl.planted // fl is another each round
+	planted, ended := fl.planted, fl.ended // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
 	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
@@ -116,7 +116,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		clocks.set(ctx, fl, wake, p, found, began)
 		cost.Audit(clocks.found())
 	}
-	w := &plan.Watcher{Triggers: triggers, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
+	w := &plan.Watcher{Triggers: triggers, Rests: func(context.Context) bool { return fl.rests(cost) }, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
 			onRoom.Store(p.OnMachineRoom())
@@ -126,6 +126,13 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.Waits(p.Waits())
 			rd.End()
+			if ended != nil {
+				r := spec.EngineRound{At: fl.Now().UTC(), Why: why, Waits: p.Waits()}
+				if err != nil {
+					r.Failed = err.Error()
+				}
+				ended(r)
+			}
 		},
 		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()

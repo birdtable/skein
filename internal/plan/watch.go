@@ -72,6 +72,10 @@ type Watcher struct {
 	// round a trigger starts (Gap, the const); the floor is not held
 	// back by it.
 	Gap time.Duration
+	// Rests, when set, is asked once, the triggers followed by then, whether
+	// the first round is left to the first event or the floor: nothing moved
+	// since a round that left nothing to do. Else a round runs at once.
+	Rests func(ctx context.Context) bool
 	// Rounds, when set, is told each round's trigger and plan.
 	Rounds func(why string, p Plan, err error)
 	// Watchdog, when set, is told each round as it starts, Rounds' telling
@@ -96,16 +100,10 @@ func (w *Watcher) Run(ctx context.Context) error {
 		floor = Floor
 	}
 	wake := Wake{Why: "the watch started"}
-	for {
-		done := func() {}
-		if w.Watchdog != nil {
-			done = w.Watchdog(wake.Why)
+	for rests := w.Rests != nil && w.Rests(ctx); ; rests = false {
+		if !rests {
+			w.round(ctx, wake)
 		}
-		p, err := w.Round(ctx, wake)
-		if w.Rounds != nil {
-			w.Rounds(wake.Why, p, err)
-		}
-		done()
 		if w.Every != nil {
 			if d := w.Every(); d != 0 {
 				floor = d
@@ -116,6 +114,19 @@ func (w *Watcher) Run(ctx context.Context) error {
 			return nil
 		}
 	}
+}
+
+// round runs the round wake woke, bounded and told.
+func (w *Watcher) round(ctx context.Context, wake Wake) {
+	done := func() {}
+	if w.Watchdog != nil {
+		done = w.Watchdog(wake.Why)
+	}
+	p, err := w.Round(ctx, wake)
+	if w.Rounds != nil {
+		w.Rounds(wake.Why, p, err)
+	}
+	done()
 }
 
 // wait is what wakes the next round after one that ended at ended: an event

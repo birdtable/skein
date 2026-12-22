@@ -80,6 +80,23 @@ func Reads(m spec.Moved) (string, bool) {
 	return "", false
 }
 
+// MovedAfter is why a round should run for what a fleet's ledger and its
+// events, lines and events, hold from after at: the first of either that
+// Reads takes, "" for none.
+func MovedAfter(at time.Time, lines []spec.LedgerLine, events []spec.SpoolEvent) string {
+	for _, l := range lines {
+		if why, ok := Reads(spec.Moved{Table: spec.MovedLedger, Agent: l.Agent, What: l.Action}); ok && l.At.After(at) {
+			return why
+		}
+	}
+	for _, e := range events {
+		if why, ok := Reads(spec.Moved{Table: spec.MovedEvents, Agent: e.Agent, What: e.Kind}); ok && e.TS.After(at) {
+			return why
+		}
+	}
+	return ""
+}
+
 // Frees is why a fleet with a start queued on the machine's room should run
 // a round for m, a move of another fleet's, and false when m frees nothing
 // of the machine's: a session closed or parked through its launcher, its

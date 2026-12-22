@@ -32,10 +32,12 @@ const EngineDayLogEnv = "SKEIN_ENGINE_DAY_LOG"
 // it: At and Reason, one of engine_runs' stop reasons, and After, the grace
 // of a stop of its own. Reason is "" while a run goes on, and for good
 // where it ended with no chance to say so; At is then when it started.
+// Build is the build that ran, "" from a release before it was kept.
 type EngineStop struct {
 	At     time.Time `json:"at"`
 	Reason string    `json:"reason,omitempty"`
 	After  string    `json:"after,omitempty"`
+	Build  string    `json:"build,omitempty"`
 }
 
 // EngineTraces reads what a skein-engine left in skein's state folder.
