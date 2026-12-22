@@ -493,8 +493,9 @@ func TestStopTakesANameAllOrATeam(t *testing.T) {
 // What it costs when this fails: a dry run of setup writes the plugin or the launchd agent (R1), or setup prints a git line it never runs.
 func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &skeinPath, func() string { return "/opt/skein" })
-	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" }) // the installed skein (B-652)
+	bin := skeinIn(t.TempDir())
+	swap(t, &skeinPath, func() string { return bin })
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 	pd, _ := pluginDir(envDirs(t))
@@ -538,8 +539,9 @@ func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:
 			roster = strings.Replace(roster, "cap = 2\n", "cap = 2\ntrust_folders = false\n", 1)
 		}
 		p := newProject(t, roster)
-		swap(t, &skeinPath, func() string { return "/opt/skein" })
-		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" })
+		bin := skeinIn(t.TempDir())
+		swap(t, &skeinPath, func() string { return bin })
+		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 		dryRun(t, true)
 		out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 		clone := filepath.Join(p.home, "repos", "me", "acme")
@@ -565,8 +567,9 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	_ = os.MkdirAll(there, 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "agents", "builder.toml"),
 		[]byte(fmt.Sprintf("add_dirs = [%q, %q, %q, %q]\n", "repos/me/docs", filepath.Join(p.home, "repos", "me", "acme"), notes, there)), 0o600)
-	swap(t, &skeinPath, func() string { return "/opt/skein" })
-	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" }) // the installed skein (B-652)
+	bin := skeinIn(t.TempDir())
+	swap(t, &skeinPath, func() string { return bin })
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 	docs := filepath.Join(p.home, "repos", "me", "docs")
@@ -983,11 +986,16 @@ builder = { kind = "builder", repo = "me/acme" }
 			t.Errorf("%s: exit %d\n%s", name, code, out)
 		}
 	}
-	t.Setenv("XDG_DATA_HOME", "")
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	// no variable names the data folder, so it is the one each system has under the home it reads
+	for _, k := range []string{"XDG_DATA_HOME", "LOCALAPPDATA"} {
+		t.Setenv(k, "")
+	}
 	t.Setenv("HOME", "/h")
-	if d, _ := pluginDir(envDirs(t)); d != "/h/.local/share/skein/plugins/claude" {
-		t.Errorf("plugin dir %s", d)
+	t.Setenv("USERPROFILE", `C:\h`)
+	dirs := envDirs(t)
+	want := map[string]string{"/h": "/h/.local/share/skein/plugins/claude", `C:\h`: `C:\h\AppData\Local\skein\plugins\claude`}[dirs.Home]
+	if d, err := pluginDir(dirs); err != nil || want == "" || d != want {
+		t.Errorf("plugin dir %s, want %s: %v", d, want, err)
 	}
 	if ordinal(2)+ordinal(3)+ordinal(11)+ordinal(22) != "2nd3rd11th22nd" || parentOr("") != "the operator" {
 		t.Error("words")
@@ -1350,8 +1358,9 @@ func TestAFolderSkeinMakesBesideMachineTomlIsNoChange(t *testing.T) {
 // repo the operator already has, on a disk that is tight.
 func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &skeinPath, func() string { return "/opt/skein" })
-	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" }) // the installed skein (B-652)
+	bin := skeinIn(t.TempDir())
+	swap(t, &skeinPath, func() string { return bin })
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
 	fleet := filepath.Dir(p.file)
 	beside := filepath.Join(filepath.Dir(fleet), "acme")

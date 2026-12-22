@@ -45,6 +45,15 @@ func runsAs(t *testing.T, bin string) {
 	}
 }
 
+// skeinIn is where skein is in dir, by the name this system runs it by:
+// Windows runs a program by its .exe.
+func skeinIn(dir string) string {
+	if filepath.VolumeName(dir) != "" {
+		return filepath.Join(dir, "skein.exe")
+	}
+	return filepath.Join(dir, "skein")
+}
+
 // aBinary is an executable stand-in for a skein binary, by its real path.
 func aBinary(t *testing.T) string {
 	t.Helper()
@@ -402,7 +411,7 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	// no login service, for the whole case: an up that went wrong reaches
 	// the Engine's list, never the machine's launchctl
 	swap(t, &launchdHere, false)
-	bin := filepath.Join(isolate.TempDir(t), "skein")
+	bin := skeinIn(isolate.TempDir(t))
 	runsAs(t, bin)
 	dryRun(t, false)
 	for _, o := range []PlanOptions{{PastLimit: true}, {Account: "work"}} {
