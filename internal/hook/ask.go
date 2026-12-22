@@ -36,6 +36,7 @@ func Answer(ctx context.Context, ask spec.HookAsk, d Deps, says spec.StandDownSa
 		Home: c.Home, Account: c.Account, AccountBy: c.AccountBy, Contract: c.LaunchContract, Run: c.Run, PID: c.PID, Carried: c.Carried}
 	d.Ctx, d.In, d.Out, d.Err = ctx, bytes.NewReader(ask.Payload), out, errw
 	d.Engine = nil    // the answering process is the one asked
+	d.Handed = nil    // and nothing was handed to it
 	d.answers(ask.ID) //nolint:contextcheck // ctx goes in d.Ctx, which every line written reads
 	if encode := d.Encode; encode != nil {
 		d.Encode = func(event string, r spec.Reply, w io.Writer) error {

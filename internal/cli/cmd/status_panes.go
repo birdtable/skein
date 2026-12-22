@@ -75,10 +75,6 @@ func panesToRead(r *StatusReport) []*AgentStatus {
 // for the tests.
 var bootGrace = 30 * time.Second
 
-// AtDialog is the note on an agent whose pane runs and whose Claude has no
-// session yet: it waits at a dialog before its first prompt.
-const AtDialog = "its pane runs and Claude has no session yet: answer the dialog in its pane"
-
 func atTrust(a *AgentStatus) bool {
 	return a.State == string(contract.WaitingOnYou) && strings.HasPrefix(a.Note, state.NeedTrust)
 }
@@ -105,7 +101,7 @@ func markPane(a *AgentStatus, hold spec.Holding, err error) {
 	case hold.Is == spec.HoldHeld && !trust && time.Since(a.started) < bootGrace:
 		a.State, a.Note = string(contract.Starting), ""
 	case hold.Is == spec.HoldHeld && !trust:
-		a.State, a.Note = string(contract.WaitingOnYou), AtDialog
+		a.State, a.Note = string(contract.WaitingOnYou), contract.AtDialog
 	}
 }
 

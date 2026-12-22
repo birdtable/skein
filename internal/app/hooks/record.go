@@ -8,33 +8,35 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// The runtime's event names (hooks).
+// The runtime's event names (hooks): hookask's, which the small hook
+// program reads too.
 const (
-	EvSessionStart        = "SessionStart"
-	EvUserPromptSubmit    = "UserPromptSubmit"
-	EvUserPromptExpansion = "UserPromptExpansion"
-	EvPreToolUse          = "PreToolUse"
-	EvPostToolUse         = "PostToolUse"
-	EvPostToolUseFailure  = "PostToolUseFailure"
-	EvPermissionRequest   = "PermissionRequest"
-	EvNotification        = "Notification"
-	EvStop                = "Stop"
-	EvStopFailure         = "StopFailure"
-	EvSubagentStart       = "SubagentStart"
-	EvSubagentStop        = "SubagentStop"
-	EvPreCompact          = "PreCompact"
-	EvPostCompact         = "PostCompact"
-	EvPreModelSwitch      = "PreModelSwitch"
-	EvPostModelSwitch     = "PostModelSwitch"
-	EvElicitation         = "Elicitation"
-	EvElicitationResult   = "ElicitationResult"
-	EvFileChanged         = "FileChanged"
-	EvSessionEnd          = "SessionEnd"
+	EvSessionStart        = hookask.EvSessionStart
+	EvUserPromptSubmit    = hookask.EvUserPromptSubmit
+	EvUserPromptExpansion = hookask.EvUserPromptExpansion
+	EvPreToolUse          = hookask.EvPreToolUse
+	EvPostToolUse         = hookask.EvPostToolUse
+	EvPostToolUseFailure  = hookask.EvPostToolUseFailure
+	EvPermissionRequest   = hookask.EvPermissionRequest
+	EvNotification        = hookask.EvNotification
+	EvStop                = hookask.EvStop
+	EvStopFailure         = hookask.EvStopFailure
+	EvSubagentStart       = hookask.EvSubagentStart
+	EvSubagentStop        = hookask.EvSubagentStop
+	EvPreCompact          = hookask.EvPreCompact
+	EvPostCompact         = hookask.EvPostCompact
+	EvPreModelSwitch      = hookask.EvPreModelSwitch
+	EvPostModelSwitch     = hookask.EvPostModelSwitch
+	EvElicitation         = hookask.EvElicitation
+	EvElicitationResult   = hookask.EvElicitationResult
+	EvFileChanged         = hookask.EvFileChanged
+	EvSessionEnd          = hookask.EvSessionEnd
 )
 
 const keyTool = "tool"
