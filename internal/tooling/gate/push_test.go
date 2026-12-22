@@ -404,3 +404,42 @@ func hookCase(t *testing.T, hp hookPlant, ref, newRoute, want string) {
 		}
 	}
 }
+
+// A branch push reads its change against the nearest of origin/main and the
+// origin drain branches: a branch stacked on a drain reads against that
+// drain, and a branch off main against main, past a drain that landed and
+// one beside it. Only the drains that hold one of the branch's own commits
+// are counted, which a push at load 20 took 36 s to do for every drain.
+//
+// What it costs when this fails: a stacked branch lints and scans all its
+// drain holds again, or every push waits half a minute before its members.
+func TestABranchPushReadsAgainstTheNearestDrain(t *testing.T) {
+	t.Parallel()
+	p := newPlant(t, spec{tasks: "  pb:\n    cmds: ['echo base={{.BASE}}']\n"})
+	main := commitAll(t, p.dir, "main")
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/main", main)
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/drain-landed", main)
+	gitIn(t, p.dir, "checkout", "-q", "-b", "beside")
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/drain-beside", commitAll(t, p.dir, "beside"))
+	gitIn(t, p.dir, "checkout", "-q", "-b", "drain", main)
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/drain-a", commitAll(t, p.dir, "a drain's merge"))
+	commitAll(t, p.dir, "stacked on the drain")
+	none := filepath.Join(p.dir, "no-skein")
+	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
+	base := func() string {
+		out, code := p.run(t, pushEnv(none, branch...), "pb")
+		if code != 0 {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+		_, b, _ := strings.Cut(out, "base=")
+		return strings.TrimSpace(b)
+	}
+	if got := base(); got != "origin/drain-a" {
+		t.Errorf("a branch stacked on drain-a reads against %q, want origin/drain-a", got)
+	}
+	gitIn(t, p.dir, "checkout", "-q", "-b", "off-main", main)
+	commitAll(t, p.dir, "off main")
+	if got := base(); got != "origin/main" {
+		t.Errorf("the control: a branch off main reads against %q, want origin/main", got)
+	}
+}
