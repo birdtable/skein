@@ -47,6 +47,9 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	if f == nil {
 		return code
 	}
+	if code := wakeForPast(context.Background(), d, "to read the report", o.JSON); code != 0 { //nolint:forbidigo // the command has no context of its own, as ReadStatus below
+		return code
+	}
 	st, code := ReadStatus(context.Background(), d, f.Path())             //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	g := reportGather(context.Background(), f, st, code == 0, since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,

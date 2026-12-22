@@ -1,0 +1,56 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"maps"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+)
+
+// With the Engine stopped and nothing that needs it, a person's typed
+// commands, one of each kind: help stands alone, status reads the present
+// and says nothing of the Engine, and neither starts it; an agent's read of
+// the past starts nothing and says the past is unread; a person's starts it
+// and says so in one line, and starts nothing the second time; and start,
+// which acts, says how long the Engine's start took. The hook's refusal is
+// TestWithSkeinNotUpAToolCallIsRefusedAndNothingIsWritten's.
+//
+// What it costs when this fails: a person must start the Engine by hand
+// before they can ask what happened, a look at the fleet starts a program
+// or warns of one nothing needs, or an agent starts the Engine.
+func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
+	t.Parallel()
+	env, run := engineless(t, true)
+	t.Cleanup(func() { run("engine", "stop", "--apply") }) // a read of the past names no pid to end
+	for _, line := range [][]string{{"help"}, {"status"}, {"status", "--json"}} {
+		r := run(line...)
+		if out := r.Out(); r.Code != 0 || strings.Contains(out, "Engine") || strings.Contains(out, "skein-engine") || strings.Contains(out, "unread") && line[0] == "status" {
+			t.Errorf("%s with the Engine stopped: exit %d, want 0 and no word of it:\n%s", strings.Join(line, " "), r.Code, out)
+		}
+	}
+	agents := maps.Clone(env)
+	agents["SKEIN_AGENT"], agents["SKEIN_PROJECT"] = "builder", "tidy"
+	past := []string{"job", "history"}
+	if r := clitest.RunIn(t, t.TempDir(), agents, past...); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "unread: the Engine isn't running; a person's command starts it") {
+		t.Errorf("an agent's job history: exit %d, want 4 and unread:\n%s", r.Code, r.Out())
+	}
+	r := run(past...)
+	if r.Code != 0 || strings.Count(r.Out(), "Engine started to read the history (") != 1 || strings.Contains(r.Stdout, "Engine started") {
+		t.Fatalf("a person's job history: exit %d, want the start said once, on stderr:\n%s", r.Code, r.Out())
+	}
+	if r := run(past...); r.Code != 0 || strings.Contains(r.Out(), "Engine started") {
+		t.Errorf("job history with the Engine up: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("engine", "stop", "--apply"); r.Code != 0 {
+		t.Fatalf("engine stop: exit %d:\n%s", r.Code, r.Out())
+	}
+	r = run("start", "builder", "--apply")
+	stopsTheEngines(t, r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), "Engine started (") {
+		t.Errorf("a person's start: exit %d, want the Engine's start and its time said:\n%s", r.Code, r.Out())
+	}
+}

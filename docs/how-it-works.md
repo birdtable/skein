@@ -53,30 +53,33 @@ and the machine has one of its own.
 **When the Engine is down.** A person's `up`, `start`, `run`, `park` or `send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
-up at login. That command says so in one line, and `skein doctor` says it while it runs that
+up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
 way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's is
 the one Engine. Where an Engine runs under a unit, `up --apply --watch` hands its fleet over and
 leaves the Engine as it is, saying so where this shell's unit differs; `skein engine restart`, a
 person's, loads the new one, and an agent's session is refused any load, unload or run again of
 the Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
-not ready (exit 4), saying what failed and `skein engine start --apply`. On macOS a reload
+not ready (exit 4), saying what failed and `skein engine start`, which shows what it
+starts and asks at a terminal, and takes `--apply` where there is none. On macOS a reload
 that meets launchd while the old Engine is still going away (`launchctl bootstrap` exits 5 or 37)
 is tried again after a wait, five times over about 15 seconds, and one that still fails says
 whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restarts an Engine
 that was loaded and ended; one that was never loaded has nothing to restart it until your next
-login or `skein engine start --apply`. Command by command:
+login or `skein engine start`. Command by command:
 
 | Command | With the Engine down |
 |---|---|
 | `skein up`, `start`, `run`, `park`, `send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
+| `skein report`, `usage`, `job history`, `export --apply` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)` |
 | `skein stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
 | `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
 | `skein verify` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
-| `skein status`, `plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread |
-| `skein engine start --apply` | starts it |
-| an agent's own command, `skein engine log` | never starts it |
+| `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
+| `skein plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
+| `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
+| an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history` or `export --apply` says the past is unread and ends not ready (exit 4) |
 | a tool call in a session skein started | refused, saying skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -237,7 +240,7 @@ largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
 `hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a worker's with its last
 `rounds`) and `routes`, null where unread. With the Engine down it prints one line,
-`skein engine start --apply`, and ends not ready (4). An agent reads it too, the hub
+`skein engine start`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.
 

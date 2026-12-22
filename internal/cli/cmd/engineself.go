@@ -35,7 +35,38 @@ var RunEngine func(program, log string, env []string) (int, error) //nolint:goch
 // spec.EngineStartWait for it. Its error wraps spec.ErrEngineDown and says
 // what failed and how to start it by hand.
 func BringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor) error {
-	err := startIt(ctx, d)
+	began := time.Now()
+	if err := bringUp(ctx, d, door, aloud{}); err != nil {
+		return err
+	}
+	con.Info("%s", con.Note(startedLine("", time.Since(began))))
+	return nil
+}
+
+// A teller says a start's steps: what it changes and what it notes.
+type teller interface {
+	change(format string, a ...any)
+	note(line string)
+}
+
+// aloud says each step as a command that acts does, and quietly says none,
+// for a read that says its one line itself.
+type (
+	aloud   struct{}
+	quietly struct{}
+)
+
+func (aloud) change(format string, a ...any) { con.Change(format, a...) }
+func (aloud) note(line string)               { con.Info("%s", con.Note(line)) }
+func (quietly) change(string, ...any)        {}
+func (quietly) note(string)                  {}
+
+// seconds is took to a tenth of a second.
+func seconds(took time.Duration) string { return fmt.Sprintf("%.1f s", took.Seconds()) }
+
+// bringUp is BringUp, its steps said through tell.
+func bringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor, tell teller) error {
+	err := startIt(ctx, d, tell)
 	if err == nil {
 		err = door.Await(ctx, time.Now().Add(spec.EngineStartWait))
 	}
@@ -60,8 +91,8 @@ func loadedUnit(ctx context.Context) string {
 }
 
 // startIt starts the Engine through its installed unit, or, with none, the
-// program beside this skein, each said as a change.
-func startIt(ctx context.Context, d paths.Dirs) error {
+// program beside this skein, each said as a change through tell.
+func startIt(ctx context.Context, d paths.Dirs, tell teller) error {
 	if l := launchd(); launchdHere && l != nil {
 		label := l.EngineLabel()
 		job, err := l.State(ctx, label)
@@ -69,7 +100,7 @@ func startIt(ctx context.Context, d paths.Dirs) error {
 			return fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
 		}
 		if job.Installed {
-			con.Change("start %s  the Engine, which does not answer on its socket", label)
+			tell.change("start %s  the Engine, which does not answer on its socket", label)
 			if job.Phase == spec.PhaseRunning {
 				return nil
 			}
@@ -80,14 +111,14 @@ func startIt(ctx context.Context, d paths.Dirs) error {
 	if err != nil {
 		return err
 	}
-	con.Change("start %s  the Engine, which does not answer and has no %s to start it", program, unitWord())
+	tell.change("start %s  the Engine, which does not answer and has no %s to start it", program, unitWord())
 	if RunEngine == nil || d.State == "" {
 		return errors.New("this skein can't start a program, or has no state folder")
 	}
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
 	pid, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
-		con.Info("%s", con.Note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, pid, upWatchLine(), engineStopLine(false, false), log)))
+		tell.note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, pid, upWatchLine(), engineStopLine(false, false), log))
 	}
 	return err
 }
@@ -119,6 +150,15 @@ func looseEngine(ctx context.Context, d paths.Dirs) []string {
 		return nil
 	}
 	return []string{engine.Program + " runs, started by a command, not kept up at login: " + upWatchLine() + " keeps it"}
+}
+
+// stoppedEngine is doctor's finding while the Engine is down: what doctor
+// could not read for it, and the line that starts it.
+func stoppedEngine(ctx context.Context, d paths.Dirs) []string {
+	if EngineDoor == nil || d.State == "" || !errors.Is(EngineDoor(d.State).Up(ctx), spec.ErrEngineDown) {
+		return nil
+	}
+	return []string{"the Engine is not running, so its records, the databases' sizes and the fleets it keeps are not read. " + reasons.StartIt()}
 }
 
 // unitInstalled is whether the Engine's unit is installed; one that can't

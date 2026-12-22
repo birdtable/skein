@@ -107,6 +107,9 @@ type AgentStatus struct {
 	// adoptedDown is an adopted agent that does not run
 	// (plan.Observed.AdoptedDown).
 	adoptedDown bool
+	// noSession is no session record matching it, with every record read
+	// (statusread.Agent.NoSession).
+	noSession bool
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
@@ -149,6 +152,8 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	if code != 0 {
 		return code
 	}
+	r.settleEngineless(r.everRan(d))
+	r.quietEngine()
 	if o.JSON {
 		if code := printJSON(r); code != 0 || r.NoList == "" {
 			return code
@@ -170,7 +175,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
 	printEach(con.Note, "", r.Running())
 	printStrangers(r, o)
-	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
+	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
 
 // ReadStatus is the report read live, every config home's sessions under d.

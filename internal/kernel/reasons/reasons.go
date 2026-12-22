@@ -130,10 +130,11 @@ func DoorMismatch(engine, skein string) string {
 	return fmt.Sprintf("door mismatch: skein-engine speaks door %s and this skein door %s; restart the Engine so both are one release: %s", engine, skein, RestartEngine())
 }
 
-// StartEngine is the command a person types to start a stopped Engine. A
-// command an agent types never starts it.
+// StartEngine is the command a person types to start a stopped Engine: at a
+// terminal it shows what it starts and asks. A command an agent types never
+// starts it.
 func StartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Start + " --apply"
+	return names.Tool + " " + names.Engine + " " + names.Start
 }
 
 // NotUp is what a tool call says when skein's Engine is down, which refuses
