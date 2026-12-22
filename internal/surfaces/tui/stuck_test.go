@@ -89,8 +89,8 @@ func TestTheOverviewStartsAFleetSkeinStoppedStarting(t *testing.T) {
 	}
 }
 
-// The row is there only while agents are queued and skein has stopped starting
-// them. With no agent queued, a fleet it keeps, or one unread, the overview
+// With some of its agents running, the row is there only while agents are queued
+// and skein starts none. With no agent queued, a fleet it keeps, or one unread, the overview
 // has no such row, and an unread one is never said to start by itself (R5).
 //
 // What it costs when this fails: a healthy fleet offers a restart of the
@@ -118,13 +118,55 @@ func TestAFleetThatStartsItsAgentsOffersNoStart(t *testing.T) {
 	}{
 		"none queued": {func(f *Fleet) { f.Queued = 0 }, same, ""},
 		"kept":        {func(f *Fleet) { f.Keeps = KeepsYes }, same, "start by themselves, nothing for you to do"},
-		"not handed":  {func(f *Fleet) { f.Keeps = KeepsNot }, same, "skein doesn't start this fleet's by itself"},
 		"unread":      {func(f *Fleet) { f.Keeps = KeepsUnread }, same, "by itself is unread"},
 		"Engine down": {func(*Fleet) {}, func(w *World) { w.Engine = EngineDown }, "Start the Engine"},
 	} {
 		f := draw(c.change, c.look)
 		if strings.Contains(f, "Start acme") || strings.Contains(f, "won't start by themselves") || !strings.Contains(f, c.want) {
 			t.Errorf("%s: the overview offers the fleet's start, or lacks %q:\n%s", name, c.want, f)
+		}
+	}
+}
+
+// A fleet skein was never told to start, with agents queued, and one with
+// nothing running each open on the row that starts them, by the one command
+// that does it, with --project outside the fleet's folder. A fleet with an
+// agent unread is not said to run none (R5).
+//
+// What it costs when this fails: queued agents wait on a fleet nothing starts,
+// or the next thing to do in a stopped fleet is not the one selected.
+func TestTheOverviewStartsAWholeFleet(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, line string
+		change     func(*Fleet)
+		want       string
+	}{
+		{"never handed over", "up --watch --apply", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsNot }, "From then on skein starts them by itself."},
+		{"nothing runs", "up --apply", func(f *Fleet) { f.Running, f.Off = 0, 28 }, "28 off   start only when you ask"},
+		{"nothing runs, from elsewhere", "up --project acme --apply", func(f *Fleet) { f.Running, f.Off, f.Here = 0, 28, false }, "28 off"},
+		{"some run", "", func(f *Fleet) { f.Queued, f.Keeps = 3, KeepsYes }, "3 queued   start by themselves"},
+		{"one unread", "", func(f *Fleet) { f.Running, f.Unread = 0, 1 }, "Start one agent …"},
+	} {
+		h := &recordingHand{dids: []Did{{OK: true, Says: "started 3"}}}
+		w := fourFleets()
+		at := slices.IndexFunc(w.Fleets, func(f Fleet) bool { return f.Name == "acme" })
+		c.change(&w.Fleets[at])
+		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
+		m.openFleet("acme")
+		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
+		if !strings.Contains(f, c.want) || strings.Contains(f, "▌› Start acme") != (c.line != "") {
+			t.Errorf("%s: the overview lacks %q, or selects acme's start where it should not:\n%s", c.name, c.want, f)
+		}
+		if c.line == "" {
+			continue
+		}
+		if !strings.Contains(f, "$ skein "+c.line) {
+			t.Errorf("%s: the row does not show %q:\n%s", c.name, c.line, f)
+		}
+		m.Update(pressed(m)())
+		if !slices.Equal(h.ran, []string{c.line}) {
+			t.Errorf("%s: ↵ ran %q, want %q", c.name, h.ran, c.line)
 		}
 	}
 }

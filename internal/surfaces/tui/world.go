@@ -136,9 +136,6 @@ const (
 	KeepsStopped       // it ended too often, and skein starts none
 )
 
-// stuck is whether f has queued agents that skein has stopped starting.
-func (f Fleet) stuck() bool { return f.Read && f.Queued > 0 && f.Keeps == KeepsStopped }
-
 // A Source reads the world: with counts false, the fleets and the Engine,
 // at once; with counts true, what runs in each fleet as well, which takes
 // longer. The command wires it; a test hands in a world.

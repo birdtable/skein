@@ -15,24 +15,31 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
-// looks is the app's reader of the last look, and what moves it.
-func (s *appSource) looks() tui.Looks {
+// looks is the app's reader of the last look, and what moves it: nothing in an
+// agent's session, which is no person's look, or under --dry-run, which writes
+// nothing (R1).
+func (s *appSource) looks(agent string) tui.Looks {
+	if agent != "" || ui.Run.DryRun {
+		return tui.Looks{Since: s.since}
+	}
 	return tui.Looks{Since: s.since, Mark: func(ctx context.Context, fleet string, at time.Time) error {
 		return engineKept(s.d.State).PutAppLook(ctx, fleet, at)
 	}}
 }
 
 // since is what happened in fleet since the last look at it, or why that
-// could not be read. Where no Engine has ever run nobody has looked.
+// could not be read. Where no Engine has ever run nobody has looked, and none
+// can keep a look: it is not read, so leaving the overview puts none.
 func (s *appSource) since(ctx context.Context, fleet string) tui.Since {
 	out := tui.Since{Fleet: fleet, Read: time.Now()}
 	at, err := engineKept(s.d.State).AppLooked(ctx, fleet)
 	switch {
 	case errors.Is(err, spec.ErrEngineNeverRan):
-		return out
+		return tui.Since{Fleet: fleet}
 	case err != nil:
 		out.Why = err.Error()
 		return out

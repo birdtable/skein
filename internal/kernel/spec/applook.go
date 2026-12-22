@@ -17,7 +17,9 @@ const (
 // app puts it: a typed command and --json read it at most.
 type AppLooks interface {
 	// PutAppLook moves project's last look forward to at. An earlier time
-	// than the one held changes nothing, so two apps never move it back.
+	// than the one held changes nothing, so two apps never move it back. A
+	// time ahead of the keeper's own clock is held as its now, and gives way
+	// to the next look where one is held: a clock once wrong hides nothing.
 	PutAppLook(ctx context.Context, project string, at time.Time) error
 	// AppLooked is project's last look, the zero time where no one has
 	// looked. A record that can't be read is an error, never a first look (R5).
@@ -49,6 +51,15 @@ func CheckAppLook(project string, at time.Time) error {
 		return fmt.Errorf("a last look names a project and a time: %q at %v", project, at)
 	}
 	return nil
+}
+
+// NextAppLook is the look to hold after held, at put at now on the keeper's
+// clock, and false where held stands.
+func NextAppLook(held, at, now time.Time) (time.Time, bool) {
+	if at.After(now) {
+		at = now
+	}
+	return at, at.After(held) || held.After(now)
 }
 
 // PutAppLook is AppLooks's.

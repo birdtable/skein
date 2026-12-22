@@ -20,11 +20,10 @@ type action struct {
 
 // overviewActions is the overview's actions, in the order they are drawn.
 // An entry whose show is nil is a stub, drawn by none yet, since ↵ on it would
-// do nothing: Start is the whole fleet's, and Stop the stand-down's (its row
-// and count, frame 6.1).
+// do nothing: Stop is the stand-down's (its row and count, frame 6.1). The
+// whole fleet's start is the overview's first row (fleetStart).
 func overviewActions() []action {
 	return []action{
-		{label: func(f Fleet) string { return "Start " + f.Name }}, // stub: the whole fleet's start
 		{
 			label: func(Fleet) string { return "Start one agent …" },
 			show:  func(f Fleet) bool { return f.Read && f.Agents > f.Running },

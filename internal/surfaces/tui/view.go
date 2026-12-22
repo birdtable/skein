@@ -187,8 +187,8 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
 	top := m.engineRows(m.act == 0)
-	if m.stuck() {
-		top = m.stuckRows(f, m.act == 0)
+	if s, ok := m.fleetStart(); ok {
+		top = m.fleetStartRows(f, s, m.act == 0)
 	}
 	var rows []widgets.PanelRow
 	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {

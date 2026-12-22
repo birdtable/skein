@@ -25,11 +25,12 @@ func (w *Writer) PutAppLook(ctx context.Context, project string, at time.Time) e
 		if err != nil {
 			return err
 		}
-		if !at.After(held) {
+		next, moves := spec.NextAppLook(held, at, time.Now())
+		if !moves {
 			return nil
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO app_looks (project, looked_at) VALUES (?, ?)
-			ON CONFLICT (project) DO UPDATE SET looked_at = excluded.looked_at`, project, at.UTC()); err != nil {
+			ON CONFLICT (project) DO UPDATE SET looked_at = excluded.looked_at`, project, next.UTC()); err != nil {
 			return fmt.Errorf("put the last look at %s: %w", project, err)
 		}
 		return nil

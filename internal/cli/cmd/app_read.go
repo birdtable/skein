@@ -6,6 +6,7 @@ package cmd
 import (
 	"cmp"
 	"context"
+	"slices"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
@@ -35,18 +36,19 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 	fill(w, h)
 	if EngineLooks != nil {
 		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
-			keepsOf(w, ks)
+			keepsOf(w, ks, s.handed(ctx))
 		}
 	}
 }
 
 // keepsOf puts in each fleet of w whether skein starts its queued agents by
-// itself, from the Engine's keeping states ks: one not in them was never
-// handed to it.
-func keepsOf(w *tui.World, ks []spec.Keeping) {
+// itself, from the Engine's keeping states ks. One not in them was never
+// handed to the Engine where handed, its list of fleets, says so, and is
+// unread otherwise: just handed over, or the list not read (R5).
+func keepsOf(w *tui.World, ks []spec.Keeping, handed func(string) tui.Keeps) {
 	for i := range w.Fleets {
 		f := &w.Fleets[i]
-		f.Keeps = tui.KeepsNot
+		f.Keeps = handed(f.Name)
 		for _, k := range ks {
 			switch {
 			case k.Fleet != f.Name:
@@ -58,6 +60,22 @@ func keepsOf(w *tui.World, ks []spec.Keeping) {
 				f.Keeps = tui.KeepsUnread
 			}
 		}
+	}
+}
+
+// handed is what the Engine's list of fleets says of one that has no keeping
+// state: never handed over, or unread.
+func (s *appSource) handed(ctx context.Context) func(string) tui.Keeps {
+	var listed []spec.Fleet
+	list, err := fleets(s.d)
+	if err == nil {
+		listed, err = list.Read(ctx)
+	}
+	return func(name string) tui.Keeps {
+		if err != nil || slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == name }) {
+			return tui.KeepsUnread
+		}
+		return tui.KeepsNot
 	}
 }
 
