@@ -50,7 +50,7 @@ type step struct {
 }
 
 func from(ctx context.Context) *step {
-	s, _ := ctx.Value(key{}).(*step)
+	s, _ := ctx.Value(key{}).(*step) //nolint:errcheck // nil is no step
 	return s
 }
 
@@ -178,7 +178,7 @@ func (s *step) act(ctx context.Context, do func(context.Context) error) error {
 	if s == nil {
 		return do(ctx)
 	}
-	in, _ := ctx.Value(actKey{}).(*act)
+	in, _ := ctx.Value(actKey{}).(*act) //nolint:errcheck // nil is part of no act
 	a := &act{of: s, in: in}
 	if err := s.enter(in); err != nil {
 		return err

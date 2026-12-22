@@ -45,7 +45,6 @@ func (w *armerEdge) Armed(ctx context.Context, dir, folder, from string) (ok boo
 
 // Arm is spec.HookArmer's Arm, recorded.
 func (w *armerEdge) Arm(ctx context.Context, dir, folder, from string) error {
-	return w.r.CallContext(ctx, "hatch", "arm", dir, func() (Sent, error) {
-		return Sent{}, w.a.Arm(ctx, dir, folder, from)
-	})
+	return act(ctx, func(fn func() (Sent, error)) error { return w.r.CallContext(ctx, "hatch", "arm", dir, fn) },
+		func(ctx context.Context) (Sent, error) { return Sent{}, w.a.Arm(ctx, dir, folder, from) })
 }

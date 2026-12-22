@@ -9,7 +9,11 @@ import (
 	"time"
 )
 
-var limits = Limits{Limit: time.Minute, Grace: time.Second}
+// limits is a step of a minute that is given a second to return.
+func limits() Limits { return Limits{Limit: time.Minute, Grace: time.Second} }
+
+// pass lets d of the bubble's clock go by.
+func pass(d time.Duration) { <-time.After(d) }
 
 // A panic in a goroutine a step starts, guarded as Go or as Guard guards it,
 // ends the step with that panic, though the step's own work took it for a
@@ -21,10 +25,10 @@ func TestAPanicInAStepsGoroutineEndsTheStepAlone(t *testing.T) {
 	t.Parallel()
 	for name, start := range map[string]func(context.Context){
 		"Go":    func(ctx context.Context) { Go(ctx, func() { panic("planted") }) },
-		"Guard": func(ctx context.Context) { go Guard(ctx, func() error { panic("planted") })() }, //nolint:errcheck // the step says it
+		"Guard": func(ctx context.Context) { go Guard(ctx, func() error { panic("planted") })() },
 	} {
 		synctest.Test(t, func(t *testing.T) {
-			err := Run(t.Context(), limits, func(ctx context.Context) error {
+			err := Run(t.Context(), limits(), func(ctx context.Context) error {
 				start(ctx)
 				<-ctx.Done()
 				return ctx.Err()
@@ -34,7 +38,7 @@ func TestAPanicInAStepsGoroutineEndsTheStepAlone(t *testing.T) {
 			}
 		})
 	}
-	if err := Run(t.Context(), limits, func(context.Context) error { panic("its own") }); err == nil || err.Error() != "panicked: its own" {
+	if err := Run(t.Context(), limits(), func(context.Context) error { panic("its own") }); err == nil || err.Error() != "panicked: its own" {
 		t.Errorf("a panic in the step itself: %v", err)
 	}
 }
@@ -52,14 +56,14 @@ func TestAStepLeftBehindCanNeverActAgain(t *testing.T) {
 		letGo, acted := make(chan struct{}), 0
 		var unlocked, returned time.Duration
 		began, late, after := time.Now(), 0, make(chan error, 2)
-		l := limits
+		l := limits()
 		l.Late = func(n int) { late = n }
 		err := Run(t.Context(), l, func(ctx context.Context) error {
 			if _, err := Hold(ctx, func() { unlocked = time.Since(began) }); err != nil {
 				t.Error(err)
 			}
 			Go(ctx, func() {
-				_ = Act(ctx, func(context.Context) error { time.Sleep(2 * time.Minute); acted++; return nil }) //nolint:errcheck // it was let in
+				_ = Act(ctx, func(context.Context) error { pass(2 * time.Minute); acted++; return nil })
 			})
 			<-letGo // deaf to ctx
 			after <- Act(ctx, func(context.Context) error { acted++; return nil })
@@ -96,7 +100,7 @@ func TestAStepThatEndsInTimeIsItsOwnError(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		own, released := errors.New("its own"), 0
-		err := Run(t.Context(), limits, func(ctx context.Context) error {
+		err := Run(t.Context(), limits(), func(ctx context.Context) error {
 			letGo, err := Hold(ctx, func() { released++ })
 			if err != nil {
 				return err
@@ -110,7 +114,7 @@ func TestAStepThatEndsInTimeIsItsOwnError(t *testing.T) {
 		if !errors.Is(err, own) || errors.Is(err, ErrLeft) || released != 2 {
 			t.Errorf("the step: %v, %d locks let go, want its own error and 2", err, released)
 		}
-		if err := Run(t.Context(), limits, func(ctx context.Context) error { <-ctx.Done(); return nil }); !errors.Is(err, ErrLeft) {
+		if err := Run(t.Context(), limits(), func(ctx context.Context) error { <-ctx.Done(); return nil }); !errors.Is(err, ErrLeft) {
 			t.Errorf("a step that heeds its limit: %v, want it said as past it", err)
 		}
 		if err := Act(t.Context(), func(context.Context) error { return own }); !errors.Is(err, own) {
@@ -136,11 +140,12 @@ func TestAStepActsNoMoreOnceAGoroutinePanicked(t *testing.T) {
 			defer stop()
 			acted := false
 			var refused error
-			err := Run(ctx, limits, func(ctx context.Context) error {
+			err := Run(ctx, limits(), func(ctx context.Context) error {
 				var wg sync.WaitGroup
+				broken := Guard(ctx, func() error { panic("planted") })
 				wg.Go(func() {
 					first(stop)
-					_ = Guard(ctx, func() error { panic("planted") })() //nolint:errcheck // the step says it
+					_ = broken()
 				})
 				wg.Wait()
 				refused = Act(ctx, func(context.Context) error { acted = true; return nil })
@@ -168,15 +173,15 @@ func TestARoundEndsAloneAndActsOnlyWhileItsLoopMay(t *testing.T) {
 		acted := 0
 		act := func(ctx context.Context) error { return Act(ctx, func(context.Context) error { acted++; return nil }) }
 		err := Run(t.Context(), Limits{Grace: time.Second}, func(loop context.Context) error {
-			time.Sleep(24 * time.Hour) // the loop has no limit of its own
-			if err := Run(loop, limits, func(context.Context) error { panic("a round's") }); err == nil {
+			pass(24 * time.Hour) // the loop has no limit of its own
+			if err := Run(loop, limits(), func(context.Context) error { panic("a round's") }); err == nil {
 				t.Error("the round's panic was not its error")
 			}
-			if err := Run(loop, limits, act); err != nil || acted != 1 {
+			if err := Run(loop, limits(), act); err != nil || acted != 1 {
 				t.Errorf("the round after it: %v, %d acts, want one", err, acted)
 			}
-			return Run(loop, limits, func(round context.Context) error {
-				_ = Guard(loop, func() error { panic("the loop's") })() //nolint:errcheck // the loop says it
+			return Run(loop, limits(), func(round context.Context) error {
+				_ = Guard(loop, func() error { panic("the loop's") })()
 				if err := act(round); err == nil || acted != 1 {
 					t.Errorf("a round of a loop that faulted: %v, %d acts, want it refused", err, acted)
 				}
@@ -213,18 +218,18 @@ func TestEveryPanicOfAStepIsSaid(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var after []any
-		l := limits
+		l := limits()
 		l.After = func(p *Panic) { after = append(after, p.Value) }
 		err := Run(t.Context(), l, func(ctx context.Context) error {
 			Go(ctx, func() { panic("first") })
-			Go(ctx, func() { time.Sleep(100 * time.Millisecond); panic("second") })
-			time.Sleep(time.Hour) // deaf to ctx
+			Go(ctx, func() { pass(100 * time.Millisecond); panic("second") })
+			pass(time.Hour) // deaf to ctx
 			panic("late")
 		})
 		if p, ok := errors.AsType[*Panic](err); !ok || p.Value != "first" || !errors.Is(err, ErrLeft) {
 			t.Errorf("the step's error: %v, want the first panic and that it was left", err)
 		}
-		time.Sleep(2 * time.Hour)
+		pass(2 * time.Hour)
 		synctest.Wait()
 		if len(after) != 2 || after[0] != "second" || after[1] != "late" {
 			t.Errorf("told after: %v, want the second and the late one", after)
@@ -246,17 +251,17 @@ func TestAnActsRecordIsPartOfIt(t *testing.T) {
 			wrote[what] = Act(ctx, func(context.Context) error { return nil })
 		}
 		done := make(chan struct{})
-		err := Run(t.Context(), limits, func(ctx context.Context) error {
+		err := Run(t.Context(), limits(), func(ctx context.Context) error {
 			defer close(done)
 			var launch context.Context
 			err := Act(ctx, func(actx context.Context) error {
 				launch = actx
-				time.Sleep(2 * time.Minute) // past the limit and its grace
+				pass(2 * time.Minute) // past the limit and its grace
 				write(ctx, "alone")
 				write(actx, "its record")
 				return nil
 			})
-			write(launch, "after it")
+			write(launch, "after it") //nolint:contextcheck // the ended act's context is what this holds
 			return err
 		})
 		<-done
