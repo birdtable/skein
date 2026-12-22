@@ -8,45 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// withoutJSON are the commands that take no --json yet. The list only
-// shrinks: a command that gains the flag comes off it, and a new command
-// brings its own --json rather than a line here.
-func withoutJSON() []string {
-	return []string{
-		"add",
-		"adopt",
-		"backup",
-		"check",
-		"config",
-		"engine log",
-		"engine restart",
-		"engine start",
-		"engine stop",
-		"engine worker",
-		"export",
-		"hook",
-		"hook claude",
-		"hook list",
-		"init",
-		"job stop",
-		"log now",
-		"open",
-		"projects",
-		"projects add",
-		"projects forget",
-		"proven",
-		"prune",
-		"remove",
-		"rename",
-		"restore",
-		"setup",
-		"team",
-		"tui",
-		"warm",
-	}
-}
-
-// Every command a person can run takes --json, but for the ones listed.
+// Every command a person can run takes --json, but for noAnswer's.
 //
 // What it costs when this fails: a command arrives that a script can only
 // read by taking its words apart, and nobody notices until one does.
@@ -65,15 +27,15 @@ func TestEveryCommandTakesJSON(t *testing.T) { //nolint:paralleltest // builds t
 		}
 	}
 	walk(newRoot("dev", ""))
-	listed := withoutJSON()
+	listed := noAnswer()
 	for _, name := range lack {
-		if !slices.Contains(listed, name) {
+		if listed[name] == "" {
 			t.Errorf("%s takes no --json: give it one", name)
 		}
 	}
-	for _, name := range listed {
+	for name := range listed {
 		if !slices.Contains(lack, name) {
-			t.Errorf("%s is listed as taking no --json, and takes it or is gone: take it off withoutJSON", name)
+			t.Errorf("%s is listed as taking no --json, and takes it or is gone: take it off noAnswer", name)
 		}
 	}
 }

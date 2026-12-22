@@ -27,6 +27,7 @@ const (
 	flagNoInput = "no-input"
 	flagDebug   = "debug"
 	flagVersion = "version"
+	dashJSON    = "--json" // as typed: a command's own flag, or the one runJSON gives it
 )
 
 // globalFlags gives root the flags every command takes, but for --help.
@@ -46,7 +47,7 @@ func globalFlags(root *cobra.Command) {
 
 // early are the global flags that act before the tree reads the line: on the
 // session every command prints through, on the banner and on the trace.
-type early struct{ quiet, plain, noColour, debug, version bool }
+type early struct{ quiet, plain, noColour, debug, version, json bool }
 
 // readEarly is early as args give it, up to any --. A line whose flags are
 // another program's (the hook's, the forge program's) gives none.
@@ -73,18 +74,21 @@ func readEarly(args []string) early {
 			e.debug = on
 		case "--" + flagVersion:
 			e.version = on
+		case dashJSON:
+			e.json = on
 		}
 	}
 	return e
 }
 
 // on is t as e has the run print on it: under --plain it is what a pipe is,
-// but for its keys, so a question is still asked.
+// but for its keys, so a question is still asked. Under --json it is a pipe
+// too, whose lines the answer holds as they were said.
 func (e early) on(t look.Terminal) look.Terminal {
-	if e.plain || e.noColour {
+	if e.plain || e.json || e.noColour {
 		t.Colour, t.ErrColour, t.ColourBits = false, false, 0
 	}
-	if e.plain {
+	if e.plain || e.json {
 		t.Width, t.Height, t.Unicode = 0, 0, false
 	}
 	return t
@@ -92,9 +96,9 @@ func (e early) on(t look.Terminal) look.Terminal {
 
 // versionArgs is the line of a run with --version: version's, in its --json
 // form where that was asked for.
-func versionArgs(args []string) []string {
-	if slices.Contains(args, "--json") {
-		return []string{names.Version, "--json"}
+func (e early) versionArgs() []string {
+	if e.json {
+		return []string{names.Version, dashJSON}
 	}
 	return []string{names.Version}
 }
@@ -106,9 +110,10 @@ func is(c *cobra.Command, name string) bool {
 }
 
 // checkGlobals refuses the global flags c was given that say two things, and
-// keeps the ones a command reads as it runs (ui.Run).
+// keeps the ones a command reads as it runs (ui.Run). A program that asks for
+// --json is asked nothing.
 func checkGlobals(c *cobra.Command, args []string) error {
-	ui.Run.Quiet, ui.Run.NoInput = is(c, flagQuiet), is(c, flagNoInput)
+	ui.Run.Quiet, ui.Run.NoInput = is(c, flagQuiet), is(c, flagNoInput) || is(c, "json")
 	switch {
 	case is(c, "json") && is(c, flagPlain):
 		return errors.New("--json is a program's form and --plain a person's: give one of them")

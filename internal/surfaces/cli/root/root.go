@@ -114,7 +114,7 @@ func Execute(stamped, commit string) int {
 	cmd.SetConsole(session(first.on(terminal())))
 	ui.Run.Quiet, ui.Run.NoInput, ui.Run.NoColour = first.quiet, false, first.noColour || first.plain
 	runcost.Debug(first.debug)
-	ui.Ended, ui.Cause, ui.Passed = nil, "", false
+	ui.Ended, ui.Cause, ui.Passed, ui.Died = nil, "", false, ""
 	ui.Outcomes, ui.Fleet, ui.Agent, answering = nil, "", "", asking{}
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
@@ -124,7 +124,7 @@ func Execute(stamped, commit string) int {
 	// --version is version's: a script checking an install runs it, and
 	// go-console's own flag is off.
 	if first.version {
-		args = versionArgs(args)
+		args = first.versionArgs()
 		tree.SetArgs(args)
 	}
 	if line := cmd.Build(stamped, commit).String(); wantsBanner(tree, args) && !first.quiet && !cmd.Arrive(line) && !wantsHelp(tree, args) && len(args) > 0 {
@@ -159,7 +159,7 @@ func Execute(stamped, commit string) int {
 	if ran := new(exitCode); answered && !answering.on && !errors.As(err, ran) {
 		answering = misread(tree, args)
 	}
-	sayAgents(code)
+	sayAnswer(code)
 	sayReason(code)
 	j.finish(code)
 	total()
@@ -356,6 +356,7 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 	globalFlags(root)
 	addCommands(root, version, commit)
 	wireAgentJSON(root)
+	wireRunJSON(root)
 	applyFlags(root)
 	root.CompletionOptions.HiddenDefaultCmd = true
 	// The help flag, the help command and completion are the tree's own, made

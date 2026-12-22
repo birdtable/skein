@@ -26,12 +26,14 @@ func agentVerbs() []string {
 	return []string{names.Up, names.Start, names.Run, names.Stop, names.Down, names.Park, names.Send, names.Release}
 }
 
-// An asking is a run that answers with agentDoc once it ends (on): the
-// agent's verb it ran, whether dry, and the one agent it named, "" for a run
-// of the fleet or of no agent.
+// An asking is a run that answers once it ends (on), an agent's verb with
+// agentDoc and any other (lines) with runDoc: the command it ran, whether
+// dry, the one agent it named, "" for a run of the fleet or of no agent, and
+// what runDoc says it changed and said.
 type asking struct {
-	on, dry     bool
-	verb, named string
+	on, dry, lines bool
+	verb, named    string
+	changed, said  []string
 }
 
 var answering asking //nolint:gochecknoglobals // one run's, as ui.Ended is
@@ -48,19 +50,18 @@ func wireAgentJSON(root *cobra.Command) {
 
 // agentJSON wraps c's run: with --json the person's lines go to stderr, the
 // command runs as it does without --json, and the run's end prints agentDoc
-// on stdout (sayAgents). A dry run of a command with a --json of its own
+// on stdout (sayAnswer). A dry run of a command with a --json of its own
 // prints that, its plan.
 func agentJSON(c *cobra.Command) {
 	plans := c.Flags().Lookup("json") != nil
 	if !plans {
 		c.Flags().Bool("json", false, "Emit what came of each agent in the machine-readable form, once the run ends")
 	}
+	answers(c)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
 		asJSON, _ := c.Flags().GetBool("json") //nolint:errcheck // the flag is defined above
-		// withApply, inside run, is what makes a run without --apply a dry one
-		f := c.Flags().Lookup("apply")
-		dry := f == nil || !f.Changed || cmd.Console().DryRun()
+		dry := isDry(c)
 		if !asJSON || dry && plans {
 			return run(c, args)
 		}
@@ -74,22 +75,30 @@ func agentJSON(c *cobra.Command) {
 	}
 }
 
+// isDry is whether c's run is a dry one: withApply, inside the run, is what
+// makes a run without --apply dry. A command with no --apply is never one.
+func isDry(c *cobra.Command) bool {
+	f := c.Flags().Lookup("apply")
+	return f != nil && (!f.Changed || cmd.Console().DryRun())
+}
+
 // misread is the answer of a line the command tree refused, a flag it does
-// not have or an argument too few, whose command so never ran: an agent's
-// verb that asks for --json before any -- answers with agentDoc, of no agent,
-// since none was acted on. The zero asking for any other line.
+// not have or an argument too few, whose command so never ran: one that asks
+// for --json before any --, of a command answered once its run ends, still
+// gets its object, which names no agent and no change. The zero asking for
+// any other line.
 func misread(root *cobra.Command, args []string) asking {
 	c, rest, err := root.Find(args)
-	if err != nil || !slices.Contains(agentVerbs(), c.Name()) {
+	if err != nil || c.Annotations[annotationAnswers] == "" {
 		return asking{}
 	}
 	if i := slices.Index(rest, "--"); i >= 0 {
 		rest = rest[:i]
 	}
-	if !slices.Contains(rest, "--json") && !slices.Contains(rest, "--json=true") {
+	if !slices.Contains(rest, dashJSON) && !slices.Contains(rest, dashJSON+"=true") {
 		return asking{}
 	}
-	return asking{on: true, verb: c.Name()}
+	return asking{on: true, verb: c.Name(), lines: !slices.Contains(agentVerbs(), c.Name())}
 }
 
 // namedBy is the one agent c's run with args is of, and "" for none: run
@@ -204,14 +213,18 @@ func outcomesOf(a asking, name string, code int, run reasons.Token) []ui.Outcome
 	return out
 }
 
-// sayAgents prints the run's agentDoc on stdout, where this run answers
-// with one, its run token the one reasonLine names.
-func sayAgents(code int) {
+// sayAnswer prints the run's agentDoc or runDoc on stdout, where this run
+// answers with one, its run token the one reasonLine names.
+func sayAnswer(code int) {
 	if !answering.on {
 		return
 	}
 	run := runToken(code, ui.Ended, ui.Cause, ui.Passed)
-	b, err := json.MarshalIndent(agentsOf(ui.Fleet, outcomesOf(answering, cmp.Or(answering.named, ui.Agent), code, run), run, code), "", "  ")
+	var doc any = runOf(answering, ui.Fleet, run, code)
+	if !answering.lines {
+		doc = agentsOf(ui.Fleet, outcomesOf(answering, cmp.Or(answering.named, ui.Agent), code, run), run, code)
+	}
+	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return
 	}

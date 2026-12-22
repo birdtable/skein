@@ -131,6 +131,7 @@ SKEIN_FLEET=acme skein park builder-2 --apply
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
 | `--no-input` | asks nothing, as with no terminal |
+| `--json` | one JSON object on stdout, and no question is asked ([exit-codes.md](./exit-codes.md) says the shapes). `config` alone, `hook`, `engine worker` and `tui` take none |
 | `--debug` | says on stderr how long each read and call took; stdout is the same |
 | `--version` | prints the build and runs nothing |
 | `-h`, `--help` | the command's help |

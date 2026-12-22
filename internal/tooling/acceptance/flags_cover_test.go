@@ -94,7 +94,7 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 // allFlagRows is every flagRow slice of the package, by name, so a new slice is
 // one more line here. readsFlagRows is the reads (status, report), pending commands.
 func allFlagRows() []flagRow {
-	return slices.Concat(flagRows, globalFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows, verifyFlagRows)
+	return slices.Concat(flagRows, globalFlagRows, runJSONFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows, verifyFlagRows)
 }
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are

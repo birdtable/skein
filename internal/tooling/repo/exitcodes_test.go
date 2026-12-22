@@ -17,6 +17,25 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
+// runJSONDoc is docs/exit-codes.md's section on a command whose --json is
+// its run.
+const runJSONDoc = "\n" +
+	"## Any other command in `--json`\n" +
+	"\n" +
+	"A command that answers in a shape of its own, such as `status` or `plan`, keeps it. The\n" +
+	"rest, which change something or answer in lines, end on one object that says how the run\n" +
+	"went. The person's lines go to stderr as well, and the exit code is the text form's.\n" +
+	"\n" +
+	"    {\"fleet\": \"\", \"dry_run\": true,\n" +
+	"     \"changes\": [\"write skein.toml\"], \"lines\": [\"write skein.toml\"],\n" +
+	"     \"error\": null, \"reason\": null, \"retry\": null,\n" +
+	"     \"ending\": {\"word\": \"done\", \"code\": 0}}\n" +
+	"\n" +
+	"`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is\n" +
+	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
+	"empty where the command does not say its fleet. `config` alone, `hook`, `engine worker`,\n" +
+	"`tui` and the shell's completion take no `--json`.\n"
+
 // exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
 // table, then what became of the old codes.
 func exitDoc() string {
@@ -80,6 +99,7 @@ A line skein can't read, ending on usage, answers with no agents.
 An agent has one entry. Its result is one of: ` + strings.Join(ui.Results(), ", ") + `.
 Its reason and retry, and the run's, are the tokens above, or null.
 `)
+	b.WriteString(runJSONDoc)
 	b.WriteString(`
 ## The old codes
 
