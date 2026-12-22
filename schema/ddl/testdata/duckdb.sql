@@ -280,6 +280,7 @@ CREATE TABLE IF NOT EXISTS engine_runs (
   last_seen_at TIMESTAMPTZ NOT NULL,
   stopped_at TIMESTAMPTZ,
   stop_reason VARCHAR CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  rested BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (machine, started_at)
 );
 CREATE TABLE IF NOT EXISTS events (
