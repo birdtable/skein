@@ -244,6 +244,22 @@ Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.
 
+**The Engine stops when nothing needs it.** An Engine a command started stops by itself once nothing
+has needed it for `rest_after` under `[engine]` in machine.toml (`"5m"` unless set, `"10s"` at least).
+What needs it:
+
+- a live session of any agent, in any fleet on the machine, since its hook asks the Engine at every
+  tool call and never starts it;
+- a start that waits, for room, memory, an account's reset or anything else;
+- a timer or a wake that would start, wake or retry an agent;
+- a command that waits for its answer, or an open view;
+- work of its own: a backup, an export, a sweep, an event not stored yet, a `skein job`.
+
+What it can't read counts as needing it. An agent parked or stopped with nothing to come does not
+keep it up. Each fleet's ledger gets a `rested` line, and the next command that needs the Engine
+starts it. An Engine its login unit started never stops by itself. Windows has no login unit, so
+there it always may.
+
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,

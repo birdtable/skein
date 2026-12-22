@@ -170,3 +170,22 @@ func TestTheSafetyRoundIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// What it costs when this fails: the Engine stops sooner than its owner set,
+// between two commands typed in a row, or never.
+func TestRestAfterIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]time.Duration{
+		"":                                5 * time.Minute,
+		"[engine]\nrest_after = \"1h\"\n": time.Hour,
+	} {
+		if c, err := ParseConfig("machine.toml", []byte(body)); err != nil || c.Engine.Rests() != want {
+			t.Errorf("%q: %s, %v; want %s", body, c.Engine.Rests(), err, want)
+		}
+	}
+	for _, v := range []string{"5s", "soon", "0s"} {
+		if _, err := ParseConfig("machine.toml", []byte("[engine]\nrest_after = \""+v+"\"\n")); err == nil || !strings.Contains(err.Error(), `engine.rest_after "`+v+`"`) {
+			t.Errorf("rest_after = %q: %v, want it refused by name", v, err)
+		}
+	}
+}

@@ -9,8 +9,8 @@ package machine
 // its unit starts again; each leaves every goroutine's stack in its log.
 // The worker_restart keys bound the Engine's own start again of a
 // fleet's worker that ended, job_history_days is how long the Engine keeps
-// skein job's runs, and log_keep how many days of its log it keeps, read
-// as it starts.
+// skein job's runs, log_keep how many days of its log it keeps, read as it
+// starts, and rest_after how long it goes unneeded before it stops itself.
 
 import (
 	"fmt"
@@ -51,7 +51,19 @@ type Engine struct {
 	JobHistoryDays      *int   `toml:"job_history_days"`
 	LogKeep             *int   `toml:"log_keep"`
 	SafetyRound         string `toml:"safety_round"`
+	RestAfter           string `toml:"rest_after"`
 }
+
+// DefaultRestAfter is [engine] rest_after unset, long enough for the
+// commands a person types in a row, and MinRestAfter the least check takes.
+const (
+	DefaultRestAfter = 5 * time.Minute
+	MinRestAfter     = 10 * time.Second
+)
+
+// Rests is how long the Engine goes with nothing needing it before it stops
+// itself, where no login unit started it.
+func (e Engine) Rests() time.Duration { return orDefault(e.RestAfter, DefaultRestAfter) }
 
 // SafetyOff is [engine] safety_round's value that turns the safety round
 // off: a fleet's rounds then run only on what the Engine is told, the
@@ -199,6 +211,7 @@ func (e Engine) check() []error {
 		{"round_limit", e.RoundLimit, "15m", MinRoundLimit},
 		{"door_limit", e.DoorLimit, "30s", MinDoorLimit},
 		{"door_every", e.DoorEvery, "1m", MinDoorEvery},
+		{"rest_after", e.RestAfter, "5m", MinRestAfter},
 		{"safety_round", orOff(e.SafetyRound), "10m, or off", MinSafetyRound},
 	} {
 		if t.v == "" {
