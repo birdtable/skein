@@ -240,7 +240,13 @@ jobs:
         {"task": "ci-new-tests-3"}, {"task": "ci-new-tests-4"},
         {"task": "ci-new-tests-5"}, {"task": "ci-new-tests-6"},
         {"task": "ci-new-tests-7"}, {"task": "ci-new-tests-8"},
-        {"task": "ci-new-tests-9"}, {"task": "ci-new-tests-10"}, {"task": "ci-os-files"}]
+        {"task": "ci-new-tests-9"}, {"task": "ci-new-tests-10"},
+        {"task": "ci-new-tests-11"}, {"task": "ci-new-tests-12"},
+        {"task": "ci-new-tests-13"}, {"task": "ci-new-tests-14"},
+        {"task": "ci-new-tests-15"}, {"task": "ci-new-tests-16"},
+        {"task": "ci-new-tests-17"}, {"task": "ci-new-tests-18"},
+        {"task": "ci-new-tests-19"}, {"task": "ci-new-tests-20"},
+        {"task": "ci-os-files"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green, and on a
