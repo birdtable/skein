@@ -126,6 +126,17 @@ func fullAutoContext(t *testing.T) {
 	}
 	const words = "write the queue state to the run log now, before compaction"
 	told := func() int { return strings.Count(enginetest.Inbox(t, env, "tidy", "lead"), words) }
+	// a red says what the rounds did and what they could not read
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		t.Logf("tidy's ledger:\n%s", enginetest.Ledger(t, env, "tidy"))
+		for _, name := range []string{"watch.log", "watch.crash.log"} {
+			b, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", name))
+			t.Logf("%s (%v):\n%s", name, err, b)
+		}
+	})
 	toldTimes(t, env, status, words, 1)
 	// the climb is one episode: three more rounds tell no one again
 	afterRounds(t, env, 3, func() {})

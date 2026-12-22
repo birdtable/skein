@@ -127,5 +127,8 @@ func (w *Writer) ForgetProject(ctx context.Context, name string) (bool, error) {
 		gone = n > 0
 		return err
 	})
-	return gone, err
+	if err != nil {
+		return false, err
+	}
+	return gone, nil
 }

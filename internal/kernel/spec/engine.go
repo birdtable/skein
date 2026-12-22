@@ -107,6 +107,12 @@ var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 // engine has recorded a socket: nothing was ever written to its databases.
 var ErrEngineNeverRan = fmt.Errorf("%w: no engine has run here", ErrEngineDown)
 
+// ErrEngineRestarting is the ErrEngineDown of an engine that is starting or
+// stopping: its socket takes no call while its lock is held, or its program
+// was replaced moments ago. A hook waits for it before it refuses; every
+// other caller takes it as down.
+var ErrEngineRestarting = fmt.Errorf("%w: it is restarting", ErrEngineDown)
+
 // ErrDoorMismatch is a message across the Engine's door that one side
 // refused for another door number than its own. Its error's text is
 // reasons.DoorMismatch, which a refused tool call says as it is.

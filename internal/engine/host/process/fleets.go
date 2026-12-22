@@ -344,8 +344,8 @@ func (f *Fleets) closeOne(name string) error {
 	return db.Close()
 }
 
-// LetGo lets the fleet name go, closes its database and takes it off the
-// list. A fleet not owned is refused. A database that fails to close, or a
+// LetGo lets the fleet name go, takes it off the list and closes its
+// database. A fleet not owned is refused. A database that fails to close, or a
 // list it can't be taken off, is said, and the fleet is let go all the same.
 func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 	f.copying.Lock()
@@ -357,14 +357,16 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 	}
 	delete(f.owned, name)
 	delete(f.env, name)
+	// The row goes first: shut lets f.mu go while the database closes, and
+	// follow would own a fleet still listed again.
 	var errs []error
-	if err := f.shut(name); err != nil {
-		errs = append(errs, fmt.Errorf("%s is let go, and its database did not close: %w", name, err))
-	}
 	if f.drop != nil {
 		if err := f.drop(name); err != nil {
 			errs = append(errs, fmt.Errorf("%s is let go, and can't be taken off the list of fleets this engine owns: %w", name, err))
 		}
+	}
+	if err := f.shut(name); err != nil {
+		errs = append(errs, fmt.Errorf("%s is let go, and its database did not close: %w", name, err))
 	}
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)

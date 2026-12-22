@@ -34,7 +34,7 @@ func grown(t *testing.T) (dir string, env map[string]string, run func(args ...st
 // or holds what skein does without one.
 func ungrown(t *testing.T) (dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	dir = t.TempDir()
+	dir = isolate.TempDir(t) // the Engine compares a roster's path as text with the CLI's
 	env = map[string]string{
 		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(), "XDG_CACHE_HOME": isolate.TempDir(t),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),

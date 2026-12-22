@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/perf"
 )
 
 // protectedPathsBuilt is whether a tool call that writes into a protected
@@ -128,8 +128,22 @@ type protected struct {
 // A protectedEntry is one PreToolUse entry of the plugin: the tools it
 // matches, as Claude reads a matcher, and the binary's arguments.
 type protectedEntry struct {
-	match *regexp.Regexp
-	args  []string
+	matcher string // "" matches every tool
+	args    []string
+}
+
+// takes is whether e matches tool, as Claude reads its matcher
+// (perf.MatcherTakes): a lookahead that leaves tools out included.
+func (e protectedEntry) takes(t *testing.T, tool string) bool {
+	t.Helper()
+	if e.matcher == "" {
+		return true
+	}
+	ok, err := perf.MatcherTakes(e.matcher, tool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ok
 }
 
 // protectedMachine is acme registered from testdata/protected, builder-2's
@@ -179,7 +193,8 @@ func protectedMachine(t *testing.T) protected {
 
 // preToolUseEntries are the PreToolUse entries of the hooks.json skein's
 // plugin carries, each matcher read as Claude reads one: none matches every
-// tool, and a name or names joined by | match exactly.
+// tool, a name or names joined by | match exactly, and ^(?!(A|B)$) every
+// tool but those named.
 func preToolUseEntries(t *testing.T) []protectedEntry {
 	t.Helper()
 	b, err := claudert.HooksJSON(hook.Plugin(string(filepath.Separator) + "skein"))
@@ -200,15 +215,16 @@ func preToolUseEntries(t *testing.T) []protectedEntry {
 	var out []protectedEntry
 	for _, g := range file.Hooks["PreToolUse"] {
 		m := g.Matcher
-		if m == "" || m == "*" {
-			m = ".*"
+		if m == "*" {
+			m = ""
 		}
-		re, err := regexp.Compile("^(?:" + m + ")$")
-		if err != nil {
-			t.Fatalf("matcher %q: %v", g.Matcher, err)
+		if m != "" {
+			if _, err := perf.MatcherTakes(m, "Bash"); err != nil {
+				t.Fatalf("matcher %q: %v", g.Matcher, err)
+			}
 		}
 		for _, h := range g.Hooks {
-			out = append(out, protectedEntry{match: re, args: h.Args})
+			out = append(out, protectedEntry{matcher: m, args: h.Args})
 		}
 	}
 	if len(out) == 0 {
@@ -227,7 +243,7 @@ func (p protected) call(t *testing.T, c protectedCall) (string, bool) {
 		t.Fatalf("%s: the payload is not JSON: %s", c.name, in)
 	}
 	for _, e := range p.entries {
-		if !e.match.MatchString(c.tool) {
+		if !e.takes(t, c.tool) {
 			continue
 		}
 		r := clitest.RunStdin(t, p.work, p.env, in, e.args...)

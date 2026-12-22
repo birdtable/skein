@@ -9,9 +9,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -85,5 +89,64 @@ func TestAHookAskForAFleetNeverSetUpSaysSo(t *testing.T) {
 	err := refusal(resp, http.MethodPost, spec.HookAskPath)
 	if !errors.Is(err, spec.ErrFleetNotSetUp) || errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the fleet named not set up", err)
+	}
+}
+
+// An install's swap, as the hook's client reads it: the old Engine holds its
+// lock with its socket closed (it closes its socket first and lets go of its
+// lock last), which is restarting; the moment between the two Engines, with
+// no lock held, is down; the new Engine, holding the lock and serving, answers.
+//
+// What it costs when this fails: every tool call made during an install is
+// refused as engine_down, and agents ask a person to start an Engine that is
+// already coming back.
+func TestAHookAskAcrossAnEnginesSwapIsRestartingThenDownThenAnswered(t *testing.T) {
+	t.Parallel()
+	state, sockets := testkit.ShortDir(t), testkit.ShortDir(t)
+	path := filepath.Join(state, spec.EngineLockName)
+	if err := door.Record(state, filepath.Join(sockets, spec.EngineSocketName)); err != nil {
+		t.Fatal(err)
+	}
+	ask := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Event: "PreToolUse", Caller: spec.HookCaller{Project: "tidy"}}
+	old, err := lock.Take(path, path+".note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := HookAt(state).AskHook(t.Context(), ask); !errors.Is(err, spec.ErrEngineRestarting) || !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("the old Engine's lock held, its socket closed: %v, want restarting, which is a kind of down", err)
+	}
+	if err := old.Release(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := HookAt(state).AskHook(t.Context(), ask); !errors.Is(err, spec.ErrEngineDown) || errors.Is(err, spec.ErrEngineRestarting) {
+		t.Errorf("no lock held: %v, want down", err)
+	}
+	next, err := lock.Take(path, path+".note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = next.Release() })
+	// The new Engine notes itself as the lock's holder, as skein-engine does:
+	// where the socket's peer has a process number (Linux), the proof holds it
+	// to the note's, and a lock with no note names process 0.
+	if err := next.Note(nil); err != nil {
+		t.Fatal(err)
+	}
+	d, err := door.Open(t.Context(), door.Dir(sockets), process.NewFleets(time.Now))
+	if errors.Is(err, door.ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := door.Record(state, d.Addr()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	if _, err := HookAt(state).AskHook(t.Context(), ask); errors.Is(err, spec.ErrEngineDown) || !errors.Is(err, spec.ErrEngineNotAsked) {
+		t.Errorf("the new Engine serving: %v, want its answer (a fleet it does not own)", err)
 	}
 }
