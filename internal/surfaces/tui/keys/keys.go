@@ -15,20 +15,22 @@ type Scope string
 // The scopes. Every screen takes All but one typed into, which takes Typing alone; one with rows to select takes Rows, and Move where ↵ opens one, and one
 // that lists agents takes Agents; the help overlay takes Help while it is open.
 const (
-	All    Scope = "all"
-	Help   Scope = "help"
-	Move   Scope = "move"   // a screen whose selected row opens
-	Rows   Scope = "rows"   // a screen with rows to select
-	Tabs   Scope = "tabs"   // a screen under the tabs: ← and → move between them
-	Fleet  Scope = "fleet"  // a screen Fleets opens: esc goes back to it
-	Fleets Scope = "fleets" // the Fleets screen alone: what it opens beside a fleet
-	Makes  Scope = "makes"  // Fleets, where a new fleet can be made
-	Steps  Scope = "steps"  // the new-fleet steps: on and back
-	Folder Scope = "folder" // the step whose folder can be edited
-	Agents Scope = "agents"
-	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
-	Typing Scope = "typing" // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
-	Edits  Scope = "edits"  // a folder being edited: text goes to it, and it takes only keys that move and delete
+	All     Scope = "all"
+	Help    Scope = "help"
+	Move    Scope = "move"   // a screen whose selected row opens
+	Rows    Scope = "rows"   // a screen with rows to select
+	Tabs    Scope = "tabs"   // a screen under the tabs: ← and → move between them
+	Fleet   Scope = "fleet"  // a screen Fleets opens: esc goes back to it
+	Fleets  Scope = "fleets" // the Fleets screen alone: what it opens beside a fleet
+	Makes   Scope = "makes"  // Fleets, where a new fleet can be made
+	Steps   Scope = "steps"  // the new-fleet steps: on and back
+	Folder  Scope = "folder" // the step whose folder can be edited
+	Agents  Scope = "agents"
+	Finds   Scope = "finds"   // a screen that opens the filter over every fleet's agents
+	Typing  Scope = "typing"  // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
+	Edits   Scope = "edits"   // a folder being edited: text goes to it, and it takes only keys that move and delete
+	Chosen  Scope = "chosen"  // a start under way: esc goes back to the Start screen
+	Chooses Scope = "chooses" // a start under way while it has a row to choose
 )
 
 // An Action is what a key does.
@@ -74,6 +76,7 @@ type Binding struct {
 const (
 	enter = "enter"
 	esc   = "esc"
+	back  = "back"
 )
 
 // Table is every key of every screen, in the order the help overlay lists them.
@@ -91,7 +94,7 @@ func Table() []Binding {
 		{Keys: []string{"n"}, Scope: Makes, Action: NewFleet, Help: "new fleet"},
 		{Keys: []string{enter}, Scope: Steps, Action: Next, Help: "next"},
 		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the folder"},
-		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: "back"},
+		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: back},
 		{Keys: []string{enter}, Scope: Edits, Action: Open, Help: "keep the folder"},
 		{Keys: []string{esc}, Scope: Edits, Action: CloseFind, Help: "leave it as it was"},
 		{Keys: []string{"left"}, Scope: Edits, Action: Left, Help: "a letter left"},
@@ -101,9 +104,11 @@ func Table() []Binding {
 		{Keys: []string{"backspace"}, Scope: Edits, Action: Backspace, Help: "delete a letter"},
 		{Keys: []string{"ctrl+u"}, Scope: Edits, Action: Clear, Help: "delete all before the cursor"},
 		{Keys: []string{"ctrl+c"}, Scope: Edits, Action: Quit, Help: "quit"},
+		{Keys: []string{enter}, Scope: Chooses, Action: Open, Help: "do the selected row"},
+		{Keys: []string{esc}, Scope: Chosen, Action: Back, Help: back},
 		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
 		{Keys: []string{enter}, Scope: Typing, Action: Open, Help: "open"},
-		{Keys: []string{esc}, Scope: Typing, Action: CloseFind, Help: "back"},
+		{Keys: []string{esc}, Scope: Typing, Action: CloseFind, Help: back},
 		{Keys: []string{"down", "ctrl+n"}, Scope: Typing, Action: Down, Help: "next agent"},
 		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
 		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},

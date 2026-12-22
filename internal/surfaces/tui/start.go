@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -48,6 +49,10 @@ func (m *Model) readRoster() tea.Cmd {
 // fleet's: the selection stays on the agent it was on, and opens on the
 // default pick.
 func (m *Model) seeRoster(r Roster) {
+	if m.screen == ScreenStarting && r.Fleet == m.fleet {
+		m.roster = r
+		return
+	}
 	if m.screen != ScreenStart || r.Fleet != m.fleet {
 		return
 	}
@@ -127,6 +132,16 @@ func (m *Model) startEdge() string {
 		return strconv.Itoa(len(m.shown())) + " of " + strconv.Itoa(len(r.candidates())) + " match " + m.filter
 	}
 	return strconv.Itoa(len(r.candidates())) + " not running · " + r.room()
+}
+
+// startPanel is the Start screen in n lines: what the app does or did, the
+// agents, and the exact command ↵ runs.
+func (m *Model) startPanel(n int) []widgets.PanelRow {
+	said, runs := m.lastRows(), []widgets.PanelRow(nil)
+	if m.canAct() {
+		runs = m.runsRow(m.lineOf(names.Start, m.picked()))
+	}
+	return slices.Concat(said, m.startRows(n-len(said)-len(runs)), runs)
 }
 
 // startRows is the Start screen in n lines: the opening line, then each group

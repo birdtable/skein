@@ -116,33 +116,39 @@ func waits(m Member) bool {
 	return !m.OnDemand && (m.Status == StatusOff || m.Status == StatusQueued)
 }
 
+// waitingOn is the members below name that start once it is ready, through
+// members that wait too, each lead before its own.
+func (r Roster) waitingOn(name string) []string {
+	seen := map[string]bool{name: true}
+	var out []string
+	var under func(lead string)
+	under = func(lead string) {
+		for _, m := range r.Members {
+			if m.Lead == lead && waits(m) && !seen[m.Name] {
+				seen[m.Name] = true
+				out = append(out, m.Name)
+				under(m.Name)
+			}
+		}
+	}
+	under(name)
+	return out
+}
+
 // candidates is r's members a start can act on, in the screen's order: by
 // group, then the roster's order. A lead's count is every member below it
 // that waits for it, through members that wait too.
 func (r Roster) candidates() []candidate {
-	byLead := map[string][]Member{}
 	status := map[string]Status{}
 	for _, m := range r.Members {
-		byLead[m.Lead] = append(byLead[m.Lead], m)
 		status[m.Name] = m.Status
-	}
-	var count func(name string, seen map[string]bool) int
-	count = func(name string, seen map[string]bool) int {
-		n := 0
-		for _, c := range byLead[name] {
-			if waits(c) && !seen[c.Name] {
-				seen[c.Name] = true
-				n += 1 + count(c.Name, seen)
-			}
-		}
-		return n
 	}
 	var out []candidate
 	for _, m := range r.Members {
 		if m.Status == StatusRunning {
 			continue
 		}
-		c := candidate{Member: m, starts: count(m.Name, map[string]bool{m.Name: true})}
+		c := candidate{Member: m, starts: len(r.waitingOn(m.Name))}
 		if m.Status == StatusQueued && m.Lead != "" && status[m.Lead] != StatusRunning {
 			if _, ok := status[m.Lead]; ok {
 				c.waitsFor = m.Lead
