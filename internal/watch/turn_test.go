@@ -45,7 +45,7 @@ func TestAFailedTurnIsContinuedThenTold(t *testing.T) {
 	push := &nfake.Fake{}
 	everything := &formation.Notify{Routes: []formation.NotifyRoute{{Kinds: []string{formation.NoticeInfo, formation.NoticeAsk}, To: formation.ToOperator, Channels: []string{formation.ChannelPush}}}}
 	d := Deps{Notices: rows(), Notify: everything, Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return t0.Add(3 * time.Minute) }, Notifier: push,
-		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, to string, n spec.InboxNote) error {
 			if to != "builder-2" {
 				t.Errorf("a continue went to %s", to)
 			}
@@ -139,7 +139,7 @@ func TestALimitedTurnIsContinuedOnceAfterItsReset(t *testing.T) {
 	everything := &formation.Notify{Routes: []formation.NotifyRoute{{Kinds: []string{formation.NoticeInfo, formation.NoticeAsk}, To: formation.ToOperator, Channels: []string{formation.ChannelPush}}}}
 	now := t0.Add(2 * time.Hour)
 	d := Deps{Notices: rows(), Notify: everything, Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return now }, Notifier: push,
-		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, to string, n spec.InboxNote) error {
 			if to != "builder-2" {
 				t.Errorf("a continue went to %s", to)
 			}

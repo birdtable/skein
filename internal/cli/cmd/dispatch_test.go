@@ -65,11 +65,11 @@ func TestANoteHeldForAParkedWorkerStartsItWhileItsLeadIsDown(t *testing.T) {
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldParked("builder", "operator", "", fleetNow()); err != nil {
+	if err := path.HoldParked(t.Context(), "builder", "operator", "", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, false)
-	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow(), From: "hub", Text: "B-1 is yours"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow(), From: "hub", Text: "B-1 is yours"}); err != nil {
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })

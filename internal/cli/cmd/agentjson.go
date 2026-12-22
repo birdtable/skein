@@ -20,7 +20,7 @@ import (
 // reportsAs is fl, its project now the fleet a --json run's answer names.
 func reportsAs(fl *crew) *crew {
 	if fl.Roster != nil {
-		ui.Fleet = fl.Roster.Project
+		ui.Fleet.Store(fl.Roster.Project)
 	}
 	return fl
 }

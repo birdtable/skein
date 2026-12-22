@@ -26,7 +26,7 @@ func TestARoundsLedgerLinesNameSkein(t *testing.T) { //nolint:paralleltest // se
 		t.Fatalf("caller() is %q, not the operator: the case reads nothing", got)
 	}
 	d := envDirs(t)
-	if err := inbox.Post(d, "acme", "builder-1", inbox.Note{ID: "send-old", At: time.Now().Add(-72 * time.Hour), From: "hub", Text: "a ticket from three days ago"}); err != nil {
+	if err := inbox.Post(t.Context(), d, "acme", "builder-1", inbox.Note{ID: "send-old", At: time.Now().Add(-72 * time.Hour), From: "hub", Text: "a ticket from three days ago"}); err != nil {
 		t.Fatal(err)
 	}
 	round, code := openFleet(d, p.file)
@@ -34,15 +34,15 @@ func TestARoundsLedgerLinesNameSkein(t *testing.T) { //nolint:paralleltest // se
 		t.Fatal(code)
 	}
 	round.AsRound() // as watchFleet marks its crew
-	if gone, _, err := round.SweepFor("builder-1"); err != nil || gone != 1 {
+	if gone, _, err := round.SweepFor(t.Context(), "builder-1"); err != nil || gone != 1 {
 		t.Fatalf("the sweep dropped %d, %v; want the three-day-old note", gone, err)
 	}
-	round.Stand.Log("builder-1", loop.Requested, "asked by skein: idle", nil)
+	round.Stand.Log(t.Context(), "builder-1", loop.Requested, "asked by skein: idle", nil)
 	person, code := openFleet(d, p.file)
 	if person == nil {
 		t.Fatal(code)
 	}
-	person.Stand.Log("builder-2", loop.Requested, "asked by operator: stop builder-2", nil)
+	person.Stand.Log(t.Context(), "builder-2", loop.Requested, "asked by operator: stop builder-2", nil)
 	ls, _, err := ledger.Read(d, "acme")
 	if err != nil {
 		t.Fatal(err)

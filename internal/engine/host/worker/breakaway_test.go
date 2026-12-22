@@ -18,12 +18,12 @@ import (
 // run is refused on Windows for a Limit it did not need.
 func TestTheWorkersCommandAllowsBreakawayAndSetsNoLimits(t *testing.T) {
 	t.Parallel()
-	c := pool{spec.Workers{
+	c := pool{
 		Program: "/x/worker",
 		Args:    func(spec.Fleet) []string { return []string{"a"} },
 		Env:     func(spec.Fleet) []string { return nil },
 		Grace:   10 * time.Second,
-	}}
+	}
 	cmd := c.workerCmd(spec.Fleet{Name: "a", File: "/srv/a/skein.toml"}, nil)
 	if !cmd.AllowBreakaway {
 		t.Error("the worker's Cmd does not allow breakaway: a session host it starts would die with the worker on Windows")

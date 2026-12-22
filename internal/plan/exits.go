@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Ends wakes a round for an agent whose process ended, by the system's own
@@ -44,12 +45,12 @@ func (e *Ends) Watch(ctx context.Context, agent string, pid int, start string) e
 	}
 	e.last[agent] = is
 	if !runs {
-		go func() {
+		step.Go(ctx, func() {
 			select {
 			case e.gone <- agent:
 			case <-ctx.Done():
 			}
-		}()
+		})
 	}
 	return nil
 }

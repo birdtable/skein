@@ -1,6 +1,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -44,7 +45,16 @@ type Fleets struct {
 	lastUse map[string]time.Time
 	usedBy  map[string]string
 	closing map[string]chan struct{}
-	sends   spec.SendLog // the machine's database, under mu: a restore changes it
+	// ended is set as the engine closes its databases to stop: none opens
+	// after (openOne).
+	ended bool
+	// restedAt is when the run before this one stopped by itself, zero
+	// where it ended in another way (runs.go).
+	restedAt time.Time
+	ends     closings // the closes running now (endlimit.go)
+	// copyWait is how long the stop's closes wait for copying (closeAll).
+	copyWait time.Duration
+	sends    spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
 	openMachine func() (MachineDatabase, error)
 	// decide answers a hook's question and host is the machine its record
@@ -379,7 +389,7 @@ func (f *Fleets) closeOne(name string) error {
 	delete(f.dbs, name)
 	delete(f.used, name)
 	unwire(db)
-	return db.Close()
+	return f.ends.close(name, db)
 }
 
 // LetGo lets the fleet name go, takes it off the list and closes its
@@ -503,20 +513,70 @@ func (f *Fleets) Sends() (spec.SendLog, error) {
 	return f.sends, nil
 }
 
-// closeAll closes every fleet's database still open, as the engine stops.
+// closeAll closes every database still open, the fleets' and the machine's,
+// as the engine stops. What holds copying is waited for, but keeps no other
+// database open meanwhile: past copyWait the rest are closed first, and what
+// was opened again while waiting is closed after. None opens after that: an
+// act that a fleet's loop inside this process was left with may still write,
+// and no one would close what it opened.
 func (f *Fleets) closeAll() error {
+	if f.holdCopies(cmp.Or(f.copyWait, closeLimit/4)) {
+		defer f.copying.Unlock()
+		return f.closeLast()
+	}
+	err := f.closeOpen()
 	f.copying.Lock()
 	defer f.copying.Unlock()
+	return errors.Join(err, f.closeLast())
+}
+
+// closeLast is closeOpen, with none to open again (openOne).
+func (f *Fleets) closeLast() error {
+	f.mu.Lock()
+	f.ended = true
+	f.mu.Unlock()
+	return f.closeOpen()
+}
+
+// closeOpen closes the databases open now side by side, so one whose close
+// never returns keeps no other open.
+func (f *Fleets) closeOpen() error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	var wg sync.WaitGroup
+	var mu sync.Mutex
 	var errs []error
-	for name, db := range f.dbs {
-		if err := db.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("close %s's database: %w", name, err))
-		}
-		delete(f.dbs, name)
+	failed := func(err error) {
+		mu.Lock()
+		defer mu.Unlock()
+		errs = append(errs, err)
 	}
+	for name, db := range f.dbs {
+		delete(f.dbs, name)
+		wg.Go(func() {
+			if err := f.ends.close(name, db); err != nil {
+				failed(fmt.Errorf("close %s's database: %w", name, err))
+			}
+		})
+	}
+	wg.Go(func() {
+		if err := f.closeMachine(); err != nil {
+			failed(err)
+		}
+	})
+	wg.Wait()
 	return errors.Join(errs...)
+}
+
+// holdCopies takes copying, for writing, where it comes free within wait,
+// and says whether it did.
+func (f *Fleets) holdCopies(wait time.Duration) bool {
+	for by := time.Now().Add(wait); !f.copying.TryLock(); time.Sleep(time.Millisecond) {
+		if time.Now().After(by) {
+			return false
+		}
+	}
+	return true
 }
 
 // Owned is every fleet owned, by name.

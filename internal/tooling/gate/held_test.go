@@ -6,7 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-testkit/fake"
+
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // program writes a program the test runs, through the fork lock.
@@ -22,11 +25,8 @@ func program(t *testing.T, dir, name, text string) string {
 // noting <name> in log, as skein job does once its slot is free.
 func fakeSkein(t *testing.T, log string) string {
 	t.Helper()
-	return program(t, t.TempDir(), "skein", `#!/bin/sh
-if [ "$1 $2" = "job --json" ]; then echo '{"check": {"slots": 2}, "heavy-test": {"slots": 1}}'; exit 0; fi
-if [ "$1" = job ] && [ "$3" = -- ]; then echo "$2" >> `+log+`; shift 3; exec "$@"; fi
-exit 2
-`)
+	// slashes: a recipe that names {{.SKEIN}} unquoted would lose a backslash
+	return filepath.ToSlash(fake.From(standin.Program).Program(t, t.TempDir(), "skein", fake.Custom("skein", log)))
 }
 
 // Test 25: held runs a tier in the machine's check and heavy-test
@@ -81,7 +81,8 @@ func TestThePushTakesTheCheckSlotOnAFullPushAlone(t *testing.T) {
 	commitAll(t, p.dir, "the plant")
 	log := filepath.Join(t.TempDir(), "jobs.log")
 	skein := fakeSkein(t, log)
-	proven := program(t, t.TempDir(), "proven-skein", "#!/bin/sh\n[ \"$1\" = proven ] && echo \"tree $2 proven by e2e\" && exit 0\nexec "+skein+" \"$@\"\n")
+	proven := fake.Program(t, t.TempDir(), "proven-skein",
+		fake.When("proven *", fake.Out("tree planted proven by e2e\n")), fake.Exec(skein))
 	cases := []struct {
 		name, skein string
 		env         []string

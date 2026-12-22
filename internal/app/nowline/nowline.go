@@ -45,6 +45,11 @@ type Runs struct {
 	// Every is how often a writer (Writing) writes the lines held: 0 is
 	// Every's own, the floor of a worker's rounds.
 	Every time.Duration
+	// Stuck, where set, is told once a spell that the writer's lines, of
+	// who, have not been written for LeadAfter (0 is LeadAfter's own), and
+	// why; an error has it told again after the next write.
+	Stuck     func(ctx context.Context, who []string, since time.Time, why string) error
+	LeadAfter time.Duration
 }
 
 // Every is how often a worker's writer writes the lines its Commands held,
@@ -102,6 +107,7 @@ func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, 
 	l := Line{Repo: r.Repo, File: teamLog(ctx, forge, r, a.Team, a.At), Text: lineText(a.Who, a.Text, a.At)}
 	e := runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text,
 		Message: message(a.Who), Pause: r.Pause}
+	e.Wrote = func(file string) { l.File = file }
 	commit, err := runlog.Append(ctx, forge, e, r.Retries)
 	if err != nil && (errors.Is(err, spec.ErrRunLogTransient) || errors.Is(err, context.DeadlineExceeded)) {
 		if kerr := r.Kept.Keep(e); kerr != nil {
@@ -154,7 +160,9 @@ func teamLog(ctx context.Context, forge spec.Forge, r Runs, team string, at time
 func teamFile(ctx context.Context, forge spec.Forge, repo, own, team string) string {
 	if team != "" {
 		file := path.Join(path.Dir(own), team, path.Base(own))
-		if got, err := forge.RunLog(ctx, repo, file, ""); err == nil && got.Version != "" {
+		// a full log is there too: the line goes on in the team's further file
+		got, err := forge.RunLog(ctx, repo, file, "")
+		if err == nil && got.Version != "" || errors.Is(err, spec.ErrRunLogFull) {
 			return file
 		}
 	}

@@ -69,7 +69,7 @@ func TestTheWaitEndsWithTheSessionNotItsParent(t *testing.T) {
 	x.d.Wait = WaitClock{Poll: time.Millisecond, Limit: time.Minute, Sleep: func(time.Duration) {
 		if looks++; looks == 3 {
 			end()
-			if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
+			if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 				t.Error(err)
 			}
 		}

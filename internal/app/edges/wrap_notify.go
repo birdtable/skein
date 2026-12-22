@@ -32,7 +32,8 @@ type notifier struct {
 }
 
 // Send is the adapter's, recorded as skein.edge.notify.send. Its target is
-// the route's address, redacted by the Recorder to a host.
+// the route's address, redacted by the Recorder to a host. It is an act of
+// ctx's step: a step that was left sends no one a notice.
 func (w notifier) Send(ctx context.Context, route spec.Route, note spec.Note, buttons []spec.Button) (spec.Delivery, error) {
 	if !w.configured(route) {
 		return w.Notifier.Send(ctx, route, note, buttons)
@@ -42,7 +43,7 @@ func (w notifier) Send(ctx context.Context, route spec.Route, note spec.Note, bu
 	if target == "" {
 		target = w.firstAddr()
 	}
-	err := w.rec.Call(NotifyAdapter, "send", target, func() (Sent, error) {
+	err := act(ctx, func(fn func() (Sent, error)) error { return w.rec.Call(NotifyAdapter, "send", target, fn) }, func(ctx context.Context) (Sent, error) {
 		var err error
 		d, err = w.Notifier.Send(ctx, route, note, buttons)
 		out := int64(len(note.Body))

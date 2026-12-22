@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -46,7 +45,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
+	cfg.Dirs.State = filepath.Join(envDirs(t).State)
 	rows := sharedHooks(t, cfg.Dirs.State)
 	cfg.LastHooks = rowsOf(rows)
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{hooks: rows} })
@@ -63,6 +62,9 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 		f, err := formation.Load(envDirs(t), filepath.Join(readtest.Root(), project, "skein.toml"))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if project == "acme" {
+			f.Home = readtest.Home() // absolute on this system, as the view's roster and the records have it
 		}
 		view := viewSays(t, cfg, project)
 		st := statusRead{dirs: envDirs(t)}.report(t.Context(), f, reads)

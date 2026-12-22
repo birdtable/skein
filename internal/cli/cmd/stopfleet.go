@@ -26,7 +26,8 @@ import (
 
 // StopFleet stands every running agent down, or o.Team's.
 func StopFleet(o StopOptions) int {
-	fl, code := stopsFleet(o)
+	ctx := rootCtx()
+	fl, code := stopsFleet(ctx, o)
 	if fl == nil {
 		return code
 	}
@@ -34,7 +35,6 @@ func StopFleet(o StopOptions) int {
 		return ending.As(ending.Usage, ui.Die("%s has no team called %s", fl.Roster.Project, o.Team))
 	}
 	fl.by = fleetNow().Add(waitOr(o.Wait))
-	ctx := context.Background()
 	fl.read(ctx)
 	if fl.World.Unread != "" {
 		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
@@ -54,10 +54,10 @@ func StopFleet(o StopOptions) int {
 	for _, a := range agents {
 		targets = append(targets, a.Name)
 	}
-	if code := mayAct(fl, names.Stop, targets...); code != 0 {
+	if code := mayAct(ctx, fl, names.Stop, targets...); code != 0 {
 		return code
 	}
-	if code := fl.talkRefuses(ledger.WithYouStop, targets...); code != 0 {
+	if code := fl.talkRefuses(ctx, ledger.WithYouStop, targets...); code != 0 {
 		return code
 	}
 	again := fleetStopLine(o)
@@ -101,7 +101,7 @@ func StopFleet(o StopOptions) int {
 		case stopOutside:
 			tally.refuse(a.Name, outsideWhy(fl, a.Name))
 		case stopFailed:
-			tally.fail(a.Name, ui.Died, code)
+			tally.fail(a.Name, s.Failed, code)
 		default:
 			asking = append(asking, s)
 		}
@@ -119,8 +119,8 @@ func StopFleet(o StopOptions) int {
 	}
 	pending := map[string]stopping{}
 	for i := range asking {
-		if code := askStop(fl, &asking[i]); code != 0 {
-			tally.fail(asking[i].Name, ui.Died, code)
+		if code := askStop(ctx, fl, &asking[i]); code != 0 {
+			tally.fail(asking[i].Name, asking[i].Failed, code)
 			continue
 		}
 		pending[asking[i].Name] = asking[i]
@@ -145,7 +145,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 			if !ok || reportsPending(a.Name, parent, pending) {
 				continue
 			}
-			why, ok := fl.Settled(a.Name, s.Request)
+			why, ok := fl.Settled(ctx, a.Name, s.Request)
 			bound, over := pastBound(fl, s, deadline, unheard, wait)
 			switch {
 			case ok:
@@ -298,7 +298,7 @@ func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p
 // running up --apply --watch leaves them stopped until up --apply or
 // start releases them. A dry run says it would; an apply says what
 // it held once the stop's outcome is known (heldNote).
-func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
+func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
 		return 0
 	}
@@ -310,7 +310,7 @@ func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
 	// between two of its rounds: a round under way reads the agent running,
 	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(agents, by, fleetNow()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
+	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(ctx, agents, by, fleetNow()); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0
@@ -347,20 +347,20 @@ func releaseLine() string { return names.Expand(names.Tool + " {up} --apply") }
 
 // releaseStopped lets agents go from the stop holds, every one when nil:
 // up --apply and start --apply are a person asking for them back.
-func releaseStopped(fl *crew, agents []string) int {
+func releaseStopped(ctx context.Context, fl *crew, agents []string) int {
 	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string
-	holds, err := h.ReadStopped()
+	holds, err := h.ReadStopped() //nolint:contextcheck // the holds' calls bound their own wait
 	step := "reading the holds"
 	if err == nil {
 		step = "taking " + heldWhom(holds, agents) + " out of the holds"
-		out, err = h.ReleaseStopped(agents)
+		out, err = h.ReleaseStopped(ctx, agents)
 	}
 	if err != nil {
 		whom := heldWhom(holds, agents)
 		why := fmt.Sprintf("could not release the stops that hold %s down: %s: %v", whom, step, err)
-		if act.Load() != nil {
-			tell(spec.EngineActionRefused, "release "+whom, why)
+		if commandOf(ctx) != nil {
+			tell(ctx, spec.EngineActionRefused, "release "+whom, why)
 		}
 		return ending.As(ending.Failed, ui.Die("%s", why))
 	}
@@ -373,10 +373,10 @@ func releaseStopped(fl *crew, agents []string) int {
 		}
 	}
 	if len(stopped) > 0 {
-		lifted("release " + strings.Join(stopped, ", ") + ", held down by a stop")
+		lifted(ctx, "release "+strings.Join(stopped, ", ")+", held down by a stop")
 	}
 	if len(parked) > 0 {
-		lifted("release " + strings.Join(parked, ", ") + ", parked")
+		lifted(ctx, "release "+strings.Join(parked, ", ")+", parked")
 	}
 	return 0
 }

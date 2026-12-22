@@ -63,6 +63,10 @@ const (
 	// agent's, Agent is "rounds", and the roster's top agents are told once
 	// a spell of failures, whatever its reasons.
 	RoundsFailing = "failing"
+	// RunLogStuck is a fleet whose held run-log lines are not written: Agent
+	// is "runlog", and the lead of an agent whose line waits is told once a
+	// spell.
+	RunLogStuck = "not written"
 )
 
 // Thresholds are when a quiet agent becomes a finding.
@@ -701,6 +705,14 @@ func RosterFinding(tops []string, since time.Time, detail string) Finding {
 func RoundsFinding(tops []string, since time.Time, detail string) Finding {
 	f := RosterFinding(tops, since, detail)
 	f.Agent, f.Kind = "rounds", RoundsFailing
+	return f
+}
+
+// RunLogFinding is the finding for run-log lines not written since since,
+// with detail the last write's reason, told to leads as RosterFinding's.
+func RunLogFinding(leads []string, since time.Time, detail string) Finding {
+	f := RosterFinding(leads, since, detail)
+	f.Agent, f.Kind = "runlog", RunLogStuck
 	return f
 }
 

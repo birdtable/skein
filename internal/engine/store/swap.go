@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // errReopen is a connection asked for after a swap that could not open the
@@ -38,7 +40,9 @@ const swapPoll = time.Millisecond
 // put: swapped is false and the file is as it was. Once the connector is
 // closed, put's error is the swap's, the file at the path opened again
 // either way; an open that fails leaves every connection asked for after it
-// failing with errReopen, said.
+// failing with errReopen, said. A close that has not returned (ErrNotClosed)
+// puts nothing and opens nothing: the file may still be held, so every
+// connection asked for after it fails too.
 func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bool, err error) {
 	c.mu.Lock()
 	if c.swapping != nil {
@@ -71,8 +75,18 @@ func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bo
 		time.Sleep(swapPoll)
 	}
 	var closeErr error
+	returned := make(chan struct{})
 	if cl, ok := inner.(io.Closer); ok {
-		closeErr = cl.Close()
+		closeErr = closeAt(c.path, c.within(), func() error {
+			defer close(returned)
+			return cl.Close()
+		})
+	}
+	if errors.Is(closeErr, spec.ErrNotClosed) {
+		c.mu.Lock()
+		c.inner, c.hung = nil, returned
+		c.mu.Unlock()
+		return false, fmt.Errorf("close the database for its swap: %w", closeErr)
 	}
 	var putErr error
 	if closeErr == nil {

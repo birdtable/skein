@@ -216,7 +216,7 @@ func holdNote(ctx context.Context, in spec.Event, s spec.Send, d Deps, agent str
 	text := s.Message
 	if inbox.Long(text) {
 		bid := inbox.BodyID(text)
-		path, err := inbox.KeepBody(d.Dirs, d.Env.Project, agent, bid, text)
+		path, err := inbox.KeepBody(ctx, d.Dirs, d.Env.Project, agent, bid, text)
 		if err != nil {
 			return "", "", fmt.Errorf("keeping the message for %s: %w", agent, err)
 		}
@@ -235,7 +235,7 @@ func holdNote(ctx context.Context, in spec.Event, s spec.Send, d Deps, agent str
 	}
 	if h.replace {
 		// a newer message about the same ticket stands for the held ones
-		replaced, err := inbox.Replace(d.Dirs, d.Env.Project, agent, note, d.now())
+		replaced, err := inbox.Replace(ctx, d.Dirs, d.Env.Project, agent, note, d.now())
 		for _, r := range replaced {
 			_ = ledger.AppendContext(ctx, d.Dirs, ledger.DropLine(d.now(), d.Env.Project, agent, r.ID, r.From, r.Ticket, "replaced by "+id+", a newer message from "+from+" on "+note.Ticket, from)) //nolint:errcheck // the note is out; the ledger line is its record
 		}
@@ -243,7 +243,7 @@ func holdNote(ctx context.Context, in spec.Event, s spec.Send, d Deps, agent str
 			return "", "", fmt.Errorf("withdrawing the messages %s's new one replaces: %w", agent, err)
 		}
 	}
-	if err := inbox.Post(d.Dirs, d.Env.Project, agent, note); err != nil {
+	if err := inbox.Post(ctx, d.Dirs, d.Env.Project, agent, note); err != nil {
 		return "", "", fmt.Errorf("posting to %s's inbox: %w", agent, err)
 	}
 	// The line is what a running watch reads, and what wakes it.

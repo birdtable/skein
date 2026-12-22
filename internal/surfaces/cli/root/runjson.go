@@ -32,7 +32,6 @@ func noAnswer() map[string]string {
 		names.Hook:                        "its stdout is the runtime's",
 		names.Hook + " claude":            "its stdout is the runtime's",
 		names.Engine + " " + names.Worker: "the Engine reads its stdout",
-		names.TUI:                         "it is a screen",
 	}
 }
 
@@ -112,8 +111,9 @@ type runDoc struct {
 // runOf is the answer of the run a of fleet that exited code, run its token.
 func runOf(a asking, fleet string, run reasons.Token, code int) runDoc {
 	d := runDoc{Fleet: fleet, DryRun: a.dry, Changes: append([]string{}, a.changed...), Lines: append([]string{}, a.said...), Ending: ending.Tell(code)}
-	if ui.Died != "" {
-		d.Error = &ui.Died
+	if e := ui.Died.Load(); e != nil {
+		said := e.What()
+		d.Error = &said
 	}
 	d.Reason, d.Retry = said(run)
 	return d

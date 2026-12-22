@@ -19,6 +19,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/derived"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // kept is the name the pieces are kept under, in the fleet's folder of
@@ -63,7 +64,7 @@ type Runner struct {
 // New is fleet's Runner under d, its times from now and its lines said
 // through say. A piece an earlier worker left running is kept as ended with
 // that worker, now: no process runs it any longer.
-func New(d paths.Dirs, fleet string, now func() time.Time, say func(format string, a ...any)) *Runner {
+func New(ctx context.Context, d paths.Dirs, fleet string, now func() time.Time, say func(format string, a ...any)) *Runner {
 	r := &Runner{dirs: d, fleet: fleet, now: now, say: say, pieces: map[string]Piece{}}
 	held, _ := Kept(d, fleet) //nolint:errcheck // a record that does not read is none: the next piece writes it again
 	for _, p := range held {
@@ -73,7 +74,7 @@ func New(d paths.Dirs, fleet string, now func() time.Time, say func(format strin
 		}
 		r.pieces[p.Name] = p
 	}
-	r.keep()
+	r.keep(ctx)
 	return r
 }
 
@@ -89,9 +90,9 @@ func (r *Runner) Start(ctx context.Context, name string, bound time.Duration, wo
 	p := Piece{Name: name, Started: r.now(), Bound: bound}
 	r.pieces[name] = p
 	r.mu.Unlock()
-	r.keep()
+	r.keep(ctx)
 	r.ended.Add(1)
-	go r.run(ctx, p, work)
+	step.Go(ctx, func() { r.run(ctx, p, work) })
 	return true
 }
 
@@ -100,7 +101,11 @@ func (r *Runner) run(ctx context.Context, p Piece, work Work) {
 	defer r.ended.Done()
 	wctx, cancel := context.WithTimeout(ctx, p.Bound)
 	defer cancel()
-	result, err := work(wctx)
+	var result string
+	err := step.Guard(ctx, func() (err error) {
+		result, err = work(wctx)
+		return err
+	})()
 	at := r.now()
 	p.Ended, p.Result = &at, result
 	if err != nil {
@@ -110,7 +115,7 @@ func (r *Runner) run(ctx context.Context, p Piece, work Work) {
 	r.mu.Lock()
 	r.pieces[p.Name] = p
 	r.mu.Unlock()
-	r.keep()
+	r.keep(ctx)
 	if r.say != nil {
 		r.say("%s", Said(p))
 	}
@@ -149,7 +154,7 @@ func (r *Runner) Wait() { r.ended.Wait() }
 
 // keep writes every piece's last run where status reads it. A record not
 // kept is status's "none running": the work itself is not touched.
-func (r *Runner) keep() {
+func (r *Runner) keep(ctx context.Context) {
 	r.mu.Lock()
 	out := make([]Piece, 0, len(r.pieces))
 	for _, p := range r.pieces {
@@ -157,7 +162,7 @@ func (r *Runner) keep() {
 	}
 	r.mu.Unlock()
 	slices.SortFunc(out, func(a, b Piece) int { return strings.Compare(a.Name, b.Name) })
-	_ = derived.Keep(r.dirs, r.fleet, kept, out) //nolint:errcheck // a lost record is status's "none running"; the next piece writes it again
+	_ = step.Act(ctx, func(context.Context) error { return derived.Keep(r.dirs, r.fleet, kept, out) }) //nolint:errcheck // a lost record is status's "none running"; the next piece writes it again
 }
 
 // Kept is fleet's pieces as its worker last kept them, by name; none kept

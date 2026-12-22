@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -30,8 +29,8 @@ var errNotAnswered = errors.New("the Engine took this and has not said it is don
 
 // runName is the name of kind's new instance: the one the Command names,
 // in the worker, so its plan is the caller's; a new one otherwise.
-func runName(kind string) string {
-	if a := act.Load(); a != nil && a.args["name"] != "" {
+func runName(ctx context.Context, kind string) string {
+	if a := commandOf(ctx); a != nil && a.args["name"] != "" {
 		return a.args["name"]
 	}
 	return kind + "-" + hex4()
@@ -41,20 +40,20 @@ func runName(kind string) string {
 // Engine's worker did, or not, and then the plugin the command's own
 // apply needs is in place, or err says why not.
 func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.Plan) (bool, string, bool, error) {
-	if a := act.Load(); a != nil {
+	if a := commandOf(ctx); a != nil {
 		if one.Digest() != a.digest {
 			a.moved = true
 			return false, "the fleet moved since this plan, so nothing was applied", true, nil
 		}
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}
 	c := spec.EngineCommand{Command: names.Run, Caller: agentEnv(), Args: map[string]string{
 		"kind": o.Kind, "task": o.Task, "name": name, argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account,
-		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
+		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, 1)
@@ -108,9 +107,9 @@ func notStarted(name string, err error) int {
 
 // toldOrWritten is write, but in the worker it keeps the line as what the
 // Command did, unwritten: the command that waits writes how it ended.
-func toldOrWritten[D, L any](write func(D, L) error) func(D, L) error {
+func toldOrWritten[D, L any](ctx context.Context, write func(D, L) error) func(D, L) error {
 	return func(d D, l L) error {
-		if a := act.Load(); a != nil {
+		if a := commandOf(ctx); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
 			a.mu.Unlock()
@@ -120,14 +119,19 @@ func toldOrWritten[D, L any](write func(D, L) error) func(D, L) error {
 	}
 }
 
-// serving is whether this process is a worker that takes Commands, whose
-// rounds and Commands take the fleet's turn each for itself.
-var serving atomic.Bool //nolint:gochecknoglobals // the process's, set once
+type servingKey struct{}
 
-// serve is cmds, this process now a worker that takes them.
-func serve(cmds spec.EngineCommands) spec.EngineCommands {
-	serving.Store(true)
-	return cmds
+// serving is ctx as the work of a fleet's worker that takes Commands, whose
+// rounds and Commands take the fleet's turn each for itself. It is the
+// work's and not the process's, which may hold a person's command too.
+func serving(ctx context.Context) context.Context {
+	return context.WithValue(ctx, servingKey{}, true)
+}
+
+// takesTurns is whether the work ctx carries takes the fleet's turn: a
+// worker's (serving), or a Command's.
+func takesTurns(ctx context.Context) bool {
+	return ctx.Value(servingKey{}) != nil || commandOf(ctx) != nil
 }
 
 // fleetTurn is project's turn in the Engine's worker (loop.Turn), held
@@ -137,7 +141,7 @@ func serve(cmds spec.EngineCommands) spec.EngineCommands {
 // that plan only where the fleet has not moved since. A turn ctx ends
 // waiting for is not held, and the apply goes on alone.
 func fleetTurn(ctx context.Context, project string) func() {
-	if !serving.Load() && act.Load() == nil {
+	if !takesTurns(ctx) {
 		return func() {}
 	}
 	release, _ := loop.Turn(ctx, project)
@@ -187,17 +191,17 @@ func (t *heldTurn) outside(ctx context.Context, slow func(context.Context)) {
 func turnWithin(ctx context.Context, project string, d time.Duration) (func(), bool) {
 	ctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
-	if !serving.Load() && act.Load() == nil {
+	if !takesTurns(ctx) {
 		return func() {}, true
 	}
 	return loop.Turn(ctx, project)
 }
 
 // startFromArgs is start's options from a Command's args.
-func startFromArgs(_ context.Context, file string, args map[string]string) int {
-	fresh, _ := strconv.ParseBool(args["fresh"])                                                                                                   //nolint:errcheck // absent is false
-	past, _ := strconv.ParseBool(args[argPastLimit])                                                                                               //nolint:errcheck // absent is false
-	return Start(StartOptions{File: file, Name: args[argAgent], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args[accountKey]}) //nolint:contextcheck // start takes no context: it makes its own, as its command does
+func startFromArgs(ctx context.Context, file string, args map[string]string) int {
+	fresh, _ := strconv.ParseBool(args["fresh"])     //nolint:errcheck // absent is false
+	past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
+	return startIn(ctx, StartOptions{File: file, Name: args[argAgent], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args[accountKey]})
 }
 
 // runFromArgs is run's options from a Command's args: one try, no wait.

@@ -1,2 +1,0 @@
-body: '- On Windows `gh` is now handed `APPDATA`, where it keeps its login (`%APPDATA%\GitHub CLI`): without it the Engine''s worker''s `gh` ran logged out and could not publish a pull request or a comment. On Linux and macOS, where the login lives elsewhere and `APPDATA` is unset, nothing changes.'
-time: 2026-12-22T06:30:00.000000+01:00

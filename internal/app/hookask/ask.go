@@ -21,8 +21,8 @@ import (
 // and the reserve to answer alone; Before is how long before the entry's
 // own deadline an ask is given up, so that the hook says why once, itself,
 // and Reserve what the plain entry keeps of its deadline to answer alone;
-// Restart is how long from the call's start a tool call waits for an Engine
-// that is restarting before it is refused, Poll how often it asks again
+// Restart is how long from the call's start a tool call asks again for an
+// Engine that is restarting before it is refused, Poll how often it asks again
 // meanwhile, and DownAgain how long after a first down it asks once more,
 // so the moment between one Engine's let-go of its lock and the next one's
 // take is not read as stopped.
@@ -79,7 +79,7 @@ func Ask(ctx context.Context, engine spec.EngineHook, q Question, w Waits) Asked
 	a, err := askOnce(ctx, engine, ask)
 	first := Asked{Answer: a, Err: err, Began: began}
 	if q.Event == EvPreToolUse {
-		return throughARestart(ctx, engine, ask, first, Earliest(end, began.Add(w.Restart)), w)
+		return throughARestart(ctx, engine, ask, first, end, w)
 	}
 	return first
 }
@@ -110,10 +110,13 @@ func askOnce(ctx context.Context, engine spec.EngineHook, ask spec.HookAsk) (spe
 // that came back by until: one that is restarting is asked again every
 // w.Poll, and one that is down is asked once more after w.DownAgain, at the
 // first down and at the first after each restarting, since an install's
-// swap leaves a moment when no Engine holds the lock. Each ask again gives
-// up by its own window from the moment it is put. What it returns past
-// until is the last ask's: still restarting, down, or the answer.
-func throughARestart(ctx context.Context, engine spec.EngineHook, ask spec.HookAsk, first Asked, until time.Time, w Waits) Asked {
+// swap leaves a moment when no Engine holds the lock. until bounds only the
+// asking again: each ask gives up by its own window from the moment it is
+// put, inside end, the entry's own, so the wait takes nothing from the time
+// an Engine that came back has to answer. What it returns once until is
+// past is the last ask's: still restarting, down, or the answer.
+func throughARestart(ctx context.Context, engine spec.EngineHook, ask spec.HookAsk, first Asked, end time.Time, w Waits) Asked {
+	until := Earliest(end, first.Began.Add(w.Restart))
 	a, err := first.Answer, first.Err
 	again := true
 	for errors.Is(err, spec.ErrEngineDown) {
@@ -134,7 +137,7 @@ func throughARestart(ctx context.Context, engine spec.EngineHook, ask spec.HookA
 			return Asked{Answer: a, Err: err, Began: first.Began}
 		case <-time.After(pause):
 		}
-		ask.By = AskBy(ask.Event, ask.Guard, time.Now(), until, w)
+		ask.By = AskBy(ask.Event, ask.Guard, time.Now(), end, w)
 		a, err = askOnce(ctx, engine, ask)
 	}
 	return Asked{Answer: a, Err: err, Began: first.Began}

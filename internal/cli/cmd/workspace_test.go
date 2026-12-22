@@ -72,6 +72,8 @@ func (o *origin) Worktrees(context.Context, string) ([]lifecycle.Worktree, error
 
 func (o *origin) Included(context.Context, string) ([]string, error) { return o.incl, nil }
 
+func (o *origin) Ignored(context.Context, string) ([]string, error) { return nil, nil }
+
 func (o *origin) Absent(dir string, files []string) []string { return clones{}.Absent(dir, files) }
 
 // run is git's clone and worktree add, for the argv CloneArgv and AddArgv
@@ -92,7 +94,7 @@ func (o *origin) run(t *testing.T) workspace.Runner {
 			t.Fatal(err)
 		}
 		o.added = append(o.added, lifecycle.Worktree{Dir: dir, Branch: branch})
-		return nil, os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: "+meta+"\n"), 0o600)
+		return nil, os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: "+filepath.ToSlash(meta)+"\n"), 0o600)
 	}
 }
 
@@ -154,21 +156,21 @@ func TestUpMakesEachAgentsWorktreeOnceAndRefusesAFolderItDoesNotOwn(t *testing.T
 	_ = os.WriteFile(filepath.Join(theirs, "notes.txt"), []byte("mine\n"), 0o600)
 	o.incl = []string{".env"}
 	_ = os.WriteFile(filepath.Join(o.main, ".env"), []byte("A=1\n"), 0o600)
-	roots := []string{filepath.Dir(p.file), os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME")}
+	roots := []string{filepath.Dir(p.file), os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA")}
 	before := files(t, roots...)
 
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	for _, n := range []string{"1", "2"} {
-		if want := "would add worktree agents/builder-" + n + " on skein/builder-" + n + " from origin/main 3f2a9c1"; !strings.Contains(flat, want) {
+		if want := "would add worktree " + filepath.Join("agents", "builder-"+n) + " on skein/builder-" + n + " from origin/main 3f2a9c1"; !strings.Contains(flat, want) {
 			t.Fatalf("dry run: exit %d, want %q\n%s", code, want, out)
 		}
 	}
-	if !strings.Contains(flat, "would include 1 ignored file into agents/builder-1 (.env)") {
+	if !strings.Contains(flat, "would include 1 ignored file into "+filepath.Join("agents", "builder-1")+" (.env)") {
 		t.Errorf("the dry run names no ignored file:\n%s", out)
 	}
-	if !strings.Contains(flat, "agents/builder-3 exists and is not a worktree of "+o.main+": nothing written") {
+	if !strings.Contains(flat, filepath.Join("agents", "builder-3")+" exists and is not a worktree of "+o.main+": nothing written") {
 		t.Errorf("the folder skein does not own does not block its start by name:\n%s", out)
 	}
 	if len(o.argv) != 0 || len(p.starts()) != 0 {
@@ -191,7 +193,7 @@ func TestUpMakesEachAgentsWorktreeOnceAndRefusesAFolderItDoesNotOwn(t *testing.T
 			t.Errorf("a new branch is not made at origin/main, tracking nothing: %q", argv)
 		}
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "worktree builder-1: agents/builder-1 on skein/builder-1 from origin/main 3f2a9c1") ||
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "worktree builder-1: "+filepath.Join("agents", "builder-1")+" on skein/builder-1 from origin/main 3f2a9c1") ||
 		!strings.Contains(got, "included builder-1: .env into "+filepath.Join(agents, "builder-1")) {
 		t.Errorf("the ledger has no line for the worktree added or its file:\n%s", got)
 	}
@@ -222,17 +224,17 @@ func TestUpClonesAMissingRepoOnceThenAddsEachWorktree(t *testing.T) {
 	o := p.origin(t)
 	_ = os.MkdirAll(filepath.Join(filepath.Dir(p.file), "agents"), 0o700)
 	_ = os.WriteFile(filepath.Join(filepath.Dir(p.file), "agents", "builder-1.toml"), []byte("add_dirs = [\"repos/me/docs\"]\n"), 0o600)
-	roots := []string{filepath.Dir(p.file), os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME")}
+	roots := []string{filepath.Dir(p.file), os.Getenv("XDG_STATE_HOME"), os.Getenv("XDG_DATA_HOME"), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA")}
 	before := files(t, roots...)
 
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	flat := strings.Join(strings.Fields(out), " ")
 	for _, want := range []string{
-		"would clone me/acme into repos/me/acme from https://github.com/me/acme, with the machine's git login",
-		"would clone me/docs into repos/me/docs from https://github.com/me/docs, with the machine's git login",
-		"would add worktree agents/builder-1 on skein/builder-1, from what origin has once cloned",
-		"would add worktree agents/builder-2 on skein/builder-2, from what origin has once cloned",
+		"would clone me/acme into " + filepath.Join("repos", "me", "acme") + " from https://github.com/me/acme, with the machine's git login",
+		"would clone me/docs into " + filepath.Join("repos", "me", "docs") + " from https://github.com/me/docs, with the machine's git login",
+		"would add worktree " + filepath.Join("agents", "builder-1") + " on skein/builder-1, from what origin has once cloned",
+		"would add worktree " + filepath.Join("agents", "builder-2") + " on skein/builder-2, from what origin has once cloned",
 	} {
 		if strings.Count(flat, want) != 1 {
 			t.Errorf("the dry run says %q %d times\n%s", want, strings.Count(flat, want), out)
@@ -256,7 +258,7 @@ func TestUpClonesAMissingRepoOnceThenAddsEachWorktree(t *testing.T) {
 	if !slices.Equal(ran, want) || strings.Join(p.starts(), " ") != "builder-1 builder-2" {
 		t.Fatalf("apply ran %q, started %v\n%s", ran, p.starts(), out)
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "cloned builder-1: me/acme into repos/me/acme from https://github.com/me/acme") {
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "cloned builder-1: me/acme into "+filepath.Join("repos", "me", "acme")+" from https://github.com/me/acme") {
 		t.Errorf("the ledger has no line for the clone:\n%s", got)
 	}
 

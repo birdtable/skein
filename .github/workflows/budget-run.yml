@@ -45,13 +45,14 @@ permissions:
 jobs:
   table:
     if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'ci:budget') }}
-    uses: birdtable/ci/.github/workflows/ref-against-base.yml@efd5139522dc7e9e458aa7936a994758f6516d3e # main
+    uses: birdtable/ci/.github/workflows/ref-against-base.yml@main
     permissions:
       contents: read
     with:
-      # The two cases run one after the other, so neither measures the other's load, and either's red
-      # is the run's. The silent budget always takes its ten minutes: only then are its limits held.
-      # The table kept is the log from the budget run's first marker line to its end, both cases' tables.
+      # The cases run one after the other, so none measures another's load, and any one's red is the
+      # run's. The silent budget always takes its ten minutes: only then are its limits held. The one
+      # after it is the same fleet with a regression built in, which the same limits must go red on.
+      # The table kept is the log from the budget run's first marker line to its end, every case's table.
       command: >-
         export SKEIN_TEST=all SKEIN_ACCEPT_TIMEOUT=120m SKEIN_BENCH=1
         GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod; red=0;
@@ -60,6 +61,8 @@ jobs:
         go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$'
         -count=1 -v -timeout 130m 2>&1 || red=$?;
         SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$'
+        -count=1 -v -timeout 40m 2>&1 || red=$?;
+        go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetRedsAPlantedRegression$'
         -count=1 -v -timeout 30m 2>&1 || red=$?;
         go test ./internal/tooling/perf -run '^TestTheExitNoticeTellsOfEachEnd$'
         -count=1 -v -timeout 10m 2>&1 || red=$?;
@@ -78,7 +81,7 @@ jobs:
   comment:
     if: ${{ !github.event.repository.private && always() && github.event_name == 'pull_request' && needs.table.outputs.comment-artifact != '' }}
     needs: table
-    uses: birdtable/ci/.github/workflows/sticky-comment.yml@efd5139522dc7e9e458aa7936a994758f6516d3e # main
+    uses: birdtable/ci/.github/workflows/sticky-comment.yml@main
     permissions:
       pull-requests: write
     with:

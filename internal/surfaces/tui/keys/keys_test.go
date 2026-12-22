@@ -31,12 +31,12 @@ func TestKeymap(t *testing.T) {
 		t.Errorf("a q bound twice in All is found as %v, not [all q]", d)
 	}
 	frame := helpAt(80, 24)
-	for _, b := range keys.For(keys.Help, keys.All) {
+	for _, b := range keys.For(keys.Help, keys.All, keys.Tabs) {
 		if want := strings.Join(b.Keys, " ") + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
 			t.Errorf("the help lacks %q %q:\n%s", want, b.Help, frame)
 		}
 	}
-	for _, b := range keys.For(keys.Move, keys.Agents) {
+	for _, b := range keys.For(keys.Move, keys.Rows, keys.Agents) {
 		if strings.Contains(frame, b.Help) {
 			t.Errorf("the root's help shows %q, a key the root lacks:\n%s", b.Help, frame)
 		}
@@ -62,7 +62,7 @@ func TestHelpGolden(t *testing.T) {
 // j or k and a person who moves with them parks an agent.
 func TestKeymapMovement(t *testing.T) {
 	t.Parallel()
-	scopes := []keys.Scope{keys.All, keys.Move, keys.Agents}
+	scopes := []keys.Scope{keys.All, keys.Move, keys.Rows, keys.Tabs, keys.Agents}
 	for _, c := range []struct {
 		keys []string
 		want keys.Selection
@@ -92,6 +92,22 @@ func TestKeymapMovement(t *testing.T) {
 		for _, k := range b.Keys {
 			if slices.Contains([]string{"h", "j", "k", "l", "left", "down", "up", "right"}, k) && !slices.Contains(moves, b.Action) {
 				t.Errorf("%s is bound to action %d, which is not a movement", k, b.Action)
+			}
+		}
+	}
+}
+
+// No single key starts or stops an agent: s and S are bound to nothing on any
+// screen, and Start and Stop stay rows a person moves to and confirms.
+//
+// What it costs when this fails: one stray key, typed into the wrong window,
+// starts or stops a fleet's agent.
+func TestNoSingleKeyStartsOrStops(t *testing.T) {
+	t.Parallel()
+	for _, b := range keys.Table() {
+		for _, k := range b.Keys {
+			if k == "s" || k == "S" {
+				t.Errorf("%q is bound to %q (%s)", k, b.Help, b.Scope)
 			}
 		}
 	}

@@ -89,6 +89,9 @@ func Rename(o RenameOptions) int {
 	if code != 0 {
 		return code
 	}
+	if rp.moveTree && s.Beside != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" keeps its name, and its folder stays where it is: "+s.Beside)))
+	}
 	files, oldState, newState, haveState, oldDir, newDir, moveTree := rp.files, rp.oldState, rp.newState, rp.haveState, rp.oldDir, rp.newDir, rp.moveTree
 
 	con.Change("rename %s to %s in %s  %s", a.Name, o.New, t.Formation.Name(), edit.EntryText(next, o.New))

@@ -79,7 +79,7 @@ terminal it asks for the project, the repo and the team that no flag gave.
 	}, "Write them (default: say what would be written)")
 	c.Flags().StringVar(&o.Project, "project", "", "The project's name (default: this folder's)")
 	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name the builder works in (default: me/<project>)")
-	c.Flags().StringVar(&o.Pin, "pin", "0.1", "The skein version the project pins")
+	c.Flags().StringVar(&o.Pin, "pin", cmd.InitPin, "The skein version the project pins")
 	c.Flags().IntVar(&o.Team, "team", 1, "How many agents: 1 is a builder; 3 a lead, a builder and e2e")
 	return c
 }
@@ -1230,6 +1230,7 @@ func engineCmd() *cobra.Command {
 	worker := engineVerb(names.Worker, "Run one fleet's rounds, as the Engine runs them in a process of their own", "Apply each round's plan: the Engine starts its workers with it", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineWorker(ctx, d, w) })
 	worker.PreRunE = personsOnly("the fleet's worker was not run")
 	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
+	worker.Flags().StringVar(&w.RestedAt, "rested-at", "", "When the Engine stopped by itself: the first round waits until something has moved since")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
 	c.AddCommand(worker)
 	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. It
@@ -1357,15 +1358,17 @@ and CPU over the samples skein's sampler keeps (not built); skein {plan}
 
 func tuiCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   names.TUI,
-		Short: "Open the terminal app, full screen, until q",
-		Long: names.Expand(`Opens skein's terminal app on the alternate screen, and leaves it on q or
-ctrl+c. It reads nothing: it is the frame every screen is drawn in. Off a
-terminal it refuses, as there is nothing to draw on.
+		Use:    names.TUI,
+		Short:  "Now bare skein, which opens the app",
+		Hidden: true,
+		Long: names.Expand(`Refuses, naming bare skein: skein on its own at a terminal opens the app
+now. It exits 2 with that one line and opens nothing, for one release.
 
-  skein {tui}`),
-		Args: cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error { return exitErr(cmd.TUI()) },
+  skein`),
+		Args: cobra.ArbitraryArgs,
+		RunE: func(*cobra.Command, []string) error {
+			return exitErr(ending.As(ending.Usage, ui.End(ui.Refused(names.Tool+" "+names.TUI+": now "+names.Tool))))
+		},
 	}
 }
 

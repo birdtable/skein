@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/reasons"
 )
@@ -42,24 +43,47 @@ type Outcome struct {
 	Reason reasons.Token
 }
 
-// Outcomes are what this run's verb came to, agent by agent, in the order
-// told, Fleet is the roster's project they are of, and Agent the one agent a
-// run made the name of itself (an instance's): what a --json run of an
-// agent's verb answers once it ends.
+// Fleet is the roster's project a run's outcomes are of, and Agent the one
+// agent a run made the name of itself (an instance's): what a --json run of
+// an agent's verb answers once it ends.
 var (
-	Outcomes []Outcome //nolint:gochecknoglobals // one run's, as Ended is
-	Fleet    string    //nolint:gochecknoglobals // one run's, as Ended is
-	Agent    string    //nolint:gochecknoglobals // one run's, as Ended is
+	Fleet Word[string] //nolint:gochecknoglobals // one run's, as Ended is
+	Agent Word[string] //nolint:gochecknoglobals // one run's, as Ended is
 )
+
+// outcomes are what this run's verb came to, agent by agent, in the order
+// told. A worker's rounds and Commands may each add one.
+var (
+	outcomesMu sync.Mutex
+	outcomes   []Outcome //nolint:gochecknoglobals // one run's, as Ended is
+)
+
+// Outcomes is a copy of what this run's verb came to so far.
+func Outcomes() []Outcome {
+	outcomesMu.Lock()
+	defer outcomesMu.Unlock()
+	return slices.Clone(outcomes)
+}
+
+// SwapOutcomes puts to in the place of the run's outcomes, and answers them.
+func SwapOutcomes(to []Outcome) []Outcome {
+	outcomesMu.Lock()
+	defer outcomesMu.Unlock()
+	was := outcomes
+	outcomes = to
+	return was
+}
 
 // AddOutcome records what the run came to for the agent name: result, and why
 // where a cause is known. An agent has one: a later one (a restart's start,
 // after its close) stands in the place of the one before it.
 func AddOutcome(name, result string, why reasons.Token) {
+	outcomesMu.Lock()
+	defer outcomesMu.Unlock()
 	o := Outcome{Name: name, Result: result, Reason: why}
-	if i := slices.IndexFunc(Outcomes, func(x Outcome) bool { return x.Name == name }); i >= 0 {
-		Outcomes[i] = o
+	if i := slices.IndexFunc(outcomes, func(x Outcome) bool { return x.Name == name }); i >= 0 {
+		outcomes[i] = o
 		return
 	}
-	Outcomes = append(Outcomes, o)
+	outcomes = append(outcomes, o)
 }

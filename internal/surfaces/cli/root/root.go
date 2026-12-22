@@ -111,11 +111,13 @@ func Execute(stamped, commit string) int {
 	// (cmd.SetConsole's one writer here), its changes told to the run log
 	args := os.Args[1:]
 	first := readEarly(args)
-	cmd.SetConsole(session(first.on(terminal())))
+	t := first.on(terminal())
+	cmd.SetConsole(session(t))
+	cmd.Lines = func(string) *look.Session { return session(t) } // a round's, told to the run log as the run's own
 	ui.Run.Quiet, ui.Run.NoInput, ui.Run.NoColour, ui.Run.DryRun = first.quiet, false, first.noColour || first.plain, false
 	runcost.Debug(first.debug)
-	ui.Ended, ui.Cause, ui.Passed, ui.Died = nil, "", false, ""
-	ui.Outcomes, ui.Fleet, ui.Agent, answering = nil, "", "", asking{}
+	ui.Fresh()
+	answering = asking{}
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
 	total := runcost.Trace("command " + strings.Join(args[:min(len(args), 1)], " "))
@@ -276,7 +278,7 @@ and closes the gap through a launcher, tmux or Superset. Status is read
 from Claude Code's own session records, whichever launcher started a session.
 
 Anything that changes something says what it would do and stops, until --apply.
-At a terminal it asks to apply it, and skein on its own offers the commands.
+At a terminal it asks to apply it, and skein on its own opens the app.
 
   skein {init}            a starter skein.toml for one builder
   skein {check}           check the roster is one clean tree
@@ -290,38 +292,22 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		// Two edits: a swapped pair (stauts) or a dropped letter (pln).
 		SuggestionsMinimumDistance: 2,
 	}
-	// At a terminal, ask which project where none resolves, then
-	// offer the commands and run the pick. Anywhere else, print the help
-	// and the registered projects, because a pipe waiting on a keypress is
-	// a hang.
+	// At a terminal, open the app on every fleet skein knows, this
+	// folder's selected. Anywhere else, print the help, because a pipe
+	// waiting on a keypress is a hang.
 	root.RunE = func(c *cobra.Command, _ []string) error {
 		if !cmd.CanAsk() {
-			err := c.Help()
-			if d, unread := cmd.FoldersOrUnread(); unread == "" {
-				cmd.ProjectsHint(d)
-			}
-			return err
+			// the help alone, exit 0: no fleet or count a script could
+			// take for an answer
+			return c.Help()
 		}
-		resolved := rosterFile
-		roster := file(c)
-		argv, picked := cmd.Menu(roster)
-		if !picked {
-			// Somebody who picked quit, or pressed Ctrl-C, has said they want
-			// nothing, and a page of help is the one thing they ruled out.
-			return nil
+		// this folder's fleet is the roster named or the one here: never
+		// the only one registered, which is not this folder's
+		here := ""
+		if rosterFile == rosterAsk.File || c.Flags().Changed("project") || c.Flags().Changed(flagFleet) {
+			here = rosterFile
 		}
-		// The roster asked for or picked goes with the pick, so its command
-		// does not ask again.
-		if c.Flags().Changed("file") || c.Flags().Changed("project") || c.Flags().Changed(flagFleet) || roster != resolved {
-			argv = append(argv, "--file", roster)
-		}
-		// and so do the flags that say how it runs
-		for _, name := range []string{flagDryRun, flagQuiet} {
-			if is(c, name) {
-				argv = append(argv, "--"+name)
-			}
-		}
-		return rerun(argv)
+		return exitErr(cmd.App(here))
 	}
 	rerun = func(argv []string) error {
 		// A fresh tree rather than re-entering this one: cobra keeps parsed
@@ -352,6 +338,12 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		}
 		if err := checkGlobals(c, args); err != nil {
 			return err
+		}
+		if c == root && !cmd.CanAsk() {
+			// bare skein off a terminal prints its help and reads no
+			// roster: no "project x, the only one registered" a script
+			// could take for an answer
+			return nil
 		}
 		return resolveRoster(c)
 	}
@@ -533,15 +525,52 @@ func resolveRoster(c *cobra.Command) error {
 	if err != nil || file == "" {
 		file = "skein.toml"
 	}
-	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project}
+	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project, Spare: rosterless(c)}
 	picked = false
-	d, _ := cmd.FoldersOrUnread() // unread, the registry reads as none and the load says what is missing
+	d, _ := cmd.FoldersOrUnread() // unread, so is the registry, and ResolveRoster says what that stops
+	if waitsForRestart(c) {
+		// the registry that names the command's fleet is the Engine's, unread while it restarts
+		if code := cmd.OutwaitsRestart(c.Context(), d.State); code != 0 {
+			return exitErr(code)
+		}
+	}
 	f, code := cmd.ResolveRoster(d, rosterAsk)
 	if code != 0 {
 		return exitErr(code)
 	}
 	rosterFile = f
 	return nil
+}
+
+// waitsForRestart is whether c acts, dry run or not, and so waits for an
+// Engine that is being restarted. The Engine's own commands don't: one of
+// them is what brings it back.
+func waitsForRestart(c *cobra.Command) bool {
+	_, writes := c.Annotations[annotationApplyUsage]
+	return writes && c.Parent().Name() != names.Engine
+}
+
+// rosterless is whether c runs on no roster, so a registry that can't be
+// read is nothing to it: the Engine's commands, which mend that, and those
+// of the machine. A command not named here stops.
+func rosterless(c *cobra.Command) bool {
+	if c == c.Root() {
+		return true // the help, or the app, which opens on every fleet
+	}
+	given := func(flag string) bool { f := c.Flags().Lookup(flag); return f != nil && f.Changed }
+	top := c
+	for top.Parent() != c.Root() {
+		top = top.Parent()
+	}
+	switch top.Name() {
+	case names.Engine, names.Init, names.Projects, names.Job, names.Forge, names.Export, names.Backup, names.TUI, names.Version, "help", "completion":
+		return true
+	case names.Restore:
+		return given("machine")
+	case names.Proven:
+		return given("hosted") || given("tier")
+	}
+	return false
 }
 
 // file is the roster every command shares: --file, --fleet and the rest of
@@ -551,10 +580,10 @@ func resolveRoster(c *cobra.Command) error {
 // registered asks which, once, on a terminal; the commands that never
 // reach for it never ask.
 func file(*cobra.Command) string {
-	if !picked {
+	if !picked && rosterFile == rosterAsk.File { // else something named it already
 		picked = true
 		ask := rosterAsk
-		ask.Pick = true
+		ask.Pick, ask.Spare = true, true // what an unread registry stops, it stopped as c was resolved
 		d, _ := cmd.FoldersOrUnread()
 		if f, code := cmd.ResolveRoster(d, ask); code == 0 {
 			rosterFile = f

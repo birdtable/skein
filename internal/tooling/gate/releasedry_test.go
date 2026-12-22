@@ -33,7 +33,7 @@ func TestADryRunOfTheReleaseTagsAndBuildsNothing(t *testing.T) {
 	gitIn(t, p.dir, "fetch", "-q", "origin")
 	// skein proven, which the release asks, leaves a mark instead of answering
 	mark := filepath.Join(t.TempDir(), "ran")
-	skein := program(t, t.TempDir(), "skein", "#!/bin/sh\necho \"skein $*\" >> "+mark+"\nexit 1\n")
+	skein := program(t, t.TempDir(), "skein", "#!/bin/sh\necho \"skein $*\" >> "+filepath.ToSlash(mark)+"\nexit 1\n")
 	proofOut := filepath.Join(t.TempDir(), "proof")
 	out, _ := p.run(t, pushEnv(skein), "release", "VERSION=v9.9.9", "PROOF_OUT="+proofOut, "--dry", "--verbose")
 	if !strings.Contains(out, `git tag -a "$v"`) {

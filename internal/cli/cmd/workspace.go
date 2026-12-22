@@ -66,6 +66,11 @@ func (clones) Included(ctx context.Context, main string) ([]string, error) {
 	return gitread.Included(ctx, main)
 }
 
+// Ignored is gitread.Ignored.
+func (clones) Ignored(ctx context.Context, dir string) ([]string, error) {
+	return gitread.Ignored(ctx, dir)
+}
+
 // Absent is gitread.Absent.
 func (clones) Absent(dir string, files []string) []string { return gitread.Absent(dir, files) }
 

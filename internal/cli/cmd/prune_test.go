@@ -14,7 +14,7 @@ import (
 // state, last written ago.
 func stateFile(t *testing.T, rel string, ago time.Duration) string {
 	t.Helper()
-	p := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "tidy", "agents", rel)
+	p := filepath.Join(envDirs(t).State, "tidy", "agents", rel)
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestRemovePrunesTheAgentsStateFolder(t *testing.T) {
 	if code != 0 || !exists(notes) {
 		t.Fatalf("dry run: exit %d, notes there %v:\n%s", code, exists(notes), out)
 	}
-	says(t, "dry run", out, "delete", "agents/e2e", "no roster names e2e")
+	says(t, "dry run", out, "delete", filepath.Join("agents", "e2e"), "no roster names e2e")
 	con.SetDryRun(false)
 	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: roster, Name: "e2e"}) }); code != 0 || exists(filepath.Dir(filepath.Dir(notes))) {
 		t.Errorf("apply: exit %d, the folder is there %v:\n%s", code, exists(filepath.Dir(filepath.Dir(notes))), out)
@@ -87,7 +87,7 @@ func TestACleanStopPrunesItsOldScratch(t *testing.T) {
 		p.worktree(t, "builder")
 		p.fake.Hold("acme", "builder")
 		p.session(t, map[string]string{"builder": "idle"})
-		scratch := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "acme", "agents", "builder", "scratch")
+		scratch := filepath.Join(envDirs(t).State, "acme", "agents", "builder", "scratch")
 		old, recent := filepath.Join(scratch, "old.md"), filepath.Join(scratch, "recent.md")
 		for p, ago := range map[string]time.Duration{old: 10 * 24 * time.Hour, recent: time.Hour} {
 			if err := os.MkdirAll(scratch, 0o700); err != nil {

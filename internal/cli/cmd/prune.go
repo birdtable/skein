@@ -11,8 +11,11 @@ import (
 	"slices"
 	"time"
 
+	look "github.com/birdtable/go-console/ui"
+
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -41,7 +44,7 @@ func Prune(o PruneOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the agents' folders: %v", err))
 	}
-	if n := planPrune(items); n == 0 {
+	if n := planPrune(con, items); n == 0 {
 		return ui.End(ui.Done("nothing to prune"))
 	}
 	if con.DryRun() {
@@ -67,7 +70,7 @@ func pruneSaid(agent string, apply bool) func([]prune.Item, error) {
 			con.Info("%s", con.Attn(fmt.Sprintf("%s's folder in skein's state could not be read, so it stays: %v", agent, err)))
 			return
 		}
-		planPrune(items)
+		planPrune(con, items)
 		if apply {
 			for _, err := range prune.Apply(items) {
 				con.Info("%s", con.Attn("not deleted: "+err.Error()))
@@ -76,39 +79,47 @@ func pruneSaid(agent string, apply bool) func([]prune.Item, error) {
 	}
 }
 
-// pruneStopped is a clean stop's prune of agent's scratch untouched for
+// pruneStopped is a clean stop's prune of s's agent's scratch untouched for
 // [disk] scratch_days: what goes is said and deleted, and what stays is
 // left unsaid, as the stop's business is the stop. A stop that
-// did not stand down prunes nothing. Its liveness is the stop's own: R3's
-// reading, stood down clean and pushed, then closed, which a fresh read of
-// the list, still holding the session as its process exits, would not say.
-func pruneStopped(ctx context.Context, fl *crew, agent string, stood bool) {
+// did not stand down prunes nothing. That s itself is gone is the stop's own
+// reading, R3's, stood down clean and pushed, then closed, which a fresh read
+// of the list, still holding s as its process exits, would not say. Whether
+// another session works in the folder is read afresh, once something would
+// go, and all of it stays for one that does or may.
+func pruneStopped(ctx context.Context, fl *crew, s loop.Stopping, stood bool) {
 	if !stood {
 		return
 	}
 	f, closed := fl.Roster, func(context.Context, string, string) (bool, string) { return false, "" }
-	items, err := prune.ForStopped(ctx, agent, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(fl.Tree.Machine).ScratchAfter(), closed, declaredIn(fl.Tree)))
+	items, err := prune.ForStopped(ctx, s.Name, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(fl.Tree.Machine).ScratchAfter(), closed, declaredIn(fl.Tree)))
 	if err != nil {
 		return // the stop stands; skein prune says what could not be read
 	}
 	items = slices.DeleteFunc(items, func(it prune.Item) bool { return !it.Delete })
-	planPrune(items)
+	if len(items) == 0 {
+		return
+	}
+	if runs, why := (statusRead{dirs: fl.Dirs}).aliveBut(ctx, f, s.Name, s.Dir, closedSession{ID: s.Session, PID: s.PID}); runs || why != "" {
+		return
+	}
+	planPrune(con, items)
 	for _, err := range prune.Apply(items) {
 		con.Info("%s", con.Attn("not deleted: "+err.Error()))
 	}
 }
 
-// planPrune says each item, and is how many go.
-func planPrune(items []prune.Item) int {
+// planPrune says each item on to, and is how many go.
+func planPrune(to *look.Session, items []prune.Item) int {
 	n := 0
 	for _, it := range items {
 		what := fmt.Sprintf("%s, last touched %s", sizeOf(it.Bytes), it.Touched.UTC().Format("2 Jan 15:04Z"))
 		if it.Delete {
 			n++
-			con.Change("delete %s  %s: %s", ui.Name(it.Path), what, it.Why)
+			to.Change("delete %s  %s: %s", ui.Name(it.Path), what, it.Why)
 			continue
 		}
-		con.Info("keep %s  %s", ui.Name(it.Path), it.Why)
+		to.Info("keep %s  %s", ui.Name(it.Path), it.Why)
 	}
 	return n
 }

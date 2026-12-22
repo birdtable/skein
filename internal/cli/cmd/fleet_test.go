@@ -34,6 +34,7 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 const twoAgents = `project = "acme"
@@ -187,7 +188,7 @@ b = { kind = "builder", repo = "me/acme" }
 // What it costs when this fails: a start goes ahead below the memory floor without naming the reading, or the machine cap misses another project's sessions (R4).
 func TestTheMachineHoldsAStart(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 3))
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 2\n[memory]\navailable = \"6G\"\n"), 0o600)
 	swap(t, &MachineInfo, func(string) machine.Info {
@@ -337,7 +338,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	con.SetDryRun(false)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: 20 * time.Millisecond}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not delivered: no hook of that session has read it") || !strings.Contains(out, "session 11111111 (pid 1)") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not delivered: no hook of that session has read it") || !strings.Contains(out, "session 11111111 (pid "+fmt.Sprint(alive())+")") {
 		t.Fatalf("undelivered: exit %d\n%s", code, out)
 	}
 	holdSaid(t, out, "builder", false)
@@ -348,7 +349,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	req, _ := marks.Path(envDirs(t), "acme", "builder")
-	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": "`+req+`"}`))
+	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": `+js(req)+`}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
 	if code := Hook("claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
@@ -433,7 +434,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 			continue
 		}
 		// Asked before, and told: stop's own Ask keeps this request (D7).
-		if _, err := marks.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
+		if _, err := marks.Ask(t.Context(), envDirs(t), "acme", "hub", marks.Request{Session: s.SessionID, By: "operator", Asked: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 		if d, _ := marks.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != marks.Tell {
@@ -493,8 +494,9 @@ func TestStopTakesANameAllOrATeam(t *testing.T) {
 // What it costs when this fails: a dry run of setup writes the plugin or the launchd agent (R1), or setup prints a git line it never runs.
 func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &skeinPath, func() string { return "/opt/skein" })
-	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" }) // the installed skein (B-652)
+	bin := skeinIn(t, isolate.TempDir(t))
+	swap(t, &skeinPath, func() string { return bin })
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 	pd, _ := pluginDir(envDirs(t))
@@ -538,8 +540,9 @@ func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:
 			roster = strings.Replace(roster, "cap = 2\n", "cap = 2\ntrust_folders = false\n", 1)
 		}
 		p := newProject(t, roster)
-		swap(t, &skeinPath, func() string { return "/opt/skein" })
-		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" })
+		bin := skeinIn(t, isolate.TempDir(t))
+		swap(t, &skeinPath, func() string { return bin })
+		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 		dryRun(t, true)
 		out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 		clone := filepath.Join(p.home, "repos", "me", "acme")
@@ -565,8 +568,9 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	_ = os.MkdirAll(there, 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "agents", "builder.toml"),
 		[]byte(fmt.Sprintf("add_dirs = [%q, %q, %q, %q]\n", "repos/me/docs", filepath.Join(p.home, "repos", "me", "acme"), notes, there)), 0o600)
-	swap(t, &skeinPath, func() string { return "/opt/skein" })
-	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" }) // the installed skein (B-652)
+	bin := skeinIn(t, isolate.TempDir(t))
+	swap(t, &skeinPath, func() string { return bin })
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
 	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
 	docs := filepath.Join(p.home, "repos", "me", "docs")
@@ -600,7 +604,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 // What it costs when this fails: skein job runs two heavy jobs at once, loses a command's exit status, or runs a job machine.toml does not name.
 func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	out, _ := capture(t, func() int { return Job(envDirs(t), JobOptions{}) })
 	if !strings.Contains(out, "no [jobs]") {
@@ -716,7 +720,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		a, _ := tr.Formation.Agent("builder")
 		tg := target(t.Context(), envDirs(t), tr.Formation, a)
 		tg.Session = id
-		if err := writeLaunched(envDirs(t), "acme", "builder", id); err != nil {
+		if err := writeLaunched(t.Context(), envDirs(t), "acme", "builder", id); err != nil {
 			t.Fatal(err)
 		}
 		_, _ = capture(t, func() int {
@@ -806,7 +810,7 @@ builder = { kind = "builder", repo = "me/acme" }
 // What it costs when this fails: a busy session is released before its stand-down, or held in a loop by its own stop hook.
 func TestTheStopHookBlocksOnce(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	r, _ := marks.Ask(envDirs(t), "acme", "builder", "s-1", "operator", time.Now())
+	r, _ := marks.Ask(t.Context(), envDirs(t), "acme", "builder", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	var b strings.Builder
@@ -898,10 +902,10 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
 	held := holdsOf(envDirs(t), "acme")
-	if out, err := held.ReleaseStopped(nil); err != nil || len(out) != 1 {
+	if out, err := held.ReleaseStopped(t.Context(), nil); err != nil || len(out) != 1 {
 		t.Fatalf("release: %v %v", out, err)
 	}
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 4\n"), 0o600)
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return hidden{p.fake}, nil })
@@ -983,10 +987,16 @@ builder = { kind = "builder", repo = "me/acme" }
 			t.Errorf("%s: exit %d\n%s", name, code, out)
 		}
 	}
-	t.Setenv("XDG_DATA_HOME", "")
+	// no variable names the data folder, so it is the one each system has under the home it reads
+	for _, k := range []string{"XDG_DATA_HOME", "LOCALAPPDATA"} {
+		t.Setenv(k, "")
+	}
 	t.Setenv("HOME", "/h")
-	if d, _ := pluginDir(envDirs(t)); d != "/h/.local/share/skein/plugins/claude" {
-		t.Errorf("plugin dir %s", d)
+	t.Setenv("USERPROFILE", `C:\h`)
+	dirs := envDirs(t)
+	want := map[string]string{"/h": "/h/.local/share/skein/plugins/claude", `C:\h`: `C:\h\AppData\Local\skein\plugins\claude`}[dirs.Home]
+	if d, err := pluginDir(dirs); err != nil || want == "" || d != want {
+		t.Errorf("plugin dir %s, want %s: %v", d, want, err)
 	}
 	if ordinal(2)+ordinal(3)+ordinal(11)+ordinal(22) != "2nd3rd11th22nd" || parentOr("") != "the operator" {
 		t.Error("words")
@@ -1004,6 +1014,7 @@ func TestAnAddDirReachesTheLaunchResolved(t *testing.T) {
 	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 2), "[agents]", "[defaults]\nadd_dirs = [\"repos/me/docs\", \"~/notes\"]\n\n[agents]", 1))
 	person := t.TempDir()
 	t.Setenv("HOME", person)
+	t.Setenv("USERPROFILE", person) // where Windows has it
 	p.worktree(t, "hub")
 	dryRun(t, false)
 	if out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "hub"}) }); code != 0 {
@@ -1286,13 +1297,56 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 	})
 	_ = os.WriteFile(p.file, []byte("not = [toml"), 0o600)
 	out, _ := capture(t, func() int {
-		if reread(fl) != fl {
+		if reread(t.Context(), fl) != fl {
 			t.Error("a roster that does not read replaced the one the watch holds")
 		}
 		return 0
 	})
 	if !strings.Contains(out, "keeps the roster it last read") {
 		t.Errorf("a roster that does not read is not said:\n%s", out)
+	}
+}
+
+// skein's own folders can be in its config folder, as they are on Windows,
+// where State, Cache and plugins are beside machine.toml: one made there is
+// no change of the roster, and machine.toml or machine.md appearing is.
+//
+// What it costs when this fails: skein's own write starts a round that says
+// the config changed, or a machine.md a person adds reaches no round.
+func TestAFolderSkeinMakesBesideMachineTomlIsNoChange(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
+	p := newProject(t, fmt.Sprintf(twoTops, 1))
+	config := envDirs(t).Config
+	for _, c := range []struct {
+		name  string
+		make  func(path string) error
+		moves bool
+	}{
+		{name: "Made", make: func(path string) error { return os.Mkdir(path, 0o700) }},
+		{name: "machine.md", make: func(path string) error { return os.WriteFile(path, []byte("# this machine\n"), 0o600) }, moves: true},
+		{name: "machine.toml", make: func(path string) error { return os.WriteFile(path, nil, 0o600) }, moves: true},
+	} {
+		if err := os.MkdirAll(config, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		// an hour old, so what is made in it moves its time on any clock
+		if then := time.Now().Add(-time.Hour); os.Chtimes(config, then, then) != nil {
+			t.Fatal("the config folder's time could not be set")
+		}
+		fl, code := openFleet(envDirs(t), p.file)
+		if fl == nil {
+			t.Fatal(code)
+		}
+		path := filepath.Join(config, c.name)
+		if err := c.make(path); err != nil {
+			t.Fatal(err)
+		}
+		want := ""
+		if c.moves {
+			want = path
+		}
+		if got, moved := fl.treePrint().Seen().Moved(); moved != c.moves || got != want {
+			t.Errorf("%s made: moved %v at %q, want %v at %q", c.name, moved, got, c.moves, want)
+		}
 	}
 }
 
@@ -1306,8 +1360,9 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 // repo the operator already has, on a disk that is tight.
 func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &skeinPath, func() string { return "/opt/skein" })
-	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" }) // the installed skein (B-652)
+	bin := skeinIn(t, isolate.TempDir(t))
+	swap(t, &skeinPath, func() string { return bin })
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
 	fleet := filepath.Dir(p.file)
 	beside := filepath.Join(filepath.Dir(fleet), "acme")
@@ -1319,7 +1374,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	if code != 0 || !strings.Contains(flat, want) || strings.Contains(out, "gh repo clone") {
 		t.Errorf("no [clones]: exit %d, want the suggestion and no clone line:\n%s", code, out)
 	}
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	if exists(mt) {
 		t.Fatal("a suggestion wrote machine.toml")
 	}
@@ -1381,7 +1436,7 @@ func TestStopTakesSeveralNamesAndChecksEachOnItsOwn(t *testing.T) {
 	_ = json.Unmarshal(b, &list)
 	for _, s := range list {
 		if s.Name == "hub" {
-			if _, err := marks.Ask(envDirs(t), "acme", "hub", s.SessionID, "operator", time.Now()); err != nil {
+			if _, err := marks.Ask(t.Context(), envDirs(t), "acme", "hub", marks.Request{Session: s.SessionID, By: "operator", Asked: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
 			if d, _ := marks.Deliver(envDirs(t), "acme", "hub", s.SessionID, false); d != marks.Tell {
@@ -1520,7 +1575,7 @@ func TestRosterFolderIsTheFolderAStartOfThatAgentRunsIn(t *testing.T) {
 	f := &formation.Formation{Project: "acme", Home: "/h/acme", Agents: []formation.Agent{{Name: "hub"}, {Name: "e2e", Dir: "/w/e2e"}}}
 	got := rosterFolder(envDirs(t), f)
 	for agent, want := range map[string]string{"hub": "/h/acme/agents/hub", "e2e": "/w/e2e", "ghost": ""} {
-		if d := got(agent); d != want {
+		if d := got(agent); d != filepath.FromSlash(want) {
 			t.Errorf("rosterFolder(%s) = %q, want %q", agent, d, want)
 		}
 	}

@@ -95,19 +95,19 @@ func TestAnIdleAgentIsStoodDownAtItsIdleTimeout(t *testing.T) {
 // night's watch put to sleep.
 func TestUpLeavesAnAgentAsleep(t *testing.T) {
 	holds := HoldsIn(&holdfake.Holds{}, "acme")
-	if err := holds.HoldStopped([]string{"hub"}, "stop", t0); err != nil {
+	if err := holds.HoldStopped(t.Context(), []string{"hub"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := holds.HoldAsleep("builder-1", t0); err != nil {
+	if err := holds.HoldAsleep(t.Context(), "builder-1", t0); err != nil {
 		t.Fatal(err)
 	}
 	if h, err := holds.ReadStopped(); err != nil || h["builder-1"].Reason != Asleep || h["hub"].Reason != "" {
 		t.Fatalf("%+v %v", h, err)
 	}
-	if out, err := holds.ReleaseStopped(nil); err != nil || !slices.Equal(out, []string{"hub"}) {
+	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || !slices.Equal(out, []string{"hub"}) {
 		t.Errorf("up --apply: %v %v", out, err)
 	}
-	if out, err := holds.ReleaseStopped([]string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
+	if out, err := holds.ReleaseStopped(t.Context(), []string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
 		t.Errorf("start builder-1: %v %v", out, err)
 	}
 }
@@ -127,8 +127,11 @@ func TestApplyHandsASleepToItsDep(t *testing.T) {
 			slept = append(slept, a.Name)
 			return "", errors.New("no session id")
 		},
-		Woke: func(a Agent) error { woke = append(woke, a.Name); return nil },
-		Log:  func(l spec.LedgerLine) error { logged = append(logged, l.Action+" "+l.Reason); return nil },
+		Woke: func(_ context.Context, a Agent) error { woke = append(woke, a.Name); return nil },
+		Log: func(_ context.Context, l spec.LedgerLine) error {
+			logged = append(logged, l.Action+" "+l.Reason)
+			return nil
+		},
 	}
 	p := Plan{Project: "acme", Actions: []Action{{Agent: "builder-1", Do: Sleep}}}
 	res := Apply(context.Background(), p, []Agent{b1, b2}, nil, d)

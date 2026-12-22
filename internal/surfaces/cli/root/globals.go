@@ -156,8 +156,8 @@ func quietly(applied bool, run func() error) error {
 	var held bytes.Buffer
 	var err error
 	cmd.Console().Capture(&held, func() { err = run() })
-	if err == nil && ui.Ended != nil {
-		ui.Ended.Print()
+	if e := ui.Ended.Load(); err == nil && e != nil {
+		e.Print()
 		return nil
 	}
 	out, _ := cmd.Console().Passthrough()

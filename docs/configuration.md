@@ -188,8 +188,9 @@ summary names them as `left to hosted CI`. `hosted` narrows that to the ones it 
 machine can put lint back; it names only members marked `compiles`, and only under `light`.
 `SKEIN_PUSH_GATE=light` or `=full` in a push's environment stands for the setting for that push.
 The setting is read only by a branch push the hook runs: the push to main, a `v*` tag and a
-member run by hand (`task new-tests`) run in full whatever it says. A setting that can't be read
-runs the push in full, and the summary says why. A light push starts no compiler, so a machine
+member run by hand (`task new-tests`) run in full whatever it says. A setting that can't be read,
+or a skip check that fails, leaves every member marked `compiles` to the hosted run, and the
+summary says why. A light push starts no compiler, so a machine
 that queues its pushes behind one lock while they compile need not queue them.
 
 A job's rules are glob patterns, and one can catch more than its author meant: `Bash(npm run
@@ -434,6 +435,7 @@ and prints each database's limits as it read them, `unlimited` where one is off.
 
 While the Engine holds a database open, DuckDB is held to a share of the machine: `memory` for
 each fleet's database, `machine_memory` for the machine's, and `threads`, 1 when unset, for each.
+DuckDB's async threads, four a core in each open database by its own default, are off.
 Unset, a bound fits the database's file as the Engine opens it: twice the file's size, never under
 96M for a fleet's or 128M for the machine's, and never over 1G, so a fleet with three weeks of
 history gets the room its reads need without a line in machine.toml. A bound that is set is held
@@ -754,8 +756,9 @@ whose agent this roster does not name: machine.toml is the whole machine's, so a
 roster may. Each fleet whose roster names the agent runs the probe.
 
 The Engine runs a probe `every` after its last run, which the fleet's database keeps, so a restart
-neither repeats a run nor skips one; `skein plan` names each one. A command that exits 0 tells
-nobody. A non-zero exit sends its agent one note, with the exit code and the end of the output,
+neither repeats a run nor skips one; `skein plan` names each one. While a fleet the Engine keeps has
+a probe, the Engine does not stop by itself, whatever `rest_after` says, since nothing else would
+run it. A command that exits 0 tells nobody. A non-zero exit sends its agent one note, with the exit code and the end of the output,
 redacted, as much of it as fits the note's 1,000 bytes, and wakes the agent as `skein release`
 does, inside the checks on a start; a stop still holds it down. It sends no more while the failure
 lasts, whatever the exit code becomes; the next pass re-arms it. A run that reads nothing (a

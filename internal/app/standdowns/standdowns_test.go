@@ -22,7 +22,7 @@ func TestAStopsRequestReadsBackThroughTheCommandsWay(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	now := time.Date(2026, 12, 16, 6, 0, 0, 0, time.UTC)
-	r, err := standdowns.Ask(d, "acme", "builder-2", "s-1", "operator", now)
+	r, err := standdowns.Ask(t.Context(), d, "acme", "builder-2", standdowns.Request{Session: "s-1", By: "operator", Asked: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,13 +39,13 @@ func TestAStopsRequestReadsBackThroughTheCommandsWay(t *testing.T) {
 	if !standdowns.Delivered(d, "acme", "builder-2", r) {
 		t.Error("not delivered after the wake told it")
 	}
-	if err := standdowns.Refused(d, "acme", "builder-2", r); err != nil {
+	if err := standdowns.Refused(t.Context(), d, "acme", "builder-2", r); err != nil {
 		t.Fatal(err)
 	}
 	if standdowns.RefusedAt(d, "acme", "builder-2", r).IsZero() {
 		t.Error("a refusal with no time")
 	}
-	if err := standdowns.Clear(d, "acme", "builder-2"); err != nil {
+	if err := standdowns.Clear(t.Context(), d, "acme", "builder-2"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := standdowns.Read(d, "acme", "builder-2"); !errors.Is(err, marks.ErrNone) {

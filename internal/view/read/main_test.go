@@ -35,7 +35,7 @@ var configs configfake.ByState
 func TestMain(m *testing.M) {
 	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
 	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
-	// the binary wires them (cmd/skein/wire_transcript.go, wire_claude.go)
+	// the binary wires them (cmd/internal/wire/wire_transcript.go, wire_claude.go)
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(claude.SessionFiles{})
 	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)

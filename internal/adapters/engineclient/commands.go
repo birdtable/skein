@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 var _ spec.EngineCommands = Client{}
@@ -28,7 +29,10 @@ func (c Client) Apply(ctx context.Context, m spec.EngineCommand) (spec.EngineQue
 		return spec.EngineQueued{}, err
 	}
 	var q spec.EngineQueued
-	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineApplyPath, body, 0, map[int]any{http.StatusOK: &q}); err != nil {
+	if err := step.Act(ctx, func(ctx context.Context) error {
+		_, err := c.exchange(ctx, http.MethodPost, spec.EngineApplyPath, body, 0, map[int]any{http.StatusOK: &q})
+		return err
+	}); err != nil {
 		return spec.EngineQueued{}, err
 	}
 	return q, contract(q.Contract)

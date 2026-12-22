@@ -49,7 +49,7 @@ func TestEachRowsFigureRedsItsPlantedRegression(t *testing.T) {
 		c["ticks"] += 1 // a row for each tick
 	}}
 	limit := func(v float64) SilentLimit { return SilentLimit{Limit: &v} }
-	limits := SilentLimits{SilentRows: {"events": limit(0), "watch": limit(0), "ticks": limit(0)}}
+	limits := SilentLimits{SilentRows: {"watch": limit(0), anyTable: limit(0)}} // "ticks" and "events" have no limit of their own
 	for _, c := range []struct {
 		name string
 		from *fakeRows

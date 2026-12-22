@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -203,6 +204,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 	}
 	ctx = bound.Cached(ctx, d, f.Project)
 	defer inbox.ReadOnce(d, f.Project)()
+	loop.SeedFromKept(ctx, d, f.Project)
 	r, _, code := statusRead{dirs: d}.readStatus(ctx, f)
 	if code == 0 {
 		markDrift(ctx, f, &r)

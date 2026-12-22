@@ -67,12 +67,13 @@ func TestEachAgentsLineIsSaidAsItLands(t *testing.T) { //nolint:paralleltest // 
 //
 // What it costs when this fails: the Engine has nothing to tell a start's
 // caller until it is over.
-func TestAWorkersLinesAreToldAsTheyAreWritten(t *testing.T) { //nolint:paralleltest // the acting is the process's
+func TestAWorkersLinesAreToldAsTheyAreWritten(t *testing.T) {
+	t.Parallel()
 	var so [][]spec.EngineAction
 	a := &acting{landed: func(xs []spec.EngineAction) { so = append(so, xs) }}
-	defer bindActing("up", a)()
-	told(spec.LedgerLine{Agent: "hub", Action: spec.LedgerStarted, Reason: "declared"})
-	told(spec.LedgerLine{Agent: "lead", Action: spec.LedgerQueued, Reason: "the cap"})
+	ctx := context.WithValue(t.Context(), actingKey{}, a)
+	told(ctx, spec.LedgerLine{Agent: "hub", Action: spec.LedgerStarted, Reason: "declared"})
+	told(ctx, spec.LedgerLine{Agent: "lead", Action: spec.LedgerQueued, Reason: "the cap"})
 	if len(so) != 2 || len(so[0]) != 1 || so[0][0].Action != "started hub" || len(so[1]) != 2 || so[1][1].Outcome != spec.EngineActionRefused {
 		t.Errorf("told %+v, want hub, then hub and lead", so)
 	}
@@ -84,9 +85,8 @@ func TestAWorkersLinesAreToldAsTheyAreWritten(t *testing.T) { //nolint:parallelt
 // What it costs when this fails: a script reads that an agent is queued
 // after it started.
 func TestALandedAgentKeepsItsLastResult(t *testing.T) { //nolint:paralleltest // capture swaps the console
-	was := ui.Outcomes
-	t.Cleanup(func() { ui.Outcomes = was })
-	ui.Outcomes = nil
+	was := ui.SwapOutcomes(nil)
+	t.Cleanup(func() { ui.SwapOutcomes(was) })
 	queued := spec.EngineAction{Action: "queued hub", Agent: "hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}
 	started := spec.EngineAction{Action: "started hub", Agent: "hub", Outcome: spec.EngineActionDone}
 	d := sayingLanded(&growing{answers: []spec.EngineApplied{{Actions: []spec.EngineAction{queued}}, {Actions: []spec.EngineAction{queued, started}}}})
@@ -99,7 +99,7 @@ func TestALandedAgentKeepsItsLastResult(t *testing.T) { //nolint:paralleltest //
 		}
 		return 0
 	})
-	if len(ui.Outcomes) != 1 || ui.Outcomes[0].Result != ui.ResultStarted {
-		t.Errorf("hub came to %+v, want started", ui.Outcomes)
+	if len(ui.Outcomes()) != 1 || ui.Outcomes()[0].Result != ui.ResultStarted {
+		t.Errorf("hub came to %+v, want started", ui.Outcomes())
 	}
 }

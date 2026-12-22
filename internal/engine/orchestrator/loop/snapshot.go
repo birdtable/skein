@@ -123,13 +123,13 @@ func (c *Crew) NotWhole(mark plan.Mark) string {
 // from later than now, where the ledger moved since s, by read, where s
 // kept no answer of the ledger for an agent read now, or where an instance
 // s names is not one now.
-func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
+func (c *Crew) ReadFrom(ctx context.Context, h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
 	if age := now.Sub(s.At); age < 0 || age > young || s.Log == nil || plan.MovedSince(read, s.Lines, s.Bad) {
 		return false
 	}
 	h = keptHost{h, s.Log}
 	defer c.readNotesOnce()()
-	w, _ := c.begin(h)
+	w, _ := c.begin(ctx, h)
 	for _, name := range s.Instances {
 		in, ok := h.Instance(name)
 		if !ok {
@@ -164,7 +164,7 @@ func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, 
 	for name, session := range s.Sessions {
 		c.listed.Agents = append(c.listed.Agents, Seen{Name: name, Session: session})
 	}
-	c.finish(&w, h)
+	c.finish(ctx, &w, h)
 	c.World.Context = h.LastContext
 	return true
 }
@@ -192,15 +192,17 @@ func SeedIndex(d paths.Dirs, project string, world json.RawMessage) {
 	}
 }
 
-// seedFromKept is seedIndex from the world the Engine's worker kept last,
-// asked only where this process's index has read nothing: a command's
-// first read, never a round of a worker whose index is warm.
-func (c *Crew) seedFromKept(ctx context.Context) {
-	if !ledger.IndexOf(c.Dirs, c.Roster.Project).ReadNone() {
+// SeedFromKept starts this process's index of project's ledger from the
+// world the Engine's worker kept last (Index.Seed), asked only where the
+// index has read nothing: a command's first read, never a round of a worker
+// whose index is warm.
+func SeedFromKept(ctx context.Context, d paths.Dirs, project string) {
+	x := ledger.IndexOf(d, project)
+	if !x.ReadNone() {
 		return
 	}
-	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
-		c.seedIndex(s)
+	if s, err := sendWorld(ctx, d, project); err == nil && s.Index != nil {
+		x.Seed(*s.Index)
 	}
 }
 
@@ -222,7 +224,7 @@ func (c *Crew) ReadKept(ctx context.Context, h Host, past plan.Ledger) []string 
 		c.seedIndex(s)
 		now := c.Now()
 		reach, vouched := c.keptReach(ctx, s, now)
-		if c.ReadFrom(h, s, now, reach, past) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
+		if c.ReadFrom(ctx, h, s, now, reach, past) {
 			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
 			if vouched {
 				line += ", no agent moved since"

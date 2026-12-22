@@ -3,13 +3,17 @@ package hooks
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A held push is judged in the folder it runs in, which cd and git -C
@@ -46,6 +50,8 @@ func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 		{"a deploy in an allowed repo", "/work/shop", "cd /work/hq && make deploy prod", false},
 		{"a line no shell reads", "/work/hq", "cd /work/shop && git push 'unclosed", true},
 		{"git by its path", "/work/hq", "/usr/bin/git -C /work/shop push", true},
+		{"git in capitals", "/work/hq", "GIT -C /work/shop push", true},
+		{"git in capitals in an allowed repo", "/work/shop", "GIT -C /work/hq push", false},
 		{"cd back to the session's folder", "/work/hq", "cd /work/hq && git push", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -62,6 +68,108 @@ func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 				t.Errorf("%q from %s: denied %q, want denied %v", c.line, c.cwd, r.Deny, c.denied)
 			}
 		})
+	}
+}
+
+// A push whose repo is set apart from its folder can't be read, so it is
+// held where the phase holds any repo, though the session's own folder is
+// the one repo let through.
+//
+// What it costs when this fails: a push of a held repo lands from a session
+// that sits in an allowed one.
+func TestAPushWhoseRepoIsSetAsideIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, line string }{
+		{"GIT_DIR=", "GIT_DIR=/work/shop/.git git push"},
+		{"a value the shell expands", "GIT_DIR=$d git push"},
+		{"--git-dir", "git --git-dir=/work/shop/.git push"},
+		{"env -C", "env -C /work/shop git push"},
+		{"in a skein job", "skein job push -- env -C /work/shop git push origin x"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := newGuardWorld(t, "builder-2", pausedFile)
+			w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil }
+			r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: driven(c.line), Cwd: "/work/hq"}, nil, w.d)
+			if !strings.Contains(r.Deny, "can't be read") {
+				t.Errorf("%q: denied %q, want it held as unread", c.line, r.Deny)
+			}
+		})
+	}
+}
+
+// skein job runs what follows its --, so a push there is held as one is:
+// by the phase, by a deny rule of the roster's, and by the landing rule.
+//
+// What it costs when this fails: a push of a held repo, or of an unproven
+// tree, lands because the line names a job first.
+func TestAPushInASkeinJobIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, line := range []string{"skein job tests -- git push", "skein job anything -- git -C /work/shop push origin x"} {
+		w := newGuardWorld(t, "builder-2", pausedFile)
+		w.d.Remote = func(context.Context, string) (string, error) { return "acme/shop", nil }
+		if r := Gate(bashEvent(driven(line)), nil, w.d); !strings.Contains(r.Deny, "the phase is paused") {
+			t.Errorf("%q: denied %q, want the phase's refusal", line, r.Deny)
+		}
+	}
+
+	// a deny rule of the builders' kind
+	roster := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.CopyFS(roster, os.DirFS(filepath.Dir(fixtures.Roster("acme")))); err != nil {
+		t.Fatal(err)
+	}
+	kind := filepath.Join(roster, "kinds", "builder.toml")
+	b, err := os.ReadFile(kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(git push --force*)\"]\n"), b...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := config.Load(config.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newGuardWorld(t, "builder-2", `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`)
+	w.d.Load = func(string) (*Project, error) { return &Project{Tree: tr}, nil }
+	if r := Gate(bashEvent("skein job tests -- git push --force"), nil, w.d); !strings.Contains(r.Deny, "the roster denies") {
+		t.Errorf("a denied command in a job: denied %q, want the rule's refusal", r.Deny)
+	}
+
+	// the landing rule, on a tree nothing proves
+	w = newGuardWorld(t, "builder-2", `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`)
+	load := w.d.Load
+	w.d.Load = func(name string) (*Project, error) {
+		p, err := load(name)
+		if err == nil {
+			p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+		}
+		return p, err
+	}
+	w.d.Default = func(context.Context, string) (string, error) { return "main", nil }
+	w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) {
+		return nil, errors.New("not read here")
+	}
+	w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) {
+		return []spec.Commit{{SHA: "c3c3c3c3c3c3c3", Tree: "3333333333"}}, nil
+	}
+	w.d.Proofs = func(context.Context, *formation.Formation, time.Time, func(*formation.Formation, formation.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
+		return func(string) bool { return false }, nil
+	}
+	if r := Gate(bashEvent("skein job tests -- git push origin HEAD:main"), nil, w.d); r.Deny == "" {
+		t.Error("an unproven tree was landed from a job")
+	}
+}
+
+// A wrapper skein can't read holds the line where the phase limits repos,
+// though the session's own repo is let through.
+func TestALineWithAWrapperSkeinCannotReadIsHeld(t *testing.T) {
+	t.Parallel()
+	w := newGuardWorld(t, "builder-2", pausedFile)
+	w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil }
+	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: driven("env.exe git status"), Cwd: "/work/hq"}, nil, w.d)
+	if !strings.Contains(r.Deny, "can't read what env.exe runs") {
+		t.Errorf("denied %q, want it held as unread", r.Deny)
 	}
 }
 
@@ -172,12 +280,42 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 func TestAPushFromAFolderOnlyGitBashKnowsIsHeld(t *testing.T) {
 	t.Parallel()
 	drives := filepath.Separator == '\\'
-	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd C:/other; git push"} {
+	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd " + whole("/other") + "; git push", "cd ../../../tmp/other && git push"} {
 		w := newGuardWorld(t, "builder-2", pausedFile)
 		w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil } // the repo the phase lets through
-		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "/work/shop"}, nil, w.d)
+		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/me")}, nil, w.d)
 		if held := strings.Contains(r.Deny, "/tmp/other, a folder only Git Bash knows"); held != drives || (r.Deny != "") != drives {
 			t.Errorf("%q: %q, want it held, naming the folder: %v", line, r.Deny, drives)
+		}
+	}
+}
+
+// A push from a folder that is no repo is refused, where the phase holds a
+// repo and where a landing needs a verdict: which repo it is of was not read.
+//
+// What it costs when this fails: a folder the gate read wrongly, and found no
+// repo in, lets a held push through.
+func TestAPushFromAFolderThatIsNoRepoIsHeld(t *testing.T) {
+	t.Parallel()
+	for name, phase := range map[string]string{
+		"a held phase": pausedFile, "land_requires": `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`} {
+		for _, line := range []string{"cd ../nowhere && git push origin HEAD:main", "git -C " + whole("/nowhere") + " push origin HEAD:main"} {
+			w := newGuardWorld(t, "builder-2", phase)
+			load, none := w.d.Load, errors.New("not a git repository")
+			w.d.Load = func(project string) (*Project, error) {
+				p, err := load(project)
+				if err == nil && name == "land_requires" {
+					p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+				}
+				return p, err
+			}
+			w.d.Remote = func(context.Context, string) (string, error) { return "", none }
+			w.d.Default = func(context.Context, string) (string, error) { return "", none }
+			w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) { return nil, none }
+			w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) { return nil, none }
+			if r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/me")}, nil, w.d); !strings.Contains(r.Deny, none.Error()) {
+				t.Errorf("%s: %q: %q, want it refused for %v", name, line, r.Deny, none)
+			}
 		}
 	}
 }
@@ -189,6 +327,15 @@ func driven(line string) string {
 		return line
 	}
 	return strings.ReplaceAll(line, "/work/", "/c/work/")
+}
+
+// whole is dir as a whole path of this system: on C: where it has drives, and
+// as written where it has none, since C:/work is a relative path there.
+func whole(dir string) string {
+	if filepath.Separator != '\\' {
+		return dir
+	}
+	return "C:" + dir
 }
 
 func undriven(dir string) string { return strings.TrimPrefix(slashed(dir), "C:") }

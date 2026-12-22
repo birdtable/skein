@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // With several projects registered, none named and no skein.toml here, a
@@ -19,6 +20,7 @@ import (
 func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "")
@@ -125,6 +127,7 @@ func TestNoInputAsksNobody(t *testing.T) {
 func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "builder-2")

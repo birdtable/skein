@@ -26,10 +26,11 @@ const (
 // closes it when it is clean and pushed. A refusal is the error, with what
 // stop printed on stderr saying what is unsaved.
 func (machineLife) StandDown(ctx context.Context, t Target) error {
-	fl, code, err := openFleetQuiet(t.Dirs, t.Formation.Path()) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code, err := openFleetQuiet(ctx, t.Dirs, t.Formation.Path())
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
+	fl = askedBy(ctx, fl)
 	args := map[string]string{argAgent: t.Agent.Name, "hold": strconv.FormatBool(t.Hold)}
 	return handLife(ctx, fl, lifeStandDown, args, func() error { return standDown(ctx, fl, t) })
 }
@@ -60,10 +61,11 @@ func standDown(ctx context.Context, fl *crew, t Target) error {
 // Start starts t through the project's launcher, inside the start checks: on its
 // recorded session when resume is true and it has one, fresh otherwise.
 func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
-	fl, code, err := openFleetQuiet(t.Dirs, t.Formation.Path()) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code, err := openFleetQuiet(ctx, t.Dirs, t.Formation.Path())
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d): %w", t.Formation.Path(), code, err)
 	}
+	fl = askedBy(ctx, fl)
 	defer fl.round(ctx)()
 	args := map[string]string{argAgent: t.Agent.Name, "resume": strconv.FormatBool(resume)}
 	return handLife(ctx, fl, lifeStart, args, func() error { return startAgain(ctx, fl, t, resume) })
@@ -106,7 +108,7 @@ func startAgain(ctx context.Context, fl *crew, t Target, resume bool) error {
 	if err := pluginFor(fl, keep); err != nil {
 		return err
 	}
-	res := plan.Apply(ctx, keep, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	res := plan.Apply(ctx, keep, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 	if len(res) == 1 && res[0].Err != "" {
 		return fmt.Errorf("%s did not start: %s", t.Agent.Name, res[0].Err)
 	}
@@ -121,7 +123,7 @@ func handLife(ctx context.Context, fl *crew, command string, args map[string]str
 	steps := plan.Plan{Project: fl.Roster.Project, Actions: []plan.Action{{Agent: agent, Do: command}}}
 	code := handOrApply(ctx, fl, command, args, steps, func() int {
 		if err = do(); err != nil {
-			told(enginecmd.Refused(agent, err.Error()))
+			told(ctx, enginecmd.Refused(agent, err.Error()))
 			return ending.Code(ending.Refused)
 		}
 		return 0
@@ -135,14 +137,14 @@ func handLife(ctx context.Context, fl *crew, command string, args map[string]str
 // lifeRun is one of the two acts in the worker, from its Command's args
 // against the roster at file.
 func lifeRun(ctx context.Context, command, file string, args map[string]string) int {
-	fl, code := commandFleet(command, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	fl, code := commandFleet(ctx, command, file)
 	if fl == nil {
 		return code
 	}
 	d := fl.Dirs
 	a, ok := fl.Roster.Agent(args[argAgent])
 	if !ok {
-		told(enginecmd.Refused(args[argAgent], "it is not in the roster"))
+		told(ctx, enginecmd.Refused(args[argAgent], "it is not in the roster"))
 		return ending.Code(ending.Usage)
 	}
 	t := target(ctx, d, fl.Roster, a)

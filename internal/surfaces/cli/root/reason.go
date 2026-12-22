@@ -48,7 +48,7 @@ func runToken(code int, ended *ui.Ending, cause reasons.Token, passed bool) reas
 // sayReason prints the run's reason line last, on stderr, so a --json run's
 // stdout stays its objects alone.
 func sayReason(code int) {
-	line := reasonLine(code, ui.Ended, ui.Cause, ui.Passed)
+	line := reasonLine(code, ui.Ended.Load(), ui.Cause.Load(), ui.Passed.Load())
 	if line == "" {
 		return
 	}

@@ -23,7 +23,7 @@ var (
 
 func at(h, m int) time.Time { return time.Date(2026, 10, 21, h, m, 0, 0, time.UTC) }
 
-// The binary wires the reader (cmd/skein/wire_transcript.go).
+// The binary wires the reader (cmd/internal/wire/wire_transcript.go).
 func init() { //nolint:gochecknoinits // as the binary does
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterVerdicts(runlog.Reader)

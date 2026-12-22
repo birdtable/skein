@@ -18,6 +18,7 @@
 package marks
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -33,6 +34,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Schema is the request's shape.
@@ -81,21 +83,23 @@ func Path(d paths.Dirs, project, agent string) (string, error) {
 	return filepath.Join(dir, RequestFile), nil
 }
 
-// Ask writes a request for session under d's state folder, or keeps the one
-// already there for the same session, so asking twice is one stand-down. by
-// is the caller. A request a stop already refused (Refused) is answered:
+// Ask writes want, its Session, By (the caller) and Asked given, under d's
+// state folder, or keeps the request already there for the same session, so
+// asking twice is one stand-down. A request a stop already refused (Refused) is answered:
 // asking again, once the phase changed or the work was saved, is a new
 // request with a new nonce, or no hook would tell the session again and
 // every later stop would read the old delivery as its own and refuse at once.
-func Ask(d paths.Dirs, project, agent, session, by string, now time.Time) (Request, error) {
-	if r, err := Read(d, project, agent); err == nil && r.Session == session && !marked(d, project, agent, refusedFile, r.Nonce) {
+// The request and its line in the inbox are one act of ctx's step, as a mark
+// and a clear are: a round left behind asks nothing of a session.
+func Ask(ctx context.Context, d paths.Dirs, project, agent string, want Request) (Request, error) {
+	if r, err := Read(d, project, agent); err == nil && r.Session == want.Session && !marked(d, project, agent, refusedFile, r.Nonce) {
 		return r, nil
 	}
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return Request{}, err
 	}
-	r := Request{Schema: Schema, Session: session, Asked: now.UTC(), By: by, Nonce: hex.EncodeToString(b[:])}
+	r := Request{Schema: Schema, Session: want.Session, Asked: want.Asked.UTC(), By: want.By, Nonce: hex.EncodeToString(b[:])}
 	p, err := Path(d, project, agent)
 	if err != nil {
 		return Request{}, err
@@ -107,19 +111,21 @@ func Ask(d paths.Dirs, project, agent, session, by string, now time.Time) (Reque
 	if err != nil {
 		return Request{}, err
 	}
-	for _, m := range []string{deliveredFile, blockedFile, refusedFile} {
-		_ = os.Remove(filepath.Join(filepath.Dir(p), m)) //nolint:errcheck // a mark names its nonce, so one left behind matches no new request
-	}
-	if err := write.File(p, append(data, '\n'), write.Mode(0o600)); err != nil {
-		return r, err
-	}
-	// The inbox is the second way in: a line with no text delivers no note,
-	// and its FileChanged wakes the hook, which tells the request's own
-	// session of it, where the request file's own did not fire.
-	if in, err := spec.WiredInbox(); err == nil {
-		_ = in.Post(d.State, project, agent, spec.InboxNote{ID: "standdown-" + r.Nonce, At: r.Asked, From: "skein"}) //nolint:errcheck // the request stands; the Stop block still delivers it
-	}
-	return r, nil
+	return r, step.Act(ctx, func(ctx context.Context) error {
+		for _, m := range []string{deliveredFile, blockedFile, refusedFile} {
+			_ = os.Remove(filepath.Join(filepath.Dir(p), m)) //nolint:errcheck // a mark names its nonce, so one left behind matches no new request
+		}
+		if err := write.File(p, append(data, '\n'), write.Mode(0o600)); err != nil {
+			return err
+		}
+		// The inbox is the second way in: a line with no text delivers no note,
+		// and its FileChanged wakes the hook, which tells the request's own
+		// session of it, where the request file's own did not fire.
+		if in, err := spec.WiredInbox(); err == nil {
+			_ = in.Post(ctx, d.State, project, agent, spec.InboxNote{ID: "standdown-" + r.Nonce, At: r.Asked, From: "skein"}) //nolint:errcheck // the request stands; the Stop block still delivers it
+		}
+		return nil
+	})
 }
 
 // Read is the agent's request under d's state folder: ErrNone without one,
@@ -190,8 +196,10 @@ func markWith(d paths.Dirs, project, agent, name, body string) error {
 // Refused marks r as a request a stop refused to close over unsaved work,
 // so the next Ask makes a new one, and when: the time is written in
 // the mark, from the clock the session's own idle time comes from.
-func Refused(d paths.Dirs, project, agent string, r Request) error {
-	return markWith(d, project, agent, refusedFile, r.Nonce+"\n"+time.Now().UTC().Format(time.RFC3339Nano)+"\n")
+func Refused(ctx context.Context, d paths.Dirs, project, agent string, r Request) error {
+	return step.Act(ctx, func(context.Context) error {
+		return markWith(d, project, agent, refusedFile, r.Nonce+"\n"+time.Now().UTC().Format(time.RFC3339Nano)+"\n")
+	})
 }
 
 // RefusedAt is when a stop refused to close r over unsaved work, zero when
@@ -259,16 +267,18 @@ func Deliver(d paths.Dirs, project, agent, session string, viaStop bool) (Delive
 }
 
 // Clear takes the request and its marks away, after a close.
-func Clear(d paths.Dirs, project, agent string) error {
+func Clear(ctx context.Context, d paths.Dirs, project, agent string) error {
 	dir, err := agentDir(d, project, agent)
 	if err != nil {
 		return err
 	}
-	var errs []error
-	for _, m := range []string{RequestFile, deliveredFile, blockedFile} {
-		if err := os.Remove(filepath.Join(dir, m)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
+	return step.Act(ctx, func(context.Context) error {
+		var errs []error
+		for _, m := range []string{RequestFile, deliveredFile, blockedFile} {
+			if err := os.Remove(filepath.Join(dir, m)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				errs = append(errs, err)
+			}
 		}
-	}
-	return errors.Join(errs...)
+		return errors.Join(errs...)
+	})
 }

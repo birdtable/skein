@@ -80,15 +80,15 @@ func handFloor(ctx context.Context) time.Duration {
 // parkedAt is the end of a park of a that closed it: its record, and the
 // line that says it is parked.
 func parkedAt(ctx context.Context, fl *crew, a plan.Agent, o ParkOptions) int {
-	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
+	why := "parked at its prompt by " + callerOf(ctx) + ": no stand-down; its worktree and its conversation are kept"
 	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
-		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))
-		_ = standdowns.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
+		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", callerOf(ctx), age.Round(time.Minute))
+		_ = standdowns.Clear(ctx, fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
 		con.Info("%s", why)
 	}
 	logStopExit(ctx, fl, a.Name, parkedAction, why, nil)
 	stop, stopped := holdsOf(fl.Dirs, fl.Roster.Project).PersonsStop(a.Name) //nolint:contextcheck // the holds' calls bound their own wait; the park closed it, and a stop's hold stands
-	return o.ends(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
+	return o.ends(ctx, ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
 }
 
 // quietApplied is applied's end, unsaid where quiet and the worker parked

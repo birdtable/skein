@@ -198,7 +198,7 @@ func said(t reasons.Token) (*string, *string) {
 // An agent that fell short with no cause known, as where the run's code is
 // another program's, has code's kind for its reason, and never none.
 func outcomesOf(a asking, name string, code int, run reasons.Token) []ui.Outcome {
-	out := slices.Clone(ui.Outcomes)
+	out := ui.Outcomes()
 	switch {
 	case name == "":
 	case len(out) == 0:
@@ -220,10 +220,10 @@ func sayAnswer(code int) {
 	if !answering.on {
 		return
 	}
-	run := runToken(code, ui.Ended, ui.Cause, ui.Passed)
-	var doc any = runOf(answering, ui.Fleet, run, code)
+	run := runToken(code, ui.Ended.Load(), ui.Cause.Load(), ui.Passed.Load())
+	var doc any = runOf(answering, ui.Fleet.Load(), run, code)
 	if !answering.lines {
-		doc = agentsOf(ui.Fleet, outcomesOf(answering, cmp.Or(answering.named, ui.Agent), code, run), run, code)
+		doc = agentsOf(ui.Fleet.Load(), outcomesOf(answering, cmp.Or(answering.named, ui.Agent.Load()), code, run), run, code)
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {

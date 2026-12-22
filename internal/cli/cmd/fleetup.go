@@ -24,8 +24,11 @@ import (
 
 // Up is the plan, and with --apply does it; with --watch it hands the fleet
 // to the Engine, whose worker makes its rounds, and starts no watch itself.
-func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs
-	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
+func Up(d paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), d, o) }
+
+// upIn is Up for the caller, and in the environment, ctx carries.
+func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's context and Dirs
+	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}
 	if flag := watchFlag(o); flag != "" && o.Watch {
@@ -41,18 +44,18 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
 	}
 	end := runcost.Trace("step fleet open")
-	fl, code := upsFleet(o)
+	fl, code := upsFleet(ctx, o)
 	end()
 	if fl == nil {
 		return code
 	}
-	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
+	ctx, stop := proc.StopContext(ctx)
 	defer stop()
 	if o.Watch {
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	fl.Releases, fl.Handed = true, act.Load() != nil
+	fl.Releases, fl.Handed = true, commandOf(ctx) != nil
 	if !con.DryRun() {
 		if code := liftHolds(ctx, fl, nil); code != 0 {
 			return code
@@ -79,7 +82,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil))
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
 		return blindEnd()
 	}
@@ -101,7 +104,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 // worker a plan it makes again; the worker applies only the plan it makes
 // (handAs). Any other up reads the fleet itself.
 func upPlan(ctx context.Context, fl *crew) (plan.Plan, int) {
-	if con.DryRun() || act.Load() != nil || commandDoor(fl) == nil {
+	if con.DryRun() || commandOf(ctx) != nil || commandDoor(ctx, fl) == nil {
 		return planFor(ctx, fl)
 	}
 	fl.aheadPhase(ctx)
@@ -166,7 +169,7 @@ func pluginFor(fl *crew, p plan.Plan) error {
 
 // applyPlan does p; the plugin is written already (pluginFor).
 func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]string) int {
-	res := toldApply(p, plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(prompts))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	res := toldApply(p, plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, prompts)))
 	sleeps := map[string]bool{}
 	for _, a := range p.Actions {
 		sleeps[a.Agent] = a.Do == plan.Sleep || a.Do == plan.Park
@@ -189,15 +192,15 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return closed(applyFailed(failed, notStarted, len(res)))
+		return closed(ctx, applyFailed(failed, notStarted, len(res)))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, closed(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ctx, ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
-		return closed(heldEnding(started, held))
+		return closed(ctx, heldEnding(started, held))
 	}
-	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ctx, ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

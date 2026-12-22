@@ -5,12 +5,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/statusread"
 )
 
 // status asks claude its version and says, in one line, when the machine
 // runs one this skein was not proven on, and nothing when it runs one it was.
-// The test hands status the version it reads, so it sets no environment.
+// The test hands status the version it reads, so it sets no environment, and
+// takes the proven versions from the runtime's own list, which each release
+// that reads a newer Claude adds to.
 //
 // What it costs when this fails: a machine whose Claude Code updated past
 // what the release was proven on runs on, and only doctor, which nobody
@@ -23,12 +26,13 @@ func TestStatusSaysWhenClaudeIsNotAVersionItWasProvenOn(t *testing.T) { //nolint
 		return func(context.Context) (string, error) { return v, nil }
 	}
 
-	statusread.RuntimeVersion = reads("2.1.312")
+	statusread.RuntimeVersion = reads(claude.Tested[0])
 	out, _ := capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file}) })
 	if strings.Contains(out, "proven on") {
 		t.Errorf("a proven version has a line:\n%s", out)
 	}
-	statusread.RuntimeVersion = reads("2.1.400")
+	statusread.RuntimeVersion = reads("99.0.0")
 	out, _ = capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file}) })
-	says(t, "status", out, "the runtime 2.1.400 is not a version this skein was proven on (2.1.340); skein doctor says more")
+	newest := claude.Tested[len(claude.Tested)-1]
+	says(t, "status", out, "the runtime 99.0.0 is not a version this skein was proven on ("+newest+"); skein doctor says more")
 }

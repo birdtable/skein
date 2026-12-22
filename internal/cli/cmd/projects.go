@@ -2,9 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
@@ -53,24 +51,6 @@ func dead(ps []registry.Project) int {
 		}
 	}
 	return n
-}
-
-// ProjectsHint is the list of projects below the help of a bare skein, when
-// skein knows any, for a person who ran it in no project's folder (#185).
-func ProjectsHint(d paths.Dirs) {
-	ps, err := registry.Projects(d)
-	if err != nil || len(ps) == 0 {
-		return
-	}
-	named := slices.ContainsFunc(fleetVars(), func(v fleetVar) bool { return v.value != "" })
-	if _, err := os.Stat(formation.FileName); err == nil || named || os.Getenv("SKEIN_FILE") != "" { //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-		return
-	}
-	con.Log("")
-	con.Log("registered projects (run a command on one with --project <name>):")
-	for _, p := range ps {
-		con.Log("  %s", projectLine(p))
-	}
 }
 
 // ProjectsAdd registers the roster at file under name. A dry run says what it

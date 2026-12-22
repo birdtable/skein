@@ -255,7 +255,10 @@ func TestARoundTellsEachOnce(t *testing.T) {
 	var posted []spec.InboxNote
 	var recorded []spec.SpoolEvent
 	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0.Add(20 * time.Minute) }, Notifier: fake,
-		Post:   func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil },
+		Post: func(_ context.Context, _ paths.Dirs, _, _ string, n spec.InboxNote) error {
+			posted = append(posted, n)
+			return nil
+		},
 		Record: func(_ paths.Dirs, e spec.SpoolEvent) error { recorded = append(recorded, e); return nil }}
 	f := []Finding{{Agent: "builder-2", Kind: Stalled, Since: t0, Lead: "shop-lead", Operator: true, Detail: "x"}}
 	for range 3 {
@@ -377,7 +380,10 @@ func TestAnOutsideHoldIsToldOnce(t *testing.T) {
 	fake := &nfake.Fake{}
 	var posted []spec.InboxNote
 	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
-		Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil }}
+		Post: func(_ context.Context, _ paths.Dirs, _, _ string, n spec.InboxNote) error {
+			posted = append(posted, n)
+			return nil
+		}}
 	f := []Finding{OutsideFinding("builder-2", "shop-lead", "held: session abc12345 is already held by pid 77, resumed by hand outside skein")}
 	for range 3 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
@@ -419,7 +425,7 @@ func TestANoteHeldPastHeldAfterIsRecordedOnceAndPostedToNoOne(t *testing.T) {
 
 	posted := map[string][]string{}
 	var recorded []spec.SpoolEvent
-	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ context.Context, _ paths.Dirs, _, to string, n spec.InboxNote) error {
 		posted[to] = append(posted[to], n.Text)
 		return nil
 	},
@@ -486,7 +492,10 @@ func TestANoteHeldForAWorkingAgentRaisesNothingAndOneStillHeldWhenIdleIsOnlyReco
 	}
 	var posted []spec.InboxNote
 	var recorded []spec.SpoolEvent
-	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil },
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ context.Context, _ paths.Dirs, _, _ string, n spec.InboxNote) error {
+		posted = append(posted, n)
+		return nil
+	},
 		Record: func(_ paths.Dirs, e spec.SpoolEvent) error { recorded = append(recorded, e); return nil }}
 	for range 2 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
@@ -512,7 +521,10 @@ func TestAHostFaultIsToldToTheOperatorOnce(t *testing.T) {
 	fake := &nfake.Fake{}
 	var posted []spec.InboxNote
 	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
-		Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil }}
+		Post: func(_ context.Context, _ paths.Dirs, _, _ string, n spec.InboxNote) error {
+			posted = append(posted, n)
+			return nil
+		}}
 	f := []Finding{HostFinding("host fault: the user lookup fails (error 141); a reboot clears it")}
 	for range 3 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
@@ -539,7 +551,7 @@ func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
 	fake := &nfake.Fake{}
 	var posted []spec.InboxNote
 	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return t0 }, Notifier: fake,
-		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, to string, n spec.InboxNote) error {
 			if to != "shop-lead" {
 				t.Errorf("posted to %s", to)
 			}

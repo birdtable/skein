@@ -1,1 +1,0 @@
-bump go-sql to v0.4.1: its write and migrate packages are v0.2.0's file for file and ddl only gains comments, views and checks skein declares none of, so the record's DDL and step 1's digest are unchanged and nothing a person running skein sees changes

@@ -21,14 +21,14 @@ import (
 // command, the forge program, or the hook's answer to its runtime, which
 // reads its stderr. No reason line follows it.
 func passed(code int) int {
-	ui.Passed = true
+	ui.Passed.Store(true)
 	return code
 }
 
 // because is code, a run's end that is no ui.Ending (Die's, or a line of its
 // own), with t its cause; "" leaves the token to code's kind.
 func because(t reasons.Token, code int) int {
-	ui.Cause = t
+	ui.Cause.Store(t)
 	return code
 }
 

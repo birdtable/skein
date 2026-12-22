@@ -223,8 +223,8 @@ func TestADryRunOfAReadSaysSo(t *testing.T) { //nolint:paralleltest // it swaps 
 // agent it failed for, or a quiet dry run shows no plan.
 func TestAQuietRunSaysHowItEnded(t *testing.T) { //nolint:paralleltest // it swaps the session, and ui.Run is the run's
 	useConsole(t, cmd.Console())
-	wasRun, wasEnded := ui.Run, ui.Ended
-	t.Cleanup(func() { ui.Run, ui.Ended = wasRun, wasEnded })
+	wasRun, wasEnded := ui.Run, ui.Ended.Load()
+	t.Cleanup(func() { ui.Run = wasRun; ui.Ended.Store(wasEnded) })
 	fell := errors.New("fell short")
 	for _, c := range []struct {
 		name           string
@@ -238,7 +238,8 @@ func TestAQuietRunSaysHowItEnded(t *testing.T) { //nolint:paralleltest // it swa
 		{"quiet and dry", true, false, nil, true, true},
 		{"not quiet", false, true, nil, true, true},
 	} {
-		ui.Run.Quiet, ui.Ended = c.quiet, nil
+		ui.Run.Quiet = c.quiet
+		ui.Ended.Store(nil)
 		var said strings.Builder
 		cmd.SetConsole(cmd.NewConsole(look.Out(&said)))
 		err := quietly(c.applied, func() error {

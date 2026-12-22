@@ -67,8 +67,8 @@ func TestACommandWithNoJSONOfItsOwnAnswersItsRun(t *testing.T) { //nolint:parall
 // command that changed something.
 func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltest // it swaps the session, and answering is the run's
 	useConsole(t, cmd.Console())
-	was, ended := answering, ui.Ended
-	t.Cleanup(func() { answering, ui.Ended = was, ended })
+	was, ended := answering, ui.Ended.Load()
+	t.Cleanup(func() { answering = was; ui.Ended.Store(ended) })
 	cmd.SetConsole(cmd.NewConsole(look.Out(new(nopWriter)), look.Err(new(nopWriter))))
 	c := withApply(&cobra.Command{Use: "mend", RunE: func(*cobra.Command, []string) error {
 		cmd.Console().Change("mend hub  its folder")

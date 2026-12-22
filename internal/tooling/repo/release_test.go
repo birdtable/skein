@@ -16,8 +16,8 @@ import (
 
 // The workflow runs on a manual run naming its tag, and on nothing else (the operator, 2 Dec
 // 2026: a private repo runs no Actions job without a person starting it; it ran on a pushed
-// tag too until then, #462); it holds no credential but its own token (privateCredential); every action is pinned to
-// a full commit sha.
+// tag too until then, #462); it holds no credential but its own token (privateCredential); birdtable/ci is
+// called at main, and an outside action is pinned to a full commit sha.
 //
 // What it costs when this fails: CI starts running on a push, against the operator's
 // ruling, or a moved tag of an action runs in a job that can write releases.
@@ -78,8 +78,8 @@ func TestTheReleaseWorkflowRunsOnATagAndHoldsOnlyItsCredentials(t *testing.T) {
 		t.Fatal("no action used")
 	}
 	for _, m := range uses {
-		if !regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`).MatchString(m[1]) {
-			t.Errorf("an action not pinned to a full sha: %s", m[1])
+		if why := badUses(m[1]); why != "" {
+			t.Errorf("%s: %s", why, m[1])
 		}
 	}
 }

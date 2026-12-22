@@ -23,9 +23,8 @@ import (
 // form does not, a script finds a result word no one wrote it for, reads an
 // agent twice, or is told to save work that is saved.
 func TestEachAgentsResultIsTold(t *testing.T) { //nolint:paralleltest // ui.Outcomes is the run's
-	was := ui.Outcomes
-	t.Cleanup(func() { ui.Outcomes = was })
-	ui.Outcomes = nil
+	was := ui.SwapOutcomes(nil)
+	t.Cleanup(func() { ui.SwapOutcomes(was) })
 	p := plan.Plan{Actions: []plan.Action{
 		{Do: plan.Start, Agent: "hub"}, {Do: plan.Resume, Agent: "lead"}, {Do: plan.Start, Agent: "builder-2"},
 		{Do: plan.Queued, Agent: "builder-3"}, {Do: plan.Park, Agent: "steward"}, {Do: plan.Leave, Agent: "e2e"},
@@ -68,10 +67,10 @@ func TestEachAgentsResultIsTold(t *testing.T) { //nolint:paralleltest // ui.Outc
 		{Name: "five", Result: ui.ResultNotStopped, Reason: reasons.CauseRefused},
 		{Name: "six", Result: ui.ResultStopped},
 	}
-	if !slices.Equal(ui.Outcomes, want) {
-		t.Errorf("told\n%+v\nwant\n%+v", ui.Outcomes, want)
+	if !slices.Equal(ui.Outcomes(), want) {
+		t.Errorf("told\n%+v\nwant\n%+v", ui.Outcomes(), want)
 	}
-	for _, o := range ui.Outcomes {
+	for _, o := range ui.Outcomes() {
 		if !slices.Contains(ui.Results(), o.Result) {
 			t.Errorf("%s's result %q is off the closed set", o.Name, o.Result)
 		}

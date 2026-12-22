@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // ErrUntaken is a Command an Engine that answered took nothing of: its
@@ -182,13 +183,14 @@ func Work(ctx context.Context, serve func(asking context.Context, keeps func(kep
 		}
 		rctx, cancel := context.WithCancel(ctx)
 		ended := make(chan int, 1)
-		go func() {
-			c := rounds(rctx)
+		step.Go(ctx, func() { // a panic in the rounds ends the fleet's step, and end still returns
+			c := 0
+			defer func() { ended <- c }()
+			c = rounds(rctx)
 			if rctx.Err() == nil {
 				stop()
 			}
-			ended <- c
-		}()
+		})
 		end = func() { cancel(); code = <-ended }
 	})
 	end()

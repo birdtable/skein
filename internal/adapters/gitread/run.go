@@ -24,19 +24,14 @@ import (
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
-// Git is the gitrun.Git skein runs git through: the git on PATH, the
-// account's home (HOME, as os.UserHomeDir reads it) for its global
-// configuration and its login, and MaxStatusTimeout the deadline of every
-// run but one whose verb sets its own. A home that is not an absolute path
-// gives a Git that reads no global configuration, and refuses a login.
-func Git() (*gitrun.Git, error) {
-	home, _ := os.UserHomeDir() //nolint:errcheck,forbidigo // the account's home, read here alone since gitrun hands git none of this process's environment; none reads no global configuration
-	return gitOf(home)
-}
-
-// gitOf is Git with home the account's home, handed in by the caller.
+// gitOf is the gitrun.Git skein runs git through: the git on PATH, home, the
+// account's, for its global configuration and its login, and
+// MaxStatusTimeout the deadline of every run but one whose verb sets its
+// own. A home that is not an absolute path gives a Git that reads no global
+// configuration, and refuses a login.
 func gitOf(home string) (*gitrun.Git, error) {
 	p, err := gitAt()
 	if err != nil {
@@ -109,14 +104,14 @@ func withGit[T any](parent context.Context, g *gitrun.Git, err error, limit time
 	defer cancel()
 	var slow atomic.Bool
 	timer := gitAfter(limit)
-	go func() {
+	step.Go(parent, func() {
 		select {
 		case <-timer:
 			slow.Store(true)
 			cancel()
 		case <-ctx.Done():
 		}
-	}()
+	})
 	out, err := f(ctx, g)
 	switch {
 	case parent.Err() != nil:

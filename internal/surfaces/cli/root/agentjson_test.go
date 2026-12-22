@@ -120,8 +120,8 @@ func TestARunNamesTheAgentItIsOf(t *testing.T) { //nolint:paralleltest // builds
 // What it costs when this fails: the object and the reason line name two
 // causes for one refusal.
 func TestOneAgentsReasonIsTheRuns(t *testing.T) { //nolint:paralleltest // ui.Outcomes is the run's
-	was := ui.Outcomes
-	t.Cleanup(func() { ui.Outcomes = was })
+	was := ui.Outcomes()
+	t.Cleanup(func() { ui.SwapOutcomes(was) })
 	park := asking{verb: names.Park}
 	refused := ui.Outcome{Name: "hub", Result: ui.ResultRefused, Reason: reasons.CauseRefused}
 	started := ui.Outcome{Name: "hub", Result: ui.ResultStarted}
@@ -135,7 +135,7 @@ func TestOneAgentsReasonIsTheRuns(t *testing.T) { //nolint:paralleltest // ui.Ou
 		{"hub", []ui.Outcome{started}, ""},
 		{"", []ui.Outcome{refused}, reasons.CauseRefused},
 	} {
-		ui.Outcomes = c.told
+		ui.SwapOutcomes(c.told)
 		got := outcomesOf(park, c.name, 5, reasons.CauseNotIdle)
 		if len(got) != 1 || got[0].Name != "hub" || got[0].Reason != c.want {
 			t.Errorf("a run of %q told %+v answers %+v, want the reason %q", c.name, c.told, got, c.want)
@@ -150,8 +150,8 @@ func TestOneAgentsReasonIsTheRuns(t *testing.T) { //nolint:paralleltest // ui.Ou
 // What it costs when this fails: a script reads a refused agent with a null
 // reason and retry, and cannot tell whether to try again.
 func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:paralleltest // ui.Outcomes is the run's
-	was := ui.Outcomes
-	t.Cleanup(func() { ui.Outcomes = was })
+	was := ui.Outcomes()
+	t.Cleanup(func() { ui.SwapOutcomes(was) })
 	bare := []ui.Outcome{{Name: "hub", Result: ui.ResultRefused}, {Name: "builder", Result: ui.ResultStopped}}
 	for _, c := range []struct {
 		name string
@@ -164,7 +164,7 @@ func TestAnAgentThatFellShortAlwaysHasAReason(t *testing.T) { //nolint:parallelt
 		{"", bare, 5, reasons.CauseRefused},
 		{"", bare, 0, reasons.CauseFailed},
 	} {
-		ui.Outcomes = c.told
+		ui.SwapOutcomes(c.told)
 		got := outcomesOf(asking{verb: names.Park}, c.name, c.code, "")
 		if len(got) == 0 || got[0].Reason != c.want {
 			t.Errorf("a run of %q told %+v exiting %d answers %+v, want the reason %q", c.name, c.told, c.code, got, c.want)

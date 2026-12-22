@@ -31,6 +31,39 @@ func TestAWindowsProgramsNameIsGatedAsItsOwn(t *testing.T) {
 	}
 }
 
+// A program is the one a rule names in any case, with no .exe too, and what
+// follows it keeps its case.
+//
+// What it costs when this fails: a push or a merge the phase holds goes out
+// on a system that finds a program in any case.
+func TestAProgramIsGatedInAnyCase(t *testing.T) {
+	t.Parallel()
+	pushes, merges, builds, clones := "git push *", "gh pr merge *", "C:/*/MSBuild *", "Hub clone *"
+	for _, c := range []struct{ line, rule string }{
+		{"GIT push origin main", pushes},
+		{"Git -C ../shop push", pushes},
+		{"/usr/bin/GIT push", pushes},
+		{`'C:\tools\git\cmd\git' push`, pushes},
+		{"env GIT push", pushes},
+		{"GH pr merge 7", merges},
+		{"Gh.Exe pr merge 7", merges},
+		{"c:/tools/msbuild site.sln", builds},
+		{"hub clone shop", clones},
+		{"GIT status", ""},
+		{"git PUSH", ""},
+		{"gh pr MERGE 7", ""},
+		{"NOTGIT push", ""},
+		{"/usr/bin/GITK push", ""},
+	} {
+		if rule, _, err := Gated([]string{pushes, merges, builds, clones}, c.line); err != nil || rule != c.rule {
+			t.Errorf("%q: gated by %q (%v), want %q", c.line, rule, err, c.rule)
+		}
+	}
+	if !Match("git commit --no-verify *", Words([]string{"GIT", "commit", "--no-verif"})) {
+		t.Error("git in capitals does not read a flag as git does")
+	}
+}
+
 // A line no shell reads is held where it names a gated program with .exe.
 //
 // What it costs when this fails: on Windows a push goes out behind a line the

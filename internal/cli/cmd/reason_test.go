@@ -17,14 +17,15 @@ import (
 // ending or as it returned, with its exit code and what it printed.
 func causeOf(t *testing.T, f func() int) (reasons.Token, int, string) {
 	t.Helper()
-	ended, cause := ui.Ended, ui.Cause
-	t.Cleanup(func() { ui.Ended, ui.Cause = ended, cause })
-	ui.Ended, ui.Cause = nil, ""
+	ended, cause := ui.Ended.Load(), ui.Cause.Load()
+	t.Cleanup(func() { ui.Ended.Store(ended); ui.Cause.Store(cause) })
+	ui.Ended.Store(nil)
+	ui.Cause.Store("")
 	out, code := capture(t, f)
-	if ui.Ended != nil && ui.Ended.Reason() != "" {
-		return ui.Ended.Reason(), code, out
+	if e := ui.Ended.Load(); e != nil && e.Reason() != "" {
+		return e.Reason(), code, out
 	}
-	return ui.Cause, code, out
+	return ui.Cause.Load(), code, out
 }
 
 // The token an apply's ending names reaches the caller's terminal through

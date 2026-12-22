@@ -16,13 +16,14 @@ import (
 
 // Every database the store opens, a fleet's, the machine's and one in
 // memory, runs on its share of the machine: spec's defaults, one thread
-// and the machine's bound or a fleet's, or the share it is opened on, on
-// each connection of its pool, and no SET gives it more.
+// and the machine's bound or a fleet's, or the share it is opened on, with
+// no async thread beside it, on each connection of its pool, and no SET
+// gives it more.
 //
 // What it costs when this fails: each database takes DuckDB's defaults, a
-// thread per core and most of the machine's memory, or a bound far above
-// what it holds, so the Engine's databases together may take the cores and
-// the memory the agents need.
+// thread per core, four async threads more per core and most of the
+// machine's memory, or a bound far above what it holds, so the Engine's
+// databases together may take the cores and the memory the agents need.
 func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -73,15 +74,18 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = c.Close() }()
-			var threads int64
+			var threads, async int64
 			var memory string
-			if err := c.QueryRowContext(ctx, "SELECT current_setting('threads'), current_setting('memory_limit')").Scan(&threads, &memory); err != nil {
+			if err := c.QueryRowContext(ctx, "SELECT current_setting('threads'), current_setting('async_threads'), current_setting('memory_limit')").Scan(&threads, &async, &memory); err != nil {
 				t.Fatalf("%s database: %v", name, err)
+			}
+			if async != 0 {
+				t.Errorf("%s database, connection %d: %d async threads, want none", name, i+1, async)
 			}
 			if threads != b.threads || memory != want {
 				t.Errorf("%s database, connection %d: threads %d and memory_limit %s, want %d and %s", name, i+1, threads, memory, b.threads, want)
 			}
-			for _, set := range []string{"SET threads = 8", "SET memory_limit = '8GB'"} {
+			for _, set := range []string{"SET threads = 8", "SET async_threads = 8", "SET memory_limit = '8GB'"} {
 				if _, err := c.ExecContext(ctx, set); err == nil {
 					t.Errorf("%s database took %q: its share is not locked", name, set)
 				}

@@ -90,8 +90,8 @@ func TestARestoreFromNoDatabaseChangesNothing(t *testing.T) {
 // failing is a restore's last step on a full disk.
 func failing(string, string) error { return errors.New("no room") }
 
-// copyOpen copies a file of an open database, as a hard stop would leave it.
-func copyOpen(t *testing.T, from, to string) {
+// copied copies a file no process holds.
+func copied(t *testing.T, from, to string) {
 	t.Helper()
 	b, err := os.ReadFile(from)
 	if err != nil {
@@ -107,28 +107,28 @@ func copyOpen(t *testing.T, from, to string) {
 func TestARestoreThatFailsAtTheEndLosesNothing(t *testing.T) {
 	t.Parallel()
 	dir, stopped := isolate.TempDir(t), isolate.TempDir(t)
-	live, backup := filepath.Join(dir, "live.duckdb"), filepath.Join(dir, "backup.duckdb")
-	w, err := OpenWriter(t.Context(), live)
+	whole, backup := filepath.Join(dir, "whole.duckdb"), filepath.Join(dir, "backup.duckdb")
+	w, err := OpenWriter(t.Context(), filepath.Join(dir, "empty.duckdb"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Backup(t.Context(), backup); err != nil {
+	if err := errors.Join(w.Backup(t.Context(), backup), w.Close()); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.Claim(t.Context(), "since", "field", "value", "test", spec.Unknown); err != nil {
-		t.Fatal(err)
-	}
+	// a hard stop leaves the writes in the database's log
 	database := filepath.Join(stopped, "fleet.duckdb")
-	copyOpen(t, live, database)
-	copyOpen(t, live+".wal", database+".wal")
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
+	killAt(t, killMarker, "after-commit", database)
+	copied(t, database, whole)
+	copied(t, database+".wal", whole+".wal")
+	want := shape(t, whole)
+	if slices.Equal(want, shape(t, backup)) {
+		t.Fatal("the stopped database holds no write the backup lacks, so this proves nothing")
 	}
 
 	if kept, err := restore(t.Context(), backup, database, time.Unix(0, 0), failing); err == nil || kept != "" {
 		t.Fatalf("a restore whose last step failed: kept %q, %v", kept, err)
 	}
-	if got, want := shape(t, database), shape(t, live); !slices.Equal(got, want) {
+	if got := shape(t, database); !slices.Equal(got, want) {
 		t.Errorf("the database lost writes:\n%v\nwant\n%v", got, want)
 	}
 	if got := names(t, stopped); !slices.Equal(got, []string{"fleet.duckdb"}) {

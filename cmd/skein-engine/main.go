@@ -7,7 +7,8 @@
 // "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
-// `skein engine worker --apply --fleet <roster>`, and lets them go, says
+// `skein engine worker --apply --fleet <roster>`, or a loop in its own
+// process where SKEIN_ENGINE_LOOPS is inside, and lets them go, says
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
@@ -33,17 +34,20 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
 	goversion "github.com/birdtable/go-run/version"
 
+	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/adapters/probe"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/cli/cmd"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -54,6 +58,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -94,13 +99,15 @@ func versionLine(stamped, commit string) string {
 }
 
 func main() {
+	engineclient.NameSelf(name)
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
 		if len(args) == 1 && args[0] == "--version" {
 			_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
 			return 0
 		}
-		stop := dayLog(os.Getenv)
+		stop := sync.OnceFunc(dayLog(os.Getenv))
 		defer stop()
+		flushLog = stop
 		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
@@ -167,13 +174,42 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
 	machine := event.LocalMachine()
 	useInbox(machine)
-	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+	wireHolds()
+	rows, own := &ownRows{}, withoutUnit(os.Environ())
+	wireSeams(rows, d.State, say)
+	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
+	var last func(fleet string) (spec.EngineRound, bool) // nil with a worker process a fleet, which tells its rounds at the door
+	switch on, err := runsLoops(getenv); {
+	case err != nil:
+		say("%v", err)
+	case on:
+		logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
+		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
+		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
+		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
+		work, answers = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers)
+		last = rounds.of
+		say("%s=%s: the fleets' loops run in this process", loopsEnv, loopsInside)
+	}
+	if err := unwired(d.State); err != nil {
+		say("does not start: %v", err)
+		return 1
+	}
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
 	c := process.Config{
-		Lock:   filepath.Join(d.State, process.LockName),
-		Folder: door.Dir(sockets),
-		Record: func(addr string) error { return door.Record(d.State, addr) },
+		Lock:    filepath.Join(d.State, process.LockName),
+		Abandon: endNow,
+		Folder:  door.Dir(sockets),
+		Record: func(addr string) error {
+			if err := door.Record(d.State, addr); err != nil {
+				return err
+			}
+			if err := engineclient.ClearRestart(d.State); err != nil { // it is back
+				say("%v", err)
+			}
+			return nil
+		},
 		Listening: func(addr string) {
 			say("listening at %s", addr)
 			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again
@@ -181,16 +217,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      held,
+		HandRows:       rows.hand,
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
-		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
+		Workers:        work,
+		LastRound:      last,
+		OwnCall:        engineclient.OwnCall,
 		StartedBy:      startedBy(getenv),
 		Say:            say,
 		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
-		Decide:         decide(getenv, skein),
+		Decide:         answers,
 		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
@@ -198,7 +237,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
 		ProbeLine:      ledger.ProbeLine,
-		Wake:           wakes(skein, withoutUnit(os.Environ())),
+		Wake:           wakes(skein, own),
 		Compact:        compactRule(d),
 		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,
@@ -220,10 +259,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Alive:       proc.Alive,
 		Jobs:        jobRuns(d),
 		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
+		LastStop:    engineclient.TracesAt(d.State).LastStop,
+		Build:       versionLine(version, commit),
 		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
 			return unsent.TakeInProject(d.State, fleet, put)
 		},
 	}
+	c.Stopped = marksRestart(c.StartedBy, d.State, c.Stopped)
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {
 		say("%v: it ends, and its login unit starts the new one", why)
@@ -299,6 +341,20 @@ func settled(ctx context.Context, moved <-chan struct{}, runs []osmachine.Starte
 		if !slices.ContainsFunc(now, func(s osmachine.Started) bool { return s.Changed() != "" }) {
 			return true
 		}
+	}
+}
+
+// marksRestart is stopped, which first leaves the mark of a planned restart
+// where this run, by, is its login unit's and ends since its program was
+// replaced: the unit starts the new one. With no unit nothing does, so none
+// is left.
+func marksRestart(by, state string, stopped func(spec.EngineStop) error) func(spec.EngineStop) error {
+	return func(s spec.EngineStop) error {
+		var err error
+		if s.Reason == spec.EngineStopReplaced && by == spec.EngineStartedByService {
+			err = engineclient.MarkRestart(state, s.At)
+		}
+		return errors.Join(err, stopped(s))
 	}
 }
 
