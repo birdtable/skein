@@ -162,7 +162,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		d := ans.Derived
 		s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
 		s.NoSession = len(mine) == 0 && p.Unreadable == 0
-		s.LedgerDown = a.BindingErr == nil && errors.Is(ledgerErr, spec.ErrEngineDown)
+		s.LedgerDown = ledgerDown(a, ledgerErr)
 		if ans.Unended {
 			s.Started = in.lastStart(lines, m.Name)
 		}
@@ -192,6 +192,12 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 	}
 	out.Others, out.Elsewhere = r.others(in.Folders, p.Unmatched)
 	return out
+}
+
+// ledgerDown is whether a's binding was read and its ledger was not, for the
+// Engine being down alone.
+func ledgerDown(a observed.Agent, ledgerErr error) bool {
+	return a.BindingErr == nil && errors.Is(ledgerErr, spec.ErrEngineDown)
 }
 
 // runtimeSays is a's state from the runtime's list or its records alone,
