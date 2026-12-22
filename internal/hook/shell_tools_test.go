@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestTheGateHoldsEveryShellTool(t *testing.T) { //nolint:paralleltest // ser
 		t.Errorf("a push through Monitor: %q", r)
 	}
 	y := newFixture(t, "builder-2", "paused")
-	if y.run("PreToolUse", GuardGate, shell(guard.MonitorTool, "tail -f build.log | grep --line-buffered FAIL")); denied(t, y) != "" || y.phase.Calls != 0 || len(y.events) != 0 {
+	if y.run("PreToolUse", GuardGate, shell(guard.MonitorTool, "tail -f build.log | grep --line-buffered FAIL")); denied(t, y) != "" || y.phase.Calls != 0 || !slices.Equal(y.kinds(), []string{"tool.before"}) {
 		t.Errorf("a harmless Monitor command was denied, or read the phase (%d)", y.phase.Calls)
 	}
 	for _, phase := range []string{"paused", "building"} {

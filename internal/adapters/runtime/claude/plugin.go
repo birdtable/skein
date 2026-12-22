@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -56,7 +57,9 @@ type hooksFile struct {
 // each closed guard is a PreToolUse entry on its tools with Claude's own
 // switch, onFailure "block" (v2.1.295+), so a hook that can't start, times
 // out or exits with anything but 0 or 2 does what exit 2 does (R9). No other
-// entry carries it (T-14).
+// entry carries it (T-14). The plain PreToolUse entry leaves out the tools a
+// closed guard is asked about (everyToolBut), whose entry records the step
+// as the plain one would, so a tool call starts one hook process.
 func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 	if !filepath.IsAbs(s.Program) {
 		return nil, fmt.Errorf("the plugin runs skein by an absolute path, and %q is not one", s.Program)
@@ -82,6 +85,9 @@ func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 				w.AsyncRewake = true
 				g.Hooks = append(g.Hooks, w)
 			}
+		}
+		if ev == eventPreToolUse {
+			g.Matcher = everyToolBut(s.Closed)
 		}
 		h.Hooks[ev] = []group{g}
 	}
@@ -168,4 +174,27 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// everyToolBut is the matcher of every tool but those closed's entries
+// match, sorted: "" (every tool) where there are none. Claude reads a
+// matcher with more than letters and | as a regular expression over the
+// whole tool name, and a negative lookahead holds there: with
+// ^(?!(Bash|Monitor|PowerShell)$) a Bash call ran only the gate's entry and
+// a Read only the plain one (claude -p, 2.1.348, by hand: the tests run no
+// claude).
+func everyToolBut(closed map[string]string) string {
+	var tools []string
+	for _, word := range sortedKeys(closed) {
+		for t := range strings.SplitSeq(closed[word], "|") {
+			if t != "" && !slices.Contains(tools, t) {
+				tools = append(tools, t)
+			}
+		}
+	}
+	if len(tools) == 0 {
+		return ""
+	}
+	slices.Sort(tools)
+	return "^(?!(" + strings.Join(tools, "|") + ")$)"
 }

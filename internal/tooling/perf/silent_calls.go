@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 	"sync/atomic"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -40,7 +42,8 @@ const (
 // of tool: each handler of each group whose matcher takes the tool, a
 // group with none taking every tool. Claude's matcher is a regular
 // expression over the whole tool name, where plain names joined by | are
-// each an exact match.
+// each an exact match, and ^(?!(A|B)$) takes every tool but those named,
+// a lookahead Go's regexp does not compile, so it is read here by its form.
 func HookEntries(hooksJSON []byte, event, tool string) (int, error) {
 	var f struct {
 		Hooks map[string][]struct {
@@ -54,17 +57,33 @@ func HookEntries(hooksJSON []byte, event, tool string) (int, error) {
 	n := 0
 	for _, g := range f.Hooks[event] {
 		if g.Matcher != "" && g.Matcher != "*" {
-			re, err := regexp.Compile("^(?:" + g.Matcher + ")$")
+			takes, err := MatcherTakes(g.Matcher, tool)
 			if err != nil {
-				return 0, fmt.Errorf("perf: hooks.json matcher %q: %w", g.Matcher, err)
+				return 0, err
 			}
-			if !re.MatchString(tool) {
+			if !takes {
 				continue
 			}
 		}
 		n += len(g.Hooks)
 	}
 	return n, nil
+}
+
+// allBut is a matcher that takes every tool but the names it lists.
+var allBut = regexp.MustCompile(`^\^\(\?!\(([A-Za-z0-9_|]+)\)\$\)$`)
+
+// MatcherTakes is whether a hooks.json matcher other than none or "*"
+// takes tool, as Claude reads it (HookEntries).
+func MatcherTakes(matcher, tool string) (bool, error) {
+	if m := allBut.FindStringSubmatch(matcher); m != nil {
+		return !slices.Contains(strings.Split(m[1], "|"), tool), nil
+	}
+	re, err := regexp.Compile("^(?:" + matcher + ")$")
+	if err != nil {
+		return false, fmt.Errorf("perf: hooks.json matcher %q: %w", matcher, err)
+	}
+	return re.MatchString(tool), nil
 }
 
 // CallRuns counts the processes started at the seams it wraps, for the

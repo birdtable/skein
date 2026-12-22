@@ -44,6 +44,14 @@ func run(runtime, event, guard string, d Deps) (code int) {
 		return 0
 	}
 	if guard != "" {
+		if event == EvPreToolUse && err == nil && d.Env.Skein() {
+			// the plain entry's matcher leaves this guard's tools out: its
+			// work is done here, so the call is asked once. A deny it wrote
+			// is the call's answer; the guard is not asked.
+			if _, denied := toolBefore(in, d); denied {
+				return 0
+			}
+		}
 		return runGuard(guard, in, err, d)
 	}
 	if err != nil || !d.Env.Skein() {
