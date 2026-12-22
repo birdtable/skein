@@ -157,16 +157,6 @@ The packages that read the machine (the adapters, the binary's runners, and the 
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.
 
-## Tests on Windows
-
-No push, pull request or release runs a test on Windows. `windows-tests.yml` does, by hand
-(`gh workflow run windows-tests.yml`), on a hosted runner: each package `gate/windows.txt` lists, under
-the seconds its row gives it. It is red on a failed test, on a skipped one, and on a package none of whose
-tests passed, so a test that skips because the runner lacks a program never reads as green.
-
-A package joins the list once a hosted run was green on it. `-f packages="./internal/x ./internal/y"`
-tries packages the list does not hold, each for at most `-f limit=<seconds>` (300 unset).
-
 ## A test's temp folder
 
 A test makes its folders with `isolate.TempDir(t)` (`internal/tooling/isolate`), which is
