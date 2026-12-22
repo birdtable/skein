@@ -16,7 +16,7 @@ func TestAWatchedProcessIsToldAsItEnds(t *testing.T) {
 	t.Parallel()
 	c := exec.CommandContext(t.Context(), "sleep", "30")
 	if err := c.Start(); err != nil {
-		t.Skip("no sleep to start:", err)
+		t.Fatalf("start sleep, the process watched: %v", err)
 	}
 	pid := c.Process.Pid
 	ended := false
@@ -30,7 +30,7 @@ func TestAWatchedProcessIsToldAsItEnds(t *testing.T) {
 	defer end()
 	w, err := WatchExits(t.Context())
 	if errors.Is(err, errors.ErrUnsupported) {
-		t.Skip("this system gives no notice:", err)
+		t.Skip("this system gives no notice:", err) //nolint:forbidigo // tests.admission.5: a system with no notice of an exit refuses the watch, and the round sees the ends there
 	}
 	if err != nil {
 		t.Fatal(err)

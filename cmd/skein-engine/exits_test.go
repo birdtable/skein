@@ -25,7 +25,7 @@ func TestTheEngineKeepsAKilledSessionsAgentAsStopped(t *testing.T) {
 	c := engineclient.AtSocket(filepath.Join(getenv("XDG_STATE_HOME"), "skein"))
 	session := exec.CommandContext(t.Context(), "sleep", "60")
 	if err := session.Start(); err != nil {
-		t.Skip("no sleep to start:", err)
+		t.Fatalf("start sleep, the session's process: %v", err)
 	}
 	killed := false
 	kill := func() {
@@ -60,12 +60,12 @@ func TestTheEngineKeepsAKilledSessionsAgentAsStopped(t *testing.T) {
 		}
 		return rows[0].State
 	}
-	time.Sleep(200 * time.Millisecond) // long enough for a wrong end to be kept
+	time.Sleep(200 * time.Millisecond) //nolint:forbidigo // long enough for a wrong end to be kept: nothing signals an end that was not
 	if got := state(); got != spec.AgentRunning {
 		t.Fatalf("builder-2 is %s while its process runs", got)
 	}
 	kill()
-	for limit := time.Now().Add(10 * time.Second); state() != spec.AgentStopped; time.Sleep(20 * time.Millisecond) {
+	for limit := time.Now().Add(10 * time.Second); state() != spec.AgentStopped; time.Sleep(20 * time.Millisecond) { //nolint:forbidigo // sleep-polls: waits on a real child process, which synctest can't hold
 		if time.Now().After(limit) {
 			t.Fatal("builder-2 is still running 10 s after its process was killed")
 		}

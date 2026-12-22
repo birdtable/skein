@@ -85,9 +85,9 @@ func await(t *testing.T, c <-chan string, what string) string {
 
 // watching runs the watch of w over acme, db its database, until the test
 // ends, and is its fleets and what it said once it has stopped.
-func watching(t *testing.T, db *boundDB, w *madeWatch, with func(*Fleets)) (fl *Fleets, stop func() []string) {
+func watching(t *testing.T, db *boundDB, w *madeWatch, with func(*Fleets)) (*Fleets, func() []string) {
 	t.Helper()
-	fl = NewFleets(time.Now)
+	fl := NewFleets(time.Now)
 	fl.dbs["acme"] = db
 	if with != nil {
 		with(fl)
@@ -100,7 +100,7 @@ func watching(t *testing.T, db *boundDB, w *madeWatch, with func(*Fleets)) (fl *
 		fl.watchExits(ctx, Config{Exits: func(context.Context) (ExitWatch, error) { return w, nil },
 			Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }}, time.Now)
 	}()
-	stop = func() []string { cancel(); <-done; return said }
+	stop := func() []string { cancel(); <-done; return said }
 	t.Cleanup(func() { stop() })
 	return fl, stop
 }
