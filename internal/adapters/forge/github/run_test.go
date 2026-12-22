@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,7 +13,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/filestest"
-	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // fakeScript is a gh that runs body, written for this test: SKEIN_GH names it.
@@ -65,7 +67,9 @@ func TestAHungGhIsEndedWithItsChildAtTheDeadline(t *testing.T) { //nolint:parall
 	case <-time.After(5 * time.Second):
 		b, _ := os.ReadFile(pidFile)
 		if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
-			_, _ = proc.EndTree(pid, 0)
+			if _, err := standin.Note(pid).End(0); errors.Is(err, standin.ErrStartUnread) {
+				t.Error(err)
+			}
 		}
 		t.Fatalf("gh's child %s outlived the read", strings.TrimSpace(string(b)))
 	}
