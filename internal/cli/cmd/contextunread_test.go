@@ -20,9 +20,19 @@ func TestAnUnreadContextReachesTheWatch(t *testing.T) {
 	r := newFleetRound(d, &formation.Formation{Project: "acme"}, machine.Config{}, window{}, time.Now())
 	low := 1000
 	var g fleet
-	g.gatherAgent(context.Background(), r, formation.Agent{Name: "builder"}, AgentStatus{Context: &low})
-	g.gatherAgent(context.Background(), r, formation.Agent{Name: "builder-2"}, AgentStatus{})
-	if want := map[string]bool{"builder-2": true}; !maps.Equal(g.contextUnread, want) {
+	for name, s := range map[string]AgentStatus{
+		"read":            {State: "working", Context: &low},
+		"unread":          {State: "working"},
+		"unknown":         {},
+		"held-unread":     {State: "held by you"},
+		"exited-unread":   {State: "exited"},
+		"unknown-but-low": {Context: &low},
+	} {
+		g.gatherAgent(context.Background(), r, formation.Agent{Name: name}, s)
+	}
+	// an agent that is down has no climb to keep open; one whose state was not
+	// read may be running, and is not told twice for it
+	if want := map[string]bool{"unread": true, "unknown": true, "unknown-but-low": true}; !maps.Equal(g.contextUnread, want) {
 		t.Errorf("contexts unread: %v, want %v", g.contextUnread, want)
 	}
 	said := contextsUnread([]string{"the session list: unread", "the agents' contexts: skein-engine did not answer"})

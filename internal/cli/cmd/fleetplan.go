@@ -152,6 +152,7 @@ func where(a plan.Action) string {
 // planFor reads fl and plans, with the home and account of every start and
 // queued one; an unread plan has been printed, failed.
 func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
+	fl.aheadPhase(ctx)
 	end := runcost.Trace("step fleet read")
 	fl.readAndPut(ctx)
 	end()

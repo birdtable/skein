@@ -1,0 +1,1 @@
+- The small hook program, cmd/skein-hook, is built and gated but not yet shipped or run by any session: a person running skein notices nothing until the plugin runs it.

@@ -69,6 +69,9 @@ type Crew struct {
 	// kept across them (live_kept.go); nil, a command's own plan, keeps
 	// nothing.
 	Lived LiveKept
+	// Again reads one agent again just before a park or a stand-down acts
+	// on what the crew read of it (again.go); nil reads nothing again.
+	Again ReadAgain
 	// PastLimit and Account are the command's --past-limit and --account:
 	// the read marks each roster agent with them, so every plan the
 	// command makes asks again.
