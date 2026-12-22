@@ -5,6 +5,8 @@ package formation
 // files.
 
 import (
+	"fmt"
+
 	domainroster "github.com/birdtable/skein/internal/domain/roster" // a test of this package names a const roster
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tomllines"
@@ -15,6 +17,11 @@ import (
 func Parse(path string, b []byte) (*Formation, error) {
 	doc, err := tomllines.Doc(path, "project", b)
 	if err != nil {
+		// A [launcher] table beside the roster's own launcher = "tmux" is a key
+		// set twice, which names nothing the person can do about it.
+		if at, ok := tomllines.LinesOf(b).Headers["launcher"]; ok {
+			return nil, fmt.Errorf("%s:%d: %s", path, at, domainroster.LauncherIsTheMachines())
+		}
 		return nil, err
 	}
 	return domainroster.Build(doc, b, beside{})

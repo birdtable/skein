@@ -67,25 +67,9 @@ func Build(doc spec.Doc, src []byte, beside Beside) (*Formation, error) {
 // newer skein still reads here. [defaults] is a map: config checks
 // its keys, with the nearest name. A value of the wrong kind is refused.
 func (f *Formation) tell(found []spec.Finding) error {
-	type told struct {
-		row
-		wrong string
-	}
 	var all []told
 	for _, x := range found {
-		key, v := locate(f.doc, x.Path)
-		if x.Want == "" {
-			for _, r := range unknownIn(key, v, x.Line) {
-				all = append(all, told{row: r})
-			}
-			continue
-		}
-		x.Path = strings.Join(key, ".")
-		msg := x.String()
-		if x.Path == "launcher" && v.Kind == spec.ValueTable {
-			msg = "[launcher] is a table of machine.toml's: " + SSHIsTheMachines() // the machine's shape, written in a roster
-		}
-		all = append(all, told{row: row{key, x.Line}, wrong: msg})
+		all = append(all, toldOf(f.doc, x)...)
 	}
 	slices.SortStableFunc(all, func(a, b told) int { return a.line - b.line })
 	var errs []error
@@ -114,6 +98,37 @@ func (f *Formation) tell(found []spec.Finding) error {
 		f.unknown = append(f.unknown, keyclass.Unknown{Line: t.line, Msg: msg})
 	}
 	return errors.Join(errs...)
+}
+
+// A told is one thing to say of a row: what is wrong with its value, or "" for
+// a key skein does not know.
+type told struct {
+	row
+	wrong string
+}
+
+// toldOf is what to tell of x, one finding of doc.
+func toldOf(doc spec.Doc, x spec.Finding) []told {
+	key, v := locate(doc, x.Path)
+	if x.Want == "" {
+		var out []told
+		for _, r := range unknownIn(key, v, x.Line) {
+			out = append(out, told{row: r})
+		}
+		return out
+	}
+	x.Path = strings.Join(key, ".")
+	msg := x.String()
+	if x.Path == "launcher" && v.Kind == spec.ValueTable {
+		msg = LauncherIsTheMachines()
+	}
+	return []told{{row: row{key, x.Line}, wrong: msg}}
+}
+
+// LauncherIsTheMachines is the refusal of a [launcher] table, the machine's
+// shape, written in a roster.
+func LauncherIsTheMachines() string {
+	return "[launcher] is a table of machine.toml's: " + SSHIsTheMachines()
 }
 
 // A row is a key of the file, its whole path without an [[x]] block's index,
@@ -169,17 +184,12 @@ func locate(doc spec.Doc, path string) ([]string, spec.Value) {
 	at := spec.Value{Kind: spec.ValueTable, Table: &doc.Root}
 	for path != "" {
 		var part string
-		if q, err := strconv.QuotedPrefix(path); err == nil {
-			part, _ = strconv.Unquote(q) // QuotedPrefix found it whole
-			path = strings.TrimPrefix(path[len(q):], ".")
-		} else {
-			part, path, _ = strings.Cut(path, ".")
-		}
-		i, _ := strconv.Atoi(part)
+		part, path = cutKey(path)
+		i, err := strconv.Atoi(part)
 		switch {
-		case at.Kind == spec.ValueTables && i < len(at.Tables):
+		case err == nil && at.Kind == spec.ValueTables && i < len(at.Tables):
 			at = spec.Value{Kind: spec.ValueTable, Table: at.Tables[i]}
-		case at.Kind == spec.ValueList && i < len(at.List):
+		case err == nil && at.Kind == spec.ValueList && i < len(at.List):
 			at = at.List[i]
 		default:
 			key = append(key, part)
@@ -187,6 +197,18 @@ func locate(doc spec.Doc, path string) ([]string, spec.Value) {
 		}
 	}
 	return key, at
+}
+
+// cutKey is the first key of a finding's path, its quotes read as TOML's, and
+// the path after it.
+func cutKey(path string) (key, rest string) {
+	if q, err := strconv.QuotedPrefix(path); err == nil {
+		if key, err = strconv.Unquote(q); err == nil {
+			return key, strings.TrimPrefix(path[len(q):], ".")
+		}
+	}
+	key, rest, _ = strings.Cut(path, ".")
+	return key, rest
 }
 
 // linesOf is the line of each key of doc by its path, as LineOf reads them:
