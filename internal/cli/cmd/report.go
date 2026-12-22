@@ -142,8 +142,8 @@ type fleet struct {
 	// its wait on a person or its held notes, zero where none waits on a
 	// time (watch.Due)
 	due plan.Due
-	// contextUnread is the agents whose context was not read, which is not
-	// one read and low
+	// contextUnread is the running agents whose context was not read, which
+	// is not one read and low, and the agents whose state was not read
 	contextUnread map[string]bool
 	// quietUnread is the idle agents whose folder the round left unread
 	quietUnread map[string]bool
@@ -228,7 +228,9 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 		session = b.SessionID
 	}
 	g.agents = append(g.agents, ra)
-	if s.Context == nil {
+	// an agent known to be down has no climb to keep open; one whose state
+	// was not read may be running
+	if ra.State == contract.Unknown || ra.State.Running() && s.Context == nil {
 		if g.contextUnread == nil {
 			g.contextUnread = map[string]bool{}
 		}

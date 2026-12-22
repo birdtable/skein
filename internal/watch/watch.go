@@ -244,9 +244,11 @@ func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []F
 // the rate it rose, whichever came first. It is told, and its lead, one
 // note each for the climb, which Since dates from the first of the two, so
 // the other coming later tells no one again; a compaction ends the climb,
-// and the next is told again.
+// and the next is told again. Only a running session is warned of: one held,
+// parked, exited or never started has a count that no longer moves and
+// nothing to write before a compaction.
 func contextFinding(a Agent) []Finding {
-	if a.ContextPast.IsZero() {
+	if a.ContextPast.IsZero() || !a.State.Running() {
 		return nil
 	}
 	lead := a.Parent
@@ -327,7 +329,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		case a.Note == "":
 			kind = Waiting
 		}
-		since := lastOf(mine, spec.SpoolAttention)
+		since := waitSince(a, mine)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
 		switch {
 		case need == dialogOpen:
@@ -339,7 +341,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		case since != nil:
 			f.Since = since.TS
 			f.Operator = now.Sub(since.TS) >= th.WaitAfter
-		case a.Session == "" && !a.Started.IsZero():
+		case datedByStart(a):
 			f.Since = a.Started
 			f.Operator = now.Sub(a.Started) >= th.WaitAfter
 		}
@@ -512,6 +514,23 @@ func Due(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.
 	return at, why
 }
 
+// waitSince is the attention event a's wait is dated by, nil for none. A
+// wait skein read from the pane (contract.AtDialog) has none: the session's
+// events did not tell it, and dating it by them would give a new episode,
+// and a new note, with nothing changed.
+func waitSince(a Agent, mine []spec.SpoolEvent) *spec.SpoolEvent {
+	if a.Note == contract.AtDialog {
+		return nil
+	}
+	return lastOf(mine, spec.SpoolAttention)
+}
+
+// datedByStart is whether a's wait, with no attention event, began with its
+// start: it has no session yet, or skein read the wait from its pane.
+func datedByStart(a Agent) bool {
+	return (a.Session == "" || a.Note == contract.AtDialog) && !a.Started.IsZero()
+}
+
 // waitDue is when a's wait on a person reaches the operator, th.WaitAfter
 // past its attention event, or past its start where it has no session yet,
 // as assessState tells it. Zero where a waits on no person, or where its
@@ -520,10 +539,10 @@ func waitDue(a Agent, events []spec.SpoolEvent, th Thresholds) time.Time {
 	if a.State != contract.WaitingOnYou || strings.HasPrefix(a.Note, contract.NeedTrust) {
 		return time.Time{}
 	}
-	if since := lastOf(eventsOf(a, events), spec.SpoolAttention); since != nil {
+	if since := waitSince(a, eventsOf(a, events)); since != nil {
 		return since.TS.Add(th.WaitAfter)
 	}
-	if a.Session == "" && !a.Started.IsZero() {
+	if datedByStart(a) {
 		return a.Started.Add(th.WaitAfter)
 	}
 	return time.Time{}

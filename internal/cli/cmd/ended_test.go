@@ -268,7 +268,7 @@ func TestALivePaneWithNoSessionIsNeverStopped(t *testing.T) {
 	}
 	swap(t, &bootGrace, 0)
 	for _, a := range read() {
-		if a.State != string(contract.WaitingOnYou) || a.Note != AtDialog {
+		if a.State != string(contract.WaitingOnYou) || a.Note != contract.AtDialog {
 			t.Errorf("%s, its pane running past the grace: %+v", a.Name, a)
 		}
 	}

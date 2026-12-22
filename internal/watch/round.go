@@ -47,7 +47,7 @@ type Deps struct {
 	// fleet that failed: it tells them and closes no notice of anything
 	// else, which it could not see.
 	Only bool
-	// ContextUnread names the agents whose context the round did not read:
+	// ContextUnread names the agents whose context, or state, the round did not read:
 	// it finds no warning of theirs, and closes none.
 	ContextUnread map[string]bool
 	// QuietUnread names the agents whose folder the round left unread
