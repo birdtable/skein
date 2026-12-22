@@ -116,18 +116,34 @@ func TestALeadThatRunsIsToldOnceThatItsFleetIsNotKept(t *testing.T) {
 	}
 }
 
-// A lead whose row says it was parked since its session was bound is left
-// no note, though a process holds its pid.
+// A lead parked or stopped since its session was bound is left no note,
+// though a process holds its pid, nor is one whose process is unread or
+// unnamed; the same goes for the writer of a held line, which stays to be
+// told.
 //
-// What it costs when this fails: a park is undone by a notice (R1).
-func TestAParkedLeadIsLeftNoNote(t *testing.T) {
+// What it costs when this fails: a park or a stop is undone by a notice (R1).
+func TestAnAgentThatDoesNotRunIsLeftNoNote(t *testing.T) {
 	t.Parallel()
-	p := newTelling()
-	p.db.agents = []spec.AgentState{{Project: "acme", Agent: "hub", Machine: "box", State: spec.AgentParked, Since: p.now}}
-	p.rounds(t, p.engine(t), 10*time.Minute)
-	if len(p.box) != 0 {
-		t.Errorf("a parked lead is left %v", p.box)
+	unread := 13
+	for name, set := range map[string]func(p *telling){
+		"parked":  func(p *telling) { p.db.agents = hubIs(spec.AgentParked, p.now) },
+		"stopped": func(p *telling) { p.db.agents = hubIs(spec.AgentStopped, p.now) },
+		"unread":  func(p *telling) { p.db.bindings[0].PID = &unread },
+		"unnamed": func(p *telling) { p.db.bindings[0].PID = nil },
+	} {
+		p := newTelling()
+		p.lines.lines = []spec.HeldLine{{Project: "acme", ID: "a1", Who: "hub", Text: "NOW (hub): 17:45Z one", Why: "no worker", Since: p.now}}
+		set(p)
+		p.rounds(t, p.engine(t), 10*time.Minute)
+		if len(p.box) != 0 || p.lines.told["a1"] {
+			t.Errorf("hub %s: left %v, its line marked told %v", name, p.box, p.lines.told["a1"])
+		}
 	}
+}
+
+// hubIs is hub's row on this machine, in state since at.
+func hubIs(state string, at time.Time) []spec.AgentState {
+	return []spec.AgentState{{Project: "acme", Agent: "hub", Machine: "box", State: state, Since: at}}
 }
 
 // A fleet on the list that can't be owned gives its leads the reason, the
