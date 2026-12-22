@@ -266,7 +266,7 @@ func (m *Mux) OneAsk() bool {
 func (m *Mux) Orphans(ctx context.Context, project string, declared func(string) bool) ([]spec.Orphan, error) {
 	var all []spec.Orphan
 	for _, n := range m.Names() {
-		found, err := Orphans(ctx, m.By[n], project, declared)
+		found, err := orphansIn(ctx, m.By[n], project, declared)
 		if errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
 			continue
 		}
@@ -295,7 +295,7 @@ func (m *Mux) Moves(ctx context.Context, project string, agents []string) ([]spe
 		if len(by[n]) == 0 {
 			continue
 		}
-		found, err := Moves(ctx, m.By[n], project, by[n])
+		found, err := movesIn(ctx, m.By[n], project, by[n])
 		if errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
 			continue
 		}
@@ -358,9 +358,10 @@ func Layouts(l spec.Launcher, agents []string) ([]spec.LayoutUse, error) {
 	return nil, nil
 }
 
-// Moves is l's, for a launcher whose workspaces have layouts, and none for
-// one whose do not.
-func Moves(ctx context.Context, l spec.Launcher, project string, agents []string) ([]spec.Move, error) {
+// movesIn is l's, for a launcher whose workspaces have layouts, and none
+// for one whose do not: the Mux's ask of each of its launchers.
+// observe.Moves is the read a command makes.
+func movesIn(ctx context.Context, l spec.Launcher, project string, agents []string) ([]spec.Move, error) {
 	if mv, ok := spec.RoleOf[spec.Mover](l); ok {
 		return mv.Moves(ctx, project, agents)
 	}
@@ -397,9 +398,10 @@ func Unseen(l spec.Launcher, project string) ([]spec.UnseenRecord, error) {
 	return nil, nil
 }
 
-// Orphans is l's, for a launcher that leaves something behind, and none for
-// one that does not.
-func Orphans(ctx context.Context, l spec.Launcher, project string, declared func(string) bool) ([]spec.Orphan, error) {
+// orphansIn is l's, for a launcher that leaves something behind, and none
+// for one that does not: the Mux's ask of each of its launchers.
+// observe.Orphans is the read a command makes.
+func orphansIn(ctx context.Context, l spec.Launcher, project string, declared func(string) bool) ([]spec.Orphan, error) {
 	if o, ok := spec.RoleOf[spec.Orphaner](l); ok {
 		return o.Orphans(ctx, project, declared)
 	}
