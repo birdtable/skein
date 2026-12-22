@@ -44,6 +44,9 @@ func (m *Model) View() string {
 	if m.screen == ScreenStart {
 		title, edge, rows = "Start one agent", m.startEdge(), m.startRows(m.height-frameRows)
 	}
+	if m.screen == ScreenNewFleet {
+		title, edge, rows = "New fleet", m.newFleetEdge(), m.newFleetRows()
+	}
 	if m.finding {
 		title, edge, rows = findTitle, "", m.findRows()
 	}
@@ -79,6 +82,9 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
 		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
 	case len(m.world.Fleets) == 0:
+		if m.maker != nil {
+			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. n makes one.", Dim: true})
+		}
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}
 	width := 0
@@ -118,9 +124,11 @@ func agentsOpen(n int) string {
 
 // The key bar's caps and words more than one screen shows.
 const (
-	capEsc   = "esc" // the key that leaves a screen
-	wordOpen = "open"
-	wordMove = "move"
+	capEsc     = "esc" // the key that leaves a screen
+	wordOpen   = "open"
+	wordMove   = "move"
+	wordBack   = "back"
+	wordFleets = "fleets"
 )
 
 // needsHead heads the rows that need a person, on Fleets and an overview.
@@ -190,6 +198,8 @@ func (m *Model) typed() string {
 	case m.help:
 	case m.finding:
 		return m.findTyped()
+	case m.screen == ScreenNewFleet:
+		return m.newFleetTyped()
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStart && m.picked() != "":
@@ -215,17 +225,22 @@ func (m *Model) barKeys() []widgets.Key {
 	case m.help:
 		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
 	case m.finding:
-		return append(out, widgets.Key{Cap: "↵", Words: wordOpen}, widgets.Key{Cap: capEsc, Words: "back"})
+		return append(out, widgets.Key{Cap: "↵", Words: wordOpen}, widgets.Key{Cap: capEsc, Words: wordBack})
 	case m.screen == ScreenStart:
-		esc := "back"
+		esc := wordBack
 		if m.filter != "" {
 			esc = "clear"
 		}
 		return append(out, widgets.Key{Cap: "type", Words: "to filter"}, widgets.Key{Cap: "↑↓", Words: wordMove}, widgets.Key{Cap: capEsc, Words: esc})
+	case m.screen == ScreenNewFleet:
+		out = append(out, m.newFleetKeys()...)
+		if m.nf.typing {
+			return out // q and ? are letters of the folder
+		}
 	case m.screen == ScreenMac:
-		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"})
+		out = append(out, widgets.Key{Cap: capEsc, Words: wordFleets})
 	case m.screen == ScreenFleet:
-		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet", Least: true})
+		out = append(out, widgets.Key{Cap: capEsc, Words: wordFleets}, widgets.Key{Cap: "←→", Words: "fleet", Least: true})
 		if m.acts() > 1 {
 			out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
 		}
@@ -235,7 +250,13 @@ func (m *Model) barKeys() []widgets.Key {
 		out = append(out, find)
 	case len(m.world.Fleets) > 0:
 		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, widgets.Key{Cap: "↵", Words: wordOpen}, find, mac)
+		if m.maker != nil {
+			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
+		}
 	default:
+		if m.maker != nil {
+			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
+		}
 		out = append(out, mac)
 	}
 	for _, b := range keys.For(keys.All) {

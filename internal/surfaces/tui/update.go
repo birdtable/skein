@@ -80,6 +80,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.seeMac(msg)
 	case macTickMsg:
 		return m.readMac(msg.opening)
+	case appliedMsg:
+		m.applied(msg.err)
+	case tea.PasteMsg:
+		m.typeFolder(msg.Content)
 	case ErrMsg:
 		m.err = ""
 		if msg.Err != nil {
@@ -92,6 +96,11 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		a := keys.Lookup(msg.String(), m.scopes()...)
 		if m.screen == ScreenStart && !m.help && m.startKey(a, msg) {
 			return nil
+		}
+		if m.screen == ScreenNewFleet && !m.help {
+			if cmd, took := m.newFleetKey(a, msg); took {
+				return cmd
+			}
 		}
 		return m.press(a)
 	}
@@ -119,10 +128,13 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 		m.back()
 	case keys.OpenMac:
 		return m.openMac()
+	case keys.NewFleet:
+		m.openNewFleet()
 	case keys.Find:
 		m.startFind()
-	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace:
-		// no screen yet takes a park or a job, and a filter takes its own
+	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace, keys.Next, keys.Edit:
+		// no screen yet takes a park or a job, and a filter and the new-fleet
+		// steps take their own
 	}
 	return nil
 }
@@ -136,7 +148,7 @@ func (m *Model) move(a keys.Action) {
 		m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
 	case ScreenFleets:
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
-	case ScreenMac:
+	case ScreenMac, ScreenNewFleet:
 	}
 }
 
@@ -155,7 +167,7 @@ func (m *Model) open() tea.Cmd {
 		if to, ok := m.opens(); ok && to == ScreenStart {
 			return m.openStart(m.fleet)
 		}
-	case ScreenMac, ScreenStart:
+	case ScreenMac, ScreenStart, ScreenNewFleet:
 	}
 	return nil
 }

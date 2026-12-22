@@ -1,0 +1,16 @@
+ :● skein  v0.5.0
+  Fleets  ╎  acme   shop  +2 more
+╭─ New fleet ──────────────────────────────────────────────────── step 3 of 4 ─╮
+│ What it writes                                                               │
+│   In /work/acme:                                                             │
+│   skein.toml  xx                                                             │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ↵  set it up   esc  back   q  quit   ?  help    $ skein init --team 2 --apply

@@ -22,13 +22,15 @@ import (
 type Screen int
 
 // The screens: Fleets, every fleet skein knows, one fleet's overview, This
-// computer: the Engine, the accounts, the disk and the job slots, and the
-// Start screen, which picks one of a fleet's agents to start.
+// computer: the Engine, the accounts, the disk and the job slots, the Start
+// screen, which picks one of a fleet's agents to start, and the new-fleet
+// steps.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
 	ScreenMac
 	ScreenStart
+	ScreenNewFleet
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -59,9 +61,11 @@ type Model struct {
 	mac           []MacRow // the This computer screen, as last read
 	macOpening    int      // counts the times This computer was opened
 	rosterSrc     RosterSource
-	roster        Roster // the Start screen's fleet, as read
-	filter        string // what was typed on the Start screen
-	pickSel       int    // the selected row of the Start screen's agents, -1 for none
+	roster        Roster     // the Start screen's fleet, as read
+	filter        string     // what was typed on the Start screen
+	pickSel       int        // the selected row of the Start screen's agents, -1 for none
+	maker         FleetMaker // makes a new fleet; nil, n does nothing
+	nf            newFleet   // the new-fleet steps, while they are on show
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -126,7 +130,7 @@ func (m *Model) see(w World) {
 	}
 }
 
-// Fleet is the fleet on show, "" on Fleets and This computer.
+// Fleet is the fleet on show, "" on every other screen.
 func (m *Model) Fleet() string {
 	if m.screen == ScreenFleet || m.screen == ScreenStart {
 		return m.fleet
@@ -134,12 +138,13 @@ func (m *Model) Fleet() string {
 	return ""
 }
 
-// on is the tab lit: Fleets, the fleet on show, or "", none, on This computer.
+// on is the tab lit: Fleets, the fleet on show, or "", none, on
+// This computer and the new-fleet steps.
 func (m *Model) on() string {
 	switch m.screen {
 	case ScreenFleet, ScreenStart:
 		return m.fleet
-	case ScreenMac:
+	case ScreenMac, ScreenNewFleet:
 		return ""
 	case ScreenFleets:
 	}
@@ -194,6 +199,9 @@ func (m *Model) screenScopes() []keys.Scope {
 	if m.finding || m.screen == ScreenStart {
 		return []keys.Scope{keys.Typing}
 	}
+	if m.screen == ScreenNewFleet {
+		return m.newFleetScopes()
+	}
 	if m.screen == ScreenFleet {
 		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
 		if _, ok := m.opens(); ok {
@@ -208,6 +216,9 @@ func (m *Model) screenScopes() []keys.Scope {
 		return []keys.Scope{keys.Fleet, keys.All}
 	}
 	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
+	if m.maker != nil {
+		out = append(out, keys.Makes)
+	}
 	if len(m.world.Fleets) > 0 {
 		out = append(out, keys.Finds)
 	}

@@ -22,6 +22,9 @@ const (
 	Tabs   Scope = "tabs"   // a screen under the tabs: ← and → move between them
 	Fleet  Scope = "fleet"  // a screen Fleets opens: esc goes back to it
 	Fleets Scope = "fleets" // the Fleets screen alone: what it opens beside a fleet
+	Makes  Scope = "makes"  // Fleets, where a new fleet can be made
+	Steps  Scope = "steps"  // the new-fleet steps: on and back
+	Folder Scope = "folder" // the step whose folder can be edited
 	Agents Scope = "agents"
 	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
 	Typing Scope = "typing" // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
@@ -48,6 +51,9 @@ const (
 	Find    // the filter over every fleet's agents
 	CloseFind
 	Backspace
+	NewFleet // the new-fleet steps
+	Next     // the next step
+	Edit     // the folder, edited
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -60,23 +66,30 @@ type Binding struct {
 	Foot   bool
 }
 
-// esc is the key that leaves, as bubbletea names it.
-const esc = "esc"
+// The keys that open and leave, as bubbletea names them.
+const (
+	enter = "enter"
+	esc   = "esc"
+)
 
 // Table is every key of every screen, in the order the help overlay lists them.
 func Table() []Binding {
 	return []Binding{
 		{Keys: []string{"q", "ctrl+c"}, Scope: All, Action: Quit, Help: "quit", Foot: true},
 		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help", Foot: true},
-		{Keys: []string{"enter"}, Scope: Move, Action: Open, Help: "open"},
+		{Keys: []string{enter}, Scope: Move, Action: Open, Help: "open"},
 		{Keys: []string{"j", "down"}, Scope: Rows, Action: Down, Help: "move down"},
 		{Keys: []string{"k", "up"}, Scope: Rows, Action: Up, Help: "move up"},
 		{Keys: []string{"h", "left"}, Scope: Tabs, Action: Left, Help: "the tab before"},
 		{Keys: []string{"l", "right"}, Scope: Tabs, Action: Right, Help: "the tab after"},
 		{Keys: []string{esc}, Scope: Fleet, Action: Back, Help: "fleets"},
 		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this computer"},
+		{Keys: []string{"n"}, Scope: Makes, Action: NewFleet, Help: "new fleet"},
+		{Keys: []string{enter}, Scope: Steps, Action: Next, Help: "next"},
+		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the folder"},
+		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: "back"},
 		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
-		{Keys: []string{"enter"}, Scope: Typing, Action: Open, Help: "open"},
+		{Keys: []string{enter}, Scope: Typing, Action: Open, Help: "open"},
 		{Keys: []string{esc}, Scope: Typing, Action: CloseFind, Help: "back"},
 		{Keys: []string{"down", "ctrl+n"}, Scope: Typing, Action: Down, Help: "next agent"},
 		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
@@ -145,7 +158,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, OpenMac, Find, CloseFind, Backspace:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, OpenMac, Find, CloseFind, Backspace, NewFleet, Next, Edit:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

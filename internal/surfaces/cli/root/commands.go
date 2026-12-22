@@ -79,7 +79,7 @@ terminal it asks for the project, the repo and the team that no flag gave.
 	}, "Write them (default: say what would be written)")
 	c.Flags().StringVar(&o.Project, "project", "", "The project's name (default: this folder's)")
 	c.Flags().StringVar(&o.Repo, "repo", "", "The owner/name the builder works in (default: me/<project>)")
-	c.Flags().StringVar(&o.Pin, "pin", "0.1", "The skein version the project pins")
+	c.Flags().StringVar(&o.Pin, "pin", cmd.InitPin, "The skein version the project pins")
 	c.Flags().IntVar(&o.Team, "team", 1, "How many agents: 1 is a builder; 3 a lead, a builder and e2e")
 	return c
 }

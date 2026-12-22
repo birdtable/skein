@@ -1,0 +1,129 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// fakeMaker plans three lines and writes a file only in Apply, as the command's does.
+type fakeMaker struct {
+	dir     string
+	applied int
+}
+
+func (f *fakeMaker) Dir() string     { return f.dir }
+func (f *fakeMaker) Teams() []string { return []string{"a builder", "a lead, a builder"} }
+func (f *fakeMaker) Plan(dir string, team int) ([]string, error) {
+	if dir == "/gone" {
+		return nil, errors.New("there is no folder /gone")
+	}
+	return []string{"skein.toml  " + strings.Repeat("x", team)}, nil
+}
+func (f *fakeMaker) Apply(_ context.Context, dir string, _ int) error {
+	f.applied++
+	return os.WriteFile(dir+"/skein.toml", []byte("x"), 0o600)
+}
+
+// Nothing is written until "Set it up" is chosen: the folder stays empty through
+// every step and its plan, and the fleet is written once, at the last.
+//
+// What it costs when this fails: a person who only looks at the new-fleet screens
+// finds a roster in their folder that they never chose to set up.
+func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	mk := &fakeMaker{dir: dir}
+	m := New(widgets.Look{Plain: true}).Making(mk)
+	s := uitest.ModelScreen(m)
+	r := uitest.Run(s, 80, 20, "n")
+	if m.Screen() != ScreenNewFleet || !strings.Contains(r.Frame, "Where it lives") {
+		t.Fatalf("n did not open the screens:\n%s", r.Frame)
+	}
+	for _, k := range []string{"enter", "j", "enter"} {
+		r = uitest.Run(s, 80, 20, k)
+	}
+	if !strings.Contains(r.Frame, "What it writes") || !strings.Contains(r.Frame, "skein.toml  xx") {
+		t.Fatalf("the plan is not shown for a team of two:\n%s", r.Frame)
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 0 || mk.applied != 0 {
+		t.Fatalf("written before it was set up: %v, applied %d", es, mk.applied)
+	}
+	r = uitest.Run(s, 80, 20, "enter")
+	if mk.applied != 1 || !strings.Contains(r.Frame, "The fleet is written in") || !strings.HasSuffix(r.Frame, "$ skein setup --apply") {
+		t.Fatalf("set up wrote %d times:\n%s", mk.applied, r.Frame)
+	}
+	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
+		t.Errorf("the roster was not written: %v", err)
+	}
+	if uitest.Run(s, 80, 20, "enter"); m.Screen() != ScreenFleets {
+		t.Errorf("enter after setting up stayed on screen %d", m.Screen())
+	}
+}
+
+// esc steps back and leaves; e edits the folder, and its letters are text, not keys.
+func TestNewFleetBackAndEditingTheFolder(t *testing.T) {
+	t.Parallel()
+	mk := &fakeMaker{dir: "/old"}
+	m := New(widgets.Look{Plain: true}).Making(mk)
+	s := uitest.ModelScreen(m)
+	r := uitest.Run(s, 80, 20, "n", "e", "backspace", "backspace", "q", "n", "enter")
+	if r.Quit || !strings.Contains(r.Frame, "/oqn") {
+		t.Fatalf("typing took letters as keys, or lost them:\n%s", r.Frame)
+	}
+	if uitest.Run(s, 80, 20, "esc"); m.Screen() != ScreenFleets {
+		t.Errorf("esc on the first step did not leave")
+	}
+}
+
+// A folder the plan refuses says why on the third step, and enter there
+// writes nothing.
+//
+// What it costs when this fails: a person sets up a fleet in a folder that is
+// not there and learns it from a failed write.
+func TestNewFleetRefusedWritesNothing(t *testing.T) {
+	t.Parallel()
+	mk := &fakeMaker{dir: "/gone"}
+	m := New(widgets.Look{Plain: true}).Making(mk)
+	s := uitest.ModelScreen(m)
+	r := uitest.Run(s, 80, 20, "n", "enter", "enter")
+	if !strings.Contains(r.Frame, "Nothing: there is no folder /gone.") || strings.Contains(r.Frame, "set it up") {
+		t.Errorf("the refusal is not said, or setting up is offered:\n%s", r.Frame)
+	}
+	if uitest.Run(s, 80, 20, "enter"); mk.applied != 0 {
+		t.Errorf("enter on a refused plan wrote %d times", mk.applied)
+	}
+}
+
+// The folder takes a pasted path up to its line end, and the bar names no
+// command for a folder that is not the one the app was opened in.
+func TestNewFleetTakesAPastedFolder(t *testing.T) {
+	t.Parallel()
+	m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/"})
+	s := uitest.ModelScreen(m)
+	if f := uitest.Run(s, 80, 20, "n").Frame; !strings.HasSuffix(f, "$ skein init") {
+		t.Errorf("the first step does not name skein init:\n%s", f)
+	}
+	uitest.Run(s, 80, 20, "e")
+	m.Update(tea.PasteMsg{Content: "code/acme\nrm"})
+	if f := uitest.Run(s, 80, 20, "enter").Frame; !strings.Contains(f, "│   /code/acme ") || strings.Contains(f, "$ skein init") {
+		t.Errorf("the pasted folder is not kept whole, or skein init is named for it:\n%s", f)
+	}
+}
+
+// The steps at 80 columns: who is on it, and what it writes.
+func TestNewFleetGoldens(t *testing.T) {
+	t.Parallel()
+	for name, press := range map[string][]string{"newfleet-who-80": {"n", "enter", "j"}, "newfleet-writes-80": {"n", "enter", "j", "enter"}} {
+		m := New(widgets.Look{Plain: true}).Showing(fourFleets()).Making(&fakeMaker{dir: "/work/acme"})
+		uitest.Golden(t, name, uitest.Run(uitest.ModelScreen(m), 80, 16, press...).Frame)
+	}
+}
