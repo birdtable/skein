@@ -1,0 +1,3 @@
+kind: Fixed
+body: '- A start is no longer refused for memory that running agents already hold: only a start still coming up is counted on top of what the machine reads.'
+time: 2026-12-22T18:10:00.000000+00:00
