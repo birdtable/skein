@@ -5,6 +5,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,7 @@ type engineStart struct {
 
 // engineMsg is how the Engine's start ended, when, and how long it took.
 type engineMsg struct {
+	of   string // the fleet it was run for, "" for the Engine alone
 	did  Did
 	at   time.Time
 	took time.Duration
@@ -48,7 +50,55 @@ func (m *Model) engineRow() int {
 	return 0
 }
 
-// onEngine is whether the selected row starts the Engine.
+// stuck is whether the overview on show opens on the row that starts its
+// fleet's queued agents, which skein has stopped starting. With the Engine
+// down its own row comes first, and does the same.
+func (m *Model) stuck() bool {
+	f, ok := m.world.find(m.fleet)
+	return ok && m.engineRow() == 0 && f.stuck()
+}
+
+// topRow is how many rows of an overview select above what needs you: the
+// Engine's start, or the fleet's.
+func (m *Model) topRow() int {
+	if m.stuck() {
+		return 1
+	}
+	return m.engineRow()
+}
+
+// topLine is the command the overview's first row runs: a stopped fleet starts
+// again only with the Engine.
+func (m *Model) topLine() []string {
+	if m.screen == ScreenFleet && m.stuck() {
+		return []string{names.Engine, names.Restart, flagApply}
+	}
+	return engineLine()
+}
+
+// stuckRows is f's queued agents that skein has stopped starting, and the row
+// that starts them, sel where it is the selected one, with its command and
+// what else that does.
+func (m *Model) stuckRows(f Fleet, sel bool) []widgets.PanelRow {
+	times := strconv.Itoa(f.Ends) + " times"
+	if f.Ends == 1 {
+		times = "once"
+	}
+	var rows []widgets.PanelRow
+	if m.engine.told != "" {
+		rows = m.wrap(m.engine.told, false)
+	}
+	rows = append(rows, m.wrap("Queued agents won't start by themselves: this fleet's ended "+times+".", false)...)
+	if m.engine.doing {
+		return append(rows, widgets.PanelRow{Text: "Starting " + f.Name + "…"})
+	}
+	rows = append(rows, widgets.PanelRow{Text: "Start " + f.Name, Sel: sel})
+	rows = append(rows, m.wrap("$ "+asTyped(m.topLine()), true)...)
+	return append(rows, m.wrap("It restarts the Engine, which starts the queued agents of every fleet.", false)...)
+}
+
+// onEngine is whether the selected row starts the Engine, or on an overview
+// its stopped fleet.
 func (m *Model) onEngine() bool {
 	at := m.act
 	if m.screen == ScreenFleets {
@@ -57,7 +107,10 @@ func (m *Model) onEngine() bool {
 	if m.screen == ScreenMac {
 		return m.engineRow() == 1 && m.pageOn()
 	}
-	return (m.screen == ScreenFleets || m.screen == ScreenFleet) && m.engineRow() == 1 && at == 0
+	if m.screen == ScreenFleet {
+		return m.topRow() == 1 && at == 0
+	}
+	return m.screen == ScreenFleets && m.engineRow() == 1 && at == 0
 }
 
 // canStartEngine is whether ↵ starts the Engine now: a person's app, on its
@@ -71,17 +124,24 @@ func (m *Model) startEngine() tea.Cmd {
 	if !m.canStartEngine() {
 		return nil
 	}
+	of := ""
+	if m.screen == ScreenFleet && m.stuck() {
+		of = m.fleet
+	}
 	m.engine = engineStart{doing: true}
-	hand, ctx := m.hand, m.ctx
+	hand, ctx, line := m.hand, m.ctx, m.topLine()
 	return func() tea.Msg {
 		began := time.Now()
-		did := hand.Run(ctx, engineLine())
-		return engineMsg{did: did, at: time.Now(), took: time.Since(began)}
+		did := hand.Run(ctx, line)
+		return engineMsg{of: of, did: did, at: time.Now(), took: time.Since(began)}
 	}
 }
 
 // startedEngine takes how the start ended, and reads the fleets again.
 func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
+	if msg.of != "" {
+		return m.startedFleet(msg)
+	}
 	rest, up := strings.CutPrefix(msg.did.Says, "the Engine is up")
 	switch {
 	case msg.did.Unsure:
@@ -107,6 +167,28 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	if m.screen == ScreenMac {
 		m.macOpening++ // its rows are read again now, and once
 		return tea.Batch(m.read(true), m.readMac(m.macOpening))
+	}
+	return m.read(true)
+}
+
+// startedFleet takes how the start of a fleet skein had stopped starting
+// ended, and reads the fleets again: until they are read, whether its queued
+// agents start by themselves is unread.
+func (m *Model) startedFleet(msg engineMsg) tea.Cmd {
+	switch {
+	case msg.did.Unsure:
+		m.engine = engineStart{told: "skein can't tell yet whether " + msg.of + " started: " + msg.did.Says}
+		return m.read(true)
+	case !msg.did.OK:
+		m.engine = engineStart{told: msg.of + " didn't start: " + msg.did.Says}
+		return m.read(true)
+	}
+	m.engine = engineStart{up: true, told: sentence(msg.did.Says)}
+	m.world.Fleets = slices.Clone(m.world.Fleets)
+	for i := range m.world.Fleets {
+		if m.world.Fleets[i].Name == msg.of {
+			m.world.Fleets[i].Keeps = KeepsUnread
+		}
 	}
 	return m.read(true)
 }

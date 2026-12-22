@@ -1,0 +1,4 @@
+body: |-
+  - In the app, when skein has stopped starting a fleet's queued agents, the fleet's screen says so and how many times it ended, and its first row starts the fleet again. It runs `skein engine restart --apply`, which restarts the Engine for every fleet, and says so.
+  - In the app, queued agents are said to start by themselves only when the Engine says they do.
+time: 2026-12-22T23:30:00.000000Z

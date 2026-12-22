@@ -10,6 +10,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -32,6 +33,32 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		return
 	}
 	fill(w, h)
+	if EngineLooks != nil {
+		if ks, err := EngineLooks(s.d.State).Keeping(ctx); err == nil {
+			keepsOf(w, ks)
+		}
+	}
+}
+
+// keepsOf puts in each fleet of w whether skein starts its queued agents by
+// itself, from the Engine's keeping states ks: one not in them was never
+// handed to it.
+func keepsOf(w *tui.World, ks []spec.Keeping) {
+	for i := range w.Fleets {
+		f := &w.Fleets[i]
+		f.Keeps = tui.KeepsNot
+		for _, k := range ks {
+			switch {
+			case k.Fleet != f.Name:
+			case k.State == spec.KeepingKept:
+				f.Keeps = tui.KeepsYes
+			case k.State == spec.KeepingHeld:
+				f.Keeps, f.Ends = tui.KeepsStopped, k.Ends
+			default:
+				f.Keeps = tui.KeepsUnread
+			}
+		}
+	}
 }
 
 // fill puts home's counts and needs in w. A fleet home did not read, or none

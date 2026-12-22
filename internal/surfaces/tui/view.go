@@ -178,7 +178,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
 	}
 	for i, l := range lines {
-		needs = append(needs, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.act})
+		needs = append(needs, widgets.PanelRow{Text: l, Sel: m.topRow()+i == m.act})
 	}
 	if says := m.world.overview(f); says != "" {
 		about = append(about, m.wrap(says, false)...)
@@ -186,8 +186,12 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if f.Dir != "" {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
+	top := m.engineRows(m.act == 0)
+	if m.stuck() {
+		top = m.stuckRows(f, m.act == 0)
+	}
 	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{m.leftRows(), m.engineRows(m.act == 0), needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), top, needs, m.world.restRows(f), m.sinceRows(f), about, m.warnRows(f), actionRows(f, m.act-m.topRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}

@@ -130,9 +130,9 @@ func (m *Model) see(w World) {
 	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); fresh {
 		m.act = 0
 	} else if at >= 0 {
-		m.act = m.engineRow() + at
+		m.act = m.topRow() + at
 	} else if action >= 0 {
-		m.act = m.engineRow() + len(needs) + action
+		m.act = m.topRow() + len(needs) + action
 	}
 	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
 	if m.openHere {

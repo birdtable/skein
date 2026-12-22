@@ -20,7 +20,7 @@ func TestTheOverviewSaysWhatToDoAboutEachState(t *testing.T) {
 	w := threeNeeds()
 	for i := range w.Fleets {
 		if w.Fleets[i].Name == "acme" {
-			w.Fleets[i].Here = true
+			w.Fleets[i].Here, w.Fleets[i].Keeps = true, KeepsYes
 			w.Fleets[i].Queued, w.Fleets[i].Off, w.Fleets[i].Down, w.Fleets[i].Blocked = 10, 11, 1, 1
 		}
 	}

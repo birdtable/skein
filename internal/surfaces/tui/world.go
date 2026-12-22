@@ -111,15 +111,33 @@ type Fleet struct {
 	Queued, Off       int // waiting to start; stopped, held or never started
 	Blocked           int // of Queued, those a person must unblock: listed with the needs
 	Down              int // stopped unexpectedly, never folded into off
-	Unread            int // whose state was not read, never folded into off (R5)
-	Read              bool
-	Why, Detail       string
+	// Keeps is whether skein starts its queued agents by itself, and Ends how
+	// many times what starts them ended before skein stopped.
+	Keeps       Keeps
+	Ends        int
+	Unread      int // whose state was not read, never folded into off (R5)
+	Read        bool
+	Why, Detail string
 	// Warnings is the settings warnings the fleet's files carry, each named
 	// so a line moving does not make it another. WarnWhy is why they could
 	// not be read: unread, never none (R5).
 	Warnings []string
 	WarnWhy  string
 }
+
+// Keeps is whether skein starts a fleet's queued agents by itself.
+type Keeps int
+
+// Unread is the zero value: a reading that failed is never yes (R5).
+const (
+	KeepsUnread  Keeps = iota
+	KeepsYes           // it starts them as room and their leads allow
+	KeepsNot           // the fleet was never handed to the Engine
+	KeepsStopped       // it ended too often, and skein starts none
+)
+
+// stuck is whether f has queued agents that skein has stopped starting.
+func (f Fleet) stuck() bool { return f.Read && f.Queued > 0 && f.Keeps == KeepsStopped }
 
 // A Source reads the world: with counts false, the fleets and the Engine,
 // at once; with counts true, what runs in each fleet as well, which takes

@@ -21,6 +21,15 @@ func (w World) restRows(f Fleet) []widgets.PanelRow {
 	if queued > 1 {
 		starts = "start by themselves, nothing for you to do"
 	}
+	switch f.Keeps {
+	case KeepsYes:
+	case KeepsStopped:
+		starts = "won't start until you start " + f.Name
+	case KeepsNot:
+		starts = "waiting, and skein doesn't start this fleet's by itself"
+	case KeepsUnread:
+		starts = "waiting: whether skein starts them by itself is unread"
+	}
 	if w.Engine == EngineDown {
 		starts = "waits for the Engine: start it"
 		if queued > 1 {
