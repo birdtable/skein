@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 var _ spec.EngineKept = Client{}
@@ -15,7 +16,7 @@ var _ spec.EngineKept = Client{}
 // CountSend is spec.SendLog's, as the engine's one writer counts it.
 func (c Client) CountSend(ctx context.Context, s spec.SendCount) (int, error) {
 	var got spec.EngineSentCount
-	err := c.ask(ctx, spec.EngineSentPath, spec.EngineSent{Contract: spec.DoorVersion, Project: s.Project,
+	err := c.count(ctx, spec.EngineSentPath, spec.EngineSent{Contract: spec.DoorVersion, Project: s.Project,
 		Agent: s.Agent, To: s.To, At: s.At, Window: s.Window, Limit: s.Limit}, &got)
 	if err == nil {
 		err = contract(got.Contract)
@@ -48,6 +49,12 @@ func (c Client) Waits(ctx context.Context, project string) ([]spec.Wait, error) 
 		return nil, err
 	}
 	return got.Rows, nil
+}
+
+// count is ask as an act of ctx's step, for a write that answers what it
+// found.
+func (c Client) count(ctx context.Context, path string, m, out any) error {
+	return step.Act(ctx, func(ctx context.Context) error { return c.ask(ctx, path, m, out) })
 }
 
 // ask posts m to path and reads the engine's answer into out.

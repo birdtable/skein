@@ -18,9 +18,10 @@ func (c Client) HoldRoom(ctx context.Context, h spec.RoomHolding) error {
 	return c.write(ctx, spec.EngineHoldRoomPath, spec.HoldRoomOf(h))
 }
 
-// ReleaseRoom is spec.MachineRoom's.
+// ReleaseRoom is spec.MachineRoom's, made for a step that was left too: the
+// place its start claimed is let go.
 func (c Client) ReleaseRoom(ctx context.Context, machine, resource, holder string) error {
-	return c.write(ctx, spec.EngineReleaseRoomPath, spec.EngineReleaseRoom{Contract: spec.DoorVersion,
+	return c.commit(ctx, spec.EngineReleaseRoomPath, spec.EngineReleaseRoom{Contract: spec.DoorVersion,
 		Machine: machine, Resource: resource, Holder: holder})
 }
 

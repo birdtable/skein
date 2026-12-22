@@ -275,3 +275,24 @@ func TestAnActsRecordIsPartOfIt(t *testing.T) {
 		}
 	})
 }
+
+// Within tells a step's context, one run in another and one its cancel was
+// taken from too, from a context of no step.
+//
+// What it costs when this fails: a write that waits as a hook's does inside a
+// round gives up before the Engine has made the fleet's database.
+func TestWithinTellsAStepsContext(t *testing.T) {
+	t.Parallel()
+	if Within(t.Context()) {
+		t.Error("a context of no step is within one")
+	}
+	err := Run(t.Context(), Limits{}, func(ctx context.Context) error {
+		if !Within(ctx) || !Within(context.WithoutCancel(ctx)) {
+			t.Error("a step's context is within none")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
