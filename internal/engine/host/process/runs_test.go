@@ -28,7 +28,7 @@ func TestAStartAndItsStopAreKept(t *testing.T) {
 		{name: "signal", ends: true, reason: spec.EngineStopSignal},
 		{name: "replaced", ends: true, cause: spec.ErrEngineReplaced, reason: spec.EngineStopReplaced},
 		{name: "rested", ends: true, cause: spec.ErrEngineRested, reason: spec.EngineStopRested},
-		{name: "command", reason: spec.EngineStopCommand},
+		{name: "command", ends: true, cause: errStopTaken, reason: spec.EngineStopCommand},
 		{name: "failed", ended: errors.New("the door broke"), reason: spec.EngineStopFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
