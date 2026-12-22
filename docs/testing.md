@@ -64,6 +64,16 @@ A quick test run takes no slot either: `quick_packages = 4` on `[jobs.tests]` le
 
 `skein check` warns where each queue's slots x cores pass the machine's cores less 2.
 
+On macOS a job's command can signal only its own processes (docs/configuration.md, "A job's
+signals"), and that holds for skein's tests too. No Mac sets `signals_outside` on `check`, `heavy-test`
+or another job that runs tests: machine.toml's jobs are every fleet's on that machine. So a test
+
+- signals only what it started, by the process it holds and never by a number it read;
+- runs no setuid program, `ps` among them, which macOS refuses there: go-proc reads the processes;
+- skips there only where it needs a process outside the run, by `SKEIN_JOB_CONFINED`, which skein sets
+  in a confined run, and never by a command that failed. `TestAJobSignalsOnlyItsOwnProcesses` is the
+  one that does. No hosted run is confined, and a skip off its `allowed-skips` list is red there.
+
 ## What a tier does
 
 A tier runs its own members and the members of every tier before it, side by side, and every

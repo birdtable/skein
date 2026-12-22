@@ -71,7 +71,7 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 	}
 	res, err := foreAtLow(ctx, w, fore, proc.Foreground)
 	if res.Left {
-		_, _ = fmt.Fprintf(w, "skein: %s exited, and processes it started still ran: skein sent them a terminate, held the slot until they exited, and killed what was left after %s\n", argv[0], jobLeft) //nolint:errcheck // a stderr that fails has no one to tell
+		_, _ = fmt.Fprintf(w, "skein: the command exited, and processes it started still ran: skein sent them a terminate, held the slot until they exited, and killed what was left after %s\n", jobLeft) //nolint:errcheck // a stderr that fails has no one to tell
 	}
 	switch {
 	case res.End == proc.EndExited, res.End == proc.EndSignal, res.End == proc.EndAbnormal:

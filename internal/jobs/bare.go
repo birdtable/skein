@@ -6,11 +6,12 @@ package jobs
 // anything.
 
 import (
-	"path"
 	"regexp"
-	"slices"
 	"strings"
 
+	"github.com/birdtable/go-shell/shell"
+
+	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -19,13 +20,11 @@ import (
 // an operand that names standard input. A script file's name is none, and
 // --version and --help run nothing.
 func unseenShell(words []string) bool {
-	if len(words) > 1 && path.Base(words[0]) == "busybox" {
-		words = words[1:]
-	}
-	if len(words) == 0 || !slices.Contains(shLike, path.Base(words[0])) {
+	name, words := gate.Shell(words)
+	if name == "" {
 		return false
 	}
-	i, stdin := 1, false
+	i, stdin := 0, false
 	for ; i < len(words); i++ {
 		w := words[i]
 		if w == "--" || w == "-" {
@@ -48,7 +47,20 @@ func unseenShell(words []string) bool {
 			i += strings.Count(w, "o") + strings.Count(w, "O")
 		}
 	}
-	return stdin || i >= len(words) || slices.Contains([]string{"/dev/stdin", "/dev/fd/0"}, words[i])
+	return stdin || i >= len(words) || namesInput(words[i])
+}
+
+// namesInput is whether word, a shell's first operand, names its standard
+// input. go-shell knows the names on every system: a shell given one reads
+// a here-string as its script, so the here-string's command comes back in
+// the shell's place.
+func namesInput(word string) bool {
+	line, err := shell.Quote(shell.POSIX, []string{"sh", "--", word})
+	if err != nil {
+		return false // no line carries it
+	}
+	cmds, err := gate.Commands(line + " <<<:")
+	return err == nil && len(cmds) == 1 && len(cmds[0]) == 1 && cmds[0][0] == ":"
 }
 
 // lookup is `command -v name`, which runs nothing: go-shell takes command

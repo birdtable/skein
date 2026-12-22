@@ -747,6 +747,16 @@ linters:
             - github.com/birdtable/skein/internal/adapters/service
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-signalblock:
+          list-mode: lax
+          files: ["**/internal/adapters/signalblock/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/signalblock
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-signer:
           list-mode: lax
           files: ["**/internal/adapters/signer/**", "!$test"]
@@ -1396,7 +1406,7 @@ linters:
       # shared-calls spared end
       # skein: the files gate/exemptions.yaml holds for arch.ports.24, one row each; the list
       # only falls, and TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds the two together.
-      - path: ^(internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
+      - path: ^(cmd/skein/wire_signalblock_darwin\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
         linters: [depguard]
         text: "arch\\.ports\\.24:"
       # skein: clitest is the tests' own harness, run from TestMain and the tests alone. It

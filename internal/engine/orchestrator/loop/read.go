@@ -196,6 +196,10 @@ func (c *Crew) finish(ctx context.Context, w *plan.World, h Host) {
 	if n, ok := h.(interface{ NoRelink() bool }); ok {
 		w.NoRelink = n.NoRelink()
 	}
+	if m, ok := h.(interface{ MovesApproved() bool }); ok {
+		w.MovesApproved = m.MovesApproved()
+	}
+	w.Rounds = c.Watching || c.Handed
 	w.Sweep.Restart, w.Sweep.After = f.SweepRestart()
 	w.Sweep.Max, w.Sweep.Window, w.Sweep.Gap = f.RestartBound()
 	c.World = *w
@@ -334,6 +338,11 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 	o.InHome = c.InHome(agent, o.Session)
 	o.BoundSize = h.Size(o.Home, o.Session)
 	h.Holders(o, reads)
+	for _, rd := range reads {
+		if rd.Err == nil && rd.Record.SessionID == o.Session {
+			o.Version, o.RemoteLink = rd.Record.Version, rd.Record.RemoteLink
+		}
+	}
 	if b, err := h.Bound(agent); err == nil && b.PID != nil {
 		o.OwnPID, o.OwnStart = *b.PID, b.PIDStart
 	}

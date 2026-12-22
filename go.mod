@@ -23,12 +23,12 @@ require (
 	charm.land/lipgloss/v2 v2.1.0
 	code.cloudfoundry.org/bytefmt v0.100.0
 	github.com/DeRuina/timberjack v1.4.10
-	github.com/birdtable/go-console v0.25.3
+	github.com/birdtable/go-console v0.25.4
 	github.com/birdtable/go-files v0.32.3
-	github.com/birdtable/go-gitrun v0.9.0
-	github.com/birdtable/go-proc v0.43.0
+	github.com/birdtable/go-gitrun v0.10.0
+	github.com/birdtable/go-proc v0.44.0
 	github.com/birdtable/go-run v0.12.2
-	github.com/birdtable/go-shell v0.3.0
+	github.com/birdtable/go-shell v0.4.0
 	github.com/birdtable/go-socket v0.9.4
 	github.com/birdtable/go-sql v0.4.1
 	github.com/birdtable/go-testkit v0.16.0
@@ -100,6 +100,7 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
+	github.com/landlock-lsm/go-landlock v0.11.2 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-runewidth v0.0.30 // indirect
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
@@ -135,6 +136,7 @@ require (
 	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
+	kernel.org/pub/linux/libs/security/libcap/psx v1.2.78 // indirect
 	mvdan.cc/sh/v3 v3.14.1 // indirect
 )
 

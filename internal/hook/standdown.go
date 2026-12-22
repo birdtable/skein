@@ -138,7 +138,7 @@ var patternKills = []string{"pkill", "killall"}
 func killDenied(command string, d Deps) string {
 	// every Bash call passes here: the roster is read only for a line that
 	// names a pattern kill at all
-	if d.Load == nil || !slices.ContainsFunc(patternKills, func(k string) bool { return strings.Contains(command, k) }) {
+	if d.Load == nil || !slices.ContainsFunc(patternKills, func(k string) bool { return strings.Contains(strings.ToLower(command), k) }) {
 		return ""
 	}
 	p, err := d.Load(d.Env.Project)
@@ -154,7 +154,7 @@ func killDenied(command string, d Deps) string {
 		return ""
 	}
 	for _, words := range cmds {
-		if len(words) == 0 || !slices.Contains(patternKills, path.Base(words[0])) {
+		if len(words) == 0 || !slices.Contains(patternKills, strings.ToLower(path.Base(words[0]))) {
 			continue
 		}
 		for _, r := range e.Deny {

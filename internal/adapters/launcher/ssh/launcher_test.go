@@ -181,6 +181,10 @@ func TestUnreachable(t *testing.T) {
 	}
 }
 
+// typedInto is the key a remoteTmux's session keeps what was typed under,
+// which its pane shows.
+const typedInto = "typed"
+
 // remoteTmux is a machine's tmux behind ssh, in memory: each call must be
 // ssh's argv with one remote line, which it reads back as a shell would and
 // answers as tmux does, with exit 1 for a session it does not hold.
@@ -215,10 +219,22 @@ func (r *remoteTmux) run(_ context.Context, argv []string) ([]byte, error) {
 			return nil, noSession
 		}
 		opts[words[len(words)-2]] = words[len(words)-1]
-	case "has-session", "send-keys":
+	case "has-session":
 		if _, ok := r.sessions[target()]; !ok {
 			return nil, noSession
 		}
+	case "send-keys":
+		opts, ok := r.sessions[target()]
+		if !ok {
+			return nil, noSession
+		}
+		opts[typedInto] += words[len(words)-1] + "\n"
+	case "capture-pane":
+		opts, ok := r.sessions[target()]
+		if !ok {
+			return nil, noSession
+		}
+		return []byte(opts[typedInto]), nil
 	case "kill-session":
 		if _, ok := r.sessions[target()]; !ok {
 			return nil, noSession
