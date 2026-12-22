@@ -101,7 +101,7 @@ func samples(t *testing.T) map[string]any {
 		Accounts: []Account{{Name: "claude:work", SessionPct: new(71.0), WeekPct: new(48.0), SessionReset: new(at.Add(2 * time.Hour)), ReadAt: new(at.Add(-time.Minute)), Active: true, Source: FromAccounts,
 			Scoped: []ScopedWindow{{Name: "plan-a", Pct: new(97.0), Reset: new(at.Add(48 * time.Hour))}, {Name: "plan-b"}}},
 			{Name: "claude:personal", Source: FromAccounts, Scoped: []ScopedWindow{}, ScopedUnread: new("the scoped windows are not a list of windows")}},
-		Projects: []ProjectSummary{{Name: "acme", Path: "/p/acme/", Status: "ok", Phase: snap.Phase, Running: 3, Total: 3, NeedsYou: 3, Failed: 1,
+		Projects: []ProjectSummary{{Name: "acme", Path: "/p/acme/", Status: "ok", Phase: snap.Phase, Running: 3, Total: 3, NeedsYou: 3, Failed: 1, Queued: ptr(0), Off: ptr(0),
 			Heartbeat: ptr(2.1), TokensToday: ptr(int64(1_840_000)), LastActivity: ptr(at.Add(-20 * time.Second)), Accounts: []string{"claude:work"}, Resources: snap.Usage},
 			{Name: "tidy", Path: "/p/tidy/", Status: "missing", Accounts: []string{}}},
 		NeedsYou: snap.NeedsYou,

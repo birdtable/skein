@@ -74,6 +74,9 @@ func TestAStoppedAgentIsNoNeedAndNoZeroTime(t *testing.T) {
 	if h.Projects[0].Failed != 1 {
 		t.Errorf("the stopped lead is not counted as failed: %+v", h.Projects[0])
 	}
+	if p := h.Projects[0]; p.Queued == nil || p.Off == nil || p.Unread == nil || *p.Off == 0 || p.Running+p.Failed+*p.Queued+*p.Off+*p.Unread != p.Total {
+		t.Errorf("an agent is in no count or in two: %+v", p)
+	}
 	if len(h.NeedsYou) != 0 {
 		t.Errorf("needs you holds what no one can act on: %+v", h.NeedsYou)
 	}

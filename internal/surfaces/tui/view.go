@@ -167,8 +167,8 @@ func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
 }
 
 // fleetOverview is a fleet's own screen: who in it needs you and why, oldest
-// first, what the count on its edge does not say, and its folder, then its
-// warnings and its actions; above them all, the Engine while it is down. The
+// first, its agents that don't run by state, what the count on its edge does
+// not say, and its folder, then its warnings and its actions; above them all, the Engine while it is down. The
 // Engine's start, the needs and the actions are its rows that select.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	var needs, about []widgets.PanelRow
@@ -186,7 +186,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
 	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{m.leftRows(), m.engineRows(m.act == 0), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.leftRows(), m.engineRows(m.act == 0), needs, m.world.restRows(f), about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}

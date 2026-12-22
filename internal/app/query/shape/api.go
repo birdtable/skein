@@ -141,6 +141,10 @@ type ProjectSummary struct {
 	// Unread is the declared agents whose state was not read: in none of the
 	// counts above, and never off (R5). Null where its roster was not read.
 	Unread *int `json:"unread"`
+	// Queued and Off are the declared agents waiting to start, and those
+	// stopped, held or never started. Null where its roster was not read.
+	Queued *int `json:"queued"`
+	Off    *int `json:"off"`
 	// Heartbeat is turns a minute across the project, the last 30 minutes.
 	Heartbeat *float64 `json:"heartbeat"`
 	// TokensToday is input plus output across the project since local midnight.

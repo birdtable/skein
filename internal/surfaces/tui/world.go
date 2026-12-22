@@ -108,6 +108,8 @@ type Fleet struct {
 	Agents            int
 	Names             []string // the agents it declares, as the filter finds them
 	Running, NeedsYou int
+	Queued, Off       int // waiting to start; stopped, held or never started
+	Blocked           int // of Queued, those a person must unblock: listed with the needs
 	Down              int // stopped unexpectedly, never folded into off
 	Unread            int // whose state was not read, never folded into off (R5)
 	Read              bool
@@ -232,9 +234,10 @@ func (w World) edge(f Fleet) string {
 }
 
 // running is what runs in f, in a person's words: nothing, a count and how
-// many of it need a person, "reading" until the counts come, and unread with
-// why where they could not be read. The agents not read are counted apart, and
-// "nothing running" is said only where there are none.
+// many of it need a person, then those queued, off, down and unread, each left
+// out at zero: "6 running (2 need you) · 10 queued · 11 off · 1 down". It is
+// "reading" until the counts come, and unread with why where they could not be
+// read. "nothing running" is said only where none is unread.
 func (w World) running(f Fleet) string {
 	switch {
 	case !f.Read && f.Why != "":
@@ -256,11 +259,13 @@ func (w World) running(f Fleet) string {
 	case f.NeedsYou > 1:
 		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
 	}
-	if f.Down > 0 {
-		s += " · " + strconv.Itoa(f.Down) + " down"
-	}
-	if f.Unread > 0 {
-		s += " · " + strconv.Itoa(f.Unread) + " unread"
+	for _, part := range []struct {
+		n    int
+		word string
+	}{{f.Queued, "queued"}, {f.Off, "off"}, {f.Down, "down"}, {f.Unread, wordUnread}} {
+		if part.n > 0 {
+			s += " · " + strconv.Itoa(part.n) + " " + part.word
+		}
 	}
 	return s
 }

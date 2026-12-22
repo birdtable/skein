@@ -68,11 +68,18 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 	beats, tok, toks := 0, int64(0), false
 	day := w.now.Truncate(24 * time.Hour)
 	accts := map[string]bool{}
-	working, unknown, read := 0, 0, false
+	working, unknown, queued, off, read := 0, 0, 0, 0, false
 	for i, ag := range p.agents {
 		a := snap.Agents[i] // the declared agents come first, in roster order
-		if contract.State(a.State).Running() {
+		switch g, _ := contract.GroupOf(contract.State(a.State)); g {
+		case contract.GroupRunning:
 			s.Running++
+		case contract.GroupQueued:
+			queued++
+		case contract.GroupOff:
+			off++
+		case contract.GroupDown:
+			s.Failed++
 		}
 		// An unknown state is not counted as not working, since unread is not
 		// idle; when no
@@ -84,9 +91,6 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 		}
 		if a.State == string(contract.Working) {
 			working++
-		}
-		if a.State == string(contract.StoppedUnexpectedly) {
-			s.Failed++
 		}
 		if a.Heartbeat != nil {
 			beat += *a.Heartbeat
@@ -106,7 +110,7 @@ func (p *project) summary(s *api.ProjectSummary) api.Snapshot {
 			}
 		}
 	}
-	s.Unread = new(unknown)
+	s.Unread, s.Queued, s.Off = new(unknown), new(queued), new(off)
 	if read || len(p.agents) == 0 {
 		s.Working = ptr(working)
 	}

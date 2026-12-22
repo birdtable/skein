@@ -9,6 +9,7 @@ import (
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -41,6 +42,12 @@ func fill(w *tui.World, h api.Home) {
 		w.Needs = append(w.Needs, needOf(n))
 	}
 	tui.SortNeeds(w.Needs)
+	blocked := map[string]int{}
+	for _, n := range h.NeedsYou {
+		if n.Kind == string(contract.NeedGuard) {
+			blocked[n.Project]++
+		}
+	}
 	read := map[string]api.ProjectSummary{}
 	for _, p := range h.Projects {
 		if p.Working != nil {
@@ -54,16 +61,31 @@ func fill(w *tui.World, h api.Home) {
 			if p.Unread != nil {
 				f.Unread = *p.Unread
 			}
+			if p.Queued != nil && p.Off != nil {
+				f.Queued, f.Off, f.Blocked = *p.Queued, *p.Off, blocked[f.Name]
+			}
 			continue
 		}
 		f.Why = cmp.Or(f.Why, "what its agents do was not read")
 	}
 }
 
-// needOf is n as the app lists it, its short headline before its longer words.
-// A need of no fleet is this computer's.
+// needOf is n as the app lists it, its short headline before its longer words,
+// then what to do about it. A need of no fleet is this computer's.
 func needOf(n api.NeedsYou) tui.Need {
-	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: cmp.Or(n.Headline, n.What), Since: n.Since}
+	reason := cmp.Or(n.Headline, n.What)
+	if do := needDoes[contract.Need(n.Kind)]; do != "" {
+		reason += ": " + do
+	}
+	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: reason, Since: n.Since}
+}
+
+// needDoes is what a person does about each need whose own words don't say.
+var needDoes = map[contract.Need]string{ //nolint:gochecknoglobals // a fixed table, read by needOf
+	contract.NeedPermission: "answer in its session",
+	contract.NeedQuestion:   "answer in its session",
+	contract.NeedLogin:      "answer in its session",
+	contract.NeedStalled:    "nudge it or look",
 }
 
 // warnings is the settings warnings of the roster at file, those skein check
