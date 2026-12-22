@@ -3,7 +3,7 @@
 ╭─ acme ─────────────────────────────────────────────────────────── 6 running ─╮
 │   1 new warning                                                              │
 │                                                                              │
-│                                                                              │
+│▌› Start one agent …                                                          │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   /  find   q  quit   ?  help       $ skein status --project acme
+  esc  fleets   ↵  open   q  quit   ?  help       $ skein status --project acme

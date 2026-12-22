@@ -101,7 +101,7 @@ func (m *Model) findRows() []widgets.PanelRow {
 		}
 		return rows
 	case len(m.world.Fleets) == 0 && m.src != nil && !m.seen:
-		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
+		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
 	case len(hs) == 0 && strings.TrimSpace(m.query) == "":
 		return append(rows, widgets.PanelRow{Text: "no fleet names an agent yet", Dim: true})
 	case len(hs) == 0:

@@ -21,12 +21,14 @@ import (
 // A Screen is one of the app's screens.
 type Screen int
 
-// The screens: Fleets, every fleet skein knows, one fleet's overview, and This
-// computer: the Engine, the accounts, the disk, the job slots and the data.
+// The screens: Fleets, every fleet skein knows, one fleet's overview, This
+// computer: the Engine, the accounts, the disk, the job slots and the data, and
+// the Start screen, which picks one of a fleet's agents to start.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
 	ScreenMac
+	ScreenStart
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -45,7 +47,7 @@ type Model struct {
 	placed        bool   // the selection is the person's, or was put on a world with its counts
 	act           int    // the selected row of the overview: its needs, then its actions
 	seen          bool   // a world was read: until then the Engine is not named
-	fleet         string // the fleet on show on ScreenFleet
+	fleet         string // the fleet on show on ScreenFleet and ScreenStart
 	openHere      bool   // the first world opens on this folder's fleet
 	told          bool   // Fleets said what a fleet is, and the person has moved on
 	finding       bool   // the filter over every fleet's agents is open
@@ -56,6 +58,10 @@ type Model struct {
 	macSrc        MacSource
 	mac           []MacRow // the This computer screen, as last read
 	macOpening    int      // counts the times This computer was opened
+	rosterSrc     RosterSource
+	roster        Roster // the Start screen's fleet, as read
+	filter        string // what was typed on the Start screen
+	pickSel       int    // the selected row of the Start screen's agents, -1 for none
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -72,6 +78,13 @@ func (m *Model) OpenHere() *Model {
 // Reading is m reading its world through src, each reading under ctx.
 func (m *Model) Reading(ctx context.Context, src Source) *Model {
 	m.src, m.ctx = src, ctx
+	return m
+}
+
+// Picking is m reading a fleet's agents through src when its Start screen
+// opens, under the context Reading gave.
+func (m *Model) Picking(src RosterSource) *Model {
+	m.rosterSrc = src
 	return m
 }
 
@@ -113,18 +126,18 @@ func (m *Model) see(w World) {
 	}
 }
 
-// Fleet is the fleet on show, "" on Fleets.
+// Fleet is the fleet on show, "" on Fleets and This computer.
 func (m *Model) Fleet() string {
-	if m.screen != ScreenFleet {
-		return ""
+	if m.screen == ScreenFleet || m.screen == ScreenStart {
+		return m.fleet
 	}
-	return m.fleet
+	return ""
 }
 
 // on is the tab lit: Fleets, the fleet on show, or "", none, on This computer.
 func (m *Model) on() string {
 	switch m.screen {
-	case ScreenFleet:
+	case ScreenFleet, ScreenStart:
 		return m.fleet
 	case ScreenMac:
 		return ""
@@ -178,11 +191,14 @@ func (m *Model) scopes() []keys.Scope {
 // opened on it lists: every screen's, its own, and the movement keys while it
 // has rows.
 func (m *Model) screenScopes() []keys.Scope {
-	if m.finding {
+	if m.finding || m.screen == ScreenStart {
 		return []keys.Scope{keys.Typing}
 	}
 	if m.screen == ScreenFleet {
 		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+		if _, ok := m.opens(); ok {
+			out = append(out, keys.Move)
+		}
 		if m.acts() > 1 {
 			out = append(out, keys.Rows)
 		}
@@ -203,6 +219,15 @@ func (m *Model) screenScopes() []keys.Scope {
 
 // Screen is the screen on show.
 func (m *Model) Screen() Screen { return m.screen }
+
+// Picked is the agent selected on the Start screen, "" for none or another
+// screen.
+func (m *Model) Picked() string {
+	if m.screen != ScreenStart {
+		return ""
+	}
+	return m.picked()
+}
 
 // Size is the terminal's size as the model last heard it: 0 by 0 before then.
 func (m *Model) Size() (width, height int) { return m.width, m.height }

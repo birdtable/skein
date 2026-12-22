@@ -24,7 +24,7 @@ const (
 	Fleets Scope = "fleets" // the Fleets screen alone: what it opens beside a fleet
 	Agents Scope = "agents"
 	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
-	Typing Scope = "typing" // the filter while it is open: text goes to the query, so it takes no letter key
+	Typing Scope = "typing" // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
 )
 
 // An Action is what a key does.

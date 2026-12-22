@@ -70,7 +70,12 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
+		if m.screen == ScreenStart {
+			return tea.Batch(m.read(true), m.readRoster())
+		}
 		return m.read(true)
+	case rosterMsg:
+		m.seeRoster(msg.roster)
 	case macMsg:
 		return m.seeMac(msg)
 	case macTickMsg:
@@ -85,36 +90,72 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			return m.findKey(msg)
 		}
 		a := keys.Lookup(msg.String(), m.scopes()...)
-		switch a {
-		case keys.Quit:
-			return tea.Quit
-		case keys.ToggleHelp:
-			m.help = !m.help
-		case keys.CloseHelp:
-			m.help = false
-		case keys.Down, keys.Up:
-			if m.screen == ScreenFleet {
-				m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
-				break
-			}
-			m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
-		case keys.Left:
-			m.tab(-1)
-		case keys.Right:
-			m.tab(1)
-		case keys.Open:
-			if f, ok := m.selected(); ok {
-				m.openFleet(f.Name)
-			}
-		case keys.Back:
-			m.back()
-		case keys.OpenMac:
-			return m.openMac()
-		case keys.Find:
-			m.startFind()
-		case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace:
-			// no screen yet takes a park or a job, and the filter takes its own
+		if m.screen == ScreenStart && !m.help && m.startKey(a, msg) {
+			return nil
 		}
+		return m.press(a)
+	}
+	return nil
+}
+
+// press does what action a says on the screen on show.
+func (m *Model) press(a keys.Action) tea.Cmd {
+	switch a {
+	case keys.Quit:
+		return tea.Quit
+	case keys.ToggleHelp:
+		m.help = !m.help
+	case keys.CloseHelp:
+		m.help = false
+	case keys.Down, keys.Up:
+		m.move(a)
+	case keys.Left:
+		m.tab(-1)
+	case keys.Right:
+		m.tab(1)
+	case keys.Open:
+		return m.open()
+	case keys.Back:
+		m.back()
+	case keys.OpenMac:
+		return m.openMac()
+	case keys.Find:
+		m.startFind()
+	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace:
+		// no screen yet takes a park or a job, and a filter takes its own
+	}
+	return nil
+}
+
+// move moves the selection of the screen on show by one row.
+func (m *Model) move(a keys.Action) {
+	switch m.screen {
+	case ScreenStart:
+		m.pickSel = keys.Selection{Row: m.pickSel}.Move(a, len(m.shown()), 1).Row
+	case ScreenFleet:
+		m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
+	case ScreenFleets:
+		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
+	case ScreenMac:
+	}
+}
+
+// open is ↵: on Fleets the selected row's fleet, or This computer for a need
+// of no fleet; on an overview the screen its selected action opens. The Start
+// screen starts nothing yet.
+func (m *Model) open() tea.Cmd {
+	switch m.screen {
+	case ScreenFleets:
+		if f, ok := m.selected(); ok {
+			m.openFleet(f.Name)
+		} else if len(m.picks()) > 0 {
+			return m.openMac()
+		}
+	case ScreenFleet:
+		if to, ok := m.opens(); ok && to == ScreenStart {
+			return m.openStart(m.fleet)
+		}
+	case ScreenMac, ScreenStart:
 	}
 	return nil
 }

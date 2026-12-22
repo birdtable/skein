@@ -133,9 +133,6 @@ func (w World) engineWord() string {
 	return "Engine unread: " + w.EngineWhy
 }
 
-// reading is what a count says until it comes.
-const reading = "reading…"
-
 // fleetsTab is the first tab's name, and the Fleets screen's title.
 const fleetsTab = "Fleets"
 
@@ -203,7 +200,7 @@ func (w World) overview(f Fleet) string {
 // is unread, whose reason the screen itself says.
 func (w World) edge(f Fleet) string {
 	if !f.Read && w.Counted {
-		return "unread"
+		return wordUnread
 	}
 	return w.running(f)
 }
@@ -214,11 +211,11 @@ func (w World) edge(f Fleet) string {
 func (w World) running(f Fleet) string {
 	switch {
 	case !f.Read && !w.Counted:
-		return reading
+		return wordReading
 	case !f.Read && f.Why != "":
 		return "unread: " + f.Why
 	case !f.Read:
-		return "unread"
+		return wordUnread
 	case f.Running == 0 && f.NeedsYou == 0 && f.Down > 0:
 		return "nothing running · " + strconv.Itoa(f.Down) + " down"
 	case f.Running == 0 && f.NeedsYou == 0:

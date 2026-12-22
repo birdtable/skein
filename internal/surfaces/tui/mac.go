@@ -78,7 +78,7 @@ func (m *Model) seeMac(msg macMsg) tea.Cmd {
 // Until the first reading it says it is reading.
 func (m *Model) macRows() []widgets.PanelRow {
 	if len(m.mac) == 0 {
-		return []widgets.PanelRow{{}, {Text: reading, Dim: true}}
+		return []widgets.PanelRow{{}, {Text: wordReading, Dim: true}}
 	}
 	name := 0
 	for _, r := range m.mac {

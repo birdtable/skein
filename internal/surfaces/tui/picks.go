@@ -55,7 +55,7 @@ func (m *Model) acts() int {
 	if !ok {
 		return 0
 	}
-	return len(m.world.needsOf(f.Name)) + len(actionRows(f, -1))
+	return len(m.world.needsOf(f.Name)) + len(shownActions(f))
 }
 
 // action is which of the overview's actions is selected, -1 for none.
@@ -64,6 +64,17 @@ func (m *Model) action() int {
 		return at
 	}
 	return -1
+}
+
+// opens is the screen ↵ opens from the overview's selected row, and whether
+// it opens one: a need opens none yet.
+func (m *Model) opens() (Screen, bool) {
+	f, ok := m.world.find(m.fleet)
+	at := m.action()
+	if m.screen != ScreenFleet || !ok || at < 0 {
+		return ScreenFleets, false
+	}
+	return shownActions(f)[at].opens, true
 }
 
 // needKey is the need selected on the overview by name, "" for none.
