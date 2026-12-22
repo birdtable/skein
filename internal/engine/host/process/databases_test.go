@@ -157,8 +157,10 @@ func TestTheEngineOpensItsDatabasesAndClosesThemAtTheStop(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("Run did not stop within 10 s of its context ending")
 	}
-	want := []string{"open machine", "listening", "open acme", "open tidy", "close tidy", "close acme", "close machine"}
-	if got := dbs.said(); !slices.Equal(got, want) {
+	want := []string{"open machine", "listening", "open acme", "open tidy", "close acme", "close machine", "close tidy"}
+	got := dbs.said()
+	slices.Sort(got[max(len(got)-3, 0):]) // the stop closes side by side
+	if !slices.Equal(got, want) {
 		t.Errorf("the databases were\n%q\nwant\n%q", got, want)
 	}
 }

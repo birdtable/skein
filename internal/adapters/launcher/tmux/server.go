@@ -35,6 +35,10 @@ import (
 // off at limit. The psmux server the client forks is in the detached tree, not
 // the caller's job, so it is not reaped with the client.
 func startServer(ctx context.Context, path string, argv, unset []string, limit time.Duration, maxOut int) ([]byte, error) {
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	// The client's stdout and stderr go to a file: a detached tree reads nothing
@@ -54,7 +58,6 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 
-	e := environ.From(ctx)
 	tree, err := startBrokenAway(proc.Start, proc.Detached{
 		Path: path, Args: argv[1:], Dir: e.Dir(), Env: environLess(e, unset), Output: capture,
 		Breakaway: true, Priority: proc.PriorityReset,

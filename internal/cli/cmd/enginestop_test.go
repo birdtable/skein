@@ -45,9 +45,9 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 	}{
 		{typed: "engine stop", run: func() int { return engineStop(t.Context(), d, "", false, false) }, stops: 1},
 		{typed: "engine restart", run: func() int { return engineStop(t.Context(), d, "", true, false) }, stops: 1, starts: 1},
-		{typed: "start hub", run: func() int { startsFleet(StartOptions{File: p.file}); return 0 }},
-		{typed: "stop hub", run: func() int { stopsFleet(StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
-		{typed: "stop --all", run: func() int { stopsFleet(StopOptions{File: p.file, All: true}); return 0 }},
+		{typed: "start hub", run: func() int { startsFleet(t.Context(), StartOptions{File: p.file}); return 0 }},
+		{typed: "stop hub", run: func() int { stopsFleet(t.Context(), StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
+		{typed: "stop --all", run: func() int { stopsFleet(t.Context(), StopOptions{File: p.file, All: true}); return 0 }},
 	} {
 		for _, dry := range []bool{true, false} {
 			door := stopDoor(owned)

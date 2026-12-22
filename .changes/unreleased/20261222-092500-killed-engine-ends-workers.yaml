@@ -1,2 +1,0 @@
-body: '- A worker of skein''s Engine now ends when the Engine is killed or crashes, on Linux and macOS as it already did on Windows, instead of staying behind with its memory and its database open.'
-time: 2026-12-22T09:25:00.000000+01:00

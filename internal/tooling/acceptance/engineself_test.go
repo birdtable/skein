@@ -2,6 +2,7 @@ package acceptance
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // engineless is oneBuilder's tidy fleet with no Engine running and no
@@ -54,7 +55,7 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 var startedEngine = regexp.MustCompile(`started skein-engine as process (\d+)`)
 
 // stopsTheEngines ends, when t ends, every Engine out says a command
-// started, by its pid (endPid). None is
+// started, by its pid (endEngine). None is
 // left running on the machine that ran the test.
 func stopsTheEngines(t *testing.T, out string) {
 	t.Helper()
@@ -63,16 +64,19 @@ func stopsTheEngines(t *testing.T, out string) {
 		if err != nil {
 			t.Fatalf("the Engine's process %q: %v", m[1], err)
 		}
-		t.Cleanup(func() { endPid(t, pid) })
+		engine := standin.Note(pid) // now, while it is the one that was named
+		t.Cleanup(func() { endEngine(t, engine) })
 	}
 }
 
-// endPid ends pid, an Engine a command started: a stop, which it takes
-// as its signal to close its databases, and a kill past 10 s.
-func endPid(t *testing.T, pid int) {
+// endEngine ends an Engine a command started, noted as it was named: a
+// stop, which it takes as its signal to close its databases, and a kill past
+// 10 s.
+func endEngine(t *testing.T, engine standin.Noted) {
 	t.Helper()
-	if end, err := gp.EndTree(pid, 10*time.Second); err != nil && len(end.Alive) > 0 {
-		t.Errorf("the Engine at %d was not ended: %v", pid, err)
+	end, err := engine.End(10 * time.Second)
+	if errors.Is(err, standin.ErrStartUnread) || (err != nil && len(end.Alive) > 0) {
+		t.Errorf("the Engine at %d was not ended: %v", engine.PID, err)
 	}
 }
 

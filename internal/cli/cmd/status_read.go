@@ -22,7 +22,7 @@ import (
 
 // readStatus is ReadStatus for a loaded roster, with the homes it read.
 func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (StatusReport, []spec.Home, int) {
-	found, homes, unread, err := machineHomes(sr.dirs)
+	found, homes, unread, err := machineHomesIn(ctx, sr.dirs)
 	if err != nil {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("could not find Claude's config home: %v", err))
 	}

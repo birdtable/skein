@@ -14,6 +14,7 @@ type engineLeft struct {
 	stop   *spec.EngineStop
 	at     time.Time
 	panics string
+	back   func() bool
 }
 
 func (engineLeft) LogTail(int) ([]string, error) { return []string{"skein-engine: stopped"}, nil }
@@ -23,6 +24,8 @@ func (l engineLeft) LastStop() (spec.EngineStop, bool, error) {
 	}
 	return *l.stop, true, nil
 }
+func (l engineLeft) Restarting(time.Time) bool { return l.back != nil && l.back() }
+
 func (l engineLeft) Panics() (string, error) { return l.panics, nil }
 
 func (f *fakeEngineUnit) Units() ([]string, error) { return []string{f.EngineLabel()}, nil }

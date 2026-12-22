@@ -24,13 +24,19 @@ import (
 // line.
 func TestTheRunLogKeepsTheRunsThatChangeSomething(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	dry, ended, died := cmd.Console().DryRun(), ui.Ended, ui.Died
-	t.Cleanup(func() { cmd.Console().SetDryRun(dry); ui.Ended, ui.Died, onChange = ended, died, nil })
+	dry, ended, died := cmd.Console().DryRun(), ui.Ended.Load(), ui.Died.Load()
+	t.Cleanup(func() {
+		cmd.Console().SetDryRun(dry)
+		ui.Ended.Store(ended)
+		ui.Died.Store(died)
+		onChange = nil
+	})
 	run := func(argv []string, dryRun bool, body func()) []spec.SpoolEvent {
 		t.Helper()
 		kept.rows = nil
 		cmd.Console().SetDryRun(dryRun)
-		ui.Ended, ui.Died = nil, ""
+		ui.Ended.Store(nil)
+		ui.Died.Store(nil)
 		j := openJournal(argv)
 		body()
 		j.finish(0)

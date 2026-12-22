@@ -30,7 +30,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
 	}
 	keep := parkPlan(fl.Roster.Project, name)
-	if a := act.Load(); a != nil {
+	if a := commandOf(ctx); a != nil {
 		if keep.Digest() == a.digest {
 			return 0, false
 		}
@@ -42,7 +42,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		return 0, false
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
-		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
+		Args: map[string]string{"agent": name, argWait: parkWaitArg(wait), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:
