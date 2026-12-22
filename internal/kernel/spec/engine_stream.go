@@ -50,6 +50,8 @@ const SourceCompact = "compact"
 const (
 	MovedLedger = "ledger" // What is the line's action
 	MovedEvents = "events" // What is the event's kind
+	// MovedReading is no commit: a read found the fleet's reading stale.
+	MovedReading = "reading"
 )
 
 // The tables a Moved names that the engine's own waits sleep on.

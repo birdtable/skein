@@ -1,6 +1,8 @@
 package door
 
 import (
+	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -80,5 +82,68 @@ func TestABuildBeginningOrFailingKeepsTheReadingBefore(t *testing.T) {
 	h.put(spec.EngineReadingPut{Project: "acme", At: at.Add(time.Second), Report: []byte(`{"n":2}`)})
 	if got := h.read("acme"); got.Failed != "" || got.Rebuilding || string(got.Report) != `{"n":2}` {
 		t.Errorf("a whole build read %+v, want the new reading and no failure", got)
+	}
+}
+
+// A read that finds a stale reading tells of it, once in each stale limit, and
+// not while a build is under way; a young reading, none, and no read at all
+// tell nothing.
+//
+// What it costs when this fails: a quiet fleet's second read is read live
+// too, or its readers, or its silence, run it round after round.
+func TestAStaleReadAsksForOneRound(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
+	now := at
+	h := newReadings(&now)
+	var told []string
+	h.stale = func(project string) { told = append(told, project) }
+	reads := func(after time.Duration, want int) {
+		t.Helper()
+		now = at.Add(after)
+		h.read("acme")
+		if len(told) != want {
+			t.Fatalf("after a read at %s: told %v, want %d", after, told, want)
+		}
+	}
+	reads(0, 0) // none yet
+	h.put(spec.EngineReadingPut{Project: "acme", At: at, Report: []byte(`{}`)})
+	reads(spec.ReadingStaleAfter, 0)
+	stale := spec.ReadingStaleAfter + time.Second
+	reads(stale, 1)
+	reads(stale+spec.ReadingStaleAfter-time.Second, 1)
+	reads(stale+spec.ReadingStaleAfter, 2)
+	h.put(spec.EngineReadingPut{Project: "acme", Building: true})
+	reads(stale+3*spec.ReadingStaleAfter, 2)
+}
+
+// tellingKeeper is a keeper that takes the word of a stale reading.
+type tellingKeeper struct {
+	*keeper
+	told []string
+}
+
+func (k *tellingKeeper) ReadingStale(project string) { k.told = append(k.told, project) }
+
+// A stale read over the socket's route reaches the keeper that takes it.
+//
+// What it costs when this fails: the reading finds itself stale and no worker
+// hears of it.
+func TestAStaleReadOfTheRouteReachesTheKeeper(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
+	now := at.Add(spec.ReadingStaleAfter + time.Second)
+	k := &tellingKeeper{keeper: &keeper{}}
+	mux := http.NewServeMux()
+	readingRoutes(mux, k, func() time.Time { return now })
+	v := strconv.Itoa(spec.DoorVersion)
+	if code, body := call(t, mux, http.MethodPost, ReadingPutPath, `{"contract":`+v+`,"project":"acme","at":"2026-12-10T16:00:00Z","report":{}}`); code != http.StatusOK {
+		t.Fatalf("put: %d %s", code, body)
+	}
+	if code, body := call(t, mux, http.MethodPost, ReadingReadPath, `{"contract":`+v+`,"project":"acme"}`); code != http.StatusOK {
+		t.Fatalf("read: %d %s", code, body)
+	}
+	if len(k.told) != 1 || k.told[0] != "acme" {
+		t.Errorf("told %v, want acme once", k.told)
 	}
 }

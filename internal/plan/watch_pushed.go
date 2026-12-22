@@ -3,8 +3,9 @@ package plan
 // The watch's trigger on what the Engine is told: the Engine's
 // stream of commits, followed for one fleet, in place of a poll of its
 // ledger. A round starts on a ledger line whose action the plan reads, on a
-// session's event that moves what the plan reads of the agent, and when the
-// Engine says to read the whole fleet again. A tool call, a guard's answer,
+// session's event that moves what the plan reads of the agent, on a read that
+// found the fleet's reading stale, and when the Engine says to read the whole
+// fleet again. A tool call, a guard's answer,
 // a sample and the round's own rows start none: an agent at work wrote a
 // line or an event for each, and each ran a round.
 //
@@ -62,6 +63,8 @@ func Reads(m spec.Moved) (string, bool) {
 	switch m.Table {
 	case "":
 		return "the Engine: read the whole fleet again", true
+	case spec.MovedReading:
+		return "a read found the reading stale", true
 	case spec.MovedLedger:
 		if quietLines[m.What] {
 			return "", false
