@@ -1,7 +1,6 @@
 package worker
 
 import (
-	"context"
 	"flag"
 	"os"
 	"path/filepath"
@@ -29,7 +28,7 @@ func TestTheEngineThatIsKilled(t *testing.T) {
 		return // run without them it keeps nothing: TestAKilledEngineLeavesNoWorker gives them
 	}
 	f := fleetIn(t, filepath.Dir(args[1]), "a")
-	err := Run(context.Background(), spec.Workers{
+	err := Run(t.Context(), spec.Workers{
 		Program: args[0],
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
 		Env: func(spec.Fleet) []string {
@@ -70,7 +69,9 @@ func TestAKilledEngineLeavesNoWorker(t *testing.T) {
 	t.Cleanup(func() { _ = gp.Stop(engine.ID) })
 	within := func(what string, ok func() bool) {
 		t.Helper()
-		for by := time.Now().Add(30 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
+		tick := time.NewTicker(20 * time.Millisecond)
+		defer tick.Stop()
+		for by := time.Now().Add(30 * time.Second); !ok(); <-tick.C {
 			if time.Now().After(by) {
 				said, _ := os.ReadFile(out.Name())
 				t.Fatalf("%s did not come within 30 s; the Engine said:\n%s", what, said)
