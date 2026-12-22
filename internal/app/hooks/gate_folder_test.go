@@ -136,25 +136,27 @@ func TestALandingIsReadInTheFolderThePushRunsIn(t *testing.T) {
 }
 
 // Where the separator is \, a cd to Git Bash's /c/other is a push judged in
-// C:/other, the folder the system knows.
+// C:/other, the folder the system knows. Elsewhere /c/other is a folder as
+// any, and judged as written.
 //
 // What it costs when this fails: a push the phase lets through is refused,
 // its folder read under a name the system does not know.
 func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 	t.Parallel()
-	if filepath.Separator != '\\' {
-		t.Skip("only where the separator is a backslash does Git Bash name a drive /c")
+	want := "/c/other"
+	if filepath.Separator == '\\' {
+		want = "C:/other"
 	}
 	var asked []string
 	w := newGuardWorld(t, "builder-2", pausedFile)
 	w.d.Remote = func(_ context.Context, dir string) (string, error) {
 		asked = append(asked, slashed(dir))
-		if slashed(dir) == "C:/other" {
+		if slashed(dir) == want {
 			return "acme/hq", nil
 		}
 		return "", errors.New("no such folder")
 	}
-	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: "cd /c/other && git push", Cwd: `C:\work\shop`}, nil, w.d)
+	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: "cd /c/other && git push", Cwd: "/work/shop"}, nil, w.d)
 	if r.Deny != "" {
 		t.Errorf("a push of an allowed repo was refused, its repo asked in %q: %q", asked, r.Deny)
 	}
@@ -162,21 +164,20 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 
 // A cd to a folder with no drive, Git Bash's /tmp/other, is one the system
 // would read as another folder on its own drive, so a push from it is refused
-// where the phase holds a repo, whatever that other folder's repo is.
+// where the phase holds a repo, whatever that other folder's repo is. A
+// system with no drives reads it as written, and the push goes through.
 //
 // What it costs when this fails: a held repo's push goes through, judged by
 // the repo of a folder that only has the same name.
 func TestAPushFromAFolderOnlyGitBashKnowsIsHeld(t *testing.T) {
 	t.Parallel()
-	if filepath.Separator != '\\' {
-		t.Skip("only where the separator is a backslash is a folder with no drive the shell's own")
-	}
+	drives := filepath.Separator == '\\'
 	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd C:/other; git push"} {
 		w := newGuardWorld(t, "builder-2", pausedFile)
 		w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil } // the repo the phase lets through
-		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: `C:\work\shop`}, nil, w.d)
-		if !strings.Contains(r.Deny, "/tmp/other, a folder only Git Bash knows") {
-			t.Errorf("%q: %q, want it held, naming the folder", line, r.Deny)
+		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "/work/shop"}, nil, w.d)
+		if held := strings.Contains(r.Deny, "/tmp/other, a folder only Git Bash knows"); held != drives || (r.Deny != "") != drives {
+			t.Errorf("%q: %q, want it held, naming the folder: %v", line, r.Deny, drives)
 		}
 	}
 }
