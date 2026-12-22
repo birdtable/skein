@@ -324,7 +324,7 @@ Engine stays up. Windows has no login unit, so there it always may stop.
 named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,
 today's among them (7 unless set, at least 1, which `skein check` holds). What the process prints
 before its log takes over, or a crash's trace, goes to `engine/engine-panic.log`, which `skein
-engine log` names when it holds anything. A unit written before this logs to `engine.log` itself
+engine logs` names when it holds anything. A unit written before this logs to `engine.log` itself
 until `skein setup --apply` writes it again. Every line of the Engine's log, of a fleet's `watch.log` and
 of its `watch.crash.log` starts with its time in UTC, `2026-12-11T23:28:15Z`, so a fault is dated
 by the line and not by the file's mtime.

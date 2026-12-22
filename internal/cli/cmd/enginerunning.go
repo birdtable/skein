@@ -8,18 +8,20 @@ import (
 	"context"
 	"strings"
 
+	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // machineFleets is owned and then each registered project the Engine does
 // not keep, by its file. A registered project whose file does not open
-// names no agent to read, so it is said and left out.
+// refuses the stop: what it runs can't be read.
 func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, int) {
 	projects, err := registry.Registered(d)
 	if err != nil {
@@ -34,7 +36,8 @@ func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, 
 		switch {
 		case seen[p.File]:
 		case p.Status != registry.OK:
-			con.Info("%s", con.Attn(p.Name+"'s agents are not counted: its file does not open: "+p.File))
+			return nil, stillRuns("what " + p.Name + " runs is unread: its file does not open: " + p.File +
+				". Mend it, or where the project is gone " + names.Expand(names.Tool+" {projects} forget "+p.Name+" --apply") + " drops it")
 		default:
 			all = append(all, spec.EngineFleet{Name: p.Name, File: p.File})
 		}
@@ -42,15 +45,29 @@ func machineFleets(d paths.Dirs, owned []spec.EngineFleet) ([]spec.EngineFleet, 
 	return all, 0
 }
 
-// A busyFleet is a fleet with agents running: held by its launcher, or
-// outside it, where skein closes nothing (R3).
+// A busyFleet is a fleet with agents that run or may: held by its
+// launcher, outside it, where skein closes nothing (R3), or unread.
 type busyFleet struct {
-	name, file    string
-	held, outside []string
+	name, file            string
+	held, outside, unread []string
 }
 
-// agentsRunning is each of fleets that has an agent running. A fleet that
-// can't be read is a failure, never a fleet with none.
+// unreadState is an agent skein read no state for.
+func unreadState(o plan.Observed) bool {
+	return o.State == statecontract.Unknown || o.State == ""
+}
+
+// mayRun is whether an agent has a session, or may: one that can't be
+// read counts, never as none (R5).
+func mayRun(o plan.Observed) bool {
+	if o.Launching || o.BoundRuns || len(o.Holding) > 0 {
+		return true
+	}
+	return !o.Dead && (o.Held || o.State.Running() || unreadState(o))
+}
+
+// agentsRunning is each of fleets that has an agent that may run. A fleet
+// that can't be read is a failure, never a fleet with none.
 func agentsRunning(ctx context.Context, fleets []spec.EngineFleet) ([]busyFleet, int) {
 	var out []busyFleet
 	for _, f := range fleets {
@@ -65,14 +82,16 @@ func agentsRunning(ctx context.Context, fleets []spec.EngineFleet) ([]busyFleet,
 		b := busyFleet{name: f.Name, file: f.File}
 		for _, a := range fl.Agents {
 			switch o := fl.World.Observed[a.Name]; {
-			case o.Dead:
-			case o.Held:
+			case !mayRun(o):
+			case o.Held && !o.Dead:
 				b.held = append(b.held, a.Name)
-			case o.State.Running():
+			case unreadState(o):
+				b.unread = append(b.unread, a.Name)
+			default:
 				b.outside = append(b.outside, a.Name)
 			}
 		}
-		if len(b.held)+len(b.outside) > 0 {
+		if len(b.held)+len(b.outside)+len(b.unread) > 0 {
 			out = append(out, b)
 		}
 	}
@@ -92,7 +111,7 @@ func namedRunning(busy []busyFleet, pick func(busyFleet) []string) string {
 }
 
 func everyRunning(b busyFleet) []string {
-	return append(append([]string(nil), b.held...), b.outside...)
+	return append(append(append([]string(nil), b.held...), b.outside...), b.unread...)
 }
 
 func stillRuns(why string) int {
@@ -115,6 +134,9 @@ func agentsFirst(ctx context.Context, d paths.Dirs, o EngineStopOptions, owned [
 	return standFirst(ctx, o.WithAgents, o.Yes, fleets)
 }
 
+// standDownFleet stops a fleet's agents, as stop does.
+var standDownFleet = Stop //nolint:gochecknoglobals // a seam the tests set
+
 // standFirst is engine stop's answer to running agents: without with, a
 // refusal naming them; with it, each stood down as stop does it, after the
 // word stop typed or --yes. An agent outside its launcher refuses before
@@ -131,6 +153,9 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 	if out := namedRunning(busy, func(b busyFleet) []string { return b.outside }); out != "" {
 		return stillRuns(out + " run outside their launcher, where " + names.Tool + " closes nothing: end them where they were started")
 	}
+	if unread := namedRunning(busy, func(b busyFleet) []string { return b.unread }); unread != "" {
+		return stillRuns(unread + " may run: what they do is unread, so none is stood down. " + names.Tool + " status says why")
+	}
 	all := namedRunning(busy, everyRunning)
 	con.Change("stop %s, then the Engine", all)
 	if con.DryRun() {
@@ -145,7 +170,8 @@ func standFirst(ctx context.Context, with, yes bool, fleets []spec.EngineFleet) 
 		}
 	}
 	for _, b := range busy {
-		if code := Stop(StopOptions{File: b.file, Names: b.held}); code != 0 { //nolint:contextcheck // stop bounds its own wait
+		if code := standDownFleet(StopOptions{File: b.file, Names: b.held}); code != 0 {
+			con.Info("%s", con.Attn("the Engine was not stopped and is still up: not every agent of "+b.name+" was stopped, and those stopped before stay stopped"))
 			return code
 		}
 	}

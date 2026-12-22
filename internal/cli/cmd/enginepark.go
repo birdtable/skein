@@ -7,6 +7,7 @@ package cmd
 // turn or unread, is named and stops nothing, neither a park nor the stop.
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -30,14 +31,17 @@ func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
 		if fl == nil {
 			return code
 		}
-		if fl.read(ctx); fl.World.Unread != "" {
-			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread))
+		if fl.read(ctx); fl.World.Unread+fl.World.NoList != "" {
+			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread+fl.World.NoList))
 		}
 		for _, a := range fl.Agents {
-			if o := fl.World.Observed[a.Name]; !o.Held && !o.State.Running() {
+			o := fl.World.Observed[a.Name]
+			if !mayRun(o) {
 				continue // no session: nothing to park
 			}
-			if why := fl.Unparkable(a); why != "" {
+			unheld := outsideLauncher(a.Name, o.Held)
+			why := cmp.Or(fl.Unparkable(a), unheld)
+			if why != "" {
 				refused = append(refused, why)
 				continue
 			}
@@ -54,6 +58,15 @@ func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
 		con.Change("park %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
 	}
 	return 0
+}
+
+// outsideLauncher is why a park refuses an agent that may run where the
+// launcher holds no session of it; "" where it holds one.
+func outsideLauncher(agent string, held bool) string {
+	if held {
+		return ""
+	}
+	return agent + " may run outside its launcher, where " + names.Tool + " closes nothing"
 }
 
 // engineStopLine is the line that applies a dry run's engine stop or restart.

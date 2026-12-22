@@ -1221,8 +1221,12 @@ func engineCmd() *cobra.Command {
 	}
 	status.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
 	c.AddCommand(status)
-	c.AddCommand(engineVerb(names.Enable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineEnable(ctx) }))
-	c.AddCommand(engineVerb(names.Disable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineDisable(ctx) }))
+	enable := engineVerb(names.Enable, "Start the Engine at login; it neither starts nor stops it now", "Turn start at login on", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineEnable(ctx) })
+	enable.Hidden = true // until setAtLogin has its write
+	c.AddCommand(enable)
+	disable := engineVerb(names.Disable, "Do not start the Engine at login; it neither starts nor stops it now", "Turn start at login off", func(ctx context.Context, _ paths.Dirs) int { return cmd.EngineDisable(ctx) })
+	disable.Hidden = true // until setAtLogin has its write
+	c.AddCommand(disable)
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	var o cmd.EngineStopOptions
 	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
@@ -1252,7 +1256,7 @@ func engineCmd() *cobra.Command {
 	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each. With
 no command, or status, this prints its state, since when it runs, what it keeps of
 each fleet and whether it starts at login, and these start, stop and restart it by
-hand, turn start at login on or off, and read its log.
+hand, and read its log.
 
   skein {engine}
   skein {engine} start
