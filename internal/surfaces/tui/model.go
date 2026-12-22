@@ -61,11 +61,12 @@ type Model struct {
 	mac           []MacRow // the This computer screen, as last read
 	macOpening    int      // counts the times This computer was opened
 	rosterSrc     RosterSource
-	roster        Roster     // the Start screen's fleet, as read
-	filter        string     // what was typed on the Start screen
-	pickSel       int        // the selected row of the Start screen's agents, -1 for none
-	maker         FleetMaker // makes a new fleet; nil, n does nothing
-	nf            newFleet   // the new-fleet steps, while they are on show
+	roster        Roster      // the Start screen's fleet, as read
+	filter        string      // what was typed on the Start screen
+	pickSel       int         // the selected row of the Start screen's agents, -1 for none
+	maker         FleetMaker  // makes a new fleet; nil, n does nothing
+	nf            newFleet    // the new-fleet steps, while they are on show
+	made          []madeFleet // the fleets written since the app opened
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing

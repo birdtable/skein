@@ -1,7 +1,7 @@
 package tui
 
 // The new-fleet screens: where the fleet lives, who is on it, what it writes,
-// and setting it up. Nothing is written until the last is chosen, and what is
+// and writing it. Nothing is written until the last is chosen, and what is
 // written is the plan the third screen showed, through the one writer the
 // command shares (the FleetMaker).
 
@@ -23,6 +23,9 @@ type FleetMaker interface {
 	Dir() string
 	// Teams is a plain word for each team size, 1 first.
 	Teams() []string
+	// Check is the name a fleet in dir takes and dir as a person writes it, or
+	// why no fleet can live there: dir is a file, or not there.
+	Check(dir string) (name, shown string, err error)
 	// Plan is the lines Apply would write for a team of team in dir, reading
 	// only; an error is a reason it would write nothing.
 	Plan(dir string, team int) ([]string, error)
@@ -37,20 +40,38 @@ const (
 	stepWhere nfStep = iota
 	stepWho
 	stepWrites
-	stepSetting
+	stepWriting
 )
 
 // newFleet is the screens' state.
 type newFleet struct {
 	step   nfStep
 	dir    string
-	typing bool   // the folder is being edited
-	draft  string // what is typed so far
-	team   int    // the chosen size minus one: the selected row of Who
+	bad    string    // why no fleet can live in dir, "" where one can or it was not asked
+	at     madeFleet // the fleet dir would hold, once checked
+	typing bool      // the folder is being edited
+	draft  string    // what is typed so far
+	team   int       // the chosen size minus one: the selected row of Who
 	plan   []string
 	no     string // why the plan would write nothing, "" where it would
 	done   bool   // the writing ended
 	failed string // why it did not finish, or ""
+}
+
+// A madeFleet is a fleet the app wrote: its name, and its folder as a person
+// writes it.
+type madeFleet struct{ name, dir string }
+
+// madeRows is each fleet the app wrote that Fleets does not list yet, since
+// setup, which lists it, is still to run, and the command that is.
+func (m *Model) madeRows() []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	for _, f := range m.made {
+		if _, listed := m.world.find(f.name); !listed {
+			rows = append(rows, m.wrap(f.name+" is written, not set up yet: run skein setup --apply in "+f.dir+".", false)...)
+		}
+	}
+	return rows
 }
 
 // Making is m offering fleets to be made through mk: the n key opens it.
@@ -112,6 +133,7 @@ func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 			m.nf.dir = d
 		}
 		m.nf.typing = false
+		m.checkWhere()
 	case keys.CloseFind:
 		m.nf.typing = false
 	case keys.Backspace:
@@ -138,23 +160,37 @@ func (m *Model) typeFolder(text string) {
 	m.nf.draft += text
 }
 
+// checkWhere is whether a fleet can live in the folder chosen, the reason kept
+// where none can.
+func (m *Model) checkWhere() bool {
+	name, shown, err := m.maker.Check(m.nf.dir)
+	m.nf.at, m.nf.bad = madeFleet{name: name, dir: shown}, ""
+	if err != nil {
+		m.nf.bad = err.Error()
+	}
+	return err == nil
+}
+
 // stepBack is the step before, and Fleets from the first and from an ended
 // writing. One under way has no step back.
 func (m *Model) stepBack() {
 	switch {
-	case m.nf.step == stepWhere, m.nf.step == stepSetting && m.nf.done:
+	case m.nf.step == stepWhere, m.nf.step == stepWriting && m.nf.done:
 		m.back()
-	case m.nf.step != stepSetting:
+	case m.nf.step != stepWriting:
 		m.nf.step--
 	}
 }
 
 // stepOn is the next step. The third's is the writing, and there is none
-// where the plan would write nothing.
+// where the plan would write nothing, nor from the first in a folder no fleet
+// can live in.
 func (m *Model) stepOn() tea.Cmd {
 	switch m.nf.step {
 	case stepWhere:
-		m.nf.step = stepWho
+		if m.checkWhere() {
+			m.nf.step = stepWho
+		}
 	case stepWho:
 		plan, err := m.maker.Plan(m.nf.dir, m.nf.team+1)
 		m.nf.plan, m.nf.no, m.nf.step = plan, "", stepWrites
@@ -165,13 +201,13 @@ func (m *Model) stepOn() tea.Cmd {
 		if m.nf.no != "" {
 			return nil
 		}
-		m.nf.step = stepSetting
+		m.nf.step = stepWriting
 		mk, dir, team, ctx := m.maker, m.nf.dir, m.nf.team+1, m.ctx
 		if ctx == nil {
 			ctx = context.Background() //nolint:forbidigo // a model with no reading has no caller's context to take
 		}
 		return func() tea.Msg { return appliedMsg{err: mk.Apply(ctx, dir, team)} }
-	case stepSetting:
+	case stepWriting:
 		if m.nf.done {
 			m.back()
 		}
@@ -184,7 +220,9 @@ func (m *Model) applied(err error) {
 	m.nf.done = true
 	if err != nil {
 		m.nf.failed = err.Error()
+		return
 	}
+	m.made = append(m.made, m.nf.at)
 }
 
 // newFleetEdge is which step is on show, for the panel's top edge.
@@ -197,6 +235,9 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 	case stepWhere:
 		if m.nf.typing {
 			return append(append(head("Where it lives"), m.wrap(m.nf.draft+"▏", false)...), m.wrap("A folder that is there already.", true)...)
+		}
+		if m.nf.bad != "" {
+			return append(append(head("Where it lives"), m.wrap(m.nf.dir, true)...), m.wrap(sentence(m.nf.bad), false)...)
 		}
 		return append(append(head("Where it lives"), m.wrap(m.nf.dir, false)...), m.wrap("Nothing is written until the last step.", true)...)
 	case stepWho:
@@ -214,28 +255,31 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 			rows = append(rows, m.wrap(l, false)...)
 		}
 		return rows
-	case stepSetting:
+	case stepWriting:
 	}
 	switch {
 	case !m.nf.done:
-		return append(head("Setting up"), widgets.PanelRow{Text: "writing…", Dim: true})
+		return append(head("Writing"), widgets.PanelRow{Text: "writing…", Dim: true})
 	case m.nf.failed != "":
-		return append(head("Setting up"), m.wrap("It did not finish: "+m.nf.failed, false)...)
+		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
 	}
-	return append(append(head("Setting up"), m.wrap("The fleet is written in "+m.nf.dir+".", false)...),
+	return append(append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+".", false)...),
 		m.wrap("Run skein setup --apply there: it sets this computer up for the fleet, and Fleets lists it.", false)...)
 }
+
+// sentence is a reason as a line of its own: a capital first, a full stop last.
+func sentence(s string) string { return strings.ToUpper(s[:1]) + s[1:] + "." }
 
 // newFleetTyped is the command that does what the step on show does, "" where
 // the folder is not the one the app was opened in, since skein init writes
 // where it is run.
 func (m *Model) newFleetTyped() string {
 	switch {
-	case m.nf.dir != m.maker.Dir() || m.nf.typing || m.nf.no != "" && m.nf.step == stepWrites:
+	case m.nf.dir != m.maker.Dir() || m.nf.typing || m.nf.bad != "" || m.nf.no != "" && m.nf.step == stepWrites:
 		return ""
 	case m.nf.step == stepWhere:
 		return "skein init"
-	case m.nf.step == stepSetting && m.nf.done && m.nf.failed == "":
+	case m.nf.step == stepWriting && m.nf.done && m.nf.failed == "":
 		return "skein setup --apply"
 	}
 	line := "skein init --team " + strconv.Itoa(m.nf.team+1)
@@ -260,8 +304,8 @@ func (m *Model) newFleetKeys() []widgets.Key {
 		if m.nf.no != "" {
 			return []widgets.Key{esc}
 		}
-		return []widgets.Key{{Cap: "↵", Words: "set it up"}, esc}
-	case stepSetting:
+		return []widgets.Key{{Cap: "↵", Words: "write it"}, esc}
+	case stepWriting:
 	}
 	if m.nf.done {
 		return []widgets.Key{{Cap: "↵", Words: wordFleets}}

@@ -1,6 +1,7 @@
 package initfleet
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,7 +36,15 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 	if got, err := os.ReadFile(filepath.Join(dir, formation.FileName)); err != nil || string(got) != string(want.Body) {
 		t.Errorf("the roster is not init's (%v):\n%s", err, got)
 	}
-	if _, err := m.Plan("~/gone", 1); err == nil {
-		t.Error("a folder that is not there is planned in")
+	if name, shown, err := m.Check("~/acme"); err != nil || name != "acme" || shown != "~/acme" {
+		t.Errorf("~/acme is %q at %q, %v", name, shown, err)
+	}
+	for typed, want := range map[string]error{"~/gone": errNoFolder, "~/acme/" + formation.FileName: errFile} {
+		if _, _, err := m.Check(typed); !errors.Is(err, want) {
+			t.Errorf("%s is refused with %v, not %v", typed, err, want)
+		}
+		if _, err := m.Plan(typed, 1); !errors.Is(err, want) {
+			t.Errorf("%s is planned in, or refused with %v, not %v", typed, err, want)
+		}
 	}
 }

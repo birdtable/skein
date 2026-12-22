@@ -176,17 +176,21 @@ type Key struct {
 }
 
 // KeyBar is the keys on one line, each cap in reverse with its words after,
-// and on the right the typed command that does the same, after "$". Keys that
-// do not fit are left out whole, never cut mid word: the Least first, then
-// from the third last back. The last two, quit and help, stay, and help lists
-// every key.
+// and on the right the typed command that does the same, after "$", where every
+// key but the Least fits beside it. Keys that do not fit are left out whole,
+// never cut mid word: the Least first, then from the third last back. The last
+// two, quit and help, stay, and help lists every key.
 func KeyBar(l Look, keys []Key, typed string, width int) string {
 	right := ""
 	if typed != "" {
 		right = l.style(ui.ToneMuted).Render("$ ") + l.style(ui.ToneAction).Render(typed) + " "
 	}
+	must := slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
+	if barWidth(l.keys(must), right) > width {
+		right = "" // a key is the only way to do its thing here; the command is a second one
+	}
 	left := l.keys(keys)
-	for len(keys) > 2 && ansi.StringWidth(left)+2+ansi.StringWidth(right) > width {
+	for len(keys) > 2 && barWidth(left, right) > width {
 		out := slices.IndexFunc(keys, func(k Key) bool { return k.Least })
 		if out < 0 {
 			out = len(keys) - 3
@@ -195,6 +199,14 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 		left = l.keys(keys)
 	}
 	return l.out(spread(left, right, width))
+}
+
+// barWidth is the cells left and right take on one line, two between them.
+func barWidth(left, right string) int {
+	if right == "" {
+		return ansi.StringWidth(left)
+	}
+	return ansi.StringWidth(left) + 2 + ansi.StringWidth(right)
 }
 
 // keys is ks on one line, each cap in reverse with its words after.

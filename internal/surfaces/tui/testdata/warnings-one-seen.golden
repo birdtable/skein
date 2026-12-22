@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  esc  fleets   ↵  open   q  quit   ?  help       $ skein status --project acme
+  esc  fleets   ←→  fleet   ↵  open   /  find   q  quit   ?  help

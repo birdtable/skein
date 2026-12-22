@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -92,7 +93,9 @@ func (w World) open() int {
 
 // A Fleet is one fleet skein knows: its name, whether it is this folder's,
 // its agents, and of them how many run and how many need a person. Read is
-// whether the counts were read; Why is why not.
+// whether the counts were read; Why is why not, short and with no folder in it,
+// for a row, and Detail the same in full, for the fleet's own screen, where
+// there is more to say.
 type Fleet struct {
 	Name              string
 	Dir               string // the folder its roster is in, as a person writes it (~ for the home)
@@ -103,7 +106,7 @@ type Fleet struct {
 	Down              int // stopped unexpectedly, never folded into off
 	Unread            int // whose state was not read, never folded into off (R5)
 	Read              bool
-	Why               string
+	Why, Detail       string
 	// Warnings is the settings warnings the fleet's files carry, each named
 	// so a line moving does not make it another. WarnWhy is why they could
 	// not be read: unread, never none (R5).
@@ -154,13 +157,18 @@ func (w World) tabs(on string) ([]widgets.Tab, int) {
 }
 
 // fleetLine is f as the Fleets screen's row: its name in a column of width
-// cells, its agents, what runs, and whether it is this folder's.
+// cells, its agents, what runs, and whether it is this folder's. A fleet whose
+// roster was not read names no agents: nobody counted them (R5).
 func (w World) fleetLine(f Fleet, width int) string {
 	agents := strconv.Itoa(f.Agents) + " agents"
 	if f.Agents == 1 {
 		agents = "1 agent"
 	}
-	line := padTo(f.Name, width) + "   " + padTo(agents, 10) + "   " + w.running(f)
+	line := padTo(f.Name, width) + "   "
+	if f.Agents > 0 || f.Why == "" {
+		line += padTo(agents, 10) + "   "
+	}
+	line += w.running(f)
 	if f.Here {
 		line += "   ← this folder"
 	}
@@ -181,10 +189,10 @@ func (w World) find(name string) (Fleet, bool) {
 // unread, or that none of its agents runs, and "" where the edge says it all.
 func (w World) overview(f Fleet) string {
 	switch {
+	case !f.Read && f.Why != "":
+		return "Couldn't read what runs in " + f.Name + ": " + cmp.Or(f.Detail, f.Why)
 	case !f.Read && !w.Counted:
 		return ""
-	case !f.Read && f.Why != "":
-		return "Couldn't read what runs in " + f.Name + ": " + f.Why
 	case !f.Read:
 		return "Couldn't read what runs in " + f.Name + "."
 	case f.Unread > 0:
@@ -202,7 +210,7 @@ func (w World) overview(f Fleet) string {
 // edge is the count on the top edge of f's own screen: the word alone where f
 // is unread, whose reason the screen itself says.
 func (w World) edge(f Fleet) string {
-	if !f.Read && w.Counted {
+	if !f.Read && (w.Counted || f.Why != "") {
 		return wordUnread
 	}
 	return w.running(f)
@@ -214,10 +222,10 @@ func (w World) edge(f Fleet) string {
 // "nothing running" is said only where there are none.
 func (w World) running(f Fleet) string {
 	switch {
-	case !f.Read && !w.Counted:
-		return wordReading
 	case !f.Read && f.Why != "":
 		return "unread: " + f.Why
+	case !f.Read && !w.Counted:
+		return wordReading
 	case !f.Read:
 		return wordUnread
 	}

@@ -15,9 +15,11 @@ import (
 const macTitle = "This computer"
 
 // A MacRow is one topic of the This computer screen: its name and what is true of
-// it, or why it could not be read, which never reads as 0 or fine (R5).
+// it, or why it could not be read, which never reads as 0 or fine (R5). More is
+// what else is true of it, a row each under Text.
 type MacRow struct {
 	Name, Text string
+	More       []string
 	Unread     string
 }
 
@@ -91,6 +93,9 @@ func (m *Model) macRows() []widgets.PanelRow {
 			text = "unread: " + r.Unread
 		}
 		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != ""})
+		for _, t := range r.More {
+			rows = append(rows, widgets.PanelRow{Text: strings.Repeat(" ", name) + "   " + t})
+		}
 	}
 	return rows
 }

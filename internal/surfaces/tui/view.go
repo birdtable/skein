@@ -78,9 +78,11 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		for _, l := range m.world.unreadWords() {
 			rows = append(rows, m.wrap(l, false)...)
 		}
-		return rows
+		return append(rows, m.madeRows()...)
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
 		return append(rows, widgets.PanelRow{Text: wordReading, Dim: true})
+	case len(m.world.Fleets) == 0 && len(m.made) > 0:
+		return append(rows, m.madeRows()...)
 	case len(m.world.Fleets) == 0:
 		if m.maker != nil {
 			return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. n makes one.", Dim: true})
@@ -94,7 +96,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	for i, f := range m.world.Fleets {
 		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: len(m.world.Needs)+i == m.sel})
 	}
-	return rows
+	return append(rows, m.madeRows()...)
 }
 
 // needRows is what needs you across every fleet, oldest first, each row a

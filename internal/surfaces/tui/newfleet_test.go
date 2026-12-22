@@ -22,9 +22,15 @@ type fakeMaker struct {
 
 func (f *fakeMaker) Dir() string     { return f.dir }
 func (f *fakeMaker) Teams() []string { return []string{"a builder", "a lead, a builder"} }
-func (f *fakeMaker) Plan(dir string, team int) ([]string, error) {
+func (f *fakeMaker) Check(dir string) (name, shown string, err error) {
 	if dir == "/gone" {
-		return nil, errors.New("there is no folder /gone")
+		return "", "", errors.New("there is no such folder")
+	}
+	return "shop", "~/src/shop", nil
+}
+func (f *fakeMaker) Plan(dir string, team int) ([]string, error) {
+	if dir == "/taken" {
+		return nil, errors.New("/taken/skein.toml is there already")
 	}
 	return []string{"skein.toml  " + strings.Repeat("x", team)}, nil
 }
@@ -33,7 +39,7 @@ func (f *fakeMaker) Apply(_ context.Context, dir string, _ int) error {
 	return os.WriteFile(dir+"/skein.toml", []byte("x"), 0o600)
 }
 
-// Nothing is written until "Set it up" is chosen: the folder stays empty through
+// Nothing is written until "write it" is chosen: the folder stays empty through
 // every step and its plan, and the fleet is written once, at the last.
 //
 // What it costs when this fails: a person who only looks at the new-fleet screens
@@ -64,8 +70,16 @@ func TestNewFleetWritesNothingUntilSetUp(t *testing.T) {
 	if _, err := os.Stat(dir + "/skein.toml"); err != nil {
 		t.Errorf("the roster was not written: %v", err)
 	}
-	if uitest.Run(s, 80, 20, "enter"); m.Screen() != ScreenFleets {
-		t.Errorf("enter after setting up stayed on screen %d", m.Screen())
+	if strings.Contains(r.Frame, "Setting up") || !strings.Contains(r.Frame, "│ Written ") {
+		t.Errorf("the end promises more than was written:\n%s", r.Frame)
+	}
+	const waits = "shop is written, not set up yet: run skein setup --apply in ~/src/shop."
+	if f := uitest.Run(s, 80, 20, "enter").Frame; m.Screen() != ScreenFleets || !strings.Contains(f, waits) || strings.Contains(f, "knows no fleet") {
+		t.Errorf("Fleets does not say the fleet is written and what is still to run:\n%s", f)
+	}
+	m.Showing(fourFleets())
+	if f := uitest.Run(s, 80, 20).Frame; strings.Contains(f, waits) {
+		t.Errorf("Fleets lists shop and still says it is not set up:\n%s", f)
 	}
 }
 
@@ -87,19 +101,41 @@ func TestNewFleetBackAndEditingTheFolder(t *testing.T) {
 // A folder the plan refuses says why on the third step, and enter there
 // writes nothing.
 //
-// What it costs when this fails: a person sets up a fleet in a folder that is
-// not there and learns it from a failed write.
+// What it costs when this fails: a person makes a fleet where there is one and
+// learns it from a failed write.
 func TestNewFleetRefusedWritesNothing(t *testing.T) {
 	t.Parallel()
-	mk := &fakeMaker{dir: "/gone"}
+	mk := &fakeMaker{dir: "/taken"}
 	m := New(widgets.Look{Plain: true}).Making(mk)
 	s := uitest.ModelScreen(m)
 	r := uitest.Run(s, 80, 20, "n", "enter", "enter")
-	if !strings.Contains(r.Frame, "Nothing: there is no folder /gone.") || strings.Contains(r.Frame, "set it up") {
+	if !strings.Contains(r.Frame, "Nothing: /taken/skein.toml is there already.") || strings.Contains(r.Frame, "write it") {
 		t.Errorf("the refusal is not said, or setting up is offered:\n%s", r.Frame)
 	}
 	if uitest.Run(s, 80, 20, "enter"); mk.applied != 0 {
 		t.Errorf("enter on a refused plan wrote %d times", mk.applied)
+	}
+}
+
+// A folder no fleet can live in is refused on the first step, in its own words,
+// when it is kept and at enter, and another folder clears it.
+//
+// What it costs when this fails: a person goes through two more steps for a
+// folder that is a file, or not there, and learns it at the write.
+func TestNewFleetRefusesTheFolderOnTheFirstStep(t *testing.T) {
+	t.Parallel()
+	m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/gone"})
+	s := uitest.ModelScreen(m)
+	f := uitest.Run(s, 80, 20, "n", "enter").Frame
+	if !strings.Contains(f, "step 1 of 4") || !strings.Contains(f, "There is no such folder.") || strings.Contains(f, "$ skein init") {
+		t.Errorf("a folder that is not there passed the first step:\n%s", f)
+	}
+	f = uitest.Run(s, 80, 20, "e", "x", "enter").Frame
+	if strings.Contains(f, "no such folder") {
+		t.Errorf("another folder keeps the last one's refusal:\n%s", f)
+	}
+	if f = uitest.Run(s, 80, 20, "e", "backspace", "enter").Frame; !strings.Contains(f, "step 1 of 4") || !strings.Contains(f, "There is no such folder.") {
+		t.Errorf("a folder that is not there was kept without a word:\n%s", f)
 	}
 }
 

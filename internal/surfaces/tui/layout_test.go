@@ -50,7 +50,7 @@ func TestTheFloorAndTheFill(t *testing.T) {
 // the key bar. Fleets is lit; only the fleets with something running, needing
 // a person or in this folder get a tab, each need a count, and the rest fold
 // to +N. The selection opens on this folder's fleet, and the key bar names the
-// command that does the same for it.
+// command that does the same for it, where every key fits beside it.
 //
 // What it costs when this fails: bare skein opens on a screen that does not
 // say where you are, or hides a fleet that needs you behind +N.
@@ -81,10 +81,10 @@ func TestTheFrame(t *testing.T) {
 		t.Errorf("%d rows are selected, not 1:\n%s", sel, frame)
 	}
 	foot := lines[len(lines)-1]
-	if !strings.Contains(foot, "↵  open") || !strings.Contains(foot, "/  find") || !strings.Contains(foot, "q  quit") || !strings.HasSuffix(foot, "$ skein status --project acme") {
-		t.Errorf("the key bar is %q, not the keys and the selected fleet's command", foot)
+	if !strings.Contains(foot, "↵  open") || !strings.Contains(foot, "/  find") || !strings.Contains(foot, "m  this computer") || !strings.Contains(foot, "q  quit") || strings.Contains(foot, "$") {
+		t.Errorf("the key bar is %q, not every key, the command dropped for them", foot)
 	}
-	moved := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 80, 24, "down").Frame
+	moved := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 120, 24, "down").Frame
 	if !strings.Contains(moved, "▌› shop") || !strings.Contains(moved, "$ skein status --project shop") {
 		t.Errorf("down did not move the selection and its command to shop:\n%s", moved)
 	}
@@ -121,6 +121,17 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 	w.Counted, w.Fleets[0].Why = true, "claude agents --json: exit status 1"
 	if f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame; !strings.Contains(f, "unread: claude agents --json") || strings.Contains(f, "nothing running") {
 		t.Errorf("a fleet whose counts were not read is not unread with why:\n%s", f)
+	}
+	w.Fleets = []Fleet{{Name: "broken", Dir: "~/src/broken", Why: "skein.toml line 3 doesn't read", Detail: "/home/me/src/broken/skein.toml:3: cap: a string given for an integer"}}
+	for _, counted := range []bool{false, true} {
+		w.Counted = counted
+		s := uitest.ModelScreen(fleetsModel(w))
+		if f := uitest.Run(s, 62, 24).Frame; !strings.Contains(f, "broken   unread: skein.toml line 3 doesn't read ") || strings.Contains(f, "0 agents") {
+			t.Errorf("counts %v: a fleet whose roster was not read counts its agents, or its reason is cut:\n%s", counted, f)
+		}
+		if f := uitest.Run(s, 120, 24, "enter").Frame; !strings.Contains(f, "/home/me/src/broken/skein.toml:3: cap: a string given for an integer") {
+			t.Errorf("counts %v: the fleet's own screen does not say the whole reason:\n%s", counted, f)
+		}
 	}
 }
 

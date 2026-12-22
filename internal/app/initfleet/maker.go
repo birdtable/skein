@@ -2,12 +2,19 @@ package initfleet
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"path/filepath"
 	"strings"
 
 	"github.com/birdtable/skein/internal/facts/starterfile"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
+)
+
+// Why no fleet can live in a folder, in the words the app shows.
+var (
+	errNoFolder = errors.New("there is no such folder")
+	errFile     = errors.New("that's a file, not a folder")
 )
 
 // Maker is the app's new fleet: init's own plan and its one writer, shown as
@@ -35,8 +42,18 @@ func (Maker) Teams() []string {
 	return out
 }
 
+// Check is the name a fleet in dir takes and dir from ~, or why none can live
+// there: a file, or a folder that is not there, since init makes none.
+func (m Maker) Check(dir string) (name, shown string, err error) {
+	dir, err = m.folder(dir)
+	if err != nil {
+		return "", "", err
+	}
+	return ProjectOf(dir), paths.Dirs{Home: m.Home}.Tilde(dir), nil
+}
+
 // Plan is what Apply would write for the team (1-based index into Teams),
-// each file under dir. A folder that is not there is refused: init makes none.
+// each file under dir, refused where Check refuses dir.
 func (m Maker) Plan(dir string, team int) ([]string, error) {
 	p, err := m.plan(dir, team)
 	if err != nil {
@@ -46,19 +63,37 @@ func (m Maker) Plan(dir string, team int) ([]string, error) {
 }
 
 func (m Maker) plan(dir string, team int) (Plan, error) {
+	dir, err := m.folder(dir)
+	if err != nil {
+		return Plan{}, err
+	}
+	return Make(Options{Dir: dir, Team: team, Pin: DefaultPin})
+}
+
+// folder is the whole path of the folder typed, a leading ~ the home.
+func (m Maker) folder(dir string) (string, error) {
 	if rest, ok := strings.CutPrefix(filepath.ToSlash(dir), "~"); ok && m.Home != "" && (rest == "" || rest[0] == '/') {
 		dir = filepath.Join(m.Home, rest)
 	}
 	dir, err := filepath.Abs(dir)
 	if err != nil {
-		return Plan{}, &Failure{Kind: FailDir, Cause: err}
+		return "", &Failure{Kind: FailDir, Cause: err}
 	}
-	if there, err := starterfile.Exists(dir); err != nil {
-		return Plan{}, &Failure{Kind: FailRead, Path: dir, Cause: err}
-	} else if !there {
-		return Plan{}, fmt.Errorf("there is no folder %s", dir)
+	there, err := starterfile.Exists(dir)
+	if err == nil && !there {
+		return "", errNoFolder
 	}
-	return Make(Options{Dir: dir, Team: team, Pin: DefaultPin})
+	folder := false
+	if err == nil {
+		folder, err = starterfile.IsDir(dir)
+	}
+	if err != nil {
+		return "", &Failure{Kind: FailRead, Path: dir, Cause: err}
+	}
+	if !folder {
+		return "", errFile
+	}
+	return dir, nil
 }
 
 // Apply writes the plan, and nothing before it.

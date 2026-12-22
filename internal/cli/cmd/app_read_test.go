@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
@@ -37,6 +38,27 @@ func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer"}, {Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled"}}
 	if len(w.Needs) != 2 || w.Needs[0] != want[0] || w.Needs[1] != want[1] {
 		t.Errorf("the needs are %+v, not %+v", w.Needs, want)
+	}
+}
+
+// Why a roster was not read fits its fleet's row: the file without its folder, the
+// line that breaks it without the rest, and any other reason whole.
+//
+// What it costs when this fails: a path fills the row and the reason is cut off.
+func TestTheAppSaysWhyARosterWasNotReadShort(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join("src", "broken")
+	file := filepath.Join(dir, "skein.toml")
+	for why, want := range map[string]string{
+		file + ":3: cap: a string given for an integer":            "skein.toml line 3 doesn't read",
+		filepath.ToSlash(file) + ":3: expected a value":            "skein.toml line 3 doesn't read",
+		filepath.Join(dir, "agents", "hub.toml") + ":4: not a key": filepath.Join("agents", "hub.toml") + " line 4 doesn't read",
+		file + " is not there any more":                            "skein.toml is not there any more",
+		file + " names the project shop now":                       "skein.toml names the project shop now",
+	} {
+		if got := rosterWhy(file, why); got != want {
+			t.Errorf("%q is said as %q, not %q", why, got, want)
+		}
 	}
 }
 

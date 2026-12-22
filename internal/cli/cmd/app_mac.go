@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/jobs"
@@ -95,7 +94,7 @@ func (s *appSource) diskRow() tui.MacRow {
 }
 
 // slotsRow is the machine's job slots, from their files: each queue's free
-// slots of its total, and who waits.
+// slots of its total, and who waits, a row each, so none is cut off.
 func (s *appSource) slotsRow() tui.MacRow {
 	r := tui.MacRow{Name: "Job slots"}
 	all, err := jobs.Machine(s.d)
@@ -120,6 +119,6 @@ func (s *appSource) slotsRow() tui.MacRow {
 		}
 		parts = append(parts, p)
 	}
-	r.Text = strings.Join(parts, " · ")
+	r.Text, r.More = parts[0], parts[1:]
 	return r
 }

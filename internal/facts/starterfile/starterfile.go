@@ -26,6 +26,12 @@ func Exists(path string) (bool, error) {
 	return false, err
 }
 
+// IsDir is whether path, which is there, is a folder.
+func IsDir(path string) (bool, error) {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir(), err
+}
+
 // MakeDir makes dir and what is above it.
 func MakeDir(dir string) error { return os.MkdirAll(dir, 0o750) }
 

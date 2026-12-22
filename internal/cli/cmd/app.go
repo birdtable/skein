@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -104,7 +105,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 			f.Agents = len(f.Names)
 		}
 		if p.Err != nil {
-			f.Why = p.Err.Error()
+			f.Why, f.Detail = rosterWhy(p.File, p.Err.Error()), p.Err.Error()
 		} else {
 			f.Warnings, f.WarnWhy = s.warnings(p.File)
 		}
@@ -123,6 +124,21 @@ func cause(err error) string {
 		err = in
 	}
 	return account.Pathless(err)
+}
+
+// atLine is a roster error's file and line, before its words.
+var atLine = regexp.MustCompile(`^([^\s:]+):(\d+): .*$`)
+
+// rosterWhy is why the roster at file was not read, short enough for a row: its
+// files named without their folder, and one that breaks at a line by that line
+// alone. The fleet's own screen says the rest.
+func rosterWhy(file, why string) string {
+	dir := filepath.Dir(file)
+	for _, d := range []string{dir + string(filepath.Separator), filepath.ToSlash(dir) + "/"} {
+		why = strings.ReplaceAll(why, d, "")
+	}
+	first, _, _ := strings.Cut(why, "\n")
+	return atLine.ReplaceAllString(first, "$1 line $2 doesn't read")
 }
 
 // projects is every fleet skein knows, as the registry opens them.

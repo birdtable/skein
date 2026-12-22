@@ -5,10 +5,10 @@
 │   Engine      running                                                        │
 │   Accounts    2 accounts · work: session 41%, week 10%                       │
 │   Disk        unread: no volume was named                                    │
-│   Job slots   lint 2 of 2 free · tests 0 of 2 free, 1 waiting                │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│   Job slots   build 2 of 2 free                                              │
+│               heavy-test 1 of 1 free                                         │
+│               lint 1 of 1 free                                               │
+│               tests 0 of 2 free, 1 waiting                                   │
 │                                                                              │
 │                                                                              │
 │                                                                              │
