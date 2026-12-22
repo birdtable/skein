@@ -12,12 +12,13 @@ import "slices"
 // A Scope is a set of keys a screen takes whole.
 type Scope string
 
-// The scopes. Every screen takes All but one typed into, which takes Typing alone; one with a selection takes Move as well, and one
+// The scopes. Every screen takes All but one typed into, which takes Typing alone; one with rows to select takes Rows, and Move where ↵ opens one, and one
 // that lists agents takes Agents; the help overlay takes Help while it is open.
 const (
 	All    Scope = "all"
 	Help   Scope = "help"
-	Move   Scope = "move"
+	Move   Scope = "move"   // a screen whose selected row opens
+	Rows   Scope = "rows"   // a screen with rows to select
 	Tabs   Scope = "tabs"   // a screen under the tabs: ← and → move between them
 	Fleet  Scope = "fleet"  // a screen Fleets opens: esc goes back to it
 	Fleets Scope = "fleets" // the Fleets screen alone: what it opens beside a fleet
@@ -43,7 +44,7 @@ const (
 	Job
 	Open    // the selected row's screen
 	Back    // the screen above
-	OpenMac // the This Mac screen
+	OpenMac // the This computer screen
 	Find    // the filter over every fleet's agents
 	CloseFind
 	Backspace
@@ -59,28 +60,33 @@ type Binding struct {
 	Foot   bool
 }
 
+// esc is the key that leaves, as bubbletea names it.
+const esc = "esc"
+
 // Table is every key of every screen, in the order the help overlay lists them.
 func Table() []Binding {
 	return []Binding{
 		{Keys: []string{"q", "ctrl+c"}, Scope: All, Action: Quit, Help: "quit", Foot: true},
 		{Keys: []string{"?"}, Scope: All, Action: ToggleHelp, Help: "help", Foot: true},
-		{Keys: []string{"esc", "?"}, Scope: Help, Action: CloseHelp, Help: "close help"},
 		{Keys: []string{"enter"}, Scope: Move, Action: Open, Help: "open"},
-		{Keys: []string{"j", "down"}, Scope: Move, Action: Down, Help: "move down"},
-		{Keys: []string{"k", "up"}, Scope: Move, Action: Up, Help: "move up"},
+		{Keys: []string{"j", "down"}, Scope: Rows, Action: Down, Help: "move down"},
+		{Keys: []string{"k", "up"}, Scope: Rows, Action: Up, Help: "move up"},
 		{Keys: []string{"h", "left"}, Scope: Tabs, Action: Left, Help: "the tab before"},
 		{Keys: []string{"l", "right"}, Scope: Tabs, Action: Right, Help: "the tab after"},
-		{Keys: []string{"esc"}, Scope: Fleet, Action: Back, Help: "fleets"},
-		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this Mac"},
+		{Keys: []string{esc}, Scope: Fleet, Action: Back, Help: "fleets"},
+		{Keys: []string{"m"}, Scope: Fleets, Action: OpenMac, Help: "this computer"},
 		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
 		{Keys: []string{"enter"}, Scope: Typing, Action: Open, Help: "open"},
-		{Keys: []string{"esc"}, Scope: Typing, Action: CloseFind, Help: "back"},
+		{Keys: []string{esc}, Scope: Typing, Action: CloseFind, Help: "back"},
 		{Keys: []string{"down", "ctrl+n"}, Scope: Typing, Action: Down, Help: "next agent"},
 		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
 		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},
 		{Keys: []string{"ctrl+c"}, Scope: Typing, Action: Quit, Help: "quit"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
+		// last, after the keys of the screen the help is opened on; ? closes it
+		// too, since it opens and closes it
+		{Keys: []string{esc}, Scope: Help, Action: CloseHelp, Help: "close help"},
 	}
 }
 

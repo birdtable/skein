@@ -36,7 +36,7 @@ func (m *Model) View() string {
 	}
 	title, edge, rows := fleetsTab, "", m.fleetRows()
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
-		title, edge, rows = f.Name, m.world.running(f), m.fleetOverview(f)
+		title, edge, rows = f.Name, m.world.edge(f), m.fleetOverview(f)
 	}
 	if m.screen == ScreenMac {
 		title, edge, rows = macTitle, "", m.macRows()
@@ -60,17 +60,19 @@ func (m *Model) View() string {
 func (m *Model) fleetRows() []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	if !m.told {
-		rows = append(rows, widgets.PanelRow{Text: "A fleet is the team of coding agents one skein.toml names.", Dim: true}, widgets.PanelRow{})
+		rows = append(append(rows, m.wrap("A fleet is all the coding agents one skein.toml lists.", true)...), widgets.PanelRow{})
 	}
 	if n := m.world.open(); m.world.Engine == EngineDown && n > 0 {
-		rows = append(rows, widgets.PanelRow{Text: "The Engine is down. " + agentsOpen(n) + " still open, but every tool"},
-			widgets.PanelRow{Text: "call they make is refused until it's back."}, widgets.PanelRow{})
+		rows = append(append(rows, m.wrap("The Engine is down. "+agentsOpen(n)+" still open, but every tool call they make is refused until it's back.", false)...), widgets.PanelRow{})
 	}
 	rows = append(rows, m.needRows()...)
-	rows = append(rows, widgets.PanelRow{Text: "Fleets", Head: true})
+	rows = append(rows, widgets.PanelRow{Text: "All fleets", Head: true})
 	switch {
 	case m.world.Unread != "":
-		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
+		for _, l := range m.world.unreadWords() {
+			rows = append(rows, m.wrap(l, false)...)
+		}
+		return rows
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
 		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
 	case len(m.world.Fleets) == 0:
@@ -87,22 +89,18 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 }
 
 // needRows is what needs you across every fleet, oldest first, each row a
-// pick, or the one line that says nothing does. Until the counts are read
-// it is nothing, never a "nothing needs you" that was not read.
+// pick, or the one line that says nothing does, or that nobody could tell.
+// Until the counts come it is nothing.
 func (m *Model) needRows() []widgets.PanelRow {
-	if !m.world.Counted {
+	if !m.world.Counted && m.world.Unread == "" {
 		return nil
 	}
-	rows := []widgets.PanelRow{{Text: "Needs you, every fleet", Head: true}}
+	rows := []widgets.PanelRow{{Text: needsHead, Head: true}}
 	if len(m.world.Needs) == 0 {
-		return append(rows, widgets.PanelRow{Text: "Nothing needs you.", Dim: true}, widgets.PanelRow{})
+		return append(append(rows, m.wrap(m.world.noNeeds(), true)...), widgets.PanelRow{})
 	}
-	width, why := 0, 0
-	for _, n := range m.world.Needs {
-		width, why = max(width, ansi.StringWidth(n.Fleet+"/"+n.Agent)), max(why, ansi.StringWidth(n.Reason))
-	}
-	for i, n := range m.world.Needs {
-		rows = append(rows, widgets.PanelRow{Text: m.world.needLine(n, width, why), Sel: i == m.sel})
+	for i, l := range m.world.needLines(m.world.Needs, false) {
+		rows = append(rows, widgets.PanelRow{Text: l, Sel: i == m.sel})
 	}
 	return append(rows, widgets.PanelRow{})
 }
@@ -115,18 +113,48 @@ func agentsOpen(n int) string {
 	return strconv.Itoa(n) + " agents are"
 }
 
-// fleetOverview is a fleet's own screen: what of it runs, and its folder.
+// capEsc is the cap of the key that leaves a screen.
+const capEsc = "esc"
+
+// needsHead heads the rows that need a person, on Fleets and an overview.
+const needsHead = "Needs you"
+
+// wrap is text over as many rows as the panel's width takes, never cut.
+func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	for l := range strings.SplitSeq(ansi.Wrap(text, max(m.width-6, 1), " "), "\n") {
+		rows = append(rows, widgets.PanelRow{Text: l, Dim: dim})
+	}
+	return rows
+}
+
+// fleetOverview is a fleet's own screen: who in it needs you and why, oldest
+// first, what the count on its edge does not say, and its folder, then its
+// warnings and its actions. The needs, then the actions, are its rows that
+// select.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
-	says := m.world.overview(f)
-	rows := []widgets.PanelRow{{}, {Text: says[0]}}
-	if says[1] != "" {
-		rows = append(rows, widgets.PanelRow{Text: says[1], Dim: true})
+	var needs, about, warned []widgets.PanelRow
+	lines := m.world.needLines(m.world.needsOf(f.Name), true)
+	if len(lines) > 0 {
+		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
+	}
+	for i, l := range lines {
+		needs = append(needs, widgets.PanelRow{Text: l, Sel: i == m.act})
+	}
+	if says := m.world.overview(f); says != "" {
+		about = append(about, m.wrap(says, false)...)
+	}
+	if f.Dir != "" {
+		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
 	if row, ok := m.warnRow(f); ok {
-		rows = append(rows, widgets.PanelRow{}, row)
+		warned = append(warned, row)
 	}
-	if acts := actionRows(f, true); len(acts) > 0 {
-		rows = append(append(rows, widgets.PanelRow{}), acts...)
+	var rows []widgets.PanelRow
+	for _, part := range [][]widgets.PanelRow{needs, about, warned, actionRows(f, m.act-len(lines))} {
+		if len(part) > 0 {
+			rows = append(append(rows, part...), widgets.PanelRow{})
+		}
 	}
 	return rows
 }
@@ -168,18 +196,22 @@ func (m *Model) typed() string {
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
-	find, mac := widgets.Key{Cap: "/", Words: "find"}, widgets.Key{Cap: "m", Words: "this Mac"}
+	find, mac := widgets.Key{Cap: "/", Words: "find"}, widgets.Key{Cap: "m", Words: "this computer"}
 	switch {
 	case m.help:
-		out = append(out, widgets.Key{Cap: "esc", Words: "close help"})
+		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
 	case m.finding:
-		return append(out, widgets.Key{Cap: "↵", Words: "open"}, widgets.Key{Cap: "esc", Words: "back"})
+		return append(out, widgets.Key{Cap: "↵", Words: "open"}, widgets.Key{Cap: capEsc, Words: "back"})
 	case m.screen == ScreenMac:
-		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"})
+		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"})
 	case m.screen == ScreenFleet:
-		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, find)
+		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet", Least: true})
+		if m.acts() > 1 {
+			out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true})
+		}
+		out = append(out, find)
 	case len(m.world.Fleets) > 0:
-		out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true}, widgets.Key{Cap: "↵", Words: "open"}, find, mac)
+		out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, widgets.Key{Cap: "↵", Words: "open"}, find, mac)
 	default:
 		out = append(out, mac)
 	}

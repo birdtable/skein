@@ -3,10 +3,10 @@
 ╭─ Keys ───────────────────────────────────────────────────────────────────────╮
 │   q ctrl+c   quit                                                            │
 │   ?          help                                                            │
-│   esc ?      close help                                                      │
 │   h left     the tab before                                                  │
 │   l right    the tab after                                                   │
-│   m          this Mac                                                        │
+│   m          this computer                                                   │
+│   esc        close help                                                      │
 │                                                                              │
 │                                                                              │
 │                                                                              │

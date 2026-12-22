@@ -1,6 +1,6 @@
 package cmd
 
-// What the app's This Mac screen reads: the Engine, the accounts, the disk and
+// What the app's This computer screen reads: the Engine, the accounts, the disk and
 // the job slots, each as the machine reports it, and unread, never 0, where it
 // could not be read (R5). None of it asks for a login (R6), and all but the
 // Engine's own row read with the Engine down.
@@ -13,14 +13,15 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
-// mac is the This Mac screen's reading, its rows in the design's order.
+// mac is the This computer screen's reading, its rows in the design's order.
 func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 	if s.unread != "" {
-		return []tui.MacRow{{Name: "This Mac", Unread: s.unread}}
+		return []tui.MacRow{{Name: "This computer", Unread: s.unread}}
 	}
 	return []tui.MacRow{
 		s.engineRow(ctx),
@@ -81,7 +82,7 @@ func (s *appSource) accountsRow() tui.MacRow {
 // read none.
 func usedShare(p *float64) string {
 	if p == nil {
-		return "unread"
+		return string(reasons.Unread)
 	}
 	return fmt.Sprintf("%.0f%%", *p)
 }

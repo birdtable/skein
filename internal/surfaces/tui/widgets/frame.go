@@ -71,28 +71,52 @@ type Tab struct {
 }
 
 // TabBar is the tabs on one line: the first, then a rule, then the rest,
-// each need a count in the attention tone, and more as "+N", muted. The lit
-// tab is in brackets, which a plain look keeps.
+// each need a count in the attention tone, "(2 need you)" where every tab fits
+// so and "(2)" where not, and more as "+N more", muted. The lit tab is in
+// brackets, which a plain look keeps.
 func TabBar(l Look, tabs []Tab, more, width int) string {
+	line := l.tabs(tabs, more, true)
+	if ansi.StringWidth(line) > width {
+		line = l.tabs(tabs, more, false)
+	}
+	return l.out(ansi.Truncate(line, width, "…"))
+}
+
+// needCount is how many things in a tab need a person, in words or bare.
+func needCount(n int, words bool) string {
+	switch {
+	case !words:
+		return "(" + strconv.Itoa(n) + ")"
+	case n == 1:
+		return "(1 needs you)"
+	}
+	return "(" + strconv.Itoa(n) + " need you)"
+}
+
+// tabs is the tab bar's line, uncut, its counts in words or bare.
+func (l Look) tabs(tabs []Tab, more int, words bool) string {
 	var b strings.Builder
 	for i, t := range tabs {
 		b.WriteString(" ")
 		if t.On {
 			b.WriteString(l.style(ui.ToneAction).Bold(true).Render("[" + t.Name + "]"))
 		} else {
-			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name + " "))
+			b.WriteString(l.style(ui.ToneMuted).Render(" " + t.Name))
 		}
 		if t.Needs > 0 {
-			b.WriteString(l.style(ui.ToneAttn).Bold(true).Render(" " + strconv.Itoa(t.Needs)))
+			b.WriteString(l.style(ui.ToneAttn).Bold(true).Render(" " + needCount(t.Needs, words)))
+		}
+		if !t.On {
+			b.WriteString(" ")
 		}
 		if i == 0 && len(tabs) > 1 {
 			b.WriteString(" " + l.style(ui.ToneMuted).Render("╎"))
 		}
 	}
 	if more > 0 {
-		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)))
+		b.WriteString(" " + l.style(ui.ToneMuted).Render("+"+strconv.Itoa(more)+" more"))
 	}
-	return l.out(ansi.Truncate(b.String(), width, "…"))
+	return b.String()
 }
 
 // A PanelRow is one row of a panel: its text, whether it is the selected

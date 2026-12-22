@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// m on Fleets opens This Mac: a row each topic in the order it was read, and a
+// m on Fleets opens This computer: a row each topic in the order it was read, and a
 // topic that could not be read says why and never reads 0. esc goes back to
 // Fleets.
 //
@@ -33,9 +33,9 @@ func TestThisMacHoldsItsRowsAndNeverReadsUnreadAsZero(t *testing.T) {
 	frame := uitest.Run(s, 80, 24, "m").Frame
 	uitest.Golden(t, "mac-80", frame)
 	if m.Screen() != ScreenMac {
-		t.Fatalf("m did not open This Mac:\n%s", frame)
+		t.Fatalf("m did not open This computer:\n%s", frame)
 	}
-	at := strings.Index(frame, "╭─ This Mac ─")
+	at := strings.Index(frame, "╭─ This computer ─")
 	for _, want := range []string{"Engine      keeps skein", "Accounts    2", "Disk        unread: no volume was named", "Job slots   lint", "Data        unread:", "esc  fleets", "$ skein doctor"} {
 		i := strings.Index(frame, want)
 		if at < 0 || i < at {
@@ -48,7 +48,7 @@ func TestThisMacHoldsItsRowsAndNeverReadsUnreadAsZero(t *testing.T) {
 	}
 }
 
-// This Mac opened again keeps one reading going: the one of an earlier opening
+// This computer opened again keeps one reading going: the one of an earlier opening
 // ends when it comes back.
 //
 // What it costs when this fails: each visit adds a reading of the disk, the

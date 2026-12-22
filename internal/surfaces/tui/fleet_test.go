@@ -19,19 +19,22 @@ func tabsLine(frame string) string { return strings.Split(frame, "\n")[1] }
 // it in a list first, or acts on a fleet they never saw named.
 func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 	t.Parallel()
-	w := fourFleets()
+	w := threeNeeds()
 	w.Fleets[1].Dir = "~/src/acme"
 	frame := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
 	uitest.Golden(t, "overview-80", frame)
 	lines := strings.Split(frame, "\n")
-	if want := "  Fleets  ╎ [acme] 2  shop  +2"; tabsLine(frame) != want {
+	if want := "  Fleets  ╎ [acme] (2 need you)  shop (1 needs you)  +2 more"; tabsLine(frame) != want {
 		t.Errorf("the tabs are %q, not %q, acme's lit", tabsLine(frame), want)
 	}
 	if !strings.HasPrefix(lines[2], "╭─ acme ─") || !strings.Contains(lines[2], "6 running (2 need you)") {
 		t.Errorf("the panel is not acme's, with what runs on its edge: %q", lines[2])
 	}
-	if !strings.Contains(frame, "6 of acme's 28 agents are running, and 2 need you.") || !strings.Contains(frame, "~/src/acme") {
-		t.Errorf("the overview does not say what runs and where:\n%s", frame)
+	if got, want := rowsUnder(frame, "Needs you", 2), "hub 31 min waiting on a permission prompt\nbuilder-2 tests run has stalled"; got != want || !strings.Contains(frame, "~/src/acme") {
+		t.Errorf("the overview does not say who in acme needs you, oldest first, and where it is:\n%s", frame)
+	}
+	if f := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24, "down").Frame; !strings.Contains(frame, "▌› hub") || !strings.Contains(f, "▌› builder-2") {
+		t.Errorf("the oldest need is not selected, or down does not move to the next:\n%s", f)
 	}
 	foot := lines[len(lines)-1]
 	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "/  find") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein status --project acme") {
@@ -39,9 +42,9 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 	}
 
 	// at 80 the movement keys give way to the rest, whole; with room they show
-	wide := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 100, 24).Frame
-	if !strings.Contains(wide, "esc  fleets   ←→  fleet   /  find   q  quit   ?  help") {
-		t.Errorf("at 100 the key bar lacks a key of the overview:\n%s", wide)
+	wide := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 110, 24).Frame
+	if !strings.Contains(wide, "esc  fleets   ←→  fleet   ↑↓  move   /  find   q  quit   ?  help") {
+		t.Errorf("at 110 the key bar lacks a key of the overview:\n%s", wide)
 	}
 
 	w.Fleets[1].Here = false
@@ -75,8 +78,8 @@ func TestTabsMoveBetweenFleets(t *testing.T) {
 	if f := uitest.Run(s, 80, 24).Frame; m.Screen() != ScreenFleets || !strings.Contains(f, "▌› shop") {
 		t.Errorf("esc on shop did not go back to Fleets with shop selected:\n%s", f)
 	}
-	f := uitest.Run(s, 80, 24, "down", "enter").Frame
-	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "docs's one agent is not running.") {
+	f := uitest.Run(s, 80, 24, "down", "down", "enter").Frame
+	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "Its one agent isn't running.") {
 		t.Errorf("enter on docs, folded into +N, did not open it with its tab lit:\n%s", f)
 	}
 }
@@ -92,7 +95,7 @@ func TestTheOverviewOffersItsActions(t *testing.T) {
 	w := fourFleets()
 	w.Fleets[0].Down = 1
 	m := New(widgets.Look{Plain: true}).Showing(w)
-	f := uitest.Run(uitest.ModelScreen(m), 80, 24, "up", "enter").Frame
+	f := uitest.Run(uitest.ModelScreen(m), 80, 24, "down", "down", "enter").Frame
 	if !strings.Contains(f, "▌› Start tidy") || !strings.Contains(f, "nothing running · 1 down") {
 		t.Errorf("tidy's overview does not select Start or count its agent down:\n%s", f)
 	}

@@ -1,0 +1,75 @@
+package tui
+
+// A pick is one row of Fleets that a person can select: a need, by its index
+// in the world's needs, or a fleet, by its index in its fleets; the other is -1.
+type pick struct{ need, fleet int }
+
+// picks is Fleets' rows that select, in order: what needs you, then the fleets.
+func (m *Model) picks() []pick {
+	out := make([]pick, 0, len(m.world.Needs)+len(m.world.Fleets))
+	for i := range m.world.Needs {
+		out = append(out, pick{need: i, fleet: -1})
+	}
+	for i := range m.world.Fleets {
+		out = append(out, pick{need: -1, fleet: i})
+	}
+	return out
+}
+
+// keyOf is p by name, so a selection outlives a reading that moves it.
+func (m *Model) keyOf(p pick) string {
+	if p.need >= 0 {
+		return m.world.Needs[p.need].key()
+	}
+	return "fleet " + m.world.Fleets[p.fleet].Name
+}
+
+// key is n by name and reason, so two needs of one agent are two rows.
+func (n Need) key() string { return "need " + n.who(false) + " " + n.Reason }
+
+// selKey is the selected row by name, "" for none.
+func (m *Model) selKey() string {
+	if ps := m.picks(); m.sel < len(ps) {
+		return m.keyOf(ps[m.sel])
+	}
+	return ""
+}
+
+// selected is the fleet the selection is on, if any.
+// A need's fleet is the fleet it names.
+func (m *Model) selected() (Fleet, bool) {
+	ps := m.picks()
+	if m.screen != ScreenFleets || m.sel >= len(ps) {
+		return Fleet{}, false
+	}
+	if p := ps[m.sel]; p.need < 0 {
+		return m.world.Fleets[p.fleet], true
+	}
+	return m.world.find(m.world.Needs[ps[m.sel].need].Fleet)
+}
+
+// acts is how many rows of the overview on show select: its needs and its
+// actions.
+func (m *Model) acts() int {
+	f, ok := m.world.find(m.fleet)
+	if !ok {
+		return 0
+	}
+	return len(m.world.needsOf(f.Name)) + len(actionRows(f, -1))
+}
+
+// action is which of the overview's actions is selected, -1 for none.
+func (m *Model) action() int {
+	if at := m.act - len(m.world.needsOf(m.fleet)); at >= 0 && m.act < m.acts() {
+		return at
+	}
+	return -1
+}
+
+// needKey is the need selected on the overview by name, "" for none.
+func (m *Model) needKey() string {
+	if ns := m.world.needsOf(m.fleet); m.act < len(ns) {
+		return ns[m.act].key()
+	}
+	return ""
+}

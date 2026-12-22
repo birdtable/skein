@@ -1,9 +1,9 @@
  :● skein
  [Fleets]
 ╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
-│   A fleet is the team of coding agents one skein.toml names.                 │
+│   A fleet is all the coding agents one skein.toml lists.                     │
 │                                                                              │
-│ Fleets                                                                       │
+│ All fleets                                                                   │
 │   skein knows no fleet yet. skein init makes one.                            │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  m  this Mac   q  quit   ?  help                              $ skein projects
+  m  this computer   q  quit   ?  help                         $ skein projects

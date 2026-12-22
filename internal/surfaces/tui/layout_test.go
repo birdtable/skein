@@ -10,12 +10,13 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// fourFleets is a machine of four fleets: acme in this folder with two
-// needing a person, shop running, and two with nothing running.
+// fourFleets is a machine of four fleets, as the registry names them: acme in
+// this folder and shop running, two with nothing running, and nothing that
+// needs a person.
 func fourFleets() World {
 	return World{Version: "v0.5.0", Engine: EngineUp, Counted: true, Fleets: []Fleet{
 		{Name: "tidy", Agents: 3, Read: true},
-		{Name: "acme", Here: true, Agents: 28, Running: 6, NeedsYou: 2, Read: true},
+		{Name: "acme", Here: true, Agents: 28, Running: 6, Read: true},
 		{Name: "shop", Agents: 12, Running: 4, Read: true},
 		{Name: "docs", Agents: 1, Read: true},
 	}}
@@ -61,7 +62,7 @@ func TestTheFrame(t *testing.T) {
 	if !strings.HasPrefix(lines[0], " :● skein  v0.5.0") || strings.Contains(lines[0], "Engine") {
 		t.Errorf("the brand line is %q, not the mark, the name and the version with no Engine while it is up", lines[0])
 	}
-	if want := " [Fleets] ╎  acme  2  shop  +2"; lines[1] != want {
+	if want := " [Fleets] ╎  acme   shop  +2 more"; lines[1] != want {
 		t.Errorf("the tabs are %q, not %q", lines[1], want)
 	}
 	if !strings.HasPrefix(lines[2], "╭─ Fleets ─") || !strings.HasPrefix(lines[len(lines)-2], "╰─") {
@@ -71,7 +72,7 @@ func TestTheFrame(t *testing.T) {
 	for _, l := range lines {
 		if strings.Contains(l, "▌›") {
 			sel++
-			if !strings.Contains(l, "acme") || !strings.Contains(l, "6 running (2 need you)") || !strings.Contains(l, "← this folder") {
+			if !strings.Contains(l, "acme") || !strings.Contains(l, "6 running") || !strings.Contains(l, "← this folder") {
 				t.Errorf("the selected row is %q, not this folder's fleet with its counts", l)
 			}
 		}
@@ -100,7 +101,7 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 	for e, want := range map[Engine]string{
 		EngineNeverRan: "", EngineUp: "",
 		EngineDown:   "○ Engine down",
-		EngineOther:  "○ Engine is another release: skein engine restart",
+		EngineOther:  "○ Engine: another version",
 		EngineUnread: "○ Engine unread",
 	} {
 		w := fourFleets()

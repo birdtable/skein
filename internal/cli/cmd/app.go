@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/reasons"
@@ -78,8 +79,12 @@ type appSource struct {
 
 func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 	w := tui.World{Version: thisBuild.Version, Engine: s.engine(ctx), Counted: counts}
-	if w.Engine == tui.EngineOther {
+	switch w.Engine {
+	case tui.EngineOther:
 		w.EngineWhy = reasons.RestartEngine()
+	case tui.EngineDown:
+		w.EngineWhy = reasons.StartEngine()
+	case tui.EngineUnread, tui.EngineUp, tui.EngineNeverRan:
 	}
 	if s.unread != "" {
 		w.Unread = s.unread
@@ -87,7 +92,7 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 	}
 	projects, err := s.projects() //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if err != nil {
-		w.Unread = err.Error()
+		w.Unread = cause(err)
 		return w
 	}
 	for _, p := range projects {
@@ -107,6 +112,15 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		s.count(ctx, &w)
 	}
 	return w
+}
+
+// cause is why the registry was not read, without the folder its error leads
+// with, which on a narrow screen would cut the cause.
+func cause(err error) string {
+	if in := errors.Unwrap(err); in != nil {
+		err = in
+	}
+	return account.Pathless(err)
 }
 
 // projects is every fleet skein knows, as the registry opens them.

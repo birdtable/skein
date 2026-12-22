@@ -1,17 +1,17 @@
  :● skein  v0.5.0
- [Fleets] ╎  acme  2  shop  +2
+ [Fleets] ╎  acme (2 need you)   shop (1 needs you)  +2 more
 ╭─ Fleets ─────────────────────────────────────────────────────────────────────╮
-│   A fleet is the team of coding agents one skein.toml names.                 │
+│   A fleet is all the coding agents one skein.toml lists.                     │
 │                                                                              │
-│ Needs you, every fleet                                                       │
-│   acme/hub         a permission for Bash(git push)   31 min                  │
-│   shop/lead        asks: ship the release notes?     11 min                  │
-│   acme/builder-2   stalled, no event                                         │
+│ Needs you                                                                    │
+│▌› acme/hub         31 min   waiting on a permission prompt                   │
+│   shop/lead        11 min   waiting on an answer                             │
+│   acme/builder-2            tests run has stalled                            │
 │                                                                              │
-│ Fleets                                                                       │
+│ All fleets                                                                   │
+│   acme   28 agents    6 running (2 need you)   ← this folder                 │
+│   shop   12 agents    4 running (1 needs you)                                │
 │   tidy   3 agents     nothing running                                        │
-│▌› acme   28 agents    6 running (2 need you)   ← this folder                 │
-│   shop   12 agents    4 running                                              │
 │   docs   1 agent      nothing running                                        │
 │                                                                              │
 │                                                                              │

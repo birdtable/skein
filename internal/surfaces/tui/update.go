@@ -93,14 +93,18 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		case keys.CloseHelp:
 			m.help = false
 		case keys.Down, keys.Up:
-			m.sel = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row
+			if m.screen == ScreenFleet {
+				m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
+				break
+			}
+			m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
 		case keys.Left:
 			m.tab(-1)
 		case keys.Right:
 			m.tab(1)
 		case keys.Open:
 			if f, ok := m.selected(); ok {
-				m.screen, m.fleet = ScreenFleet, f.Name
+				m.openFleet(f.Name)
 			}
 		case keys.Back:
 			m.back()

@@ -6,9 +6,9 @@ package cmd
 import (
 	"cmp"
 	"context"
-	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
@@ -40,24 +40,37 @@ func (s *appSource) count(ctx context.Context, w *tui.World) {
 		}
 		return
 	}
+	fill(w, h)
+}
+
+// fill puts home's counts and needs in w. A fleet home did not read, or none
+// of whose agents' states it read, stays unread with why, never 0 (R5).
+func fill(w *tui.World, h api.Home) {
 	w.At = h.At
 	for _, n := range h.NeedsYou {
-		w.Needs = append(w.Needs, needOf(n.Project, cmp.Or(n.Agent, n.Title), cmp.Or(n.What, n.Headline), n.Since))
+		w.Needs = append(w.Needs, needOf(n))
 	}
 	tui.SortNeeds(w.Needs)
+	read := map[string]api.ProjectSummary{}
 	for _, p := range h.Projects {
-		for i := range w.Fleets {
-			if w.Fleets[i].Name == p.Name {
-				f := &w.Fleets[i]
-				f.Agents, f.Running, f.NeedsYou, f.Down, f.Read = p.Total, p.Running, p.NeedsYou, p.Failed, true
-			}
+		if p.Working != nil {
+			read[p.Name] = p
 		}
+	}
+	for i := range w.Fleets {
+		f := &w.Fleets[i]
+		if p, ok := read[f.Name]; ok {
+			f.Agents, f.Running, f.NeedsYou, f.Down, f.Read = p.Total, p.Running, p.NeedsYou, p.Failed, true
+			continue
+		}
+		f.Why = cmp.Or(f.Why, "what its agents do was not read")
 	}
 }
 
-// needOf is one need as the app lists it: a need of no fleet is the machine's.
-func needOf(fleet, agent, reason string, since *time.Time) tui.Need {
-	return tui.Need{Fleet: cmp.Or(fleet, "this Mac"), Agent: agent, Reason: reason, Since: since}
+// needOf is n as the app lists it, its short headline before its longer words.
+// A need of no fleet is this computer's.
+func needOf(n api.NeedsYou) tui.Need {
+	return tui.Need{Fleet: cmp.Or(n.Project, "this computer"), Agent: cmp.Or(n.Agent, n.Title), Reason: cmp.Or(n.Headline, n.What), Since: n.Since}
 }
 
 // warnings is the settings warnings of the roster at file, those skein check

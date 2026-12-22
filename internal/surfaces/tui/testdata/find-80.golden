@@ -1,14 +1,14 @@
  :● skein  v0.5.0
- [Fleets] ╎  acme  2  shop  +2
+ [Fleets] ╎  acme   shop  +2 more
 ╭─ Find ───────────────────────────────────────────────────────────────────────╮
 │ / ▏                                                                          │
-│▌› hub              tidy                                                      │
-│   builder-1        tidy                                                      │
-│   hub              acme                                                      │
+│▌› hub              acme                                                      │
 │   builder-1        acme                                                      │
 │   builder-2        acme                                                      │
 │   Reviewer         acme                                                      │
 │   checkout-fixer   shop                                                      │
+│   hub              tidy                                                      │
+│   builder-1        tidy                                                      │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-  ↵  open   esc  back                             $ skein status --project tidy
+  ↵  open   esc  back                             $ skein status --project acme

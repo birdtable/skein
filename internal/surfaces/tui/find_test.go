@@ -52,7 +52,7 @@ func TestFindFiltersEveryFleetsAgents(t *testing.T) {
 
 	_, built := open("/", "B", "u", "i")
 	rows := strings.Join(strings.Fields(built), " ")
-	for _, want := range []string{"builder-1 tidy", "builder-1 acme", "builder-2 acme", "/ Bui▏", "$ skein status --project tidy"} {
+	for _, want := range []string{"builder-1 tidy", "builder-1 acme", "builder-2 acme", "/ Bui▏", "$ skein status --project acme"} {
 		if !strings.Contains(rows, want) {
 			t.Errorf("the filter for Bui lacks %q:\n%s", want, built)
 		}
@@ -69,8 +69,8 @@ func TestFindFiltersEveryFleetsAgents(t *testing.T) {
 	}
 
 	m, down := open("/", "b", "u", "i", "down", "enter")
-	if h, ok := m.Opened(); !ok || h != (Hit{Fleet: "acme", Agent: "builder-1"}) {
-		t.Errorf("enter on the second hit opened %+v, %v, not builder-1 of acme:\n%s", h, ok, down)
+	if h, ok := m.Opened(); !ok || h != (Hit{Fleet: "acme", Agent: "builder-2"}) {
+		t.Errorf("enter on the second hit opened %+v, %v, not builder-2 of acme:\n%s", h, ok, down)
 	}
 	if m.Fleet() != "acme" || strings.Contains(down, "╭─ Find") {
 		t.Errorf("enter did not leave the filter for acme's overview:\n%s", down)

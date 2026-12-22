@@ -24,8 +24,8 @@ func overviewActions() []action {
 	}
 }
 
-// actionRows is f's overview actions as rows, the first selected when sel.
-func actionRows(f Fleet, sel bool) []widgets.PanelRow {
+// actionRows is f's overview actions as rows, the one at sel selected.
+func actionRows(f Fleet, sel int) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	for _, a := range overviewActions() {
 		if a.show == nil || !a.show(f) {
@@ -35,7 +35,7 @@ func actionRows(f Fleet, sel bool) []widgets.PanelRow {
 		if a.says != nil {
 			text += "   " + a.says(f)
 		}
-		rows = append(rows, widgets.PanelRow{Text: text, Sel: sel && len(rows) == 0})
+		rows = append(rows, widgets.PanelRow{Text: text, Sel: len(rows) == sel})
 	}
 	return rows
 }

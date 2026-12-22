@@ -28,5 +28,9 @@ func TestHelpListsTheKeysOfItsScreen(t *testing.T) {
 				t.Errorf("the help opened on %s lacks %q:\n%s", c.screen, w, f)
 			}
 		}
+		keys := strings.Split(f, "\n")
+		if n := strings.Count(strings.Join(keys[:len(keys)-1], "\n"), "?"); n != 1 {
+			t.Errorf("the help opened on %s names ? %d times, not once:\n%s", c.screen, n, f)
+		}
 	}
 }

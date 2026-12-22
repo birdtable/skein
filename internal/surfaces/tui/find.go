@@ -76,7 +76,7 @@ func (m *Model) openHit() {
 	}
 	h := hs[min(m.hit, len(hs)-1)]
 	m.opened, m.finding = &h, false
-	m.screen, m.fleet = ScreenFleet, h.Fleet
+	m.openFleet(h.Fleet)
 }
 
 // Opened is the agent the person opened from the filter, and whether they
@@ -96,7 +96,10 @@ func (m *Model) findRows() []widgets.PanelRow {
 	hs := m.world.hits(m.query)
 	switch {
 	case m.world.Unread != "":
-		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
+		for _, l := range m.world.unreadWords() {
+			rows = append(rows, m.wrap(l, false)...)
+		}
+		return rows
 	case len(m.world.Fleets) == 0 && m.src != nil && !m.seen:
 		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
 	case len(hs) == 0 && strings.TrimSpace(m.query) == "":

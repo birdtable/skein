@@ -36,7 +36,7 @@ func TestKeymap(t *testing.T) {
 			t.Errorf("the help lacks %q %q:\n%s", want, b.Help, frame)
 		}
 	}
-	for _, b := range keys.For(keys.Move, keys.Agents) {
+	for _, b := range keys.For(keys.Move, keys.Rows, keys.Agents) {
 		if strings.Contains(frame, b.Help) {
 			t.Errorf("the root's help shows %q, a key the root lacks:\n%s", b.Help, frame)
 		}
@@ -62,7 +62,7 @@ func TestHelpGolden(t *testing.T) {
 // j or k and a person who moves with them parks an agent.
 func TestKeymapMovement(t *testing.T) {
 	t.Parallel()
-	scopes := []keys.Scope{keys.All, keys.Move, keys.Tabs, keys.Agents}
+	scopes := []keys.Scope{keys.All, keys.Move, keys.Rows, keys.Tabs, keys.Agents}
 	for _, c := range []struct {
 		keys []string
 		want keys.Selection

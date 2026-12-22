@@ -11,17 +11,17 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// macTitle is the This Mac screen's title.
-const macTitle = "This Mac"
+// macTitle is the This computer screen's title.
+const macTitle = "This computer"
 
-// A MacRow is one topic of the This Mac screen: its name and what is true of
+// A MacRow is one topic of the This computer screen: its name and what is true of
 // it, or why it could not be read, which never reads as 0 or fine (R5).
 type MacRow struct {
 	Name, Text string
 	Unread     string
 }
 
-// A MacSource reads the This Mac screen's rows, in the order they are drawn.
+// A MacSource reads the This computer screen's rows, in the order they are drawn.
 // The command wires it; a test hands in rows.
 type MacSource func(ctx context.Context) []MacRow
 
@@ -36,14 +36,14 @@ type (
 	macTickMsg struct{ opening int }
 )
 
-// ReadingMac is m reading the This Mac screen through src when it opens,
+// ReadingMac is m reading the This computer screen through src when it opens,
 // under the context Reading gave.
 func (m *Model) ReadingMac(src MacSource) *Model {
 	m.macSrc = src
 	return m
 }
 
-// openMac is the This Mac screen, reading its rows.
+// openMac is the This computer screen, reading its rows.
 func (m *Model) openMac() tea.Cmd {
 	m.screen = ScreenMac
 	m.macOpening++
@@ -74,7 +74,7 @@ func (m *Model) seeMac(msg macMsg) tea.Cmd {
 	return tea.Tick(readEvery, func(time.Time) tea.Msg { return macTickMsg{opening: msg.opening} })
 }
 
-// macRows is the This Mac screen: a row each topic, its name in one column.
+// macRows is the This computer screen: a row each topic, its name in one column.
 // Until the first reading it says it is reading.
 func (m *Model) macRows() []widgets.PanelRow {
 	if len(m.mac) == 0 {

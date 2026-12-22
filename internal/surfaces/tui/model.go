@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
@@ -21,7 +22,7 @@ import (
 type Screen int
 
 // The screens: Fleets, every fleet skein knows, one fleet's overview, and This
-// Mac: the Engine, the accounts, the disk, the job slots and the data.
+// computer: the Engine, the accounts, the disk, the job slots and the data.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
@@ -41,7 +42,8 @@ type Model struct {
 	err           string
 	help          bool   // the help overlay is open
 	sel           int    // the selected row of the screen's rows that act
-	placed        bool   // the selection was put on this folder's fleet
+	placed        bool   // the selection is the person's, or was put on a world with its counts
+	act           int    // the selected row of the overview: its needs, then its actions
 	seen          bool   // a world was read: until then the Engine is not named
 	fleet         string // the fleet on show on ScreenFleet
 	openHere      bool   // the first world opens on this folder's fleet
@@ -52,8 +54,8 @@ type Model struct {
 	opened        *Hit                // the agent the person opened from the filter
 	warned        map[string][]string // each fleet's warnings a person has seen
 	macSrc        MacSource
-	mac           []MacRow // the This Mac screen, as last read
-	macOpening    int      // counts the times This Mac was opened
+	mac           []MacRow // the This computer screen, as last read
+	macOpening    int      // counts the times This computer was opened
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -80,17 +82,27 @@ func (m *Model) Showing(w World) *Model {
 	return m
 }
 
-// see takes w as the world: the selection stays on the fleet it was on, and
-// opens on this folder's fleet.
+// see takes w as the world: the selection stays on the row it was on. Until a
+// person moves it, it opens on the oldest need, which the first world with its
+// counts says, else on this folder's fleet, the first listed.
 func (m *Model) see(w World) {
-	was := m.selKey()
+	was, need, action := m.selKey(), m.needKey(), m.action()
+	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen = w, true
-	for i, p := range m.picks() {
-		if (was != "" && m.keyOf(p) == was) || (was == "" && !m.placed && p.need < 0 && w.Fleets[p.fleet].Here) {
-			m.sel, m.placed = i, true
-		}
+	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
+	case !m.placed:
+		m.sel, m.placed = 0, w.Counted
+	case at >= 0:
+		m.sel = at
 	}
 	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
+	needs := w.needsOf(m.fleet)
+	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); at >= 0 {
+		m.act = at
+	} else if action >= 0 {
+		m.act = len(needs) + action
+	}
+	m.act = min(max(m.act, 0), max(m.acts()-1, 0))
 	if m.openHere {
 		m.openHere = false
 		for _, f := range w.Fleets {
@@ -109,7 +121,7 @@ func (m *Model) Fleet() string {
 	return m.fleet
 }
 
-// on is the tab lit: Fleets, the fleet on show, or "", none, on This Mac.
+// on is the tab lit: Fleets, the fleet on show, or "", none, on This computer.
 func (m *Model) on() string {
 	switch m.screen {
 	case ScreenFleet:
@@ -136,63 +148,21 @@ func (m *Model) tab(by int) {
 		m.back()
 		return
 	}
-	m.screen, m.fleet = ScreenFleet, tabs[at].Name
+	m.openFleet(tabs[at].Name)
 }
+
+// openFleet is name's overview, on its first row: its oldest need, else its
+// first action.
+func (m *Model) openFleet(name string) { m.screen, m.fleet, m.act = ScreenFleet, name, 0 }
 
 // back is Fleets, the selection on the fleet that was on show.
 func (m *Model) back() {
 	for i, p := range m.picks() {
 		if m.screen == ScreenFleet && p.need < 0 && m.world.Fleets[p.fleet].Name == m.fleet {
-			m.sel = i
+			m.sel, m.placed = i, true
 		}
 	}
 	m.screen, m.told = ScreenFleets, true
-}
-
-// A pick is one row of Fleets that a person can select: a need, by its index
-// in the world's needs, or a fleet, by its index in its fleets; the other is -1.
-type pick struct{ need, fleet int }
-
-// picks is Fleets' rows that select, in order: what needs you, then the fleets.
-func (m *Model) picks() []pick {
-	out := make([]pick, 0, len(m.world.Needs)+len(m.world.Fleets))
-	for i := range m.world.Needs {
-		out = append(out, pick{need: i, fleet: -1})
-	}
-	for i := range m.world.Fleets {
-		out = append(out, pick{need: -1, fleet: i})
-	}
-	return out
-}
-
-// keyOf is p by name, so a selection outlives a reading that moves it.
-func (m *Model) keyOf(p pick) string {
-	if p.need >= 0 {
-		n := m.world.Needs[p.need]
-		return "need " + n.Fleet + "/" + n.Agent
-	}
-	return "fleet " + m.world.Fleets[p.fleet].Name
-}
-
-// selKey is the selected row by name, "" for none.
-func (m *Model) selKey() string {
-	if ps := m.picks(); m.sel < len(ps) {
-		return m.keyOf(ps[m.sel])
-	}
-	return ""
-}
-
-// selected is the fleet the selection is on, if any.
-// A need's fleet is the fleet it names.
-func (m *Model) selected() (Fleet, bool) {
-	ps := m.picks()
-	if m.screen != ScreenFleets || m.sel >= len(ps) {
-		return Fleet{}, false
-	}
-	if p := ps[m.sel]; p.need < 0 {
-		return m.world.Fleets[p.fleet], true
-	}
-	return m.world.find(m.world.Needs[ps[m.sel].need].Fleet)
 }
 
 // scopes is the keys taken now: the help overlay's while it is open, else
@@ -212,7 +182,11 @@ func (m *Model) screenScopes() []keys.Scope {
 		return []keys.Scope{keys.Typing}
 	}
 	if m.screen == ScreenFleet {
-		return []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+		out := []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+		if m.acts() > 1 {
+			out = append(out, keys.Rows)
+		}
+		return out
 	}
 	if m.screen == ScreenMac {
 		return []keys.Scope{keys.Fleet, keys.All}
@@ -222,7 +196,7 @@ func (m *Model) screenScopes() []keys.Scope {
 		out = append(out, keys.Finds)
 	}
 	if len(m.picks()) > 0 {
-		out = append(out, keys.Move)
+		out = append(out, keys.Move, keys.Rows)
 	}
 	return out
 }
