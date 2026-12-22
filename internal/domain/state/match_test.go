@@ -10,6 +10,17 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// whole is p as this system names a folder in full: with a drive before it
+// on Windows, and as it is elsewhere.
+func whole(t *testing.T, p string) string {
+	t.Helper()
+	w, err := filepath.Abs(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
 // Each way on its own, and the basename never: two folders called
 // builder, one this project's and one another's, a Superset folder named by
 // its branch and found by its binding, and a folder reached through a link,
@@ -36,10 +47,10 @@ func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
 	pid := 7
 	cands := []contract.Candidate{
 		{Agent: "looped", Dir: looped},
-		{Agent: "builder", Dir: "/h/acme/agents/builder"},
-		{Agent: "lead", Dir: "/h/acme/agents/lead", Binding: &Binding{SessionID: "s-lead"}},
+		{Agent: "builder", Dir: whole(t, "/h/acme/agents/builder")},
+		{Agent: "lead", Dir: whole(t, "/h/acme/agents/lead"), Binding: &Binding{SessionID: "s-lead"}},
 		{Agent: "scout", Dir: filepath.Join(link, "x")},
-		{Agent: "hub", Dir: "/h/acme/agents/hub", MintedID: "s-hub"},
+		{Agent: "hub", Dir: whole(t, "/h/acme/agents/hub"), MintedID: "s-hub"},
 		{Agent: "pinned", Binding: &Binding{PID: &pid, PIDStart: "Mon  1"}},
 	}
 	for _, c := range []struct {
@@ -49,12 +60,12 @@ func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
 		want string
 		how  How
 	}{
-		{"this project's builder", spec.Session{Cwd: "/h/acme/agents/builder"}, "", "builder", ByPath},
-		{"another project's builder", spec.Session{Cwd: "/h/other/agents/builder"}, "", "", ""},
-		{"a superset folder, by binding", spec.Session{Cwd: "/w/acme/ticket-7", SessionID: "s-lead"}, "", "lead", ByBinding},
+		{"this project's builder", spec.Session{Cwd: whole(t, "/h/acme/agents/builder")}, "", "builder", ByPath},
+		{"another project's builder", spec.Session{Cwd: whole(t, "/h/other/agents/builder")}, "", "", ""},
+		{"a superset folder, by binding", spec.Session{Cwd: whole(t, "/w/acme/ticket-7"), SessionID: "s-lead"}, "", "lead", ByBinding},
 		{"through a link", spec.Session{Cwd: target}, "", "scout", ByPath},
-		{"the minted id", spec.Session{Cwd: "/elsewhere", SessionID: "s-hub"}, "", "hub", ByMinted},
-		{"the environment first", spec.Session{Cwd: "/h/acme/agents/builder", SessionID: "s-hub"}, "lead", "lead", ByEnv},
+		{"the minted id", spec.Session{Cwd: whole(t, "/elsewhere"), SessionID: "s-hub"}, "", "hub", ByMinted},
+		{"the environment first", spec.Session{Cwd: whole(t, "/h/acme/agents/builder"), SessionID: "s-hub"}, "lead", "lead", ByEnv},
 		{"the bound pid and its start", spec.Session{PID: 7, ProcStart: "Mon 1"}, "", "pinned", ByBinding},
 		{"the bound pid, started again", spec.Session{PID: 7, ProcStart: "Tue 2"}, "", "", ""},
 		{"nothing to go on", spec.Session{}, "", "", ""},
@@ -78,18 +89,18 @@ func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
 // unknown, and the plan starts a second hub.
 func TestABoundSessionWinsItsAgentOverTheFolder(t *testing.T) {
 	cands := []contract.Candidate{
-		{Agent: "hub", Dir: "/h/fleet", Binding: &Binding{SessionID: "s-hub"}},
-		{Agent: "lead", Dir: "/h/lead", MintedID: "s-lead"},
-		{Agent: "scout", Dir: "/h/scout"},
+		{Agent: "hub", Dir: whole(t, "/h/fleet"), Binding: &Binding{SessionID: "s-hub"}},
+		{Agent: "lead", Dir: whole(t, "/h/lead"), MintedID: "s-lead"},
+		{Agent: "scout", Dir: whole(t, "/h/scout")},
 	}
 	reads := []spec.SessionRead{
-		{Record: spec.Session{Cwd: "/h/fleet", SessionID: "s-other"}},
-		{Record: spec.Session{Cwd: "/h/fleet", SessionID: "s-hub"}},
-		{Record: spec.Session{Cwd: "/h/lead", SessionID: "s-lead"}},
-		{Record: spec.Session{Cwd: "/h/lead", SessionID: "s-hand"}},
-		{Record: spec.Session{Cwd: "/h/scout", SessionID: "s-1"}},
-		{Record: spec.Session{Cwd: "/h/scout", SessionID: "s-2"}},
-		{Record: spec.Session{Cwd: "/h/x", SessionID: "s-env"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/fleet"), SessionID: "s-other"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/fleet"), SessionID: "s-hub"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/lead"), SessionID: "s-lead"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/lead"), SessionID: "s-hand"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/scout"), SessionID: "s-1"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/scout"), SessionID: "s-2"}},
+		{Record: spec.Session{Cwd: whole(t, "/h/x"), SessionID: "s-env"}},
 	}
 	env := func(rd spec.SessionRead) string {
 		if rd.Record.SessionID == "s-env" {
@@ -133,10 +144,10 @@ func TestWithinTakesAFolderItCantResolveAsWithin(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !Within(filepath.Join(dir, "loop1", "x"), "/h/acme") {
+	if !Within(filepath.Join(dir, "loop1", "x"), whole(t, "/h/acme")) {
 		t.Error("an unresolvable folder was read as outside")
 	}
-	if Within("/h/other/x", "/h/acme") {
+	if Within(whole(t, "/h/other/x"), whole(t, "/h/acme")) {
 		t.Error("another folder was read as within")
 	}
 }
