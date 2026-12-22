@@ -84,6 +84,13 @@ type Config struct {
 	// read at each run written, so a change takes no restart; nil keeps
 	// every run.
 	JobHistoryKeep func() time.Duration
+	// Probes, when not nil, is a fleet's [[probe]]s, read again at least
+	// once a minute: each is run by ProbeRun once every Every, and its agent
+	// told when it fails, ProbeLine writing the ledger's line (probe.go).
+	// It needs what the Host's delivery needs.
+	Probes    func(fleet string) ([]spec.Probe, error)
+	ProbeRun  spec.ProbeRun
+	ProbeLine ProbeLine
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -193,6 +200,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	swept := make(chan struct{})
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
+	probed := make(chan struct{})
+	go func() { defer close(probed); fl.probing(wctx, c, now) }() // probe.go
 	measured := make(chan struct{})
 	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
 	idled := make(chan struct{})
@@ -207,6 +216,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	endWorkers()
 	<-scheduled
 	<-swept
+	<-probed
 	<-measured
 	<-weighed
 	<-idled

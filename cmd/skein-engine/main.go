@@ -40,6 +40,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/adapters/probe"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
@@ -191,6 +192,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
+		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
+		ProbeRun:       probe.Runner{}.RunProbe,
+		ProbeLine:      ledger.ProbeLine,
 		Compact:        compactRule(d),
 		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,
