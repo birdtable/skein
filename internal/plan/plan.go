@@ -486,6 +486,8 @@ type Plan struct {
 type Due struct {
 	At  time.Time
 	Why string
+	// told is a caller's (AddDue): it tells someone, and acts on no agent.
+	told bool
 }
 
 // Schema is the plan's --json shape.
@@ -562,7 +564,25 @@ func (p Plan) NextDue() (*time.Time, string) {
 
 // AddDue keeps d in p's due, for a rule on a clock a caller weighs after
 // the plan is made: a stall the watch finds once StallAfter has passed.
-func (p *Plan) AddDue(d Due) { p.due = append(p.due, d) }
+func (p *Plan) AddDue(d Due) { d.told = true; p.due = append(p.due, d) }
+
+// Waits is what a later round would do for an agent with nothing else
+// happening, "" for nothing: a start of p's, one that waits, or an agent
+// down that comes back when its time does. One the restart bound holds
+// waits for a person, and so for no round.
+func (p Plan) Waits() string {
+	for _, a := range p.Actions {
+		if a.Starts() || a.Do == Queued || a.Do == Wait {
+			return a.Agent + " is to " + cmp.Or(a.Then, "start")
+		}
+	}
+	for _, d := range p.due {
+		if !d.told {
+			return d.Why
+		}
+	}
+	return ""
+}
 
 // atPrompt is whether a parent's session is past its brief: running and
 // not starting. Unknown is not at its prompt (R5).

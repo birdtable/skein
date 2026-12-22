@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,12 +27,20 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		asked func() (string, time.Time)
+		door  func(*fakeGate, *needDB)
 		set   func(*Config, *Fleets)
 		why   string // what keeps it up, "" where it rests
+		again bool   // a hold refused starts the grace again, so it stays up with no reason left to name
 		never bool   // it never asks at all
 	}{
 		{name: "nothing needs it"},
 		{name: "a command is open", asked: func() (string, time.Time) { return "skein status", time.Time{} }, why: "skein status is connected"},
+		{name: "a call comes as it ends", door: func(g *fakeGate, _ *needDB) { g.busy = true }, again: true},
+		{name: "a start is queued as it ends", door: func(g *fakeGate, db *needDB) {
+			g.held = func() {
+				db.queued = []spec.Queued{{Agent: "hub", Action: spec.QueueStart, State: spec.QueueWaiting}}
+			}
+		}, why: "acme's hub waits to start"},
 		{name: "a backup runs", set: func(_ *Config, f *Fleets) { f.copying.RLock() }, why: "a backup or an export runs"},
 		{name: "a sweep runs", set: func(_ *Config, f *Fleets) { f.tidying.Store(true) }, why: "a database is swept"},
 		{name: "events wait", set: func(c *Config, _ *Fleets) {
@@ -47,9 +56,17 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 			dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
 			f := NewFleets(time.Now)
 			f.host = "box"
-			f.dbs["acme"] = restDB{needDB: &needDB{}, chain: chainDB{all: dbs, name: "acme"}}
+			db := &needDB{}
+			f.dbs["acme"] = restDB{needDB: db, chain: chainDB{all: dbs, name: "acme"}}
 			f.owned["acme"] = spec.EngineFleet{Name: "acme"}
-			c := Config{Machine: "box", Rested: ledger.RestedLine, RestAfter: func() time.Duration { return grace }}
+			var looks atomic.Int64
+			looked := make(chan struct{})
+			c := Config{Machine: "box", Rested: ledger.RestedLine, RestAfter: func() time.Duration {
+				if looks.Add(1) == 4*restAsks { // four graces have passed
+					close(looked)
+				}
+				return grace
+			}}
 			if tc.set != nil {
 				tc.set(&c, f)
 			}
@@ -57,29 +74,60 @@ func TestAnEngineNothingNeedsEndsItsOwnRun(t *testing.T) {
 			if asked == nil {
 				asked = none
 			}
+			g := &fakeGate{asked: asked}
+			if tc.door != nil {
+				tc.door(g, db)
+			}
 			ctx, stop := context.WithCancel(t.Context())
 			run, end := context.WithCancelCause(ctx)
 			var wg sync.WaitGroup
-			wg.Go(func() { f.restsWhenUnneeded(run, c, time.Now, asked, end) })
-			if tc.why == "" && !tc.never {
+			wg.Go(func() { f.restsWhenUnneeded(run, c, time.Now, g, end) })
+			if tc.why == "" && !tc.never && !tc.again {
 				wg.Wait() // it ends by itself, or the package's timeout names this test
 				stop()
+				if !g.gone {
+					t.Error("the calls that came as it ended were let in")
+				}
 				got := dbs.lines["acme"]
 				if !errors.Is(context.Cause(run), spec.ErrEngineRested) || len(got) != 1 || got[0].Action != ledger.Rested || got[0].By != "engine" {
 					t.Errorf("ended for %v with %+v in its ledger, want ErrEngineRested and one rested line", context.Cause(run), got)
 				}
 				return
 			}
-			time.Sleep(4 * grace)
+			if tc.never {
+				wg.Wait() // it returns without a look
+			} else {
+				select {
+				case <-looked:
+				case <-run.Done():
+				}
+			}
 			ended := run.Err()
 			stop()
 			wg.Wait()
 			got := f.need.Load()
-			if ended != nil || len(dbs.lines["acme"]) != 0 || tc.never != (got == nil) || got != nil && got.why != tc.why {
+			if ended != nil || len(dbs.lines["acme"]) != 0 || tc.never != (got == nil) || got != nil && !tc.again && got.why != tc.why {
 				t.Errorf("ended %v, %+v in its ledger, needed for %+v; want it up for %q", ended, dbs.lines["acme"], got, tc.why)
 			}
 		})
 	}
+}
+
+// fakeGate is a door no call is open at: busy refuses each hold, and held
+// is what a command did just before one.
+type fakeGate struct {
+	asked      func() (string, time.Time)
+	busy, gone bool
+	held       func()
+}
+
+func (g *fakeGate) Asked() (string, time.Time) { return g.asked() }
+func (g *fakeGate) LetIn(gone bool)            { g.gone = gone }
+func (g *fakeGate) Hold() bool {
+	if g.held != nil {
+		g.held()
+	}
+	return !g.busy
 }
 
 // restDB is a fleet's database that keeps what can need the engine and the

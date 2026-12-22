@@ -40,3 +40,60 @@ func TestTheDoorKnowsWhoCalls(t *testing.T) {
 		}
 	}
 }
+
+// While the door is held a call waits, and then goes on or is told that the
+// Engine is down; a call open, a worker's write among them, or one ended
+// since the last look, refuses the hold, and a worker's wait for a Command
+// does not.
+//
+// What it costs when this fails: a start typed as the Engine stops is
+// written to a fleet nothing runs any more, and never happens.
+func TestAHeldDoorKeepsCallsWaiting(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	call := func(c *callers, asker, method string, during func()) int {
+		r := httptest.NewRequestWithContext(t.Context(), method, FleetsPath, nil)
+		r.Header.Set(spec.EngineAskerHeader, asker)
+		w := httptest.NewRecorder()
+		c.count(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { during() })).ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, c := range []struct {
+		asker, method string
+		holds         bool
+	}{
+		{"skein send", http.MethodPost, false},
+		{"skein status", http.MethodGet, false},
+		{WorkerAsker, http.MethodPost, false},
+		{WorkerAsker, http.MethodGet, true},
+	} {
+		calls := newCallers(func() time.Time { return at })
+		call(calls, c.asker, c.method, func() {
+			if got := calls.hold(); got != c.holds {
+				t.Errorf("held under %s's open %s: %v, want %v", c.asker, c.method, got, c.holds)
+			}
+		})
+	}
+	calls := newCallers(func() time.Time { return at })
+	call(calls, "skein send", http.MethodPost, func() {})
+	if calls.hold() {
+		t.Error("held though a call ended since the last look")
+	}
+	for _, gone := range []bool{false, true} {
+		calls.asked()
+		if !calls.hold() {
+			t.Fatal("not held with no call open")
+		}
+		ran, code := false, make(chan int, 1)
+		go func() { code <- call(calls, "skein send", http.MethodPost, func() { ran = true }) }()
+		select {
+		case <-code:
+			t.Fatal("a call was answered while the door was held")
+		case <-time.After(50 * time.Millisecond):
+		}
+		calls.letIn(gone)
+		if got := <-code; ran == gone || (got == http.StatusServiceUnavailable) != gone {
+			t.Errorf("let in, gone %v: ran %v with %d", gone, ran, got)
+		}
+	}
+}

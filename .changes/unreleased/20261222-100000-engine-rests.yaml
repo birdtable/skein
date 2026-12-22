@@ -1,2 +1,2 @@
-body: '- The Engine stops by itself once nothing has needed it for five minutes: no live session, no start that waits, no timer, no open command and no work of its own. The next command that needs it starts it. `rest_after` under `[engine]` in machine.toml sets the time, and an Engine that starts at login stays up.'
+body: '- The Engine stops by itself once nothing has needed it for five minutes: no live session, no start that waits, no fallen agent to start again, no timer, no open command and no work of its own. The next command that needs it starts it. `rest_after` under `[engine]` in machine.toml sets the time, and with the login unit installed (`skein up --apply --watch` on a Mac) the Engine stays up.'
 time: 2026-12-22T10:00:00Z

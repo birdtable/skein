@@ -53,6 +53,7 @@ processes[].rounds[].children int64
 processes[].rounds[].starts map[string]int64 omitempty
 processes[].rounds[].unread []string omitempty
 processes[].rounds[].failed string omitempty
+processes[].rounds[].waits string omitempty
 processes[].served []spec.EngineRound omitempty
 processes[].served[].at time.Time
 processes[].served[].why string
@@ -70,6 +71,7 @@ processes[].served[].children int64
 processes[].served[].starts map[string]int64 omitempty
 processes[].served[].unread []string omitempty
 processes[].served[].failed string omitempty
+processes[].served[].waits string omitempty
 processes[].unread []string omitempty
 routes []spec.EngineRoute
 routes[].route string

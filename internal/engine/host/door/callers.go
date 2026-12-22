@@ -1,6 +1,7 @@
 package door
 
 import (
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -17,6 +18,13 @@ type callers struct {
 	now  func() time.Time
 	open map[string]int
 	last time.Time
+	seen time.Time // last, as the last asked read it
+	// writes is the Engine's own calls open now that write a row.
+	writes int
+	// held is open while calls wait to be let in, nil while they are let
+	// in at once, and gone whether they never will be.
+	held chan struct{}
+	gone bool
 }
 
 func newCallers(now func() time.Time) *callers {
@@ -26,17 +34,25 @@ func newCallers(now func() time.Time) *callers {
 // count is next with its calls counted.
 func (c *callers) count(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		who := asker(r.Header.Get(spec.EngineAskerHeader))
-		if who == WorkerAsker || who == spec.EngineProgram || r.URL.Path == UpPath {
+		if r.URL.Path == UpPath {
 			next.ServeHTTP(w, r)
 			return
 		}
-		c.mu.Lock()
-		c.open[who]++
-		c.mu.Unlock()
+		who := asker(r.Header.Get(spec.EngineAskerHeader))
+		own := who == WorkerAsker || who == spec.EngineProgram
+		if !c.enter(r, who, own) {
+			refuse(w, http.StatusServiceUnavailable, fmt.Errorf("%w: it is stopping, since nothing needed it", spec.ErrEngineDown))
+			return
+		}
 		defer func() {
 			c.mu.Lock()
 			defer c.mu.Unlock()
+			if own {
+				if r.Method != http.MethodGet {
+					c.writes--
+				}
+				return
+			}
 			if c.open[who]--; c.open[who] == 0 {
 				delete(c.open, who)
 			}
@@ -44,6 +60,58 @@ func (c *callers) count(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// enter counts r, by who, as open, once calls are let in: false where the
+// Engine is stopping, or r's caller left while it waited.
+func (c *callers) enter(r *http.Request, who string, own bool) bool {
+	c.mu.Lock()
+	for c.held != nil {
+		held := c.held
+		c.mu.Unlock()
+		select {
+		case <-held:
+		case <-r.Context().Done():
+			return false
+		}
+		c.mu.Lock()
+	}
+	defer c.mu.Unlock()
+	switch {
+	case c.gone:
+		return false
+	case !own:
+		c.open[who]++
+	case r.Method != http.MethodGet:
+		c.writes++
+	}
+	return true
+}
+
+// hold has each call from now on wait at the door until letIn, so what the
+// fleets hold is read with nothing changing it. It is false, and holds
+// none, where a call is open that is a caller's or writes a row, or one
+// ended since the last asked.
+func (c *callers) hold() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.open) > 0 || c.writes > 0 || c.last.After(c.seen) || c.held != nil {
+		return false
+	}
+	c.held = make(chan struct{})
+	return true
+}
+
+// letIn ends a hold: the calls that waited go on, or, with gone, are told
+// that the Engine is down, as every later one is.
+func (c *callers) letIn(gone bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.held != nil {
+		close(c.held)
+		c.held = nil
+	}
+	c.gone = gone
 }
 
 // asked is one caller with a call open now, by the name it gives itself, ""
@@ -56,5 +124,6 @@ func (c *callers) asked() (open string, last time.Time) {
 			open = who
 		}
 	}
+	c.seen = c.last
 	return open, c.last
 }

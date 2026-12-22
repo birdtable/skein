@@ -493,6 +493,8 @@ func refusal(resp *http.Response, method, path string) error {
 		}
 	}
 	switch {
+	case resp.StatusCode == http.StatusServiceUnavailable && strings.HasPrefix(r.Error, spec.ErrEngineDown.Error()):
+		return fmt.Errorf("%w%s", spec.ErrEngineDown, strings.TrimPrefix(r.Error, spec.ErrEngineDown.Error()))
 	case namesAFleet(path) && resp.StatusCode == http.StatusNotFound:
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):

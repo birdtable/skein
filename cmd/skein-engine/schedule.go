@@ -36,13 +36,21 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 // under d says it now: [engine] job_history_days, its default without a file
 // or where the file can't be read, since a run is never kept for good.
 func jobHistoryKeep(d paths.Dirs) func() time.Duration {
+	return engineTime(d, machine.Engine.JobHistoryKeep)
+}
+
+// engineTime is one time of [engine], which of says, as the machine file
+// under d says it at each call: its default without a file or where the file
+// can't be read.
+func engineTime(d paths.Dirs, of func(machine.Engine) time.Duration) func() time.Duration {
 	return func() time.Duration {
+		var e machine.Engine
 		if path, err := machine.ConfigPath(d); err == nil {
 			if c, err := machine.ReadConfig(path); err == nil {
-				return c.Engine.JobHistoryKeep()
+				e = c.Engine
 			}
 		}
-		return machine.Engine{}.JobHistoryKeep()
+		return of(e)
 	}
 }
 
