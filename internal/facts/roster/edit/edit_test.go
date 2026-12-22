@@ -236,3 +236,36 @@ func TestEachEditChangesOnlyItsBytes(t *testing.T) {
 		t.Errorf("rename:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// A rename takes the whole name: an agent whose name starts with the old
+// one, a reports_to that names it and a team it leads keep theirs.
+//
+// What it costs when this fails: skein rename of builder leaves builder-20's
+// reports and team naming an agent that is not theirs.
+func TestRenameTakesTheWholeName(t *testing.T) {
+	t.Parallel()
+	src := `[agents]
+builder    = { kind = "builder", team = "core" }
+builder-20 = { kind = "builder", team = "web" }
+e2e        = { kind = "e2e", team = "core", reports_to = "builder" }
+docs       = { kind = "docs", team = "web", reports_to = "builder-20" }
+
+[teams.core]
+lead = "builder"
+
+[teams.web]
+lead = "builder-20"
+`
+	got, err := RenameAgent([]byte(src), "builder", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer(
+		"builder    = {", "builder-2    = {",
+		`reports_to = "builder" }`, `reports_to = "builder-2" }`,
+		`lead = "builder"`+"\n", `lead = "builder-2"`+"\n",
+	).Replace(src)
+	if string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
