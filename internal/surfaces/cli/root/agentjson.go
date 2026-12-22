@@ -57,7 +57,7 @@ func agentJSON(c *cobra.Command) {
 	if !plans {
 		c.Flags().Bool("json", false, "Emit what came of each agent in the machine-readable form, once the run ends")
 	}
-	answers(c)
+	answersJSON(c)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
 		asJSON, _ := c.Flags().GetBool("json") //nolint:errcheck // the flag is defined above

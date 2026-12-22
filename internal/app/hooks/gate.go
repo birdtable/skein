@@ -303,6 +303,9 @@ func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) strin
 		return ""
 	}
 	at := c.Dir
+	// Held for every agent, whatever the phase and the landing rule: a line
+	// can clone the roster's repo into a folder and push it, and that folder
+	// reads as no roster until it is there.
 	if at != in.Cwd && !d.there(at) {
 		return "skein gate: this push is refused: it runs in " + at + ", a folder that can't be read, so what it carries can't be: make the folder in a call of its own, then push"
 	}

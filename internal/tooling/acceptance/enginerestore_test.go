@@ -22,8 +22,10 @@ import (
 // machine file the Engine writes no backup of its own, and a dry run none;
 // backup --apply writes one file for the machine's database and one for the
 // fleet's; doctor names both; restore plans, then puts the fleet's back, with
-// one gap line on its ledger's chain, which verify holds whole; and
-// restore --machine puts the machine's back.
+// one gap line on its ledger's chain, which verify holds whole; data says
+// each database and its backup; data restore --yes takes an older backup only
+// by its name; data export --to writes the fleet's tables to a folder
+// elsewhere; and restore --machine puts the machine's back.
 //
 // What it costs when this fails: every part of backup and restore passes its
 // own test, and the day a database is lost there is no command that brings
@@ -102,6 +104,18 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		t.Errorf("tidy's ledger has no single gap line saying %q:\n%s", gap, got)
 	}
 	says("verify", run("verify"), "the chain whole")
+
+	says("data --json", run("data", "--json"), `"database": "machine"`, `"database": "fleet-tidy"`, `"taken"`)
+	name := filepath.Base(fleet)
+	if r := run("data", "restore", "--yes"); r.Code != 5 || !strings.Contains(r.Out(), "--backup "+name) {
+		t.Errorf("data restore --yes over newer lines: exit %d, want 5, naming the backup:\n%s", r.Code, r.Out())
+	}
+	says("data restore by name", run("data", "restore", "--backup", name, "--yes"), "the chain whole", "restored tidy's database")
+	out := filepath.Join(isolate.TempDir(t), "exports")
+	says("data export --to", run("data", "export", "--fleet", "tidy", "--to", out, "--apply"), "rows, checked")
+	if made, err := filepath.Glob(filepath.Join(out, "tidy-*Z", "data", "manifest.json")); err != nil || len(made) != 1 {
+		t.Errorf("the export's manifest in %s: %v, %v; want one", out, made, err)
+	}
 
 	says("restore --machine --apply", run("restore", "--machine", "--apply"), "the replaced database is kept at ", "restored the machine's database")
 	enginetest.Stop(t, env)

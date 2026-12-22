@@ -37,6 +37,8 @@ type Person struct {
 	mark  int
 	asked []string
 	typed string // the last typed question answered
+
+	replied string // typed's answer
 }
 
 // Write is what the session prints, to both its streams.
@@ -97,26 +99,26 @@ func (p *Person) answer(said string) (string, error) {
 		return p.pick(lines)
 	}
 	title := strings.TrimSpace(last)
-	// a typed question asked again refused the reply, and would refuse it for
-	// ever, each round printed and kept here until the machine's memory is gone:
-	// end the input, which ends the question
+	got := ""
+	if p.Reply != nil {
+		if r, ok := p.Reply(title); ok {
+			got = r
+		}
+	}
+	// a typed question asked again refused the reply, and would refuse the same
+	// one for ever, each round printed and kept here until the machine's memory
+	// is gone: end the input, which ends the question. Another reply is a person
+	// who read why
 	p.mu.Lock()
-	again := title == p.typed
+	again := title == p.typed && got == p.replied
 	p.mu.Unlock()
 	if again {
 		return "", fmt.Errorf("the question %q was asked again: its reply was refused", title)
 	}
 	p.ask(title)
 	p.mu.Lock()
-	p.typed = title // after ask, which forgets the one before
+	p.typed, p.replied = title, got // after ask, which forgets the one before
 	p.mu.Unlock()
-	if p.Reply == nil {
-		return "", nil
-	}
-	got, ok := p.Reply(title)
-	if !ok {
-		return "", nil
-	}
 	return got, nil
 }
 

@@ -204,7 +204,8 @@ func opening(running, candidates int) string {
 
 // fit is rows in n lines: all of them where they fit; else the rows before
 // the first that does not, and one row counting the agents left out by what
-// they are, while the selected row shows; else the window that shows it.
+// they are, while the selected row shows; else the window that shows it,
+// with one row counting the agents above it and one those below.
 func fit(rows []widgets.PanelRow, cs []candidate, at []int, n int) []widgets.PanelRow {
 	if len(rows) <= n || n < 2 {
 		return rows
@@ -216,13 +217,39 @@ func fit(rows []widgets.PanelRow, cs []candidate, at []int, n int) []widgets.Pan
 		}
 	}
 	if sel >= n-1 {
+		return scrolled(rows, cs, at, sel, n)
+	}
+	return append(slices.Clone(rows[:n-1]), leftOut("↓", cs, at, n-1, len(rows)))
+}
+
+// scrolled is the n of rows that end on the selected one, sel, the first of
+// them counting the agents above and, where rows follow, the last those below.
+func scrolled(rows []widgets.PanelRow, cs []candidate, at []int, sel, n int) []widgets.PanelRow {
+	last := sel == len(rows)-1
+	if n < 3 {
 		return window(rows, n)
 	}
-	kept := rows[:n-1]
+	from := sel - n + 1
+	if !last {
+		from++ // the count below takes a line
+	}
+	out := slices.Clone(rows[from : sel+1])
+	if up := leftOut("↑", cs, at, 0, from+1); up.Text != "" {
+		out[0] = up
+	}
+	if !last {
+		out = append(out, leftOut("↓", cs, at, sel+1, len(rows)))
+	}
+	return out
+}
+
+// leftOut is the row that counts, by what they are, the agents whose rows are
+// from from up to to, which arrow points at; its text is empty for none.
+func leftOut(arrow string, cs []candidate, at []int, from, to int) widgets.PanelRow {
 	counts, order := map[string]int{}, []string(nil)
 	left := 0
 	for i, c := range cs {
-		if at[i] < n-1 {
+		if at[i] < from || at[i] >= to {
 			continue
 		}
 		left++
@@ -232,13 +259,16 @@ func fit(rows []widgets.PanelRow, cs []candidate, at []int, n int) []widgets.Pan
 		}
 		counts[w]++
 	}
+	if left == 0 {
+		return widgets.PanelRow{}
+	}
 	parts := make([]string, 0, len(order))
 	for _, w := range order {
 		parts = append(parts, strconv.Itoa(counts[w])+" "+w)
 	}
-	more := "↓ " + strconv.Itoa(left) + " more"
+	more := arrow + " " + strconv.Itoa(left) + " more"
 	if len(parts) > 0 {
 		more += ": " + strings.Join(parts, " · ")
 	}
-	return append(slices.Clone(kept), widgets.PanelRow{Text: more, Dim: true})
+	return widgets.PanelRow{Text: more, Dim: true}
 }

@@ -178,7 +178,10 @@ func upArgs(o PlanOptions) map[string]string {
 // fleet (enginecmd.Work). It is rounds alone where the binary has no socket,
 // and in a worker a person runs by hand, whose line is their word for the
 // rounds: the fleet's Commands are for the worker the Engine started. The
-// writer of held NOW lines runs with the rounds and no longer.
+// writer of held NOW lines runs beside either: with the rounds, telling a
+// lead of lines that stay unwritten, and while the fleet is not kept, for
+// lines held before there was a worker, telling nobody (skein-engine tells
+// their writers).
 func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Rounds, rounds func(context.Context) int) int {
 	forge, runs, kept := logNowForge(), nowRuns(fl, "", ""), false
 	runs.Stuck = runlogStuck(fl)
@@ -190,13 +193,24 @@ func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Round
 		return writing(ctx)
 	}
 	cmds, do := EngineCommands(fl.Dirs.State), measured(cost, commandDo(fl, file))
+	unkept := runs
+	unkept.Stuck = nil
+	stop := nowline.Writing(ctx, forge, unkept, warned)
+	defer func() { stop() }()
 	return enginecmd.Work(serving(ctx), func(asking context.Context, keeps func(bool)) {
 		does := enginecmd.Does{Do: func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 			if kept {
 				ctx = nowline.Holding(ctx, forge, runs)
 			}
 			return do(ctx, c)
-		}, Keeps: func(now bool) { kept = now; keeps(now) }}
+		}, Keeps: func(now bool) {
+			stop() // one writer at a time: the rounds bring their own
+			stop, kept = func() {}, now
+			keeps(now)
+			if !now {
+				stop = nowline.Writing(ctx, forge, unkept, warned)
+			}
+		}}
 		enginecmd.Serve(asking, cmds, fl.Roster.Project, does, statusPoll, warned)
 	}, writing)
 }

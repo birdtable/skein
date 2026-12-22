@@ -89,6 +89,10 @@ func TestAnUnreadRegistryStopsACommandAndNeverFallsToTheFolder(t *testing.T) {
 		{name: "a job", project: "acme", args: []string{names.Job, "tests", "--", "true"}, ran: true},
 		{name: "the machine's restore", project: "acme", args: []string{names.Restore, "--machine"}, ran: true},
 		{name: "a fleet's restore", project: "acme", args: []string{names.Restore}},
+		{name: "the data's health", project: "acme", args: []string{names.Data}, ran: true},
+		{name: "data's restore of the machine's", project: "acme", args: []string{names.Data, names.Restore, "--machine"}, ran: true},
+		{name: "data's restore of a fleet's", project: "acme", args: []string{names.Data, names.Restore}},
+		{name: "data's export of this folder's fleet", project: "acme", args: []string{names.Data, names.Export}},
 		{name: "a tier's proof", project: "acme", args: []string{names.Proven, "--tier", "stop", "abc"}, ran: true},
 	} {
 		t.Setenv("SKEIN_PROJECT", c.project)

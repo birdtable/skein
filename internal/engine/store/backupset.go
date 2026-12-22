@@ -14,8 +14,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A Backer backs its database up to one file: a Writer, or the Machine.
@@ -34,10 +35,6 @@ type BackupFile struct {
 	At   time.Time
 }
 
-// What follows a database's name and a hyphen in a backup's file name: the
-// moment, in UTC, to the second.
-const backupStamp = "20060102T150405Z.duckdb"
-
 // Backups is the backups of the database name in folder, newest first. A
 // file named any other way is not one, whatever it holds.
 func Backups(folder, name string) ([]BackupFile, error) {
@@ -47,12 +44,8 @@ func Backups(folder, name string) ([]BackupFile, error) {
 	}
 	var found []BackupFile
 	for _, e := range entries {
-		stamp, ours := strings.CutPrefix(e.Name(), name+"-")
+		at, ours := spec.BackupTaken(name, e.Name())
 		if !ours || !e.Type().IsRegular() {
-			continue
-		}
-		at, err := time.Parse(backupStamp, stamp)
-		if err != nil {
 			continue
 		}
 		found = append(found, BackupFile{Path: filepath.Join(folder, e.Name()), At: at})
@@ -72,7 +65,7 @@ func BackupInto(ctx context.Context, b Backer, folder, name string, at time.Time
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder %s's backups go in: %w", name, err)
 	}
-	made := filepath.Join(folder, name+"-"+at.UTC().Format(backupStamp))
+	made := filepath.Join(folder, name+"-"+at.UTC().Format(spec.BackupStamp))
 	if err := b.Backup(ctx, made); err != nil {
 		return "", err
 	}

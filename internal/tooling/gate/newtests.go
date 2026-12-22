@@ -276,35 +276,6 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 	return exec.CommandContext(ctx, "go", args...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
 }
 
-// A part is one of the hosted run's jobs side by side, k of n. The zero value is the whole list.
-type part struct{ k, n int }
-
-// share is the part's tests: all of them sorted by package and then name, dealt in turn, so the n
-// parts hold each test exactly once and a package's slow tests do not all land in one part.
-func (p part) share(tests map[string][]string) map[string][]string {
-	if p.n == 0 {
-		return tests
-	}
-	out, i := map[string][]string{}, 0
-	for _, pkg := range slices.Sorted(maps.Keys(tests)) {
-		for _, name := range slices.Sorted(slices.Values(tests[pkg])) {
-			if i%p.n == p.k-1 {
-				out[pkg] = append(out[pkg], name)
-			}
-			i++
-		}
-	}
-	return out
-}
-
-// readPart reads "k/n", k from 1 to n.
-func readPart(s string) (part, bool) {
-	ks, ns, _ := strings.Cut(s, "/")
-	k, kerr := strconv.Atoi(ks)
-	n, nerr := strconv.Atoi(ns)
-	return part{k, n}, kerr == nil && nerr == nil && k >= 1 && k <= n
-}
-
 // testDoors is what new-tests asks of the machine: a go test run's stream, and
 // why a fleet counts as live here, "" where none does.
 type testDoors struct {
@@ -334,24 +305,13 @@ func touched(file string) (map[string][]string, error) {
 func newTests(ctx context.Context, out string, args []string, doors testDoors, o, e *lines) int {
 	a, ok := newTestsArgs(args)
 	if !ok {
-		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
+		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] [-times <file>] <diff>\n")
 		return 2
 	}
-	of := ""
-	if a.budgets != "" {
-		bs, err := gatefile.Budgets(a.budgets)
-		if err != nil {
-			e.f("gate new-tests: %v\n", err)
-			return 2
-		}
-		if b, ok := bs["new-tests"]; ok {
-			limit := b.Limit * float64(a.heads)
-			of = fmt.Sprintf(" of %ss (%s)", strconv.FormatFloat(limit, 'f', -1, 64), headsSaid(a.heads))
-			if err := limitOn(out, headsRow(limit, b.Limit, a.heads)); err != nil {
-				e.f("gate new-tests: its limit: %v\n", err)
-				return 2
-			}
-		}
+	of, err := newTestsBudget(out, a.budgets, a.heads)
+	if err != nil {
+		e.f("gate new-tests: %v\n", err)
+		return 2
 	}
 	tests, err := touched(a.diff)
 	if err != nil {
@@ -362,13 +322,12 @@ func newTests(ctx context.Context, out string, args []string, doors testDoors, o
 		o.f("new-tests: no test changed\n")
 		return 0
 	}
-	if a.part.n > 0 {
-		all := countTests(tests)
-		tests = a.part.share(tests)
-		o.f("new-tests: part %d of %d: %d of %d changed tests\n", a.part.k, a.part.n, countTests(tests), all)
-		if len(tests) == 0 {
-			return 0
-		}
+	if tests, err = a.part.deal(tests, a.times, o); err != nil {
+		e.f("gate new-tests: the tests' times: %v\n", err)
+		return 2
+	}
+	if len(tests) == 0 {
+		return 0
 	}
 	if err := leaveEngines(out, tests, doors.live, o); err != nil {
 		e.f("gate new-tests: what it left out: %v\n", err)
@@ -396,6 +355,27 @@ func newTests(ctx context.Context, out string, args []string, doors testDoors, o
 	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", quick, of, time.Since(began).Seconds())
 	judgeOn(out, quick, e)
 	return code
+}
+
+// newTestsBudget writes new-tests' limit to out, its row in the budgets file for each of heads,
+// and is that limit as the last line says it, "" with no file or no row.
+func newTestsBudget(out, budgets string, heads int) (string, error) {
+	if budgets == "" {
+		return "", nil
+	}
+	bs, err := gatefile.Budgets(budgets)
+	if err != nil {
+		return "", err
+	}
+	b, ok := bs["new-tests"]
+	if !ok {
+		return "", nil
+	}
+	limit := b.Limit * float64(heads)
+	if err := limitOn(out, headsRow(limit, b.Limit, heads)); err != nil {
+		return "", fmt.Errorf("its limit: %w", err)
+	}
+	return fmt.Sprintf(" of %ss (%s)", strconv.FormatFloat(limit, 'f', -1, 64), headsSaid(heads)), nil
 }
 
 // leaveEngines takes out of tests the packages that run Engines, where a
@@ -463,12 +443,13 @@ type newTestsWords struct {
 	race          bool
 	limit         time.Duration
 	budgets, diff string
+	times         string
 	heads         int
 	part          part
 }
 
 // newTestsArgs reads new-tests' words: -race, then -part and k/n, then -timeout and its duration, then -budgets and
-// its file, then -heads and its count, then the diff; and false for any other words. A count
+// its file, then -heads and its count, then -times and its file, then the diff; and false for any other words. A count
 // under 1, a branch with no merge on it, is 1: one head, the branch's own.
 func newTestsArgs(args []string) (newTestsWords, bool) {
 	w := newTestsWords{heads: 1}
@@ -499,6 +480,9 @@ func newTestsArgs(args []string) (newTestsWords, bool) {
 			return w, false
 		}
 		w.heads, args = max(n, 1), args[2:]
+	}
+	if len(args) > 2 && args[0] == "-times" {
+		w.times, args = args[1], args[2:]
 	}
 	if len(args) != 1 {
 		return w, false

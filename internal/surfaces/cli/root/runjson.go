@@ -56,7 +56,7 @@ func wireRunJSON(root *cobra.Command) {
 // run's end prints them on stdout in runDoc (sayAnswer).
 func runJSON(c *cobra.Command) {
 	c.Flags().Bool("json", false, "Emit what the run said and changed in the machine-readable form, once it ends")
-	answers(c)
+	answersJSON(c)
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, args []string) error {
 		if !is(c, "json") {
@@ -75,8 +75,8 @@ func runJSON(c *cobra.Command) {
 	}
 }
 
-// answers marks c with annotationAnswers.
-func answers(c *cobra.Command) {
+// answersJSON marks c with annotationAnswers.
+func answersJSON(c *cobra.Command) {
 	if c.Annotations == nil {
 		c.Annotations = map[string]string{}
 	}

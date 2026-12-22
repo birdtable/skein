@@ -56,7 +56,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	t.Helper()
 	dir := t.TempDir()
 	t.Chdir(dir)
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR"} {
+	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR"} {
 		t.Setenv(k, t.TempDir())
 	}
 	if roster != "" {
@@ -150,6 +150,7 @@ var reach = map[string]reachLine{
 	"run":             {args: []string{"lead", "a task"}},
 	"backup":          {args: []string{"--to", "backups"}},
 	"export":          {args: []string{"acme", "--name", "before-move"}},
+	"data export":     {before: [][]string{{"projects", "add", "acme", "skein.toml", "--apply"}}, args: []string{"--fleet", "acme", "--to", "exports"}},
 	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
 	"projects add":    {args: []string{"acme", "skein.toml"}},
 	"projects forget": {before: [][]string{{"projects", "add", "acme", "skein.toml", "--apply"}}, args: []string{"acme"}},

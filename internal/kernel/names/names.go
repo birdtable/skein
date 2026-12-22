@@ -53,6 +53,7 @@ var (
 	Report   = "report"   //nolint:gochecknoglobals // the morning report: what needs you, what was proven, the night's failures
 	Proven   = "proven"   //nolint:gochecknoglobals // whether the run logs hold a proof of a tree: the pre-push hook asks it
 	Verify   = "verify"   //nolint:gochecknoglobals // a fleet's ledger, as the Engine keeps it, checked chain by chain
+	Data     = "data"     //nolint:gochecknoglobals // the record's health, and its backup, restore and export
 	Backup   = "backup"   //nolint:gochecknoglobals // hidden while the Engine is: its databases backed up
 	Restore  = "restore"  //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database restored from a backup
 	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call
@@ -75,7 +76,7 @@ func byKey() map[string]string {
 		"status": Status, "ps": PS, "usage": Usage, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
 		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "warm": Warm, "forge": Forge, "confine": Confine,
-		"engine": Engine, "log": Log, "verify": Verify, "backup": Backup, "export": Export,
+		"engine": Engine, "log": Log, "verify": Verify, "backup": Backup, "export": Export, "data": Data,
 		"restore": Restore,
 	}
 }

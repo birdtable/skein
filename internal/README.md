@@ -134,6 +134,8 @@ same session.
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
     logx/     skein's structured log: JSON lines, redacted, no message and no token
     names/    every command's name, in one place: a rename is one line there
+    retired/  the one table of the names 0.6 retires, each beside what replaces it: the
+              refusals, the help's renamed block and fleet check read it
     workspace/ the folder a start asks for: its clone, folder, branch and where the
               branch comes from, which a launcher or the git adapter makes (G-605)
     access/   one reading of an access a roster needs, as an adapter read it (G-603)

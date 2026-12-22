@@ -1,4 +1,4 @@
-package api
+package api //nolint:revive,nolintlint // the contract's package, named before this file; revive names it on one file of the package, and which one moves with GOOS
 
 import (
 	"github.com/birdtable/skein/internal/domain/state/contract"

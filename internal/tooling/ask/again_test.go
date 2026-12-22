@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/ask"
 )
 
-// A typed question asked again ends the input. The reads are counted here, so a
+// A typed question asked again and given the same reply ends the input. The reads are counted here, so a
 // person who answers for ever fails this test and takes no memory with it.
 func TestATypedQuestionAskedAgainEndsTheInput(t *testing.T) {
 	t.Parallel()
@@ -37,6 +37,26 @@ func TestATypedQuestionMayComeAgainAfterAnother(t *testing.T) {
 		}
 		if _, err := p.Read(b); err != nil {
 			t.Fatalf("%q: %v", q, err)
+		}
+	}
+}
+
+// A refused reply is followed by another one, as a person gives who read why.
+func TestATypedQuestionAskedAgainTakesAnotherReply(t *testing.T) {
+	t.Parallel()
+	replies := []string{"Not A Name", "tidy"}
+	p := &ask.Person{Reply: func(string) (string, bool) {
+		got := replies[0]
+		replies = replies[1:]
+		return got, true
+	}}
+	b := make([]byte, 64)
+	for _, want := range []string{"Not A Name\n", "tidy\n"} {
+		if _, err := p.Write([]byte("The project's name ")); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := p.Read(b); err != nil || string(b[:n]) != want {
+			t.Fatalf("read %q, %v, want %q", b[:n], err, want)
 		}
 	}
 }
