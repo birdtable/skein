@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -86,7 +87,7 @@ func (s *Signals) run(ctx context.Context, host kspec.JobHost, run Run, dir stri
 	why, unread := os.ReadFile(report) //nolint:gosec // a name this run made, in its own folder
 	switch {
 	case unread == nil:
-		return code, s.refused(strings.TrimSpace(string(why)))
+		return ending.Code(ending.Refused), s.refused(strings.TrimSpace(string(why)))
 	case !errors.Is(unread, fs.ErrNotExist):
 		return code, errors.Join(err, fmt.Errorf("whether the command ran is unread: %w", unread))
 	case code != 0:

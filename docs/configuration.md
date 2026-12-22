@@ -235,8 +235,7 @@ kills by a wrong number ends nothing of yours. This is for accidents, not for a 
 trust: the command can still ask launchd or a daemon to act, and an agent can edit machine.toml.
 
 Where macOS can't hold a command to that, `skein job` does not run it. It ends refused and says
-why; where macOS says so only as the command starts, it ends 126 with the reason. `doctor` warns of
-it before any job runs.
+why. `doctor` warns of it before any job runs.
 
 Two kinds of program do not work inside such a run, because macOS refuses them there: one that
 starts a sandbox of its own, and one that runs as another user, `ps` and `sudo` among them. A run
