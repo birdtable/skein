@@ -25,6 +25,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // startServer runs a tmux new-session as a detached tree of its own, with argv
@@ -35,6 +36,10 @@ import (
 // off at limit. The psmux server the client forks is in the detached tree, not
 // the caller's job, so it is not reaped with the client.
 func startServer(ctx context.Context, path string, argv, unset []string, limit time.Duration, maxOut int) ([]byte, error) {
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	// The client's stdout and stderr go to a file: a detached tree reads nothing
@@ -54,7 +59,6 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 
-	e := environ.From(ctx)
 	tree, err := startBrokenAway(proc.Start, proc.Detached{
 		Path: path, Args: argv[1:], Dir: e.Dir(), Env: environLess(e, unset), Output: capture,
 		Breakaway: true, Priority: proc.PriorityReset,
@@ -66,15 +70,7 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 		return nil, fmt.Errorf("%q: tmux new-session started no process", argv)
 	}
 
-	type waited struct {
-		st  *os.ProcessState
-		err error
-	}
-	done := make(chan waited, 1)
-	go func() {
-		st, err := tree.Leader.Wait()
-		done <- waited{st, err}
-	}()
+	done := waitFor(ctx, tree.Leader.Wait)
 	select {
 	case <-ctx.Done():
 		_ = tree.Leader.Kill() //nolint:errcheck // a client already gone needs no kill; the server broke away and runs on
@@ -87,15 +83,9 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 		if w.err != nil {
 			return nil, fmt.Errorf("%q: waiting for tmux new-session: %w", argv, w.err)
 		}
-		if _, err := capture.Seek(0, io.SeekStart); err != nil {
-			return nil, fmt.Errorf("%q: reading tmux's output: %w", argv, err)
-		}
-		out, err := io.ReadAll(io.LimitReader(capture, int64(maxOut)+1))
+		out, err := printed(capture, argv, maxOut)
 		if err != nil {
-			return nil, fmt.Errorf("%q: reading tmux's output: %w", argv, err)
-		}
-		if len(out) > maxOut {
-			return nil, fmt.Errorf("%q: printed more than %d bytes", argv, maxOut)
+			return nil, err
 		}
 		if code := w.st.ExitCode(); code != 0 {
 			msg := string(out)
@@ -106,6 +96,43 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 		}
 		return out, nil
 	}
+}
+
+// waited is how the client ended, or why that could not be read.
+type waited struct {
+	st  *os.ProcessState
+	err error
+}
+
+// waitFor runs wait in a goroutine of ctx's step and hands on what it said,
+// once. A panic in it ends that step alone and is the error handed on, so the
+// caller never waits for an answer that can't come.
+func waitFor(ctx context.Context, wait func() (*os.ProcessState, error)) <-chan waited {
+	done := make(chan waited, 1)
+	go func() {
+		var w waited
+		w.err = step.Guard(ctx, func() (err error) {
+			w.st, err = wait()
+			return err
+		})()
+		done <- w
+	}()
+	return done
+}
+
+// printed is what the client wrote to capture, refused past maxOut.
+func printed(capture io.ReadSeeker, argv []string, maxOut int) ([]byte, error) {
+	if _, err := capture.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("%q: reading tmux's output: %w", argv, err)
+	}
+	out, err := io.ReadAll(io.LimitReader(capture, int64(maxOut)+1))
+	if err != nil {
+		return nil, fmt.Errorf("%q: reading tmux's output: %w", argv, err)
+	}
+	if len(out) > maxOut {
+		return nil, fmt.Errorf("%q: printed more than %d bytes", argv, maxOut)
+	}
+	return out, nil
 }
 
 // startBrokenAway starts d through start and keeps it out of the caller's job

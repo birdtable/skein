@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/phase"
 )
 
@@ -30,12 +31,14 @@ func AheadPhase(ctx context.Context, f *formation.Formation, dirs paths.Dirs, no
 	a := &PhaseAhead{done: make(chan struct{})}
 	go func() {
 		defer close(a.done)
-		src, err := source(dirs, f)
-		if err != nil {
-			a.err = err
-			return
-		}
-		a.r = phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: true, Now: now, Dirs: dirs})
+		a.err = step.Guard(ctx, func() error {
+			src, err := source(dirs, f)
+			if err != nil {
+				return err
+			}
+			a.r = phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: true, Now: now, Dirs: dirs})
+			return nil
+		})()
 	}()
 	return a
 }

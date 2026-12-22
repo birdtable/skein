@@ -116,7 +116,10 @@ func run(ctx context.Context, c Call, timeout time.Duration, limit int) ([]byte,
 	if !readOnly(c.Args) {
 		return nil, fmt.Errorf("%s: %w", c, ErrNotAllowed)
 	}
-	e := environ.From(ctx)
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", c, err)
+	}
 	path, err := program(e)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c, err)

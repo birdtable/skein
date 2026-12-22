@@ -89,7 +89,10 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != sshProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotSSH)
 	}
-	e := environ.From(ctx)
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
 	path, err := sshPath(e)
 	if err != nil {
 		return nil, err

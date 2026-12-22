@@ -81,7 +81,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	for _, line := range r.before {
 		tree := newRoot("", "")
 		tree.SetArgs(line)
-		ui.Died = ""
+		ui.Died.Store(nil)
 		if err := tree.Execute(); err != nil {
 			t.Fatalf("%v: %v%s", line, err, timedOut())
 		}
@@ -95,7 +95,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	tree := newRoot("", "")
 	tree.SetArgs(argv)
 	tree.SetOut(new(strings.Builder))
-	ui.Died = ""
+	ui.Died.Store(nil)
 	// What was asked and written is the test; a fake that does not answer in time is
 	// a timeout, said as one with the load it happened at.
 	err := tree.Execute()
@@ -425,8 +425,9 @@ func loadNow() string {
 // timedOut says a command's failure was a fake that did not answer in time, and at what
 // load, or is empty when it was something else.
 func timedOut() string {
-	if !strings.Contains(ui.Died, "did not answer in") {
+	d := ui.Died.Load()
+	if d == nil || !strings.Contains(d.What(), "did not answer in") {
 		return ""
 	}
-	return ": " + ui.Died + ", at " + loadNow()
+	return ": " + d.What() + ", at " + loadNow()
 }
