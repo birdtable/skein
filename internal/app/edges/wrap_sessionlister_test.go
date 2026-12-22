@@ -37,8 +37,8 @@ func (f *fakeLister) EnvSettings() []string { return []string{"CLI_HOME"} }
 // wrapper changes what a caller gets back.
 func TestWrapSessionLister(t *testing.T) {
 	freshLinks(t)
-	homes := []spec.Home{{Label: "default", Dir: "/home/you/.cli", Default: true}, {Label: "work", Dir: "/home/you/.cli-work"}}
-	read := spec.SessionListing{Reads: []spec.SessionRead{{Path: "/home/you/.cli/sessions/1.json", Source: spec.SourceList, Home: "default"}}}
+	homes := []spec.Home{{Label: "default", Dir: "/home/someone/.cli", Default: true}, {Label: "work", Dir: "/home/someone/.cli-work"}}
+	read := spec.SessionListing{Reads: []spec.SessionRead{{Path: "/home/someone/.cli/sessions/1.json", Source: spec.SourceList, Home: "default"}}}
 	noList := spec.SessionListing{Reads: read.Reads, Unread: []string{"work: its list: exit 1"}, NoList: []string{"work: its list: exit 1"}}
 	for _, listing := range []spec.SessionListing{read, noList} {
 		inner, bare := &fakeLister{listing: listing}, &fakeLister{listing: listing}

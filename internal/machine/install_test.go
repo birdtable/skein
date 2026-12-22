@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 )
 
 // Runnable is whether this user may run a file, as access(2)
@@ -15,6 +18,9 @@ import (
 // as the installed one, and the plugin's hooks call a binary that refuses.
 func TestRunnableIsWhetherThisUserMayRunIt(t *testing.T) {
 	t.Parallel()
+	if !testkit.KeepsModes(t) {
+		t.Skip("needs a file's mode bits to say who may run it, and this system keeps none") //nolint:forbidigo // tests.admission.5: where a file keeps no POSIX mode (Windows runs by a name's ending), no case here can be set up
+	}
 	dir := t.TempDir()
 	for name, mode := range map[string]os.FileMode{"mine": 0o700, "everyone": 0o755, "plain": 0o644, "group-only": 0o610} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), mode); err != nil {
@@ -40,13 +46,11 @@ func TestRunnableIsWhetherThisUserMayRunIt(t *testing.T) {
 // or, under a PATH with an empty entry, one from whatever folder it ran in.
 func TestOnPATHIsTheStandardLookup(t *testing.T) {
 	empty, later, here := t.TempDir(), t.TempDir(), t.TempDir()
-	for _, d := range []string{later, here} {
-		if err := os.WriteFile(filepath.Join(d, "skein"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	// a program the system runs, named as it names one: skein, or skein.exe
+	want := fake.Program(t, later, "skein")
+	fake.Program(t, here, "skein")
 	t.Setenv("PATH", strings.Join([]string{empty, later}, string(os.PathListSeparator)))
-	if got, want := OnPATH("skein"), filepath.Join(later, "skein"); got != want {
+	if got := OnPATH("skein"); got != want {
 		t.Errorf("a later entry: OnPATH = %q, want %q", got, want)
 	}
 	if got := OnPATH("no-such-program"); got != "" {

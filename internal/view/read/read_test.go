@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -669,10 +670,10 @@ func TestABoundAgentIsItsOwnSessionBesideAnotherInItsFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(rec, []byte(strings.Replace(string(b), "/elsewhere/scratch", "/acme-home/agents/hub", 1)), 0o600); err != nil {
+	if err := os.WriteFile(rec, []byte(strings.Replace(string(b), `"/elsewhere/scratch"`, strconv.Quote(readtest.Folder("hub")), 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(cfg.ClaudeDir, "projects", "-acme-home-agents-hub")
+	dir := readtest.Transcripts(cfg.ClaudeDir, "hub")
 	tx, err := os.ReadFile(filepath.Join(dir, "11111111-1111-4111-8111-111111111111.jsonl"))
 	if err != nil {
 		t.Fatal(err)

@@ -212,7 +212,7 @@ func TestTheStarterIsAValidFormation(t *testing.T) {
 // home's default under XDG_DATA_HOME, with ~ the person's home.
 func TestAnAgentsFolderComesFromHome(t *testing.T) {
 	t.Parallel()
-	const home = "/home/you"
+	const home = "/home/someone"
 	d := paths.Dirs{Home: home, Data: home + "/.local/share/skein"}
 	f := &formation.Formation{Project: "acme"}
 	for _, c := range []struct {

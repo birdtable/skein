@@ -3,7 +3,10 @@ package machine
 import (
 	"os/user"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/birdtable/go-files/trust"
 )
 
 // UserLookupTimeout is the longest UserLookup waits for the OS's answer.
@@ -23,14 +26,28 @@ func lookupUser(uid string) error {
 // place skein asks for the user: its commands take the user from $HOME and
 // the uid, so a host in that state still stops what runs. A lookup that does
 // not answer in UserLookupTimeout fails too.
+//
+// A uid below 0 is a system that numbers no users (os.Getuid's -1): there
+// the user asked for is this account by the id the system does keep for it,
+// as go-files' trust.Account writes it, so the lookup is still one the OS
+// must answer and never a lookup of nobody.
 func UserLookup(uid int) string {
-	return userLookup(uid, lookupUser)
+	id := strconv.Itoa(uid)
+	if uid < 0 {
+		acct, err := trust.Account()
+		if err != nil {
+			return err.Error()
+		}
+		id = strings.TrimPrefix(acct, "uid:") // trust writes a numbered user uid:<n>
+	}
+	return userLookup(id, lookupUser)
 }
 
-// userLookup is UserLookup through lookup, which a test makes fail.
-func userLookup(uid int, lookup func(string) error) string {
+// userLookup is UserLookup of the user with id id through lookup, which a
+// test makes fail.
+func userLookup(id string, lookup func(string) error) string {
 	done := make(chan error, 1)
-	go func() { done <- lookup(strconv.Itoa(uid)) }()
+	go func() { done <- lookup(id) }()
 	select {
 	case err := <-done:
 		if err == nil {

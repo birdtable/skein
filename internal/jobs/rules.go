@@ -10,6 +10,8 @@ import (
 	"sync"
 
 	"github.com/gobwas/glob"
+
+	"github.com/birdtable/skein/internal/domain/gate"
 )
 
 // Rule is whether rule, a Bash(...) permission rule, matches one simple
@@ -29,7 +31,27 @@ func Rule(rule string, words []string) bool {
 // rules do. The rule is anchored at the program: a leading * reaches into
 // the program word only (a path, a prefix of its name), never into an
 // earlier command or the text of a quoted argument.
+//
+// A rule may name its program with a Windows program's .exe or without
+// (gate.Named): words come without it.
 func Pattern(p string, words []string) bool {
+	prog, rest, more := strings.Cut(p, " ")
+	prog, prefix := strings.CutSuffix(prog, ":*")
+	named := gate.Named([]string{prog})[0]
+	if named == prog {
+		return pattern(p, words)
+	}
+	if prefix {
+		named += ":*"
+	}
+	if more {
+		named += " " + rest
+	}
+	return pattern(p, words) || pattern(named, words)
+}
+
+// pattern is Pattern for p as it is written.
+func pattern(p string, words []string) bool {
 	if len(words) == 0 {
 		return false
 	}

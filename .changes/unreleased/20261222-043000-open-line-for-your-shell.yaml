@@ -1,0 +1,2 @@
+body: '- `skein open` prints a line the shell you ran it from can run. In PowerShell and `cmd` it is `tmux attach-session -t =acme_hub`, where the POSIX quotes of `''=acme_hub''` reached tmux as part of the name; in Git Bash it is the POSIX line. Where the command needs a variable and the shell has no `env`, the line says which to set, in words. PowerShell 7 (`pwsh`) on Linux and macOS gets the PowerShell line too, where it got the POSIX one. In a POSIX shell on Linux and macOS the line is as it was.'
+time: 2026-12-22T04:30:00.000000+01:00

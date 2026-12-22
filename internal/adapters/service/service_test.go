@@ -52,7 +52,7 @@ func TestLaunchctlPrintOfARunningWatchReadsAsRunning(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
 	j, err := printed(t, "launchctl-print-running.txt").State(ctx, "dev.skein.acme")
-	if err != nil || !j.Installed || j.Phase != spec.PhaseRunning || j.PID != 41448 || j.Path != "/Users/you/Library/LaunchAgents/dev.skein.acme.plist" {
+	if err != nil || !j.Installed || j.Phase != spec.PhaseRunning || j.PID != 41448 || j.Path != "/Users/someone/Library/LaunchAgents/dev.skein.acme.plist" {
 		t.Errorf("running: %+v %v", j, err)
 	}
 	gone := Host{Run: func(context.Context, []string) ([]byte, int, error) {

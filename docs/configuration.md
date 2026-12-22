@@ -4,6 +4,12 @@ What goes in each file is in [how skein works](how-it-works.md). This page takes
 keys a project or a machine sets beyond the roster itself: the machine's limits, notices,
 the record, permissions, a repo's hooks, the launcher, the rounds and the morning report.
 
+`machine.toml` is `~/.config/skein/machine.toml` on Linux and macOS, or
+`$XDG_CONFIG_HOME/skein/machine.toml` where that is set, and the examples below name it so.
+On Windows itself it is `%LOCALAPPDATA%\skein\machine.toml`, and no `XDG_*` variable is read
+there: [skein on Windows](wsl.md#where-skeins-folders-are-on-windows-itself) lists every
+folder. `skein doctor` prints the ones it uses.
+
 ## The machine
 
 **A floor per fleet.** The cap's places are shared by every project on the machine.

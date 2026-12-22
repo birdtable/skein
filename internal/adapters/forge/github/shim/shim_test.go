@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // TestOfSaysWhatAGhCallAsks holds the one reading of gh's arguments: which
@@ -138,5 +139,104 @@ func TestCachedAddsACacheToARestReadOnly(t *testing.T) {
 	}
 	if got := (CLI{}).Cached(read, 0); len(got) != len(read) {
 		t.Errorf("no ttl: %q", got)
+	}
+}
+
+// The shim is named so that the system runs it: gh, with the suffix of the
+// binary it leads to where that binary carries a program's suffix.
+//
+// What it costs when this fails: on a system that runs a file by its suffix
+// the shim is a file named gh that nothing can run, every agent's gh is the
+// real one, and no call of the forge is counted.
+func TestTheShimCarriesTheSuffixOfTheBinaryItLeadsTo(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		`C:\Users\someone\bin\skein.exe`:      "gh.exe",
+		`C:\Users\someone\bin\skein-hook.EXE`: "gh.EXE",
+		"/usr/local/bin/skein":                "gh",
+		"/opt/skein-v0.1.3":                   "gh",
+		"/opt/skein.bin":                      "gh",
+	}
+	if len(cases) == 0 {
+		t.Fatal("no case was read")
+	}
+	for self, want := range cases {
+		if got := Name(self); got != want {
+			t.Errorf("Name(%q) = %q, want %q", self, got, want)
+		}
+	}
+}
+
+// Where the account may make no link the shim is a second name of the
+// binary's own file, marked as skein's: made once, made again for a skein
+// since replaced, never over a gh that is not skein's, and never taken for
+// the real gh.
+//
+// What it costs when this fails: on a system that refuses an account a
+// link, no shim is made and no call is counted; or a stale shim runs a
+// skein that is gone; or the shim runs itself until the system stops it.
+func TestWhereNoLinkMayBeMadeTheShimIsASecondNameOfTheBinary(t *testing.T) {
+	t.Parallel()
+	refused := func(string, string) error { return errors.New("a link may not be made here") }
+	root := isolate.TempDir(t)
+	dir := filepath.Join(root, "shims")
+	self, next := filepath.Join(root, "skein"), filepath.Join(root, "skein-next")
+	for f, body := range map[string]string{self: "one", next: "two"} {
+		if err := os.WriteFile(f, []byte(body), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := filepath.Join(dir, Name(self))
+	for range 2 {
+		if err := linkWith(dir, self, refused); err != nil {
+			t.Fatal(err)
+		}
+		if !sameFile(at, self) {
+			t.Fatalf("%s is not a second name of %s", at, self)
+		}
+	}
+	if _, err := os.Readlink(at); err == nil {
+		t.Error("the shim is a link, though none could be made")
+	}
+	if got, err := realIn(dir, self, func(d string) (string, bool) { return filepath.Join(d, Name(self)), true }); !errors.Is(err, ErrNoGH) {
+		t.Errorf("a PATH with only the shim = %q, %v, want ErrNoGH", got, err)
+	}
+	if err := linkWith(dir, next, refused); err != nil {
+		t.Fatalf("a skein since replaced: %v", err)
+	}
+	if !sameFile(at, next) || sameFile(at, self) {
+		t.Error("the shim still leads to the skein that was replaced")
+	}
+	other := filepath.Join(root, "other")
+	if err := os.Mkdir(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stranger := filepath.Join(other, Name(self))
+	if err := os.WriteFile(stranger, []byte("a person's gh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := linkWith(other, self, refused); err == nil {
+		t.Error("a gh that is not skein's was replaced")
+	}
+	if b, err := os.ReadFile(stranger); err != nil || string(b) != "a person's gh" {
+		t.Errorf("the gh that is not skein's reads %q, %v", b, err)
+	}
+	// a person's own gh put where skein's shim was, its marker still beside it
+	if err := os.Remove(at); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at, []byte("a person's gh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for how, link := range map[string]func(string, string) error{"no link may be made": refused, "a link may be made": os.Symlink} {
+		if err := linkWith(dir, next, link); err == nil {
+			t.Errorf("%s: a person's gh was replaced for the marker beside it", how)
+		}
+		if b, err := os.ReadFile(at); err != nil || string(b) != "a person's gh" {
+			t.Errorf("%s: the person's gh reads %q, %v", how, b, err)
+		}
+	}
+	if err := linkWith(filepath.Join(root, "none"), filepath.Join(root, "no-such-skein"), refused); err == nil {
+		t.Error("a shim was made of a binary that is not there")
 	}
 }

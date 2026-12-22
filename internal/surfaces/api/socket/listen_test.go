@@ -11,12 +11,15 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-socket/dial"
+	"github.com/birdtable/go-socket/listen"
+	"github.com/birdtable/go-socket/peer"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/identity/osuser"
@@ -34,13 +37,47 @@ func ownGroup(t *testing.T) (string, uint32) {
 	}
 	g, err := user.LookupGroupId(me.Gid)
 	if err != nil {
+		g, err = machineGroup(me)
+	}
+	if err != nil {
 		t.Fatalf("this account's group %s has no name: %v", me.Gid, err)
 	}
 	gid, err := strconv.ParseUint(g.Gid, 10, 32)
 	if err != nil {
-		t.Fatalf("this account's group %s is no Unix group: %v", g.Gid, err)
+		// A group that is no number is named by its id, as machine.toml may.
+		return g.Gid, 0
 	}
 	return g.Name, uint32(gid)
+}
+
+// machineGroup is a group me is in that this machine or its domain made,
+// where the account's primary group is the account itself and no group: a
+// group every caller is in (S-1-5-32-545, S-1-1-0) is not one a pipe lists.
+func machineGroup(me *user.User) (*user.Group, error) {
+	ids, err := me.GroupIds()
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if !strings.HasPrefix(id, "S-1-5-21-") && id != "S-1-5-32-544" {
+			continue
+		}
+		if g, err := user.LookupGroupId(id); err == nil {
+			return g, nil
+		}
+	}
+	return nil, errors.New("this account is in no group of the machine's own")
+}
+
+// piped is whether the socket for state is a named pipe on this system, as
+// go-socket's listen.Local says: then no folder holds it and it has no mode.
+func piped(t *testing.T, state string) bool {
+	t.Helper()
+	addr, err := listen.Local(Dir(state), Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spec.IsPipe(addr)
 }
 
 // stateFolder is a state folder of the test's own, 0700 as skein's is,
@@ -51,6 +88,9 @@ func stateFolder(t *testing.T) string {
 	state := filepath.Join(testkit.ShortDir(t), "s")
 	if err := os.Mkdir(state, 0o700); err != nil {
 		t.Fatal(err)
+	}
+	if piped(t, state) {
+		return state
 	}
 	group, _ := ownGroup(t)
 	if err := dirs.MkdirGroup(Dir(state), group, FolderMode); err != nil {
@@ -203,6 +243,10 @@ func TestTheSocketIsTheOwnersAndTheGroupsAlone(t *testing.T) {
 	peer := func(net.Conn) (spec.Principal, error) { return spec.Principal{ID: "uid:1"}, nil }
 	c := Config{State: state, Group: group, Peer: peer, Handler: http.NotFoundHandler()}
 	s := listening(t, c)
+	if piped(t, state) {
+		pipeIsTheOwnersAlone(t, s, c)
+		return
+	}
 
 	dir, err := os.Lstat(Dir(state))
 	if err != nil || !dir.IsDir() || dir.Mode().Perm() != FolderMode {
@@ -243,6 +287,53 @@ func TestTheSocketIsTheOwnersAndTheGroupsAlone(t *testing.T) {
 	}
 }
 
+// pipeIsTheOwnersAlone holds a pipe s, listened for c, to what a socket's
+// mode, group and folder give: this account owns it, a second listener at
+// its name is refused and leaves it, a group no group answers to makes none,
+// and Close leaves nothing serving.
+func pipeIsTheOwnersAlone(t *testing.T, s *Socket, c Config) {
+	t.Helper()
+	if !strings.HasPrefix(s.Addr(), `\\.\pipe\`+Name+"-") {
+		t.Errorf("the pipe is at %s, want %s and the folder's digits", s.Addr(), Name)
+	}
+	if again, err := Listen(t.Context(), c); err == nil {
+		_ = again.Close()
+		t.Error("a second listener took the live pipe")
+	}
+	nobody := c
+	nobody.State = filepath.Join(c.State, "other")
+	nobody.Group = "no-such-group-acme"
+	if l, err := Listen(t.Context(), nobody); err == nil {
+		_ = l.Close()
+		t.Error("a pipe was made for a group the system does not know")
+	}
+	go func() {
+		if conn, err := s.l.Accept(); err == nil {
+			_ = conn.Close()
+		}
+	}()
+	bound, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	conn, err := dial.Local(bound, s.Addr())
+	if err != nil {
+		t.Fatalf("this account's own dial: %v", err)
+	}
+	owner, err := peer.PeerOf(conn)
+	_ = conn.Close()
+	if me, meErr := trust.Account(); err != nil || meErr != nil || owner.User != me {
+		t.Errorf("the pipe's owner is %q (%v), want this account %q (%v)", owner.User, err, me, meErr)
+	}
+	if err := s.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	if conn, err := dial.Local(bound, s.Addr()); !errors.Is(err, dial.ErrNotRunning) {
+		if err == nil {
+			_ = conn.Close()
+		}
+		t.Errorf("the pipe after Close: %v, want nothing serving", err)
+	}
+}
+
 // Listen refuses, before it makes anything, a config with no reader of the
 // peer, no group or a relative state folder, and a socket folder another
 // account may write, where the socket could be swapped under it.
@@ -260,6 +351,9 @@ func TestAnIncompleteConfigOrAnOpenFolderMakesNothing(t *testing.T) {
 			t.Errorf("%s: listened", name)
 		}
 	}
+	if piped(t, state) {
+		return // a pipe is in no folder: there is none to open to others
+	}
 	if err := os.Chmod(Dir(state), 0o777); err != nil {
 		t.Fatal(err)
 	}
@@ -272,14 +366,11 @@ func TestAnIncompleteConfigOrAnOpenFolderMakesNothing(t *testing.T) {
 	}
 }
 
-// Windows has no Unix socket here: the socket is the named error there,
-// and it wraps errors.ErrUnsupported, so a caller tells it from a failure.
-func TestOffUnixTheSocketIsANamedUnsupported(t *testing.T) {
+// A system with neither a socket nor a pipe to give is the named error, and
+// it wraps errors.ErrUnsupported, so a caller tells it from a failure.
+func TestWithNoSocketAndNoPipeTheSocketIsANamedUnsupported(t *testing.T) {
 	t.Parallel()
 	if !errors.Is(ErrNotHere, errors.ErrUnsupported) {
 		t.Error("ErrNotHere does not wrap errors.ErrUnsupported")
-	}
-	if !isPipe(`\\.\pipe\approvals.sock-0123456789abcdef`) || isPipe("/state/socket/approvals.sock") {
-		t.Error("a pipe's name and a socket's path are not told apart")
 	}
 }

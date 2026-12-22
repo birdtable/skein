@@ -1,0 +1,2 @@
+body: '- On Windows a transcript that is gone is now marked gone in the record when its folder is next walked. The walk''s folder and the stored path are compared as the system writes a path, where a path written with `/` was never found under a folder written with `\`. On Linux and macOS nothing changes.'
+time: 2026-12-22T05:20:00.000000+01:00

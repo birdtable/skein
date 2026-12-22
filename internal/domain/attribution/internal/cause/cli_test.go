@@ -24,7 +24,7 @@ func TestCliCause(t *testing.T) {
 		{"skein status --json | head", "engine:cli:status", false},
 		{"echo skein", "work", false},
 		{"skein send builder-2 'look at #12' | tee /dev/null", "engine:cli:send", false},
-		{"cd /home/you/acme && skein plan", "engine:cli:plan", false},
+		{"cd /home/someone/acme && skein plan", "engine:cli:plan", false},
 		{"./skein --project acme --file=skein.toml status", "engine:cli:status", false},
 		{"SKEIN_PROJECT=acme timeout 30 /usr/local/bin/skein doctor", "engine:cli:doctor", false},
 		{"skein ps", "engine:cli:status", false},

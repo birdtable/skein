@@ -46,9 +46,9 @@ func Unsaved(st gitread.State, err error) string {
 
 // UnsavedIn is what a close of the session working in dir is refused over
 // (Unsaved), and the state it read. A folder skein made for a
-// throwaway, in no git working tree, holds nothing of anyone's to save; any
-// folder git holds still counts its files, and one git cannot be read in
-// still refuses (R3).
+// throwaway, with no git repository in it or above it, holds nothing of
+// anyone's to save; any folder git holds still counts its files, and one git
+// cannot be read in still refuses (R3).
 func UnsavedIn(ctx context.Context, dir string, made bool, read Reader) (string, State) {
 	st, err := read(ctx, dir)
 	if made {

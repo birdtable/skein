@@ -16,6 +16,9 @@ import (
 // reaches the remote tmux as two words, or as another word, and the
 // session is made under the wrong name.
 func FuzzQuote(f *testing.F) {
+	if _, err := exec.LookPath("/bin/sh"); err != nil {
+		f.Skip("needs a POSIX shell at /bin/sh to read the line back, and this system has none: " + err.Error()) //nolint:forbidigo // tests.admission.5: the quoting is for the remote machine's POSIX shell; where none is at /bin/sh nothing reads the line, so the fuzz proves nothing
+	}
 	for _, s := range [][2]string{
 		{"plain", "=acme_hub"},
 		{"it's", `a"b`},

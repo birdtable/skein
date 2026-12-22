@@ -41,9 +41,9 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"waiting","waitingFor":"permission prompt","startedAt":1}]`)
-	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":"`+filepath.Join(agents, "builder-2")+`","kind":"interactive","status":"busy","startedAt":2}]`)
-	write(filepath.Join(cfg, "skein", "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = \""+work+"\" }, { label = \"spare\", dir = \""+filepath.Join(work, "gone")+"\" }]\n")
+	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"kind":"interactive","status":"waiting","waitingFor":"permission prompt","startedAt":1}]`)
+	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":`+js(filepath.Join(agents, "builder-2"))+`,"kind":"interactive","status":"busy","startedAt":2}]`)
+	write(filepath.Join(cfg, "skein", "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }, { label = \"spare\", dir = '"+filepath.Join(work, "gone")+"' }]\n")
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
 
 	out, code := capture(t, func() int {
@@ -112,10 +112,11 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"idle","startedAt":1}]`)
-	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":"`+filepath.Join(agents, "builder-2")+`","kind":"background","status":"busy","id":"a1b2","state":"working","startedAt":2}]`)
-	write(filepath.Join(cfg, "skein", "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = \""+work+"\" }]\n")
+	write(filepath.Join(def, "fake-agents.json"), `[{"sessionId":"s-hub","pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"kind":"interactive","status":"idle","startedAt":1}]`)
+	write(filepath.Join(work, "fake-agents.json"), `[{"sessionId":"s-b2","pid":102,"cwd":`+js(filepath.Join(agents, "builder-2"))+`,"kind":"background","status":"busy","id":"a1b2","state":"working","startedAt":2}]`)
+	write(filepath.Join(cfg, "skein", "machine.toml"), "[accounts]\nhomes = [{ label = \"work\", dir = '"+work+"' }]\n")
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
+	posixShell(t)
 	file := "../../formation/testdata/acme.toml"
 	for agent, want := range map[string]string{"builder-2": "env CLAUDE_CONFIG_DIR=" + work + " claude attach a1b2"} {
 		out, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: agent}) })

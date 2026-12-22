@@ -23,14 +23,14 @@ require (
 	charm.land/lipgloss/v2 v2.1.0
 	code.cloudfoundry.org/bytefmt v0.100.0
 	github.com/DeRuina/timberjack v1.4.10
-	github.com/birdtable/go-console v0.25.0
-	github.com/birdtable/go-files v0.27.0
-	github.com/birdtable/go-gitrun v0.3.11
+	github.com/birdtable/go-console v0.25.3
+	github.com/birdtable/go-files v0.32.3
+	github.com/birdtable/go-gitrun v0.9.0
 	github.com/birdtable/go-proc v0.43.0
-	github.com/birdtable/go-run v0.12.0
-	github.com/birdtable/go-shell v0.2.1
-	github.com/birdtable/go-socket v0.9.2
-	github.com/birdtable/go-sql v0.2.0
+	github.com/birdtable/go-run v0.12.2
+	github.com/birdtable/go-shell v0.2.2
+	github.com/birdtable/go-socket v0.9.4
+	github.com/birdtable/go-sql v0.4.1
 	github.com/birdtable/go-testkit v0.16.0
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/x/ansi v0.11.9

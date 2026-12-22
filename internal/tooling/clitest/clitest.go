@@ -18,10 +18,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -67,12 +71,14 @@ func Warm() bool {
 // "binary", and a run takes the skein on its PATH, this folder first, for the
 // installed one: under another name it writes a candidate's plugin and refuses
 // a watch. A hard link in testkit's own folder, so its restore removes it too.
+// It keeps the build's extension: go-proc starts no file Windows would hand to
+// another program, and a skein with no .exe is one.
 var named = sync.OnceValues(func() (string, error) { //nolint:gochecknoglobals // one link per process, as the build is
 	p, err := built(skein)
 	if err != nil {
 		return "", err
 	}
-	link := filepath.Join(filepath.Dir(p), "skein")
+	link := filepath.Join(filepath.Dir(p), "skein"+filepath.Ext(p))
 	return link, os.Link(p, link)
 })
 
@@ -211,6 +217,7 @@ type ran struct {
 // maxOutput, ended with ctx too.
 func run(ctx context.Context, c proc.Cmd) (ran, error) {
 	c.MaxOutput = maxOutput
+	c.AllowBreakaway = true // a session host skein starts breaks out of its run, as under a real Engine (go-proc v0.42.0); off Windows this changes nothing
 	r, err := proc.Run(ctx, c)
 	out := ran{Result{Stdout: string(r.Stdout), Stderr: string(r.Stderr), Code: r.Code}, r.Left}
 	var ended proc.Ended
@@ -226,7 +233,7 @@ const FakeTmuxDir = "fake-tmux"
 
 // confined is what a run reads unless the test says otherwise: Claude's
 // session records from an empty folder of the test's own, never the
-// machine's ~/.claude; claude, Superset and launchctl skein's Go stand-ins,
+// machine's ~/.claude; claude, Superset, launchctl, systemctl and hatch skein's Go stand-ins,
 // and tmux the same, placed for the case, never the machine's; no account switcher and no machine.toml; skein's
 // state folder, and the index in it, of the test's own; git's config only
 // what the test gives it; and no colour.
@@ -250,7 +257,7 @@ func confined(t testing.TB) map[string]string {
 		// gh is never the machine's: no ticket is read, and a held note is kept
 		"SKEIN_GH": "/nonexistent/gh",
 		// hatch only ever the fake: a clone reads armed, and nothing is installed
-		"SKEIN_HATCH":     moduleRelative("internal/adapters/hatch/testdata/fake/hatch"),
+		"SKEIN_HATCH":     stand["hatch"],
 		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
 		"XDG_CONFIG_HOME": t.TempDir(),
 		"XDG_STATE_HOME":  t.TempDir(),
@@ -277,7 +284,7 @@ func confined(t testing.TB) map[string]string {
 		"SKEIN_FAKE_LAUNCHCTL_DIR": t.TempDir(),
 		// systemd only ever the fake; the unit lands in the case's own
 		// XDG_CONFIG_HOME
-		"SKEIN_SYSTEMCTL":          moduleRelative("internal/adapters/service/testdata/fake/systemctl"),
+		"SKEIN_SYSTEMCTL":          stand["systemctl"],
 		"SKEIN_FAKE_SYSTEMCTL_DIR": t.TempDir(),
 		"XPC_SERVICE_NAME":         "",
 	}
@@ -337,10 +344,9 @@ func Claude(t testing.TB) string {
 }
 
 // standinNames are the programs confined points at skein's Go stand-in.
-// gh stays absent (no ticket is read), and systemctl and hatch stay
-// the shell fakes a test names until each has a handler.
+// gh stays absent (no ticket is read).
 func standinNames() []string {
-	return []string{"claude", "superset", "launchctl", "tmux"}
+	return []string{"claude", "superset", "launchctl", "tmux", "hatch", "systemctl"}
 }
 
 // standins is each case's stand-ins by name, placed once for the case and
@@ -425,6 +431,19 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	if _, set := env["XDG_CACHE_HOME"]; !set {
 		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
 	}
+	// Where appdirs.HomeVar is not HOME, appdirs reads no XDG variable either,
+	// only LOCALAPPDATA: it follows the state folder the case names, so a
+	// case that changes its HOME, or runs two machines, keeps each one's folders.
+	if _, set := homes[appdirs.HomeVar]; !set {
+		out = append(out, appdirs.HomeVar+"="+homes["HOME"])
+		if _, set := env["LOCALAPPDATA"]; !set {
+			base := filepath.Join(caseHome(t), "AppData", "Local")
+			if state, named := env["XDG_STATE_HOME"]; named && filepath.IsAbs(state) {
+				base = filepath.Join(state, "local")
+			}
+			out = append(out, "LOCALAPPDATA="+base)
+		}
+	}
 	hold(t, homes)
 	noRemote(t, homes["HOME"])
 	path, set := env["PATH"]
@@ -432,6 +451,45 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 		path = os.Getenv("PATH")
 	}
 	return append(out, "PATH="+binDir+string(os.PathListSeparator)+path)
+}
+
+// Dirs is skein's folders as a run of t under env reads them (dirs.ReadHere
+// over the run's variables). A case asks it where a run wrote and never joins
+// an XDG variable and "skein" itself: not every system reads those variables.
+func Dirs(t testing.TB, env map[string]string) paths.Dirs {
+	t.Helper()
+	vars := map[string]string{}
+	for _, kv := range runEnv(t, env) {
+		k, v, _ := strings.Cut(kv, "=")
+		vars[k] = v
+	}
+	d, err := dirs.ReadHere(func(k string) string { return vars[k] })
+	if err != nil {
+		t.Fatalf("skein's folders under the run's environment: %v", err)
+	}
+	return d
+}
+
+// OnThisOS points env's config and data XDG variables at the folders skein
+// really uses on the system the suite runs, so a case that joins one of them
+// and "skein" lands where skein writes. On Linux and macOS the variables
+// already name those folders, so Dir(folder) is the variable itself and it
+// changes nothing. On Windows skein reads LOCALAPPDATA, not the XDG variables,
+// so config and data are pointed at the parent of skein's real folder and
+// LOCALAPPDATA is pinned to the base, derived from skein's own resolver
+// (Dirs), never from GOOS, so a later read of env names the same base. The
+// state folder is left alone: on Windows it is <base>\skein\State, which no
+// Join of a variable and "skein" can name, so a case reads it through Dirs.
+// It adjusts env in place and returns it, and is safe to call more than once.
+func OnThisOS(t testing.TB, env map[string]string) map[string]string {
+	t.Helper()
+	d := Dirs(t, env)
+	if filepath.Join(env["XDG_CONFIG_HOME"], names.Tool) != d.Config {
+		env["LOCALAPPDATA"] = filepath.Dir(d.Config)
+	}
+	env["XDG_CONFIG_HOME"] = filepath.Dir(d.Config)
+	env["XDG_DATA_HOME"] = filepath.Dir(d.Data)
+	return env
 }
 
 // cacheKeys name the shared caches doctor weighs; with none set, a run
@@ -525,11 +583,14 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 		t.Fatalf("could not make the binary's output file: %v", err)
 	}
 	defer out.Close() //nolint:errcheck // the child holds its own copy
+	// AllowBreakaway so a session host a started skein-engine's worker brings up
+	// can leave the Engine's tree, as under a person's Engine (go-proc v0.42.0);
+	// off Windows this changes nothing.
 	// A test killed by its time limit runs no cleanup, so the system ends the
 	// tree. It ties it to the thread of control it knows: on Linux and macOS a
 	// starter that execs itself ends the tree though its pid lives. A helper
 	// only: an agent's session outlives what starts it and never has this.
-	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, EndWithParent: true})
+	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, AllowBreakaway: true, EndWithParent: true})
 	if err != nil {
 		if tree.ID != "" {
 			_ = proc.Stop(tree.ID) //nolint:errcheck // it is stopped either way

@@ -1,0 +1,2 @@
+body: '- On Windows the `gh` shim that counts an agent''s calls is now a file Windows runs, `gh.exe`, a link to skein where your account may make one and otherwise a second name of skein''s own file, marked `.gh.exe.skein` with the file''s checksum, so a `gh.exe` of your own put there later is never removed. Its folder is put on the PATH of Claude''s Bash tool as Git Bash names it, `/c/Users/...`, where `C:\Users\...` was split at its colon and found nothing. On Linux and macOS nothing changes.'
+time: 2026-12-22T04:25:00.000000+01:00

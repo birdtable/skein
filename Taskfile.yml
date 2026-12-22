@@ -23,7 +23,8 @@ vars:
   MODULE: github.com/birdtable/skein
   # Each is set from the command line for another run: a test's copy of this file runs its planted
   # members with ROOT the clone (the tools and the helper) and the rest in its own folder.
-  ROOT: '{{.TASKFILE_DIR}}'
+  # With / on every system: go-task's shell reads each line, and a \ in one is an escape.
+  ROOT: '{{.TASKFILE_DIR | toSlash}}'
   # A run inside another's names its own folder in its environment (SKEIN_GATE_DIR; a command
   # line's var is not seen here): goreleaser's before hook runs task run IDS=licences inside
   # smoke-install, and its reset emptied .tools/gate under the run that started it, taking

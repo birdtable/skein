@@ -28,7 +28,7 @@ const MaxCd = 6
 // A Command is one simple command of a line and where it runs.
 type Command struct {
 	// Words are the command's words as bash.Commands gives them: wrappers and assignments taken
-	// off, git's global options left in.
+	// off, git's global options left in, the program named as gate.Named names it.
 	Words []string
 	// Dir is the directory the command runs in when every cd before it took effect, then its own
 	// git -C, each relative to the one before it; "" is the hook's cwd. A path git or cd is
@@ -58,7 +58,7 @@ func Of(line string) ([]Command, error) {
 	var cds []step
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
-		w := c.Words
+		w := gate.Named(c.Words)
 		if len(w) == 0 {
 			continue
 		}
@@ -125,13 +125,19 @@ func join(d, to string) string {
 	if to == "" {
 		return d
 	}
-	if path.IsAbs(to) {
+	if path.IsAbs(to) || onDrive(to) {
 		return path.Clean(to)
 	}
 	if j := path.Join(d, to); j != "." {
 		return j
 	}
 	return ""
+}
+
+// onDrive is whether p is whole by its drive, C:/repo or C:\repo, as git and Git Bash's cd take
+// it on Windows.
+func onDrive(p string) bool {
+	return len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\') && (p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z')
 }
 
 // cdStep is the move cd or pushd makes: its one directory, its -L, -P, -e and -@ options passed

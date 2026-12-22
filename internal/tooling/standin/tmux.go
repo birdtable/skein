@@ -257,10 +257,16 @@ func (t tmuxCall) listPanes() (int, bool) {
 	if !exists(sd) {
 		return say(t.errOut, 1, "can't find session")
 	}
-	if exists(filepath.Join(sd, "dead")) {
-		return say(t.out, 0, "1 %s", firstLine(filepath.Join(sd, "dead")))
+	// The session's @skein-exit follows where it is set, as the launcher's
+	// format asks for it; unset, the line is as it was.
+	mark := firstLine(filepath.Join(sd, "opt@skein-exit"))
+	if mark != "" {
+		mark = " " + mark
 	}
-	return say(t.out, 0, "0 ")
+	if exists(filepath.Join(sd, "dead")) {
+		return say(t.out, 0, "1 %s%s", firstLine(filepath.Join(sd, "dead")), mark)
+	}
+	return say(t.out, 0, "0 %s", mark)
 }
 
 // respawnPane plays respawn-pane -k -t <pane> <command>: the pane's command

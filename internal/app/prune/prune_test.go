@@ -99,11 +99,12 @@ func options(agents string) Options {
 	}
 }
 
+// byPath is the items by their path under agents, written with /.
 func byPath(agents string, items []Item) map[string]Item {
 	out := map[string]Item{}
 	for _, it := range items {
 		rel, _ := filepath.Rel(agents, it.Path)
-		out[rel] = it
+		out[filepath.ToSlash(rel)] = it
 	}
 	return out
 }
@@ -153,7 +154,7 @@ func TestPruneKeepsWorkAndNamesWhy(t *testing.T) {
 	var left []string
 	_ = filepath.Walk(agents, func(p string, _ os.FileInfo, _ error) error {
 		if rel, _ := filepath.Rel(agents, p); strings.Count(rel, string(filepath.Separator)) <= 2 && rel != "." {
-			left = append(left, rel)
+			left = append(left, filepath.ToSlash(rel))
 		}
 		return nil
 	})

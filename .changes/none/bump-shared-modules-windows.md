@@ -1,0 +1,1 @@
+bump go-files to v0.32.2, go-socket to v0.9.4, go-run to v0.12.2, go-console to v0.25.3 and go-shell to v0.2.2, for their Windows fixes; no caller changes and nothing a person running skein on macOS or Linux sees changes

@@ -26,12 +26,12 @@ func TestSkillsKey(t *testing.T) {
 		}
 	}
 	for p, want := range map[string]string{
-		"skills/missing.md":                 "is no file in the team repo",
-		"../other/skills/dispatch.md":       "has a ..",
-		"skills/../../dispatch.md":          "has a ..",
-		"/home/you/acme/skills/dispatch.md": "is absolute",
-		`C:\acme\dispatch.md`:               "is absolute",
-		"":                                  "names no file",
+		"skills/missing.md":                     "is no file in the team repo",
+		"../other/skills/dispatch.md":           "has a ..",
+		"skills/../../dispatch.md":              "has a ..",
+		"/home/someone/acme/skills/dispatch.md": "is absolute",
+		`C:\acme\dispatch.md`:                   "is absolute",
+		"":                                      "names no file",
 	} {
 		got := SkillsFindings([]SkillPath{at(SkillDispatch, p)}, exists)
 		if len(got) != 1 || !strings.Contains(got[0].Text, want) || !strings.HasPrefix(got[0].String(), "skein.toml:7: skills.dispatch: ") {

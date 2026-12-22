@@ -36,7 +36,7 @@ func RemoveArgv(main, dir string) ([]string, error) {
 			return nil, errors.New(v + " is not a folder git is given")
 		}
 	}
-	return append(hooksOff(), "-C", main, "worktree", "remove", "--", dir), nil
+	return append(start(), "-C", main, "worktree", "remove", "--", dir), nil
 }
 
 // worktreeRemove runs git worktree remove of dir in main, the one form

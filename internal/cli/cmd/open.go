@@ -70,7 +70,7 @@ func Open(o OpenOptions) int {
 		return ending.As(ending.Failed, ui.Die("nothing opens %s: %s", a.Name, why))
 	}
 	con.Log("%s", con.Note("open "+a.Name+" through "+by+", in your terminal:"))
-	con.Log("%s", con.Action(spec.Wired.Runtime("").Open.Line(c)))
+	con.Log("%s", con.Action(openLine(c)))
 	return 0
 }
 

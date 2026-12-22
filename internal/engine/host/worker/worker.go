@@ -255,11 +255,7 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 		defer w.Close()                //nolint:errcheck // the log of a run that ended; nothing is read from it here
 		out = clock.NewStamped(w, nil) // each line of the worker's crash log carries its time in UTC
 	}
-	cmd := proc.Cmd{
-		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),
-		Stdout: out, Stderr: out, Stream: out != nil, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
-		Priority: proc.PriorityLow, // the worker's intake and sweeps are background: they run below the Engine's answers
-	}
+	cmd := c.workerCmd(f, out)
 	if _, err := proc.Holds(cmd); err != nil && cmd.Grace > 0 {
 		cmd.Grace = 0 // a system that holds no grace ends the worker at once
 	}
@@ -281,6 +277,19 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 		return "killed by " + r.Signal.String()
 	}
 	return fmt.Sprintf("exit %d", r.Code)
+}
+
+// workerCmd is the command once runs for fleet f, its crash streams to out.
+// AllowBreakaway lets a session host the worker starts leave the worker's job
+// and outlive it on Windows; go-proc forbids that beside any Limits, so the Cmd
+// sets none (PriorityLow is a class, not a Limit).
+func (c pool) workerCmd(f spec.Fleet, out io.Writer) proc.Cmd {
+	return proc.Cmd{
+		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),
+		Stdout: out, Stderr: out, Stream: out != nil, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
+		Priority:       proc.PriorityLow, // the worker's intake and sweeps are background: they run below the Engine's answers
+		AllowBreakaway: true,
+	}
 }
 
 // say is c.Say, when there is one.

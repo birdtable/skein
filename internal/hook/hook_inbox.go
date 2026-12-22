@@ -11,11 +11,12 @@ import (
 type Inbox = hooks.Inbox
 
 // fileChanged wakes the session through hooks.Wake when one of the
-// watchers' files changes, and records the change and whether it woke.
+// watchers' files changes, however the runtime spells that file (sameFile),
+// and records the change and whether it woke.
 func fileChanged(in spec.Event, d Deps) int {
 	ours := false
 	for _, w := range d.Watchers {
-		if path, err := w.Path(d.Env.Project, d.Env.Agent); err == nil && path == in.File {
+		if path, err := w.Path(d.Env.Project, d.Env.Agent); err == nil && sameFile(path, in.File) {
 			ours = true
 		}
 	}

@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-socket/peer"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -136,5 +138,53 @@ func TestOnlyTheEnginesSocketIsKept(t *testing.T) {
 			}
 			_ = conn.Close()
 		})
+	}
+}
+
+// The Engine's own door, at whatever address go-socket gives it on this
+// system, a socket's path or a pipe's name, is kept while the Engine's lock
+// is held, and the hook's question is answered through it; the same door
+// with no lock held, and the same door answered by another account, are
+// refused.
+//
+// What it costs when this fails: on a system whose door is a pipe the hook
+// refuses the Engine itself and every tool call with it, or it takes a pipe
+// any account made at the name while no Engine ran.
+func TestTheEnginesOwnDoorIsKeptAtTheAddressGoSocketGives(t *testing.T) {
+	t.Parallel()
+	c, state := served(t)
+	addr, err := recorded(door.RecordFile(state))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, err := listen.Local(filepath.Dir(addr), door.Name); err == nil && spec.IsPipe(want) != spec.IsPipe(addr) {
+		t.Fatalf("the door is at %s, and go-socket gives %s here", addr, want)
+	}
+	p := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName)}
+	if conn, err := p.Local(t.Context(), addr); err == nil {
+		_ = conn.Close()
+		t.Fatal("the door was kept with nothing holding the Engine's lock")
+	} else {
+		refused(t, dialErr(addr, err))
+	}
+	held(t, state)
+	conn, err := p.Local(t.Context(), addr)
+	if err != nil {
+		t.Fatalf("the Engine's own door, its lock held: %v", err)
+	}
+	_ = conn.Close()
+	other := p
+	other.peerOf = func(net.Conn) (peer.Peer, error) { return peer.Peer{User: "another-account"}, nil }
+	if conn, err := other.Local(t.Context(), addr); err == nil {
+		_ = conn.Close()
+		t.Error("a door another account answers was kept")
+	} else {
+		refused(t, dialErr(addr, err))
+	}
+	if err := c.Up(t.Context()); err != nil {
+		t.Errorf("Up through the door: %v", err)
+	}
+	if err := HookAt(state).Up(t.Context()); err != nil {
+		t.Errorf("Up through the proven dial: %v", err)
 	}
 }

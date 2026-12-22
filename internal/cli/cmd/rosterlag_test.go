@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/workspace"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // quietGit is the argv of a git run in dir with git's background maintenance
@@ -231,6 +232,25 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	_ = os.WriteFile(alone, []byte("cap = 1\n"), 0o600)
 	if line, unread := rosterBehind(ctx, envDirs(t), nil, alone, true); line != "" || unread != "" {
 		t.Errorf("a roster in no clone: %q %q", line, unread)
+	}
+}
+
+// A roster in a clone git cannot read is unread, not a roster in no clone,
+// which says nothing.
+//
+// What it costs when this fails: the roster's clone breaks, what people push
+// to it never applies, and no command says so (R5).
+func TestARosterInACloneGitCannotReadIsUnread(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	roster := filepath.Join(root, "skein.toml")
+	if err := os.WriteFile(roster, []byte("cap = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitAs(t, root, "init", "-q")
+	gitAs(t, root, "config", "core.repositoryformatversion", "99")
+	if line, unread := rosterBehind(t.Context(), paths.Dirs{}, nil, roster, false); line != "" || unread == "" {
+		t.Errorf("line %q, unread %q, want the reading said to have failed", line, unread)
 	}
 }
 

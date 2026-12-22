@@ -126,8 +126,10 @@ func path(p string) (gitrun.Value, error) {
 
 // clone runs git clone of url into dir, logged in as the account. On git
 // 2.54 and later gitrun refuses a clone whose configuration names a config
-// hook, which no pin turns off; where the account's global config names
-// one, the clone runs once more with NoAccount: the account's
+// hook, which no pin turns off (on git 2.56, only a hook on an event a
+// clone may fire: reference-transaction, post-checkout, post-index-change);
+// where gitrun refuses for the account's global config, the clone runs once
+// more with NoAccount: the account's
 // credential helpers alone of its config, in its own home, so the login is
 // made and the account's hook neither refuses it nor runs. Every other
 // account clones as before, its url rewrites and ssh command read.
@@ -196,9 +198,9 @@ func fastForward(ctx context.Context, clone, branch string) error {
 	if err != nil {
 		return err
 	}
-	// the merge's words are FastForwardArgv's after git, its -c pairs and
-	// -C: the one place the adapter spells its merge (oneinterface's guard)
-	merge := argv[len(hooksOff())+2:]
+	// the merge's words are FastForwardArgv's after git and -C: the one
+	// place the adapter spells its merge (oneinterface's guard)
+	merge := argv[len(start())+2:]
 	r, err := gitrun.Rev().Value(merge[len(merge)-1])
 	if err != nil {
 		return err

@@ -49,7 +49,8 @@ go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without the
 view's page, `skein-engine` or `skein-hook`: it plans and checks a roster but starts no agent, so install
-from the release archive first. On Windows, use WSL: [docs/wsl.md](docs/wsl.md).
+from the release archive first. On Windows, use WSL; Windows itself, with psmux as its tmux, is a
+build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 
 skein drives [Claude Code](https://claude.ai/code), tmux or [Superset](https://superset.sh),
 git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
