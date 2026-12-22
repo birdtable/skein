@@ -47,8 +47,8 @@ func acme(t *testing.T) string {
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	agents := filepath.Join(data, "skein", "acme", "agents")
-	clone := filepath.Join(data, "skein", "acme", "repos", "me", "acme")
+	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
+	clone := filepath.Join(envDirs(t).Data, "acme", "repos", "me", "acme")
 	sessions := filepath.Join(home, "sessions")
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,9 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			if !strings.Contains(out, "\x1b[") {
 				t.Fatalf("%s printed no colour:\n%s", s.title, out)
 			}
-			screens.Keep(t, s.name, s.title, out)
+			// init names the run log it would write as this system writes a path
+			runs := filepath.Join("docs", "runs") + string(filepath.Separator)
+			screens.Keep(t, s.name, s.title, strings.ReplaceAll(out, runs, "docs/runs/"))
 		})
 	}
 }

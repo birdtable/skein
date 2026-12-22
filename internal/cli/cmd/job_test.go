@@ -117,7 +117,7 @@ func TestJobNamesAHoldersLeadAndRoster(t *testing.T) {
 		t.Errorf("skein job: exit %d\n%s", code, out)
 	}
 	out, code = capture(t, func() int { return jobList(d, all, true) })
-	if code != 0 || !strings.Contains(out, `"lead": "shop/lead-b"`) || !strings.Contains(out, `"roster": "`+shop+`"`) {
+	if code != 0 || !strings.Contains(out, `"lead": "shop/lead-b"`) || !strings.Contains(out, `"roster": `+js(shop)) {
 		t.Errorf("skein job --json: exit %d\n%s", code, out)
 	}
 }

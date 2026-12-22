@@ -63,6 +63,9 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if project == "acme" {
+			f.Home = readtest.Home() // absolute on this system, as the view's roster and the records have it
+		}
 		view := viewSays(t, cfg, project)
 		st := statusRead{dirs: envDirs(t)}.report(t.Context(), f, reads)
 		if len(st.Agents) == 0 {

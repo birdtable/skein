@@ -173,7 +173,10 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
+	// outside every folder of the project, and absolute on every system
+	elsewhere := isolate.TempDir(t)
+	at := func(names ...string) string { return js(filepath.Join(append([]string{elsewhere}, names...)...)) }
+	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
 	if err := os.MkdirAll(hub, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -181,11 +184,11 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	write("101.json", `{"pid":101,"cwd":`+js(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`)
-	write("102.json", `{"pid":102,"cwd":"/w/superset/acme/ticket-7","sessionId":"s-lead","status":"idle","procStart":"b"}`)
-	write("103.json", `{"pid":103,"cwd":"/w/other/notes","status":"waiting","procStart":"c"}`)
+	write("102.json", `{"pid":102,"cwd":`+at("superset", "acme", "ticket-7")+`,"sessionId":"s-lead","status":"idle","procStart":"b"}`)
+	write("103.json", `{"pid":103,"cwd":`+at("other", "notes")+`,"status":"waiting","procStart":"c"}`)
 	write("104.json", `{"pid":104,"cwd":"/w/acme/builder-2",`)
-	write("105.json", `{"pid":105,"cwd":"/w/other/gone","status":"busy","procStart":"old"}`)
-	write("106.json", `{"pid":106,"cwd":`+js(filepath.Join(data, "skein", "other", "agents", "builder-2"))+`,"sessionId":"s-o","status":"busy","procStart":"d"}`)
+	write("105.json", `{"pid":105,"cwd":`+at("other", "gone")+`,"status":"busy","procStart":"old"}`)
+	write("106.json", `{"pid":106,"cwd":`+js(filepath.Join(envDirs(t).Data, "other", "agents", "builder-2"))+`,"sessionId":"s-o","status":"busy","procStart":"d"}`)
 	swap(t, &proc.StartOf, func(pid int) (string, error) {
 		return map[int]string{101: "a", 102: "b", 103: "c", 105: "new", 106: "d"}[pid], nil
 	})

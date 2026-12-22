@@ -84,7 +84,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_ROSTER", "")                 // a session that was not handed its roster
 	hookIn = strings.NewReader(`{}`)
-	if code := Hook("claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), "builder-2/wake") {
+	if code := Hook("claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), strings.Trim(js(filepath.Join("builder-2", "wake")), `"`)) {
 		t.Errorf("no roster: exit %d:\n%s", code, b.String())
 	}
 }

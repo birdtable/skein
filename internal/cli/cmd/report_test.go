@@ -41,8 +41,8 @@ func fleetAt(t *testing.T, now time.Time) string {
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	_ = os.MkdirAll(sessions, 0o700)
-	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
-	lead := filepath.Join(data, "skein", "acme", "agents", "shop-lead")
+	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
+	lead := filepath.Join(envDirs(t).Data, "acme", "agents", "shop-lead")
 	_ = os.MkdirAll(hub, 0o700)
 	_ = os.MkdirAll(lead, 0o700)
 	tr, err := config.Load(config.Paths{Roster: "../../formation/testdata/acme.toml"})
@@ -304,7 +304,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 	_ = os.MkdirAll(sessions, 0o700)
 	idleAt := now.Add(-50 * time.Minute).UnixMilli()
 	for pid, a := range map[int]struct{ name, status string }{102: {"shop-lead", leadStatus}, 103: {"builder-2", "idle"}} {
-		dir := filepath.Join(data, "skein", "acme", "agents", a.name)
+		dir := filepath.Join(envDirs(t).Data, "acme", "agents", a.name)
 		_ = os.MkdirAll(dir, 0o700)
 		rec := fmt.Sprintf(`{"pid":%d,"cwd":%q,"sessionId":"s-%s","status":%q,"statusUpdatedAt":%d,"procStart":"p%d"}`, pid, dir, a.name, a.status, idleAt, pid)
 		_ = os.WriteFile(filepath.Join(sessions, fmt.Sprintf("%d.json", pid)), []byte(rec), 0o600)

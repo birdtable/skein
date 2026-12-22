@@ -62,10 +62,10 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	}
 
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.9.0")
-	if err := os.MkdirAll(filepath.Join(cfg, "skein"), 0o700); err != nil {
+	if err := os.MkdirAll(envDirs(t).Config, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = '"+filepath.Join(def, "gone")+"' }]\n[guards]\naccount = false\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(envDirs(t).Config, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"spare\", dir = '"+filepath.Join(def, "gone")+"' }]\n[guards]\naccount = false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, code = capture(t, func() int { return Doctor(DoctorOptions{}) })
