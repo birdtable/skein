@@ -70,7 +70,7 @@ func TestGoldenAdoptBindsASessionFromAnyHome(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(home, "agents", "poc"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	norm := func(s string) string { return strings.NewReplacer(home, "<home>", outside, "<out>").Replace(s) }
+	norm := func(s string) string { return slashed(slashed(s, home, "<home>"), outside, "<out>") }
 	at := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
 
 	dryRun(t, true)
@@ -272,7 +272,7 @@ func TestAdoptBindsAnAgentTheRosterDeclares(t *testing.T) {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	b, _ := os.ReadFile(roster)
-	want := strings.Replace(hubRoster, `summary = "The hub." }`, `summary = "The hub.", dir = "`+filepath.Clean(outside)+`" }`, 1)
+	want := strings.Replace(hubRoster, `summary = "The hub." }`, `summary = "The hub.", dir = `+strconv.Quote(filepath.Clean(outside))+` }`, 1)
 	if got := string(b); got != want {
 		t.Errorf("the roster, only the hub's dir added:\n%s", got)
 	}
@@ -307,6 +307,7 @@ func TestAdoptWritesADirUnderHomeAsTilde(t *testing.T) {
 		}
 	}
 	t.Setenv("HOME", outside)
+	t.Setenv("USERPROFILE", outside) // where Windows has it
 	if err := os.WriteFile(roster, []byte(hubRoster), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,7 @@ func TestAdoptWritesADirUnderHomeAsTilde(t *testing.T) {
 		}
 	}
 	b, _ := os.ReadFile(roster)
-	if !strings.Contains(string(b), `dir = "~/fleet"`) || !strings.Contains(string(b), `dir = "~/spike"`) || strings.Contains(string(b), outside) {
+	if !strings.Contains(string(b), `dir = "~/fleet"`) || !strings.Contains(string(b), `dir = "~/spike"`) || strings.Contains(string(b), outside) || strings.Contains(string(b), strings.Trim(strconv.Quote(outside), `"`)) {
 		t.Errorf("the dirs, as ~/...:\n%s", b)
 	}
 	if out, code := capture(t, func() int { return Check(roster) }); code != 0 {

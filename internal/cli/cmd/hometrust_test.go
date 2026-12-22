@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
@@ -55,8 +56,12 @@ maker = { kind = "builder", repo = "me/acme" }
 	} {
 		out, _ := capture(t, c.run)
 		says(t, c.name, out, c.agent, "has not trusted /box/acme", `--apply trusts it first, setting projects[`, `/box/acme`, `].hasTrustDialogAccepted in the .claude.json of home default (once per clone)`)
+		named := scratch
+		if strings.HasSuffix(c.name, "--json") {
+			named = strings.Trim(js(scratch), `"`)
+		}
 		if c.name != "run" { // an instance's scratch is named for the instance
-			says(t, c.name, out, "a directory this start adds: --apply trusts it first, setting projects[", scratch)
+			says(t, c.name, out, "a directory this start adds: --apply trusts it first, setting projects[", named)
 		}
 	}
 	if b, _ := os.ReadFile(global); string(b) != "{}" { //nolint:errcheck // the test's own file

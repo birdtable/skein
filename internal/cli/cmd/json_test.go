@@ -46,7 +46,7 @@ func stateRoot(t *testing.T) []string {
 
 func scrub(out string, paths ...string) string {
 	for _, p := range paths {
-		out = strings.ReplaceAll(out, p, "<tmp>")
+		out = slashed(out, p, "<tmp>")
 	}
 	for _, s := range stamps {
 		out = s.re.ReplaceAllString(out, s.with)

@@ -43,7 +43,12 @@ func acmeTree(t *testing.T) string {
 	}
 	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", t.TempDir())                           // where Windows has them
+	if at := envDirs(t).Config; at != filepath.Join(xdg, "skein") { // no XDG layout: the machine's files go where skein reads them
+		if err := os.CopyFS(at, os.DirFS(filepath.Join(xdg, "skein"))); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return "../../config/testdata/acme/skein.toml"
 }
 
