@@ -87,11 +87,19 @@ call, rows an hour and memory. Each figure's limit and the design's target are i
 `internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
 `gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
-held.
+held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
+Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
+
+The same run then builds a regression into skein-engine and the worker
+(`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
+a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
+the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
+makes several of its own.
 
 A limit only falls: the change that earns it lowers the number in `silent.json`, to what the run
 measured plus its noise. A new figure comes with a judge and a planted regression its control goes
-red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs.
+red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs, and a row in
+the plant and in `silentPlants` where a program's own code can move it.
 
 ## Which packages a push tests
 
@@ -124,6 +132,9 @@ that skipped is said. Every test runs twice first, and one whose run took over 5
 case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
 package's and after itself, and the member says it with its time and its count. A changed helper
 does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
+Beside a live fleet (the Engine's lock is held, or can't be read), `new-tests` leaves out the acceptance suite and every
+package whose tests import `enginetest`, says which, and leaves them to the drain's hosted run.
+Each counted test is printed with its seconds over all its runs (`took: ./pkg TestX 2.50 s over 10 runs`).
 The drain's runs in ten jobs side by side (`ci-new-tests-1` to `-10`, `PART=k/10`): the changed tests, sorted by
 package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
@@ -144,6 +155,16 @@ clock. A case that waits on a watch's rounds through the binary sets `SKEIN_WATC
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.
+
+## Tests on Windows
+
+No push, pull request or release runs a test on Windows. `windows-tests.yml` does, by hand
+(`gh workflow run windows-tests.yml`), on a hosted runner: each package `gate/windows.txt` lists, under
+the seconds its row gives it. It is red on a failed test, on a skipped one, and on a package none of whose
+tests passed, so a test that skips because the runner lacks a program never reads as green.
+
+A package joins the list once a hosted run was green on it. `-f packages="./internal/x ./internal/y"`
+tries packages the list does not hold, each for at most `-f limit=<seconds>` (300 unset).
 
 ## A test's temp folder
 

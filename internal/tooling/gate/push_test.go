@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -104,8 +105,8 @@ func TestAFullPushOfAProvenTreeSkipsEveryMember(t *testing.T) {
 	})
 	commitAll(t, p.dir, "the plant")
 	bin := t.TempDir()
-	proven := program(t, bin, "proven", "#!/bin/sh\n[ \"$1\" = proven ] && echo \"tree $2 proven by e2e: proven #1 at abc1234\"\n")
-	notProven := program(t, bin, "not-proven", "#!/bin/sh\necho \"tree $2 not proven: no verdict\"\nexit 1\n")
+	proven := fake.Program(t, bin, "proven", fake.When("proven *", fake.Out("tree planted proven by e2e: proven #1 at abc1234\n")))
+	notProven := fake.Program(t, bin, "not-proven", fake.Out("tree planted not proven: no verdict\n"), fake.Exit(1))
 	main, branch := []string{"HATCH_HOOK_FULL=1", pushed("refs/heads/main")}, []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
 	cases := []struct {
 		name, skein string
@@ -395,8 +396,8 @@ func TestADrainPushThroughTheHookReachesTheDrainTierAlone(t *testing.T) {
 	// folder first on its PATH and hand the task the real go, never this one.
 	shim := t.TempDir()
 	program(t, shim, "go", "#!/bin/sh\ncase \"$1 $2 $3\" in\n"+
-		"'tool -modfile=tools/hatch.mod hatch') shift 3; exec "+hatchBin(t)+" \"$@\" ;;\n"+
-		"'tool -modfile=tools/task.mod task') shift 3; exec "+taskBin(t)+" \"$@\" ;;\nesac\n"+
+		"'tool -modfile=tools/hatch.mod hatch') shift 3; exec "+filepath.ToSlash(hatchBin(t))+" \"$@\" ;;\n"+
+		"'tool -modfile=tools/task.mod task') shift 3; exec "+filepath.ToSlash(taskBin(t))+" \"$@\" ;;\nesac\n"+
 		"s='"+shim+"'\ncase \":$PATH:\" in *\":$s:\"*) p=\":$PATH:\"; p=\"${p%%:\"$s\":*}:${p#*:\"$s\":}\"; p=${p#:}; PATH=${p%:} ;; esac\n"+
 		"exec go \"$@\"\n")
 	path := "PATH=" + shim + string(os.PathListSeparator) + os.Getenv("PATH")

@@ -1,0 +1,3 @@
+kind: Fixed
+body: '- On Windows, skein no longer warns that an agent''s hooks can''t run for want of `/bin/sh`: Git runs them with its own shell. A hook manager or `node` installed as `.exe` or `.cmd` is found on the PATH.'
+time: 2026-12-22T15:25:00.000000+01:00

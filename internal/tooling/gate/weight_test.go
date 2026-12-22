@@ -87,7 +87,7 @@ func TestALightPushLeavesOnlyTheCompilersToHostedCI(t *testing.T) {
 	if got := compilersOnALightPush(ms, taskfile); len(got) > 0 {
 		t.Errorf("a light push runs %v, each starting a compiler or a test: mark it compiles: true", got)
 	}
-	if full := readWeight(env(map[string]string{"HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": isolate.TempDir(t)}), ms); full.hosted != nil || full.unread != "" {
+	if full := readWeight(env(configAt(t, isolate.TempDir(t), "")), ms); full.hosted != nil || full.unread != "" {
 		t.Errorf("with nothing set, the push leaves %v to hosted CI (unread %q), want none", full.hosted, full.unread)
 	}
 	row := regexp.MustCompile(`(?m)^  - \{id: lint, tier: pre-push,.*$`).FindString(text)
@@ -135,7 +135,7 @@ func TestTheWeightIsTheEnvironmentsThenMachineTomls(t *testing.T) {
 		if c.toml != "" {
 			writeMachine(t, cfg, c.toml)
 		}
-		w := readWeight(env(map[string]string{"HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": cfg, pushGateVar: c.env}), ms)
+		w := readWeight(env(configAt(t, cfg, c.env)), ms)
 		if !slices.Equal(w.hosted, c.hosted) || (c.unread == "" && w.from != c.from) || !strings.Contains(w.unread, c.unread) || (c.unread == "") != (w.unread == "") {
 			t.Errorf("%s: %+v; want hosted %v from %q, unread %q", c.name, w, c.hosted, c.from, c.unread)
 		}
@@ -164,7 +164,7 @@ func TestALightPushSkipsItsCompilersUnderTheHookAlone(t *testing.T) {
 	cfg := isolate.TempDir(t)
 	writeMachine(t, cfg, "[push]\ngate = \"light\"\n")
 	none := filepath.Join(isolate.TempDir(t), "no-skein")
-	light := []string{"XDG_CONFIG_HOME=" + cfg}
+	light := []string{"XDG_CONFIG_HOME=" + cfg, "LOCALAPPDATA=" + cfg}
 	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
 	cases := []struct {
 		name string
@@ -194,6 +194,84 @@ func TestALightPushSkipsItsCompilersUnderTheHookAlone(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Through the Taskfile, on a branch push the hook runs: an unread push gate,
+// and a gate skip that fails, leave the members marked compiles out and say
+// so; the others run. A run by hand runs them all, whatever the setting.
+//
+// What it costs when this fails: a light machine compiles and tests for
+// minutes because its setting could not be read.
+func TestAnUnreadGateOrAFailedSkipLeavesTheTestMembersOut(t *testing.T) {
+	t.Parallel()
+	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
+	broken := func(taskfile string) string {
+		return strings.ReplaceAll(taskfile, "{{.G}} skip {{.ID}}", "{{.G}} skip-broken {{.ID}}")
+	}
+	for _, c := range []struct {
+		name, toml, says string
+		edit             func(string) string
+		env              []string
+		ran              bool
+	}{
+		{"an unread setting", "[push]\ngate = \"heavy\"\n", "the push gate is unread", nil, branch, false},
+		{"a failed gate skip", "", "gate skip failed", broken, branch, false},
+		{"the control: a run by hand with an unread setting", "[push]\ngate = \"heavy\"\n", "", nil, nil, true},
+		{"the control: a run by hand with a failed gate skip", "", "", broken, nil, true},
+	} {
+		p := newPlant(t, spec{
+			tasks: "  pc:\n    cmds: [{task: member, vars: {ID: pc, CMD: 'echo ran'}}]\n" +
+				"  pn:\n    cmds: [{task: member, vars: {ID: pn, CMD: 'echo ran'}}]\n" +
+				"  both:\n    deps: [pc, pn]\n",
+			members: member("pc", "pre-push", 1, ", compiles: true") + member("pn", "pre-push", 1, ""),
+			budgets: limit("pc", 30) + limit("pn", 30),
+			edit:    c.edit,
+		})
+		cfg := isolate.TempDir(t)
+		if c.toml != "" {
+			writeMachine(t, cfg, c.toml)
+		}
+		none := filepath.Join(isolate.TempDir(t), "no-skein")
+		out, code := p.run(t, pushEnv(none, append([]string{"XDG_CONFIG_HOME=" + cfg, "LOCALAPPDATA=" + cfg}, c.env...)...), "both")
+		if code != 0 || p.result("pn.rc") == "" || (p.result("pc.rc") != "") != c.ran {
+			t.Errorf("%s: exit %d, pn ran %v, pc ran %v, want pc ran %v\n%s", c.name, code, p.result("pn.rc") != "", p.result("pc.rc") != "", c.ran, out)
+			continue
+		}
+		if c.ran {
+			continue
+		}
+		sum, _ := isolate.Exec(t, p.dir, nil, "", p.gate, "-out", filepath.Join(p.dir, "out"), "-members", filepath.Join(p.dir, "members.yaml"), "summary", "pre-push")
+		if !strings.Contains(sum, hostedCI+": pc; "+c.says) {
+			t.Errorf("%s: the summary does not say %q of pc:\n%s", c.name, c.says, sum)
+		}
+	}
+}
+
+// A gate skip that failed over a members file that can't be read leaves out
+// only the members that run tests. Every other check runs: the scans and the
+// names check start no test, and a push must not pass unscanned.
+//
+// What it costs when this fails: a broken members file pushes a secret or a
+// name no one looked for.
+func TestABrokenMembersFileLeavesOutOnlyTheTestMembers(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	c := cfg{out: dir, members: filepath.Join(dir, "no-members.yaml")}
+	for id, want := range map[string]int{"new-tests": 0, "repo-checks": 0, "secrets": 1, "secrets-staged": 1, "names": 1, "fmt": 1, "lint": 1} {
+		var out, errs strings.Builder
+		if got := left(c, id, hookPush, &lines{w: &out}, &lines{w: &errs}); got != want {
+			t.Errorf("%s: left is %d, want %d:\n%s%s", id, got, want, out.String(), errs.String())
+		}
+	}
+}
+
+// configAt is an environment whose config folder is under cfg, with the push gate's
+// variable as given and a home of the case's own. Windows reads LOCALAPPDATA and
+// USERPROFILE where the rest read XDG_CONFIG_HOME and HOME.
+func configAt(t *testing.T, cfg, gate string) map[string]string {
+	t.Helper()
+	home := isolate.TempDir(t)
+	return map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": cfg, "LOCALAPPDATA": cfg, pushGateVar: gate}
 }
 
 // writeMachine writes text as machine.toml in skein's folder under the config folder cfg.

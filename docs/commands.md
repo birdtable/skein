@@ -13,7 +13,7 @@ does nothing until you add `--apply`.
 | `skein team TEAM` | the agents on no team become a team under a new lead, each keeping its name, worktree, session and config |
 | `skein adopt SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein rename OLD NEW` | call an agent something else once it stands down: its roster lines, files, state, session and worktree move; its branch stays |
-| `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work, and archive what its launcher made for it |
+| `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work and while another session works in its folder or below it, and archive what its launcher made for it; the files git ignores in a worktree it deletes are named first |
 | `skein check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on |
 | `skein config show NAME` | an agent's effective config, each value with its file and line |
 | `skein config diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
@@ -39,7 +39,7 @@ does nothing until you add `--apply`.
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end, its CPU time and peak memory, and `load-suspect` on a red run that ended at a mean load above the cores (its agent and lead are told once: rerun alone before you diagnose); `--since 24h`, `--agent A`, `--json` |
 | `skein warm` | this worktree's setup step (a repo's `[repos."owner/name".setup]`): whether it is due, by its last run and its inputs' hash, and with `--apply` its run under its job, recorded; `--again` runs it due or not |
 | `skein open NAME` | print the line that attaches you to an agent's session |
-| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused. The worker holds the line on the machine and answers `held`, and once a minute writes every line it holds, one commit a file, in the order they came. Lines GitHub fails on stay held for the next minute's write. On a fleet nobody handed to the Engine the worker holds none and writes each line at once: a write GitHub fails on in a way that passes (an empty answer, a 5xx, no answer in time) is tried again after pauses, four tries in all, and a line still not written is kept on the machine (`kept, not lost`) and the next `skein log now` writes it first |
+| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused. The worker holds the line on the machine and answers `held`, and once a minute writes every line it holds, one commit a file, in the order they came. Lines GitHub fails on stay held for the next minute's write. On a fleet nobody handed to the Engine the worker holds none and writes each line at once: a write GitHub fails on in a way that passes (an empty answer, a 5xx, no answer in time) is tried again after pauses, four tries in all, and a line still not written is kept on the machine (`kept, not lost`) and the next `skein log now` writes it first. While the worker's writes fail, `log now` says the line is held and not written, since when and why, and after 3 minutes the lead of an agent whose line waits is told, once. A day's log past 1 MiB goes on in `<date>_02.md`, then `_03`, which skein reads as the newer one |
 
 Inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents
 under it; a top agent and a person act on anyone.
@@ -51,7 +51,7 @@ under it; a top agent and a person act on anyone.
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
 | `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein doctor` | what this machine gives skein, read-only |
-| `skein prune` | the agents' folders in skein's state that may go |
+| `skein prune` | the agents' folders in skein's state that may go; an agent's stay while a session works in its folder or below it |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. With `--hosted` it asks the forge for the tree's hosted proof instead, which a tag's push asks. With `--tier TIER` it asks this machine's job history for a green run that proves the tier on the tree (`[jobs.NAME.proves]`), which a repo's own hook can ask before its tier. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
@@ -117,6 +117,10 @@ A command finds its roster from `--file`, `--project`, `SKEIN_FILE`, `SKEIN_PROJ
 skein status --project acme
 SKEIN_PROJECT=acme skein park builder-2 --apply
 ```
+
+The Engine keeps the list of projects. While it can't be read, a command that `--project` names a
+fleet for stops and says so, and so does one that `SKEIN_PROJECT` names a fleet for, unless the
+`skein.toml` in the current folder is that fleet's: it never runs on another's. `--file` needs no list.
 
 ## Where a slow command spent its time
 

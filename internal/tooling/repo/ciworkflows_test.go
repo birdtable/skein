@@ -14,9 +14,9 @@ import (
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
 // runs, the org's public-text check, the released tag fetched and installed as a stranger meets it (#3575, #3576),
-// the flake hunt, and the budget run.
+// the flake hunt, the budget run, and the tests on Windows by hand.
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml", "windows-tests.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
@@ -71,7 +71,7 @@ func ciKey(job []string, key string) string {
 }
 
 // The public repo's CI runs nothing while the repo is private, holds no secret, writes only where
-// the nightly reports, keeps no credential and no cache, pins every action to a full sha, and runs
+// the nightly reports, keeps no credential and no cache, pins every outside action to a full sha, and runs
 // on standard runners alone (#3574); public-text.yml never
 // runs under pull_request_target.
 //
@@ -155,10 +155,8 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 		holdCIJob(t, name, job, lines)
 	}
 	for _, m := range regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*(\S+)`).FindAllStringSubmatch(wf, -1) {
-		// birdtable/ci's shared workflows are the one call taken at main, as its pages write them.
-		if !regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`).MatchString(m[1]) && !strings.HasPrefix(m[1], "./.github/actions/") &&
-			!regexp.MustCompile(`^birdtable/ci/\.github/workflows/[\w-]+\.yml@main$`).MatchString(m[1]) {
-			t.Errorf("%s: an action not pinned to a full sha: %s", name, m[1])
+		if why := badUses(m[1]); why != "" {
+			t.Errorf("%s: %s: %s", name, why, m[1])
 		}
 	}
 	// each key on a line of its own, so setup-node's package-manager-cache is not counted as setup-go's
@@ -273,9 +271,9 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(jobs[job], "runs-on"))
 		}
 	}
-	// the call is go-lib at a full sha, and its inputs are the repo's own settings
-	if !regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-lib\.yml@[0-9a-f]{40}$`).MatchString(strings.SplitN(ciKey(jobs["ci"], "uses"), " #", 2)[0]) {
-		t.Errorf("test.yml's ci job does not call go-lib at a full sha: %q", ciKey(jobs["ci"], "uses"))
+	// the call is go-lib at main, and its inputs are the repo's own settings
+	if got := ciKey(jobs["ci"], "uses"); got != "birdtable/ci/.github/workflows/go-lib.yml@main" {
+		t.Errorf("test.yml's ci job does not call go-lib at main: %q", got)
 	}
 	call := strings.Join(jobs["ci"], "\n")
 	for _, want := range []string{
@@ -607,8 +605,55 @@ func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
 	}
 }
 
+// badUses is what is wrong with a uses line's target, "" for nothing: birdtable/ci's workflows and
+// actions are taken at main, so a fix there reaches this repo on its next run; an action of this
+// repo is a path; any other is pinned to a full commit sha, since its owner can move a tag.
+func badUses(target string) string {
+	path, ref, _ := strings.Cut(target, "@")
+	switch {
+	case strings.HasPrefix(target, "./.github/actions/"):
+		return ""
+	case strings.HasPrefix(strings.ToLower(path), "birdtable/ci/"):
+		if !regexp.MustCompile(`^birdtable/ci/(\.github/workflows/[\w-]+\.yml|actions/[\w-]+)$`).MatchString(path) || ref != "main" {
+			return "a call of birdtable/ci that is not at main"
+		}
+	case !regexp.MustCompile(`^[\w.-]+/[\w./-]+$`).MatchString(path) || !regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(ref):
+		return "an outside action not pinned to a full sha"
+	}
+	return ""
+}
+
+// The rule on a uses line lets main through for birdtable/ci alone.
+//
+// What it costs when this fails: an outside action runs at a branch its owner can move, under the
+// release's token, or a call of birdtable/ci stays at an old commit and misses its fixes.
+func TestOnlyTheSharedWorkflowsAreTakenAtMain(t *testing.T) {
+	t.Parallel()
+	sha := strings.Repeat("a1", 20)
+	for target, ok := range map[string]bool{
+		"birdtable/ci/.github/workflows/go-lib.yml@main":   true,
+		"birdtable/ci/actions/verdict@main":                true,
+		"actions/checkout@" + sha:                          true,
+		"github/codeql-action/init@" + sha:                 true,
+		"./.github/actions/setup":                          true,
+		"birdtable/ci/.github/workflows/go-lib.yml@" + sha: false,
+		"birdtable/ci/actions/verdict@v1":                  false,
+		"birdtable/ci/actions/verdict@main/x":              false,
+		"birdtable/ci/actions/verdict":                     false,
+		"birdtable/ci-fork/actions/verdict@main":           false,
+		"birdtable/other/actions/verdict@main":             false,
+		"actions/checkout@main":                            false,
+		"actions/checkout@v5":                              false,
+		"actions/checkout@" + sha[:12]:                     false,
+	} {
+		if why := badUses(target); (why == "") != ok {
+			t.Errorf("%s: %q, want allowed %v", target, why, ok)
+		}
+	}
+}
+
 // module-live.yml is the released tag as a stranger meets it: a caller of birdtable/ci's
-// go-module-live.yml, pinned at a full sha, started by a tag or by hand with one, that installs the
+// go-module-live.yml at main, started by a tag or by hand with one, that installs the
 // skein program from the public proxy and fetches the module (the checks go-live.yml and module.yml
 // made, #3575, #3576, #3567). It has no step of its own.
 //
@@ -633,8 +678,8 @@ func TestTheModuleLiveWorkflowIsACallerOfGoModuleLive(t *testing.T) {
 			t.Errorf("module-live.yml holds %q", bad)
 		}
 	}
-	if !regexp.MustCompile(`uses: birdtable/ci/\.github/workflows/go-module-live\.yml@[0-9a-f]{40} # main\n`).MatchString(wf) {
-		t.Error("module-live.yml does not call go-module-live.yml at a full sha, with # main")
+	if !strings.Contains(wf, "uses: birdtable/ci/.github/workflows/go-module-live.yml@main\n") {
+		t.Error("module-live.yml does not call go-module-live.yml at main")
 	}
 	for _, gone := range []string{"module.yml", "go-live.yml"} {
 		if _, err := os.Stat(filepath.Join(root(t), ".github/workflows", gone)); err == nil {
@@ -1042,16 +1087,18 @@ func TestTheNoTestPackagesHaveNoTests(t *testing.T) {
 	}
 }
 
-// The nightly-report action refuses a run whose ref input is not the commit in its own uses line, so
-// a repin that moves one and not the other turns every night red before it writes the issue.
-func TestTheNightlyReportsRefIsTheCommitItIsLoadedAt(t *testing.T) {
+// The nightly-report action reads the ref it was loaded at from its own path, and says its ref input is
+// deprecated on every run that still hands it one.
+//
+// What it costs when this fails: every night carries a notice for an input that does nothing, and a
+// reader takes the commit it names for the one that ran.
+func TestTheNightlyReportIsHandedNoRef(t *testing.T) {
 	t.Parallel()
-	wf := readRepoFile(t, ".github/workflows/long-runs.yml")
-	m := regexp.MustCompile(`(?s)uses: birdtable/ci/actions/nightly-report@([0-9a-f]{40})\b.*?\bref: ([0-9a-f]{40})\b`).FindStringSubmatch(wf)
-	if m == nil {
-		t.Fatal("long-runs.yml has no nightly-report step with a ref of 40 hex characters")
+	report := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml"))["report"], "\n")
+	if !strings.Contains(report, "uses: birdtable/ci/actions/nightly-report@main") {
+		t.Fatal("long-runs.yml's report job does not call nightly-report at main")
 	}
-	if m[1] != m[2] {
-		t.Errorf("nightly-report is loaded at %s but its ref is %s", m[1], m[2])
+	if regexp.MustCompile(`(?m)^\s+ref:`).MatchString(report) {
+		t.Error("long-runs.yml hands nightly-report a ref, which it ignores")
 	}
 }

@@ -108,8 +108,8 @@ finds the Engine down asks once more after half a second, since a swap leaves a 
 neither Engine holds the lock. A planned restart says so for as long as that moment lasts:
 `skein engine restart`, an `up` that starts the unit again and an install's swap the login unit
 brings back leave a mark, `engine/restarting.json` in skein's state folder, and while it is
-there a tool call waits as above though nothing holds the lock, and so does `skein send`. The
-Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
+there a tool call waits as above though nothing holds the lock, and so does every `skein`
+command that takes `--apply`, the `skein engine` ones aside. The Engine that comes up takes the mark out, as does a restart that failed, and one two minutes
 old counts for nothing. An Engine stopped on purpose leaves none. An Engine that answers in that time answers the call. One that
 doesn't refuses it with `engine_restarting`: "skein's Engine is restarting and didn't answer
 in 10 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call

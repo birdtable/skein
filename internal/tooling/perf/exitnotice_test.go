@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // The exit notice's stand-ins: a sleeper, and a parent that starts one
@@ -58,15 +59,12 @@ func TestTheExitNoticeTellsOfEachEnd(t *testing.T) {
 	}
 	kill := func(pid int) time.Duration {
 		t.Helper()
-		p, err := os.FindProcess(pid)
-		if err != nil {
-			t.Fatal(err)
-		}
+		p := standin.Note(pid)
 		if err := w.Add(pid); err != nil {
 			t.Fatal(err)
 		}
 		at := time.Now()
-		if err := p.Kill(); err != nil {
+		if err := p.Signal(os.Kill); err != nil {
 			t.Fatal(err)
 		}
 		e := next()

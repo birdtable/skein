@@ -176,6 +176,7 @@ func upArgs(o PlanOptions) map[string]string {
 // writer of held NOW lines runs with the rounds and no longer.
 func withCommands(ctx context.Context, fl *crew, file string, cost *engine.Rounds, rounds func(context.Context) int) int {
 	forge, runs, kept := logNowForge(), nowRuns(fl, "", ""), false
+	runs.Stuck = runlogStuck(fl)
 	writing := func(ctx context.Context) int {
 		defer nowline.Writing(ctx, forge, runs, warned)()
 		return rounds(ctx)

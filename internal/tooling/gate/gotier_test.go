@@ -24,10 +24,7 @@ import (
 // red is retried until it passes and lands.
 func TestTheGoTierRetriesAKnownFlakeOnceAndKeepsAnyOtherRedRed(t *testing.T) {
 	t.Parallel()
-	gate := filepath.Join(t.TempDir(), "gate")
-	if out, code := isolate.Exec(t, root(t), nil, "", "go", "build", "-o", gate, "./internal/tooling/gate"); code != 0 {
-		t.Fatalf("go build the gate: exit %d\n%s", code, out)
-	}
+	gate := gateHelper(t)
 	retried := regexp.MustCompile(`(?m)^retried: `)
 	for _, c := range []struct {
 		name string

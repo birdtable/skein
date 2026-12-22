@@ -160,11 +160,11 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	dbs := restoring{stuck{opened: &opened{}, let: make(chan struct{}), closing: make(chan struct{}, 1)}}
 	heard := make(chan string, 1)
 	done := make(chan error, 1)
-	abandoned := make(chan struct{}, 2)
+	abandoned := make(chan []string, 2) // what the databases had done by then: the process ends there
 	folder := filepath.Join(testkit.ShortDir(t), door.Folder)
 	go func() {
-		done <- Run(ctx, Config{Folder: folder, Databases: dbs, CloseLimit: 50 * time.Millisecond,
-			Abandon:   func() { abandoned <- struct{}{} },
+		done <- Run(ctx, Config{Folder: folder, Databases: dbs, CloseLimit: 2 * time.Second, // half of it is the other databases', which a loaded machine needs
+			Abandon:   func() { abandoned <- dbs.said() },
 			Listening: func(addr string) { heard <- addr }})
 	}()
 	var addr string
@@ -207,12 +207,12 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	}
 	cancel()
 	select {
-	case <-abandoned:
+	case did := <-abandoned:
+		if !slices.Contains(did, "close machine") {
+			t.Errorf("abandoned with the machine's database open: %q", did)
+		}
 	case <-time.After(10 * time.Second):
 		t.Error("the stop did not give up on the close within 10 s")
-	}
-	if !slices.Contains(dbs.said(), "close machine") {
-		t.Errorf("abandoned with the machine's database open: %q", dbs.said())
 	}
 	close(dbs.let)
 	select {

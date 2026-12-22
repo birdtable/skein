@@ -1,0 +1,89 @@
+# skein's tests on a Windows runner, by hand: every package gate/windows.txt lists, each under its own
+# time limit, or the packages named in the run, to see whether they can join the list. birdtable/ci's
+# test-counts judges what go test wrote: red on a failed or a skipped test, on a package none of whose
+# tests passed, and on one that never ended. So a test that skips because a runner lacks a program
+# (psmux, a Unix socket) is red here, never green. It holds no secret, its token reads the contents
+# alone, and nothing waits on it: test.yml's proof is Linux.
+name: windows-tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: packages to try, ./ paths with a space between (empty is every row of gate/windows.txt)
+        type: string
+        default: ''
+      limit:
+        description: seconds each tried package may take
+        type: string
+        default: '300'
+
+permissions:
+  contents: read
+
+# birdtable/ci's standard concurrency block (actions/verdict/concurrency.yml; docs/own-ci.md, "The
+# concurrency block"): a newer run of a drain's ready pull request, or of one labelled ci:full, cancels
+# the older, and no other run is cancelled. A label that is not ci:full, ci:os or ci:race-all, a push, a
+# schedule, the merge queue and a dispatch each have a group of their own run.
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('windows-tests-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('windows-tests-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('windows-tests-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('windows-tests-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('windows-tests-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('windows-tests-ci-full-{0}', github.ref)
+    || format('windows-tests-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+jobs:
+  windows:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: birdtable/ci/actions/setup-go-lib@main
+        with:
+          cgo: 'true'
+      - name: prepare
+        run: bash .github/ci/prepare.sh
+      # Each package has a go test of its own, so one that hangs ends at its own limit and the rest run.
+      - name: go test
+        id: test
+        env:
+          TRY: ${{ inputs.packages }}
+          LIMIT: ${{ inputs.limit }}
+          OUT: ${{ runner.temp }}/go-test.json
+        run: |
+          set -f
+          : > "$OUT"
+          if [ -n "$TRY" ]; then
+            rows=$(for p in $TRY; do printf '%s %s\n' "$LIMIT" "$p"; done)
+          else
+            rows=$(grep -vE '^(#|$)' gate/windows.txt || true)
+          fi
+          if [ -z "$rows" ]; then
+            echo "::error title=windows-tests::no package to test: gate/windows.txt has no row and the run names none"
+            exit 1
+          fi
+          status=0
+          while read -r limit pkg; do
+            if ! [[ $limit =~ ^[1-9][0-9]*$ && $pkg =~ ^\./[A-Za-z0-9_./-]+$ ]]; then
+              echo "::error title=windows-tests::not a limit in seconds and a ./ package: '$limit $pkg'"
+              exit 1
+            fi
+            echo "go test $pkg, at most $limit s"
+            go test -json -count=1 -shuffle=on -timeout "${limit}s" "$pkg" >> "$OUT" < /dev/null || status=1
+          done <<< "$rows"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - uses: birdtable/ci/actions/test-counts@main
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        with:
+          json: ${{ runner.temp }}/go-test.json
+          exit-status: ${{ steps.test.outputs.status }}

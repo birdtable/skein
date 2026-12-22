@@ -71,7 +71,7 @@ func (a Action) Digest() string {
 // matches (a guard's own name). A line that can't be read, or runs no
 // command, is unread.
 func LineAction(rule, line string) Action {
-	cmds, err := gate.Commands(line)
+	cmds, err := gate.Judged(line)
 	if err != nil || len(cmds) == 0 {
 		return Action{Rule: rule, Unread: true}
 	}

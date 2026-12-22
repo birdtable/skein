@@ -6,6 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -22,6 +23,7 @@ func readDirs() (paths.Dirs, error) {
 
 func wireDirs() {
 	cmd.ReadDirs, cmd.ReadDirsIn = readDirs, dirs.ReadHere
+	spec.RegisterSameFolder(dirs.SameFolder)
 	bound.Wire()   // an agent's binding in those folders, as the view reads it
 	machine.Wire() // and the config files in them, read only where no other account can write them
 	bound.Use(bindingRows)

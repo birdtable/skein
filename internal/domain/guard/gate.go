@@ -9,6 +9,7 @@ package guard
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/domain/gate"
@@ -101,6 +102,19 @@ func Gate(in GateInput) Decision {
 	return Decision{Deny: true, Held: true, Reason: fmt.Sprintf(
 		"skein gate: the phase is %s (%s), and it lets %s reach only %s. This command, to %s, is held until the phase changes: don't retry it. Tell your lead in one message if the work needs it.",
 		p.Name, p.Decision, shown, reach, orUnread(repo))}
+}
+
+// Misnamed holds a line whose wrapper or shell, word, is named so that skein
+// can't read what it runs (gate.Misnamed), where that could matter: the phase
+// limits repos or is unread, a landing needs a verdict (strict), or a rule of
+// patterns names push. Elsewhere, and with no word, it says nothing.
+func Misnamed(word string, p HookPhase, strict bool, patterns []string) Decision {
+	push := slices.ContainsFunc(patterns, func(r string) bool { return strings.Contains(r, "push") })
+	if word == "" || (p.RepoAllowed("") && !strict && !push) {
+		return Decision{}
+	}
+	return Decision{Deny: true, Held: true, Reason: fmt.Sprintf(
+		"skein gate: skein can't read what %s runs, so the line is held: name the wrapper or shell in lower case, with no .exe and no backslash path", word)}
 }
 
 // The runtime's shell tools, each a command line in tool_input.command

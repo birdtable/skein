@@ -101,7 +101,7 @@ func TestAWatchRoundTellsNoIdleOfASeatWorkingInTheBackground(t *testing.T) { //n
 					*at = at.Add(shift)
 				}
 			}
-			dir := filepath.Join(os.Getenv("XDG_DATA_HOME"), "skein", "acme", "agents", "builder-2")
+			dir := filepath.Join(envDirs(t).Data, "acme", "agents", "builder-2")
 			rec := fmt.Sprintf(`{"pid":103,"cwd":%q,"sessionId":"s-builder-2","status":"idle","statusUpdatedAt":%d,"procStart":"p103"}`,
 				dir, recordSince.Add(shift).UnixMilli())
 			if err := os.WriteFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "sessions", "103.json"), []byte(rec), 0o600); err != nil {

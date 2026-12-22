@@ -3,7 +3,7 @@
 // the hook's cwd, so `git -C../other push` was held against the wrong repo.
 //
 // The line is read by go-shell's shell/bash, as the gate reads it, and not through
-// gate.Commands, which takes git's -C out with its other globals. bash.Commands gives the simple
+// gate.Commands, which takes git's -C out with its other globals. gate.Read gives the simple
 // commands in order and flat: it does not say whether a cd and the command after it are joined
 // by && or ;, or whether the cd ran in a subshell. So each command says the directory it runs in
 // when every cd before it took effect (Dir), and every other directory it may run in when one
@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-shell/shell/bash"
 	"github.com/birdtable/skein/internal/domain/gate"
 )
 
@@ -38,8 +37,8 @@ type Command struct {
 	// among them for the cwd; nil when no cd came before it.
 	Maybe []string
 	// Unknown is why the directory can't be read, "" when it can: a cd or -C to a word the shell
-	// expands, cd with no directory or to -, popd, or git's --git-dir or --work-tree, which
-	// name a repo that is not the directory's.
+	// expands, cd with no directory or to -, popd, or a repo that is not the directory's: git's
+	// --git-dir or --work-tree, GIT_DIR and its like, or env's -C (elsewhere.go).
 	Unknown string
 }
 
@@ -51,11 +50,12 @@ type step struct {
 // Of says where each simple command of line runs, in the order the line runs them. A line the
 // gate's reader can't read is gate.ErrUnparsed, with no command.
 func Of(line string) ([]Command, error) {
-	cmds, err := bash.Commands(line, bash.Limits{Depth: gate.MaxDepth, Bytes: gate.MaxCommand})
+	cmds, err := gate.Read(line)
 	if err != nil {
 		return nil, err
 	}
 	var cds []step
+	aside := setAside(cmds)
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
 		w := gate.Named(c.Words)
@@ -75,6 +75,9 @@ func Of(line string) ([]Command, error) {
 			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, own)
 			if cmd.Unknown == "" {
 				cmd.Unknown = unknown
+			}
+			if cmd.Unknown == "" {
+				cmd.Unknown = aside
 			}
 		default:
 			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
@@ -111,22 +114,35 @@ func walk(cds, own []step, taken int) string {
 	d := ""
 	for i, s := range cds {
 		if taken&(1<<i) != 0 {
-			d = join(d, s.to)
+			d = Join(d, s.to)
 		}
 	}
 	for _, s := range own {
-		d = join(d, s.to)
+		d = gitJoin(d, s.to)
 	}
 	return d
 }
 
-// join is to taken from d, as cd and git -C take it: a whole path replaces d.
-func join(d, to string) string {
-	if to == "" {
+// Join is to taken from d, as cd and git -C take it: a whole path replaces d.
+// A path on a drive keeps it, C:/../b is C:/b. One that climbs from there
+// above the drive is Above it, /../b: Git Bash's cd goes on in its own root,
+// and git's -C stays on the drive, so it is read as neither.
+func Join(d, to string) string {
+	switch {
+	case to == "":
 		return d
-	}
-	if path.IsAbs(to) || onDrive(to) {
+	case OnDrive(to):
+		return to[:2] + path.Clean("/"+slashed(to[3:]))
+	case path.IsAbs(to):
 		return path.Clean(to)
+	case Above(d):
+		return d + "/" + to
+	case OnDrive(d):
+		j := path.Join(slashed(d[3:]), slashed(to))
+		if Above("/" + j) {
+			return "/" + j
+		}
+		return d[:2] + path.Join("/", j)
 	}
 	if j := path.Join(d, to); j != "." {
 		return j
@@ -134,10 +150,31 @@ func join(d, to string) string {
 	return ""
 }
 
-// onDrive is whether p is whole by its drive, C:/repo or C:\repo, as git and Git Bash's cd take
+// gitJoin is Join for git's -C, whose .. from Git Bash's /c/a stays on the
+// drive where cd's leaves it: one that climbs above /c is Above it. Where /c
+// is a folder as any, that is the same folder by another name.
+func gitJoin(d, to string) string {
+	j := Join(d, to)
+	if len(d) > 1 && d[0] == '/' && letter(d[1]) && (len(d) == 2 || d[2] == '/') && !path.IsAbs(to) && !OnDrive(to) &&
+		j != d[:2] && !strings.HasPrefix(j, d[:2]+"/") {
+		return "/.." + j
+	}
+	return j
+}
+
+// Above is whether p climbed above its drive (Join): never cleaned, so a
+// later step can't bring it back to a folder that is another.
+func Above(p string) bool { return p == "/.." || strings.HasPrefix(p, "/../") }
+
+// slashed is p with each \ of Windows written /.
+func slashed(p string) string { return strings.ReplaceAll(p, `\`, "/") }
+
+func letter(b byte) bool { return b|0x20 >= 'a' && b|0x20 <= 'z' }
+
+// OnDrive is whether p is whole by its drive, C:/repo or C:\repo, as git and Git Bash's cd take
 // it on Windows.
-func onDrive(p string) bool {
-	return len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\') && (p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z')
+func OnDrive(p string) bool {
+	return len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\') && letter(p[0])
 }
 
 // cdStep is the move cd or pushd makes: its one directory, its -L, -P, -e and -@ options passed

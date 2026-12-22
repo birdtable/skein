@@ -197,7 +197,11 @@ func rosterStepOf(ctx context.Context, d paths.Dirs, f *formation.Formation, by 
 	}
 	// read again just before the merge: still on its branch, clean, and an
 	// ancestor of origin's, as it was read above (#663's review)
-	if now, err := gitread.LagOf(ctx, clone); err != nil || !now.FastForward() || now.Behind != l.Behind {
+	now, err := gitread.LagOf(ctx, clone)
+	if err == nil && now.Behind == l.Behind && !now.FastForward() {
+		return left(behindLine(clone, now, ""), now.Why()) // l was kept from before a person's change, which moves no git file
+	}
+	if err != nil || !now.FastForward() || now.Behind != l.Behind {
 		const why = "it changed while it was read, and is read again at the next round"
 		return left(refusedLine(clone, l, why), why)
 	}

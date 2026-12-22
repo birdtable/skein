@@ -148,10 +148,22 @@ func (e Env) Get(name string) string {
 }
 
 // Only is each of names the environment sets, "NAME=value", for a child that
-// is handed no more of it.
+// is handed no more of it. Two of names that differ in case alone are one
+// variable where the environment holds one: it is handed on once, under the
+// name it is set by, else the first of them, since Windows keeps the last of
+// two spellings and a person's own was lost.
 func (e Env) Only(names ...string) []string {
+	held := map[string]bool{}
+	for _, kv := range e.List() {
+		k, _, _ := strings.Cut(kv, "=")
+		held[k] = true
+	}
 	list := []string{}
-	for _, k := range names {
+	for i, k := range names {
+		again := func(n string) bool { return strings.EqualFold(n, k) }
+		if !held[k] && (slices.ContainsFunc(names[:i], again) || slices.ContainsFunc(names, func(n string) bool { return held[n] && again(n) })) {
+			continue
+		}
 		if v, ok := e.Lookup(k); ok && !strings.ContainsRune(v, 0) {
 			list = append(list, k+"="+v)
 		}

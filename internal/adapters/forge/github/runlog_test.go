@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -27,25 +28,25 @@ const (
 // branch is trunk, and keeps each call's arguments, one a line, in calls,
 // and the bodies it was sent in body (the blob), body+".tree", body+".commit"
 // and body+".ref". put is its answer to the move of trunk's ref, the last step.
-func forgeAt(t *testing.T, file string, put ghAnswer) (calls, body string) {
+func forgeAt(t *testing.T, put ghAnswer) (calls, body string) {
 	t.Helper()
 	dir := isolate.TempDir(t)
 	calls, body = filepath.Join(dir, "calls"), filepath.Join(dir, "body")
-	content := base64.StdEncoding.EncodeToString([]byte("NOW (hub): first\n"))
-	at := "?ref=" + headSHA
+	at, cut := "?ref="+headSHA, " --jq "+fileShape
 	put.Body = body + ".ref"
 	routes := map[string]ghAnswer{
-		"api repos/acme/hq":                                            {Out: `{"default_branch":"trunk"}`},
-		"api repos/acme/hq/git/ref/heads/trunk":                        {Out: `{"object":{"sha":"` + headSHA + `"}}`},
-		"api repos/acme/hq/contents/docs/runs/link/2026-12-09.md" + at: {Out: `{"type":"symlink","target":"../../skein.toml","sha":"` + blobSHA + `","size":17}`},
-		"api repos/acme/hq/contents/docs/runs/big/2026-12-09.md" + at:  {Out: `{"type":"file","encoding":"none","content":"","sha":"` + blobSHA + `","size":2000000}`},
-		"api repos/acme/hq/contents/docs/runs/new/2026-12-09.md" + at:  {Err: "gh: Not Found (HTTP 404)", Code: 1},
-		"api repos/acme/hq/contents/" + file + at:                      {Out: `{"type":"file","encoding":"base64","content":"` + content + `","sha":"` + blobSHA + `","size":17}`},
-		"api repos/acme/hq/git/commits/" + headSHA:                     {Out: `{"sha":"` + headSHA + `","tree":{"sha":"` + treeSHA + `"}}`},
-		"api -X POST repos/acme/hq/git/blobs --input -":                {Out: `{"sha":"` + blobSHA + `"}`, Body: body},
-		"api -X POST repos/acme/hq/git/trees --input -":                {Out: `{"sha":"` + newTreeSHA + `"}`, Body: body + ".tree"},
-		"api -X POST repos/acme/hq/git/commits --input -":              {Out: `{"sha":"` + madeSHA + `"}`, Body: body + ".commit"},
-		"api -X PATCH repos/acme/hq/git/refs/heads/trunk --input -":    put,
+		"api repos/acme/hq":                                                  {Out: `{"default_branch":"trunk"}`},
+		"api repos/acme/hq/git/ref/heads/trunk":                              {Out: `{"object":{"sha":"` + headSHA + `"}}`},
+		"api repos/acme/hq/contents/docs/runs/link/2026-12-09.md" + at + cut: {Out: `{"type":"symlink","sha":"` + blobSHA + `","size":17}`},
+		"api repos/acme/hq/contents/docs/runs/big/2026-12-09.md" + at + cut:  {Out: `{"type":"file","sha":"` + blobSHA + `","size":2000000}`},
+		"api repos/acme/hq/contents/docs/runs/new/2026-12-09.md" + at + cut:  {Err: "gh: Not Found (HTTP 404)", Code: 1},
+		"api repos/acme/hq/contents/" + testDayLog + at + cut:                {Out: `{"type":"file","sha":"` + blobSHA + `","size":17}`},
+		rawBlob: {Out: "NOW (hub): first"},
+		"api repos/acme/hq/git/commits/" + headSHA:                  {Out: `{"sha":"` + headSHA + `","tree":{"sha":"` + treeSHA + `"}}`},
+		"api -X POST repos/acme/hq/git/blobs --input -":             {Out: `{"sha":"` + blobSHA + `"}`, Body: body},
+		"api -X POST repos/acme/hq/git/trees --input -":             {Out: `{"sha":"` + newTreeSHA + `"}`, Body: body + ".tree"},
+		"api -X POST repos/acme/hq/git/commits --input -":           {Out: `{"sha":"` + madeSHA + `"}`, Body: body + ".commit"},
+		"api -X PATCH repos/acme/hq/git/refs/heads/trunk --input -": put,
 	}
 	b, err := json.Marshal(routes)
 	if err != nil {
@@ -60,6 +61,12 @@ func forgeAt(t *testing.T, file string, put ghAnswer) (calls, body string) {
 	t.Setenv("SKEIN_FAKE_GH_CALLS", calls)
 	return calls, body
 }
+
+// testDayLog is the day's log forgeAt serves.
+const testDayLog = "docs/runs/2026-12-09.md"
+
+// rawBlob is the read of blobSHA's bytes as they are.
+const rawBlob = "api -H Accept: application/vnd.github.raw+json repos/acme/hq/git/blobs/" + blobSHA
 
 // ghAnswer is the stand-in gh's answer to one call (standin's ghRoute).
 type ghAnswer struct {
@@ -78,8 +85,8 @@ type ghAnswer struct {
 // sends its old text back and a line another seat wrote is lost, or the
 // write lands on a branch nobody reads, or is forced over another's.
 func TestARunLogIsReadAtTheHeadCommitAndWrittenOnTopOfIt(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
-	file := "docs/runs/2026-12-09.md"
-	calls, body := forgeAt(t, file, ghAnswer{Out: `{"object":{"sha":"` + madeSHA + `"}}`})
+	file := testDayLog
+	calls, body := forgeAt(t, ghAnswer{Out: `{"object":{"sha":"` + madeSHA + `"}}`})
 	got, err := Reader{}.RunLog(t.Context(), "acme/hq", file, "")
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +144,58 @@ func TestARunLogIsReadAtTheHeadCommitAndWrittenOnTopOfIt(t *testing.T) { //nolin
 	}
 }
 
+// A day's log of 900 KB is read whole: its size and version are asked for
+// without its content, and its bytes as they are, since the content in
+// base64 is past what gh may write.
+//
+// What it costs when this fails: the run log stops taking lines for the rest
+// of the day once it is about 760 KB.
+func TestARunLogPastWhatItsBase64FitsIsReadWhole(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
+	file := testDayLog
+	forgeAt(t, ghAnswer{})
+	big := strings.Repeat("NOW (builder-2): a line of a long day\n", 900_000/38)
+	table := os.Getenv("SKEIN_FAKE_GH_ROUTES")
+	var routes map[string]ghAnswer
+	b, err := os.ReadFile(table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &routes); err != nil {
+		t.Fatal(err)
+	}
+	contents := "api repos/acme/hq/contents/" + file + "?ref=" + headSHA
+	size := strconv.Itoa(len(big))
+	// the whole answer, content and all, as GitHub gives it uncut
+	routes[contents] = ghAnswer{Out: `{"type":"file","encoding":"base64","content":"` + base64.StdEncoding.EncodeToString([]byte(big)) + `","sha":"` + blobSHA + `","size":` + size + `}`}
+	routes[contents+" --jq "+fileShape] = ghAnswer{Out: `{"type":"file","sha":"` + blobSHA + `","size":` + size + `}`}
+	routes[rawBlob] = ghAnswer{Out: strings.TrimSuffix(big, "\n")}
+	if b, err = json.Marshal(routes); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(table, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Reader{}.RunLog(t.Context(), "acme/hq", file, "")
+	if err != nil || got.Text != big || got.Version != blobSHA {
+		t.Errorf("read %d bytes of %d, version %q, %v", len(got.Text), len(big), got.Version, err)
+	}
+
+	// Past what the forge writes it is refused as full, its text still read.
+	big += big
+	routes[contents+" --jq "+fileShape] = ghAnswer{Out: `{"type":"file","sha":"` + blobSHA + `","size":` + strconv.Itoa(len(big)) + `}`}
+	routes[rawBlob] = ghAnswer{Out: strings.TrimSuffix(big, "\n")}
+	if b, err = json.Marshal(routes); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(table, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err = Reader{}.RunLog(t.Context(), "acme/hq", file, "")
+	if !errors.Is(err, spec.ErrRunLogFull) || got.Text != big {
+		t.Errorf("a full log: read %d bytes of %d, %v", len(got.Text), len(big), err)
+	}
+}
+
 // A 409 or 422 that says the ref is not a fast-forward is ErrRunLogMoved, for the writer to read
 // again; any other refusal, a branch's rule among them, is named with
 // GitHub's words and is not ErrRunLogMoved.
@@ -144,7 +203,7 @@ func TestARunLogIsReadAtTheHeadCommitAndWrittenOnTopOfIt(t *testing.T) { //nolin
 // What it costs when this fails: a line meets a busy log and is dropped,
 // or a branch rule's refusal is retried as a race and its words are lost.
 func TestARunLogWriteOverAMovedBranchIsToldFromARefusal(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
-	file := "docs/runs/2026-12-09.md"
+	file := testDayLog
 	for _, c := range []struct {
 		say   string
 		moved bool
@@ -154,7 +213,7 @@ func TestARunLogWriteOverAMovedBranchIsToldFromARefusal(t *testing.T) { //nolint
 		{"gh: Repository rule violations found: Changes must be made through a pull request. (HTTP 409)", false},
 		{"gh: Resource not accessible by integration (HTTP 403)", false},
 	} {
-		forgeAt(t, file, ghAnswer{Err: c.say, Code: 1})
+		forgeAt(t, ghAnswer{Err: c.say, Code: 1})
 		_, err := Reader{}.PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: file, Text: "x\n", Parent: headSHA, Message: "runs: hub"})
 		switch {
 		case err == nil:
@@ -175,7 +234,7 @@ func TestARunLogWriteOverAMovedBranchIsToldFromARefusal(t *testing.T) { //nolint
 // run repo's, so this fence is the only one; a path past it rewrites the
 // roster, a script or a workflow with no gate seeing it.
 func TestARunLogPathOutsideTheRunsFolderNeverLeavesTheMachine(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
-	calls, _ := forgeAt(t, "docs/runs/2026-12-09.md", ghAnswer{Out: `{"object":{"sha":"` + madeSHA + `"}}`})
+	calls, _ := forgeAt(t, ghAnswer{Out: `{"object":{"sha":"` + madeSHA + `"}}`})
 	for _, c := range []struct{ runs, file string }{
 		{"docs/runs", "skein.toml"},
 		{"docs/runs", "../2026-12-09.md"},
@@ -195,6 +254,8 @@ func TestARunLogPathOutsideTheRunsFolderNeverLeavesTheMachine(t *testing.T) { //
 		{"docs/runs", "docs/runs/notes.md"},
 		{"docs/runs", "docs/runs/2026-12-09.sh"},
 		{"docs/runs", "docs/runs/2026-12-09.md?ref=other"},
+		{"docs/runs", "docs/runs/2026-12-09_2.md"},
+		{"docs/runs", "docs/runs/2026-12-09_02_03.md"},
 		{"docs/runs", "docs/runsx/2026-12-09.md"},
 		{"docs/runs", "docs/runs"},
 		{"", "2026-12-09.md"},

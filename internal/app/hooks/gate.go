@@ -135,6 +135,9 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 		if repairs {
 			return verdict{held: true, reason: "the roster could not be read, and this push carries one that loads"}
 		}
+		if v := guard.Misnamed(gate.Misnamed(in.Command), guard.HookPhase{}, false, gate.Patterns(nil, err)); v.Deny {
+			return verdictOf(v)
+		}
 		g.Roster = err
 		g.Rule, _, _ = gate.Gated(gate.Patterns(nil, err), in.Command) //nolint:errcheck // R9: an unreadable line is held below
 		return verdictOf(guard.Gate(g))
@@ -143,6 +146,13 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 	held, err := Rules(f)
 	if err != nil {
 		g.Roster = err
+	}
+	if w := gate.Misnamed(in.Command); w != "" {
+		strict := f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict
+		patterns := append(gate.Patterns(held.Commands, err), denyPatterns(p, d.Env.Agent)...)
+		if v := guard.Misnamed(w, guardPhase(d.readPhase(f)), strict, patterns); v.Deny {
+			return verdictOf(v)
+		}
 	}
 	rule, words, lineErr := gate.Gated(gate.Patterns(held.Commands, err), in.Command)
 	g.Rule, g.Words = rule, words
@@ -226,7 +236,7 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 	if err != nil || len(e.Denies) == 0 {
 		return "", ""
 	}
-	cmds, err := gate.Commands(in.Command)
+	cmds, err := gate.Judged(in.Command)
 	if err != nil {
 		return "", ""
 	}
@@ -244,6 +254,22 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 		}
 	}
 	return "", ""
+}
+
+// denyPatterns are the patterns of agent's deny rules, none for an agent the
+// roster does not resolve.
+func denyPatterns(p *Project, agent string) []string {
+	e, err := p.Tree.Resolve(agent)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, r := range e.Denies {
+		if pat, ok := gate.RulePattern(r.Rule); ok {
+			out = append(out, pat)
+		}
+	}
+	return out
 }
 
 // prefixed is a deny rule's pattern as the gate's matcher takes it. The
@@ -301,11 +327,15 @@ func systemDir(d string, sep rune) string {
 // wherever it was told to.
 func shellsOwn(d string, sep rune) bool { return sep == '\\' && strings.HasPrefix(d, "/") }
 
-// unplaced says that to, a folder as a line names it, is one only the shell
-// can place, "" when the system can: read as it stands it would be another
-// folder, on the drive skein runs from.
-func unplaced(to string, sep rune) string {
-	if at := systemDir(to, sep); shellsOwn(at, sep) {
+// unplaced says that to, a folder as a line names it from cwd, is one only
+// the shell can place, "" when the system can: read as it stands it would be
+// another folder, on the drive skein runs from. One that climbs above its
+// drive is the shell's too (dir.Join).
+func unplaced(cwd, to string, sep rune) string {
+	if to == "" {
+		return ""
+	}
+	if at := folderFrom(cwd, to, sep); shellsOwn(at, sep) {
 		return at + ", a folder only Git Bash knows"
 	}
 	return ""
@@ -321,7 +351,7 @@ type tally struct {
 // push judges one git push of the line, whose words from "push" on are
 // words, and is why it is refused, "" when it is not.
 func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
-	if why := unplaced(c.Dir, filepath.Separator); why != "" {
+	if why := unplaced(in.Cwd, c.Dir, filepath.Separator); why != "" {
 		return "skein gate: this push is refused: it runs in " + why + ", so where it lands can't be read: name the folder with its drive, as git -C C:/repo push, or cd there in a call of its own and push from it"
 	}
 	at := folderAt(in.Cwd, c.Dir)

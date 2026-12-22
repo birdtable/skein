@@ -27,6 +27,8 @@ type fakeReads struct {
 
 func (r *fakeReads) Included(context.Context, string) ([]string, error) { return r.incl, r.inclErr }
 
+func (r *fakeReads) Ignored(context.Context, string) ([]string, error) { return nil, nil }
+
 func (r *fakeReads) Absent(dir string, files []string) []string {
 	var out []string
 	for _, f := range files {

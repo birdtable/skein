@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
@@ -23,9 +24,6 @@ func capacityMachine(t *testing.T, everyRole bool) string {
 		cfg.Footprint = func(int) (int64, error) { return 100 << 20, nil }
 		return cfg, nil
 	})
-	if !everyRole {
-		return filepath.Join(readtest.Root(), "acme", "skein.toml")
-	}
 	file := filepath.Join(t.TempDir(), "skein.toml")
 	roster := `project = "acme"
 skein   = "0.1"
@@ -46,6 +44,18 @@ reports_to = "hub"
 repo       = "acme/shop"
 worktree   = "shop-lead"
 `
+	if !everyRole {
+		b, err := os.ReadFile(filepath.Join(readtest.Root(), "acme", "skein.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		roster = string(b)
+	}
+	// its home as the made-up sessions have it: /acme-home is no absolute path on Windows
+	if !strings.Contains(roster, `"/acme-home"`) {
+		t.Fatal("the roster names no home")
+	}
+	roster = strings.Replace(roster, `"/acme-home"`, "'"+readtest.Home()+"'", 1)
 	if err := os.WriteFile(file, []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
 	}

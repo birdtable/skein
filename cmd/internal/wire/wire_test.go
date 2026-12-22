@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // adapters is the import path every adapter package is under.
@@ -66,6 +67,7 @@ var unwrapped = map[string]string{ //nolint:gochecknoglobals // the test's data,
 	"wire_transcript.go: transcript.Reader":                 "reads the transcripts' files on this machine; it calls nothing outside skein",
 	"wire_disk.go: disk.Disk":                               "doctor's walk of the worktrees on this machine, a folder's entries and a link's text; it calls nothing outside skein",
 	"wire_dirs.go: dirs.ReadHere":                           "names skein's folders from the environment it is handed; it calls nothing outside skein",
+	"wire_dirs.go: dirs.SameFolder":                         "whether two spellings are one folder on this machine, two stats; it calls nothing outside skein",
 	"wire_receipts.go: receipts.Folder":                     "keeps an anchor's receipt as a file of skein's state; it calls nothing outside skein",
 	"wire_daylog.go: daylog.Streams":                        "the watch's own streams into its day log, a file of skein's state; it calls nothing outside skein",
 	"wire_proc.go: proc.Elevated":                           "R6's read of this process's own rights, root or an elevated token, through go-proc; it calls nothing outside skein",
@@ -185,6 +187,19 @@ func TestTheBinaryWiresTheTranscriptPorts(t *testing.T) {
 	}
 	if _, err := spec.WiredSessionFiles(); err != nil {
 		t.Error(err)
+	}
+}
+
+// the binary asks the file system whether two spellings of a folder are one,
+// so a session is not left unmatched for want of a line here.
+//
+// What it costs when this fails: a session whose folder is written c: for C:
+// is no agent's, and a start puts a second one beside it.
+func TestTheBinaryWiresTheSameFolderAnswer(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	if ask := spec.WiredSameFolder(); ask == nil || ask(dir, dir) != spec.Yes {
+		t.Error("the same-folder answer is not wired, or a folder is not itself")
 	}
 }
 

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // releasePlant is a plant whose Taskfile runs release-mac as a line that says
@@ -221,7 +223,7 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 		p := newPlant(t, spec{
 			files: map[string]string{"CHANGELOG.md": entry, ".changes/unreleased/a.yaml": "body: Words.\n"},
 			edit: func(s string) string {
-				s = strings.ReplaceAll(s, `{{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge`, `echo "## $v (batched $keep)" >> CHANGELOG.md`)
+				s = strings.ReplaceAll(s, `"$changie" batch "$v" $keep && "$changie" merge`, `echo "## $v (batched $keep)" >> CHANGELOG.md`)
 				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
 			},
 		})
@@ -284,6 +286,59 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 				t.Errorf("CHANGELOG.md is\n%s\nwant it batched as %q\n%s", log, c.batch, out)
 			}
 		})
+	}
+}
+
+// The release says it batched only after changie did, on main and on a drain,
+// and runs changie at a path written with backslashes, as go tool -n names it
+// on Windows.
+//
+// What it costs when this fails: a person reads "batched" with nothing written,
+// and the release's last drain goes out with no entry.
+func TestTheReleaseSaysBatchedOnlyAfterABatchThatWorked(t *testing.T) {
+	t.Parallel()
+	for _, branch := range []string{"main", "drain-1"} {
+		for _, exit := range []string{"0", "201"} {
+			t.Run(branch+" changie exit "+exit, func(t *testing.T) {
+				t.Parallel()
+				// a file named with a backslash, or one in a folder on Windows
+				changie := isolate.TempDir(t) + string(filepath.Separator) + `go\changie`
+				script := "#!/bin/sh\nexit " + exit + "\n"
+				if filepath.Separator == '\\' { // no shebang runs there; go-task finds a .bat
+					changie, script = changie+".bat", "@exit /b "+exit+"\r\n"
+				}
+				if err := os.MkdirAll(filepath.Dir(changie), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				isolate.WriteProgram(t, changie, []byte(script), 0o755)
+				p := newPlant(t, spec{
+					files: map[string]string{"CHANGELOG.md": "# Changelog\n", ".changes/unreleased/a.yaml": "body: Words.\n"},
+					edit: func(s string) string {
+						return strings.Replace(s, `{sh: 'p=$(go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie) && echo "$p" | tr "\\\\" /'}`, "'"+changie+"'", 1)
+					},
+				})
+				commitAll(t, p.dir, "the plant")
+				identify(t, p.dir)
+				origin := isolate.TempDir(t)
+				gitIn(t, origin, "init", "-q", "--bare")
+				gitIn(t, p.dir, "remote", "add", "origin", origin)
+				gitIn(t, p.dir, "push", "-q", "origin", "main")
+				gitIn(t, p.dir, "fetch", "-q", "origin")
+				if branch != "main" {
+					gitIn(t, p.dir, "switch", "-q", "-c", branch)
+				}
+				out, code := p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION=v9.9.9")
+				if code == 0 {
+					t.Errorf("exit 0, and a batch stops the release\n%s", out)
+				}
+				if said := strings.Contains(out, "release: batched v9.9.9"); said != (exit == "0") {
+					t.Errorf("changie exit %s, said batched %t\n%s", exit, said, out)
+				}
+				if exit != "0" && !strings.Contains(out, "v9.9.9 was not batched") {
+					t.Errorf("a batch that failed is not said\n%s", out)
+				}
+			})
+		}
 	}
 }
 

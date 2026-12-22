@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - The ledger takes the line that says a lead was told of a hook that cannot run, so the lead is told once and not again at every start. The list of skein's own action words, which a ledger verifier reads, now holds `orchestrator` and `given` too.
+time: 2026-12-22T14:55:00.000000+00:00

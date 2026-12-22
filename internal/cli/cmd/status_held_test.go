@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // a running agent whose hook has not taken its notes is the one
@@ -27,14 +28,15 @@ func TestStatusNamesARunningAgentsHeldNotes(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
-	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
+	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
 	for _, d := range []string{sessions, hub} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":`+js(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a"}[pid], nil })

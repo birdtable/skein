@@ -129,6 +129,7 @@ func TestTheHookNeverStartsTheEngine(t *testing.T) {
 	door := &fakeDoor{}
 	engineHere(t, door, unit)
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	for _, agent := range []string{"", "hub"} {
 		t.Setenv("SKEIN_PROJECT", "acme")
 		t.Setenv("SKEIN_AGENT", agent)

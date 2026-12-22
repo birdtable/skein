@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -29,9 +30,13 @@ func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 //
 // What it costs when this fails: a line meant for one agent or one fleet
 // takes the Engine from every fleet on the machine.
-func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
 	p := newProject(t, asleepRoster)
+	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
 	d := envDirs(t)
+	if err := os.MkdirAll(d.State, 0o700); err != nil { // the Engine that ran made it
+		t.Fatal(err)
+	}
 	owned := spec.EngineFleet{Name: "acme", File: p.file}
 	for _, line := range []struct {
 		typed         string

@@ -251,7 +251,7 @@ func (r Reader) others(folders []string, unmatched []spec.SessionRead) ([]Other,
 		if alive == spec.No || (rd.Err == nil && rd.Record.PID <= 0 && rd.Record.BgState != "") {
 			continue // a record its process outlived, or a finished background session: nothing runs
 		}
-		if rd.Err == nil && rd.Record.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(rd.Record.Cwd, dir) }) {
+		if rd.Err == nil && rd.Record.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(rd.Record.Cwd, dir, spec.WiredSameFolder()) }) {
 			elsewhere++ // another project's, or nobody's: not here
 			continue
 		}
