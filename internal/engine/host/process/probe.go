@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -35,6 +36,7 @@ func (f *Fleets) probing(ctx context.Context, c Config, now func() time.Time) {
 		return
 	}
 	p := newProber(f, c, now)
+	defer p.waking.Wait()
 	for {
 		t := time.NewTimer(p.round(ctx))
 		select {
@@ -56,6 +58,8 @@ type prober struct {
 	last map[string]time.Time
 	// said is each fault already said, so a lasting one is said once.
 	said map[string]bool
+	// waking is the wakes under way.
+	waking sync.WaitGroup
 }
 
 func newProber(f *Fleets, c Config, now func() time.Time) *prober {
@@ -83,7 +87,7 @@ func (p *prober) round(ctx context.Context) time.Duration {
 					continue
 				}
 			}
-			left, err := p.run(ctx, fl.Name, pr)
+			left, err := p.run(ctx, fl, pr)
 			if err != nil {
 				p.once("%s's probe %s: %v", fl.Name, pr.Name, err)
 				continue
@@ -103,11 +107,12 @@ func (p *prober) once(format string, a ...any) {
 	}
 }
 
-// run runs project's probe pr where its record says it is due, keeps what
+// run runs fl's probe pr where its record says it is due, keeps what
 // came of it and tells its agent where a failure begins; it is how long until
 // pr is due again. A record that can't be read or written runs nothing and
 // tells nobody (R9).
-func (p *prober) run(ctx context.Context, project string, pr spec.Probe) (time.Duration, error) {
+func (p *prober) run(ctx context.Context, fl spec.EngineFleet, pr spec.Probe) (time.Duration, error) {
+	project := fl.Name
 	db, err := p.f.Rows(ctx, project)
 	if err != nil {
 		return 0, err
@@ -163,6 +168,7 @@ func (p *prober) run(ctx context.Context, project string, pr spec.Probe) (time.D
 			return 0, fmt.Errorf("its failure is not told, and the next run tries again: %w", err)
 		}
 		p.wrote(ctx, project, spec.LedgerProbeFailed, at, pr.Name+" exited "+strconv.Itoa(st.Code))
+		p.wake(ctx, fl, pr)
 	case res.Outcome == spec.ProbeUnread && (st.Unread == 1 || st.Unread == probeUnreadAgain):
 		said(p.c.Say)("%s's probe %s could not be read, %d in a row: %s", project, pr.Name, st.Unread, st.Why)
 		p.wrote(ctx, project, spec.LedgerProbeUnread, at, pr.Name+": "+st.Why)
@@ -170,19 +176,47 @@ func (p *prober) run(ctx context.Context, project string, pr spec.Probe) (time.D
 	return pr.Every, nil
 }
 
+// note is what pr's agent is told of its failure st: as much of the end of
+// the output as the inbox holds of one note.
+func note(pr spec.Probe, st spec.ProbeState) string {
+	text := fmt.Sprintf("probe %s (%s) exited %d at %s, and says nothing more until it has passed.", pr.Name,
+		strings.Join(pr.Argv, " "), st.Code, st.FailingSince.Format("15:04Z"))
+	const said, cut = " Its output:\n", "...\n"
+	switch room := spec.InboxMaxText - len(text) - len(said); {
+	case st.Output == "":
+		text += " It wrote nothing."
+	case len(st.Output) <= room:
+		text += said + st.Output
+	case room > len(cut):
+		text += said + cut + strings.ToValidUTF8(st.Output[len(st.Output)-room+len(cut):], "")
+	}
+	if len(text) > spec.InboxMaxText { // an argv too long for a note
+		text = strings.ToValidUTF8(text[:spec.InboxMaxText], "")
+	}
+	return text
+}
+
+// wake has pr's agent woken for the note held for it, off the loop: a wake
+// starts a session, and the other probes do not wait for it.
+func (p *prober) wake(ctx context.Context, fl spec.EngineFleet, pr spec.Probe) {
+	if p.c.Wake == nil {
+		return
+	}
+	p.waking.Add(1)
+	go func() {
+		defer p.waking.Done()
+		if err := p.c.Wake(ctx, fl, pr.Agent); err != nil {
+			said(p.c.Say)("%s's probe %s told %s, and did not wake it: %v", fl.Name, pr.Name, pr.Agent, err)
+		}
+	}()
+}
+
 // tell puts the note of pr's failure st into its agent's inbox, by the Host's
 // delivery.
 func (p *prober) tell(ctx context.Context, project string, pr spec.Probe, st spec.ProbeState) error {
-	text := fmt.Sprintf("probe %s (%s) exited %d at %s, and says nothing more until it has passed.", pr.Name,
-		strings.Join(pr.Argv, " "), st.Code, st.FailingSince.Format("15:04Z"))
-	if st.Output == "" {
-		text += " It wrote nothing."
-	} else {
-		text += " Its output:\n" + st.Output
-	}
 	h := hosted{Fleets: p.f, machine: p.c.Machine, state: p.c.State, inbox: p.c.Inbox, now: p.now}
 	_, err := h.Deliver(ctx, project, spec.HostMessage{ID: "probe-" + pr.Name + "-" + strconv.FormatInt(st.FailingSince.Unix(), 10),
-		From: "skein", To: pr.Agent, Text: text})
+		From: "skein", To: pr.Agent, Text: note(pr, st)})
 	return err
 }
 

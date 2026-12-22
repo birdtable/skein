@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -175,5 +176,35 @@ func TestAProbesUndeliveredFailureIsToldNextRun(t *testing.T) {
 	p.after(t, e, 10*time.Minute, failed)
 	if len(p.inbox.notes) != 1 {
 		t.Errorf("told %d times, want once, by the run after the refusal", len(p.inbox.notes))
+	}
+}
+
+// Test: a failure with more output than a note holds is told, with the end
+// of the output, and each failure told wakes its agent once.
+//
+// What it costs when this fails: the inbox refuses the note on every run, or
+// a parked agent reads of the failure only at its next start.
+func TestALongFailureFitsItsNoteAndWakesItsAgent(t *testing.T) {
+	t.Parallel()
+	p := newProbed()
+	var woke []string
+	p.config.Wake = func(_ context.Context, f spec.EngineFleet, agent string) error {
+		woke = append(woke, f.Name+"/"+agent)
+		return nil
+	}
+	e := p.engine()
+	long := spec.ProbeResult{Outcome: spec.ProbeFailed, Code: 1, Output: strings.Repeat("é line\n", 500) + "the end"}
+	p.after(t, e, 0, long)
+	p.after(t, e, 10*time.Minute, long)
+	e.waking.Wait()
+	if len(p.inbox.notes) != 1 {
+		t.Fatalf("told %d times, want once", len(p.inbox.notes))
+	}
+	note := strings.TrimPrefix(p.inbox.notes[0], "hub: ")
+	if len(note) > spec.InboxMaxText || !strings.HasSuffix(note, "the end") || !utf8.ValidString(note) {
+		t.Errorf("a note of %d bytes, want at most %d, ending as the output does:\n%s", len(note), spec.InboxMaxText, note)
+	}
+	if strings.Join(woke, " ") != "acme/hub" {
+		t.Errorf("woke %v, want acme/hub once", woke)
 	}
 }

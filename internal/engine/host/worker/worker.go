@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -289,4 +290,23 @@ func runAtLow(ctx context.Context, out io.Writer, cmd proc.Cmd, run func(context
 		return run(ctx, cmd)
 	}
 	return r, err
+}
+
+// commandWait is the longest one of the Engine's own commands may take, a
+// start among them.
+const commandWait = 10 * time.Minute
+
+// Command runs program once with args in dir under env, for what the Engine
+// does of its own as a person would. An end other than exit 0 is an error
+// with the last of what it wrote.
+func Command(ctx context.Context, program, dir string, args, env []string) error {
+	r, err := proc.Run(ctx, proc.Cmd{Path: program, Args: args, Dir: dir, Env: env, Timeout: commandWait, MaxOutput: maxOutput})
+	if err != nil {
+		return err
+	}
+	if r.Code == 0 && r.Signal == nil {
+		return nil
+	}
+	out := strings.TrimSpace(string(r.Stdout) + string(r.Stderr))
+	return fmt.Errorf("%s ended %d: %s", strings.Join(args, " "), r.Code, out[max(0, len(out)-500):])
 }

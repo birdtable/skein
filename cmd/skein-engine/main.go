@@ -195,6 +195,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
 		ProbeLine:      ledger.ProbeLine,
+		Wake:           wakes(skein, withoutUnit(os.Environ())),
 		Compact:        compactRule(d),
 		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,

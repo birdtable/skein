@@ -87,6 +87,9 @@ type Config struct {
 	// Probes, when not nil, is a fleet's [[probe]]s, read again at least
 	// once a minute: each is run by ProbeRun once every Every, and its agent
 	// told when it fails, ProbeLine writing the ledger's line (probe.go).
+	// Wake, when not nil, wakes agent of the owned fleet f for the note held
+	// for it, inside the guards on a start.
+	Wake func(ctx context.Context, f spec.EngineFleet, agent string) error
 	// It needs what the Host's delivery needs.
 	Probes    func(fleet string) ([]spec.Probe, error)
 	ProbeRun  spec.ProbeRun

@@ -1,12 +1,12 @@
 // Package probe runs a machine's [[probe]] command once: the program by
-// the name its argv gives, looked up on a bare PATH, with a bare
-// environment, a folder of skein's own and the probe's timeout. go-proc's Run
+// the name its argv gives, looked up on the PATH of the process that runs
+// it, with a bare environment, a folder of skein's own and the probe's timeout. go-proc's Run
 // holds the bounds: the deadline, the output cap and the stop of the whole
 // tree, so a probe that hangs or forks leaves no process behind. What is
 // ours is the table from how the run ended to passed, failed or unread, and
 // the redaction of what it wrote. It is the one place skein runs a probe's
 // program (R8), and it decides nothing: when, and whom a failure is told to,
-// are internal/watch's.
+// are internal/engine/host/process's.
 package probe
 
 import (
@@ -23,9 +23,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// MaxOutput is how many bytes of a probe's output a note keeps, and the
-// most go-proc reads of each stream before it ends the run.
+// MaxOutput is how many bytes of a probe's output its record keeps, the
+// last ones.
 const MaxOutput = 4 << 10
+
+// readCap is the most go-proc reads of each stream before it ends the run:
+// far past what is kept, since a failing command often says much.
+const readCap = 8 << 20
 
 // Runner is spec.ProbeRun over go-proc, as its RunProbe method.
 type Runner struct{}
@@ -50,7 +54,7 @@ func (Runner) RunProbe(ctx context.Context, c spec.ProbeCmd) spec.ProbeResult {
 		Dir:       c.Dir,
 		Env:       proc.Bare(),
 		Timeout:   c.Timeout,
-		MaxOutput: MaxOutput,
+		MaxOutput: readCap,
 	})
 	return judge(res, err)
 }

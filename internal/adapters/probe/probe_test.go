@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -60,5 +61,22 @@ func TestAFailedRunsOutputIsCappedAndRedacted(t *testing.T) {
 	j := failed(1, "to"+"ken: "+strings.Repeat("a1", 15))
 	if strings.Contains(j.Output, "a1a1a1a1") {
 		t.Errorf("the output kept a secret: %q", j.Output)
+	}
+}
+
+// Test: a check that fails after writing far more than a note keeps is
+// failed, not unread, and keeps the last of what it wrote.
+//
+// What it costs when this fails: a failing command that says much is never
+// told, and one that passes so never re-arms.
+func TestALoudFailureIsFailedAndKeepsItsEnd(t *testing.T) {
+	t.Parallel()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := (Runner{}).RunProbe(t.Context(), spec.ProbeCmd{Argv: []string{exe, loud}, Timeout: time.Minute})
+	if r.Outcome != spec.ProbeFailed || r.Code != 1 || len(r.Output) > MaxOutput || !strings.HasSuffix(r.Output, "the end") {
+		t.Errorf("outcome %s code %d why %q, %d bytes kept", r.Outcome, r.Code, r.Why, len(r.Output))
 	}
 }
