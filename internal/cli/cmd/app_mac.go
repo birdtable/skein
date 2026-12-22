@@ -1,19 +1,27 @@
 package cmd
 
-// What the app's This computer screen reads: the Engine, the accounts, the disk and
-// the job slots, each as the machine reports it, and unread, never 0, where it
+// What the app's This computer screen reads: the Engine, the accounts, the disk,
+// the job slots, the policy floor and the permission modes, each as the machine reports it, and unread, never 0, where it
 // could not be read (R5). None of it asks for a login (R6), and all but the
 // Engine's own row read with the Engine down.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
@@ -22,12 +30,8 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 	if s.unread != "" {
 		return []tui.MacRow{{Name: "This computer", Unread: s.unread}}
 	}
-	return []tui.MacRow{
-		s.engineRow(ctx),
-		s.accountsRow(ctx),
-		s.diskRow(),
-		s.slotsRow(),
-	}
+	rows := []tui.MacRow{s.engineRow(ctx), s.accountsRow(ctx), s.diskRow(), s.slotsRow(time.Now())}
+	return append(rows, s.policyRows()...) //nolint:contextcheck // the registry bounds its own wait on the Engine
 }
 
 // engineRow is what the Engine does while it is up, and what starts it while
@@ -112,9 +116,9 @@ func (s *appSource) diskRow() tui.MacRow {
 	return tui.MacRow{Name: "Disk", Text: fmt.Sprintf("%.0f GiB free", float64(*d.Free)/(1<<30))}
 }
 
-// slotsRow is the machine's job slots, from their files: each queue's free
-// slots of its total, and who waits, a row each, so none is cut off.
-func (s *appSource) slotsRow() tui.MacRow {
+// slotsRow is the machine's job slots, from their files, in one line, and its
+// page: who holds each and who waits.
+func (s *appSource) slotsRow(now time.Time) tui.MacRow {
 	r := tui.MacRow{Name: "Job slots"}
 	all, err := jobs.Machine(s.d)
 	if err != nil {
@@ -130,14 +134,250 @@ func (s *appSource) slotsRow() tui.MacRow {
 		r.Text = "machine.toml has no [jobs]"
 		return r
 	}
-	parts := make([]string, 0, len(qs))
-	for _, q := range qs {
-		p := fmt.Sprintf("%s %d of %d free", q.Name, q.Status.Free, q.Rule.Slots)
-		if w := len(q.Status.Waiting); w > 0 {
-			p += fmt.Sprintf(", %d waiting", w)
-		}
-		parts = append(parts, p)
-	}
-	r.Text, r.More = parts[0], parts[1:]
+	r.Text, r.Page = slotsWords(qs), slotsPage(qs, now)
 	return r
+}
+
+// slotsWords is every queue in one line: the free slots of them all, or which
+// are full and how many wait.
+func slotsWords(qs []jobs.Queue) string {
+	var full []string
+	free, total, waiting := 0, 0, 0
+	for _, q := range qs {
+		free, total, waiting = free+q.Status.Free, total+q.Rule.Slots, waiting+len(q.Status.Waiting)
+		if q.Status.Free == 0 {
+			full = append(full, q.Name)
+		}
+	}
+	tail := ""
+	if waiting > 0 {
+		tail = fmt.Sprintf(", %d waiting", waiting)
+	}
+	switch {
+	case len(full) == 0 && free == total:
+		return fmt.Sprintf("all %d free%s", total, tail)
+	case len(full) == 0:
+		return fmt.Sprintf("%d of %d free%s", free, total, tail)
+	case len(full) == 1 && len(qs) > 1:
+		return full[0] + " is full" + tail + " · the others have room"
+	case len(full) == 1:
+		return full[0] + " is full" + tail
+	}
+	return strings.Join(full, " and ") + " are full" + tail
+}
+
+// slotsPage is what Job slots opens: each queue, who holds its slots, longest
+// first, then who waits, in turn. A run that has used no CPU time for its
+// job's stall_after is in the attention colour.
+func slotsPage(qs []jobs.Queue, now time.Time) *tui.MacPage {
+	used, total, waiting := 0, 0, 0
+	lines := []tui.MacLine{{Text: "Heavy commands take a slot, so only a few run at once."}}
+	for _, q := range qs {
+		held := slices.Clone(q.Status.Holders)
+		slices.SortStableFunc(held, func(a, b jobs.Holder) int { return a.Since.Compare(b.Since) })
+		used, total, waiting = used+q.Rule.Slots-q.Status.Free, total+q.Rule.Slots, waiting+len(q.Status.Waiting)
+		says := fmt.Sprintf("%d of %d in use", q.Rule.Slots-q.Status.Free, q.Rule.Slots)
+		if q.Status.Free == q.Rule.Slots {
+			says = fmt.Sprintf("%d of %d free", q.Status.Free, q.Rule.Slots)
+		}
+		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: q.Title() + "   " + says, Head: true})
+		for _, h := range held {
+			quiet, stalled := jobs.Stalled(h, now, q.Stall(h))
+			says := agoWords(now.Sub(h.Since))
+			if stalled {
+				says += ", no progress for " + agoWords(quiet)
+			}
+			lines = append(lines, tui.MacLine{Text: holderName(h) + "   " + says + "   " + h.Command, Attn: stalled, Cut: true})
+		}
+		for i, h := range q.Status.Waiting {
+			says := "waits " + agoWords(now.Sub(h.Since))
+			if i == 0 {
+				says += ", next"
+			}
+			lines = append(lines, tui.MacLine{Text: holderName(h) + "   " + says + "   " + h.Command, Dim: true, Cut: true})
+		}
+	}
+	edge := fmt.Sprintf("%d of %d in use", used, total)
+	if waiting > 0 {
+		edge += fmt.Sprintf(", %d waiting", waiting)
+	}
+	return &tui.MacPage{Edge: edge, Lines: lines, Typed: names.Tool + " " + names.Job}
+}
+
+// holderName is who holds or waits for a slot: an agent by its fleet and name,
+// a person's shell by its pid.
+func holderName(h jobs.Holder) string {
+	switch {
+	case h.Command == spec.SlotUnread:
+		return "held, by whom is unread"
+	case h.Agent == "":
+		return fmt.Sprintf("pid %d, not an agent", h.PID)
+	case h.Project == "":
+		return h.Agent
+	}
+	return h.Project + "/" + h.Agent
+}
+
+// agoWords is d to the minute, in minutes or hours and minutes.
+func agoWords(d time.Duration) string {
+	m := max(int(d.Minutes()), 0)
+	if m < 60 {
+		return fmt.Sprintf("%d min", m)
+	}
+	return fmt.Sprintf("%d h %d min", m/60, m%60)
+}
+
+// A modeFleet is one fleet's agents by the permission mode each starts in, or
+// why they were not read.
+type modeFleet struct {
+	name   string
+	agents map[string][]string
+	unread string
+}
+
+// modes reads every fleet's agents by permission mode, from their files.
+func (s *appSource) modes(ps []registry.Project) []modeFleet {
+	mp, mErr := machine.ConfigPath(s.d)
+	out := make([]modeFleet, 0, len(ps))
+	for _, p := range ps {
+		f := modeFleet{name: p.Name, agents: map[string][]string{}}
+		t, err := config.LoadKept(config.Paths{Roster: p.File, Machine: mp, Dirs: s.d})
+		if err = cmp.Or(mErr, p.Err, err); err != nil {
+			f.unread = rosterWhy(p.File, account.Pathless(err))
+			out = append(out, f)
+			continue
+		}
+		for _, a := range t.Agents() {
+			e, err := t.Resolve(a)
+			if err != nil {
+				f.unread = a + ": " + rosterWhy(p.File, account.Pathless(err))
+				continue
+			}
+			f.agents[e.Mode] = append(f.agents[e.Mode], a)
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// modeWords is each permission mode of Claude's in plain words, the most open
+// first (code.claude.com/docs/en/permission-modes).
+func modeWords() [][2]string {
+	return [][2]string{
+		{"bypassPermissions", "Never asks"},
+		{"auto", "A second model checks each action, and nobody is asked"},
+		{"acceptEdits", "Edits files without asking"},
+		{"default", "Asks first"},
+		{"manual", "Asks first"},
+		{"dontAsk", "Refuses what its rules don't allow, and never asks"},
+		{"plan", "Reads and plans, and edits nothing"},
+		{"", "Not set: Claude's own settings decide"},
+	}
+}
+
+// permissionsRow is how many agents run without permission prompts, and its
+// page: every mode an agent has, and who has it.
+func permissionsRow(fleets []modeFleet) tui.MacRow {
+	n, all := 0, 0
+	var unread []string
+	for _, f := range fleets {
+		n += len(f.agents["bypassPermissions"])
+		for _, as := range f.agents {
+			all += len(as)
+		}
+		if f.unread != "" {
+			unread = append(unread, f.name)
+		}
+	}
+	r := tui.MacRow{Name: "Permissions", Text: "no agent runs without permission prompts"}
+	if n > 0 {
+		r.Text = plural(n, "agent runs", "agents run") + " without permission prompts"
+	}
+	if len(unread) == 1 {
+		r.Text += " · " + unread[0] + " is unread"
+	} else if len(unread) > 1 {
+		r.Text += fmt.Sprintf(" · %d fleets are unread", len(unread))
+	}
+	var lines []tui.MacLine
+	for _, m := range modeWords() {
+		var who []tui.MacLine
+		for _, f := range fleets {
+			if as := f.agents[m[0]]; len(as) > 0 {
+				who = append(who, tui.MacLine{Text: f.name + "   " + strings.Join(as, ", ")})
+			}
+		}
+		if len(who) == 0 {
+			continue
+		}
+		lines = append(lines, tui.MacLine{Text: strings.TrimSpace(m[1] + "   " + m[0]), Head: true})
+		if m[0] == "bypassPermissions" {
+			lines = append(lines, tui.MacLine{Text: "Deny rules and skein's own guards still hold.", Dim: true})
+		}
+		lines = append(append(lines, who...), tui.MacLine{})
+	}
+	for _, f := range fleets {
+		if f.unread != "" {
+			lines = append(lines, tui.MacLine{Text: f.name + "   unread: " + f.unread, Dim: true})
+		}
+	}
+	lines = append(lines, tui.MacLine{Text: "permission_mode in a fleet's files sets it. An agent's next start takes it.", Dim: true})
+	r.Page = &tui.MacPage{Edge: plural(all, "agent", "agents"), Lines: lines, Typed: names.Tool + " " + names.Doctor}
+	return r
+}
+
+// floorRow is who puts the policy floor in place, and its page: what it holds
+// and the step that places it. No row says it is in place: nothing reads it.
+func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
+	const name = "Policy floor"
+	if f == nil {
+		return tui.MacRow{Name: name, Text: "none: no fleet's agents take one"}
+	}
+	doctor, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Setup+" --apply"
+	lines := []tui.MacLine{
+		{Text: "A settings file Claude reads before any other. It holds for every Claude session on this computer, skein's or not:"},
+		{Text: "· only the hooks in managed settings run"},
+		{Text: "· telemetry is off"},
+	}
+	if bypass > 0 {
+		lines = append(lines, tui.MacLine{Text: "· running without permission prompts stays allowed: " + plural(bypass, "agent needs", "agents need") + " it"})
+	} else {
+		lines = append(lines, tui.MacLine{Text: "· running without permission prompts is turned off"})
+	}
+	r := tui.MacRow{Name: name}
+	switch {
+	case f.Path == "":
+		r.Text = "none: skein knows no place for it on this system"
+		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "skein knows no place for it on this system, so it writes none."})
+	case f.Writes:
+		r.Text = setup + " writes it"
+		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "To put it in place", Head: true}, tui.MacLine{Text: setup + " writes it at " + f.Path})
+	default:
+		r.Text = "a person places it · ↵ says how"
+		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "To put it in place", Head: true},
+			tui.MacLine{Text: doctor + " prints it. A person with admin rights saves it at " + f.Path},
+			tui.MacLine{}, tui.MacLine{Text: "To let skein write it", Head: true}, tui.MacLine{Text: "set write = true under [floor] in machine.toml"})
+	}
+	r.Page = &tui.MacPage{Lines: lines, Typed: doctor}
+	return r
+}
+
+// policyRows is the policy floor's row and the permissions', read from every
+// fleet's files.
+func (s *appSource) policyRows() []tui.MacRow {
+	ps, err := s.projects()
+	if err != nil {
+		return []tui.MacRow{{Name: "Policy floor", Unread: cause(err)}, {Name: "Permissions", Unread: cause(err)}}
+	}
+	fleets := s.modes(ps)
+	bypass := 0
+	for _, f := range fleets {
+		bypass += len(f.agents["bypassPermissions"])
+	}
+	var floor *DoctorFloor
+	for _, p := range ps {
+		if floor = rosterFloor(s.d, p.File); floor != nil {
+			break
+		}
+	}
+	return []tui.MacRow{floorRow(floor, bypass), permissionsRow(fleets)}
 }

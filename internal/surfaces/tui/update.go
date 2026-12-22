@@ -159,7 +159,9 @@ func (m *Model) move(a keys.Action) {
 		m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
 	case ScreenFleets:
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
-	case ScreenMac, ScreenNewFleet:
+	case ScreenMac:
+		m.moveMac(a)
+	case ScreenNewFleet:
 	}
 }
 
@@ -190,7 +192,11 @@ func (m *Model) open() tea.Cmd {
 		}
 	case ScreenStarting:
 		return m.choose()
-	case ScreenMac, ScreenNewFleet:
+	case ScreenMac:
+		if on := m.macOn(); on != "" {
+			m.macPage, m.macTop = on, 0
+		}
+	case ScreenNewFleet:
 	}
 	return nil
 }

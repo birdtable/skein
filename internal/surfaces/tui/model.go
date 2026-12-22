@@ -60,6 +60,9 @@ type Model struct {
 	warned        map[string][]string // each fleet's warnings a person has seen
 	macSrc        MacSource
 	mac           []MacRow // the This computer screen, as last read
+	macSel        string   // the row of This computer selected, by name
+	macPage       string   // the row whose page is open, "" for the rows
+	macTop        int      // how many lines of that page are scrolled past
 	macOpening    int      // counts the times This computer was opened
 	rosterSrc     RosterSource
 	roster        Roster      // the Start screen's fleet, as read
@@ -192,8 +195,13 @@ func (m *Model) openFleet(name string) {
 	m.screen, m.fleet, m.act, m.engine.told = ScreenFleet, name, 0, ""
 }
 
-// back is Fleets, the selection on the fleet that was on show.
+// back is Fleets, the selection on the fleet that was on show; from a page of
+// This computer it is This computer, on the row that opened it.
 func (m *Model) back() {
+	if m.screen == ScreenMac && m.macPage != "" {
+		m.macSel, m.macPage = m.macPage, ""
+		return
+	}
 	for i, p := range m.picks() {
 		if m.screen == ScreenFleet && p.fleet >= 0 && m.world.Fleets[p.fleet].Name == m.fleet {
 			m.sel, m.placed = i, true
@@ -239,7 +247,13 @@ func (m *Model) screenScopes() []keys.Scope {
 		return out
 	}
 	if m.screen == ScreenMac {
-		return []keys.Scope{keys.Fleet, keys.All}
+		out := []keys.Scope{keys.Fleet, keys.All}
+		if m.macOn() != "" {
+			out = append(out, keys.Move, keys.Rows)
+		} else if m.pageOver() > 0 {
+			out = append(out, keys.Rows)
+		}
+		return out
 	}
 	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
 	if m.maker != nil {

@@ -39,7 +39,7 @@ func (m *Model) View() string {
 		title, edge, rows = f.Name, m.world.edge(f), m.fleetOverview(f)
 	}
 	if m.screen == ScreenMac {
-		title, edge, rows = macTitle, "", m.macRows()
+		title, edge, rows = m.macPanel()
 	}
 	if m.screen == ScreenStart {
 		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
@@ -197,6 +197,8 @@ func (m *Model) typed() string {
 		return m.newFleetTyped()
 	case m.onEngine():
 		return "" // the row says it, where a narrow bar would drop it
+	case m.screen == ScreenMac && m.page() != nil:
+		return m.page().Typed
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
@@ -254,7 +256,7 @@ func (m *Model) barKeys() []widgets.Key {
 			return out // q and ? are letters of the folder
 		}
 	case m.screen == ScreenMac:
-		out = append(out, widgets.Key{Cap: capEsc, Words: wordFleets})
+		out = append(out, m.macKeys()...)
 	case m.screen == ScreenFleet:
 		out = append(out, widgets.Key{Cap: capEsc, Words: wordFleets}, widgets.Key{Cap: "←→", Words: "fleet", Least: true})
 		if m.acts() > 1 {

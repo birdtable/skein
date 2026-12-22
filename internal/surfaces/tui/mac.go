@@ -2,12 +2,14 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
@@ -22,6 +24,26 @@ type MacRow struct {
 	More       []string
 	Unread     string
 	Attn       bool // drawn in the attention colour, More where there is any: it is near its end
+	// Page is what ↵ on the row opens, nil for a row that opens nothing,
+	// which the selection skips.
+	Page *MacPage
+}
+
+// A MacPage is what a row of This computer opens: what the top edge says, its
+// lines, read with the row, and the command that says the same.
+type MacPage struct {
+	Edge  string
+	Lines []MacLine
+	Typed string
+}
+
+// A MacLine is one line of a page: Head heads a group, Attn is drawn in the
+// attention colour, and Dim is an aside.
+// Cut is a line that is cut at the edge, its end the least of it, where any
+// other wraps.
+type MacLine struct {
+	Text                 string
+	Head, Attn, Dim, Cut bool
 }
 
 // A MacSource reads the This computer screen's rows, in the order they are drawn.
@@ -48,7 +70,7 @@ func (m *Model) ReadingMac(src MacSource) *Model {
 
 // openMac is the This computer screen, reading its rows.
 func (m *Model) openMac() tea.Cmd {
-	m.screen = ScreenMac
+	m.screen, m.macPage = ScreenMac, ""
 	m.macOpening++
 	return m.readMac(m.macOpening)
 }
@@ -77,6 +99,115 @@ func (m *Model) seeMac(msg macMsg) tea.Cmd {
 	return tea.Tick(readEvery, func(time.Time) tea.Msg { return macTickMsg{opening: msg.opening} })
 }
 
+// macOpens is the rows that open, by name, in order.
+func (m *Model) macOpens() []string {
+	var out []string
+	for _, r := range m.mac {
+		if r.Page != nil {
+			out = append(out, r.Name)
+		}
+	}
+	return out
+}
+
+// macOn is the selected row's name, the first that opens until a person
+// moves, "" where none does or a page is on show.
+func (m *Model) macOn() string {
+	names := m.macOpens()
+	if m.macPage != "" || len(names) == 0 {
+		return ""
+	}
+	if slices.Contains(names, m.macSel) {
+		return m.macSel
+	}
+	return names[0]
+}
+
+// moveMac moves the selection by one row that opens, and a page longer than
+// the screen by one line.
+func (m *Model) moveMac(a keys.Action) {
+	if over := m.pageOver(); over > 0 {
+		m.macTop = keys.Selection{Row: min(m.macTop, over)}.Move(a, over+1, 1).Row
+		return
+	}
+	names := m.macOpens()
+	if on := m.macOn(); on != "" {
+		m.macSel = names[keys.Selection{Row: slices.Index(names, on)}.Move(a, len(names), 1).Row]
+	}
+}
+
+// page is the page on show, nil for the rows themselves.
+func (m *Model) page() *MacPage {
+	for _, r := range m.mac {
+		if m.macPage != "" && r.Name == m.macPage {
+			return r.Page
+		}
+	}
+	return nil
+}
+
+// macPanel is This computer's title, top edge and rows, or those of the page
+// open on it. A page whose row can no longer be read says so.
+func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
+	if m.macPage == "" {
+		return macTitle, "", m.macRows()
+	}
+	title = macTitle + " › " + m.macPage
+	p := m.page()
+	if p == nil {
+		why := wordUnread
+		for _, r := range m.mac {
+			if r.Name == m.macPage && r.Unread != "" {
+				why += ": " + r.Unread
+			}
+		}
+		return title, "", m.wrap(why, true)
+	}
+	rows = m.pageRows(p)
+	return title, p.Edge, rows[min(m.macTop, max(m.pageOver(), 0)):]
+}
+
+// pageOver is how many lines of the page open are past the screen's end, 0 or
+// less for none, or where no page is.
+func (m *Model) pageOver() int {
+	p := m.page()
+	if p == nil {
+		return 0
+	}
+	return len(m.pageRows(p)) - (m.height - frameRows)
+}
+
+// macKeys is This computer's keys: its rows', or its page's.
+func (m *Model) macKeys() []widgets.Key {
+	move := widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}
+	switch {
+	case m.macPage != "" && m.pageOver() > 0:
+		return []widgets.Key{{Cap: capEsc, Words: wordBack}, move}
+	case m.macPage != "":
+		return []widgets.Key{{Cap: capEsc, Words: wordBack}}
+	case m.macOn() != "":
+		return []widgets.Key{{Cap: capEsc, Words: wordFleets}, move, {Cap: "↵", Words: wordOpen}}
+	}
+	return []widgets.Key{{Cap: capEsc, Words: wordFleets}}
+}
+
+// pageRows is p's lines as the panel draws them.
+func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
+	var rows []widgets.PanelRow
+	for _, l := range p.Lines {
+		if l.Text == "" || l.Head || l.Cut {
+			rows = append(rows, widgets.PanelRow{Text: l.Text, Head: l.Head, Attn: l.Attn, Dim: l.Dim})
+			continue
+		}
+		wrapped := m.wrap(l.Text, l.Dim)
+		for i := range wrapped {
+			wrapped[i].Attn = l.Attn
+		}
+		rows = append(rows, wrapped...)
+	}
+	return rows
+}
+
 // macRows is the This computer screen: a row each topic, its name in one column.
 // Until the first reading it says it is reading.
 func (m *Model) macRows() []widgets.PanelRow {
@@ -87,13 +218,13 @@ func (m *Model) macRows() []widgets.PanelRow {
 	for _, r := range m.mac {
 		name = max(name, ansi.StringWidth(r.Name))
 	}
-	rows := []widgets.PanelRow{{}}
+	on, rows := m.macOn(), []widgets.PanelRow{{}}
 	for _, r := range m.mac {
 		text := r.Text
 		if r.Unread != "" {
 			text = "unread: " + r.Unread
 		}
-		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != "", Attn: r.Attn && len(r.More) == 0})
+		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != "", Attn: r.Attn && len(r.More) == 0, Sel: r.Name == on})
 		for _, t := range r.More {
 			rows = append(rows, widgets.PanelRow{Text: strings.Repeat(" ", name) + "   " + t, Attn: r.Attn})
 		}

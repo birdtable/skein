@@ -1,6 +1,116 @@
 package cmd
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/surfaces/tui"
+)
+
+// pageText is p's lines, a line each.
+func pageText(p *tui.MacPage) string {
+	if p == nil {
+		return ""
+	}
+	out := make([]string, 0, len(p.Lines))
+	for _, l := range p.Lines {
+		out = append(out, l.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
+// Job slots says in one line which queue is full, and its page who holds each
+// slot, longest first, and who waits, in turn; a slot whose file can't be read
+// is held by somebody unread, never free (R5).
+//
+// What it costs when this fails: a person waits on a run and can't see whose
+// it is, or that it has stalled.
+func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+	tests := jobs.Queue{Name: "tests", Rule: machine.Job{Slots: 3}, Status: jobs.Status{
+		Holders: []jobs.Holder{
+			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3)},
+			{Slot: 1, Project: "acme", Agent: "builder-1", Command: "go test ./...", Since: ago(72), Progress: ago(60)},
+			{Slot: 2, Command: spec.SlotUnread, Since: ago(1)},
+		},
+		Waiting: []jobs.Holder{{Slot: -1, Project: "acme", Agent: "builder-2", Command: "task check", Since: ago(2)}, {Slot: -1, PID: 4120, Command: "make", Since: ago(1)}},
+	}}
+	build := jobs.Queue{Name: "build", Rule: machine.Job{Slots: 2}, Status: jobs.Status{Free: 2}}
+	if got, want := slotsWords([]jobs.Queue{tests, build}), "tests is full, 2 waiting · the others have room"; got != want {
+		t.Errorf("the row says %q, want %q", got, want)
+	}
+	if got, want := slotsWords([]jobs.Queue{build}), "all 2 free"; got != want {
+		t.Errorf("the row says %q, want %q", got, want)
+	}
+	p := slotsPage([]jobs.Queue{tests, build}, now)
+	at := 0
+	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
+		i := strings.Index(pageText(p), want)
+		if i < at {
+			t.Fatalf("%q is missing or out of order in:\n%s", want, pageText(p))
+		}
+		at = i
+	}
+	if want := "3 of 5 in use, 2 waiting"; p.Edge != want {
+		t.Errorf("the edge says %q, want %q", p.Edge, want)
+	}
+}
+
+// Permissions counts who runs without prompts and lists every mode an agent
+// has, the most open first; a fleet nobody read is named, never counted as
+// none (R5).
+//
+// What it costs when this fails: a person takes "no agent" for true while a
+// fleet's agents run unasked.
+func TestPermissionsSaysWhoIsNeverAsked(t *testing.T) {
+	t.Parallel()
+	r := permissionsRow([]modeFleet{
+		{name: "acme", agents: map[string][]string{"bypassPermissions": {"hub", "builder-1"}, "acceptEdits": {"web-lead"}}},
+		{name: "shop", unread: "skein.toml line 3 doesn't read"},
+	})
+	if want := "2 agents run without permission prompts · shop is unread"; r.Text != want {
+		t.Errorf("the row says %q, want %q", r.Text, want)
+	}
+	text := pageText(r.Page)
+	if never, edits := strings.Index(text, "acme   hub, builder-1"), strings.Index(text, "acme   web-lead"); never < 0 || edits < never || strings.Contains(text, "Asks first") || !strings.Contains(text, "shop   unread: skein.toml line 3") {
+		t.Errorf("the page is\n%s", text)
+	}
+	if r = permissionsRow(nil); r.Text != "no agent runs without permission prompts" {
+		t.Errorf("with none the row says %q", r.Text)
+	}
+}
+
+// The policy floor's page says who puts it in place on this machine, and
+// never that it is in place, which nothing reads.
+//
+// What it costs when this fails: a person takes the floor for standing, or is
+// told to write a file where skein knows no place for one.
+func TestThePolicyFloorSaysWhoPlacesIt(t *testing.T) {
+	t.Parallel()
+	const path = "/etc/claude-code/managed-settings.json"
+	for _, c := range []struct {
+		f         *DoctorFloor
+		bypass    int
+		row, page string
+		lacks     string
+	}{
+		{&DoctorFloor{Path: path}, 4, "a person places it · ↵ says how", "A person with admin rights saves it at " + path, "is turned off"},
+		{&DoctorFloor{Path: path, Writes: true}, 0, "skein setup --apply writes it", "skein setup --apply writes it at " + path, "To let skein write it"},
+		{&DoctorFloor{}, 0, "none: skein knows no place for it on this system", "so it writes none", "To put it in place"},
+		{nil, 0, "none: no fleet's agents take one", "", "To put it in place"},
+	} {
+		r := floorRow(c.f, c.bypass)
+		if text := pageText(r.Page); r.Text != c.row || !strings.Contains(text, c.page) || strings.Contains(text, c.lacks) {
+			t.Errorf("the row says %q, want %q, and its page\n%s", r.Text, c.row, text)
+		}
+	}
+}
 
 // An account's use says what each percent is of, one not read is unread and
 // never 0 (R5), and only a window nearly used takes the attention colour.
