@@ -341,6 +341,26 @@ func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
 	}
 }
 
+// A short word is offered the commands it begins or begins like, one edit
+// away or two, and not one that is as many edits away and nothing like it:
+// data is two from sta. A word a command names as its own is offered it.
+//
+// What it costs when this fails: a typo of three letters is answered with
+// commands that have nothing to do with it.
+func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) {
+	r := newRoot("", "")
+	for typed, want := range map[string]string{
+		"sta":    "Did you mean start or status or stop?",
+		"tsop":   "Did you mean stop?",
+		"dta":    "Did you mean data?",
+		"roster": "Did you mean check?",
+	} {
+		if err := unknownCommand(r, []string{typed}); err == nil || !strings.HasSuffix(err.Error(), ". "+want) {
+			t.Errorf("skein %s: %v, want %q", typed, err, want)
+		}
+	}
+}
+
 // up's help says what idle_timeout does now: asked, held asleep,
 // closed once clean and pushed, and never an adopted agent; and neither help
 // keeps the old loose promise of standing down "what is idle".
