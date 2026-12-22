@@ -189,7 +189,7 @@
               "claude",
               "PreToolUse"
             ],
-            "timeout": 2
+            "timeout": 12
           }
         ]
       },
