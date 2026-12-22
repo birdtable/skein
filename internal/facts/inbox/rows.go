@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // rowsWait is how long one call of Rows waits on the Engine before its
@@ -29,8 +30,8 @@ type Rows struct {
 	// Now is the time a hand is marked at.
 	Now func() time.Time
 	// Hook is whether the program answers a hook, whose Post waits
-	// rowsWait, inside the hook's budget (R9). A command's Post is a write
-	// through the Engine, which may make the fleet's database first, so it
+	// rowsWait, inside the hook's budget (R9). A command's Post, and one a
+	// round's step makes whatever the program, is a write through the Engine, which may make the fleet's database first, so it
 	// waits spec.EngineWriteWait.
 	Hook bool
 }
@@ -42,34 +43,34 @@ func (Rows) Watched(d paths.Dirs, project, agent string) (string, error) {
 	return wakePath(d, project, agent)
 }
 
-// call runs fn on project's inbox, under rowsWait.
+// call runs fn, a read of project's inbox, under rowsWait.
 func (r Rows) call(d paths.Dirs, project string, fn func(ctx context.Context, in spec.InboxRows) error) error {
-	return r.within(rowsWait, d, project, fn)
+	return r.within(context.Background(), rowsWait, d, project, fn) //nolint:forbidigo // go.concurrency.1: bounded by rowsWait; the inbox's readers hand in no context
 }
 
-// within runs fn on project's inbox, under wait.
-func (r Rows) within(wait time.Duration, d paths.Dirs, project string, fn func(ctx context.Context, in spec.InboxRows) error) error {
+// within runs fn on project's inbox, under wait and ctx.
+func (r Rows) within(ctx context.Context, wait time.Duration, d paths.Dirs, project string, fn func(ctx context.Context, in spec.InboxRows) error) error {
 	in, err := r.Open(d.State, project)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the inbox's callers hand in no context
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	return fn(ctx, in)
 }
 
 // Post is Store's: n held in the table, then the wake file written.
-func (r Rows) Post(d paths.Dirs, project, agent string, n Note) error {
+func (r Rows) Post(ctx context.Context, d paths.Dirs, project, agent string, n Note) error {
 	held := spec.HeldNote{Project: project, Machine: r.Machine(), Agent: agent, InboxNote: n.Spec(), Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold,
 		Decides: n.Decides, Opinion: n.Opinion}
 	wait := spec.EngineWriteWait
-	if r.Hook {
+	if r.Hook && !step.Within(ctx) {
 		wait = rowsWait
 	}
-	if err := r.within(wait, d, project, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
+	if err := r.within(ctx, wait, d, project, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
 		return err
 	}
-	return wake(d, project, agent)
+	return wake(ctx, d, project, agent)
 }
 
 // rows are the agent's notes as the table holds them, by seq.
@@ -85,7 +86,7 @@ func (r Rows) rows(d paths.Dirs, project, agent string) (out []spec.HeldNote, er
 // inbox to empty: the notes that still wait when it answers.
 func (r Rows) PendingWithin(d paths.Dirs, project, agent string, wait time.Duration) (int, error) {
 	var got []spec.HeldNote
-	err := r.within(wait+rowsWait, d, project, func(ctx context.Context, in spec.InboxRows) (err error) {
+	err := r.within(context.Background(), wait+rowsWait, d, project, func(ctx context.Context, in spec.InboxRows) (err error) { //nolint:forbidigo // go.concurrency.1: bounded by its wait; the inbox's readers hand in no context
 		if w, ok := in.(spec.InboxWaiter); ok {
 			got, err = w.HeldNotesWithin(ctx, project, r.Machine(), agent, wait)
 		} else {
@@ -170,9 +171,9 @@ func (r Rows) HeldAll(d paths.Dirs, project string) (map[string][]Marked, error)
 	return out, nil
 }
 
-// upTo is the ids of the agent's notes up to seq mark that keep says to.
-func (r Rows) upTo(d paths.Dirs, project, agent string, mark int, keep func(spec.HeldNote) bool) ([]string, error) {
-	got, err := r.rows(d, project, agent)
+// upTo is the ids of the agent's notes in in up to seq mark that keep says to.
+func (r Rows) upTo(ctx context.Context, in spec.InboxRows, project, agent string, mark int, keep func(spec.HeldNote) bool) ([]string, error) {
+	got, err := in.HeldNotes(ctx, project, r.Machine(), agent)
 	var ids []string
 	for _, h := range got {
 		if int(h.Seq) <= mark && keep(h) {
@@ -184,47 +185,48 @@ func (r Rows) upTo(d paths.Dirs, project, agent string, mark int, keep func(spec
 
 // Handed is Store's: the notes up to mark not handed out before, marked.
 func (r Rows) Handed(d paths.Dirs, project, agent string, mark int) error {
-	ids, err := r.upTo(d, project, agent, mark, func(h spec.HeldNote) bool { return h.Handed.IsZero() })
-	if err != nil || len(ids) == 0 {
-		return err
-	}
 	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
+		ids, err := r.upTo(ctx, in, project, agent, mark, func(h spec.HeldNote) bool { return h.Handed.IsZero() })
+		if err != nil || len(ids) == 0 {
+			return err
+		}
 		return in.HandNotes(ctx, project, r.Machine(), agent, ids, r.Now())
 	})
 }
 
-// TakeTo is Store's: the notes up to mark marked taken, their rows kept.
-func (r Rows) TakeTo(d paths.Dirs, project, agent string, mark int) error {
-	ids, err := r.upTo(d, project, agent, mark, func(spec.HeldNote) bool { return true })
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
+// TakeTo is Store's: the notes up to mark marked taken, their rows kept. The
+// read of them and the mark share one rowsWait.
+func (r Rows) TakeTo(ctx context.Context, d paths.Dirs, project, agent string, mark int) error {
+	return r.within(ctx, rowsWait, d, project, func(ctx context.Context, in spec.InboxRows) error {
+		ids, err := r.upTo(ctx, in, project, agent, mark, func(spec.HeldNote) bool { return true })
+		if err != nil || len(ids) == 0 {
+			return err
+		}
 		return in.DropNotes(ctx, project, r.Machine(), agent, spec.LetGo{IDs: ids, At: r.Now()})
 	})
 }
 
-// Drop is Store's: the note id marked dropped for why, its row kept. The
+// Drop is Store's: the notes out names marked dropped, their rows kept. The
 // caller's ledger line says it too.
-func (r Rows) Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
-	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
-		if at.IsZero() {
-			at = r.Now()
+func (r Rows) Drop(ctx context.Context, d paths.Dirs, project, agent string, out spec.LetGo) error {
+	return r.within(ctx, rowsWait, d, project, func(ctx context.Context, in spec.InboxRows) error {
+		if out.At.IsZero() {
+			out.At = r.Now()
 		}
-		return in.DropNotes(ctx, project, r.Machine(), agent, spec.LetGo{IDs: []string{id}, At: at, Why: why})
+		return in.DropNotes(ctx, project, r.Machine(), agent, out)
 	})
 }
 
 // Nudge is Store's: the wake file written, and the read the agent's wait at
 // a stop holds at the Engine answered.
-func (r Rows) Nudge(d paths.Dirs, project, agent string) error {
-	if err := wake(d, project, agent); err != nil {
+func (r Rows) Nudge(ctx context.Context, d paths.Dirs, project, agent string) error {
+	if err := wake(ctx, d, project, agent); err != nil {
 		return err
 	}
 	if r.Open == nil {
 		return nil
 	}
-	_ = r.call(d, project, func(ctx context.Context, in spec.InboxRows) error { //nolint:errcheck // the wake file is the nudge; the wait looks at it too, later
+	_ = r.within(ctx, rowsWait, d, project, func(ctx context.Context, in spec.InboxRows) error { //nolint:errcheck // the wake file is the nudge; the wait looks at it too, later
 		if w, ok := in.(spec.InboxNoteWaiter); ok {
 			return w.NudgeNotes(ctx, project, r.Machine(), agent, r.Now())
 		}
@@ -234,8 +236,8 @@ func (r Rows) Nudge(d paths.Dirs, project, agent string) error {
 }
 
 // Kick is Store's: a Nudge.
-func (r Rows) Kick(d paths.Dirs, project, agent string, _ time.Time) error {
-	return r.Nudge(d, project, agent)
+func (r Rows) Kick(ctx context.Context, d paths.Dirs, project, agent string, _ time.Time) error {
+	return r.Nudge(ctx, d, project, agent)
 }
 
 // wakePath is the agent's wake file: <state>/<project>/agents/<agent>/wake.
@@ -250,7 +252,7 @@ func wakePath(d paths.Dirs, project, agent string) (string, error) {
 // wake appends a line to the agent's wake file, 0600 in a 0700 folder, so
 // its FileChanged hook fires. It appends, and never replaces the file, so
 // the file the hook watches is the one written.
-func wake(d paths.Dirs, project, agent string) error {
+func wake(ctx context.Context, d paths.Dirs, project, agent string) error {
 	path, err := wakePath(d, project, agent)
 	if err != nil {
 		return err
@@ -258,5 +260,5 @@ func wake(d paths.Dirs, project, agent string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return appendLine(path, []byte("."))
+	return appendLine(ctx, path, []byte("."))
 }

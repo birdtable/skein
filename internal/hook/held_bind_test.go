@@ -21,7 +21,7 @@ import (
 func TestHeldUntilBind(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	for _, n := range []inbox.Note{{ID: "1", At: at, From: "hub", Text: "take #12"}, {ID: "2", At: at, From: "hub", Text: "and #13 after it"}} {
-		if err := inbox.Post(x.d.Dirs, "acme", "builder-2", n); err != nil {
+		if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", n); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -55,7 +55,7 @@ func TestHeldUntilBind(t *testing.T) {
 
 	// a session skein did not start is left alone
 	x.d.Env.Project = ""
-	if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "3", At: at, From: "hub", Text: "later"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "3", At: at, From: "hub", Text: "later"}); err != nil {
 		t.Fatal(err)
 	}
 	if code := x.run(EvSessionStart, WakeAtBind, start); code != 0 || x.err.Len() != 0 {

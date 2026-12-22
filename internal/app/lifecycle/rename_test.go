@@ -20,7 +20,7 @@ func TestARenameMovesTheConfigsItsStartsKept(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	e := started("builder-2")
 	e.Schema = config.Schema // as a resolved config holds it, which Started reads back
-	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(d, e); err != nil {
+	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(t.Context(), d, e); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	if err := RenameAgent(t.Context(), d, "acme", "builder-2", "builder-3"); err != nil {

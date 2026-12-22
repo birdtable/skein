@@ -30,8 +30,8 @@ func TestAHeldStartIsRecordedAndSent(t *testing.T) { //nolint:paralleltest // it
 	var sent queueEvents
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	queued := Queued(paths.Dirs{State: "/state"}, &sent, "acme", func() time.Time { return at })
-	queued("builder-2", "the cap", false)
-	queued("builder-2", "the cap", true)
+	queued(t.Context(), "builder-2", "the cap", false)
+	queued(t.Context(), "builder-2", "the cap", true)
 	if len(sent) != 2 || sent[0].Kind != "queue.held" || sent[1].Kind != "queue.admitted" ||
 		sent[0].Agent != "builder-2" || sent[0].Str("why") != "the cap" || !sent[1].TS.Equal(at) {
 		t.Errorf("sent %+v, want the hold and the admission", sent)

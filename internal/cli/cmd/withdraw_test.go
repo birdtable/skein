@@ -17,7 +17,7 @@ func TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw(t *testing.T) {
 	p := newProject(t, dispatchRoster)
 	dryRun(t, false)
 	const id = "01M8MRKRS68V5AZSV76P9E7DNK"
-	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{ID: id, At: time.Now().UTC(), From: "hub", Text: "a notice skein filed"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{ID: id, At: time.Now().UTC(), From: "hub", Text: "a notice skein filed"}); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SKEIN_AGENT", "builder")

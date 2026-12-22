@@ -31,7 +31,7 @@ type fakeInbox struct {
 	err   error
 }
 
-func (f *fakeInbox) Post(_, _, agent string, n spec.InboxNote) error {
+func (f *fakeInbox) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	if f.err != nil {
 		return f.err
 	}
@@ -59,10 +59,13 @@ func TestOnce(t *testing.T) {
 	}
 	var lines []ledger.Line
 	got := map[string][]spec.InboxNote{}
-	post := func(lead string, n spec.InboxNote) error { got[lead] = append(got[lead], n); return nil }
-	record := func(l ledger.Line) error { lines = append(lines, l); return nil }
+	post := func(_ context.Context, lead string, n spec.InboxNote) error {
+		got[lead] = append(got[lead], n)
+		return nil
+	}
+	record := func(_ context.Context, l ledger.Line) error { lines = append(lines, l); return nil }
 
-	sent, err := Tell("acme", "lead-a", facts, lines, at(), Ports{post, record})
+	sent, err := Tell(t.Context(), "acme", facts, lines, at(), Ports{"lead-a", post, record})
 	if err != nil || len(sent) != 2 || len(got["lead-a"]) != 2 || len(lines) != 2 {
 		t.Fatalf("the first start: sent %d, posted %d, lines %d, %v; want 2 each", len(sent), len(got["lead-a"]), len(lines), err)
 	}
@@ -75,18 +78,18 @@ func TestOnce(t *testing.T) {
 		t.Errorf("the ledger line %+v", l)
 	}
 
-	again, err := Tell("acme", "lead-a", facts, lines, at().Add(time.Hour), Ports{post, record})
+	again, err := Tell(t.Context(), "acme", facts, lines, at().Add(time.Hour), Ports{"lead-a", post, record})
 	if err != nil || len(again) != 0 || len(got["lead-a"]) != 2 || len(lines) != 2 {
 		t.Errorf("the second start: sent %d, posted %d, lines %d, %v; want none", len(again), len(got["lead-a"]), len(lines), err)
 	}
 	other := Facts("builder-3", "acme/shop", finds()[:1])
-	if s, _ := Tell("acme", "lead-a", other, lines, at(), Ports{post, record}); len(s) != 1 {
+	if s, _ := Tell(t.Context(), "acme", other, lines, at(), Ports{"lead-a", post, record}); len(s) != 1 {
 		t.Errorf("another agent on the same repo: sent %d, want 1", len(s))
 	}
 
 	var fresh []ledger.Line
-	refused := func(string, spec.InboxNote) error { return errors.New("inbox full") }
-	if s, err := Tell("acme", "lead-a", facts[:1], fresh, at(), Ports{refused, func(l ledger.Line) error { fresh = append(fresh, l); return nil }}); len(s) != 0 || err == nil || len(fresh) != 0 {
+	refused := func(context.Context, string, spec.InboxNote) error { return errors.New("inbox full") }
+	if s, err := Tell(t.Context(), "acme", facts[:1], fresh, at(), Ports{"lead-a", refused, func(_ context.Context, l ledger.Line) error { fresh = append(fresh, l); return nil }}); len(s) != 0 || err == nil || len(fresh) != 0 {
 		t.Errorf("a refused post: sent %d, %v, lines %d; want none recorded and the error", len(s), err, len(fresh))
 	}
 }

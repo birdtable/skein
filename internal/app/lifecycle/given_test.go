@@ -19,11 +19,11 @@ func TestGivenNamesTheVersionARecordKeeps(t *testing.T) {
 	e := started("builder-2")
 	rec := NewRecorder(wired{probed{version: "2.1.330"}})
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	if err := rec.Record(d, e); err != nil {
+	if err := rec.Record(t.Context(), d, e); err != nil {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	got, err := rec.Given(e, at)
+	got, err := rec.Given(t.Context(), e, at)
 	if err != nil {
 		t.Fatal(err)
 	}

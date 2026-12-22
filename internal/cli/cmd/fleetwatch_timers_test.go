@@ -321,7 +321,7 @@ func TestAPlantedMissIsOneInTheEnginesJSON(t *testing.T) { //nolint:paralleltest
 		c := newClocks(t.Context(), fl)
 		round := func(of ...string) {
 			fl.of = of
-			c.set(fl, plan.Wake{}, plan.Plan{}, fleet{}, time.Now())
+			c.set(t.Context(), fl, plan.Wake{}, plan.Plan{}, fleet{}, time.Now())
 		}
 		says(map[string]contract.State{"a1": contract.Working, "a2": contract.Working, "a3": contract.Working})
 		round()
@@ -392,7 +392,7 @@ func TestADoubtedAgentThatLeavesTheRosterWakesNoRound(t *testing.T) { //nolint:p
 			for _, name := range names {
 				fl.report.Agents = append(fl.report.Agents, AgentStatus{Name: name, State: string(contract.Working), says: says})
 			}
-			c.set(fl, plan.Wake{}, plan.Plan{}, fleet{}, time.Now())
+			c.set(t.Context(), fl, plan.Wake{}, plan.Plan{}, fleet{}, time.Now())
 		}
 		round(contract.Working, "a1", "a2")
 		<-time.After(6 * time.Hour)

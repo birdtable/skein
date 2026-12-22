@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -42,7 +43,7 @@ func (fl *crew) startDir(a plan.Agent) (string, error) {
 // starting is loop.Starter on this machine.
 type starting struct{ fl *crew }
 
-func (st starting) Ready(a plan.Agent) (loop.Folders, error) {
+func (st starting) Ready(ctx context.Context, a plan.Agent) (loop.Folders, error) {
 	fl, project := st.fl, st.fl.Roster.Project
 	dir, err := fl.startDir(a)
 	if err != nil {
@@ -63,7 +64,7 @@ func (st starting) Ready(a plan.Agent) (loop.Folders, error) {
 	// request still here was asked of a run that ended. A resume keeps the
 	// session id the request names, and its Stop hook told the new run to
 	// stand down.
-	if err := standdowns.Clear(fl.Dirs, project, a.Name); err != nil {
+	if err := standdowns.Clear(ctx, fl.Dirs, project, a.Name); err != nil {
 		return loop.Folders{}, fmt.Errorf("clearing the stand-down asked of its last run: %w", err)
 	}
 	return loop.Folders{Dir: dir, Scratch: scratch, Tmp: tmp, Cache: cache, State: sd}, os.MkdirAll(sd, 0o700)

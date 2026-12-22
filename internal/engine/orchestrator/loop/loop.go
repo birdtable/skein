@@ -60,13 +60,22 @@ func Running(agents []plan.Agent, observed map[string]plan.Observed) map[string]
 // which may run another watch of a project of the same name after it.
 type Nudges map[string]int
 
+// Idle is whose held notes a round's end hands to their hooks: Project's
+// agents that run (Running). WithYou names why an agent is with a person
+// now, "" when it is not.
+type Idle struct {
+	Dirs    paths.Dirs
+	Project string
+	Running map[string]string
+	WithYou func(agent string) string
+}
+
 // End ends a worker's round: its turn goes first (release), and then the
 // notes a send left while the round held it are handed to the hooks of the
-// running agents (Running), outside any turn. withYou names why an agent
-// is with a person now, "" when it is not; each nudge is said through say.
-func (n Nudges) End(release func(), d paths.Dirs, project string, running map[string]string, withYou func(string) string, say Say) {
+// running agents, outside any turn. Each nudge is said through say.
+func (n Nudges) End(ctx context.Context, release func(), of Idle, say Say) {
 	release()
-	for _, line := range nudgeIdle(d, project, running, n, withYou) {
+	for _, line := range nudgeIdle(ctx, of.Dirs, of.Project, of.Running, n, of.WithYou) {
 		say("%s", line)
 	}
 }

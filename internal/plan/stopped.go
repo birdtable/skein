@@ -52,9 +52,11 @@ func HoldsAt(state, project string) Holds {
 // HoldsIn is the holds of project in rows, for a caller that has them.
 func HoldsIn(rows spec.HoldRows, project string) Holds { return Holds{rows: rows, project: project} }
 
-// within runs do with a context bounded by holdsWithin.
-func (h Holds) within(do func(ctx context.Context, rows spec.HoldRows) error) error {
-	return h.withinCtx(context.Background(), do) //nolint:forbidigo // go.concurrency.1: bounded by holdsWithin; the holds' writers take no context
+// within runs do, a write, as withinCtx does under ctx, whose end does not
+// stop it: a hold says what was done to its agent already. The rows refuse
+// one of a step that was left.
+func (h Holds) within(ctx context.Context, do func(ctx context.Context, rows spec.HoldRows) error) error {
+	return h.withinCtx(context.WithoutCancel(ctx), do)
 }
 
 // withinCtx runs do with a context bounded by holdsWithin under parent.
@@ -142,36 +144,36 @@ func (h Holds) PutDown() map[string]time.Time {
 
 // HoldStopped adds agents to the holds, each by by at now, over any hold
 // they have.
-func (h Holds) HoldStopped(agents []string, by string, now time.Time) error {
+func (h Holds) HoldStopped(ctx context.Context, agents []string, by string, now time.Time) error {
 	rows := make([]spec.StopHold, 0, len(agents))
 	for _, a := range agents {
 		rows = append(rows, spec.StopHold{Project: h.project, Agent: a, By: by, At: now.UTC()})
 	}
-	return h.put(rows, true)
+	return h.put(ctx, rows, true)
 }
 
 // HoldAsleep holds agent asleep: stood down by skein at now, idle past its
 // idle_timeout, whoever ran the round.
-func (h Holds) HoldAsleep(agent string, now time.Time) error {
-	return h.hold(agent, Stop{By: BySkein, At: now.UTC(), Reason: Asleep, For: IdleTimeout})
+func (h Holds) HoldAsleep(ctx context.Context, agent string, now time.Time) error {
+	return h.hold(ctx, agent, Stop{By: BySkein, At: now.UTC(), Reason: Asleep, For: IdleTimeout})
 }
 
 // HoldParked holds agent parked: closed at its prompt, by by at now, for
 // whom it made room ("" for none).
-func (h Holds) HoldParked(agent, by, forWhom string, now time.Time) error {
-	return h.hold(agent, Stop{By: by, At: now.UTC(), Reason: Parked, For: forWhom})
+func (h Holds) HoldParked(ctx context.Context, agent, by, forWhom string, now time.Time) error {
+	return h.hold(ctx, agent, Stop{By: by, At: now.UTC(), Reason: Parked, For: forWhom})
 }
 
 // hold writes s for agent, unless a person's stop holds it already: a park or
 // an idle stand-down of an agent a person stopped closes it and leaves the
 // stop's hold as it was, so no note wakes it. The fleet's writer decides it
 // in the transaction that writes.
-func (h Holds) hold(agent string, s Stop) error {
-	return h.put([]spec.StopHold{{Project: h.project, Agent: agent, By: s.By, At: s.At, Reason: s.Reason, For: s.For}}, false)
+func (h Holds) hold(ctx context.Context, agent string, s Stop) error {
+	return h.put(ctx, []spec.StopHold{{Project: h.project, Agent: agent, By: s.By, At: s.At, Reason: s.Reason, For: s.For}}, false)
 }
 
-func (h Holds) put(rows []spec.StopHold, overStops bool) error {
-	return h.within(func(ctx context.Context, held spec.HoldRows) error { return held.PutHolds(ctx, rows, overStops) })
+func (h Holds) put(ctx context.Context, rows []spec.StopHold, overStops bool) error {
+	return h.within(ctx, func(ctx context.Context, held spec.HoldRows) error { return held.PutHolds(ctx, rows, overStops) })
 }
 
 // Liftable is who of the holds ReleaseStopped would release for agents,
@@ -195,12 +197,12 @@ func (h Holds) Liftable(agents []string) ([]string, error) {
 // released, sorted. agents nil is every person's stop, and no agent asleep
 // or parked: up --apply asks for the fleet back, and an idle agent stays
 // down until something wakes it.
-func (h Holds) ReleaseStopped(agents []string) (out []string, err error) {
+func (h Holds) ReleaseStopped(ctx context.Context, agents []string) (out []string, err error) {
 	scope := spec.ReleaseNamed
 	if agents == nil {
 		scope = spec.ReleasePersons
 	}
-	err = h.within(func(ctx context.Context, rows spec.HoldRows) (err error) {
+	err = h.within(ctx, func(ctx context.Context, rows spec.HoldRows) (err error) {
 		out, err = rows.ReleaseHolds(ctx, h.project, agents, scope)
 		return err
 	})
@@ -210,8 +212,8 @@ func (h Holds) ReleaseStopped(agents []string) (out []string, err error) {
 // LetGo takes agent's own asleep or parked hold out: a park or an idle
 // stand-down undone, or a note that woke it. A person's stop is left, since
 // only start and up --apply release one.
-func (h Holds) LetGo(agent string) error {
-	return h.within(func(ctx context.Context, rows spec.HoldRows) error {
+func (h Holds) LetGo(ctx context.Context, agent string) error {
+	return h.within(ctx, func(ctx context.Context, rows spec.HoldRows) error {
 		_, err := rows.ReleaseHolds(ctx, h.project, []string{agent}, spec.ReleaseWaking)
 		return err
 	})

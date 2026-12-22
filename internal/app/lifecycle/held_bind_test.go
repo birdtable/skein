@@ -1,6 +1,7 @@
 package lifecycle
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -54,8 +55,11 @@ type fakeInbox struct {
 	err error
 }
 
-func (f *fakeInbox) Post(string, string, string, spec.InboxNote) error { f.n++; return nil }
-func (f *fakeInbox) Pending(string, string, string) (int, error)       { return f.n, f.err }
+func (f *fakeInbox) Post(context.Context, string, string, string, spec.InboxNote) error {
+	f.n++
+	return nil
+}
+func (f *fakeInbox) Pending(string, string, string) (int, error) { return f.n, f.err }
 
 // HeldNotes reads the agent's own inbox through spec: none, one, how many,
 // and unread never as none, whether the inbox could not be read or none is
@@ -70,7 +74,7 @@ func TestHeldNotesSaysWhatTheInboxHolds(t *testing.T) {
 		t.Errorf("an empty inbox: %q", got)
 	}
 	for i, text := range []string{"take #12", "and #13"} {
-		if err := f.Post("", "acme", "builder-2", spec.InboxNote{ID: string(rune('a' + i)), At: time.Now(), From: "hub", Text: text}); err != nil {
+		if err := f.Post(t.Context(), "", "acme", "builder-2", spec.InboxNote{ID: string(rune('a' + i)), At: time.Now(), From: "hub", Text: text}); err != nil {
 			t.Fatal(err)
 		}
 		if want := []string{"1 note held", "2 notes held"}[i]; HeldNotes(paths.Dirs{}, "acme", "builder-2") != want {

@@ -4,6 +4,7 @@ package loop
 // Nothing here reads or writes the machine: Starter does.
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -33,7 +34,7 @@ type Licence struct {
 type Starter interface {
 	// Ready makes a's folders ready for a start, and clears what was asked
 	// of its last run.
-	Ready(a plan.Agent) (Folders, error)
+	Ready(ctx context.Context, a plan.Agent) (Folders, error)
 	NewID() (string, error)
 	// Env is what the runtime and skein's hooks are told of every start.
 	Env(subagentModel string) map[string]string
@@ -59,9 +60,9 @@ type Starter interface {
 
 // Spec writes a's settings and MCP files and returns its start's spec: the
 // launch line, from config.Effective alone.
-func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
+func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.StartSpec, error) {
 	f, e := c.Roster, a.Effective
-	at, err := c.Start.Ready(a)
+	at, err := c.Start.Ready(ctx, a)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
@@ -89,7 +90,7 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 		s.Prompt = e.StartPrompt
 	}
 	s.Roster = filepath.Join(c.Tree.Dir(), formation.FileName)
-	s.Wake, s.WakeMark = c.Wake(f.Project, a.Name)
+	s.Wake, s.WakeMark = c.Wake(ctx, f.Project, a.Name)
 	if s.MCPConfig, err = c.Start.MCP(a, at.State); err != nil {
 		return spec.StartSpec{}, err
 	}

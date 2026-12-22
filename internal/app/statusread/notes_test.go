@@ -23,7 +23,7 @@ func TestStatusCountsTheNotesAnOutsideHolderKeepsWaiting(t *testing.T) { //nolin
 	home := isolate.TempDir(t)
 	d := paths.Dirs{Home: home, State: home, Data: home, Config: home}
 	for _, text := range []string{"B-1 is yours", "and B-2"} {
-		if err := inbox.Post(d, "acme", "builder", inbox.Note{From: "hub", Text: text}); err != nil {
+		if err := inbox.Post(t.Context(), d, "acme", "builder", inbox.Note{From: "hub", Text: text}); err != nil {
 			t.Fatal(err)
 		}
 	}

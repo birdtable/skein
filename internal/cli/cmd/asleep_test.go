@@ -132,7 +132,7 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 		t.Errorf("the idle sleep's stand-down request: %+v %v, want asked by %s", r, err, plan.BySkein)
 	}
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldStopped([]string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if s, ok := path.PersonsStop("hub"); !ok || s.By != names.Stop+" hub" {

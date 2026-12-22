@@ -104,7 +104,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		if err := registerFor(fl.Dirs, fl.Roster); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
 			return false, "", err
 		}
-		if err := writeInstance(fl.Dirs, in); err != nil { //nolint:contextcheck // the Engine's call is bounded by launchWait, as every launches call here
+		if err := writeInstance(ctx, fl.Dirs, in); err != nil {
 			return false, "", err
 		}
 		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(ctx, map[string]string{name: o.Task}))

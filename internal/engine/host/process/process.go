@@ -54,8 +54,12 @@ type Config struct {
 	Traces spec.EngineTraces
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns. An empty Program runs no worker.
+	// fleets it owns. An empty Program and no Inside runs no worker.
 	Workers spec.Workers
+	// Hand, when not nil, is given once, before the workers start, the way
+	// this process's own code reaches a fleet's ledger and events: with no
+	// call to the door (Fleets.Ledger).
+	Hand func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
@@ -240,6 +244,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
 	fl.tellsKept(d.Kept)
+	if c.Hand != nil {
+		c.Hand(fl.Ledger)
+	}
 	ended := runWorkers(wctx, c, fl, d.Ended)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
@@ -255,7 +262,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	if c.Workers.Program != "" {
+	if works(c.Workers) {
 		fl.lastRound = d.LastRound
 	}
 	rested := make(chan struct{})
@@ -284,20 +291,23 @@ func Run(ctx context.Context, c Config) (err error) {
 	return errors.Join(err, <-ended)
 }
 
-// runnable refuses c's fleets' workers where they have a program that
-// can't run: no full path, or a pause of zero.
+// works is whether w runs a worker for a fleet: a program, or one inside.
+func works(w spec.Workers) bool { return w.Program != "" || w.Inside != nil }
+
+// runnable refuses c's fleets' workers where they can't run: a program with
+// no full path, or a pause of zero.
 func runnable(c Config) error {
-	if p := c.Workers; p.Program != "" && (!filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
+	if p := c.Workers; works(p) && (p.Inside == nil && !filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
 		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", p.Program, p.Every, p.Again)
 	}
 	return nil
 }
 
-// beside runs w's processes until ctx ends, and is told how they ended:
-// at once, with nothing, where w has no program.
+// beside runs w's workers until ctx ends, and is told how they ended:
+// at once, with nothing, where w runs none.
 func beside(ctx context.Context, w spec.Workers) <-chan error {
 	ended := make(chan error, 1)
-	if w.Program == "" {
+	if !works(w) {
 		ended <- nil
 		return ended
 	}

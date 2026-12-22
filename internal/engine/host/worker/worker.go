@@ -3,7 +3,9 @@
 // off the list, and runs a worker that ended again after a pause while its
 // fleet is still listed. Each worker is a process of its own, so a fault in
 // one fleet's, an exit, a panic or a fatal error, ends that process alone:
-// the other fleets' workers run on, with their pids.
+// the other fleets' workers run on, with their pids. With Workers.Inside each
+// is a step of this process instead, and a panic ends that step alone; a
+// fatal error of Go's own ends them all.
 package worker
 
 import (
@@ -22,7 +24,9 @@ import (
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/clock"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // pool is the Workers Run was handed, with the methods that run them.
@@ -53,7 +57,7 @@ type running struct {
 // they were, and is said.
 func Run(ctx context.Context, w spec.Workers) error {
 	c := pool{w}
-	if c.Program == "" || !filepath.IsAbs(c.Program) {
+	if c.Inside == nil && !filepath.IsAbs(c.Program) {
 		return fmt.Errorf("the worker's program %q is not a full path", c.Program)
 	}
 	if c.Every <= 0 || c.Again <= 0 {
@@ -255,6 +259,9 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 		defer w.Close()                //nolint:errcheck // the log of a run that ended; nothing is read from it here
 		out = clock.NewStamped(w, nil) // each line of the worker's crash log carries its time in UTC
 	}
+	if c.Inside != nil {
+		return c.inside(ctx, f, out)
+	}
 	cmd := proc.Cmd{
 		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),
 		Stdout: out, Stderr: out, Stream: out != nil, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
@@ -281,6 +288,35 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 		return "killed by " + r.Signal.String()
 	}
 	return fmt.Sprintf("exit %d", r.Code)
+}
+
+// inside runs f's worker in this process to its end and is how it ended. A
+// panic's stack goes to out, the worker's crash log, where it has one. One
+// that has not returned Grace after its end is left behind, able to act no
+// more (step.Run), and is waited for while an act of it is in flight.
+func (c pool) inside(ctx context.Context, f spec.Fleet, out io.Writer) string {
+	trace := func(p *step.Panic) {
+		if out != nil {
+			_, _ = fmt.Fprintf(out, "%v\n%s\n", p, p.Stack) //nolint:errcheck // the crash log; a write that fails has no one to tell
+		}
+	}
+	err := step.Run(environ.With(ctx, filepath.Dir(f.File), c.Env(f)), step.Limits{
+		Grace: c.Grace,
+		Late: func(acts int) {
+			c.say("%s's worker was left with %d of its acts in flight, which are waited for", f.Name, acts)
+		},
+		After: func(p *step.Panic) {
+			c.say("%s's worker panicked again: %v", f.Name, p)
+			trace(p)
+		},
+	}, func(ctx context.Context) error { return c.Inside(ctx, f) })
+	if p, ok := errors.AsType[*step.Panic](err); ok {
+		trace(p)
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return "returned"
 }
 
 // say is c.Say, when there is one.

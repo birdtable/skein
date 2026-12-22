@@ -41,13 +41,19 @@ type FleetList interface {
 }
 
 // Workers is what the Engine runs its workers with: one per fleet Fleets
-// lists, each a process of its own, so a fault in one ends no other.
+// lists, each a process of its own unless Inside is set, so a fault in one
+// ends no other.
 type Workers struct {
 	// Program is the worker's program, by its full path, and Args what it
 	// runs a fleet with. Env is a fleet's worker's whole environment.
 	Program string
 	Args    func(Fleet) []string
 	Env     func(Fleet) []string
+	// Inside, when not nil, is a fleet's worker in this process, run in
+	// Program's place until its context ends, which carries the fleet's Env
+	// and its roster's folder: a step (kernel/step), so a panic in it is how
+	// that fleet's worker ended and no other's. nil runs Program.
+	Inside func(ctx context.Context, f Fleet) error
 	// Log, when not nil, is the file a run's stdout and stderr are appended
 	// to, its folder made, opened for each run and closed after it.
 	Log func(Fleet) (string, error)

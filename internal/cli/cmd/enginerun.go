@@ -46,7 +46,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		}
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}
-	door := commandDoor(fl)
+	door := commandDoor(ctx, fl)
 	if door == nil {
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}

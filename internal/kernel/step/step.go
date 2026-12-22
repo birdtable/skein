@@ -126,6 +126,10 @@ func Run(ctx context.Context, l Limits, do func(context.Context) error) error {
 	return why
 }
 
+// Within is whether ctx is a step's, one a round or a Command runs in: a
+// write there waits as a command's does, whatever process it is made in.
+func Within(ctx context.Context) bool { return from(ctx) != nil }
+
 // Guard is do for a goroutine of ctx's step, as errgroup's Go takes one: a
 // panic in it ends the step, and is its error. Outside a step it is do, and a
 // panic ends the process: nothing there would say that a read was lost.

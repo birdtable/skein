@@ -30,7 +30,7 @@ func newFleet(agents ...spec.AgentState) *fleet {
 		messages: map[string]spec.HostMessage{}, timers: map[string]spec.HostTimer{}}
 }
 
-func (f *fleet) Post(_, _, agent string, n spec.InboxNote) error {
+func (f *fleet) Post(_ context.Context, _, _, agent string, n spec.InboxNote) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failPost != nil {
@@ -46,7 +46,7 @@ func (f *fleet) Pending(_, _, agent string) (int, error) {
 	return len(f.inbox[agent]), nil
 }
 
-func (f *fleet) Nudge(_, _, agent string) error {
+func (f *fleet) Nudge(_ context.Context, _, _, agent string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.nudged[agent]++

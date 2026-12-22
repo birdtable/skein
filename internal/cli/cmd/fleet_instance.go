@@ -35,8 +35,8 @@ func readInstance(ctx context.Context, d paths.Dirs, project, name string) (spec
 	return in, err == nil && ok
 }
 
-func writeInstance(d paths.Dirs, in spec.Instance) error {
-	return launchRows(d, func(ctx context.Context, rows spec.LaunchRows) error { return rows.PutInstance(ctx, in) })
+func writeInstance(ctx context.Context, d paths.Dirs, in spec.Instance) error {
+	return launchRowsOf(context.WithoutCancel(ctx), d, func(ctx context.Context, rows spec.LaunchRows) error { return rows.PutInstance(ctx, in) })
 }
 
 func agentState(d paths.Dirs, project, agent string) (string, error) {
@@ -61,8 +61,10 @@ func readLaunched(d paths.Dirs, project, agent string) (string, error) {
 	return l.Session, nil
 }
 
-func writeLaunched(d paths.Dirs, project, agent, session string) error {
-	return launchRows(d, func(ctx context.Context, rows spec.LaunchRows) error {
+// writeLaunched keeps session as the one agent's start launched. It ran
+// already, so ctx's end does not stop the row, only its step being left.
+func writeLaunched(ctx context.Context, d paths.Dirs, project, agent, session string) error {
+	return launchRowsOf(context.WithoutCancel(ctx), d, func(ctx context.Context, rows spec.LaunchRows) error {
 		return rows.PutLaunch(ctx, spec.Launch{Project: project, Agent: agent, Session: session, At: time.Now().UTC()})
 	})
 }

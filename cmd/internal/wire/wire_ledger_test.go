@@ -165,7 +165,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	}
 	if in, err := spec.WiredInbox(); err != nil {
 		t.Errorf("the inbox: %v", err)
-	} else if err := in.Post(state, "acme", "hub", spec.InboxNote{At: time.Now(), From: "builder-2", Text: "builder-2 started"}); err == nil {
+	} else if err := in.Post(t.Context(), state, "acme", "hub", spec.InboxNote{At: time.Now(), From: "builder-2", Text: "builder-2 started"}); err == nil {
 		t.Error("the note to the parent was held with no skein-engine up")
 	}
 

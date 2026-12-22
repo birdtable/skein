@@ -136,7 +136,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 		c.CountMachine(ctx, &w)
 	}
 	c.observeStates(ctx, &w, h, listErr)
-	c.finish(&w, h)
+	c.finish(ctx, &w, h)
 	c.observeEnds(&c.World, h)
 	c.observeCrash(&c.World, h)
 	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads, git's status of a folder, are bounded
@@ -184,11 +184,11 @@ func (c *Crew) begin(ctx context.Context, h Host) (plan.World, map[string]string
 
 // finish is a read's end, what costs little: the ledger's marks and the
 // agents' own, and w kept as the crew's world.
-func (c *Crew) finish(w *plan.World, h Host) {
+func (c *Crew) finish(ctx context.Context, w *plan.World, h Host) {
 	f := c.Roster
 	c.markFromLog(w, h)
 	c.markLaunching(w)
-	c.MarkWithYou()
+	c.MarkWithYou(ctx)
 	c.MarkPastLimit()
 	c.MarkAccount()
 	w.Agents = c.Agents

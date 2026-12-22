@@ -4,7 +4,10 @@ package cmd
 // user manager on Linux, each through the one Service.
 
 import (
+	"context"
 	"os"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
 )
 
 // systemdHere is whether the Engine's host here is systemd's user manager (UseService).
@@ -14,11 +17,14 @@ var systemdHere bool //nolint:gochecknoglobals // the machine's login service, w
 // it: launchd names a job's label to its process, systemd does not.
 const watchUnitVar = "SKEIN_WATCH_UNIT"
 
-// underService is whether this process is project's watch as the Engine
-// runs it: its worker for the fleet (engineFleetVar), which loading again
-// from inside would boot out.
-func underService(project string) bool {
-	return project != "" && os.Getenv(engineFleetVar) == project //nolint:forbidigo // what the Engine told this process
+// underService is whether the work ctx carries is project's watch as the
+// Engine runs it: its worker for the fleet (engineFleetVar, in the
+// environment ctx carries, else the process's), which loading again from
+// inside would boot out. Work that carries none in a process of several
+// fleets is no fleet's worker.
+func underService(ctx context.Context, project string) bool {
+	e, err := environ.From(ctx)
+	return err == nil && project != "" && e.Get(engineFleetVar) == project
 }
 
 // hostName is the Engine's host, as a person reads it.

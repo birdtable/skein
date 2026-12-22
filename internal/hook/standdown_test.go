@@ -23,7 +23,7 @@ import (
 func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Watchers = append(x.d.Watchers, StandDown{Dirs: x.d.Dirs, Says: x.d.Says})
-	r, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now())
+	r, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,10 +44,10 @@ func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 		t.Errorf("the wake told it, and the stop blocked too: %s", x.out.String())
 	}
 	// A new request, not woken, is told by the busy session's Stop.
-	if err := marks.Clear(x.d.Dirs, "acme", "builder-2"); err != nil {
+	if err := marks.Clear(t.Context(), x.d.Dirs, "acme", "builder-2"); err != nil {
 		t.Fatal(err)
 	}
-	if r, err = marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if r, err = marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if x.run(EvStop, "", `{"session_id": "s-1", "stop_hook_active": true}`); x.out.Len() != 0 {
@@ -96,7 +96,7 @@ func TestAHookWithNoWordsLeavesTheStandDownToBeTold(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	says := x.d.Says
 	x.d.Says, x.d.Watchers = nil, []Watcher{StandDown{Dirs: x.d.Dirs}}
-	r, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now())
+	r, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestTheInboxWakeCarriesAStandDown(t *testing.T) {
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	x := newFixture(t, "builder-2", "building")
 	x.d.Watchers = []Watcher{&Inbox{Dirs: x.d.Dirs}, StandDown{Dirs: x.d.Dirs, Says: x.d.Says}}
-	if _, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if _, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	box, _ := inbox.Path(x.d.Dirs, "acme", "builder-2")
@@ -210,7 +210,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 		t.Fatalf("no stop asked, and %d tellings recorded", n)
 	}
 	asked := time.Date(2026, 11, 29, 17, 52, 0, 0, time.UTC)
-	r, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "hub", asked)
+	r, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "hub", Asked: asked})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,14 +220,14 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 	if d := told(); len(d) != 1 || d[0]["via"] != "wake" || d[0]["by"] != "hub" || d[0]["nonce"] != r.Nonce || !strings.Contains(d[0][keyReason].(string), "asked by hub") {
 		t.Fatalf("the wake's telling recorded as %v", d)
 	}
-	if err := marks.Refused(x.d.Dirs, "acme", "builder-2", r); err != nil {
+	if err := marks.Refused(t.Context(), x.d.Dirs, "acme", "builder-2", r); err != nil {
 		t.Fatal(err)
 	}
 	turns("a stop refused")
 	if n := len(told()); n != 1 {
 		t.Fatalf("a refused stop told again: %v", told())
 	}
-	again, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", asked.Add(time.Hour))
+	again, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: asked.Add(time.Hour)})
 	if err != nil || again.Nonce == r.Nonce {
 		t.Fatalf("a new ask after the refusal: %v %v", again, err)
 	}
@@ -250,13 +250,13 @@ func TestTheStopReadsTheStandDownUnderTheRunsFolders(t *testing.T) { //nolint:pa
 	x := newFixture(t, "builder-2", "building")
 	env := x.d.Dirs
 	x.d.Dirs.State = t.TempDir()
-	if _, err := marks.Ask(env, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if _, err := marks.Ask(t.Context(), env, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if x.run(EvStop, "", `{"session_id": "s-1"}`); x.out.Len() != 0 {
 		t.Errorf("a request under the environment's folders blocked the run's Stop: %s", x.out.String())
 	}
-	if _, err := marks.Ask(x.d.Dirs, "acme", "builder-2", "s-1", "operator", time.Now()); err != nil {
+	if _, err := marks.Ask(t.Context(), x.d.Dirs, "acme", "builder-2", marks.Request{Session: "s-1", By: "operator", Asked: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if x.run(EvStop, "", `{"session_id": "s-1"}`); !strings.Contains(x.out.String(), `"decision":"block"`) {
