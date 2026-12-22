@@ -676,12 +676,12 @@ tasks:
     desc: Dependencies against the Go vulnerability database (govulncheck)
     vars:
       GOVULNCHECK: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/govulncheck.mod govulncheck'}
-    cmds: [{task: member, vars: {ID: vuln, CMD: '{{.GOVULNCHECK}} ./...'}}]
+    cmds: [{task: member, vars: {ID: vuln, CMD: '{{shellQuote .GOVULNCHECK}} ./...'}}]
   actionlint:
     desc: The workflows under .github (actionlint), without shellcheck or pyflakes, which differ by machine
     vars:
       ACTIONLINT: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/actionlint.mod actionlint'}
-    cmds: [{task: member, vars: {ID: actionlint, CMD: '{{.ACTIONLINT}} -shellcheck= -pyflakes='}}]
+    cmds: [{task: member, vars: {ID: actionlint, CMD: '{{shellQuote .ACTIONLINT}} -shellcheck= -pyflakes='}}]
   # The binary, once a run, though members of a fan-out need it (25q: four builds at once into one
   # ./skein all went red).
   build:
