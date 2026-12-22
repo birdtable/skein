@@ -171,8 +171,8 @@ func connect(ctx context.Context, path string) (*sql.DB, error) {
 // connectHot is connect, on share, and the connector its
 // connections come from, which keeps the hot statements prepared (hot.go).
 func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sql.DB, *preparing, error) {
-	// The driver reads a configuration from after a ? in the path, as a URL's
-	// query: that one is asOpened alone.
+	// The driver reads what follows a ? in the path as configuration. The
+	// store adds its own there, asOpened, and a caller's path brings none.
 	if strings.ContainsAny(path, "?#") {
 		return nil, nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
 	}

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/duckdb/duckdb-go/v2"
+
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -22,6 +24,9 @@ import (
 // asyncStepLimit is how long one step of the test below may take before it
 // is a hang: each takes seconds at most.
 const asyncStepLimit = 2 * time.Minute
+
+// errGivenUp rolls the interrupted write back.
+var errGivenUp = errors.New("given up")
 
 // ended is do's error, or that it did not end inside asyncStepLimit. A
 // statement no thread runs never returns, so do is left behind then.
@@ -36,11 +41,33 @@ func ended(do func() error) error {
 	}
 }
 
+// interrupted is do's end once its context is cancelled after wait: nil where
+// it ended for that. DuckDB's own interrupt is that end, which the driver
+// gives with no context.Canceled where it falls as the statement is prepared.
+// Where running, only the interrupt is: the statement was under way, not
+// refused before it began.
+func interrupted(ctx context.Context, wait time.Duration, running bool, do func(ctx context.Context) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer time.AfterFunc(wait, cancel).Stop()
+	err := do(ctx)
+	if err == nil {
+		return fmt.Errorf("cancelled after %s, it ended as if it was not", wait)
+	}
+	var stopped *duckdb.Error
+	if errors.As(err, &stopped) && stopped.Type == duckdb.ErrorTypeInterrupt || !running && errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return fmt.Errorf("cancelled after %s, it ended with %w, want an interrupt", wait, err)
+}
+
 // A database on one thread, the caller's, with no async thread beside it
 // still does all the store asks: what DuckDB hands to its async threads, the
 // reads ahead of a scan of its own file and of Parquet, the caller runs. The
 // rows are many row groups, and each read is of a file just opened, so none
-// is answered from memory.
+// is answered from memory. A statement cancelled part way, a read, a write, a
+// copy to Parquet and one a close waits for, ends too, and the database goes
+// on.
 //
 // What it costs when this fails: a read or a write of a fleet's database
 // waits for a thread that is not there and never ends, and the Engine's
@@ -72,6 +99,14 @@ func TestADatabaseWithNoAsyncThreadStillDoesItsWork(t *testing.T) {
 		}
 		return nil
 	}
+	// endless is a read of every pair of rows, which takes hours.
+	const endless = "SELECT sum(length(a.data || b.data)) AS n FROM calls a, calls b"
+	const underWay = 300 * time.Millisecond
+	readOn := func(ctx context.Context) error {
+		var n sql.NullFloat64
+		return w.s.db.QueryRowContext(ctx, endless).Scan(&n)
+	}
+	exec := func(ctx context.Context, q string) error { _, err := w.s.db.ExecContext(ctx, q); return err }
 	var export string
 	for _, step := range []struct {
 		name string
@@ -102,6 +137,61 @@ func TestADatabaseWithNoAsyncThreadStillDoesItsWork(t *testing.T) {
 		}},
 		{"a sort of every row", func() error {
 			return whole("(SELECT * FROM calls ORDER BY data LIMIT 1000000)", rows)
+		}},
+		{"reads interrupted, each of a file just opened", func() error {
+			for _, wait := range []time.Duration{time.Millisecond, 5 * time.Millisecond, 20 * time.Millisecond, underWay} {
+				if err := errors.Join(reopen(), interrupted(ctx, wait, wait == underWay, readOn)); err != nil {
+					return err
+				}
+			}
+			return nil
+		}},
+		{"a write interrupted", func() error {
+			err := w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+				return errors.Join(errGivenUp, interrupted(ctx, underWay, true, func(ctx context.Context) error {
+					_, err := tx.ExecContext(ctx, "CREATE TABLE pairs AS SELECT a.data || b.data AS data FROM calls a, calls b")
+					return err
+				}))
+			})
+			if err == nil {
+				return errors.New("the write committed, want it rolled back")
+			}
+			if err.Error() != errGivenUp.Error() {
+				return fmt.Errorf("the write ended with %w, want %w alone", err, errGivenUp)
+			}
+			var n int
+			if err := w.s.db.QueryRowContext(ctx, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'pairs'").Scan(&n); err != nil {
+				return err
+			}
+			if n != 0 {
+				return errors.New("the interrupted write left its table")
+			}
+			return nil
+		}},
+		{"a copy to Parquet interrupted", func() error {
+			return interrupted(ctx, underWay, true, func(ctx context.Context) error {
+				return exec(ctx, "COPY (SELECT a.data || b.data AS data FROM calls a, calls b) TO '"+
+					strings.ReplaceAll(filepath.Join(folder, "pairs.parquet"), "'", "''")+"' (FORMAT parquet)")
+			})
+		}},
+		{"a close beside a read being interrupted", func() error {
+			// The read holds its connection as the close begins, which
+			// waits for it to be given back.
+			c, err := w.s.db.Conn(ctx)
+			if err != nil {
+				return err
+			}
+			read := make(chan error, 1)
+			go func() {
+				read <- errors.Join(interrupted(ctx, underWay, true, func(ctx context.Context) error {
+					var n sql.NullFloat64
+					return c.QueryRowContext(ctx, endless).Scan(&n)
+				}), c.Close())
+			}()
+			return errors.Join(w.Close(), <-read, open())
+		}},
+		{"a write and a scan after the interrupts", func() error {
+			return errors.Join(write("UPDATE calls SET data = data WHERE id < 1000"), whole("calls", rows))
 		}},
 		{"the ledger's read", func() error {
 			var out bytes.Buffer
