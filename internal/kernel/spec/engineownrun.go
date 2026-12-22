@@ -106,6 +106,11 @@ type EngineRoute struct {
 	CallsMinute int     `json:"calls_minute"`
 	MeanMS      float64 `json:"mean_ms"`
 	MaxMS       float64 `json:"max_ms"`
+	// P50MS and P99MS are the median and the 99th percentile of the
+	// route's latest calls by the asker, at most the last 256: what a
+	// tool call's answer is held to, read under load.
+	P50MS float64 `json:"p50_ms"`
+	P99MS float64 `json:"p99_ms"`
 }
 
 // EngineAskerHeader is the request header that names the command asking.

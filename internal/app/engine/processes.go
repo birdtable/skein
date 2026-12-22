@@ -39,7 +39,8 @@ func processLines(ps []spec.EngineProcess) []string {
 }
 
 // routeLines is the Door calls part of the block: each route by asker, the
-// calls of the last minute and in all, the mean time and the longest.
+// calls of the last minute and in all, the mean time, the median and the
+// 99th percentile of the latest calls, and the longest.
 func routeLines(rs []spec.EngineRoute) []string {
 	ls := []string{"Door calls"}
 	if len(rs) == 0 {
@@ -50,8 +51,8 @@ func routeLines(rs []spec.EngineRoute) []string {
 			ls = append(ls, fmt.Sprintf("  %d more routes by asker", len(rs)-routesShown))
 			break
 		}
-		ls = append(ls, fmt.Sprintf("  %-28s %-26s %d a minute (%d in all) · mean %.1f ms, longest %.1f ms",
-			r.Route, r.Asker, r.CallsMinute, r.Calls, r.MeanMS, r.MaxMS))
+		ls = append(ls, fmt.Sprintf("  %-28s %-26s %d a minute (%d in all) · mean %.1f ms, median %.1f ms, p99 %.1f ms, longest %.1f ms",
+			r.Route, r.Asker, r.CallsMinute, r.Calls, r.MeanMS, r.P50MS, r.P99MS, r.MaxMS))
 	}
 	return ls
 }
