@@ -283,6 +283,16 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	return "", t.loaded > 0 && t.other == 0
 }
 
+// systemDir is the folder d of a Bash line as the system names it, whose
+// separator is sep: where sep is \, Git Bash's /c/repo is C:/repo. Any other
+// d is as it was written.
+func systemDir(d string, sep rune) string {
+	if sep != '\\' || len(d) < 2 || d[0] != '/' || (d[1]|0x20 < 'a' || d[1]|0x20 > 'z') || (len(d) > 2 && d[2] != '/') {
+		return d
+	}
+	return strings.ToUpper(d[1:2]) + ":/" + strings.TrimPrefix(d[2:], "/")
+}
+
 // tally is what a line's pushes were found to be: rosters that load, and
 // everything else.
 type tally struct {
@@ -293,8 +303,8 @@ type tally struct {
 // push judges one git push of the line, whose words from "push" on are
 // words, and is why it is refused, "" when it is not.
 func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
-	at := c.Dir
-	if !filepath.IsAbs(at) {
+	at := systemDir(c.Dir, filepath.Separator)
+	if !filepath.IsAbs(at) && !strings.HasPrefix(at, "/") {
 		at = filepath.Join(in.Cwd, at)
 	}
 	pushes, ok := gate.Pushes(append([]string{"git"}, words...))

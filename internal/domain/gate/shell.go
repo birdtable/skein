@@ -41,13 +41,29 @@ func Commands(line string) ([][]string, error) {
 	}
 	out := make([][]string, 0, len(cmds))
 	for _, c := range cmds {
-		w := c.Words
+		w := Named(c.Words)
 		if len(w) > 0 && path.Base(w[0]) == gitCmd {
 			w = gitGlobals(w)
 		}
 		out = append(out, w)
 	}
 	return out, nil
+}
+
+// Named is words with their program named as a rule names it: a Windows
+// program's .exe, in any case, taken off and its path written with /, so
+// git.exe is git.
+func Named(words []string) []string {
+	const exe = ".exe"
+	if len(words) == 0 {
+		return words
+	}
+	w := words[0]
+	at := len(w) - len(exe)
+	if at <= 0 || !strings.EqualFold(w[at:], exe) {
+		return words
+	}
+	return append([]string{strings.ToLower(strings.ReplaceAll(w[:at], `\`, "/"))}, words[1:]...)
 }
 
 // gitGlobals takes git's options before its subcommand out: -C, -c, and
