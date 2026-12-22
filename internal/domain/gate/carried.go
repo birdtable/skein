@@ -2,7 +2,6 @@ package gate
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/go-shell/shell/bash"
@@ -57,13 +56,12 @@ func read(line string, depth int) ([]bash.Command, error) {
 
 // jobArgv is the command a skein job line runs, nil for any other command.
 func jobArgv(words []string) []string {
-	w := Named(words)
-	if len(w) < 2 || w[0][strings.LastIndexAny(w[0], `/\`)+1:] != "skein" || w[1] != "job" {
+	if len(words) < 2 || Program(words[0]) != "skein" || words[1] != "job" {
 		return nil
 	}
-	i := slices.Index(w, "--")
+	i := slices.Index(words, "--")
 	if i < 0 {
 		return nil
 	}
-	return w[i+1:]
+	return words[i+1:]
 }

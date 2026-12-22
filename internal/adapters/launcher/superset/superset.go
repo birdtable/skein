@@ -649,15 +649,55 @@ func (s *Launcher) retire(ctx context.Context, project string, h spec.Handle, se
 
 // Send types text into the terminal, submitted.
 func (s *Launcher) Send(ctx context.Context, h spec.Handle, text string) error {
-	term, err := s.terminal(h)
+	term, err := s.typedAt(h)
 	if err != nil {
 		return err
 	}
-	if term == "" {
-		return fmt.Errorf("superset's handle for %s has no terminal: read it again with List", h.Agent)
-	}
 	_, err = s.Run(ctx, []string{"superset", "terminals", "send", "--local", "--workspace", h.Key, "--terminal", term, "--text", text})
 	return err
+}
+
+// Screen is the text h's terminal shows, as superset terminals read gives it.
+func (s *Launcher) Screen(ctx context.Context, h spec.Handle) (string, error) {
+	term, err := s.typedAt(h)
+	if err != nil {
+		return "", err
+	}
+	out, err := s.Run(ctx, []string{"superset", "terminals", "read", "--local", "--workspace", h.Key, "--terminal", term, "--json"})
+	if err != nil {
+		return "", err
+	}
+	var got struct {
+		Text *string `json:"text"`
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		return "", fmt.Errorf("reading what superset's terminal shows: %w", err)
+	}
+	if got.Text == nil {
+		return "", errors.New("reading what superset's terminal shows: the answer holds no text")
+	}
+	return *got.Text, nil
+}
+
+// PressEnter presses Enter in h's terminal.
+func (s *Launcher) PressEnter(ctx context.Context, h spec.Handle) error {
+	return step.Act(ctx, func(ctx context.Context) error {
+		term, err := s.typedAt(h)
+		if err != nil {
+			return err
+		}
+		_, err = s.Run(ctx, []string{"superset", "terminals", "send", "--local", "--workspace", h.Key, "--terminal", term, "--keys", "enter"})
+		return err
+	})
+}
+
+// typedAt is the terminal h's keys go to, refused where h holds none.
+func (s *Launcher) typedAt(h spec.Handle) (string, error) {
+	term, err := s.terminal(h)
+	if err == nil && term == "" {
+		err = fmt.Errorf("superset's handle for %s has no terminal: read it again with List", h.Agent)
+	}
+	return term, err
 }
 
 func (s *Launcher) terminal(h spec.Handle) (string, error) {

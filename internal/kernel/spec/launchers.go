@@ -33,6 +33,7 @@ type Launchers struct {
 	factories map[string]LauncherFactory
 	runners   map[string]Runner
 	job       JobHost
+	signals   SignalBlock            // signalblock.go
 	runtimes  map[string]RuntimeCaps // runtime_caps.go
 	armer     HookArmer              // hooks.go
 	hookReads HookReads              // hooks.go
@@ -102,11 +103,8 @@ func (l *Launchers) Runner(name string) Runner {
 func (l *Launchers) SetJobHost(h JobHost) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	switch {
-	case h == nil:
-		return errors.New("a job host is registered with a host")
-	case l.job != nil:
-		return errors.New("the job host is registered twice")
+	if err := registerable("job host", h == nil, l.job != nil); err != nil {
+		return err
 	}
 	l.job = h
 	return nil

@@ -563,7 +563,7 @@ func rosterless(c *cobra.Command) bool {
 		top = top.Parent()
 	}
 	switch top.Name() {
-	case names.Engine, names.Init, names.Projects, names.Job, names.Forge, names.Export, names.Backup, names.TUI, names.Version, "help", "completion":
+	case names.Engine, names.Init, names.Projects, names.Job, names.Forge, names.Confine, names.Export, names.Backup, names.TUI, names.Version, "help", "completion":
 		return true
 	case names.Restore:
 		return given("machine")

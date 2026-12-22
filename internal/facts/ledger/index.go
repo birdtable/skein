@@ -27,6 +27,7 @@ func newFolds() *folds { return &folds{Ran: spec.No, Clean: spec.Unread} }
 
 // add is f with l, one of its agent's lines, read.
 func (f *folds) add(l Line) {
+	f.Remote = f.Remote.with(l)
 	start := l.Action == Started || l.Action == Resumed || l.Action == Adopted
 	f.runs(l, start)
 	f.holds(l)
@@ -59,7 +60,7 @@ func (f *folds) runs(l Line, start bool) {
 	switch {
 	case start:
 		f.Unended = append(f.Unended, l.At)
-		f.Relinked, f.Asked, f.Finished, f.Fresh, f.Account = "", false, false, false, ""
+		f.Asked, f.Finished, f.Fresh, f.Account = false, false, false, ""
 		f.Ran, f.Clean, f.LastStart = spec.Yes, spec.No, l.At
 	case l.Action == Closed || l.Action == Parked || l.Action == Requested || l.Action == Expired:
 		f.Unended = nil
@@ -73,8 +74,6 @@ func (f *folds) runs(l Line, start bool) {
 // park asked, an exit, a queued start and how it was asked for.
 func (f *folds) holds(l Line) {
 	switch l.Action {
-	case Relinked:
-		f.Relinked = l.Account
 	case Requested, Parked:
 		f.Asked = true
 	case Closed:
@@ -290,7 +289,7 @@ func (x *Index) Ending(agent string) (asked, finished bool) {
 // RunsOf is RunsOf of the lines fed, its Unended a slice of its own.
 func (x *Index) RunsOf(agent string) Runs {
 	f := x.of(agent)
-	return Runs{Last: f.LastRan, Unended: slices.Clone(f.Unended), Relinked: f.Relinked}
+	return runs(f.LastRan, slices.Clone(f.Unended), f.Remote)
 }
 
 // Ended is Ended of the lines fed.

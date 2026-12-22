@@ -9,6 +9,35 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.5.2 (22 December 2026)
+
+skein does much less while nothing happens, and it runs on Windows itself for the first time, as a preview.
+
+This is the first 0.5 to download. v0.5.0 and v0.5.1 have a tag and were never published: v0.5.0's release run was red on macOS, and v0.5.1's Engine for ARM Linux did not link. What they changed is new here too, and their own notes say it, [v0.5.0's](https://github.com/birdtable/skein/blob/v0.5.0/.changes/v0.5.0.md) and [v0.5.1's](https://github.com/birdtable/skein/blob/v0.5.1/.changes/v0.5.1.md). The list below is what came after them.
+
+- **The Engine starts again after a crash.** On Linux and macOS a kill, a crash or a power cut left a socket file behind, and no Engine started until a person removed it.
+- **Idle agents come back to Remote Control.** After a switch of account, skein links them again by itself. This has not been tried with a real switch yet.
+- **On macOS a heavy job can signal only its own processes.** A job that restarts or deploys something there needs `signals_outside = true` in machine.toml.
+- **A push from a folder made in the same line is refused**, for an agent, whatever the phase: make the folder in a call of its own, then push.
+- **Each fleet still has its own worker process**, as before. Don't set `SKEIN_ENGINE_LOOPS`: no agent starts with it.
+
+skein and skein-engine speak door 45: install both together, since a pair of different releases refuse each other, and restart the Engine after you update.
+
+**Before you update: make a backup.** The first 0.5 raises the version of skein's databases the first time its Engine opens them, and an older skein-engine does not start on them. To be able to go back, run `skein backup --to <folder> --apply` first, with the version you have. To go back, `skein restore` is not enough, since it needs the older Engine running. Stop the Engine (`skein engine stop --apply`), put the older programs in place and check the Engine is still stopped. In skein's state folder (`~/.local/state/skein`, or `$XDG_STATE_HOME/skein`), move `_machine/machine.duckdb` and each `<project>/fleet.duckdb`, with any `.wal` file beside them, somewhere safe. Copy the backup's `machine-<time>.duckdb` to `_machine/machine.duckdb` and each `fleet-<project>-<time>.duckdb` to `<project>/fleet.duckdb`. Then run `skein engine start --apply`. What was recorded since the backup is not in it.
+These steps come from reading the code; nobody has tried them from end to end yet.
+
+- Fix: on Windows skein waits, for a bounded time, until a command it ended has exited. Before, the command could still write to a file for a moment.
+- On macOS a command run by `skein job` can signal only the processes of its own run, so a test that kills by a wrong number no longer ends skein, your agents' sessions or your terminals. Where macOS can't hold a command to that, `skein job` refuses to run it and says why. Inside such a run macOS also refuses `ps`, `sudo` and a program that starts a sandbox of its own. A job that has to signal other processes, a restart or a deploy, sets `signals_outside = true` under its `[jobs.<name>]` in machine.toml.
+- On Linux and Windows a job runs as before, and `skein job` now says in one line that its command can signal any process of yours.
+- A start is no longer refused for memory that running agents already hold: only a start still coming up is counted on top of what the machine reads.
+- A list of sessions that tmux could not give is now unread, not a list with no sessions in it.
+- Fix: a `[jobs]` rule that holds a command, and the answer to a denied `pkill` or `killall`, know their program in any case. An `except` or `proves` rule still names its program as it is written.
+- The push gate reads a line's folders, wrappers and shells through go-shell v0.4.0. A line with `env.exe` or `bash.exe` in it is read as one with `env` or `bash` is, where v0.5.1 asked for the lower-case name. Two names of one folder, by a link, a `..` or another letter case, are compared by the disk. An agent's push from a folder the same line makes is refused, whatever the phase: make the folder in a call of its own, then push.
+- `skein engine` no longer names itself as why the Engine is up. A round of the Engine's rest that
+  fell while it was answering could say "skein engine is connected" in place of the real reason, or of
+  when it stops.
+- After a switch of account skein links each idle agent to Remote Control again without a person. Claude Code 2.1.347 stopped taking a name after `/remote-control`, so skein's line reached agents as a message and linked nothing. skein now types the bare line, answers the "Enable Remote Control" dialog on tmux, ssh and Superset, and logs `relinked` only once it sees the link. The agent comes back under its own name; with `approve_moves` on, skein then parks and resumes it to give back `<project> · <agent>`. `plan` and `status` name each agent with no link or the short name, and `status` says when a session waits for you to choose its account. This has not been tried with a real switch yet.
+- Fix: on Linux and macOS the Engine starts again after a crash or a kill. Before, the socket the old one left behind made each new Engine refuse to start until a person removed it. A socket that a program still answers at is refused as before.
 ## v0.5.1 (22 December 2026)
 
 skein does much less while nothing happens, and it runs on Windows itself for the first time, as a preview.

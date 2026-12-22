@@ -52,20 +52,21 @@ func Commands(line string) ([][]string, error) {
 var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 
 // Named is words with a Windows program's .exe, in any case, taken off its
-// program, so a rule for gh holds gh.exe. The path stays as the line wrote
-// it, since a rule may name it; git alone, which the gate reads itself, is
-// git by any path and in any case, with .exe or without, since a Windows or
-// macOS disk finds it so.
+// program, with the dots and spaces after it that Windows drops, so a rule
+// for gh holds gh.exe. The path stays as the line wrote it, since a rule may
+// name it; git alone, which the gate reads itself, is git however the line
+// names it (Program).
 func Named(words []string) []string {
 	const exe = ".exe"
 	if len(words) == 0 {
 		return words
 	}
 	w := words[0]
-	if at := len(w) - len(exe); at > 0 && strings.EqualFold(w[at:], exe) {
-		w = w[:at]
+	bare := strings.TrimRight(w, ". ")
+	if at := len(bare) - len(exe); at > 0 && strings.EqualFold(bare[at:], exe) {
+		w = bare[:at]
 	}
-	if strings.EqualFold(w[strings.LastIndexAny(w, `/\`)+1:], gitCmd) {
+	if Program(w) == gitCmd {
 		w = gitCmd
 	}
 	if w == words[0] {

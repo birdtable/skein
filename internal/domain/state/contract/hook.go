@@ -64,10 +64,8 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 			d.State, d.Note = Working, BackgroundNote(h.Background)
 		case hasTurn == spec.No:
 			d.State = Starting
-		case h.Kind == HookTurnError && h.Detail == TurnLimit:
-			// the account's limit ended the turn: limited until its reset,
-			// which the account's reading says (LimitAs)
-			d.Note = LimitNote
+		case h.Kind == HookTurnError:
+			d.State, d.Note = failed(h.Detail)
 		}
 	case HookTurnStart:
 		d.State = Working
@@ -82,8 +80,12 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 			// the nudge comes while background tasks run too
 			d.State, d.Note = Working, BackgroundNote(h.Background)
 		case h.Detail == "idle":
-			// the runtime's own nudge that the session sat at its prompt
+			// the runtime's own nudge that the session sat at its prompt,
+			// which changes nothing of how its last turn ended
 			d.State = Idle
+			if h.Turn == HookTurnError {
+				d.State, d.Note = failed(h.TurnWhy)
+			}
 		case !wait:
 			return Derived{}, false
 		default:
@@ -99,6 +101,18 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 	return d, true
 }
 
+// failed is the state and note of a session whose last turn failed for why.
+func failed(why string) (State, string) {
+	switch why {
+	case TurnLimit:
+		// limited until the account's reset, which its reading says (LimitAs)
+		return Idle, LimitNote
+	case TurnAccount:
+		return WaitingOnYou, AccountNote
+	}
+	return Idle, ""
+}
+
 // A HookReading is the last hook event a session's runtime sent: which
 // session, its kind and detail, when, and whether a tool's end followed it
 // (the index's names). Tool is when the session's last tool event came, zero
@@ -111,11 +125,12 @@ type HookReading struct {
 	ToolAfter bool
 	Tool      time.Time
 	// Turn is the kind of the session's last event of HookTurns, TurnAt
-	// when it came, and Background how many background tasks it said still
+	// when it came, TurnWhy its why, and Background how many background tasks it said still
 	// run. Asked is the moment the reading speaks for: the read's now, or a
 	// past snapshot's moment.
 	Turn       string
 	TurnAt     time.Time
+	TurnWhy    string
 	Background int
 	Asked      time.Time
 }

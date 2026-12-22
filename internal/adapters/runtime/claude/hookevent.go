@@ -37,17 +37,25 @@ type payload struct {
 	StopActive     bool            `json:"stop_hook_active"`
 	Background     json.RawMessage `json:"background_tasks"`
 	Error          string          `json:"error"`
-	FilePath       string          `json:"file_path"`
-	Trigger        string          `json:"trigger"`
-	Reason         string          `json:"reason"`
-	AgentID        string          `json:"agent_id"`
-	AgentType      string          `json:"agent_type"`
+	// LastText is the last thing the session said, which on a failed turn is
+	// the error's own words.
+	LastText  string `json:"last_assistant_message"`
+	FilePath  string `json:"file_path"`
+	Trigger   string `json:"trigger"`
+	Reason    string `json:"reason"`
+	AgentID   string `json:"agent_id"`
+	AgentType string `json:"agent_type"`
 	// CommandName and CommandArgs are a typed command's, on
 	// UserPromptExpansion: its name as the runtime resolved it and the rest
 	// of the line.
 	CommandName string `json:"command_name"`
 	CommandArgs string `json:"command_args"`
 }
+
+// otherAccount begins what Claude Code answers in a session whose stored
+// login is no longer the machine's, after a switch of account. The turn's
+// error type, invalid_request, is many errors', so the words tell it.
+const otherAccount = "This session belongs to another account"
 
 // ReadEvent reads one payload from r, bounded by MaxInput, and parses it.
 // Empty input is an empty event, which every handler reads as nothing
@@ -87,6 +95,7 @@ func ParseEvent(raw []byte) (spec.Event, error) {
 		Background: backgroundCount(p.Background), Error: p.Error, File: p.FilePath,
 		Trigger: p.Trigger, Reason: p.Reason, Agent: p.AgentID, AgentType: p.AgentType,
 	}
+	e.OtherAccount = p.Event == "StopFailure" && strings.HasPrefix(strings.TrimSpace(p.LastText), otherAccount)
 	e.Command, e.Target = toolReads(p.ToolInput)
 	e.Send = sendOf(p.ToolInput)
 	e.Result = resultOf(p.ToolResponse)

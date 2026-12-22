@@ -141,7 +141,7 @@ func printActs(to *look.Session, p plan.Plan, told func(string) bool) {
 			if told(fmt.Sprintf("%s %s  %s", a.Do, a.Agent, a.Reason)) {
 				to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
 			}
-		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park: // an arm named by the start it goes ahead of, as the JSON names it
+		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park || a.Do == plan.Relink: // an arm named by the start it goes ahead of, as the JSON names it
 			to.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
 		}
 	}

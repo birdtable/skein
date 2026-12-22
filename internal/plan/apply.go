@@ -67,9 +67,11 @@ type Deps struct {
 	// tells a parent once when an agent it waited on leaves the queue and
 	// starts.
 	Tell func(ctx context.Context, parent, agent, text string) error
-	// Pause waits d between two reads of a pane while a relink looks for the
-	// Remote Control panel its line opens. Unset, a relink reads the pane
-	// once and does not wait for a panel that is not yet drawn.
+	// Link is the Remote Control link of agent's session, o, as the runtime's
+	// record holds it now, "" for none or one not read.
+	Link func(ctx context.Context, agent string, o Observed) string
+	// Pause waits d between two reads of a pane while a relink looks for its
+	// link. Unset, it reads on without a wait.
 	Pause func(ctx context.Context, d time.Duration)
 	// Sleep is act, a Sleep action for a, as o observed it: the
 	// request and the asleep hold, or the close of one that has settled,
@@ -227,6 +229,7 @@ func (d Deps) claim(ctx context.Context, acts []Action) (map[string]bool, func()
 // ahead of the starts recorded in pr.
 func (d Deps) each(ctx context.Context, project string, acts []Action, by map[string]Agent, obs map[string]Observed, pr prepared) []Result {
 	var out []Result
+	var links []Action
 	for _, act := range acts {
 		switch {
 		case act.Prepares():
@@ -240,12 +243,12 @@ func (d Deps) each(ctx context.Context, project string, acts []Action, by map[st
 		case act.Do == Park && d.Park != nil:
 			out = append(out, d.down(ctx, project, d.Park, by[act.Agent], act, obs[act.Agent]))
 		case act.Do == Relink && d.Launcher != nil:
-			out = append(out, d.relink(ctx, project, act, obs[act.Agent]))
+			links = append(links, act)
 		case act.Starts():
 			out = append(out, d.started(ctx, project, by[act.Agent], act, obs))
 		}
 	}
-	return out
+	return append(out, d.relinks(ctx, project, links, obs)...)
 }
 
 // started is act, a start of a, done and logged as Apply does each.
@@ -399,84 +402,6 @@ func (d Deps) include(ctx context.Context, project string, act Action) error {
 		d.log(ctx, project, act.Agent, spec.LedgerIncluded, strings.Join(copied, ", ")+" into "+act.Include.Dir)
 	}
 	return nil
-}
-
-// relink types the line that links act's session to Remote Control again
-// through its launcher, and logs it with the account it links on, so the
-// next round reads the run linked there and types nothing more. A launcher
-// that cannot type logs the same line naming the loss instead, once, and the
-// agent's next start links it; any other failure is logged, and the next
-// round tries again.
-func (d Deps) relink(ctx context.Context, project string, act Action, o Observed) Result {
-	line := spec.RemoteControlCommand(project, act.Agent)
-	r, why := Result{Agent: act.Agent, Did: "typed " + line}, act.Reason
-	typed := false
-	switch err := d.Launcher.Send(ctx, o.Handle, line); {
-	case err == nil:
-		typed = true
-	case errors.Is(err, spec.ErrNotSupported):
-		r.Did = "Remote Control lost: its launcher cannot type into a session"
-		why = fmt.Sprintf("Remote Control lost: its home's account moved to %s, and its launcher cannot type %s into it; its next start links it again", act.Acct.Label, line)
-	case err != nil:
-		r.Did, r.Err = "", "relink: "+err.Error()
-		d.log(ctx, project, act.Agent, spec.LedgerFailed, r.Err)
-		return r
-	}
-	if typed {
-		if open := d.closePanel(ctx, o.Handle); open != "" {
-			why += "; " + open
-			r.Err = "relink: " + open
-			d.log(ctx, project, act.Agent, spec.LedgerFailed, r.Err)
-		}
-	}
-	d.write(ctx, spec.LedgerLine{Project: project, Agent: act.Agent, Action: spec.LedgerRelinked, Reason: why, Account: act.Acct.Label})
-	return r
-}
-
-// panelReads is how many times closePanel reads a pane for the panel, and
-// panelWait the pause between two reads.
-const (
-	panelReads = 8
-	panelWait  = 250 * time.Millisecond
-)
-
-// closePanel closes the Remote Control panel the line just typed opened, if
-// the launcher can read the pane: it presses Enter, which takes the panel's
-// default, Continue, and reads the pane again until the panel is gone. It
-// presses nothing else, so never Disconnect. It says what is left to a
-// person, "" when the panel is closed or never showed, or the launcher
-// cannot read a pane.
-func (d Deps) closePanel(ctx context.Context, h spec.Handle) string {
-	sc, ok := spec.ScreenOf(d.Launcher)
-	if !ok {
-		return ""
-	}
-	pressed := false
-	for range panelReads {
-		screen, err := sc.Screen(ctx, h)
-		switch {
-		case err != nil && errors.Is(err, spec.ErrNotSupported):
-			return ""
-		case err != nil:
-			return "its pane could not be read for the Remote Control panel: " + err.Error()
-		case spec.RemotePanelOpen(screen):
-			if !pressed {
-				if err := sc.PressEnter(ctx, h); err != nil {
-					return "Enter could not be pressed in the Remote Control panel: " + err.Error()
-				}
-				pressed = true
-			}
-		case pressed || d.Pause == nil:
-			return ""
-		}
-		if d.Pause != nil {
-			d.Pause(ctx, panelWait)
-		}
-	}
-	if pressed {
-		return "the Remote Control panel is still open after Enter; a person selects Continue"
-	}
-	return ""
 }
 
 // down is a Sleep or a Park of a by do, its failure logged.
@@ -747,7 +672,7 @@ func (d Deps) keepLaunch(ctx context.Context, project string, a Agent, act Actio
 	if a.Instance {
 		ticket = spec.TicketOf(a.Why)
 	}
-	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: l.did, Reason: act.Reason + before, Config: a.Effective.Hash, Session: l.session, Ticket: ticket, PastLimit: act.PastLimit})
+	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: l.did, Reason: act.Reason + before, Config: a.Effective.Hash, Session: l.session, Ticket: ticket, Account: act.Acct.Label, PastLimit: act.PastLimit})
 }
 
 // setup starts the setup step a start names beside its session h, and says

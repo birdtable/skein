@@ -61,16 +61,20 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 	return age, age >= limit
 }
 
-// Park is a round's park of a, for the start act names: the hold,
+// Park is a round's park of a, for the start act names or for its own link
+// to Remote Control: the hold,
 // then the close and its line, one act of ctx's step, in the round that
 // planned it. A failed close lets the hold go, and it runs on.
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
 	if why := c.stillIdle(ctx, a, o, "was parked"); why != "" {
 		return LeftAsItWas + why, nil
 	}
-	holds := c.Stand.Holds()
+	holds, whom, did := c.Stand.Holds(), "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), "parked to make room"
+	if act.Relinks {
+		whom, did = plan.RelinkHold, "parked "+plan.RelinkHold
+	}
 	if err := step.Act(ctx, func(ctx context.Context) error {
-		if err := holds.HoldParked(ctx, a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()); err != nil {
+		if err := holds.HoldParked(ctx, a.Name, plan.BySkein, whom, c.Now()); err != nil {
 			return fmt.Errorf("holding it parked: %w", err)
 		}
 		if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
@@ -83,7 +87,7 @@ func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.O
 		return "", err
 	}
 	c.Stand.Gone(a.Name)
-	return "parked to make room", nil
+	return did, nil
 }
 
 // ParkAtPrompt holds a parked and closes it at its prompt, in the fleet's

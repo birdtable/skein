@@ -251,6 +251,7 @@ func (c *Crew) HoldStopped(ctx context.Context) error {
 			// Closed at its prompt: down, it is on-demand, and its
 			// next start resumes it.
 			c.Agents[i].Parked, c.Agents[i].OnDemand = true, true
+			c.Agents[i].Relinking = h.By == plan.BySkein && h.For == plan.RelinkHold
 			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok:
 			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",

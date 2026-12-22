@@ -9,8 +9,10 @@ package loop
 // memory row in the machine's room, written under the turn. Then it lets
 // the turn go and launches. The next fleet's count, under the turn, counts
 // a claim whose session is not listed yet as a place taken, and reserves
-// the memory of every row younger than Settle, so a claim stops a second
-// taker while the first launch is still being made. A launch is a worktree
+// the memory of every claim younger than Settle, so a claim stops a second
+// taker while the first launch is still being made. A claim is a memory row
+// with no login row of its Since: a round writes both for an agent that runs,
+// at one instant, and that agent's memory is in the machine's reading. A launch is a worktree
 // and a launcher's start, up to tens of seconds; the turn is a count and a
 // row, and no fleet waits on another's launch.
 
@@ -97,6 +99,12 @@ func (t RoomTurn) Take(ctx context.Context, a plan.Agent, act plan.Action) (func
 		return nil, &plan.RoomRefusal{Guard: first.Guard, Reason: first.Reason + ", read again as it launched"}
 	}
 	holder := spec.RoomHolder(t.Project, a.Name)
+	// rows left by a session that ran would keep their Since under the claim,
+	// and pass for a round's; one not let go only leaves that
+	for _, resource := range []string{spec.RoomMemory, spec.RoomLogin} {
+		//nolint:errcheck // a room that cannot release refuses the claim below
+		_ = t.Room.ReleaseRoom(ctx, t.Machine, resource, holder)
+	}
 	claim := spec.RoomHolding{Machine: t.Machine, Resource: spec.RoomMemory, Holder: holder, Project: t.Project, Amount: max(act.Bytes, 0), Since: t.Now()}
 	if err := t.Room.HoldRoom(ctx, claim); err != nil {
 		return nil, &plan.RoomRefusal{Guard: spec.GuardMachine, Reason: "unread: " + a.Name + "'s place on the machine was not claimed, so a second start could take it: " + err.Error()}
@@ -111,7 +119,7 @@ func (t RoomTurn) Take(ctx context.Context, a plan.Agent, act plan.Action) (func
 
 // read is a's start as the machine's guards read it now: every project's
 // sessions counted, with every claim whose session is not listed yet, and
-// the memory of the rows younger than Settle reserved. unread says what
+// the memory of the claims younger than Settle reserved. unread says what
 // could not be read.
 func (t RoomTurn) read(ctx context.Context, a plan.Agent) (contract.Start, string) {
 	f := &contract.Fleet{MachineBy: map[string]int{}}
@@ -142,8 +150,15 @@ func (t RoomTurn) read(ctx context.Context, a plan.Agent) (contract.Start, strin
 		return s, "the places and memory the machine's starts claimed: " + err.Error()
 	}
 	since, own := t.Now().Add(-Settle), spec.RoomHolder(t.Project, a.Name)
+	logins := map[string]time.Time{}
 	for _, r := range rows {
-		if r.Resource != spec.RoomMemory || !r.Since.After(since) || r.Holder == own {
+		if r.Resource == spec.RoomLogin {
+			logins[r.Holder] = r.Since
+		}
+	}
+	for _, r := range rows {
+		ran, running := logins[r.Holder]
+		if r.Resource != spec.RoomMemory || !r.Since.After(since) || r.Holder == own || (running && ran.Equal(r.Since)) {
 			continue
 		}
 		f.Reserved += r.Amount

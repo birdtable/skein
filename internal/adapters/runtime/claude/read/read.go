@@ -35,6 +35,7 @@ type record struct {
 	StartedAt       int64  `json:"startedAt"`
 	StatusUpdatedAt int64  `json:"statusUpdatedAt"`
 	Version         string `json:"version"`
+	RemoteLink      string `json:"bridgeSessionId,omitempty"`
 	Kind            string `json:"kind,omitempty"`
 	WaitingFor      string `json:"waitingFor,omitempty"`
 	ShortID         string `json:"id,omitempty"`

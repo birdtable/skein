@@ -66,6 +66,11 @@ jobs:
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
         {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
+      # The image both Linux engines are linked in, Ubuntu 24.04's. Its libc.a reaches the program's
+      # table of addresses (the GOT) at any size. On arm64 the libc.a of go-release's own default,
+      # Ubuntu 22.04, reaches only the first 4,096 entries, fewer than DuckDB needs, and v0.5.1's engine
+      # did not link there. long-runs.yml's dry run names the same image.
+      engine-image: buildpack-deps:noble@sha256:a0d10ee2f90330d0edd3cd4031828cae6c68b40b1b735b015e99481dcf91a2bb
       engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
       # GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its
       # before hook writes THIRD_PARTY_NOTICES and stops on a licence off the list.

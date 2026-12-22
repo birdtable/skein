@@ -68,13 +68,17 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	}
+	signals, err := jobs.SignalsOf(o.Name, j, spec.Wired.SignalBlock())
+	if err != nil {
+		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+	}
 	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
 	defer stop()
 	project, agent, kind := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	// a slot file is read by every agent on the machine, so it holds the command masked
 	command, masked := jobs.MaskedCommand(o.Argv)
 	s := jobs.Spec{Dir: dir, Slots: j.Slots, Holder: jobs.Holder{Job: o.Name, Project: project, Agent: agent, Kind: kind,
-		Priority: jobs.Priority(j, agent, kind), PID: os.Getpid(), Command: command, Shell: shell}}
+		Priority: jobs.Priority(j, agent, kind), PID: os.Getpid(), Command: command, Shell: shell, Unconfined: signals.Open}}
 	// job's own lines go where its command's stderr goes
 	_, errOut := Console().Passthrough()
 	tellf := func(format string, a ...any) { _, _ = fmt.Fprintf(errOut, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
@@ -82,7 +86,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell}))
+		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals}))
 	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
@@ -98,7 +102,8 @@ func Job(d paths.Dirs, o JobOptions) int {
 	}
 	take.Taken(ctx, h.Slot, tellf)
 	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell}, h.RecordTree)
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell, Signals: signals}, h.RecordTree)
+	take.Unconfined(signals.Open)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)
@@ -149,11 +154,14 @@ func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
 		st := q.Status
 		con.Log("%s", con.Bold(q.Title())+con.Note(fmt.Sprintf(": %d of %d slots free, %d waiting; in turn: %s", st.Free, q.Rule.Slots, len(st.Waiting), jobs.Order(q.Rule))))
 		for _, h := range st.Holders {
-			con.Info("%s%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Bold(q.StallNote(h, time.Now())), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command+jobs.ShellMark(h)))
+			con.Info("%s%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Bold(q.StallNote(h, time.Now())), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command+jobs.ShellMark(h)+jobs.OpenMark(h)))
 		}
 		for i, h := range st.Waiting {
 			con.Info("%s%s%s", con.Column(ordinal(i+1), 10), con.Column(h.Who(), 24), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+", "+q.Why(h)+": "+q.Asked(h)+h.Command))
 		}
+	}
+	for _, l := range jobs.OutsideJobs(all) {
+		con.Log("%s", con.Note(l))
 	}
 	if masked > 0 {
 		con.Log("%s", con.Note(jobs.MaskedNote(masked)))

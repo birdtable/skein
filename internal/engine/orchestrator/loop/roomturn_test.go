@@ -303,3 +303,66 @@ func BenchmarkTheWakeFilterForEachMoveOfAnotherFleet(b *testing.B) {
 		_, _ = plan.Frees(moves[i%2])
 	}
 }
+
+// Only a start's own claim is memory and a place to come: a row a round
+// wrote for an agent that runs, beside its login, is in the machine's free
+// memory already.
+//
+// What it costs when this fails: the memory of every running session is
+// counted twice for Settle, and a start is refused on a machine with room.
+func TestOnlyAStartsClaimIsReserved(t *testing.T) {
+	t.Parallel()
+	room := &speccontract.Kept{}
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	hold := func(resource, agent string, amount int64, since time.Time) {
+		t.Helper()
+		if err := room.HoldRoom(t.Context(), spec.RoomHolding{Machine: "box", Resource: resource,
+			Holder: spec.RoomHolder("acme", agent), Project: "acme", Amount: amount, Since: since}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// running: the round wrote both rows at once
+	hold(spec.RoomMemory, "running", 1, now.Add(-time.Second))
+	hold(spec.RoomLogin, "running", 1, now.Add(-time.Second))
+	// launching: a claim, no login yet
+	hold(spec.RoomMemory, "launching", 10, now.Add(-time.Second))
+	// coming up: a claim a round has since seen running
+	hold(spec.RoomMemory, "coming", 100, now.Add(-time.Minute))
+	hold(spec.RoomLogin, "coming", 1, now.Add(-time.Second))
+	turn := RoomTurn{Room: room, Machine: "box", Project: "acme", Launcher: fakelauncher.New(), Now: func() time.Time { return now }}
+	s, unread := turn.read(t.Context(), plan.Agent{Name: "next"})
+	if unread != "" {
+		t.Fatal(unread)
+	}
+	if s.Fleet.Reserved != 110 || s.Fleet.Machine != 2 {
+		t.Errorf("reserved %d and %d places, want 110 and 2: the claims of launching and coming", s.Fleet.Reserved, s.Fleet.Machine)
+	}
+}
+
+// A start's claim is new though rows of the agent's last session are still
+// held: it is reserved from now.
+//
+// What it costs when this fails: a restart after a crash reserves nothing,
+// and a second fleet takes its place while it comes up.
+func TestAClaimOverAnEndedSessionsRowsIsReserved(t *testing.T) {
+	t.Parallel()
+	room := &speccontract.Kept{}
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	for _, resource := range []string{spec.RoomMemory, spec.RoomLogin} {
+		if err := room.HoldRoom(t.Context(), spec.RoomHolding{Machine: "box", Resource: resource,
+			Holder: spec.RoomHolder("acme", "back"), Project: "acme", Amount: 1, Since: now.Add(-time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	turn := RoomTurn{Room: room, Machine: "box", Project: "acme", Launcher: fakelauncher.New(),
+		Locker: &machine.Fake{}, Path: "/state/_machine/room.lock", Guards: new(contract.Registry), Now: func() time.Time { return now }}
+	if _, err := turn.Take(t.Context(), plan.Agent{Name: "back"}, plan.Action{Bytes: 7}); err != nil {
+		t.Fatal(err)
+	}
+	other := turn
+	other.Project = "tidy"
+	s, unread := other.read(t.Context(), plan.Agent{Name: "next"})
+	if unread != "" || s.Fleet.Reserved != 7 {
+		t.Errorf("reserved %d (%s), want the claim's 7", s.Fleet.Reserved, unread)
+	}
+}

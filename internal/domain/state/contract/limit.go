@@ -11,6 +11,15 @@ import (
 // Engine continues (internal/watch, Continue).
 const TurnLimit = "rate_limit"
 
+// TurnAccount is a failed turn's why when the session belongs to an account
+// the machine has left, and AccountNote its agent's note: nothing was sent,
+// and Claude Code asks which account to use at the next message, which a
+// person answers.
+const (
+	TurnAccount = "other_account"
+	AccountNote = "its account was switched: type any message in its session and choose the account to use"
+)
+
 // LimitPrefix begins a limited agent's note, and LimitNote is the note of
 // one whose reset was not read: limited, never idle (R5).
 const (
