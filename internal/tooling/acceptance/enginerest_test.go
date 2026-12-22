@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/store"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -52,11 +53,11 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 	if err := os.MkdirAll(filepath.Dir(conf), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for file, body := range map[string]string{
-		roster: "[project]\nname = \"tidy\"\n",
-		conf:   "[engine]\nrest_after = \"" + restGrace.String() + "\"\n",
+	for file, body := range map[string][]byte{
+		roster: []byte("[project]\nname = \"tidy\"\n"),
+		conf:   enginetest.Machine("[engine]\nrest_after = \"" + restGrace.String() + "\"\n"),
 	} {
-		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+		if err := os.WriteFile(file, body, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -195,5 +196,5 @@ func TestAHeldOpenCommandKeepsTheEngineUp(t *testing.T) {
 // agentRow is builder's row on this machine in state.
 func agentRow(state string) spec.AgentState {
 	now := time.Now()
-	return spec.AgentState{Project: "tidy", Agent: "builder", Machine: event.LocalMachine(), State: state, Since: now, Seen: now}
+	return spec.AgentState{Project: "tidy", Agent: "builder", Machine: event.LocalMachine(), State: state, Launcher: "tmux", Since: now, Seen: now}
 }
