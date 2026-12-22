@@ -165,6 +165,27 @@ most `slots` x `cores` workers across every push. `Bash(git push*)` would also h
 skein's full push takes `check`, holds the push's slot while it waits for its own. A push from a
 person's shell passes no Bash hook and takes no slot.
 
+How much the push hook runs is the machine's too, for a repo whose gate reads it (skein's own
+does). A machine that carries the load keeps every branch member; one that can't runs only the
+checks that start no compiler, and leaves the others to the hosted run, which proves each tree once:
+
+```
+# ~/.config/skein/machine.toml
+[push]
+gate = "light"   # or "full", the default: every member a branch push runs
+# hosted = ["new-tests", "repo-checks", "os-files"]   # what light leaves out; unset, every member that compiles
+```
+
+`light` leaves out the members `gate/members.yaml` marks `compiles: true` (in skein's repo the
+repo's own tests, the changed tests, the systems' go list and lint's type-check), and the hook's
+summary names them as `left to hosted CI`. `hosted` narrows that to the ones it names, so a
+machine can put lint back; it names only members marked `compiles`, and only under `light`.
+`SKEIN_PUSH_GATE=light` or `=full` in a push's environment stands for the setting for that push.
+The setting is read only by a branch push the hook runs: the push to main, a `v*` tag and a
+member run by hand (`task new-tests`) run in full whatever it says. A setting that can't be read
+runs the push in full, and the summary says why. A light push starts no compiler, so a machine
+that queues its pushes behind one lock while they compile need not queue them.
+
 A job's rules are glob patterns, and one can catch more than its author meant: `Bash(npm run
 gates*)` also holds `gates:fast`. To see what each rule catches, name the lines your agents run
 as a job's `examples`:
