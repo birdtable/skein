@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -155,7 +156,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 		t.Fatalf("the plugin does not carry the dispatch skill:\n%s", got)
 	}
 	last := -1
-	for _, step := range []string{"gh issue list", "gh issue create", "skein send <agent> <issue url> --apply", "DISPATCH (<your name>)"} {
+	for _, step := range []string{"Look for an open one", "skein send <agent> <issue url> --apply", "DISPATCH (<your name>)"} {
 		i := strings.Index(got, step)
 		if i < 0 || i < last {
 			t.Errorf("step %q is missing or out of order", step)
@@ -172,6 +173,27 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 	}
 }
 
+// forgeTool is GitHub or its command line, as a skill might name it.
+var forgeTool = regexp.MustCompile(`(?i)\bgh\b|github`)
+
+// No skill the plugin ships names GitHub or gh: which tracker or forge a
+// team uses is its own to say.
+//
+// What it costs when this fails: a fleet on another tracker is told by
+// skein's own skill to run a command it does not have.
+func TestNoShippedSkillNamesAForge(t *testing.T) {
+	t.Parallel()
+	skills := Plugin("/usr/local/bin/skein").Skills
+	if len(skills) == 0 {
+		t.Fatal("the plugin carries no skill, so this checked nothing")
+	}
+	for name, text := range skills {
+		if m := forgeTool.FindString(text); m != "" {
+			t.Errorf("the %s skill names %q", name, m)
+		}
+	}
+}
+
 // The pickup skill ships in the plugin, says to take the brief as
 // given and to fetch only what it marks unread, and asks a person about
 // nothing. A brief with every field present marks nothing unread,
@@ -181,7 +203,7 @@ func TestPickupSkillTakesTheBriefAsGiven(t *testing.T) {
 	if got := Plugin("/usr/local/bin/skein").Skills["pickup"]; got != PickupSkill || !strings.HasPrefix(got, "---\nname: pickup\ndescription: ") {
 		t.Fatalf("the plugin does not carry the pickup skill:\n%s", got)
 	}
-	for _, want := range []string{"Do not read the phase or the run log again", "the card was not", "never overrules them", "marks `unread:`", "git fetch", "gh issue view"} {
+	for _, want := range []string{"Do not read the phase or the run log again", "the card was not", "never overrules them", "marks `unread:`", "git fetch", "comments too"} {
 		if !strings.Contains(PickupSkill, want) {
 			t.Errorf("the skill does not say %q", want)
 		}
