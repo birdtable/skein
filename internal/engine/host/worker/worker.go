@@ -160,63 +160,83 @@ func (c pool) within() time.Duration {
 // ended is forgotten, so its fleet listed again has one again. Once ctx
 // has ended, no worker starts: a stop that came while match waited on a
 // worker's end has ended the others too, and fleets is the list from
-// before it. Each worker it starts tells done, without waiting, once it is
-// done.
+// before it. Each worker it starts tells done (start).
 func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet, done chan<- struct{}) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
 		listed[f.Name] = f
 	}
 	for name, w := range workers {
-		select {
-		case <-w.done:
-			c.ended(workers, name)
-			continue
-		default:
-		}
-		f, ok := listed[name]
-		held := w.held.Load()
-		anew := held && (f.Kept && !w.fleet.Kept || f.Handed != w.fleet.Handed)
-		if ok && !anew && c.serves(w.fleet, f) {
-			if !held { // a hand-over while it runs starts nothing, now or once it is held
-				w.fleet.Handed = f.Handed
+		if !w.isDone() {
+			f, ok := listed[name]
+			held := w.held.Load()
+			if ok && c.runsOn(w, f, held) {
+				continue
 			}
-			continue
+			if ok && held {
+				c.say("%s is handed over again: its worker is held no more", name)
+			} else {
+				c.say("%s is off the list, or listed anew: its worker ends", name)
+			}
+			w.end()
+			<-w.done
 		}
-		if ok && held {
-			c.say("%s is handed over again: its worker is held no more", name)
-		} else {
-			c.say("%s is off the list, or listed anew: its worker ends", name)
-		}
-		w.end()
-		<-w.done
 		c.ended(workers, name)
 	}
 	if ctx.Err() != nil {
 		return
 	}
 	for _, f := range fleets {
-		if _, ok := workers[f.Name]; ok {
-			continue
+		if _, ok := workers[f.Name]; !ok {
+			workers[f.Name] = c.start(ctx, f, done)
 		}
-		if f.Kept {
-			f.RestedAt = c.RestedAt
-		}
-		wctx, end := context.WithCancel(ctx)
-		w, after := &running{fleet: f, end: end, done: make(chan struct{})}, c.stuck[f.Name]
-		delete(c.stuck, f.Name)
-		workers[f.Name] = w
-		go func() {
-			defer func() {
-				close(w.done)
-				select {
-				case done <- struct{}{}:
-				default: // a tell not taken yet stands for this one too
-				}
-			}()
-			w.quiet = c.keep(wctx, f, &w.held, after)
-		}()
 	}
+}
+
+// isDone is whether w has ended.
+func (w *running) isDone() bool {
+	select {
+	case <-w.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// runsOn is whether w, held or not, stays the worker of its fleet, listed now
+// as f. A hand-over while it runs is taken in here, so it starts nothing, now
+// or once w is held.
+func (c pool) runsOn(w *running, f spec.Fleet, held bool) bool {
+	anew := held && (f.Kept && !w.fleet.Kept || f.Handed != w.fleet.Handed)
+	if anew || !c.serves(w.fleet, f) {
+		return false
+	}
+	if !held {
+		w.fleet.Handed = f.Handed
+	}
+	return true
+}
+
+// start runs a worker for f until ctx ends or it is ended, and tells done,
+// without waiting, once it is done.
+func (c pool) start(ctx context.Context, f spec.Fleet, done chan<- struct{}) *running {
+	if f.Kept {
+		f.RestedAt = c.RestedAt
+	}
+	wctx, end := context.WithCancel(ctx)
+	w, after := &running{fleet: f, end: end, done: make(chan struct{})}, c.stuck[f.Name]
+	delete(c.stuck, f.Name)
+	go func() {
+		defer func() {
+			close(w.done)
+			select {
+			case done <- struct{}{}:
+			default: // a tell not taken yet stands for this one too
+			}
+		}()
+		w.quiet = c.keep(wctx, f, &w.held, after)
+	}()
+	return w
 }
 
 // ended forgets name's worker, which is done, keeping what its fleet's next
