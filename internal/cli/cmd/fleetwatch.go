@@ -126,13 +126,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.Waits(p.Waits())
 			rd.End()
-			if ended != nil {
-				r := spec.EngineRound{At: fl.Now().UTC(), Why: why, Waits: p.Waits()}
-				if err != nil {
-					r.Failed = err.Error()
-				}
-				ended(r)
-			}
+			tellEnded(ended, fl.Now(), why, p.Waits(), err)
 		},
 		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()

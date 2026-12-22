@@ -379,3 +379,18 @@ func TestAStepEndsWhenAPieceOfItRanPastItsLimit(t *testing.T) {
 		t.Error("work outside a step was said to be ended")
 	}
 }
+
+// Work of no step has its panic caught and handed back, with where it was,
+// and work that ends well hands back none.
+//
+// What it costs when this fails: a panic in the ledger's replay ends the
+// Engine and every fleet in it, or is lost and nothing says it.
+func TestAPanicOfWorkOfNoStepIsHandedBack(t *testing.T) {
+	t.Parallel()
+	if p := Alone(func() { panic("planted") }); p == nil || p.Value != "planted" || len(p.Stack) == 0 {
+		t.Errorf("the panic handed back is %+v, want the planted one with its stack", p)
+	}
+	if p := Alone(func() {}); p != nil {
+		t.Errorf("work that ended well handed back %v", p)
+	}
+}

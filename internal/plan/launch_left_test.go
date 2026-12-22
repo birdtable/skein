@@ -56,6 +56,7 @@ func TestALaunchIsNotPartedFromItsRecord(t *testing.T) {
 		"left before": {before, func(do func(context.Context)) { do(leftstep.Context(t)) }, nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			x := &applied{l: fakelauncher.New()}
 			d := x.deps()
 			d.Launcher = launchingUntil{x.l, c.on}

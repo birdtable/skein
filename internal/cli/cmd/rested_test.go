@@ -82,7 +82,7 @@ func TestAFleetsLoopAfterTheEnginesOwnStopReadsOnlyWhatMoved(t *testing.T) {
 //
 // What it costs when this fails: a start made while the Engine was down is
 // not read, or the line each start of the Engine writes reads the fleet.
-func TestTheEnginesOwnLineOfItsDownTimeIsNoMove(t *testing.T) {
+func TestTheEnginesOwnLineOfItsDownTimeIsNoMove(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	fl, _, err := openFleetQuiet(t.Context(), envDirs(t), p.file)
 	if err != nil {

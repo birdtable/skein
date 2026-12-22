@@ -9,8 +9,6 @@ package ledger
 // walks, which answer the same.
 
 import (
-	"context"
-	"errors"
 	"slices"
 	"sync"
 	"time"
@@ -173,11 +171,8 @@ func (x *Index) Feed(lines []Line) bool {
 		x.replaying, x.replayed = true, make(chan struct{})
 		lines := slices.Clip(lines)
 		go func() {
-			err := step.Run(context.Background(), step.Limits{}, func(context.Context) error { //nolint:forbidigo // go.concurrency.1: the replay outlives the round that began it, and Feed takes no context
-				x.replay(lines)
-				return nil
-			})
-			if p, ok := errors.AsType[*step.Panic](err); ok {
+			// the replay outlives the round that began it, and is of no step
+			if p := step.Alone(func() { x.replay(lines) }); p != nil {
 				x.failed(p)
 			}
 		}()
