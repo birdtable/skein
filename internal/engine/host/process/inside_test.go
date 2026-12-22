@@ -105,3 +105,41 @@ func TestAnActLeftAtTheStopOpensNoDatabaseAgain(t *testing.T) {
 		t.Errorf("the engine did %q, want %q", got, want)
 	}
 }
+
+// A backup holds the databases as the engine stops, so they are closed once
+// before it lets go. An act left then opens its fleet's again: the last close
+// closes that one too, and none opens after it.
+//
+// What it costs when this fails: a stopped engine holds a fleet's database
+// open and the next one can't.
+func TestADatabaseOpenedWhileABackupHoldsTheStopIsClosedAtItsEnd(t *testing.T) {
+	t.Parallel()
+	dbs := &opened{}
+	f := backed(t, dbs, nil, "acme")
+	f.copyWait = time.Millisecond
+	closing, let := make(chan struct{}, 1), make(chan struct{})
+	close(let)
+	f.dbs["acme"] = stuckDB{FleetDatabase: f.dbs["acme"], let: let, closing: closing} // its close is told, and not logged
+	f.copying.RLock()                                                                 // as a backup does
+	stopped := make(chan error, 1)
+	go func() { stopped <- f.closeAll() }()
+	select {
+	case <-closing:
+	case <-time.After(time.Minute):
+		t.Fatal("the stop closed nothing within a minute while the backup ran")
+	}
+	if _, err := f.Rows(t.Context(), "acme"); err != nil {
+		t.Errorf("a write while the backup holds the stop: %v", err)
+	}
+	f.copying.RUnlock()
+	if err := <-stopped; err != nil {
+		t.Errorf("the stop: %v", err)
+	}
+	if _, err := f.Rows(t.Context(), "acme"); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("a write after the stop: %v, want the engine down", err)
+	}
+	got := slices.DeleteFunc(dbs.said(), func(s string) bool { return s == "close machine" }) // beside acme's first
+	if want := []string{"open acme", "open acme", "close acme"}; !slices.Equal(got, want) {
+		t.Errorf("the engine did %q, want %q", got, want)
+	}
+}
