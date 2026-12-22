@@ -22,6 +22,10 @@ under both. An agent idle at its
 prompt can be parked to make room: closed with its worktree and conversation kept, and resumed
 by its next start.
 
+An agent idle at its prompt waits for its next note on one read held open at skein-engine: it asks
+nothing while nothing comes, and the note answers the read and wakes it. Every 30 seconds it looks
+at its own files as well, and with no Engine to ask it looks every 2, so a note is never lost.
+
 ## Status is the runtime's own
 
 Whether an agent is working, idle or waiting on you comes from Claude Code itself: its hook

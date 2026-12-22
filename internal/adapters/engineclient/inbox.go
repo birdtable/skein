@@ -35,6 +35,37 @@ func (c Client) HeldNotesWithin(ctx context.Context, project, machine, agent str
 	return c.heldNotes(ctx, spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent}, &wait)
 }
 
+var _ spec.InboxNoteWaiter = Client{}
+
+// NoteWithin is spec.InboxNoteWaiter's: one call, held open up to wait, and
+// the first page of the notes it answers, which a caller reads on from by
+// asking after the last.
+func (c Client) NoteWithin(ctx context.Context, project, machine, agent string, after int64, wait time.Duration) ([]spec.HeldNote, error) {
+	wait = min(max(wait, 0), spec.EngineNoteWaitMost)
+	body, err := json.Marshal(spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent, After: &after})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineInbox
+	path := spec.EngineInboxHeldPath + "?until=note&wait=" + wait.String()
+	if _, err := c.exchange(ctx, http.MethodPost, path, body, wait, map[int]any{http.StatusOK: &got}); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	out := make([]spec.HeldNote, 0, len(got.Notes))
+	for _, n := range got.Notes {
+		out = append(out, n.Note())
+	}
+	return out, nil
+}
+
+// NudgeNotes is spec.InboxNoteWaiter's: a hand-out that names no note.
+func (c Client) NudgeNotes(ctx context.Context, project, machine, agent string, at time.Time) error {
+	return c.HandNotes(ctx, project, machine, agent, nil, at)
+}
+
 // heldNotes is every page of the notes ask names, the first held up to
 // wait where it is not nil, the next each asked after the last note of the
 // one before.
