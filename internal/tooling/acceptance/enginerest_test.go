@@ -26,9 +26,12 @@ import (
 
 // restGrace is the least grace machine.toml takes, and pastGrace a time by
 // which an Engine nothing needs has stopped: the grace and the asks around it.
+// keptFor is how long one that is needed is watched: an Engine that took it
+// for unneeded would have stopped a grace and one ask in.
 const (
 	restGrace = 10 * time.Second
 	pastGrace = 3 * restGrace
+	keptFor   = 2 * restGrace
 )
 
 // resting is a skein-engine that owns tidy, with the least grace.
@@ -111,7 +114,7 @@ func (r resting) staysFor(t *testing.T, want string) {
 	select {
 	case got := <-r.ended:
 		t.Fatalf("the Engine stopped, code %d, want it kept up (%s):\n%s", got.Code, want, got.Stdout)
-	case <-time.After(pastGrace):
+	case <-time.After(keptFor):
 	}
 	run, err := r.client.OwnRun(t.Context())
 	if err != nil || !strings.Contains(run.NeededBy, want) || run.RestsAt != nil {
