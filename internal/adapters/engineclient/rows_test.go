@@ -120,9 +120,9 @@ func (k *rowsKeeper) Own(spec.Fleet) ([]spec.EngineFleet, error) { return nil, n
 func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)   { return nil, nil }
 func (k *rowsKeeper) Owned() []spec.EngineFleet                  { return nil }
 
-// OnCall puts no fleet on call: this engine answers only for what it owns.
-func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
-	return fmt.Errorf("this test's engine puts no fleet on call, %s among them", name)
+// Reach gives no fleet a worker: this engine answers only for what it owns.
+func (k *rowsKeeper) Reach(name, _ string, _ map[string]string) error {
+	return fmt.Errorf("this test's engine gives no fleet a worker, %s among them", name)
 }
 
 func (k *rowsKeeper) Rows(_ context.Context, fleet string) (door.Rows, error) {

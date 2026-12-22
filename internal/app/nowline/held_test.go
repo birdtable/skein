@@ -35,7 +35,8 @@ func TestTwentyNowLinesInsideAMinuteAreOneCommit(t *testing.T) {
 	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
 	r := heldRuns(t, time.Hour)
 	forge := &runlog.FakeForge{Files: map[string]string{"docs/runs/shop/2026-12-09.md": "NOW (hub): first\n"}}
-	ctx := nowline.Writing(t.Context(), forge, r, t.Logf)
+	defer nowline.Writing(t.Context(), forge, r, t.Logf)()
+	ctx := nowline.Holding(t.Context(), forge, r)
 	var want strings.Builder
 	for i := range 20 {
 		who := fmt.Sprintf("builder-%d", i%4)
@@ -79,7 +80,8 @@ func TestHeldLinesTheForgeFailsOnAreWrittenOnceByTheNextWrite(t *testing.T) {
 	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
 	r := heldRuns(t, time.Hour)
 	forge := &runlog.FakeForge{Flaky: 1, Landed: true}
-	ctx := nowline.Writing(t.Context(), forge, r, t.Logf)
+	defer nowline.Writing(t.Context(), forge, r, t.Logf)()
+	ctx := nowline.Holding(t.Context(), forge, r)
 	for _, text := range []string{"one", "two"} {
 		if _, _, err := nowline.Send(ctx, forge, r, nowline.Ask{Who: "hub", Text: text, At: at}); err != nil {
 			t.Fatal(err)
@@ -118,8 +120,8 @@ func (f putSignal) PutRunLog(ctx context.Context, p spec.RunLogPut) (string, err
 // with no writer running, a line is written at once, as before.
 //
 // What it costs when this fails: a held line waits until the next NOW line
-// of the fleet, or forever on a quiet one; or a worker on call, which has no
-// writer, holds a line nobody writes.
+// of the fleet, or forever on a quiet one; or a process with no
+// writer holds a line nobody writes.
 func TestAWorkersWriterWritesTheHeldLinesWithinItsPeriod(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC)
@@ -130,7 +132,8 @@ func TestAWorkersWriterWritesTheHeldLinesWithinItsPeriod(t *testing.T) {
 	}
 	<-forge.put
 	r.Every = 20 * time.Millisecond
-	ctx := nowline.Writing(t.Context(), forge, r, t.Logf)
+	defer nowline.Writing(t.Context(), forge, r, t.Logf)()
+	ctx := nowline.Holding(t.Context(), forge, r)
 	if _, commit, err := nowline.Send(ctx, forge, r, nowline.Ask{Who: "hub", Text: "held", At: at}); err != nil || commit != "" {
 		t.Fatalf("a writer: %q, %v; want it held", commit, err)
 	}

@@ -58,6 +58,12 @@ func (s Scheduled) Due() string {
 	return Due(last, s.Below, s.Now, s.Every, s.OnFloor, s.asked())
 }
 
+// Next is when Due next says a prune is due by the clock alone (Next).
+func (s Scheduled) Next() time.Time {
+	last, _ := agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // as Due's: zero, and one is due now
+	return Next(last, s.Below, s.Every, s.OnFloor)
+}
+
 // Hold takes the machine's one Engine's prune for a prune Due says runs:
 // agentdir.ErrPruning where another process's runs now, which this round
 // leaves to it.

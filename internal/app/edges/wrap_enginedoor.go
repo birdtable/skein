@@ -139,14 +139,14 @@ type engineCommandsEdge struct {
 }
 
 // Pending is spec.EngineCommands' Pending, recorded.
-func (w engineCommandsEdge) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+func (w engineCommandsEdge) Pending(ctx context.Context, fleet string, kept bool, wait time.Duration) (spec.EngineCommand, bool, error) {
 	var (
 		out spec.EngineCommand
 		ok  bool
 	)
 	err := w.r.CallContext(ctx, w.adapter, "pending", fleet, func() (Sent, error) {
 		var err error
-		out, ok, err = w.c.Pending(ctx, fleet, wait)
+		out, ok, err = w.c.Pending(ctx, fleet, kept, wait)
 		return Sent{}, err
 	})
 	return out, ok, err

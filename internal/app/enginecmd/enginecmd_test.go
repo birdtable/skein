@@ -3,8 +3,10 @@ package enginecmd
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -183,9 +185,11 @@ type commands struct {
 	answers []func() (spec.EngineCommand, bool, error)
 	done    []spec.EngineApplied
 	end     context.CancelFunc
+	took    []bool // what each ask said of its fleet being kept
 }
 
-func (c *commands) Pending(context.Context, string, time.Duration) (spec.EngineCommand, bool, error) {
+func (c *commands) Pending(_ context.Context, _ string, kept bool, _ time.Duration) (spec.EngineCommand, bool, error) {
+	c.took = append(c.took, kept)
 	if len(c.answers) == 0 {
 		c.end()
 		return spec.EngineCommand{}, false, context.Canceled
@@ -218,9 +222,9 @@ func TestTheWorkerAnswersEachCommandItTakes(t *testing.T) {
 		},
 	}}
 	var said []string
-	Serve(ctx, c, "acme", func(_ context.Context, m spec.EngineCommand) spec.EngineApplied {
+	Serve(ctx, c, "acme", Does{Do: func(_ context.Context, m spec.EngineCommand) spec.EngineApplied {
 		return spec.EngineApplied{Code: 5, Replan: []string{m.Command}}
-	}, time.Millisecond, func(format string, _ ...any) { said = append(said, format) })
+	}}, time.Millisecond, func(format string, _ ...any) { said = append(said, format) })
 	if len(c.done) != 1 || c.done[0].ID != "c7" || c.done[0].Code != 5 || c.done[0].Replan[0] != "start" {
 		t.Errorf("answered %+v, want c7's", c.done)
 	}
@@ -229,33 +233,60 @@ func TestTheWorkerAnswersEachCommandItTakes(t *testing.T) {
 	}
 }
 
-// A worker on call takes and answers its Commands as a fleet's worker
-// does, and returns of itself at the first wait that ends with none: a
-// Command after that is left for the next worker, never taken.
+// says is an answer of the Engine's: its word on whether the fleet is kept.
+func says(word string) func() (spec.EngineCommand, bool, error) {
+	return func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{Command: word}, true, nil }
+}
+
+// takes is an answer of the Engine's: the Command id.
+func takes(id string) func() (spec.EngineCommand, bool, error) {
+	return func() (spec.EngineCommand, bool, error) {
+		return spec.EngineCommand{ID: id, Command: "start"}, true, nil
+	}
+}
+
+// One worker answers its fleet's Commands whether or not the fleet is kept,
+// and makes rounds only while it is: none before the Engine says kept,
+// beside its Commands from then, ended before the next Command once the
+// Engine says not kept, and made again when it is kept again. The Engine's
+// word is no Command, so it is not answered, and each ask says what the
+// worker last heard.
 //
-// What it costs when this fails: a worker on call that never ends, which
-// is a watch nobody asked for, or one that ends with a Command untaken.
-func TestAWorkerOnCallEndsOnceNoCommandWaits(t *testing.T) {
+// What it costs when this fails: a fleet that only ever had a start has
+// rounds nobody asked for (R1), a fleet handed over has none, or down
+// leaves a round running.
+func TestTheOneWorkerMakesRoundsOnlyWhileItsFleetIsKept(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	c := &commands{end: cancel, answers: []func() (spec.EngineCommand, bool, error){
-		func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{}, false, errors.New("refused") },
-		func() (spec.EngineCommand, bool, error) {
-			return spec.EngineCommand{ID: "c7", Command: "start"}, true, nil
-		},
-		func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{}, false, nil },
-		func() (spec.EngineCommand, bool, error) {
-			return spec.EngineCommand{ID: "c8", Command: "park"}, true, nil
-		},
+		takes("c1"), says(spec.EngineSaysKept), takes("c2"), says(spec.EngineSaysNotKept), takes("c3"), says(spec.EngineSaysKept), takes("c4"),
 	}}
-	Answer(ctx, c, "tidy", func(_ context.Context, m spec.EngineCommand) spec.EngineApplied {
-		return spec.EngineApplied{Replan: []string{m.Command}}
-	}, time.Millisecond, func(string, ...any) {})
-	if len(c.done) != 1 || c.done[0].ID != "c7" {
-		t.Errorf("answered %+v, want c7's alone", c.done)
+	var running atomic.Int32
+	began := make(chan struct{}, 2)
+	during := map[string]int32{}
+	code := Work(ctx, func(asking context.Context, keeps func(bool)) {
+		Serve(asking, c, "acme", Does{Do: func(_ context.Context, m spec.EngineCommand) spec.EngineApplied {
+			if m.ID == "c2" || m.ID == "c4" {
+				<-began
+			}
+			during[m.ID] = running.Load()
+			return spec.EngineApplied{}
+		}, Keeps: keeps}, time.Millisecond, func(string, ...any) {})
+	}, func(rounds context.Context) int {
+		running.Add(1)
+		defer running.Add(-1)
+		began <- struct{}{}
+		<-rounds.Done()
+		return 7
+	})
+	if want := map[string]int32{"c1": 0, "c2": 1, "c3": 0, "c4": 1}; !maps.Equal(during, want) {
+		t.Errorf("the rounds running at each Command: %v, want %v", during, want)
 	}
-	if len(c.answers) != 1 || ctx.Err() != nil {
-		t.Errorf("%d of its asks left, the test's end %v: want it to return of itself before c8", len(c.answers), ctx.Err())
+	if len(c.done) != 4 || code != 7 || running.Load() != 0 {
+		t.Errorf("%d answers, ended %d with %d rounds running, want the four Commands', the rounds' 7 and none", len(c.done), code, running.Load())
+	}
+	if want := []bool{false, false, true, true, false, false, true, true}; !slices.Equal(c.took, want) {
+		t.Errorf("the asks said kept %v, want %v", c.took, want)
 	}
 }
