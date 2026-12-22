@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -66,11 +67,11 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 	if err := hooktoken.Serving(d.State, 48417); err != nil { // as an Engine that was killed leaves it
 		t.Fatal(err)
 	}
-	hookPort(d, say)(t.Context(), allows{}) // off: it returns at once
+	hookPort(d, say)(t.Context())(t.Context(), allows{}) // off: it returns at once
 	served(0, "with no machine file")
 	for _, body := range []string{"[engine]\n", "[engine]\nhttp_hook = 80\n"} {
 		write(body)
-		hookPort(d, say)(t.Context(), allows{})
+		hookPort(d, say)(t.Context())(t.Context(), allows{})
 		served(0, body)
 	}
 	if _, err := hooktoken.ReadKey(d.State); !errors.Is(err, fs.ErrNotExist) {
@@ -86,8 +87,7 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 		t.Fatalf("it listens on %s", taken.Addr())
 	}
 	write(fmt.Sprintf("[engine]\nhttp_hook = %d\n", at.Port))
-	serve := hookPort(d, say)
-	serve(t.Context(), allows{}) // the port is held: it returns, having said so
+	hookPort(d, say)(t.Context())(t.Context(), allows{}) // the port is held: it returns, having said so
 	if got := <-said; !strings.Contains(got, "the http hook is off") {
 		t.Errorf("a held port was said as %q", got)
 	}
@@ -97,6 +97,7 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 
 	ctx, stop := context.WithCancel(t.Context())
 	ended := make(chan struct{})
+	serve := hookPort(d, say)(ctx)
 	go func() { defer close(ended); serve(ctx, allows{}) }()
 	if got := <-said; !strings.Contains(got, "the http hook is on, at "+hookport.Addr(at.Port)) {
 		t.Fatalf("it said %q", got)
@@ -208,7 +209,7 @@ func askPort(t *testing.T, d door.Decider, entry string) portAnswer {
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
-		hookPort(dirs, func(format string, args ...any) { said <- fmt.Sprintf(format, args...) })(ctx, d)
+		hookPort(dirs, func(format string, args ...any) { said <- fmt.Sprintf(format, args...) })(ctx)(ctx, d)
 	}()
 	defer func() { stop(); <-ended }()
 	if got := <-said; !strings.Contains(got, "the http hook is on") {
@@ -264,5 +265,67 @@ func TestASlowEngineDoesNotRefuseAPlainCallOverHTTP(t *testing.T) {
 	}
 	if n := d.asks.Load(); n != 2 {
 		t.Errorf("%d questions, want the one given up and the one answered alone", n)
+	}
+}
+
+// A session that asks while the Engine is still opening waits for its
+// answer, as the hook program waits for an Engine that is restarting: the
+// port listens before the Engine has anyone to answer with.
+//
+// What it costs when this fails: every tool call made during a restart is
+// refused as a broken hook.
+func TestACallMadeWhileTheEngineOpensIsAnswered(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	d := paths.Dirs{Home: root, Config: root, State: filepath.Join(root, "state")}
+	if err := os.MkdirAll(filepath.Join(d.State, spec.EngineSocketFolder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	free, err := hookport.Listen(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, ok := free.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatalf("it listens on %s", free.Addr())
+	}
+	if err := free.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "machine.toml"), fmt.Appendf(nil, "[engine]\nhttp_hook = %d\n", at.Port), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	serve := hookPort(d, t.Logf)(ctx)
+	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp4", hookport.Addr(at.Port))
+	if err != nil {
+		t.Fatalf("before the Engine serves, a session's call is not taken: %v", err)
+	}
+	defer conn.Close() //nolint:errcheck // a test's own connection
+	key, err := hooktoken.ReadKey(d.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := hooktoken.Mint(key, spec.HookCaller{Project: "acme", Agent: "hub", StartID: "01J"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fmt.Fprintf(conn, "POST %s/PreToolUse HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\nContent-Length: 2\r\n\r\n{}",
+		hookport.Path, hookport.Addr(at.Port), token); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { defer close(ended); serve(ctx, allows{}) }()
+	defer func() { stop(); <-ended }()
+	if err := conn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resp.Body.Close(); err != nil || resp.StatusCode != http.StatusOK {
+		t.Errorf("it answered %d, %v", resp.StatusCode, err)
 	}
 }

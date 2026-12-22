@@ -157,9 +157,10 @@ limits http hooks and the Engine is up as it starts; any other starts as before,
 says why.
 
 What it costs, so you can choose:
-- A tool call no Engine answers is refused, always. The program waits out an Engine that is
-  starting again; Claude Code's http hook does not. Where the Engine is only slow, it answers
-  a plain tool call alone from local files, as the program would.
+- A tool call no Engine answers is refused, always. An Engine that is starting again takes the
+  call once it holds its lock, and answers it when it is open. Before that, and where it opens too
+  slowly, the refusal is Claude Code's own, which does not say the Engine is restarting. Where
+  the Engine is only slow, it answers a plain tool call alone from local files, as the program would.
 - **Leave it off where other accounts you don't trust use the machine.** Claude Code does not
   check who answers at the port. While the Engine is down another account can take the port,
   read a session's token there and let its tool calls through.
