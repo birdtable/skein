@@ -170,11 +170,11 @@ func TestAHeldReadOfTheInboxSleepsUntilTheInboxMoves(t *testing.T) {
 					_, body = call(t, h, http.MethodPost, InboxHeldPath+"?wait=20s", ask)
 					took = time.Since(start)
 				}()
-				time.Sleep(10 * time.Second)
+				time.Sleep(10 * time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 				moved <- spec.Moved{Project: "tidy", Table: spec.MovedInbox}
 				synctest.Wait()
 				moved <- spec.Moved{Project: "acme", Table: spec.MovedEvents}
-				time.Sleep(5 * time.Second)
+				time.Sleep(5 * time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes
 				if n := rows.count(); n != 1 {
 					t.Errorf("held 15 s, it read the table %d times, want once", n)
 				}
