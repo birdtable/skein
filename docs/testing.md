@@ -124,7 +124,7 @@ that skipped is said. Every test runs twice first, and one whose run took over 5
 case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
 package's and after itself, and the member says it with its time and its count. A changed helper
 does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
-The drain's runs in three jobs side by side (`ci-new-tests-1` to `-3`, `PART=k/3`): the changed tests, sorted by
+The drain's runs in four jobs side by side (`ci-new-tests-1` to `-4`, `PART=k/4`): the changed tests, sorted by
 package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
 its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
 Each run has `NEW_TEST_TIMEOUT` (30 s) of its own, so each go test holds its runs times it: a
