@@ -32,7 +32,7 @@ type StartOptions struct {
 func Start(o StartOptions) int { return startIn(rootCtx(), o) }
 
 // startIn is Start for the caller, and in the environment, ctx carries.
-func startIn(ctx context.Context, o StartOptions) int {
+func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as on main; the signature only takes the run's context
 	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}

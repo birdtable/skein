@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -79,5 +81,23 @@ func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:parallelt
 	}
 	if applied != 1 || shown.moved || !other.moved {
 		t.Errorf("applied %d, moved %t and %t; want the plan shown applied alone, and the other told the fleet moved", applied, shown.moved, other.moved)
+	}
+}
+
+// A note a Command left held is in the ledger as its own caller's, a person
+// among them, whoever's Command the process has in hand.
+//
+// What it costs when this fails: the ledger says one fleet's agent sent a
+// note another fleet's did.
+func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) { //nolint:paralleltest // serial: it sets the process's Command, the package's own
+	d := envDirs(t)
+	act.Store(&acting{agent: "someone-else"})
+	t.Cleanup(func() { act.Store(nil) })
+	for _, who := range []string{"hub", ""} {
+		leftHeld(context.WithValue(t.Context(), actingKey{}, &acting{agent: who, project: "acme"}), d, "acme", "builder-1", "it is held down")
+	}
+	ls, _, err := ledger.Read(d, "acme")
+	if err != nil || len(ls) != 2 || ls[0].By != "hub" || ls[1].By != formation.Operator {
+		t.Errorf("the ledger's lines: %+v %v, want hub's and the operator's", ls, err)
 	}
 }

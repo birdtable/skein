@@ -123,13 +123,13 @@ func (c *Crew) NotWhole(mark plan.Mark) string {
 // from later than now, where the ledger moved since s, by read, where s
 // kept no answer of the ledger for an agent read now, or where an instance
 // s names is not one now.
-func (c *Crew) ReadFrom(h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
+func (c *Crew) ReadFrom(ctx context.Context, h Host, s Snapshot, now time.Time, young time.Duration, read plan.Ledger) bool {
 	if age := now.Sub(s.At); age < 0 || age > young || s.Log == nil || plan.MovedSince(read, s.Lines, s.Bad) {
 		return false
 	}
 	h = keptHost{h, s.Log}
 	defer c.readNotesOnce()()
-	w, _ := c.begin(h)
+	w, _ := c.begin(ctx, h)
 	for _, name := range s.Instances {
 		in, ok := h.Instance(name)
 		if !ok {
@@ -221,7 +221,7 @@ func (c *Crew) ReadKept(ctx context.Context, h Host) []string {
 		c.seedIndex(s)
 		now := c.Now()
 		reach, vouched := c.keptReach(ctx, s, now)
-		if c.ReadFrom(h, s, now, reach, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) { //nolint:contextcheck // the sweep under its stops bounds its own ticket reads, as Read's
+		if c.ReadFrom(ctx, h, s, now, reach, plan.LedgerPastOf(c.Dirs, c.Roster.Project)) {
 			line := "what runs, as the Engine's worker read it " + now.Sub(s.At).Round(100*time.Millisecond).String() + " ago"
 			if vouched {
 				line += ", no agent moved since"

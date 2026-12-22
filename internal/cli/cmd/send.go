@@ -256,14 +256,14 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	release, why := wakeTurn(ctx, fl, name)
 	if why != "" {
 		told(enginecmd.Refused(name, why))
-		leftHeld(fl.Dirs, fl.Roster.Project, name, why)
+		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, why)
 		return ending.As(ending.Busy, ui.End(ui.Refused(why)))
 	}
 	defer fl.hold(release)()
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}
-	_, held, err := fl.SweepFor(name) // the send's one read of name's notes
+	_, held, err := fl.SweepFor(ctx, name) // the send's one read of name's notes
 	if code := pendingRead(err, name, more, posted, &held); code != 0 {
 		return code
 	}
@@ -302,19 +302,19 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 		return through(stepsFor(p, name), func() int { return nudge(ctx, fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
-		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
+		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
 	case heldBack(a):
-		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
+		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.Failed, ui.End(ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason))))
 	case a.Guard == guard.NameHolder && !a.Starts():
 		// the note cannot be delivered: no hook runs in a session skein did not open
-		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
+		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s: %s waits in its inbox", a.Reason, upper(notes)))))
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
-		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
+		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
 			names.Expand(names.Tool+" {up} --apply --watch")))))
 	}

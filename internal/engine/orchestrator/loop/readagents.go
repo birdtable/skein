@@ -37,7 +37,7 @@ func (c *Crew) ReadAgents(ctx context.Context, h Host, was *Crew, names []string
 	for _, a := range was.Agents {
 		c.among.was[a.Name] = a
 	}
-	w, _ := c.begin(h) //nolint:contextcheck // the sweep under its stops bounds its own ticket reads
+	w, _ := c.begin(ctx, h)
 	if w.Unread != "" {
 		return false
 	}
