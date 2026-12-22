@@ -188,6 +188,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         decide(getenv, skein),
+		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,

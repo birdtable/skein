@@ -36,6 +36,9 @@ import (
 // WorkerMemory and WorkerGC are what a fleet's worker holds its Go memory
 // to (workermemory.go): its soft limit, which follows its live heap unless
 // set, and the collector's GOGC percent, Go's own unless set.
+//
+// HTTPHook is the port on 127.0.0.1 a session's http hook asks the Engine
+// at, no port and no listener unless set.
 type Engine struct {
 	Restart             string `toml:"restart"`
 	RestartPause        string `toml:"restart_pause"`
@@ -51,6 +54,7 @@ type Engine struct {
 	JobHistoryDays      *int   `toml:"job_history_days"`
 	LogKeep             *int   `toml:"log_keep"`
 	SafetyRound         string `toml:"safety_round"`
+	HTTPHook            *int   `toml:"http_hook"`
 }
 
 // SafetyOff is [engine] safety_round's value that turns the safety round
@@ -158,6 +162,14 @@ func (e Engine) LogKeepOr() int {
 	return *e.LogKeep
 }
 
+// HTTPHookPort is [engine] http_hook, 0 where it is off.
+func (e Engine) HTTPHookPort() int {
+	if e.HTTPHook == nil {
+		return 0
+	}
+	return *e.HTTPHook
+}
+
 // [engine] restart's values.
 const (
 	RestartOnFailure = "on-failure"
@@ -207,6 +219,9 @@ func (e Engine) check() []error {
 		if d, err := time.ParseDuration(t.v); err != nil || d < t.least || d%time.Second != 0 {
 			errs = append(errs, fmt.Errorf("engine.%s %q is not a time in whole seconds of %s or more, such as %s", t.key, t.v, t.least, t.like))
 		}
+	}
+	if n := e.HTTPHook; n != nil && (*n < 1024 || *n > 65535) {
+		errs = append(errs, fmt.Errorf("engine.http_hook is %d, and it is a port from 1024 to 65535; leave it out for none", *n))
 	}
 	if n := e.JobHistoryDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("engine.job_history_days is %d, and a job run is kept at least 1 day", *n))

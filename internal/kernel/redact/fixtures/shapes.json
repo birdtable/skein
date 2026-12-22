@@ -62,6 +62,11 @@
       "value": "ghr_Fx7Fixture9Shape2Skein5Made4Up8Val3Q"
     },
     {
+      "rule": "skein-hook-token",
+      "gitleaks": "assigned-secret-value",
+      "value": "token = \"<skeinhook_bWFkZS11cA.Zm9vYmFyMDEyMzQ1Njc4OWFiY2RlZgZm9vYmFyMDEyM>\""
+    },
+    {
       "rule": "slack-user-token",
       "gitleaks": "slack-user-token",
       "value": "xoxp-1234567890-1234567890-1234567890-Fx7Fixture9Shape2Skein5Made4Up"

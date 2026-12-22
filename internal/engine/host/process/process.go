@@ -84,6 +84,11 @@ type Config struct {
 	// read at each run written, so a change takes no restart; nil keeps
 	// every run.
 	JobHistoryKeep func() time.Duration
+	// HookPort, when not nil, serves the http hook's port, its questions
+	// answered by d, until ctx ends, and returns once it is closed. It says
+	// what went wrong itself: a port that can't be opened stops no Engine,
+	// and the sessions that ask at it are refused (R9).
+	HookPort func(ctx context.Context, d door.Decider)
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -201,7 +206,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
+	ported := make(chan struct{})
+	go func() {
+		defer close(ported)
+		if c.HookPort != nil {
+			c.HookPort(wctx, fl)
+		}
+	}()
+	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
@@ -211,6 +223,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-ported
 	return errors.Join(err, <-ended)
 }
 

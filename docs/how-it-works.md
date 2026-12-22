@@ -139,7 +139,9 @@ into an installed unit. A fleet's worker that ends is run again by the Engine af
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
 Engine's log, until its fleet is handed over again or the Engine starts again.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
-reads (90 unless set, at least 1). Starting the Engine at boot with nobody logged in is yours to set up:
+reads (90 unless set, at least 1). `http_hook` names a port on 127.0.0.1 where the Engine
+answers a session's http hook, each request held to its session's own token; it is off unless
+set, read as the Engine starts, and no session skein starts asks there yet. Starting the Engine at boot with nobody logged in is yours to set up:
 a login item on macOS, `loginctl enable-linger` on Linux.
 
 **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set, at
