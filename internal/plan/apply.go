@@ -49,8 +49,11 @@ type Deps struct {
 	// the conversation before the binding is written.
 	Launched func(ctx context.Context, a Agent, session string) error
 	Log      func(ctx context.Context, l spec.LedgerLine) error
-	NewID    func() (string, error)
-	Now      func() time.Time
+	// Lost, when not nil, is told each line Log could not write, and why:
+	// what it says was done stands, and nothing else says it.
+	Lost  func(l spec.LedgerLine, err error)
+	NewID func() (string, error)
+	Now   func() time.Time
 	// By is who asked: SKEIN_AGENT of the caller, or operator.
 	By string
 	// LastQueued is each agent's last logged queue reason, so a watch logs
@@ -247,8 +250,11 @@ func (d Deps) each(ctx context.Context, project string, acts []Action, by map[st
 
 // started is act, a start of a, done and logged as Apply does each.
 func (d Deps) started(ctx context.Context, project string, a Agent, act Action, obs map[string]Observed) Result {
+	ran := false // its session runs, though its start may not have finished
 	did, err := d.carried(ctx, project, spec.HostStart, act, func(ctx context.Context) (string, error) {
-		return d.start(ctx, project, a, act, obs[a.Name])
+		did, err := d.start(ctx, project, a, act, obs[a.Name])
+		ran = did != ""
+		return did, err
 	})
 	r := Result{Agent: a.Name, Did: did}
 	var run *runningError
@@ -271,10 +277,10 @@ func (d Deps) started(ctx context.Context, project string, a Agent, act Action, 
 		r.Err = err.Error()
 		d.log(ctx, project, a.Name, spec.LedgerFailed, fmt.Sprintf("%s: %v", act.Do, err))
 	}
-	if err == nil {
+	if ran {
 		d.afterStart(ctx, project, a, act)
 	}
-	if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && err == nil {
+	if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && ran {
 		d.admitted(ctx, project, a, did, last, act.Reason)
 	}
 	if d.LastQueued != nil {
@@ -580,7 +586,9 @@ func (d Deps) write(ctx context.Context, l spec.LedgerLine) {
 		return
 	}
 	l.At, l.By = d.now(), d.By
-	_ = d.Log(ctx, l) //nolint:errcheck // the start stands; a lost line is lost
+	if err := d.Log(ctx, l); err != nil && d.Lost != nil {
+		d.Lost(l, err)
+	}
 }
 
 func (d Deps) now() time.Time {
@@ -590,7 +598,9 @@ func (d Deps) now() time.Time {
 	return d.Now()
 }
 
-// start is one start, resume or restart.
+// start is one start, resume or restart: what it did, "" where no session of
+// it runs, and why it failed. Both are said of a session its launcher left
+// running though its start did not finish.
 func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o Observed) (string, error) {
 	resume := act.Do == Resume || act.Then == Resume
 	if resume && o.Session != "" && o.Conversation == spec.No {
@@ -678,12 +688,17 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	// The launch, its record and its line are one act: a round left behind
 	// as it launches still says that it did, or the next round, which reads
 	// no record of it, launches the agent again.
-	launching := false
+	launching, runs := false, false
 	err = step.Act(ctx, func(ctx context.Context) error {
 		launching = true
 		h, err := d.Launcher.Start(ctx, project, a.Name, c)
-		launched(err == nil)
-		if err == nil {
+		runs = err == nil || h.Key != ""
+		launched(runs)
+		if runs {
+			if err != nil {
+				err = fmt.Errorf("its session was launched and may run, and its start did not finish: %w", err)
+				before += "; " + err.Error()
+			}
 			d.keepLaunch(context.WithoutCancel(ctx), project, a, act, launch{h: h, did: did, session: session, dir: sp.Dir, before: before})
 		}
 		return err
@@ -691,6 +706,9 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	if err != nil {
 		if !launching {
 			launched(false) // its place in the machine's room is let go
+		}
+		if runs {
+			return did, err
 		}
 		return "", err
 	}

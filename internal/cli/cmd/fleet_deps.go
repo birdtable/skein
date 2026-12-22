@@ -49,7 +49,7 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 			}
 			return err
 		},
-		Log: teeLine(ctx, plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
+		Log: teeLine(ctx, plan.LedgerLog(fl.Dirs)), Lost: fl.lostLine, NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
 		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
@@ -60,6 +60,12 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 			return loop.Claim(ctx, fl.Roster.Project, agent)
 		},
 		Outside: fl.outside()}
+}
+
+// lostLine warns of l, a line of what was done that the ledger did not take:
+// the round's output is then the one place that says it.
+func (fl *crew) lostLine(l spec.LedgerLine, err error) {
+	fl.warn("the ledger did not take %q of %s (%s): %v", l.Action, l.Agent, l.Reason, err)
 }
 
 // outside is Apply's step out of the fleet's turn fl's command holds, nil

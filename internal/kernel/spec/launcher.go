@@ -93,6 +93,8 @@ type Launcher interface {
 	Name() string
 	Capabilities() LauncherCaps
 	// Start hosts c for agent and returns its handle, labelled for project.
+	// A handle with a Key beside an error is a session that runs, or may,
+	// though its start did not finish: the caller keeps a record of it.
 	Start(ctx context.Context, project, agent string, c Command) (Handle, error)
 	// Resume hosts c again in h. ErrNotSupported without NativeResume.
 	Resume(ctx context.Context, h Handle, c Command) (Handle, error)
