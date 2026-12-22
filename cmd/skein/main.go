@@ -33,7 +33,7 @@ func main() {
 		panic(err) // rules New refuses are a bug, which every test meets
 	}
 	redact.Use(rules)
-	os.Args = wire.AsShim(os.Args) // started as the forge program's shim (wire_shim.go)
+	os.Args = wire.AsShim(os.Args) // started as the forge program's shim (cmd/internal/wire/wire_shim.go)
 	code := root.Execute(version, commit)
 	wire.Flush(context.Background())
 	os.Exit(code)

@@ -23,11 +23,13 @@ import (
 
 func wireWorker() {
 	cmd.Engine = spec.Engine{List: doorList, Host: hosting.One, Hold: hosting.Hold, Room: hosting.Room}
-	plan.RoundWatchdog = func(state, fleet string, limit time.Duration, profile string) func(string) func() {
-		rounds := worker.Rounds(state, fleet, limit, os.Stderr)                                                                                                  //nolint:forbidigo // cli.errors.3: a hung round's stacks, written as it ends, to the stream WatchLog takes into the worker's day log
-		return worker.Profiled(rounds, machine.Engine{WorkerProfile: profile}.WorkerProfileDir(os.Getenv(machine.WorkerProfileEnv)), time.Now, func(err error) { //nolint:forbidigo // a tuning knob of this wiring file alone, off when unset
-			fmt.Fprintf(os.Stderr, "SKEIN_WORKER_PROFILE: %v\n", err) //nolint:forbidigo // cli.errors.3: into the worker's day log, as a hung round's stacks are
-		})
+	if !program.Loops {
+		plan.RoundWatchdog = func(state, fleet string, limit time.Duration, profile string) func(string) func() {
+			rounds := worker.Rounds(state, fleet, limit, os.Stderr)                                                                                                  //nolint:forbidigo // cli.errors.3: a hung round's stacks, written as it ends, to the stream WatchLog takes into the worker's day log
+			return worker.Profiled(rounds, machine.Engine{WorkerProfile: profile}.WorkerProfileDir(os.Getenv(machine.WorkerProfileEnv)), time.Now, func(err error) { //nolint:forbidigo // a tuning knob of this wiring file alone, off when unset
+				fmt.Fprintf(os.Stderr, "SKEIN_WORKER_PROFILE: %v\n", err) //nolint:forbidigo // cli.errors.3: into the worker's day log, as a hung round's stacks are
+			})
+		}
 	}
 	statusread.Rounds = worker.LastRound
 }

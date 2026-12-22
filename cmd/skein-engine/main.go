@@ -167,7 +167,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
 	machine := event.LocalMachine()
 	useInbox(machine)
-	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+	wireHolds()
+	switch on, err := runsLoops(getenv); {
+	case err != nil:
+		say("%v", err)
+	case on:
+		wireLoops(getenv, machine)
+		say("%s=%s: the fleets' loops are wired in this process", loopsEnv, loopsInside)
+	}
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
 	c := process.Config{
