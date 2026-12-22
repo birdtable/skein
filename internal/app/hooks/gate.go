@@ -135,6 +135,9 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 		if repairs {
 			return verdict{held: true, reason: "the roster could not be read, and this push carries one that loads"}
 		}
+		if v := guard.Misnamed(gate.Misnamed(in.Command), guard.HookPhase{}, false, gate.Patterns(nil, err)); v.Deny {
+			return verdictOf(v)
+		}
 		g.Roster = err
 		g.Rule, _, _ = gate.Gated(gate.Patterns(nil, err), in.Command) //nolint:errcheck // R9: an unreadable line is held below
 		return verdictOf(guard.Gate(g))
@@ -143,6 +146,13 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 	held, err := Rules(f)
 	if err != nil {
 		g.Roster = err
+	}
+	if w := gate.Misnamed(in.Command); w != "" {
+		strict := f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict
+		patterns := append(gate.Patterns(held.Commands, err), denyPatterns(p, d.Env.Agent)...)
+		if v := guard.Misnamed(w, guardPhase(d.readPhase(f)), strict, patterns); v.Deny {
+			return verdictOf(v)
+		}
 	}
 	rule, words, lineErr := gate.Gated(gate.Patterns(held.Commands, err), in.Command)
 	g.Rule, g.Words = rule, words
@@ -244,6 +254,22 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 		}
 	}
 	return "", ""
+}
+
+// denyPatterns are the patterns of agent's deny rules, none for an agent the
+// roster does not resolve.
+func denyPatterns(p *Project, agent string) []string {
+	e, err := p.Tree.Resolve(agent)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, r := range e.Denies {
+		if pat, ok := gate.RulePattern(r.Rule); ok {
+			out = append(out, pat)
+		}
+	}
+	return out
 }
 
 // prefixed is a deny rule's pattern as the gate's matcher takes it. The

@@ -132,6 +132,18 @@ func TestAPushInASkeinJobIsHeld(t *testing.T) {
 	}
 }
 
+// A wrapper skein can't read holds the line where the phase limits repos,
+// though the session's own repo is let through.
+func TestALineWithAWrapperSkeinCannotReadIsHeld(t *testing.T) {
+	t.Parallel()
+	w := newGuardWorld(t, "builder-2", pausedFile)
+	w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil }
+	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: driven("env.exe git status"), Cwd: "/work/hq"}, nil, w.d)
+	if !strings.Contains(r.Deny, "can't read what env.exe runs") {
+		t.Errorf("denied %q, want it held as unread", r.Deny)
+	}
+}
+
 // What a push carries is read where it runs: a docs-only push from another
 // folder goes through, though the session's own folder carries code.
 func TestADocsPushIsReadInItsOwnFolder(t *testing.T) {

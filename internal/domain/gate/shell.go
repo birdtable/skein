@@ -54,20 +54,21 @@ var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 // Named is words with a Windows program's .exe, in any case, taken off its
 // program, so a rule for gh holds gh.exe. The path stays as the line wrote
 // it, since a rule may name it; git alone, which the gate reads itself, is
-// git by any path and in any case.
+// git by any path and in any case, since a Windows or macOS disk finds it so.
 func Named(words []string) []string {
 	const exe = ".exe"
 	if len(words) == 0 {
 		return words
 	}
 	w := words[0]
-	at := len(w) - len(exe)
-	if at <= 0 || !strings.EqualFold(w[at:], exe) {
-		return words
+	if at := len(w) - len(exe); at > 0 && strings.EqualFold(w[at:], exe) {
+		w = w[:at]
 	}
-	w = w[:at]
 	if strings.EqualFold(w[strings.LastIndexAny(w, `/\`)+1:], gitCmd) {
 		w = gitCmd
+	}
+	if w == words[0] {
+		return words
 	}
 	return append([]string{w}, words[1:]...)
 }
