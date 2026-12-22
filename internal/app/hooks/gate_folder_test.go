@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"errors"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,44 +16,45 @@ import (
 // A held push is judged in the folder it runs in, which cd and git -C
 // name, not the session's: the repo, what the push carries and its default
 // branch are read there. A folder that can't be read refuses (R9). The
-// session is in /work/shop, whose repo the paused phase holds; /work/hq is
+// session is in /c/work/shop, whose repo the paused phase holds; /c/work/hq is
 // the one repo it lets through.
 //
 // What it costs when this fails: a push of a held repo lands from a session
 // that sits in an allowed one, and a push the phase lets through is refused.
 func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 	t.Parallel()
-	repos := map[string]string{"/work/shop": "acme/shop", "/work/hq": "acme/hq", "/work/shop-wt": "acme/shop"}
+	repos := map[string]string{"shop": "acme/shop", "hq": "acme/hq", "shop-wt": "acme/shop"}
 	for _, c := range []struct {
 		name, cwd, line string
 		denied          bool
 	}{
-		{"git -C an allowed repo", "/work/shop", "git -C /work/hq push", false},
-		{"git -C a held repo", "/work/hq", "git -C /work/shop push", true},
-		{"git -C relative", "/work/shop", "git -C ../hq push", false},
-		{"cd to an allowed repo", "/work/shop", "cd /work/hq && git push", false},
-		{"cd to an allowed repo, piped", "/work/shop", "cd ../hq && git push 2>&1 | tail -3", false},
-		{"cd to a held repo", "/work/hq", "cd /work/shop && git push", true},
-		{"a push in a worktree", "/work/hq", "git -C /work/shop-wt push -u origin HEAD", true},
-		{"a second push of the line", "/work/hq", "git push && git -C /work/shop push", true},
-		{"a cd that may not have taken effect", "/work/shop", "cd /work/hq; git push", true},
-		{"a cd in a subshell", "/work/shop", "(cd /work/hq) && git push", true},
-		{"a cd in another shell", "/work/shop", `bash -c "cd /work/hq" && git push`, true},
-		{"a push after a cd's chain failed", "/work/shop", "cd /work/hq && git push || git push", true},
-		{"a folder the shell expands", "/work/hq", "cd $OTHER && git push", true},
-		{"a folder that is no repo", "/work/hq", "git -C /work/gone push", true},
-		{"a deploy after an allowed push", "/work/shop", "git -C /work/hq push && make deploy prod", true},
-		{"a deploy in a held repo", "/work/hq", "cd /work/shop && make deploy prod", true},
-		{"a deploy in an allowed repo", "/work/shop", "cd /work/hq && make deploy prod", false},
-		{"a line no shell reads", "/work/hq", "cd /work/shop && git push 'unclosed", true},
-		{"git by its path", "/work/hq", "/usr/bin/git -C /work/shop push", true},
-		{"cd back to the session's folder", "/work/hq", "cd /work/hq && git push", false},
+		{"git -C an allowed repo", "/c/work/shop", "git -C /c/work/hq push", false},
+		{"git -C a held repo", "/c/work/hq", "git -C /c/work/shop push", true},
+		{"git -C relative", "/c/work/shop", "git -C ../hq push", false},
+		{"cd to an allowed repo", "/c/work/shop", "cd /c/work/hq && git push", false},
+		{"cd to an allowed repo, piped", "/c/work/shop", "cd ../hq && git push 2>&1 | tail -3", false},
+		{"cd to a held repo", "/c/work/hq", "cd /c/work/shop && git push", true},
+		{"a push in a worktree", "/c/work/hq", "git -C /c/work/shop-wt push -u origin HEAD", true},
+		{"a second push of the line", "/c/work/hq", "git push && git -C /c/work/shop push", true},
+		{"a cd that may not have taken effect", "/c/work/shop", "cd /c/work/hq; git push", true},
+		{"a cd in a subshell", "/c/work/shop", "(cd /c/work/hq) && git push", true},
+		{"a cd in another shell", "/c/work/shop", `bash -c "cd /c/work/hq" && git push`, true},
+		{"a push after a cd's chain failed", "/c/work/shop", "cd /c/work/hq && git push || git push", true},
+		{"a folder the shell expands", "/c/work/hq", "cd $OTHER && git push", true},
+		{"a folder that is no repo", "/c/work/hq", "git -C /c/work/gone push", true},
+		{"a deploy after an allowed push", "/c/work/shop", "git -C /c/work/hq push && make deploy prod", true},
+		{"a deploy in a held repo", "/c/work/hq", "cd /c/work/shop && make deploy prod", true},
+		{"a deploy in an allowed repo", "/c/work/shop", "cd /c/work/hq && make deploy prod", false},
+		{"a line no shell reads", "/c/work/hq", "cd /c/work/shop && git push 'unclosed", true},
+		{"a folder with no drive", "/c/work/hq", "git -C /tmp/gone push", true},
+		{"git by its path", "/c/work/hq", "/usr/bin/git -C /c/work/shop push", true},
+		{"cd back to the session's folder", "/c/work/hq", "cd /c/work/hq && git push", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := newGuardWorld(t, "builder-2", pausedFile)
 			w.d.Remote = func(_ context.Context, dir string) (string, error) {
-				if r, ok := repos[slashed(dir)]; ok {
+				if r, ok := repos[path.Base(slashed(dir))]; ok {
 					return r, nil
 				}
 				return "", errors.New("no such folder")
@@ -77,7 +79,7 @@ func TestADocsPushIsReadInItsOwnFolder(t *testing.T) {
 		}
 		return []string{"main.go"}, nil
 	}
-	if r := Gate(bashEvent("git -C /work/docs-wt push"), nil, w.d); r.Deny != "" {
+	if r := Gate(bashEvent("git -C /c/work/docs-wt push"), nil, w.d); r.Deny != "" {
 		t.Errorf("a docs-only push of another folder was refused: %q", r.Deny)
 	}
 	if r := Gate(bashEvent("git push"), nil, w.d); r.Deny == "" {
@@ -99,9 +101,9 @@ func TestALandingIsReadInTheFolderThePushRunsIn(t *testing.T) {
 		denied     bool
 	}{
 		{"the session's proven tree", "git push origin HEAD:main", false},
-		{"git -C an unproven tree", "git -C /work/unproven push origin HEAD:main", true},
-		{"cd to an unproven tree", "cd /work/unproven && git push origin HEAD:main", true},
-		{"git -C a proven tree", "cd /work/unproven && git -C /work/shop push origin HEAD:main", false},
+		{"git -C an unproven tree", "git -C /c/work/unproven push origin HEAD:main", true},
+		{"cd to an unproven tree", "cd /c/work/unproven && git push origin HEAD:main", true},
+		{"git -C a proven tree", "cd /c/work/unproven && git -C /c/work/shop push origin HEAD:main", false},
 		{"a folder the shell expands", `git -C "$OTHER" push origin HEAD:main`, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -157,6 +159,36 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: "cd /c/other && git push", Cwd: `C:\work\shop`}, nil, w.d)
 	if r.Deny != "" {
 		t.Errorf("a push of an allowed repo was refused, its repo asked in %q: %q", asked, r.Deny)
+	}
+}
+
+// A folder a line names is read as the system names it before it is joined to
+// the session's: on Windows Git Bash's /c/repo is C:/repo, and one with no
+// drive, which only the shell can place, can't be read, so a push from it is
+// refused. Elsewhere each is the folder it says.
+//
+// What it costs when this fails: on Windows a push of a held repo named by
+// its whole folder is judged in a folder that is not there.
+func TestAFolderIsReadAsTheSystemNamesIt(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		cwd, to string
+		sep     rune
+		want    string
+		read    bool
+	}{
+		{"D:/work/shop", "/c/repo", '\\', "C:/repo", true},
+		{"D:/work/shop", "/tmp/repo", '\\', "/tmp/repo", false},
+		{"D:/work/shop", "", '\\', "D:/work/shop", true},
+		{"/work/shop", "/c/repo", '/', "/c/repo", true},
+		{"/work/shop", "/tmp/repo", '/', "/tmp/repo", true},
+		{"/work/shop", "../repo", '/', "/work/repo", true},
+		{"", "../repo", '/', "../repo", false},
+	} {
+		at, unread := folderAt(c.cwd, c.to, c.sep)
+		if slashed(at) != c.want || (unread == "") != c.read {
+			t.Errorf("%q from %q where the separator is %q: %q, unread %q; want %q, read %v", c.to, c.cwd, c.sep, at, unread, c.want, c.read)
+		}
 	}
 }
 

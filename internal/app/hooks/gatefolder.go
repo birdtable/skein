@@ -48,31 +48,41 @@ func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCom
 		if i < 0 {
 			continue
 		}
-		h := heldCommand{rule: patterns[i], words: words, dir: folderAt(in.Cwd, c.Dir), unread: c.Unknown}
-		if h.unread == "" && c.Dir != "" && !rooted(c.Dir) && !rooted(in.Cwd) {
-			h.unread = "the call names no folder for " + c.Dir + " to start from"
+		h := heldCommand{rule: patterns[i], words: words}
+		if h.dir, h.unread = folderAt(in.Cwd, c.Dir, filepath.Separator); c.Unknown != "" {
+			h.unread = c.Unknown
 		}
 		out = append(out, h)
 		if certain || h.unread != "" {
 			continue
 		}
 		for _, to := range c.Maybe {
-			h.dir, h.maybe = folderAt(in.Cwd, to), true
+			h.dir, h.unread = folderAt(in.Cwd, to, filepath.Separator)
+			h.maybe = true
 			out = append(out, h)
 		}
 	}
 	return out
 }
 
-// folderAt is the folder to, as a line names it, from cwd: "" is cwd itself.
-func folderAt(cwd, to string) string {
-	switch {
-	case to == "":
-		return cwd
-	case rooted(to):
-		return to
+// folderAt is the folder to, as a line names it, from cwd, on a system whose
+// separator is sep, and why it can't be read, "" when it can: "" is cwd
+// itself, and Git Bash's /c/repo is C:/repo where sep is \, where a folder
+// with no drive, /tmp/repo, is one only the shell can place.
+func folderAt(cwd, to string, sep rune) (at, unread string) {
+	if to == "" {
+		return cwd, ""
 	}
-	return filepath.Join(cwd, to)
+	at = systemDir(to, sep)
+	switch {
+	case shellsOwn(at, sep):
+		return at, at + " is a folder only Git Bash knows: name it with its drive, as C:/repo"
+	case at != to || rooted(at):
+		return at, ""
+	case !rooted(cwd):
+		return at, "the call names no folder for " + to + " to start from"
+	}
+	return filepath.Join(cwd, at), ""
 }
 
 // rooted is whether p starts at a root, as this system writes one or as
