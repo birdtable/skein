@@ -148,7 +148,8 @@ What it can't do:
 - **On Windows, carry every command line.** The start file is one for `cmd`, so an argument with
   `%`, `!` or a line end refuses the start.
 
-We have run it on Windows only, with Orca 1.4.259 and its server without the window. On macOS and
+No fleet of real agents has run in it yet. We have started, written to and closed a plain program
+through it, on Windows only, with Orca 1.4.259 and its server without the window. On macOS and
 Linux the start file is one for `sh`, tested by itself and never yet inside Orca. What an update
 of Orca, or closing its window, does to a running agent we have not seen.
 
