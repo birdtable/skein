@@ -80,3 +80,5 @@ routes[].calls int
 routes[].calls_minute int
 routes[].mean_ms float64
 routes[].max_ms float64
+routes[].p50_ms float64
+routes[].p99_ms float64

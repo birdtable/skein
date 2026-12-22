@@ -181,3 +181,36 @@ func TestTheJobsReadCarriesTheHooksP99FromTheDoorTable(t *testing.T) {
 		t.Errorf("hook p99 = %v, want 99 ms from the /hook row alone", got)
 	}
 }
+
+// Each route's figures by asker carry the median and the 99th percentile of
+// its latest calls, the ring of the last sampleKept: a hook route of calls
+// taking 1 to 100 ms says 50 and 99, and once 256 calls of 1000 ms follow,
+// only those are read.
+//
+// What it costs when this fails: a tool call's answer is held to its mean,
+// which one 11 s call hides among thousands of fast ones, or to calls long
+// past, and the gate on its median and p99 reads nothing true.
+func TestEachRouteSaysTheMedianAndP99OfItsLatestCalls(t *testing.T) {
+	t.Parallel()
+	s := newRouteStats(time.Now)
+	route := "POST " + spec.HookAskPath
+	for i := range 100 {
+		s.add(route, "skein hook claude pretooluse", time.Duration(i+1)*time.Millisecond)
+	}
+	figures := func() spec.EngineRoute {
+		rs := s.snapshot()
+		if len(rs) != 1 {
+			t.Fatalf("%d routes, want the hook's alone: %+v", len(rs), rs)
+		}
+		return rs[0]
+	}
+	if r := figures(); r.P50MS != 50 || r.P99MS != 99 || r.MaxMS != 100 {
+		t.Errorf("calls of 1 to 100 ms: median %v, p99 %v, longest %v; want 50, 99, 100", r.P50MS, r.P99MS, r.MaxMS)
+	}
+	for range sampleKept {
+		s.add(route, "skein hook claude pretooluse", time.Second)
+	}
+	if r := figures(); r.P50MS != 1000 || r.P99MS != 1000 {
+		t.Errorf("after %d calls of 1000 ms: median %v, p99 %v; want both 1000, from the latest calls alone", sampleKept, r.P50MS, r.P99MS)
+	}
+}

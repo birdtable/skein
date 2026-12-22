@@ -1,0 +1,2 @@
+body: '- skein engine says each route''s median and 99th percentile of its latest calls beside its mean and longest, in its text and in --json (p50_ms, p99_ms), so a tool call''s answer can be held to both.'
+time: 2026-12-16T15:15:00.000000+00:00
