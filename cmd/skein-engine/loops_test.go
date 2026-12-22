@@ -156,7 +156,7 @@ func TestAFleetsWorkerInsideIsTheLoop(t *testing.T) {
 			t.Error("the calls are sent under a context that has ended")
 		}
 		did = append(did, "flush")
-	})
+	}, &loopRounds{})
 	if w.Program != "" || w.Args != nil {
 		t.Errorf("a worker inside still has the program %q", w.Program)
 	}

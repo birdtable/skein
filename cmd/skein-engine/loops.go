@@ -81,9 +81,11 @@ func (l loopsWiring) wire() {
 
 // inside is w with each fleet's worker run in this process by loop, and no
 // program. The calls recorded and not yet sent go through flush as a loop
-// ends, however it ended, its context over by then.
-func inside(w spec.Workers, loop func(context.Context, spec.Fleet) error, flush func(context.Context)) spec.Workers {
+// ends, however it ended, its context over by then, and a fleet the workers
+// forget is forgotten by rounds.
+func inside(w spec.Workers, loop func(context.Context, spec.Fleet) error, flush func(context.Context), rounds *loopRounds) spec.Workers {
 	w.Program, w.Args = "", nil
+	w.Keeping.Forgot = rounds.drop
 	w.Inside = func(ctx context.Context, f spec.Fleet) error {
 		defer flush(context.WithoutCancel(ctx))
 		return loop(ctx, f)

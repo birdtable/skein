@@ -64,8 +64,11 @@ type KeepingBook struct {
 	// the cache was read, an error where none is kept or it can't be read;
 	// Measures reads it.
 	Measured func(fleet string) (time.Time, error)
-	mu       sync.Mutex
-	by       map[string]Keeping
+	// Forgot, when not nil, is told each fleet Forget drops: one let go, or
+	// listed anew, before a worker of it runs again.
+	Forgot func(fleet string)
+	mu     sync.Mutex
+	by     map[string]Keeping
 }
 
 // Put records k as its fleet's state.
@@ -81,8 +84,11 @@ func (b *KeepingBook) Put(k Keeping) {
 // Forget drops fleet's state, for a fleet off the list.
 func (b *KeepingBook) Forget(fleet string) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	delete(b.by, fleet)
+	b.mu.Unlock()
+	if b.Forgot != nil {
+		b.Forgot(fleet)
+	}
 }
 
 // Held is whether fleet's worker is held; false in no book.
