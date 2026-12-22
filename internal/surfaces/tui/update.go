@@ -132,7 +132,7 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 		m.openNewFleet()
 	case keys.Find:
 		m.startFind()
-	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace, keys.Next, keys.Edit:
+	case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace, keys.Next, keys.Edit, keys.Home, keys.End, keys.Clear:
 		// no screen yet takes a park or a job, and a filter and the new-fleet
 		// steps take their own
 	}

@@ -7,8 +7,10 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -50,6 +52,7 @@ type newFleet struct {
 	bad    string    // why no fleet can live in dir, "" where one can or it was not asked
 	at     madeFleet // the fleet dir would hold, once checked
 	typing bool      // the folder is being edited
+	cursor int       // where in draft the next letter goes, in letters
 	draft  string    // what is typed so far
 	team   int       // the chosen size minus one: the selected row of Who
 	plan   []string
@@ -95,7 +98,7 @@ func (m *Model) openNewFleet() {
 func (m *Model) newFleetScopes() []keys.Scope {
 	switch {
 	case m.nf.typing:
-		return []keys.Scope{keys.Typing}
+		return []keys.Scope{keys.Edits}
 	case m.nf.step == stepWhere:
 		return []keys.Scope{keys.Folder, keys.Steps, keys.All}
 	case m.nf.step == stepWho:
@@ -112,7 +115,7 @@ func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) 
 	}
 	switch a {
 	case keys.Edit:
-		m.nf.typing, m.nf.draft = true, m.nf.dir
+		m.nf.typing, m.nf.draft, m.nf.cursor = true, m.nf.dir, utf8.RuneCountInString(m.nf.dir)
 	case keys.Down, keys.Up:
 		m.nf.team = keys.Selection{Row: m.nf.team}.Move(a, len(m.maker.Teams()), 1).Row
 	case keys.Back:
@@ -129,17 +132,27 @@ func (m *Model) newFleetKey(a keys.Action, msg tea.KeyPressMsg) (tea.Cmd, bool) 
 func (m *Model) folderKey(a keys.Action, msg tea.KeyPressMsg) bool {
 	switch a {
 	case keys.Open:
-		if d := strings.TrimSpace(m.nf.draft); d != "" {
-			m.nf.dir = d
+		d := strings.TrimSpace(m.nf.draft)
+		if d == "" {
+			return true // no folder to keep: the step says so
 		}
-		m.nf.typing = false
+		m.nf.dir, m.nf.typing = d, false
 		m.checkWhere()
 	case keys.CloseFind:
 		m.nf.typing = false
 	case keys.Backspace:
-		if r := []rune(m.nf.draft); len(r) > 0 {
-			m.nf.draft = string(r[:len(r)-1])
+		if before, after := m.nf.halves(); len(before) > 0 {
+			m.nf.set(before[:len(before)-1], after)
 		}
+	case keys.Clear:
+		_, after := m.nf.halves()
+		m.nf.set(nil, after)
+	case keys.Left, keys.Right, keys.Home, keys.End:
+		before, after := m.nf.halves()
+		m.nf.cursor = map[keys.Action]int{
+			keys.Left: max(len(before)-1, 0), keys.Right: len(before) + min(len(after), 1),
+			keys.Home: 0, keys.End: len(before) + len(after),
+		}[a]
 	case keys.None:
 		m.typeFolder(msg.Text)
 	default:
@@ -157,7 +170,19 @@ func (m *Model) typeFolder(text string) {
 	if at := strings.IndexFunc(text, func(r rune) bool { return r < ' ' }); at >= 0 {
 		text = text[:at]
 	}
-	m.nf.draft += text
+	before, after := m.nf.halves()
+	m.nf.set(append(before, []rune(text)...), after)
+}
+
+// halves is the folder being edited, cut at the cursor.
+func (n *newFleet) halves() (before, after []rune) {
+	r := []rune(n.draft)
+	return slices.Clone(r[:n.cursor]), slices.Clone(r[n.cursor:])
+}
+
+// set is the folder being edited as before and after, the cursor between them.
+func (n *newFleet) set(before, after []rune) {
+	n.draft, n.cursor = string(before)+string(after), len(before)
 }
 
 // checkWhere is whether a fleet can live in the folder chosen, the reason kept
@@ -234,7 +259,12 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 	switch m.nf.step {
 	case stepWhere:
 		if m.nf.typing {
-			return append(append(head("Where it lives"), m.wrap(m.nf.draft+"▏", false)...), m.wrap("A folder that is there already.", true)...)
+			before, after := m.nf.halves()
+			hint := "A folder that is there already."
+			if strings.TrimSpace(m.nf.draft) == "" {
+				hint = "Type a folder, or press esc to leave it as it was."
+			}
+			return append(append(head("Where it lives"), m.wrap(string(before)+"▏"+string(after), false)...), m.wrap(hint, true)...)
 		}
 		if m.nf.bad != "" {
 			return append(append(head("Where it lives"), m.wrap(m.nf.dir, true)...), m.wrap(sentence(m.nf.bad), false)...)
@@ -248,7 +278,7 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 		return rows
 	case stepWrites:
 		if m.nf.no != "" {
-			return append(head("What it writes"), m.wrap("Nothing: "+m.nf.no+".", false)...)
+			return append(head("What it writes"), m.wrap("Nothing: "+strings.TrimSuffix(m.nf.no, ".")+".", false)...)
 		}
 		rows := append(head("What it writes"), m.wrap("In "+m.nf.dir+":", true)...)
 		for _, l := range m.nf.plan {
@@ -264,11 +294,11 @@ func (m *Model) newFleetRows() []widgets.PanelRow {
 		return append(head("Writing"), m.wrap("It did not finish: "+m.nf.failed, false)...)
 	}
 	return append(append(head("Written"), m.wrap("The fleet is written in "+m.nf.dir+".", false)...),
-		m.wrap("Run skein setup --apply there: it sets this computer up for the fleet, and Fleets lists it.", false)...)
+		m.wrap("Put your repo's owner/name in its skein.toml, then run skein setup --apply there: it sets this computer up for the fleet, and Fleets lists it.", false)...)
 }
 
 // sentence is a reason as a line of its own: a capital first, a full stop last.
-func sentence(s string) string { return strings.ToUpper(s[:1]) + s[1:] + "." }
+func sentence(s string) string { return strings.ToUpper(s[:1]) + strings.TrimSuffix(s[1:], ".") + "." }
 
 // newFleetTyped is the command that does what the step on show does, "" where
 // the folder is not the one the app was opened in, since skein init writes

@@ -34,7 +34,7 @@ func TestWarningsAreCountedOnTheOverviewOnly(t *testing.T) {
 		{"new", nil, warnedAcme("", "a"), "1 new warning"},
 		{"several new", []string{"a"}, warnedAcme("", "a", "b", "c"), "2 new warnings"},
 		{"seen", []string{"a", "b"}, warnedAcme("", "a", "b"), "2 warnings, seen"},
-		{"one seen", []string{"a", "b"}, warnedAcme("", "a"), "1 warning, seen"},
+		{"one seen", []string{"a", "b"}, warnedAcme("", "a"), "1 warning, seen: skein check lists them"},
 		{"unread", nil, warnedAcme("no roster"), "settings warnings unread: no roster"},
 		{"none", nil, warnedAcme(""), ""},
 	} {
@@ -54,6 +54,10 @@ func TestWarningsAreCountedOnTheOverviewOnly(t *testing.T) {
 			t.Errorf("%s: the overview does not say %q:\n%s", c.name, c.want, frame)
 		}
 	}
+	m := New(widgets.Look{Plain: true}).OpenHere().Showing(warnedAcme("", "agents/hub.toml sets no model", "b", "c", "d", "e"))
+	if f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "agents/hub.toml sets no model") || !strings.Contains(f, "2 more: skein check lists them") {
+		t.Errorf("new warnings are counted and never said:\n%s", f)
+	}
 	if frame := uitest.Run(uitest.ModelScreen(fleetsModel(warnedAcme("", "a", "b"))), 80, 24).Frame; strings.Contains(frame, "warning") {
 		t.Errorf("the Fleets screen counts warnings:\n%s", frame)
 	}
@@ -72,6 +76,9 @@ func TestAWarningIsNewUntilItsOverviewIsLeft(t *testing.T) {
 	m.Update(worldMsg{world: w, counts: true})
 	if f := uitest.Run(s, 80, 24, "?", "esc").Frame; !strings.Contains(f, "1 new warning") {
 		t.Errorf("read again on show, acme's warning is no longer new:\n%s", f)
+	}
+	if f := uitest.Run(s, 80, 24, "enter", "esc").Frame; !strings.Contains(f, "1 warning, seen") {
+		t.Errorf("acme's warning is still new after Start one agent and back:\n%s", f)
 	}
 	if f := uitest.Run(s, 80, 24, "esc", "enter").Frame; !strings.Contains(f, "1 warning, seen") {
 		t.Errorf("left and opened again, acme's warning is still new:\n%s", f)

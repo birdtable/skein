@@ -82,6 +82,11 @@ func TabBar(l Look, tabs []Tab, more, width int) string {
 	return l.out(ansi.Truncate(line, width, "…"))
 }
 
+// TabsWidth is how many cells the tab bar takes with every count in words.
+func TabsWidth(l Look, tabs []Tab, more int) int {
+	return ansi.StringWidth(l.tabs(tabs, more, true))
+}
+
 // needCount is how many things in a tab need a person, in words or bare.
 func needCount(n int, words bool) string {
 	switch {

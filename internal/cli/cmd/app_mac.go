@@ -69,10 +69,29 @@ func (s *appSource) accountsRow(ctx context.Context) tui.MacRow {
 	r.Text = plural(len(found.Report.Accounts), "account", "accounts")
 	for _, a := range found.Report.Accounts {
 		if a.Active {
-			r.Text += fmt.Sprintf(" · %s: session %s, week %s", a.Label(), usedShare(a.SessionPct), usedShare(a.WeekPct))
+			r.More = append(r.More, a.Label()+" in use: "+usedWords(a.SessionPct, a.WeekPct))
+			r.Attn = nearlyUsed(a.SessionPct) || nearlyUsed(a.WeekPct)
 		}
 	}
 	return r
+}
+
+// nearlyUsedFrom is the percent of an account's window used from which its row
+// is drawn in the attention colour.
+const nearlyUsedFrom = 90
+
+func nearlyUsed(p *float64) bool { return p != nil && *p >= nearlyUsedFrom }
+
+// usedWords is how much of an account's session and week is used, each unread
+// where the switcher read none.
+func usedWords(session, week *float64) string {
+	of := func(p *float64, window, used string) string {
+		if p == nil {
+			return window + " " + usedShare(p)
+		}
+		return usedShare(p) + " of its " + window + used
+	}
+	return of(session, "session", " used") + ", " + of(week, "week", "")
 }
 
 // usedShare is a usage share as a whole percent, and unread where the switcher

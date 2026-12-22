@@ -20,28 +20,41 @@ func (m *Model) leave(fleet string) {
 	m.warned[fleet] = f.Warnings
 }
 
-// warnRow is the overview's row on f's settings warnings: how many are new,
-// in the attention colour, or how many there are, seen; no row where there
-// are none, and the reason where they could not be read.
-func (m *Model) warnRow(f Fleet) (row widgets.PanelRow, show bool) {
+// warnShown is how many new warnings the overview says in full.
+const warnShown = 3
+
+// warnRows is the overview's rows on f's settings warnings: how many are new,
+// in the attention colour, and what the first of them say, or how many there
+// are, seen, and the command that lists them; no row where there are none, and
+// the reason where they could not be read.
+func (m *Model) warnRows(f Fleet) []widgets.PanelRow {
 	if f.WarnWhy != "" {
-		return widgets.PanelRow{Text: "settings warnings unread: " + f.WarnWhy, Dim: true}, true
+		return []widgets.PanelRow{{Text: "settings warnings unread: " + f.WarnWhy, Dim: true}}
 	}
-	fresh := 0
+	var fresh []string
 	for _, w := range f.Warnings {
 		if !slices.Contains(m.warned[f.Name], w) {
-			fresh++
+			fresh = append(fresh, w)
 		}
 	}
-	switch all := len(f.Warnings); {
-	case fresh == 1:
-		return widgets.PanelRow{Text: "1 new warning", Attn: true}, true
-	case fresh > 1:
-		return widgets.PanelRow{Text: strconv.Itoa(fresh) + " new warnings", Attn: true}, true
-	case all == 1:
-		return widgets.PanelRow{Text: "1 warning, seen", Dim: true}, true
-	case all > 1:
-		return widgets.PanelRow{Text: strconv.Itoa(all) + " warnings, seen", Dim: true}, true
+	count := func(n int, word string) string {
+		if n == 1 {
+			return "1 " + word
+		}
+		return strconv.Itoa(n) + " " + word + "s"
 	}
-	return widgets.PanelRow{}, false
+	if len(f.Warnings) == 0 {
+		return nil
+	}
+	if len(fresh) == 0 {
+		return []widgets.PanelRow{{Text: count(len(f.Warnings), "warning") + ", seen: skein check lists them", Dim: true}}
+	}
+	rows := []widgets.PanelRow{{Text: count(len(fresh), "new warning"), Attn: true}}
+	for _, w := range fresh[:min(len(fresh), warnShown)] {
+		rows = append(rows, m.wrap(w, true)...)
+	}
+	if n := len(fresh) - warnShown; n > 0 {
+		rows = append(rows, widgets.PanelRow{Text: strconv.Itoa(n) + " more: skein check lists them", Dim: true})
+	}
+	return rows
 }

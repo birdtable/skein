@@ -142,18 +142,25 @@ const fleetsTab = "Fleets"
 
 // tabs is the tab bar for the tab on: Fleets, then each fleet that is this
 // folder's, the one on, or has something running or needing a person, with
-// its count of what needs one; the rest fold to more.
-func (w World) tabs(on string) ([]widgets.Tab, int) {
+// its count of what needs one, then the first quiet of the others; the rest
+// fold to more.
+func (w World) tabs(on string, quiet int) ([]widgets.Tab, int) {
 	out := []widgets.Tab{{Name: fleetsTab, On: on == fleetsTab}}
 	more := 0
+	var rest []widgets.Tab
 	for _, f := range w.Fleets {
-		if !f.Here && f.Name != on && f.Running == 0 && f.NeedsYou == 0 {
+		t := widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on}
+		switch {
+		case f.Here || f.Running > 0 || f.NeedsYou > 0:
+			out = append(out, t)
+		case quiet > 0 || t.On:
+			rest = append(rest, t)
+			quiet--
+		default:
 			more++
-			continue
 		}
-		out = append(out, widgets.Tab{Name: f.Name, Needs: f.NeedsYou, On: f.Name == on})
 	}
-	return out, more
+	return append(out, rest...), more
 }
 
 // fleetLine is f as the Fleets screen's row: its name in a column of width
@@ -229,10 +236,11 @@ func (w World) running(f Fleet) string {
 	case !f.Read:
 		return wordUnread
 	}
-	s, engineDown := strconv.Itoa(f.Running)+" running", w.Engine == EngineDown && f.Running > 0
-	switch {
-	case engineDown:
+	s := strconv.Itoa(f.Running) + " running"
+	if w.Engine == EngineDown && f.Running > 0 {
 		s = strconv.Itoa(f.Running) + " open, tool calls refused"
+	}
+	switch {
 	case f.Running == 0 && f.NeedsYou == 0 && f.Unread == 0:
 		s = "nothing running"
 	case f.NeedsYou == 1:
@@ -240,7 +248,7 @@ func (w World) running(f Fleet) string {
 	case f.NeedsYou > 1:
 		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
 	}
-	if f.Down > 0 && !engineDown {
+	if f.Down > 0 {
 		s += " · " + strconv.Itoa(f.Down) + " down"
 	}
 	if f.Unread > 0 {

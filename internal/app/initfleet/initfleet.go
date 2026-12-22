@@ -52,6 +52,10 @@ type Plan struct {
 	// description.
 	Toml, What string
 	Body       []byte
+	// Agents is who it lists, Launcher what starts them, Cap how many run at
+	// once, and Repo the owner/name they work in.
+	Agents, Launcher, Repo string
+	Cap                    int
 	// Runlog is the run log's path under Dir, with / on every system, Log what goes in it.
 	Runlog, Log string
 }
@@ -133,6 +137,7 @@ func Make(o Options) (Plan, error) {
 	}
 	what := fmt.Sprintf("%s, launcher %s, cap %d", lead, f.Launcher, f.Cap)
 	return Plan{Dir: dir, Toml: toml, Body: body, What: what,
+		Agents: lead, Launcher: f.Launcher, Cap: f.Cap, Repo: repo,
 		Runlog: "docs/runs/" + now.Format("2006-01-02") + ".md",
 		Log:    "# Run log, " + now.Format("2 January 2006") + "\n\nEach agent writes a `NOW (<name>):` line here as it works.\n"}, nil
 }

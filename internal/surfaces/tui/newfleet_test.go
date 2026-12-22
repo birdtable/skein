@@ -98,6 +98,33 @@ func TestNewFleetBackAndEditingTheFolder(t *testing.T) {
 	}
 }
 
+// The folder is edited at its cursor, and one emptied is not kept: the step
+// says what to do, and esc leaves the folder as it was.
+//
+// What it costs when this fails: a person retypes a whole path to mend its
+// start, or clears the folder and makes the fleet in the old one.
+func TestTheFolderIsEditedAtItsCursor(t *testing.T) {
+	t.Parallel()
+	m := New(widgets.Look{Plain: true}).Making(&fakeMaker{dir: "/src/acme"})
+	s := uitest.ModelScreen(m)
+	for _, c := range []struct {
+		press []string
+		want  string
+	}{
+		{[]string{"n", "e", "left", "left", "x"}, "/src/acx▏me"},
+		{[]string{"backspace", "right", "y"}, "/src/acmy▏e"},
+		{[]string{"home", "left", "z"}, "z▏/src/acmye"},
+		{[]string{"end", "right", "w"}, "z/src/acmyew▏"},
+		{[]string{"left", "ctrl+u"}, "▏w"},
+		{[]string{"end", "ctrl+u", "enter"}, "Type a folder, or press esc to leave it as it was."},
+		{[]string{"esc"}, "│   /src/acme "},
+	} {
+		if f := uitest.Run(s, 80, 20, c.press...).Frame; !strings.Contains(f, c.want) {
+			t.Errorf("after %q the step lacks %q:\n%s", c.press, c.want, f)
+		}
+	}
+}
+
 // A folder the plan refuses says why on the third step, and enter there
 // writes nothing.
 //

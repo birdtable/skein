@@ -152,10 +152,22 @@ func (m *Model) on() string {
 	return fleetsTab
 }
 
+// tabs is the tab bar's tabs, with as many of the quiet fleets as have room
+// beside the others, and how many are folded away.
+func (m *Model) tabs() ([]widgets.Tab, int) {
+	for quiet := len(m.world.Fleets); quiet > 0; quiet-- {
+		tabs, more := m.world.tabs(m.on(), quiet)
+		if widgets.TabsWidth(m.look, tabs, more) <= m.width {
+			return tabs, more
+		}
+	}
+	return m.world.tabs(m.on(), 0)
+}
+
 // tab moves to the tab by steps from the one lit, held at either end: the
 // first is Fleets, and a fleet's tab opens its overview.
 func (m *Model) tab(by int) {
-	tabs, _ := m.world.tabs(m.on())
+	tabs, _ := m.tabs()
 	at := 0
 	for i, t := range tabs {
 		if t.On {

@@ -21,6 +21,7 @@ type MacRow struct {
 	Name, Text string
 	More       []string
 	Unread     string
+	Attn       bool // drawn in the attention colour, More where there is any: it is near its end
 }
 
 // A MacSource reads the This computer screen's rows, in the order they are drawn.
@@ -92,9 +93,9 @@ func (m *Model) macRows() []widgets.PanelRow {
 		if r.Unread != "" {
 			text = "unread: " + r.Unread
 		}
-		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != ""})
+		rows = append(rows, widgets.PanelRow{Text: r.Name + strings.Repeat(" ", name-ansi.StringWidth(r.Name)) + "   " + text, Dim: r.Unread != "", Attn: r.Attn && len(r.More) == 0})
 		for _, t := range r.More {
-			rows = append(rows, widgets.PanelRow{Text: strings.Repeat(" ", name) + "   " + t})
+			rows = append(rows, widgets.PanelRow{Text: strings.Repeat(" ", name) + "   " + t, Attn: r.Attn})
 		}
 	}
 	return rows

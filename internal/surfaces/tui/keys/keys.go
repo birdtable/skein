@@ -28,6 +28,7 @@ const (
 	Agents Scope = "agents"
 	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
 	Typing Scope = "typing" // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
+	Edits  Scope = "edits"  // a folder being edited: text goes to it, and it takes only keys that move and delete
 )
 
 // An Action is what a key does.
@@ -51,6 +52,9 @@ const (
 	Find    // the filter over every fleet's agents
 	CloseFind
 	Backspace
+	Home     // the start of the text being edited
+	End      // its end
+	Clear    // what is before its cursor, deleted
 	NewFleet // the new-fleet steps
 	Next     // the next step
 	Edit     // the folder, edited
@@ -88,6 +92,15 @@ func Table() []Binding {
 		{Keys: []string{enter}, Scope: Steps, Action: Next, Help: "next"},
 		{Keys: []string{"e"}, Scope: Folder, Action: Edit, Help: "edit the folder"},
 		{Keys: []string{esc}, Scope: Steps, Action: Back, Help: "back"},
+		{Keys: []string{enter}, Scope: Edits, Action: Open, Help: "keep the folder"},
+		{Keys: []string{esc}, Scope: Edits, Action: CloseFind, Help: "leave it as it was"},
+		{Keys: []string{"left"}, Scope: Edits, Action: Left, Help: "a letter left"},
+		{Keys: []string{"right"}, Scope: Edits, Action: Right, Help: "a letter right"},
+		{Keys: []string{"home", "ctrl+a"}, Scope: Edits, Action: Home, Help: "the start"},
+		{Keys: []string{"end", "ctrl+e"}, Scope: Edits, Action: End, Help: "the end"},
+		{Keys: []string{"backspace"}, Scope: Edits, Action: Backspace, Help: "delete a letter"},
+		{Keys: []string{"ctrl+u"}, Scope: Edits, Action: Clear, Help: "delete all before the cursor"},
+		{Keys: []string{"ctrl+c"}, Scope: Edits, Action: Quit, Help: "quit"},
 		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
 		{Keys: []string{enter}, Scope: Typing, Action: Open, Help: "open"},
 		{Keys: []string{esc}, Scope: Typing, Action: CloseFind, Help: "back"},

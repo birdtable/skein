@@ -3,6 +3,7 @@ package initfleet
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -15,6 +16,8 @@ import (
 var (
 	errNoFolder = errors.New("there is no such folder")
 	errFile     = errors.New("that's a file, not a folder")
+	errTaken    = errors.New("this folder already has a " + formation.FileName)
+	errName     = errors.New("the folder's name becomes the fleet's name, and it must start with a letter, a to z")
 )
 
 // Maker is the app's new fleet: init's own plan and its one writer, shown as
@@ -37,18 +40,26 @@ func (Maker) Dir() string {
 func (Maker) Teams() []string {
 	var out []string
 	for _, t := range Teams() {
-		out = append(out, t[1])
+		out = append(out, plainTeam(t[1]))
 	}
 	return out
 }
 
+// plainTeam is a team in words a person new to skein knows: e2e is an agent's
+// name.
+func plainTeam(team string) string {
+	return strings.ReplaceAll(team, "e2e", "a tester called e2e")
+}
+
 // Check is the name a fleet in dir takes and dir from ~, or why none can live
-// there: a file, or a folder that is not there, since init makes none.
+// there: a file, a folder that is not there, since init makes none, one with a
+// fleet already, or one whose name no fleet can take.
 func (m Maker) Check(dir string) (name, shown string, err error) {
-	dir, err = m.folder(dir)
+	p, err := m.plan(dir, 1)
 	if err != nil {
 		return "", "", err
 	}
+	dir = p.Dir
 	return ProjectOf(dir), paths.Dirs{Home: m.Home}.Tilde(dir), nil
 }
 
@@ -59,7 +70,11 @@ func (m Maker) Plan(dir string, team int) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []string{formation.FileName + "  " + p.What, p.Runlog + "  the run log"}, nil
+	return []string{
+		fmt.Sprintf("%s  %s, run in %s, at most %d at once", formation.FileName, plainTeam(p.Agents), p.Launcher, p.Cap),
+		p.Runlog + "  the run log",
+		fmt.Sprintf("Its agents work in the repo %q, which stands in for yours: put your repo's owner/name in %s before you set it up.", p.Repo, formation.FileName),
+	}, nil
 }
 
 func (m Maker) plan(dir string, team int) (Plan, error) {
@@ -67,7 +82,17 @@ func (m Maker) plan(dir string, team int) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	return Make(Options{Dir: dir, Team: team, Pin: DefaultPin})
+	p, err := Make(Options{Dir: dir, Team: team, Pin: DefaultPin})
+	if fail := (*Failure)(nil); errors.As(err, &fail) {
+		switch fail.Kind {
+		case FailExists:
+			return p, errTaken
+		case FailCheck: // the folder's name is all of the starter that varies here
+			return p, errName
+		case FailDir, FailRead, FailTeam:
+		}
+	}
+	return p, err
 }
 
 // folder is the whole path of the folder typed, a leading ~ the home.

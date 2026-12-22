@@ -25,7 +25,7 @@ func (m *Model) View() string {
 	if line := tooSmall(m.width, m.height); line != "" {
 		return line
 	}
-	tabs, more := m.world.tabs(m.on())
+	tabs, more := m.tabs()
 	engine := ""
 	if m.seen {
 		engine = m.world.engineWord()
@@ -150,7 +150,7 @@ func (m *Model) wrap(text string, dim bool) []widgets.PanelRow {
 // warnings and its actions. The needs, then the actions, are its rows that
 // select.
 func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
-	var needs, about, warned []widgets.PanelRow
+	var needs, about []widgets.PanelRow
 	lines := m.world.needLines(m.world.needsOf(f.Name), true)
 	if len(lines) > 0 {
 		needs = append(needs, widgets.PanelRow{Text: needsHead, Head: true})
@@ -164,11 +164,8 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 	if f.Dir != "" {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
-	if row, ok := m.warnRow(f); ok {
-		warned = append(warned, row)
-	}
 	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{needs, about, warned, actionRows(f, m.act-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{needs, about, m.warnRows(f), actionRows(f, m.act-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}
@@ -198,6 +195,7 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 func (m *Model) typed() string {
 	switch f, ok := m.selected(); {
 	case m.help:
+		return "" // the help is no screen of its own
 	case m.finding:
 		return m.findTyped()
 	case m.screen == ScreenNewFleet:
