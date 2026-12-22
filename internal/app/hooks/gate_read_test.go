@@ -1,0 +1,96 @@
+package hooks
+
+import (
+	"context"
+	"errors"
+	"path"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// pausedGate is the gate's answer to line in a session whose folder is the
+// one repo a paused phase lets through.
+func pausedGate(t *testing.T, line string) spec.Reply {
+	t.Helper()
+	w := newGuardWorld(t, "builder-2", pausedFile)
+	w.d.Remote = func(_ context.Context, dir string) (string, error) {
+		if path.Clean(undriven(dir)) == "/work/hq" {
+			return "acme/hq", nil
+		}
+		return "", errors.New("no such folder")
+	}
+	return Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/hq")}, nil, w.d)
+}
+
+// A push the gate cannot read the program of is held, and the refusal says to
+// write it out; a line with a variable for a program that pushes nothing
+// goes through.
+//
+// What it costs when this fails: a push the phase holds goes unjudged, or an
+// ordinary test run is refused.
+func TestAPushByAProgramTheGateCannotReadIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		line   string
+		denied bool
+	}{
+		{"$g push", true},
+		{`"$G" -C /work/shop push origin x`, true},
+		{"$SH -c 'git push'", true},
+		{`sh -c "$g push"`, true},
+		{"bash $o -c 'git push'", true},
+		{`"$(command -v git)" push`, true},
+		{"env $g push", true},
+		{"skein job a -- $g push", true},
+		{"$GO test ./...", false},
+		{`"$GO" test ./internal/push/... -run TestAPush`, false},
+		{`"$TOOLS/lint" run`, false},
+		{`[ "$1" = push ] && echo yes`, false},
+		{`bash "$ROOT/run.sh" test`, false},
+		{`echo "$g push"`, false},
+	} {
+		t.Run(c.line, func(t *testing.T) {
+			t.Parallel()
+			r := pausedGate(t, c.line)
+			if (r.Deny != "") != c.denied {
+				t.Fatalf("%q: denied %q, want denied %v", c.line, r.Deny, c.denied)
+			}
+			if c.denied && !strings.Contains(r.Deny, "git -C <path> push <remote> <branch>") {
+				t.Errorf("%q: the refusal does not say how to write the push: %q", c.line, r.Deny)
+			}
+		})
+	}
+}
+
+// After a shell setting that changes where cd goes, the folder a cd leads to
+// is not known, so a push there is held.
+//
+// What it costs when this fails: the gate judges one folder and the shell
+// pushes from another.
+func TestAPushAfterACdTheTextDoesNotPlaceIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		line   string
+		denied bool
+	}{
+		{"set -P && cd /work/hq && git push", true},
+		{"set -eP; cd /work/hq && git push", true},
+		{"set -o physical && cd /work/hq && git push", true},
+		{"shopt -o -s physical && cd /work/hq && git push", true},
+		{"bash -P -c 'cd /work/hq && git push'", true},
+		{"CDPATH=/work; cd ../hq && git push", true},
+		{"CDPATH=/work cd ../hq && git push", true},
+		{"export CDPATH=/work && cd ../hq && git push", true},
+		{"set -euo pipefail && cd /work/hq && git push", false},
+		{"set -P && git push", false},
+	} {
+		t.Run(c.line, func(t *testing.T) {
+			t.Parallel()
+			if r := pausedGate(t, driven(c.line)); (r.Deny != "") != c.denied {
+				t.Errorf("%q: denied %q, want denied %v", c.line, r.Deny, c.denied)
+			}
+		})
+	}
+}

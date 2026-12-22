@@ -7,6 +7,8 @@ package dir
 // repo of every git command unknown.
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/go-shell/shell/bash"
@@ -27,6 +29,15 @@ func setAside(cmds []bash.Command) string {
 		}
 	}
 	return ""
+}
+
+// wrapperMoves is whether a wrapper before a command of cmds may run it in another folder.
+func wrapperMoves(cmds []bash.Command) bool {
+	return slices.ContainsFunc(cmds, func(c bash.Command) bool {
+		return slices.ContainsFunc(c.Prefixes, func(p bash.Prefix) bool {
+			return p.Kind != bash.Assignment && prefixSetsAside(p) != ""
+		})
+	})
 }
 
 // prefixSetsAside is setAside for one assignment or wrapper before a command. An assignment's value
@@ -130,4 +141,65 @@ func nameSetsAside(word string) string {
 		return "a variable's name is one the shell expands"
 	}
 	return ""
+}
+
+// gitDir is the repo word, an assignment or a name, gives GIT_DIR, "" when it gives none. Windows
+// knows a variable by its name in any case.
+func gitDir(word string) string {
+	name, value, _ := strings.Cut(word, "=")
+	if !strings.EqualFold(name, "GIT_DIR") {
+		return ""
+	}
+	return value
+}
+
+// prefixGitDir is the GIT_DIR a command's prefixes give it, the last one, "" when none does.
+func prefixGitDir(prefixes []bash.Prefix) string {
+	last := ""
+	for _, p := range prefixes {
+		if p.Kind == bash.Assignment {
+			last = cmp.Or(gitDir(p.Words[0]), last)
+		}
+	}
+	return last
+}
+
+// lineGitDirs are every GIT_DIR the line sets: before a command, or by export and its like.
+func lineGitDirs(cmds []bash.Command) []string {
+	var out []string
+	for _, c := range cmds {
+		values := []string{prefixGitDir(c.Prefixes)}
+		if len(c.Words) > 0 && slices.Contains([]string{"export", "declare", "typeset", "readonly", "local"}, c.Words[0]) {
+			for _, w := range c.Words[1:] {
+				values = append(values, gitDir(w))
+			}
+		}
+		for _, v := range values {
+			if v != "" && !slices.Contains(out, v) {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
+}
+
+// told is Command.Told and Command.Own for the git command c, run where cds and own leave it.
+func told(from spot, cds, own []step, c bash.Command, repo string, line []string) (repos []Place, names bool) {
+	named := line
+	if v := prefixGitDir(c.Prefixes); v != "" {
+		named, names = []string{v}, true
+	}
+	if repo != "" {
+		named, names = []string{repo}, true
+	}
+	at := from
+	for _, s := range slices.Concat(cds, own) {
+		at = at.move(s)
+	}
+	for _, v := range named {
+		if plain(v) {
+			repos = append(repos, at.move(step{to: v, git: true}).Place)
+		}
+	}
+	return repos, names
 }
