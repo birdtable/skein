@@ -10,23 +10,81 @@ import (
 	"github.com/birdtable/skein/internal/phase"
 )
 
+// A PhaseAhead is the fresh phase read a releasing crew's first phase check
+// makes (plan and up), begun before the crew reads its fleet, so its fetch
+// runs beside that read and not after it: on a four-fleet machine the fetch
+// was 0.9 s of up's plan. The check waits for it and takes its answer in
+// place of reading again. It reads as the check would have: the source
+// first, fetched, past the cache a round wrote.
+type PhaseAhead struct {
+	done chan struct{}
+	r    phase.Reading
+	err  error
+}
+
+// AheadPhase begins f's fresh phase read now, nil where f names no phase.
+func AheadPhase(ctx context.Context, f *formation.Formation, dirs paths.Dirs, now func() time.Time, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) *PhaseAhead {
+	if f.Phase == nil {
+		return nil
+	}
+	a := &PhaseAhead{done: make(chan struct{})}
+	go func() {
+		defer close(a.done)
+		src, err := source(dirs, f)
+		if err != nil {
+			a.err = err
+			return
+		}
+		a.r = phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: true, Now: now, Dirs: dirs})
+	}()
+	return a
+}
+
+// wait is a's reading once it is made, or ctx's error first.
+func (a *PhaseAhead) wait(ctx context.Context) (phase.Reading, error) {
+	select {
+	case <-a.done:
+		return a.r, a.err
+	case <-ctx.Done():
+		return phase.Reading{}, ctx.Err()
+	}
+}
+
+// A PhaseFirst is how a crew's first phase read is made: Releases is the
+// crew's (plan's and up's), whose first read goes to the source, past the
+// cache a watch's round wrote; Read notes that it was made, so the reads
+// after take what it cached; Ahead, where not nil, is that read already
+// begun (AheadPhase).
+type PhaseFirst struct {
+	Releases, Read *bool
+	Ahead          *PhaseAhead
+}
+
 // PhaseGuard is R4's phase check for f, none where f names no phase. A guard
-// fetches and never takes a stale read. Where releases holds (plan and up),
-// the first read goes to the source, past the cache a watch's round wrote,
-// and read notes it, so the reads after take what that one cached.
-func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, releases, read *bool, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) guard.Phase {
+// fetches and never takes a stale read; first says how its first read is
+// made.
+func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, first PhaseFirst, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) guard.Phase {
 	var ph guard.Phase
 	if f.Phase == nil {
 		return ph
 	}
 	ph.Read = func(ctx context.Context) (guard.PhaseReading, error) {
-		src, err := source(dirs, f)
-		if err != nil {
-			return guard.PhaseReading{}, err
+		fresh := *first.Releases && !*first.Read
+		var r phase.Reading
+		if fresh && first.Ahead != nil {
+			got, err := first.Ahead.wait(ctx)
+			if err != nil {
+				return guard.PhaseReading{}, err
+			}
+			*first.Read, r = true, got
+		} else {
+			src, err := source(dirs, f)
+			if err != nil {
+				return guard.PhaseReading{}, err
+			}
+			*first.Read = true
+			r = phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: fresh, Now: now, Dirs: dirs})
 		}
-		fresh := *releases && !*read
-		*read = true
-		r := phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: fresh, Now: now, Dirs: dirs})
 		if !r.Known() {
 			return guard.PhaseReading{}, r.Err
 		}
