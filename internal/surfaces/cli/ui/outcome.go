@@ -54,8 +54,8 @@ var (
 // outcomes are what this run's verb came to, agent by agent, in the order
 // told. A worker's rounds and Commands may each add one.
 var (
-	outcomesMu sync.Mutex
-	outcomes   []Outcome //nolint:gochecknoglobals // one run's, as Ended is
+	outcomesMu sync.Mutex //nolint:gochecknoglobals // guards outcomes
+	outcomes   []Outcome  //nolint:gochecknoglobals // one run's, as Ended is
 )
 
 // Outcomes is a copy of what this run's verb came to so far.
