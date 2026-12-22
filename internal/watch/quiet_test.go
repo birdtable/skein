@@ -64,7 +64,7 @@ func TestAQuietAgentOnLiveWorkIsToldToItsLeadOnceASpell(t *testing.T) {
 	}
 	agents := idle(map[string]time.Time{"dirty": spell, "unpushed": spell, "reviewing": spell, "clean": spell, "fresh": now.Add(-10 * time.Minute), "unread": spell})
 	agents["busy"] = Agent{Name: "busy", State: contract.Working, IdleSince: spell}
-	found := Quiet(context.Background(), f, agents, reads, nil)
+	found, _ := Quiet(context.Background(), f, agents, reads, nil)
 	got := map[string]Finding{}
 	for _, fd := range found {
 		got[fd.Agent] = fd
@@ -125,7 +125,7 @@ func TestAQuietAgentsFolderIsReadOnceAnIdlePeriod(t *testing.T) {
 	r := QuietReads{Dirs: d, Git: statusGit{at: map[string]spec.Worktree{dir: {Branch: "skein/dirty", Dirty: &two}}, reads: &reads}, After: 30 * time.Minute, Now: now}
 	round := func(since time.Time) {
 		t.Helper()
-		if found := Quiet(context.Background(), f, map[string]Agent{"dirty": {Name: "dirty", State: contract.Idle, IdleSince: since}}, r, nil); len(found) != 1 {
+		if found, _ := Quiet(context.Background(), f, map[string]Agent{"dirty": {Name: "dirty", State: contract.Idle, IdleSince: since}}, r, nil); len(found) != 1 {
 			t.Fatalf("found %+v", found)
 		}
 	}
@@ -142,40 +142,76 @@ func TestAQuietAgentsFolderIsReadOnceAnIdlePeriod(t *testing.T) {
 	}
 }
 
-// A round of some agents reads the folder of none of the others: one of
-// those an earlier round read as quiet on live work is still found, and one
-// not read yet waits for a round that reads it.
+// A round of some agents reads the folder of none of the others. One of
+// those an earlier round read as quiet on live work is still found; one not
+// read in this idle spell is unread, never without live work, so a notice
+// open for it stays open and is told once. A round that reads its folder and
+// finds it clean closes the notice.
 //
 // What it costs when this fails: an event of one agent runs git in every
-// idle agent's folder, or closes the notice of another that is still quiet.
+// idle agent's folder, or closes the notice of another that is still quiet
+// and tells its lead again.
 func TestQuietReadsOnlyTheFoldersOfTheRoundsOwnAgents(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)}
-	f := &formation.Formation{Project: "of-acme", Agents: []formation.Agent{{Name: "hub", Repo: "acme/shop"}, {Name: "builder", Repo: "acme/shop"}}}
-	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
-	agents, at := map[string]Agent{}, map[string]spec.Worktree{}
-	two := 2
+	f := &formation.Formation{Project: "of-acme", Agents: []formation.Agent{{Name: "hub", Repo: "acme/shop"}, {Name: "builder", ReportsTo: "hub", Repo: "acme/shop"}}}
+	spell, two, none := t0.Add(-time.Hour), 2, 0
+	agents, at, dirs := map[string]Agent{}, map[string]spec.Worktree{}, map[string]string{}
 	for _, a := range f.Agents {
 		dir, err := f.AgentDir(d, a)
 		if err != nil {
 			t.Fatal(err)
 		}
-		at[dir] = spec.Worktree{Dirty: &two}
-		agents[a.Name] = Agent{Name: a.Name, State: contract.Idle, IdleSince: now.Add(-time.Hour)}
+		at[dir], dirs[a.Name] = spec.Worktree{Dirty: &two}, dir
+		agents[a.Name] = Agent{Name: a.Name, State: contract.Idle, IdleSince: spell}
 	}
-	found := func(of ...string) string {
-		var names []string
-		for _, q := range Quiet(t.Context(), f, agents, QuietReads{Dirs: d, Git: statusGit{at: at}, Of: of, After: 30 * time.Minute, Now: now}, nil) {
+	b := &inbox{}
+	deps := Deps{Notices: rows(), Dirs: d, Post: b.post, Now: func() time.Time { return t0 }}
+	// a round before, of a worker since started again, told of builder
+	if _, err := Round(t.Context(), f.Project, []Finding{{Agent: "builder", Kind: QuietOnLive, Since: spell, Lead: "hub"}}, deps); err != nil {
+		t.Fatal(err)
+	}
+	round := func(of ...string) (quiet, unread string, open int) {
+		t.Helper()
+		found, left := Quiet(t.Context(), f, agents, QuietReads{Dirs: d, Git: statusGit{at: at}, Of: of, After: 30 * time.Minute, Now: t0}, nil)
+		var names, unreadOf []string
+		var told []Finding
+		for _, q := range found {
 			names = append(names, q.Agent)
+			if q.Agent == "builder" {
+				told = append(told, q)
+			}
 		}
-		return strings.Join(names, " ")
+		for _, a := range f.Agents {
+			if left[a.Name] {
+				unreadOf = append(unreadOf, a.Name)
+			}
+		}
+		deps.QuietUnread = left
+		if _, err := Round(t.Context(), f.Project, told, deps); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := deps.Notices.OpenNotices(t.Context(), f.Project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(names, " "), strings.Join(unreadOf, " "), len(rows)
 	}
 	for _, c := range []struct {
-		of   []string
-		want string
-	}{{[]string{"hub"}, "hub"}, {[]string{"builder"}, "hub builder"}, {nil, "hub builder"}} {
-		if got := found(c.of...); got != c.want {
-			t.Errorf("a round of %v found %q quiet, want %q", c.of, got, c.want)
+		of            []string
+		quiet, unread string
+	}{{[]string{"hub"}, "hub", "builder"}, {[]string{"builder"}, "hub builder", ""}, {[]string{"hub"}, "hub builder", ""}, {nil, "hub builder", ""}} {
+		if quiet, unread, open := round(c.of...); quiet != c.quiet || unread != c.unread || open != 1 {
+			t.Errorf("a round of %v found %q quiet and left %q unread, %d notices open; want %q, %q and 1", c.of, quiet, unread, open, c.quiet, c.unread)
 		}
+	}
+	if len(b.notes) != 1 {
+		t.Errorf("builder's one spell was told %d times", len(b.notes))
+	}
+	// its next spell, its folder clean
+	at[dirs["builder"]] = spec.Worktree{Dirty: &none, Unpushed: &none}
+	agents["builder"] = Agent{Name: "builder", State: contract.Idle, IdleSince: spell.Add(time.Minute)}
+	if quiet, unread, open := round("builder"); quiet != "hub" || unread != "" || open != 0 {
+		t.Errorf("builder read clean: %q quiet, %q unread, %d notices open; want hub, none and none", quiet, unread, open)
 	}
 }
