@@ -169,7 +169,8 @@ func TestUnendedCountsTheStartsSinceSkeinLastEndedARun(t *testing.T) {
 
 // A note posted to an agent, the count of one from outside its chain, one
 // left held or dropped, and what a focus on the agent held say nothing of
-// its run: the walks and the index answer of its last start and its close
+// its run, nor do a guard's answer, a budget's warning, a probe's failure and
+// an event the Engine was not told of: the walks and the index answer of its last start and its close
 // what they answered before the line.
 //
 // What it costs when this fails: an agent sent any note since its start is
@@ -181,7 +182,8 @@ func TestANoteChangesNothingTheLedgerSaysOfARun(t *testing.T) {
 	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	started := []Line{{Seq: 1, Hash: "1", At: at, Agent: "lead-1", Action: Started}}
 	closed := append(slices.Clone(started), Line{Seq: 2, Hash: "2", At: at.Add(time.Minute), Agent: "lead-1", Action: Closed})
-	for _, note := range []string{Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou} {
+	for _, note := range []string{Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou,
+		spec.LedgerDecision, spec.LedgerBudgetWarned, spec.LedgerProbeFailed, spec.LedgerProbeUnread, Missed} {
 		for name, before := range map[string][]Line{"started": started, "closed": closed} {
 			n := len(before) + 1
 			after := append(slices.Clone(before), Line{Seq: int64(n), Hash: "note", At: at.Add(time.Hour), Agent: "lead-1", Action: note})
