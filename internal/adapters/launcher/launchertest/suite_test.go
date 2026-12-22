@@ -262,6 +262,9 @@ func TestTmuxKeepsTheContract(t *testing.T) {
 	})
 }
 
+// restartedSuperset is a Superset launcher a restart can replace.
+type restartedSuperset struct{ *superset.Launcher }
+
 // Superset keeps the Launcher's contract, through the stand-in
 // SKEIN_SUPERSET names. It names no pid, and a test makes no workspace
 // outside skein through it, so those rows are skipped, saying so.
@@ -273,11 +276,23 @@ func TestSupersetKeepsTheContract(t *testing.T) {
 		t.Helper()
 		p := standin.Place(t, t.TempDir(), "superset")
 		t.Setenv("SKEIN_SUPERSET", p)
-		t.Setenv("SKEIN_FAKE_SUPERSET_DIR", t.TempDir())
+		dir := t.TempDir()
+		t.Setenv("SKEIN_FAKE_SUPERSET_DIR", dir)
 		t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+		l := &restartedSuperset{&superset.Launcher{Run: superset.Exec, Records: t.TempDir()}}
 		return launchertest.Case{
-			Launcher: &superset.Launcher{Run: superset.Exec, Records: t.TempDir()},
-			Command:  spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
+			Launcher: l,
+			// a restart ends skein too, and what a launcher remembers with it
+			Restart: func(ctx context.Context) error {
+				l.Launcher = &superset.Launcher{Run: superset.Exec, Records: l.Records}
+				_, err := superset.Exec(ctx, []string{"superset", "fake", "restart"})
+				return err
+			},
+			Tabs: func() (int, error) {
+				ps, err := filepath.Glob(filepath.Join(dir, "ws", "*", "panes", "*"))
+				return len(ps), err
+			},
+			Command: spec.Command{Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110", "--", "Pick up your next ticket."}},
 		}
 	})
 }

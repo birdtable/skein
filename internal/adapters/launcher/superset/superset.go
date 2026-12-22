@@ -74,6 +74,7 @@ type Launcher struct {
 	// terminals list run at a time.
 	memo     *terminalMemory
 	memoOnce sync.Once
+	left     sync.Map // what each agent's last start left open, old.go
 	listMu   sync.Mutex
 }
 
@@ -92,6 +93,8 @@ type supersetRecord struct {
 	Project   string `json:"supersetProject"`
 	Name      string `json:"name"`
 	Terminal  string `json:"terminal,omitempty"`
+	// Old are the terminals before it a start left open.
+	Old []string `json:"old,omitempty"`
 	// Dir is the folder the terminal runs in; "" in a record from before
 	// it was kept.
 	Dir string `json:"dir,omitempty"`
@@ -259,7 +262,9 @@ func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 			return spec.Handle{}, fmt.Errorf("recording workspace %s for %s: %w", ws, agent, err)
 		}
 	}
-	s.tidy(ctx, ws)
+	if rec.Old, err = s.closeOld(ctx, project, agent, ws, rec); err != nil {
+		return spec.Handle{}, err
+	}
 	argv := []string{"superset", "terminals", "create", "--local", "--workspace", ws, "--command", line, "--json"}
 	if c.Dir != "" {
 		argv = slices.Insert(argv, 6, "--cwd", c.Dir)
@@ -531,18 +536,15 @@ func (s *Launcher) panes(ctx context.Context, ws string) ([]deskPane, error) {
 	return ps, nil
 }
 
-// tidy readies a workspace skein made for a start: it closes each pane whose
-// terminal no longer runs, left by a close from an older skein or a session that
-// ended on its own, and opens a tab for a terminal that runs with no pane,
+// tidy readies a workspace skein made for a start: it closes the pane of each
+// of old, terminals skein made, that is not in live, left by a close from an
+// older skein or a session that ended on its own, and opens a tab for a terminal that runs with no pane,
 // which a person could not see. It is the desktop's layout, not the
 // session: what can't be read or done is left as it is, and the start goes
-// on.
-func (s *Launcher) tidy(ctx context.Context, ws string) {
+// on. Another dead terminal's pane is a person's, whose own session may come
+// back in it.
+func (s *Launcher) tidy(ctx context.Context, ws string, old []string, live map[string]bool) {
 	ps, err := s.panes(ctx, ws)
-	if err != nil {
-		return
-	}
-	live, err := s.running(ctx, ws)
 	if err != nil {
 		return
 	}
@@ -550,6 +552,9 @@ func (s *Launcher) tidy(ctx context.Context, ws string) {
 	for _, p := range ps {
 		if live[p.Terminal] {
 			shown[p.Terminal] = true
+			continue
+		}
+		if !slices.Contains(old, p.Terminal) {
 			continue
 		}
 		_, _ = s.Run(ctx, []string{"superset", "panes", "close", "--workspace", ws, "--pane", p.ID}) //nolint:errcheck // the layout; the start goes on

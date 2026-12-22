@@ -41,6 +41,17 @@ After a restart Orca brings an agent's old tab back as an empty shell. A start c
 when Orca lists it and nobody has used it since. Orca lists no tab that nobody has opened since the
 restart, so such a tab stays, an empty shell, until the agent's next start after someone opened it.
 
+Superset (Paradev, by its new name) keeps an agent's old tab too, and opening one runs the agent
+again, in a terminal skein knows nothing of. It does so only for an agent its own hook told it of,
+and never for a terminal closed on purpose. So skein starts an agent without the names that hook
+looks for, and a start first closes each terminal skein made for that agent before, one that already
+ended too. What that costs: Superset shows no status of its own for the agent. A shell someone opened
+in the old tab is left, and the start's line names it; Superset doesn't say whether it was used. An
+old terminal that can't be read or closed ends the start. One case the launcher can't close: an agent
+an older skein started, brought back by a click before the next start. The start is refused while it
+runs, naming its pid; close its tab and start again. We read this in Superset's code of December 2026
+and have run it only against the stand-in.
+
 Suite row `restart`: after a restart and a start, twice over, the agent has one session and one
 place in the launcher's program. A launcher whose stand-in plays no restart skips it, saying so.
 

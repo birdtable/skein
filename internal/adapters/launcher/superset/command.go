@@ -47,6 +47,7 @@ func (s *Launcher) line(c spec.Command) (string, error) {
 		}
 	}
 	maps.Copy(env, c.Env)
+	unset = append(unset, hookNames()...)
 	if _, ok := env["CLAUDE_CONFIG_DIR"]; !ok {
 		unset = append(unset, "CLAUDE_CONFIG_DIR")
 	}

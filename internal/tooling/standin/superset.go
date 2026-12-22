@@ -27,6 +27,8 @@ import (
 //	                            workspace's worktreePath, as Superset's does
 //	ws/<id>/terms/<t>/dead      an exit status: the terminal has exited
 //	ws/<id>/panes/<p>           a pane of the desktop, holding its terminal's id
+//	ws/<id>/lost/<t>            a terminal a restart ended: the line that brings
+//	                            its agent back, or empty for a plain shell
 //	SKEIN_FAKE_SUPERSET_FAIL    a word: any call naming it exits 1
 //	SKEIN_FAKE_SUPERSET_EMPTY   set: workspaces list answers [], as a host
 //	                            that is restarting may
@@ -131,6 +133,8 @@ var supersetCalls = map[string]func(supersetCall) (int, bool){ //nolint:gocheckn
 	"panes close":        supersetCall.paneClose,
 	"panes new-tab":      supersetCall.newTab,
 	"snapshot":           supersetCall.snapshot,
+	"fake restart":       supersetCall.restart,
+	"fake click":         supersetCall.click,
 }
 
 func (c supersetCall) w(id string) string { return filepath.Join(c.d, "ws", id) }
@@ -381,7 +385,69 @@ func (c supersetCall) termClose() (int, bool) {
 	if err := unplay(filepath.Join(w, "terms", c.term), c.terms); err != nil {
 		return failed(c.sys, err)
 	}
+	if err := os.RemoveAll(filepath.Join(w, "lost", c.term)); err != nil {
+		return failed(c.sys, err)
+	}
 	return c.print(`{"terminalId":"%s","status":"disposed"}`, c.term)
+}
+
+// restart is no command of Superset's: it plays the machine's restart. Every
+// terminal ends and is listed no more, and its pane stays. Superset knows
+// which agent ran in one only where its own hook told it, and the hook says
+// nothing in a session with no terminal or tab id of Superset's.
+func (c supersetCall) restart() (int, bool) {
+	for _, t := range c.terms() {
+		line, lost := firstLine(filepath.Join(t, "command")), filepath.Join(filepath.Dir(filepath.Dir(t)), "lost")
+		if !strings.Contains(line, "claude ") || strings.Contains(line, "-u SUPERSET_TERMINAL_ID") && strings.Contains(line, "-u SUPERSET_TAB_ID") {
+			line = ""
+		}
+		if err := unplay(t, c.terms); err != nil {
+			return failed(c.sys, err)
+		}
+		if err := os.MkdirAll(lost, 0o750); err != nil {
+			return failed(c.sys, err)
+		}
+		if err := os.WriteFile(filepath.Join(lost, filepath.Base(t)), []byte(line+"\n"), 0o600); err != nil {
+			return failed(c.sys, err)
+		}
+	}
+	return 0, true
+}
+
+// click is no command either: a person opens the tab of --pane. A terminal
+// that runs is shown and one closed on purpose stays gone. One a restart
+// ended comes back, as Superset's code of December 2026 has it: its agent in
+// a new terminal, which takes the pane, or else a shell under its old id.
+func (c supersetCall) click() (int, bool) {
+	w := c.w(c.ws)
+	pane := filepath.Join(w, "panes", c.pane)
+	tid := firstLine(pane)
+	lost := filepath.Join(w, "lost", tid)
+	if tid == "" || exists(filepath.Join(w, "terms", tid)) || !exists(lost) {
+		return 0, true
+	}
+	line := firstLine(lost)
+	if err := os.Remove(lost); err != nil {
+		return failed(c.sys, err)
+	}
+	if line != "" {
+		n, err := c.next("term.n")
+		if err != nil {
+			return failed(c.sys, err)
+		}
+		tid = fmt.Sprintf("10000000-0000-4000-8000-%012d", n)
+	}
+	t := filepath.Join(w, "terms", tid)
+	if err := os.MkdirAll(t, 0o750); err != nil {
+		return failed(c.sys, err)
+	}
+	if err := os.WriteFile(filepath.Join(t, "command"), []byte(line+"\n"), 0o600); err != nil {
+		return failed(c.sys, err)
+	}
+	if err := os.WriteFile(pane, []byte(tid+"\n"), 0o600); err != nil {
+		return failed(c.sys, err)
+	}
+	return 0, true
 }
 
 func (c supersetCall) termSend() (int, bool) {
