@@ -50,3 +50,32 @@ func TestTheBudgetRunMeasuresTheExitNotice(t *testing.T) {
 		t.Errorf("budget-run.yml does not run %q", want)
 	}
 }
+
+// The hosted budget run names each side's CPU in the table it keeps, since
+// the ref and the base run on runners of their own and GitHub hands out more
+// than one kind. The workflow says it, not the case, so a base from before
+// the line says it too; and it says it after the first case, whose marker
+// line is where the kept table starts.
+//
+// What it costs when this fails: a slower runner reads as a dearer Engine,
+// and a CPU limit is raised, or a change blamed, for the machine.
+func TestTheBudgetRunNamesEachSidesCPU(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join(root(t), ".github", "workflows", "budget-run.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := strings.Join(strings.Fields(string(b)), " ")
+	_, after, ran := strings.Cut(said, "-run '^TestTheBudgetRunHoldsARoundAndEachCommand$'")
+	if !ran {
+		t.Fatal("budget-run.yml does not run the case whose marker starts the table")
+	}
+	for _, want := range []string{
+		"cpu=$(lscpu | sed -n 's/^ *Model name: *//p' | head -n 1);",
+		`echo "runner CPU: ${cpu:-unread}, $(nproc) of them";`,
+	} {
+		if !strings.Contains(after, want) {
+			t.Errorf("budget-run.yml does not run %q after the budget case, so its table does not say which CPU a side ran on", want)
+		}
+	}
+}
