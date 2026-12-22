@@ -244,9 +244,11 @@ func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []F
 // the rate it rose, whichever came first. It is told, and its lead, one
 // note each for the climb, which Since dates from the first of the two, so
 // the other coming later tells no one again; a compaction ends the climb,
-// and the next is told again.
+// and the next is told again. Only a running session is warned of: one held,
+// parked, exited or never started has a count that no longer moves and
+// nothing to write before a compaction.
 func contextFinding(a Agent) []Finding {
-	if a.ContextPast.IsZero() {
+	if a.ContextPast.IsZero() || !a.State.Running() {
 		return nil
 	}
 	lead := a.Parent
