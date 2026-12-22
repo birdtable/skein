@@ -35,7 +35,7 @@ func (h *heldReads) hold(ctx context.Context, after int, wait time.Duration) (in
 // is its exit once it ends.
 func waiting(x *fixture, hold func(context.Context, int, time.Duration) (int, error)) <-chan int {
 	x.d.Watchers = watchers(x.d.Dirs, x.d.Says, func(spec.Event, map[string]any) {})
-	x.d.Wait = WaitClock{Parent: func() int { return 7 }, Hold: hold}
+	x.d.Wait = WaitClock{Ended: func() bool { return false }, Hold: hold}
 	code := make(chan int, 1)
 	go func() { code <- x.run(EvStop, WaitAtStop, `{"session_id": "s-1"}`) }()
 	return code

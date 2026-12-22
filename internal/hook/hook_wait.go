@@ -20,23 +20,24 @@ package hook
 //
 // One wait runs per agent: each claims the agent's wait file as it starts,
 // and an older one that finds the file naming another ends, before it would
-// deliver. A wait also ends when the session's process does, its parent then
-// being another, and before the hook's timeout. Each end says nothing and
-// exits 0 (R9). In print mode no wait starts: such a session does not end
-// while one runs.
+// deliver. A wait also ends when the session's process does (sessionEnded),
+// and before the hook's timeout. Each end says nothing and exits 0 (R9). In
+// print mode no wait starts: such a session does not end while one runs.
 
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A WaitClock is the wait's clock, its parent and the read it holds. Each
+// A WaitClock is the wait's clock, its session's end and the read it holds. Each
 // zero field is the real one; the tests hand in fast ones.
 type WaitClock struct {
 	// Poll is how often the files are looked at while no read is held, and
@@ -46,7 +47,7 @@ type WaitClock struct {
 	// where it runs; Limit the whole wait.
 	Poll, Check, Settle, Limit time.Duration
 	Sleep                      func(time.Duration)
-	Parent                     func() int
+	Ended                      func() bool
 	// Hold waits up to wait for a note past the mark after, or a nudge, in
 	// one read, and is the mark to wait past next (inbox.NoteWithin).
 	Hold func(ctx context.Context, after int, wait time.Duration) (int, error)
@@ -65,8 +66,8 @@ func (c WaitClock) real(d Deps) WaitClock {
 	if c.Sleep == nil {
 		c.Sleep = time.Sleep
 	}
-	if c.Parent == nil {
-		c.Parent = os.Getppid
+	if c.Ended == nil {
+		c.Ended = sessionEnded(d.Env.PID)
 	}
 	if c.Hold == nil {
 		c.Hold = func(ctx context.Context, after int, wait time.Duration) (int, error) {
@@ -74,6 +75,26 @@ func (c WaitClock) real(d Deps) WaitClock {
 		}
 	}
 	return c
+}
+
+// sessionEnded is whether the session whose process is pid has ended: that
+// process is gone, or its pid is another's by its start time. The wait's own
+// parent does not say it, being the small hook program, which lives while it
+// waits for skein, and on Windows a parent's pid never changes. The parent is
+// what is watched only where the runtime named no pid or its start can't be
+// read. A read that fails later is not an end.
+func sessionEnded(pid int) func() bool {
+	if pid > 0 {
+		start, err := proc.Start(pid)
+		if err == nil {
+			return func() bool { return proc.Alive(pid, start) == spec.No }
+		}
+		if errors.Is(err, proc.ErrGone) {
+			return func() bool { return true }
+		}
+	}
+	parent := os.Getppid()
+	return func() bool { return os.Getppid() != parent }
 }
 
 // waitAtStop waits for something to tell the session while it is at its
@@ -84,8 +105,7 @@ func waitAtStop(in spec.Event, d Deps) int {
 		return 0
 	}
 	clk := d.Wait.real(d)
-	parent := clk.Parent()
-	over := func() bool { return !waitHeld(d, me) || clk.Parent() != parent }
+	over := func() bool { return !waitHeld(d, me) || clk.Ended() }
 	var h holding
 	seen, told := "", false // so the first look asks too: what landed before this wait began
 	pause := clk.Poll
