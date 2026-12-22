@@ -20,7 +20,7 @@ import (
 
 func (r reading) Bound(agent string) (loop.Bound, error) {
 	b, err := r.at.Bindings.Read(rootCtx(), agent)
-	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, Account: b.Account, PID: b.PID,
+	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, Account: b.Account, PID: b.PID, PIDStart: b.PIDStart,
 		Adopted: b.Source == SourceAdopt, Closed: b.Source == bound.SourceAdoptClosed}
 	if b.AccountBy == bound.AccountByCommand {
 		out.CommandHome, out.By = b.Home, b.AccountBy

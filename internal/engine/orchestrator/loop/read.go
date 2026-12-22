@@ -26,8 +26,10 @@ type Bound struct {
 	// CommandHome is the home a command put the agent on, "" for none, and
 	// By the binding's word for that.
 	CommandHome, By string
-	// PID is the binding's own process, nil where none is recorded.
-	PID *int
+	// PID is the binding's own process, nil where none is recorded, and
+	// PIDStart when it started, "" where that was not.
+	PID      *int
+	PIDStart string
 	// Adopted is a binding adopt wrote, and Closed one it wrote of a session
 	// already closed.
 	Adopted, Closed bool
@@ -333,7 +335,7 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 	o.BoundSize = h.Size(o.Home, o.Session)
 	h.Holders(o, reads)
 	if b, err := h.Bound(agent); err == nil && b.PID != nil {
-		o.OwnPID = *b.PID
+		o.OwnPID, o.OwnStart = *b.PID, b.PIDStart
 	}
 }
 
