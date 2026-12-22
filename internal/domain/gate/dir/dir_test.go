@@ -40,6 +40,7 @@ func TestEachCommandSaysTheDirectoryItRunsIn(t *testing.T) {
 		{name: "a -C within Git Bash's drive", line: "git -C /c/a -C ../b push", dir: "/c/b"},
 		{name: "a longer name with a colon is no drive", line: "git -C a -C bc:/d push", dir: "a/bc:/d"},
 		{name: "git.exe", line: "git.exe -C ../other push", dir: "../other"},
+		{name: "git in capitals", line: "GIT -C ../other push", dir: "../other"},
 		{name: "-C after a cd is relative to it", line: "cd sub && git -C ../other push", dir: "other", maybe: []string{"../other"}},
 		// two cd's: every one taken is Dir, and any of them not taken is a Maybe, the second alone too
 		{name: "two cd's in turn", line: "cd x && cd y && git push", dir: "x/y", maybe: []string{"", "x", "y"}},
