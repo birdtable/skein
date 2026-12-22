@@ -1,1 +1,0 @@
-pin go-gitrun v0.9.0 and go-files v0.32.3: a work tree's top folder is read through gitrun's TopLevel, in the system's own form, where skein turned git's printed path by hand; go-files changes only the words of a refusal at the top of a Windows volume; nothing a person running skein on macOS or Linux sees changes

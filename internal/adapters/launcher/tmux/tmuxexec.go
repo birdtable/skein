@@ -77,7 +77,10 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != tmuxProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotTmux)
 	}
-	e := environ.From(ctx)
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
 	path, err := tmuxPath(e)
 	if err != nil {
 		return nil, err

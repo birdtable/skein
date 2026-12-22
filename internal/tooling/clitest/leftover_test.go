@@ -48,9 +48,14 @@ func TestStopEndsAChildTheLeaderLeftAndNamesIt(t *testing.T) {
 	if len(p.left) == 0 {
 		t.Fatal("Stop did not name the child the leader left running")
 	}
-	for _, pid := range p.left {
-		if end, err := proc.EndTree(pid, time.Second); err == nil && len(end.Signalled) > 0 {
-			t.Fatalf("child %d still ran after Stop", pid)
+	// Read, never ended: a pid given again is another program's.
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for _, n := range p.left {
+		for by := time.Now().Add(time.Second); !n.Gone(); <-tick.C {
+			if time.Now().After(by) {
+				t.Fatalf("child %d still ran after Stop", n.PID)
+			}
 		}
 	}
 }

@@ -26,13 +26,13 @@ func UseSession(s *look.Session) { session.Store(s) }
 
 // toErr writes text to the session's error stream. A failed write there has
 // nowhere left to be said.
-func toErr(text string) { _, _ = io.WriteString(errOut(), text) } //nolint:errcheck // stderr is the last place a failure is said
+func toErr(text string) { toErrOf(current(), text) }
 
-// errOut is the session's error stream: os.Stderr as the session reads it
-// when it writes, or the stream the session was made on.
-func errOut() io.Writer {
-	_, w := current().Passthrough()
-	return w
+// toErrOf is toErr for the session s: os.Stderr as s reads it when it
+// writes, or the stream s was made on.
+func toErrOf(s *look.Session, text string) {
+	_, w := s.Passthrough()
+	_, _ = io.WriteString(w, text) //nolint:errcheck // stderr is the last place a failure is said
 }
 
 func current() *look.Session {
@@ -45,8 +45,11 @@ func current() *look.Session {
 }
 
 // Warn says something went wrong that the run went on past.
-func Warn(format string, a ...any) {
-	toErr(block("warning: ", current().Attn, plain(format, a)))
+func Warn(format string, a ...any) { WarnOn(current(), format, a...) }
+
+// WarnOn is Warn through s, a fleet's own session.
+func WarnOn(s *look.Session, format string, a ...any) {
+	toErrOf(s, blockOn(s, "warning: ", s.Attn, plain(format, a)))
 }
 
 // Aside says one dim line on stderr, beside the answer on stdout, as a
@@ -65,14 +68,15 @@ func Needed(format string, a ...any) int {
 	return 1
 }
 
-// Died is the last failure Die printed, for the run log.
-var Died string
+// Died is the last failure Die printed, as the ending it is in the run log.
+var Died atomic.Pointer[Ending] //nolint:gochecknoglobals // what this run stopped on, for the run log
 
 // Die prints a failure, and under it the next step where one is known, and
 // returns the exit code 1.
 func Die(format string, a ...any) int {
 	msg := plain(format, a)
-	Died = msg
+	e := Failed(msg)
+	Died.Store(&e)
 	toErr(block("error: ", current().Bad, msg))
 	if next := nextStep(msg, os.Geteuid(), os.Args); next != "" {
 		toErr(block("", current().Note, next))
@@ -124,8 +128,13 @@ func plain(format string, a []any) string {
 // status.log` at a terminal paints its failures, and `2>err.log` writes
 // no escapes.
 func block(label string, paint func(string) string, msg string) string {
+	return blockOn(current(), label, paint, msg)
+}
+
+// blockOn is block for the session s's terminal.
+func blockOn(s *look.Session, label string, paint func(string) string, msg string) string {
 	indent := strings.Repeat(" ", len(label))
-	t := current().Terminal()
+	t := s.Terminal()
 	var b strings.Builder
 	for i, line := range strings.Split(msg, "\n") {
 		switch {

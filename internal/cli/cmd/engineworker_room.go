@@ -42,7 +42,7 @@ func roomAfter(ctx context.Context) func(c *crew, p plan.Plan) {
 		})
 		r := loop.RoomRoundOf(c.Roster.Project, c.Agents, seen, machineOf(c.Tree.Machine).Memory.Limits(), loop.QueueOf(p).Whole)
 		r.Machine, r.At = c.Rows.SentAs(), c.Now()
-		told.Tell(con.Info, Engine.Room(ctx, EngineRoom(c.Dirs.State), r),
+		told.Tell(c.out(), Engine.Room(ctx, EngineRoom(c.Dirs.State), r),
 			"what this machine's agents hold was not written, which the next round tries again: %s", "what the agents hold is written again")
 	}
 }

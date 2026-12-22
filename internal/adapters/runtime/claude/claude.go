@@ -95,7 +95,11 @@ func (c *Claude) Detect(ctx context.Context) (spec.Info, error) {
 	if v == "" {
 		return spec.Info{}, fmt.Errorf("claude --version said %q, which holds no version", strings.TrimSpace(cut(string(out), 200)))
 	}
-	path, _ := program(environ.From(ctx)) //nolint:errcheck // it ran just now; a path not found again is shown as none
+	e, err := environ.From(ctx)
+	if err != nil {
+		return spec.Info{}, err
+	}
+	path, _ := program(e) //nolint:errcheck // it ran just now; a path not found again is shown as none
 	return spec.Info{Path: path, Version: v}, nil
 }
 
@@ -237,7 +241,11 @@ func (*Claude) StandDown(context.Context, spec.SessionRef, string) error {
 func (c *Claude) Sessions(ctx context.Context) ([]spec.SessionRead, error) {
 	homes := c.Homes
 	if homes == nil {
-		h, err := envHome(environ.From(ctx), c.UserHome)
+		e, err := environ.From(ctx)
+		if err != nil {
+			return nil, err
+		}
+		h, err := envHome(e, c.UserHome)
 		if err != nil {
 			return nil, err
 		}
@@ -279,7 +287,13 @@ func unreadAll(unread []string, homes []Home) bool {
 // EnvHome is the home this process's environment names: CLAUDE_CONFIG_DIR,
 // or <home>/.claude, the default. home is the person's home folder as skein read it at its start;
 // "" with CLAUDE_CONFIG_DIR unset names no home, an error.
-func EnvHome(home string) (Home, error) { return envHome(environ.Env{}, home) }
+func EnvHome(home string) (Home, error) {
+	e, err := environ.Own()
+	if err != nil {
+		return Home{}, err
+	}
+	return envHome(e, home)
+}
 
 // envHome is EnvHome in the environment e.
 func envHome(e environ.Env, home string) (Home, error) {

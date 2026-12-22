@@ -6,6 +6,7 @@ package twofleets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -28,7 +29,8 @@ func init() { //nolint:gochecknoinits // before the package's TestMain, which ta
 
 // Check runs the adapter's program through run for two fleets, turn about,
 // each with this test binary as the program its variable switch names, and
-// fails where one started with the other's environment or folder.
+// fails where one started with the other's environment or folder, or where
+// work that carries no fleet's started one at all.
 func Check(t *testing.T, programVar string, run func(context.Context) ([]byte, error)) {
 	t.Helper()
 	exe, err := os.Executable()
@@ -48,5 +50,9 @@ func Check(t *testing.T, programVar string, run func(context.Context) ([]byte, e
 		if got := string(out); !strings.Contains(got, "says "+fleet+"\n") || !strings.Contains(got, "in "+dirs[fleet]+" ") {
 			t.Errorf("%s's program says:\n%swant its own variable, and folder %s", fleet, got, dirs[fleet])
 		}
+	}
+	defer environ.MustBeCarried()()
+	if out, err := run(t.Context()); !errors.Is(err, environ.ErrNotCarried) {
+		t.Errorf("a program started for no fleet, in the process's own environment: %s, %v", out, err)
 	}
 }

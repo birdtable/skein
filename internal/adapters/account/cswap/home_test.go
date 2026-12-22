@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
 )
 
 // With SKEIN_CSWAP_DIR unset, Dir follows HOME (and XDG_DATA_HOME on Linux),
@@ -20,7 +22,7 @@ func TestDirUnsetStaysInTheTestsOwnHome(t *testing.T) {
 	testkit.Isolated(t)
 	own := filepath.Dir(os.Getenv("HOME"))
 	t.Setenv("SKEIN_CSWAP_DIR", "")
-	d, err := Dir()
+	d, err := Dir(environ.Env{})
 	if err != nil {
 		t.Fatal(err)
 	}
