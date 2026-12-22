@@ -16,12 +16,13 @@ const (
 	ClockWait         = "wait"          // waiting on a person for wait_after
 	ClockQuiet        = "quiet"         // idle for quiet_after or idle_notice_after
 	ClockUpkeep       = "upkeep"        // the machine's prune or the chain's anchor
+	ClockSilenceRead  = "silence_read"  // working, and not heard for silence_read: it is read
 )
 
 // ClockedRules is every clocked rule.
 func ClockedRules() []string {
 	return []string{ClockPark, ClockStandDown, ClockRestart, ClockRestartGap, ClockAccountReset, ClockContinue,
-		ClockNote, ClockSilence, ClockWait, ClockQuiet, ClockUpkeep}
+		ClockNote, ClockSilence, ClockWait, ClockQuiet, ClockUpkeep, ClockSilenceRead}
 }
 
 // A Clocked is the time At a clocked rule comes due for Agent, "" for no

@@ -45,6 +45,37 @@ func (t *Timers) Set(source string, agents []string, clocks []spec.Clocked) {
 		}
 	}
 	t.mu.Unlock()
+	t.wake()
+}
+
+// Later sets the one timer c for source, or puts it off to c's time: one
+// already set for later stands.
+func (t *Timers) Later(source string, c spec.Clocked) {
+	k := timerKey{source, c.Agent, c.Rule, c.Ref}
+	t.mu.Lock()
+	was, ok := t.set[k]
+	if !ok || c.At.After(was.At) {
+		t.set[k] = c
+	}
+	t.mu.Unlock()
+	if !ok {
+		t.wake() // one put off needs no wake: Run finds nothing due at its old time
+	}
+}
+
+// Drop cancels source's timer for c's agent and rule where it is set for
+// c's time or sooner.
+func (t *Timers) Drop(source string, c spec.Clocked) {
+	k := timerKey{source, c.Agent, c.Rule, c.Ref}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if was, ok := t.set[k]; ok && !was.At.After(c.At) {
+		delete(t.set, k)
+	}
+}
+
+// wake has Run read its earliest timer again, without waiting on it.
+func (t *Timers) wake() {
 	select {
 	case t.moved <- struct{}{}:
 	default:
