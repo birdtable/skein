@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
 	"github.com/birdtable/skein/internal/adapters/launcher/tmux"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // startCmd is the start every launcher here is asked for.
@@ -36,7 +37,7 @@ func TestTheShippedLaunchersRunNothing(t *testing.T) {
 	}
 	ctx := context.Background()
 	// Orca is asked of nothing skein has no record of making
-	state := t.TempDir()
+	state := isolate.TempDir(t)
 	marks := map[string]any{"project": "acme", "handle": "w1", "incarnationId": "i1", "pid": 4242, "pidStarted": "s1"}
 	record, err := json.Marshal(marks)
 	if err == nil {
