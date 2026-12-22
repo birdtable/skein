@@ -20,7 +20,7 @@ func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *Stat
 	r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))
 	var lag string
-	if r.Roster, lag = rosterBehind(ctx, d, f, f.Path(), false); lag != "" {
+	if r.Roster, lag = rosterStated(ctx, d, f); lag != "" {
 		r.Unread = append(r.Unread, rosterUnread(lag))
 	}
 	if err := markAsleep(f, r); err != nil { //nolint:contextcheck // reads the stop files, as readStatus's same call does

@@ -55,7 +55,8 @@ type StatusReport struct {
 	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed.
 	Unarmed []string `json:"unarmed,omitempty"`
 	// Roster says the roster's clone is behind its origin, so what was pushed
-	// to it is not what runs; "" when it is in step or can't be told.
+	// to it is not what runs, or in step with a change of its own; "" when it
+	// is as origin has it or can't be told.
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does

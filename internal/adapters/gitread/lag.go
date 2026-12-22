@@ -32,16 +32,25 @@ type Lag struct {
 	Behind, Ahead int
 	// Commits are the ones it is behind, newest first, "<short> <subject>".
 	Commits []string
-	// Dirty are the tracked paths the checkout has changed. Untracked
-	// files are not counted: a fast-forward leaves them where they are.
+	// Dirty are the tracked paths the checkout has changed, in the way of a
+	// fast-forward or not. Untracked files are not among them.
 	Dirty []string
+	// Edited are those of Dirty the incoming commits change too, and
+	// Untracked what no commit holds, an ignored file among it, where they
+	// add a path: what a fast-forward waits on (InWay).
+	Edited, Untracked []string
+	// Shallow is a shallow clone, where Edited is all of Dirty.
+	Shallow bool
+	// Merging is an index with paths of a merge not yet finished.
+	Merging bool
 }
 
 // FastForward is whether the checkout can move to origin/HEAD with
 // nothing of its own lost: behind, on the default branch, with nothing
-// committed origin lacks and no tracked path changed.
+// committed origin lacks, no merge of its own unfinished and nothing the
+// incoming commits write over. A change they do not touch stays as it is.
 func (l Lag) FastForward() bool {
-	return l.Behind > 0 && l.Ahead == 0 && len(l.Dirty) == 0 && l.Branch != "" && l.Branch == l.Default
+	return l.Behind > 0 && l.Ahead == 0 && !l.Merging && len(l.InWay()) == 0 && l.Branch != "" && l.Branch == l.Default
 }
 
 // Diverged is a checkout behind origin with commits of its own.
@@ -61,8 +70,9 @@ func (l Lag) Why() string {
 }
 
 // Obstacles are what keeps a checkout from fast-forwarding besides
-// commits of its own: another branch or a detached HEAD, and the tracked
-// paths it has changed.
+// commits of its own: another branch or a detached HEAD, a merge not
+// finished, and what the incoming commits write over; for a diverged one,
+// every tracked path it has changed.
 func (l Lag) Obstacles() []string {
 	var why []string
 	switch {
@@ -71,14 +81,10 @@ func (l Lag) Obstacles() []string {
 	case l.Branch != l.Default:
 		why = append(why, fmt.Sprintf("it has %s checked out, not %s", l.Branch, l.Default))
 	}
-	if len(l.Dirty) > 0 {
-		verb := "is"
-		if len(l.Dirty) > 1 {
-			verb = "are"
-		}
-		why = append(why, fmt.Sprintf("%s %s changed and not committed", strings.Join(l.Dirty, ", "), verb))
+	if l.Merging {
+		why = append(why, "a merge of its own is not finished")
 	}
-	return why
+	return append(why, l.waits()...)
 }
 
 // Toplevel is the folder of the working tree dir is in: the clone, or the
@@ -219,6 +225,10 @@ func LagOf(ctx context.Context, clone string) (Lag, error) {
 		if l.Dirty, err = dirtyPaths(ctx, g, clone, "no"); err != nil {
 			return Lag{}, statusErr(err)
 		}
+	}
+	l.Merging = st.Unmerged > 0
+	if err := l.readInWay(ctx, limit, clone); err != nil {
+		return Lag{}, err
 	}
 	return l, nil
 }
