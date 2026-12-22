@@ -18,7 +18,7 @@ import (
 )
 
 // inboxTable is the table a note held, handed or dropped moves.
-const inboxTable = "inbox"
+const inboxTable = spec.MovedInbox
 
 var _ spec.InboxRows = (*Writer)(nil)
 

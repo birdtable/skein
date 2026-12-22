@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +53,40 @@ func Hold(state string, e spec.SpoolEvent) (sent func(), err error) {
 		return func() {}, err
 	}
 	return func() { _ = os.Remove(path) }, nil //nolint:errcheck // one left behind is sent again, which changes nothing
+}
+
+// Folders is where unsent events are kept under state, for a caller that
+// watches for one: each of projects', made where it is not there, and any
+// other project's that is. The error is what could not be read or made,
+// beside the folders that could.
+func Folders(state string, projects []string) ([]string, error) {
+	var out []string
+	var errs []error
+	for _, p := range projects {
+		if !paths.IsName(p) {
+			continue
+		}
+		dir := filepath.Join(state, p, folder)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		out = append(out, dir)
+	}
+	all, err := os.ReadDir(state)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	for _, p := range all {
+		dir := filepath.Join(state, p.Name(), folder)
+		if !paths.IsName(p.Name()) || slices.Contains(out, dir) {
+			continue
+		}
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			out = append(out, dir)
+		}
+	}
+	return out, errors.Join(errs...)
 }
 
 // Sessions is each session of project that has an event with no row. An
