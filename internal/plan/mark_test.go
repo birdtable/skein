@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A worker's round reads and plans before it takes the fleet's turn,
@@ -45,6 +46,33 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	testBook.Edit(d, func([]byte) []byte { return nil })
 	if !m.Moved() {
 		t.Error("a ledger cut short did not move the mark")
+	}
+}
+
+// A world kept with its place in the ledger is still the fleet's after any
+// line about an agent's notes, and is old after a start.
+//
+// What it costs when this fails: a send, whose own note is a line, reads the
+// whole fleet live each time; or one plans from a world a start has changed.
+func TestANotesLineLeavesAKeptWorldYoung(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	book := ledgerOf(dir)
+	line := func(action string) {
+		if err := ledger.Append(paths.Dirs{State: dir}, ledger.Line{Project: "acme", Agent: "builder", Action: action, Reason: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line(ledger.Started)
+	for _, note := range []string{ledger.Sent, ledger.OutOfChain, ledger.NoteLeft, ledger.Dropped, ledger.WithYou} {
+		line(note)
+		if MovedSince(book, 1, 0) {
+			t.Errorf("a line %q made a kept world old", note)
+		}
+	}
+	line(ledger.Started)
+	if !MovedSince(book, 1, 0) {
+		t.Error("a start after the notes left a kept world young")
 	}
 }
 
