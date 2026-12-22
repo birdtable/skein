@@ -1,4 +1,4 @@
-# The Engine's budget run on a hosted runner, at the PR's head or any ref, beside the same run on main
+# The Engine's budget run and the silent budget on a hosted runner, at the PR's head or any ref, beside the same run on main
 # (or the ref `compare-ref` names): the acceptance case that runs a real skein-engine and its worker
 # on a made-up fleet (internal/tooling/acceptance, SKEIN_BENCH=1) at the small sizes or the epic's
 # (SKEIN_BUDGET_SCALE=1, "full": three weeks past 200 MB against three days, which the operator's
@@ -49,22 +49,28 @@ jobs:
     permissions:
       contents: read
     with:
-      # the tables are the case's t.Log lines after its first marker line, up to the test's own end
+      # The two cases run one after the other, so neither measures the other's load, and either's red
+      # is the run's. The silent budget always takes its ten minutes: only then are its limits held.
+      # The table kept is the log from the budget run's first marker line to its end, both cases' tables.
       command: >-
-        SKEIN_TEST=all SKEIN_ACCEPT_TIMEOUT=120m SKEIN_BENCH=1
+        export SKEIN_TEST=all SKEIN_ACCEPT_TIMEOUT=120m SKEIN_BENCH=1
+        GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod; red=0;
         SKEIN_BUDGET_SCALE=${{ inputs.scale == 'full' && '1' || '0' }}
-        SKEIN_BUDGET_FIXTURES="$FIXTURES" GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod
+        SKEIN_BUDGET_FIXTURES="$FIXTURES"
         go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$'
-        -count=1 -v -timeout 130m 2>&1
+        -count=1 -v -timeout 130m 2>&1 || red=$?;
+        SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$'
+        -count=1 -v -timeout 30m 2>&1 || red=$?;
+        exit $red
       marker: 'budgetrun_test\.go:[0-9]+: *$'
-      end: '^(---|===|FAIL|PASS|ok)'
+      end: ''
       base: ${{ inputs.compare-ref }}
       title: Budget run, ${{ inputs.scale || 'small' }} sizes, ref against base
       name: budget-run
       fixtures-key: budget-fixtures-${{ inputs.scale || 'small' }}
       fixtures-hash: internal/tooling/perf/**
       go-version-file: go.mod
-      timeout-minutes: 150
+      timeout-minutes: 180
 
   # The one job that may write a pull request: it posts the table as one comment kept up to date.
   comment:
