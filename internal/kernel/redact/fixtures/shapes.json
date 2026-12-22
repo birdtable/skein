@@ -64,7 +64,7 @@
     {
       "rule": "skein-hook-token",
       "gitleaks": "assigned-secret-value",
-      "value": "token = \"<skeinhook_bWFkZS11cA.Zm9vYmFyMDEyMzQ1Njc4OWFiY2RlZgZm9vYmFyMDEyM>\""
+      "value": "token = \"<skeinhook_made-up-for-the-tests.made-up-signed-by-no-key-made-up-signed-byx>\""
     },
     {
       "rule": "slack-user-token",
