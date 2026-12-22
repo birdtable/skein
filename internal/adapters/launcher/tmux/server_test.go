@@ -102,3 +102,21 @@ func TestAPanicInTheWaitForTheClientIsHandedOn(t *testing.T) {
 		t.Errorf("the round ended with %v, want the panic", err)
 	}
 }
+
+// The server is started out of the worker's job, and lets a process of its
+// sessions leave its own.
+//
+// What it costs when this fails: on Windows the sessions end with the worker,
+// or skein job --detach is refused in every agent's shell, and a gate longer
+// than a tool call has no verdict there.
+func TestTheServerLeavesItsCallersJobAndLetsARunLeaveIts(t *testing.T) {
+	t.Parallel()
+	args, env := []string{"new-session", "-d"}, []string{"A=1"}
+	d := serverTree("/opt/tmux", args, "/w", env, nil)
+	if !d.Breakaway || !d.AllowBreakaway || d.Priority != proc.PriorityReset {
+		t.Errorf("started as %+v", d)
+	}
+	if d.Path != "/opt/tmux" || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
+		t.Errorf("started as %+v", d)
+	}
+}

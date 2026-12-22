@@ -767,7 +767,8 @@ due here, and why; with --apply it runs it and records the run.
 }
 
 func jobCmd() *cobra.Command {
-	var asJSON, shell, again bool
+	var asJSON, shell, again, detach bool
+	var runID string
 	c := &cobra.Command{
 		Use:   names.Job + " [<name> -- <command>…]",
 		Short: "Run a heavy command holding one of the machine's job slots, list who holds them, or stop one",
@@ -802,14 +803,21 @@ leaves the tree as it found it is kept as the proof (skein {proven} --tier).
 A second run of the same command on a proven tree is not made: skein {job}
 says when and by whom it was proven and exits 0. --again runs it anyway.
 
+A run that may outlast the call that starts it, as a gate longer than a tool's
+own time limit does, takes --detach: it runs in a session of its own, waits
+for its slot and holds it there, and its id is printed at once. skein {job}
+wait <id> reads how it ended from any later call.
+
   skein {job}
   skein {job} heavy-test -- ./run-tests
   skein {job} build --shell -- ./install-deps
+  skein {job} heavy-test --detach -- ./run-tests
+  skein {job} wait <id> [--timeout 9m]
   skein {job} stop [<name>]
   skein {job} history [--since 24h] [--agent builder-2] [--json]`),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, a []string) error {
-			o := cmd.JobOptions{JSON: asJSON, Shell: shell, Again: again}
+			o := cmd.JobOptions{JSON: asJSON, Shell: shell, Again: again, Detach: detach, RunID: runID}
 			dash := c.ArgsLenAtDash()
 			switch {
 			case len(a) == 0:
@@ -823,13 +831,50 @@ says when and by whom it was proven and exits 0. --again runs it anyway.
 			if shell && o.Name == "" {
 				return errors.New("--shell runs a command: skein job build --shell -- ./install-deps")
 			}
+			if detach && o.Name == "" {
+				return errors.New("--detach runs a command: skein job heavy-test --detach -- ./run-tests")
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.Job(d, o) })
 		},
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Emit the slots in the machine-readable form")
 	c.Flags().BoolVar(&shell, "shell", false, "Run the command through the caller's $SHELL, interactive, so its startup files' functions and aliases apply")
 	c.Flags().BoolVar(&again, "again", false, "Run a command that proves a tier even on a tree the job history holds its proof of")
-	c.AddCommand(jobStopCmd(), jobHistoryCmd())
+	c.Flags().BoolVar(&detach, "detach", false, "Start the run in a session of its own and print its id, which skein job wait reads")
+	c.Flags().StringVar(&runID, cmd.RunIDFlag, "", "The detached run this process is; --detach gives it")
+	_ = c.Flags().MarkHidden(cmd.RunIDFlag) //nolint:errcheck // it fails only for a flag that is not there
+	c.AddCommand(jobStopCmd(), jobHistoryCmd(), jobWaitCmd())
+	return c
+}
+
+// jobWaitCmd is skein job wait: how a detached run ended.
+func jobWaitCmd() *cobra.Command {
+	var o cmd.JobWaitOptions
+	c := &cobra.Command{
+		Use:   "wait <id>",
+		Short: "Wait for a detached run to end, and exit with its status after the last of its log",
+		Long: names.Expand(`Waits for the run whose id skein {job} <name> --detach printed, then prints how
+it ended, where its log is and the log's last lines, and exits with the
+command's own status. A run that ended before is read at once: its exit and
+its log are kept for a week.
+
+--timeout bounds the wait, for a caller with a time limit of its own. A run
+still going then is said to be, and the wait exits busy (3): ask again with
+the same id, the run goes on. A run whose process is gone and kept no exit,
+as after a restart of the machine, has no verdict: it says so and exits 1.
+--json gives the state, running, ended or lost, beside the command's exit,
+which may be 1 or 3 too.
+
+  skein {job} wait 20261212T193000Z-1a2b3c4d
+  skein {job} wait 20261212T193000Z-1a2b3c4d --timeout 9m`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			o.ID = a[0]
+			return withDirs(func(d paths.Dirs) int { return cmd.JobWait(c.Context(), d, o) })
+		},
+	}
+	c.Flags().DurationVar(&o.Timeout, "timeout", 0, "Wait no longer than this, such as 9m; 0 waits for as long as the run takes")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit how the run stands in the machine-readable form")
 	return c
 }
 

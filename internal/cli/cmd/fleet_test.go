@@ -604,8 +604,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 // What it costs when this fails: skein job runs two heavy jobs at once, loses a command's exit status, or runs a job machine.toml does not name.
 func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	mt := filepath.Join(envDirs(t).Config, "machine.toml")
-	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
+	mt := machineFile(t)
 	out, _ := capture(t, func() int { return Job(envDirs(t), JobOptions{}) })
 	if !strings.Contains(out, "no [jobs]") {
 		t.Errorf("no jobs:\n%s", out)
