@@ -9,10 +9,12 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -56,10 +58,6 @@ type Config struct {
 	// environment, log and pauses. Its Fleets is the engine's own, the
 	// fleets it owns. An empty Program and no Inside runs no worker.
 	Workers spec.Workers
-	// Hand, when not nil, is given once, before the workers start, the way
-	// this process's own code reaches a fleet's ledger and events: with no
-	// call to the door (Fleets.Ledger).
-	Hand func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
@@ -106,6 +104,11 @@ type Config struct {
 	// port that can't be opened stops no Engine, and the sessions that ask
 	// at it are refused (R9).
 	HookPort func(ctx context.Context) (serve func(ctx context.Context, d door.Decider))
+	// HandRows, when not nil, is given the way to the fleets' rows once the
+	// databases can be opened, before the Engine listens and its workers
+	// start, so the program's own code, a loop inside it too, records
+	// without a request to its own door.
+	HandRows func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -182,6 +185,11 @@ type Config struct {
 	LastRound func(fleet string) (spec.EngineRound, bool)
 	Alive     spec.Liveness
 	Jobs      func() (string, error)
+	// CloseLimit is how long the stop gives the databases' closes together,
+	// closeLimit when zero, and Abandon, when not nil, ends the process
+	// where they have not returned by then (endlimit.go).
+	CloseLimit time.Duration
+	Abandon    func()
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -226,7 +234,15 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, closeDatabases()) }()
+	reached := make(chan struct{})
+	go leaveHeld(ctx, c, fl, closeDatabases, reached)
+	defer func() {
+		close(reached) // endCloses has its own limit
+		err = errors.Join(err, endCloses(c, fl, closeDatabases))
+	}()
+	if c.HandRows != nil {
+		c.HandRows(fl.Ledger)
+	}
 	seen, stopped := fl.recordsRun(ctx, c, now)
 	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
@@ -253,9 +269,6 @@ func Run(ctx context.Context, c Config) (err error) {
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
 	fl.tellsKept(d.Kept)
-	if c.Hand != nil {
-		c.Hand(fl.Ledger)
-	}
 	ended := runWorkers(wctx, c, fl, d.Ended)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
@@ -329,8 +342,8 @@ func beside(ctx context.Context, w spec.Workers) <-chan error {
 
 // openDatabases opens the machine's database through c.Databases and hands
 // it to fl, which opens each fleet's as it owns it; the close it returns
-// closes every fleet's database and then the machine's, as Run's stop does.
-// No Databases is none to open or close.
+// closes every fleet's database and the machine's, side by side, as Run's
+// stop does, once however often it is asked. No Databases is none to open or close.
 func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, error) {
 	if c.Databases == nil {
 		return func() error { return nil }, nil
@@ -346,7 +359,8 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 	fl.files, _ = c.Databases.(Filer)   //nolint:errcheck // not one is none: each database's files say unread
 	fl.Opens(ctx, c.Databases)
-	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
+	fl.copyWait = cmp.Or(c.CloseLimit, closeLimit) / 4
+	return sync.OnceValue(fl.closeAll), nil
 }
 
 // ownListed owns again each fleet its list names (listOf), as a new

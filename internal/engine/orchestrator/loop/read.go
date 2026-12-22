@@ -123,7 +123,7 @@ type Runs interface {
 // runtime's own list. Nothing it reads changes anything.
 func (c *Crew) Read(ctx context.Context, h Host) {
 	defer c.readNotesOnce()()
-	c.seedFromKept(ctx)
+	SeedFromKept(ctx, c.Dirs, c.Roster.Project)
 	w, team := c.begin(ctx, h)
 	held, all, listErr := c.listOnce(ctx)
 	if listErr != nil {

@@ -92,6 +92,7 @@ func postedSend(t *testing.T, history int, world bool) sendCost {
 	p.worktree(t, "builder")
 	dryRun(t, false)
 	swap(t, &deliveredWithin, 0)
+	swap(t, &focusYoung, time.Hour) // a send under the race detector takes longer than its two seconds
 	if err := ensurePlugin(envDirs(t)); err != nil {
 		t.Fatal(err)
 	}

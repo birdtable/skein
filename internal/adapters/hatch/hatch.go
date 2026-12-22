@@ -39,7 +39,7 @@ const (
 const PinFile = "tools/hatch.mod"
 
 // Var names the hatch to run in place of the one on PATH: under go test,
-// the fake in testdata/fake, never the machine's.
+// skein's stand-in (internal/tooling/standin), never the machine's.
 const Var = "SKEIN_HATCH"
 
 // Timeout bounds one run: arm reads a folder of git's objects and writes it.

@@ -514,6 +514,12 @@ func resolveRoster(c *cobra.Command) error {
 	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project}
 	picked = false
 	d, _ := cmd.FoldersOrUnread() // unread, the registry reads as none and the load says what is missing
+	if c.Name() == names.Send && c.Parent() == c.Root() {
+		// the registry that names the send's fleet is the Engine's, unread while it restarts
+		if code := cmd.OutwaitsRestart(c.Context(), d.State); code != 0 {
+			return exitErr(code)
+		}
+	}
 	f, code := cmd.ResolveRoster(d, rosterAsk)
 	if code != 0 {
 		return exitErr(code)

@@ -55,7 +55,7 @@ func TestEachBranchIsAddedAsPlannedAndNoHookRuns(t *testing.T) {
 	clone, at := cloned(t)
 	ran := filepath.Join(t.TempDir(), "hook-ran")
 	hook := filepath.Join(clone, ".git", "hooks", "post-checkout")
-	_ = os.WriteFile(hook, []byte("#!/bin/sh\ntouch "+ran+"\n"), 0o700) //nolint:gosec // a test hook that must be executable
+	_ = os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+filepath.ToSlash(ran)+"'\n"), 0o700)
 	agents := filepath.Join(t.TempDir(), "agents")
 	ctx := context.Background()
 
@@ -115,7 +115,7 @@ func TestTheCommandLineIsWorktreeAddAndNothingReadsAsAnOption(t *testing.T) {
 	if err := w.WorktreeAdd(ctx, "/m", "/d", "b", base, false); err != nil {
 		t.Fatal(err)
 	}
-	pre := "git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C /m worktree add "
+	pre := "git -C /m worktree add "
 	if len(got) != 2 || strings.Join(got[0], " ") != pre+"--no-track -b b /d origin/main" || strings.Join(got[1], " ") != pre+"/d b" {
 		t.Errorf("ran %q", got)
 	}
@@ -176,7 +176,7 @@ func TestACloneIsMadeOnlyIntoAFolderThatIsNotThere(t *testing.T) {
 	if err := w.Clone(ctx, "https://github.com/me/acme", "/h/repos/me/acme"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(got, " ") != "git -c core.fsmonitor=false -c core.hooksPath=/dev/null clone --quiet -- https://github.com/me/acme /h/repos/me/acme" {
+	if strings.Join(got, " ") != "git clone --quiet -- https://github.com/me/acme /h/repos/me/acme" {
 		t.Errorf("ran %q", got)
 	}
 	for _, c := range [][2]string{{"--upload-pack=x", "/d"}, {"https://github.com/me/acme", "-d"}, {"", "/d"}} {

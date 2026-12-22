@@ -200,7 +200,7 @@ func (c *Claude) TrustWrite(label, root string) string {
 		if !h.Default {
 			file = "the .claude.json of home " + label
 		}
-		return fmt.Sprintf("projects[%q].hasTrustDialogAccepted in %s", root, file)
+		return fmt.Sprintf("projects[%q].hasTrustDialogAccepted in %s", ProjectKey(root), file)
 	}
 	return ""
 }
@@ -236,6 +236,7 @@ func withTrust(b []byte, root string) (out []byte, changed bool, err error) {
 			return nil, false, errors.New("has a projects entry that is not an object, so it is left as it is")
 		}
 	}
+	root = ProjectKey(root)
 	project := map[string]json.RawMessage{}
 	if raw, ok := projects[root]; ok {
 		if err := json.Unmarshal(raw, &project); err != nil || project == nil {

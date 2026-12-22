@@ -169,8 +169,11 @@ func golden(t *testing.T, name, got string) {
 	}
 }
 
-func bash(cmd string) string {
-	return `{"session_id":"s1","cwd":"/data/skein/acme/agents/builder-2","hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":` + quote(cmd) + `}}`
+func bash(cmd string) string { return bashIn("/data/skein/acme/agents/builder-2", cmd) }
+
+// bashIn is bash from a session in cwd.
+func bashIn(cwd, cmd string) string {
+	return `{"session_id":"s1","cwd":` + quote(cwd) + `,"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":` + quote(cmd) + `}}`
 }
 
 func quote(s string) string {

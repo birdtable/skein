@@ -79,7 +79,7 @@ func TestAStartsVersionNamesItsRostersCommit(t *testing.T) {
 		if tc.git == nil {
 			continue
 		}
-		if tc.git.dir != "/fleet" || !slices.Equal(tc.git.paths, []string{"skein.toml", "skein.md", "kinds", "agents"}) {
+		if filepath.ToSlash(tc.git.dir) != "/fleet" || !slices.Equal(tc.git.paths, []string{"skein.toml", "skein.md", "kinds", "agents"}) {
 			t.Errorf("%s: read %q over %q, want /fleet over the roster's files", tc.name, tc.git.dir, tc.git.paths)
 		}
 		if err := rec.Record(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, started("builder-3")); err != nil {

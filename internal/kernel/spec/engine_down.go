@@ -15,12 +15,19 @@ import (
 // which holds only what the process printed before its log took them, or
 // after, as a panic's trace; and the file that says how its last run ended,
 // since only the Engine opens the database that holds its runs.
+// EngineRestartFile is there while a planned restart is under way.
 const (
-	EngineLogFile   = "engine.log"
-	EnginePanicFile = "engine-panic.log"
-	EngineStopFile  = "last-stop.json"
-	EngineBeatEvery = time.Minute // how often the engine says in its run that it is up
+	EngineLogFile     = "engine.log"
+	EnginePanicFile   = "engine-panic.log"
+	EngineStopFile    = "last-stop.json"
+	EngineRestartFile = "restarting.json"
+	EngineBeatEvery   = time.Minute // how often the engine says in its run that it is up
 )
+
+// EngineRestartMost is how long EngineRestartFile counts: the Engine it stops
+// closes its databases, which can take tens of seconds, and its unit may
+// pause a minute before the next start.
+const EngineRestartMost = 2 * time.Minute
 
 // EngineDayLogEnv is set, to "1", by whoever starts the Engine detached,
 // its unit or skein, and sends the Engine's own streams to its day log in
@@ -51,6 +58,9 @@ type EngineTraces interface { //nolint:iface // port: the engine's client implem
 	// LastStop is EngineStopFile, false where there is none: no Engine that
 	// writes it has run here.
 	LastStop() (EngineStop, bool, error)
+	// Restarting is whether EngineRestartFile says, less than
+	// EngineRestartMost before now, that the Engine is coming back.
+	Restarting(now time.Time) bool
 }
 
 // The ways a stopped unit's last run ended.

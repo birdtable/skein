@@ -17,6 +17,7 @@ import (
 func ClaudeHooks(t *testing.T, env map[string]string, project string) (stop func()) {
 	t.Helper()
 	done := make(chan struct{})
+	state := Dirs(t, env).State
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		told := map[string]bool{}
@@ -26,7 +27,7 @@ func ClaudeHooks(t *testing.T, env map[string]string, project string) (stop func
 				return
 			case <-time.After(50 * time.Millisecond):
 			}
-			reqs, err := filepath.Glob(filepath.Join(env["XDG_STATE_HOME"], "skein", project, "agents", "*", "standdown"))
+			reqs, err := filepath.Glob(filepath.Join(state, project, "agents", "*", "standdown"))
 			if err != nil {
 				t.Errorf("the stand-down requests: %v", err)
 				return

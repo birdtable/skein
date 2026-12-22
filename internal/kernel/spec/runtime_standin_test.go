@@ -62,7 +62,7 @@ func TestARuntimesCapabilitiesStandInByNameWhereNoneIsWired(t *testing.T) {
 // capability in status, or finds no transcript and says the session has none.
 func TestAHomeCapabilityStandsInByNameWhereNoneIsWired(t *testing.T) {
 	c := new(Launchers).Runtime("nobody")
-	if _, err := c.Homes.EnvHome(environ.Env{}, "/home/you"); !errors.Is(err, ErrNotRegistered) || err.Error() != `the runtime "nobody"'s config homes: not registered` {
+	if _, err := c.Homes.EnvHome(environ.Env{}, "/home/someone"); !errors.Is(err, ErrNotRegistered) || err.Error() != `the runtime "nobody"'s config homes: not registered` {
 		t.Errorf("EnvHome: %v", err)
 	}
 	if homes, unread := c.Homes.HomesOf([]ConfigHome{{Label: "work"}}); homes != nil || len(unread) != 1 || unread[0] != `work: the runtime "nobody"'s config homes: not registered` {

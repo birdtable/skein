@@ -54,8 +54,8 @@ var golden = map[ReasonCode][]string{
 	ReasonDisk: {
 		"the machine's disk reader is missing",
 		`disk: [disk] available "lots" is not a size`,
-		"disk: the free space of /home/you/.local/state/skein could not be read: statfs: input/output error",
-		"disk below floor: 5.0 GB free on /home/you/.local/state/skein, under skein's default floor of 20G",
+		"disk: the free space of /home/someone/.local/state/skein could not be read: statfs: input/output error",
+		"disk below floor: 5.0 GB free on /home/someone/.local/state/skein, under skein's default floor of 20G",
 	},
 	ReasonAccount: {
 		"limit, until 14:40 today (5-hour window resets): work is at 97% of its 5-hour limit, and account_reserve is 95%",

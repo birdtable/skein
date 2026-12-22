@@ -7,18 +7,21 @@ package readtest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
@@ -38,6 +41,27 @@ func Root() string {
 	_, file, _, _ := runtime.Caller(0) //nolint:dogsled // this file's own path
 	return filepath.Join(filepath.Dir(file), "..", "..", "view", "read", "testdata")
 }
+
+// writtenHome is acme's home as the fixtures' files write it.
+const writtenHome = "/acme-home"
+
+// Home is acme's home on this system: writtenHome made absolute, since a
+// roster's home that is not absolute is not where its agents' sessions run.
+func Home() string {
+	home, err := filepath.Abs(writtenHome)
+	if err != nil {
+		return writtenHome // no working folder: the home as written, which rehome leaves alone
+	}
+	return home
+}
+
+// Folder is the worktree of acme's agent name, as its session's record
+// names it.
+func Folder(name string) string { return filepath.Join(Home(), "agents", name) }
+
+// Transcripts is the folder under claudeDir that Claude keeps the
+// transcripts of acme's agent name in.
+func Transcripts(claudeDir, name string) string { return transcript.Dir(claudeDir, Folder(name)) }
 
 // runtimeName is the name a Claude session's process has in the table.
 const runtimeName = "claude"
@@ -73,9 +97,9 @@ func Footprint(pid int) (int64, error) {
 func Git(_ context.Context, dir string) (gitread.State, error) {
 	zero, three := 0, 3
 	switch dir {
-	case "/acme-home/agents/hub":
+	case Folder("hub"):
 		return gitread.State{Branch: "main", Dirty: &zero, Unpushed: &zero}, nil
-	case "/acme-home/agents/builder-2":
+	case Folder("builder-2"):
 		return gitread.State{Branch: "ticket-41", Dirty: &three, Why: "the branch has no upstream, so what is unpushed is not known"}, nil
 	}
 	return gitread.State{}, errors.New("stat " + dir + ": no such file or directory")
@@ -103,7 +127,7 @@ func Projects() ([]registry.Project, error) {
 	var out []registry.Project
 	for _, name := range []string{"acme", "tidy"} {
 		file := filepath.Join(Root(), name, "skein.toml")
-		f, err := formation.Load(paths.Dirs{}, file)
+		f, err := load(file)
 		if err != nil {
 			return nil, err
 		}
@@ -112,6 +136,63 @@ func Projects() ([]registry.Project, error) {
 	out = append(out, registry.Project{Name: "gone", File: "/nowhere/skein.toml", Status: registry.Missing,
 		Err: errors.New("/nowhere/skein.toml is not there any more")})
 	return out, nil
+}
+
+// load is the roster at file with its home this system's (Home): the file
+// as it is where that is the home it writes.
+func load(file string) (*formation.Formation, error) {
+	home := Home()
+	if home == writtenHome {
+		return formation.Load(paths.Dirs{}, file)
+	}
+	b, err := os.ReadFile(file) //nolint:gosec // a fixture
+	if err != nil {
+		return nil, err
+	}
+	// A literal string: a backslash in it is the path's own.
+	return formation.Parse(file, []byte(strings.Replace(string(b), `"`+writtenHome+`"`, "'"+home+"'", 1)))
+}
+
+// writtenCwd is a session record's folder under writtenHome.
+var writtenCwd = regexp.MustCompile(`"cwd": "` + writtenHome + `([^"]*)"`)
+
+// rehome moves the copy of Claude's folder at claude from writtenHome to
+// Home: each session record's folder, and each transcript folder's name,
+// which Claude derives from the folder's path (transcript.Dir).
+func rehome(claude string) error {
+	home := Home()
+	if home == writtenHome {
+		return nil
+	}
+	records, err := filepath.Glob(filepath.Join(claude, "sessions", "*.json"))
+	if err != nil {
+		return err
+	}
+	for _, record := range records {
+		b, err := os.ReadFile(record) //nolint:gosec // the test's own copy
+		if err != nil {
+			return err
+		}
+		moved := writtenCwd.ReplaceAllFunc(b, func(m []byte) []byte {
+			cwd, _ := json.Marshal(filepath.Join(home, filepath.FromSlash(string(writtenCwd.FindSubmatch(m)[1])))) //nolint:errcheck,errchkjson // a string marshals
+			return append([]byte(`"cwd": `), cwd...)
+		})
+		if err := os.WriteFile(record, moved, 0o600); err != nil { //nolint:gosec // G703: the test's own copy, a file Glob found in it
+			return err
+		}
+	}
+	was := filepath.Base(transcript.Dir(claude, writtenHome))
+	folders, err := filepath.Glob(filepath.Join(claude, "projects", was+"-*"))
+	if err != nil {
+		return err
+	}
+	for _, folder := range folders {
+		rest := strings.TrimPrefix(filepath.Base(folder), was)
+		if err := os.Rename(folder, transcript.Dir(claude, home)+rest); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Config is the reader over the fixtures. It sets XDG_STATE_HOME to an
@@ -125,6 +206,9 @@ func Config(t testing.TB) read.Config {
 	root := Root()
 	claude := t.TempDir()
 	if err := Copy(filepath.Join(root, "claude"), claude); err != nil {
+		t.Fatal(err)
+	}
+	if err := rehome(claude); err != nil {
 		t.Fatal(err)
 	}
 	holdfake.Wire(t, filepath.Join(state, "skein")) // the made-up fleet holds nobody, until a test says

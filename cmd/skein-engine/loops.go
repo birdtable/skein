@@ -68,7 +68,7 @@ func (l loopsWiring) wire() {
 	cmd.SetBuild(version, commit)
 	l.commands(wire.Program{Version: version, Commit: commit, Getenv: l.getenv, Hook: func() bool { return false }, Loops: true})
 	wireOwn(l.machine)
-	wireInProcess(l.rows, l.state, l.say)
+	wireSeams(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
 	cmd.WatchLog = func(string) func() { return func() {} }
 	cmd.RoundEnded = l.rounds.ended

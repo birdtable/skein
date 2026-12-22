@@ -2,6 +2,7 @@ package paths
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 )
 
@@ -12,7 +13,7 @@ import (
 // or anywhere a crafted SKEIN_AGENT points.
 func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 	t.Parallel()
-	d := Dirs{Home: "/home/you", State: "/home/you/.local/state/skein"}
+	d := Dirs{Home: "/home/someone", State: "/home/someone/.local/state/skein"}
 	for _, c := range [][2]string{{"acme", "../hub"}, {"../acme", "hub"}, {"acme", ""}, {"Acme", "hub"}, {"acme", "hub/x"}} {
 		if _, err := d.Agent(c[0], c[1]); err == nil {
 			t.Errorf("%q %q was given a path", c[0], c[1])
@@ -21,10 +22,10 @@ func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 			t.Errorf("%q %q was given a scratch folder", c[0], c[1])
 		}
 	}
-	if p, err := d.Agent("acme", "hub"); err != nil || p != d.State+"/acme/agents/hub" {
+	if p, err := d.Agent("acme", "hub"); err != nil || p != filepath.FromSlash(d.State+"/acme/agents/hub") {
 		t.Errorf("%s %v", p, err)
 	}
-	if p, err := d.Scratch("acme", "hub"); err != nil || p != "/home/you/.local/state/skein/acme/agents/hub/scratch" {
+	if p, err := d.Scratch("acme", "hub"); err != nil || p != filepath.FromSlash("/home/someone/.local/state/skein/acme/agents/hub/scratch") {
 		t.Errorf("%s %v", p, err)
 	}
 	// A state folder that was not read names no path, not one under
@@ -46,11 +47,11 @@ func TestEachFleetHasItsOwnDatabaseAndTheMachineOne(t *testing.T) {
 		"acme": "/s/acme/fleet.duckdb",
 		"tidy": "/s/tidy/fleet.duckdb",
 	} {
-		if p, err := d.FleetDatabase(fleet); err != nil || p != want {
+		if p, err := d.FleetDatabase(fleet); err != nil || p != filepath.FromSlash(want) {
 			t.Errorf("FleetDatabase(%q) = %q, %v; want %q", fleet, p, err, want)
 		}
 	}
-	if p, err := d.MachineDatabase(); err != nil || p != "/s/_machine/machine.duckdb" {
+	if p, err := d.MachineDatabase(); err != nil || p != filepath.FromSlash("/s/_machine/machine.duckdb") {
 		t.Errorf("MachineDatabase() = %q, %v", p, err)
 	}
 	for _, bad := range []string{"", "../acme", "Acme", "_machine", "acme/x"} {

@@ -192,15 +192,17 @@ func SeedIndex(d paths.Dirs, project string, world json.RawMessage) {
 	}
 }
 
-// seedFromKept is seedIndex from the world the Engine's worker kept last,
-// asked only where this process's index has read nothing: a command's
-// first read, never a round of a worker whose index is warm.
-func (c *Crew) seedFromKept(ctx context.Context) {
-	if !ledger.IndexOf(c.Dirs, c.Roster.Project).ReadNone() {
+// SeedFromKept starts this process's index of project's ledger from the
+// world the Engine's worker kept last (Index.Seed), asked only where the
+// index has read nothing: a command's first read, never a round of a worker
+// whose index is warm.
+func SeedFromKept(ctx context.Context, d paths.Dirs, project string) {
+	x := ledger.IndexOf(d, project)
+	if !x.ReadNone() {
 		return
 	}
-	if s, err := sendWorld(ctx, c.Dirs, c.Roster.Project); err == nil {
-		c.seedIndex(s)
+	if s, err := sendWorld(ctx, d, project); err == nil && s.Index != nil {
+		x.Seed(*s.Index)
 	}
 }
 

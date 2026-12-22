@@ -140,8 +140,12 @@ func sendIn(ctx context.Context, o SendOptions) int {
 }
 
 // sendFleet is the fleet at file as a send opens it, for the caller ctx
-// carries, and awake; nil where it could not be, and code is the exit it takes.
+// carries, and awake, once an Engine that restarts is back; nil where it
+// could not be, and code is the exit it takes.
 func sendFleet(ctx context.Context, d paths.Dirs, file string) (*crew, int) {
+	if code := OutwaitsRestart(ctx, d.State); code != 0 {
+		return nil, code
+	}
 	end := runcost.Trace("step fleet open")
 	fl, code := openFleetIn(ctx, d, file)
 	end()

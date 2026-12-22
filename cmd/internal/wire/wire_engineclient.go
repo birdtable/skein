@@ -60,6 +60,7 @@ func wireEngineclient() {
 		return linked(edges.WrapEngineCommands(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineTraces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
+	cmd.MarkEngineRestart, cmd.ClearEngineRestart = engineclient.MarkRestart, engineclient.ClearRestart
 	doctor.EngineSums = machineSums
 	cmd.EngineLooks = func(state string) spec.EngineLook {
 		return linked(edges.WrapEngineLook(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))

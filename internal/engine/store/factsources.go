@@ -277,8 +277,13 @@ func retire(ctx context.Context, tx *sql.Tx, source int64, at time.Time) error {
 	return err
 }
 
-// within is whether path is under one of folders.
+// within is whether path is under one of folders, each compared as the
+// system writes it: a path is stored as its feeder wrote it.
 func within(path string, folders []string) bool {
+	if path == "" {
+		return false // a source with no path is under no folder
+	}
+	path = filepath.Clean(path)
 	for _, f := range folders {
 		f = filepath.Clean(f)
 		if path == f || strings.HasPrefix(path, f+string(filepath.Separator)) {

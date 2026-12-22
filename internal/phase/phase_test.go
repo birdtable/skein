@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -118,7 +119,7 @@ func TestNoPhaseIsAlwaysBuilding(t *testing.T) {
 	if s, err := SourceOf(stateDirs(t), f); s != nil || err != nil {
 		t.Error("a source for no [phase]")
 	}
-	if s, err := SourceOf(stateDirs(t), acme(t)); err != nil || !strings.HasSuffix(s.(Git).Clone, "repos/acme/hq") {
+	if s, err := SourceOf(stateDirs(t), acme(t)); err != nil || !strings.HasSuffix(filepath.ToSlash(s.(Git).Clone), "repos/acme/hq") {
 		t.Errorf("%v %v", s, err)
 	}
 	if r := Read(context.Background(), acme(t), nil, Options{Dirs: stateDirs(t)}); r.Known() {

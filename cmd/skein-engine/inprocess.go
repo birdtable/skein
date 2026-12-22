@@ -2,26 +2,33 @@ package main
 
 // The ledger and the events as this process's own code reaches them: from
 // the fleets' databases it holds open, through each one's writer, never over
-// its own socket. A hook's answer and a fleet's loop here then wait on no
-// request to the door they are answering behind. What the door checks of a
-// fleet's name, of a line and of a fleet with no database is checked below
-// it, in the same calls (process.Fleets, the store).
+// its own socket, so a hook's answer and a fleet's loop here (loops.go) wait
+// on no request to the door they are answering behind.
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync/atomic"
 	"time"
 
-	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+func init() { //nolint:gochecknoinits // the ledger's kinds, set as cmd/skein sets them
+	ledger.KindOK = words.KindOK
+}
+
+// elsewhereWait is the longest a hook's answer waits for another Engine's
+// event rows.
+const elsewhereWait = 100 * time.Millisecond
 
 // rowsOf is the fleet name's rows in this process, its database opened by
 // name; a read (write false) of a fleet with no database is nil and makes
@@ -112,11 +119,10 @@ func (r *ownRows) OfKind(project, kind string, from, to time.Time) (spec.SpoolRe
 	return spec.SpoolRead{Events: got}, nil
 }
 
-// wireInProcess has this process's own code reach the ledger and the events
-// of the fleets under state through r. Another state folder's are another
-// Engine's, reached over its socket: its ledger here, and its events as the
-// commands' wiring, wired before this, reads them.
-func wireInProcess(r *ownRows, state string, say func(format string, a ...any)) {
+// wireSeams has this process's own code reach the ledger and the events of
+// the fleets under state through r. Another state folder's are another
+// Engine's, reached over its socket.
+func wireSeams(r *ownRows, state string, say func(format string, a ...any)) {
 	ledger.Use(&ledger.Engine{
 		Records: func(at string) spec.LedgerRecorder {
 			if at == state {
@@ -137,6 +143,24 @@ func wireInProcess(r *ownRows, state string, say func(format string, a ...any)) 
 		if at == state {
 			return r
 		}
-		return wire.Events(at)
+		return statusread.Events{State: at, Deadline: elsewhereWait,
+			Reads: func(s string) spec.EngineReads { return engineclient.AtSocket(s) }}
 	})
+}
+
+// unwired is an error naming each seam this program needs and nothing
+// wired: its callers drop the error a write through one gives, so the start
+// is the one place it shows.
+func unwired(state string) error {
+	var missing []error
+	if !ledger.Wired() {
+		missing = append(missing, errors.New("the ledger is not wired"))
+	}
+	if ledger.KindOK == nil {
+		missing = append(missing, errors.New("the ledger's kinds are not wired"))
+	}
+	if _, err := spec.WiredEvents(state); err != nil {
+		missing = append(missing, err)
+	}
+	return errors.Join(missing...)
 }

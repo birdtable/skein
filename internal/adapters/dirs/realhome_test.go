@@ -4,9 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/go-files/appdirs"
 )
 
-// A home behind a link, read through Read, carries its real folder,
+// A home behind a link, read through ReadHere, which is Read on the system
+// the link was made on, carries its real folder,
 // so Tilde gives ~/git for a path under that folder, and a home that is no
 // link carries none. The kernel resolves no link itself, and the
 // real folder is read here, once, where Dirs is built.
@@ -24,7 +27,10 @@ func TestALinkedHomeTildesAPathUnderItsRealFolder(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	d, err := Read("darwin", link, func(string) string { return "" })
+	homeIs := func(home string) func(string) string {
+		return func(k string) string { return map[string]string{appdirs.HomeVar: home}[k] }
+	}
+	d, err := ReadHere(homeIs(link))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +47,7 @@ func TestALinkedHomeTildesAPathUnderItsRealFolder(t *testing.T) {
 			t.Errorf("Tilde(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if plain, err := Read("darwin", target, func(string) string { return "" }); err != nil || plain.RealHome != "" {
+	if plain, err := ReadHere(homeIs(target)); err != nil || plain.RealHome != "" {
 		t.Errorf("a home that is no link: real %q %v, want none", plain.RealHome, err)
 	}
 }

@@ -38,19 +38,24 @@ type tests func() int
 func (f tests) Run() int { return f() }
 
 // build builds testdata/slowhook into a folder of its own, slowhook its
-// path, and is 0 or the code TestMain exits with.
+// path, and is 0 or the code TestMain exits with. go names the program in
+// the folder, so it is one the system starts: slowhook, or slowhook.exe.
 func build() int {
 	dir, err := os.MkdirTemp("", "slowhook")
 	if err != nil {
 		return 1
 	}
-	slowhook = filepath.Join(dir, "slowhook")
-	c := exec.Command("go", "build", "-o", slowhook, "./testdata/slowhook") //nolint:gosec,noctx // go, with a path made here; go test -timeout holds the deadline
+	c := exec.Command("go", "build", "-o", dir+string(filepath.Separator), "./testdata/slowhook") //nolint:gosec,noctx // go, with a path made here; go test -timeout holds the deadline
 	c.Env = testkit.Clean(os.Environ())
 	if out, err := c.CombinedOutput(); err != nil {
 		os.Stderr.Write(append(out, '\n')) //nolint:forbidigo // cli.errors.3: TestMain has no writer; the build's own words, before the exit
 		return 1
 	}
+	built, err := os.ReadDir(dir)
+	if err != nil || len(built) != 1 {
+		return 1
+	}
+	slowhook = filepath.Join(dir, built[0].Name())
 	return 0
 }
 
@@ -117,7 +122,7 @@ func TestHookResults(t *testing.T) {
 		{"exit 0", Hook{Path: slowhook, Args: []string{"exit", "0", ""}}, Allow, ""},
 		{"exit 2", Hook{Path: slowhook, Args: []string{"exit", "2", "no pushes to main\n"}}, Deny, "no pushes to main"},
 		{"exit 1", Hook{Path: slowhook, Args: []string{"exit", "1", "broke"}}, Unread, "exited 1"},
-		{"missing", Hook{Path: filepath.Join(t.TempDir(), "gone")}, Unread, "gone"},
+		{"missing", Hook{Path: filepath.Join(t.TempDir(), "gone"+filepath.Ext(slowhook))}, Unread, "gone"}, // named as a program is here, so what is refused is that it is missing
 		{"flood", Hook{Path: slowhook, Args: []string{"flood"}}, Unread, "output cap"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

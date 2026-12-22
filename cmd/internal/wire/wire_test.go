@@ -45,7 +45,9 @@ var registered = map[string]string{ //nolint:gochecknoglobals // the test's data
 var unwrapped = map[string]string{ //nolint:gochecknoglobals // the test's data, read only
 	"wire_engineclient.go: engineclient.HookAt":             "the hook's question to the engine: an edge event is a file the hook would write for a question whose answer the engine records",
 	"wire_engineclient.go: engineclient.TracesAt":           "reads the files the engine left in skein's state folder; it calls nothing outside skein",
-	"wire_shim.go: shim.Program":                            "the name the shim's link has on an agent's PATH, a constant that calls nothing",
+	"wire_engineclient.go: engineclient.MarkRestart":        "writes the mark of a planned restart, a file of skein's state; it calls nothing outside skein",
+	"wire_engineclient.go: engineclient.ClearRestart":       "takes that mark out; it calls nothing outside skein",
+	"wire_shim.go: shim.Started":                            "whether a program's name is the shim's link's, which calls nothing",
 	"wire_shim.go: shim.CLI":                                "the forge program's shim: it runs the agent's own call of gh as the agent asked, and app/edges has no Wrap for a spec.ForgeCLI",
 	"wire_gitread.go: gitread.RefuseCheckoutConfig":         "git.Writer's check of the main clone before a worktree add, inside the write edges.WrapGitWrite records",
 	"wire_account.go: account.Wire":                         "registers the view's switcher reader, cswap's files read raw as the view always has: an edge event per read would follow every page's poll",

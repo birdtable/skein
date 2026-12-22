@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Tmux, Superset, launchctl, claude, gh and ssh are stood in for by one Go
+// Tmux, Superset, launchctl, systemctl, hatch, claude, codex, gh and ssh are stood in for by one Go
 // program (internal/tooling/standin), so no script for them is left under a
 // testdata/fake.
 //
@@ -14,7 +14,7 @@ import (
 // Windows test cannot run and which drifts from the one the tests hold.
 func TestNoShellStandInIsLeftForWhatGoStandsInFor(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"tmux", "superset", "launchctl", "claude", "gh", "ssh"} {
+	for _, name := range []string{"tmux", "superset", "launchctl", "systemctl", "hatch", "claude", "codex", "gh", "ssh"} {
 		found, err := filepath.Glob(filepath.Join("..", "..", "adapters", "*", "testdata", "fake", name))
 		if err != nil {
 			t.Fatal(err)

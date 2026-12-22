@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -40,14 +41,14 @@ var placedLaunchctl string //nolint:gochecknoglobals // the tests that use it ar
 // T-104, R1: plan and up without --apply start nothing, write nothing and
 // log nothing, the plan they print is a golden, plan ends failed on drift and
 
-// abs is path made absolute, as a SKEIN_ program variable must be.
-func abs(t testing.TB, path string) string {
-	t.Helper()
-	p, err := filepath.Abs(path)
+// js is s as a JSON string, for a fixture a path goes into: a \ in a path
+// is an escape in JSON, as it is in TOML's double quotes.
+func js(s string) string {
+	b, err := json.Marshal(s) //nolint:forbidigo // a fixture's JSON string, not a command's output
 	if err != nil {
-		t.Fatal(err)
+		return `""`
 	}
-	return p
+	return string(b)
 }
 
 func newProject(t testing.TB, roster string) *project {
@@ -63,7 +64,7 @@ func newProject(t testing.TB, roster string) *project {
 		t.Fatal(err)
 	}
 	// LOCALAPPDATA is where skein's folders are in no XDG layout (Windows)
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA"} {
+	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "LOCALAPPDATA"} {
 		t.Setenv(k, t.TempDir())
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", p.claude)
@@ -80,7 +81,7 @@ func newProject(t testing.TB, roster string) *project {
 	swap(t, &placedLaunchctl, fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", t.TempDir())
 	// systemd only ever the fake, holding no unit
-	t.Setenv("SKEIN_SYSTEMCTL", abs(t, filepath.Join("..", "..", "adapters", "service", "testdata", "fake", "systemctl")))
+	t.Setenv("SKEIN_SYSTEMCTL", standin.Place(t, isolate.TempDir(t), "systemctl"))
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_DIR", t.TempDir())
 	t.Setenv("XPC_SERVICE_NAME", "")
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return p.fake, nil })

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // unitFor is the made-up Engine every unit test renders.
@@ -150,10 +152,7 @@ func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) {
 // test's own. It returns the fake's folder.
 func fakeSystemctl(t *testing.T) string {
 	t.Helper()
-	fake, err := filepath.Abs(filepath.Join("testdata", "fake", "systemctl"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	fake := standin.Place(t, isolate.TempDir(t), "systemctl")
 	dir := t.TempDir()
 	t.Setenv("SKEIN_SYSTEMCTL", fake)
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_DIR", dir)

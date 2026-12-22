@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Backup is [backup]. To is the folder, from / or ~/, "" for none set; Every
+// Backup is [backup]. To is the folder, absolute or from ~/, "" for none set; Every
 // is how old a database's newest backup gets before the Engine makes
 // another, a duration of 1m or more, "" or "never" for no schedule; Keep is
 // how many backups of each database are kept.
@@ -44,7 +44,7 @@ func (b Backup) Interval() time.Duration {
 func (b Backup) check() []error {
 	var errs []error
 	if p := b.To; p != "" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p) {
-		errs = append(errs, fmt.Errorf("backup.to %q is not a folder from / or ~/", p))
+		errs = append(errs, fmt.Errorf("backup.to %q is not a folder's absolute path or one from ~/", p))
 	}
 	if e := b.Every; e != "" && e != "never" {
 		switch {

@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,7 +39,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 	// leave idle at its prompt; it takes a state folder of its own, and
 	// status, send and doctor read the same one after it
 	cfg := readtest.Config(t)
-	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
+	cfg.Dirs.State = filepath.Join(envDirs(t).State)
 	cfg.LastHooks = rowsOf(sharedHooks(t, cfg.Dirs.State))
 	path := holdsOf(envDirs(t), "acme")
 	vf, err := formation.Load(envDirs(t), filepath.Join(readtest.Root(), "acme", "skein.toml"))

@@ -29,7 +29,7 @@ func CommonDir(ctx context.Context, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	return gitPath(out), nil
 }
 
 // Locks are the lock files under common, a repository's common folder, its

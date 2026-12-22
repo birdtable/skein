@@ -472,14 +472,16 @@ func TestSupersetRefusesASecondAgentInOneFolder(t *testing.T) {
 	dir := fakeSuperset(t)
 	ctx := context.Background()
 	s := &Launcher{Run: Exec, Records: t.TempDir()}
-	in := func(d string) spec.Command { c := cmd; c.Dir = d; return c }
+	// in is cmd in the folder d, written as this system writes a path, which
+	// is how a refusal names it.
+	in := func(d string) spec.Command { c := cmd; c.Dir = filepath.FromSlash(d); return c }
 	hub, err := s.Start(ctx, "acme", "hub", in("/r/acme"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	made := strings.Count(calledSuperset(t, dir), "create")
 	_, err = s.Start(ctx, "acme", "builder-2", in("/r/acme/"))
-	if !errors.Is(err, ErrSharedFolder) || !strings.Contains(err.Error(), "hub runs in /r/acme, so builder-2 was not started there") {
+	if !errors.Is(err, ErrSharedFolder) || !strings.Contains(err.Error(), "hub runs in "+filepath.FromSlash("/r/acme")+", so builder-2 was not started there") {
 		t.Fatalf("a second agent in hub's folder: %v", err)
 	}
 	if n := strings.Count(calledSuperset(t, dir), "create"); n != made {

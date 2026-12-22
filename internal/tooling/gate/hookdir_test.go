@@ -41,7 +41,7 @@ func TestAHookRunLeavesAnotherRunsResultsAlone(t *testing.T) {
 			if err := os.WriteFile(note, []byte("1\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			out, code := task(t, p.dir, append(testkit.Clean(os.Environ()), env...), "hook-reset", "GATE="+p.gate, "PREBUILT=1")
+			out, code := task(t, p.dir, append(testkit.Clean(os.Environ()), env...), "hook-reset", "GATE="+filepath.ToSlash(p.gate), "PREBUILT=1")
 			if code != 0 {
 				t.Fatalf("the hook's reset under %v: exit %d\n%s", env, code, out)
 			}

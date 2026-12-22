@@ -23,7 +23,7 @@ func TestTheRowsAreHandedOverBeforeALoopInsideRuns(t *testing.T) {
 	var rows func(context.Context, string, bool) (door.Rows, error)
 	hands, looped := 0, make(chan error, 1)
 	addr, stop := engine(t, Config{
-		Hand: func(of func(context.Context, string, bool) (door.Rows, error)) { hands++; rows = of },
+		HandRows: func(of func(context.Context, string, bool) (door.Rows, error)) { hands++; rows = of },
 		Workers: spec.Workers{
 			Inside: func(ctx context.Context, _ spec.Fleet) error {
 				if rows == nil {
@@ -66,7 +66,7 @@ func TestAnActLeftAtTheStopOpensNoDatabaseAgain(t *testing.T) {
 	acting, on, wrote := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	addr, stop := engine(t, Config{
 		Databases: dbs,
-		Hand:      func(of func(context.Context, string, bool) (door.Rows, error)) { rows = of },
+		HandRows:  func(of func(context.Context, string, bool) (door.Rows, error)) { rows = of },
 		Workers: spec.Workers{
 			Inside: func(ctx context.Context, f spec.Fleet) error {
 				return step.Act(ctx, func(ctx context.Context) error {
@@ -99,7 +99,9 @@ func TestAnActLeftAtTheStopOpensNoDatabaseAgain(t *testing.T) {
 	if err := <-wrote; !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("a write after the stop: %v, want the engine down", err)
 	}
-	if got, want := dbs.said(), []string{"open machine", "open acme", "the loop is left", "close acme", "close machine"}; !slices.Equal(got, want) {
+	got := dbs.said()
+	slices.Sort(got[min(3, len(got)):]) // the databases close side by side
+	if want := []string{"open machine", "open acme", "the loop is left", "close acme", "close machine"}; !slices.Equal(got, want) {
 		t.Errorf("the engine did %q, want %q", got, want)
 	}
 }

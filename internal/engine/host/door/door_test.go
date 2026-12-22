@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-socket/dial"
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-socket/peer"
 	"github.com/birdtable/go-testkit"
 
@@ -61,9 +61,10 @@ func up(ctx context.Context, addr string) (spec.EngineUp, int, error) {
 	return got, resp.StatusCode, err
 }
 
-// The door makes its folder 0700 and its socket 0600, answers "are you
-// up" with the contract version and nothing else, and once its context
-// ends it stops, the socket gone from the folder.
+// The door makes its folder 0700 and its socket 0600, or a pipe named for
+// the folder where go-socket gives one, answers "are you up" with the
+// contract version and nothing else, and once its context ends it stops,
+// the socket gone from the folder and nothing serving at the address.
 //
 // What it costs when this fails: another account on the machine reaches
 // the engine, a caller reads a version the hooks and the brief do not
@@ -71,10 +72,17 @@ func up(ctx context.Context, addr string) (spec.EngineUp, int, error) {
 func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	t.Parallel()
 	d, folder := opened(t)
-	if filepath.Base(d.Addr()) != Name {
+	modes := map[string]fs.FileMode{folder: FolderMode, d.Addr(): Mode}
+	if spec.IsPipe(d.Addr()) {
+		// A pipe is no file and has no mode: its name and its owner are read.
+		modes = nil
+		if want, err := listen.Local(folder, Name); err != nil || !strings.HasPrefix(d.Addr(), `\\.\pipe\`+Name+"-") || len(d.Addr()) != len(want) {
+			t.Errorf("the pipe's name: %s, want one as %s (%v)", d.Addr(), want, err)
+		}
+	} else if filepath.Base(d.Addr()) != Name {
 		t.Errorf("the socket's path: %s", d.Addr())
 	}
-	for path, want := range map[string]fs.FileMode{folder: FolderMode, d.Addr(): Mode} {
+	for path, want := range modes {
 		fi, err := os.Stat(path)
 		if err != nil {
 			t.Fatal(err)
@@ -87,6 +95,19 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
 
+	if spec.IsPipe(d.Addr()) {
+		bound, stop := context.WithTimeout(t.Context(), 10*time.Second)
+		c, err := dial.Local(bound, d.Addr())
+		stop()
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner, err := peer.PeerOf(c)
+		_ = c.Close()
+		if me, meErr := trust.Account(); err != nil || meErr != nil || owner.User != me {
+			t.Errorf("the pipe's owner is %q (%v), want this account %q (%v)", owner.User, err, me, meErr)
+		}
+	}
 	got, code, err := up(t.Context(), d.Addr())
 	if err != nil || code != http.StatusOK || got.Contract != spec.DoorVersion {
 		t.Errorf("are you up: %+v %d %v, want contract %d", got, code, err, spec.DoorVersion)
@@ -109,6 +130,17 @@ func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the door did not stop within 10 s of its context ending")
+	}
+	after, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	if c, err := dial.Local(after, d.Addr()); !errors.Is(err, dial.ErrNotRunning) {
+		if err == nil {
+			_ = c.Close()
+		}
+		t.Errorf("the address after the stop: %v, want nothing serving", err)
+	}
+	if spec.IsPipe(d.Addr()) {
+		return
 	}
 	if _, err := os.Lstat(d.Addr()); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the socket is still there after the stop: %v", err)
@@ -136,7 +168,8 @@ func TestASecondDoorAtALiveSocketIsRefused(t *testing.T) {
 }
 
 // A folder another account may enter is refused and left as it is, and so
-// is a folder named by a relative path.
+// is a folder named by a relative path. Where the door is a pipe no folder
+// holds it, so only the relative path and the missing keeper are refused.
 //
 // What it costs when this fails: the engine listens where another account
 // on the machine can reach or replace its socket.
@@ -149,19 +182,20 @@ func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
 	if err := os.Chmod(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	d, err := Open(t.Context(), folder, &keeper{})
-	if errors.Is(err, ErrNotHere) {
-		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // tests.admission.5: as opened
-	}
-	if err == nil {
-		_ = d.Close()
-		t.Fatal("a door opened in a folder others may enter")
-	}
-	if fi, err := os.Stat(folder); err != nil || fi.Mode().Perm() != 0o755 {
-		t.Errorf("the folder was changed: %v %v", fi, err)
-	}
-	if _, err := os.Lstat(filepath.Join(folder, Name)); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("a socket was made in it: %v", err)
+	if addr, err := listen.Local(folder, Name); err != nil {
+		t.Fatal(err)
+	} else if !spec.IsPipe(addr) {
+		d, err := Open(t.Context(), folder, &keeper{})
+		if err == nil {
+			_ = d.Close()
+			t.Fatal("a door opened in a folder others may enter")
+		}
+		if fi, err := os.Stat(folder); err != nil || fi.Mode().Perm() != 0o755 {
+			t.Errorf("the folder was changed: %v %v", fi, err)
+		}
+		if _, err := os.Lstat(filepath.Join(folder, Name)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a socket was made in it: %v", err)
+		}
 	}
 	if _, err := Open(t.Context(), filepath.Join("relative", Folder), &keeper{}); err == nil {
 		t.Error("a relative folder was taken")
@@ -185,17 +219,27 @@ func TestAnotherAccountsConnectionIsClosedBeforeAByteIsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	uid, ok := peer.Peer{User: me}.UID()
-	if !ok {
-		t.Skip("this system has no Unix user, and so no Unix socket") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the door refuses it by name
+	// Another account as this system writes one: the next uid, or, where an
+	// account is no uid, a made-up SID no account holds.
+	other := "S-1-5-21-1-2-3-1001"
+	if uid, ok := (peer.Peer{User: me}).UID(); ok {
+		other = peer.Unix(uid + 1)
 	}
-	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/acme/skein.toml"}`, spec.DoorVersion)
+	file, err := filepath.Abs(filepath.Join(string(filepath.Separator), "w", "acme", "skein.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked, err := json.Marshal(map[string]any{"contract": spec.DoorVersion, "name": "acme", "file": file})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := string(asked)
 	for _, tc := range []struct {
 		who     string
 		trusted string
 		answers bool
 	}{
-		{"another account", peer.Unix(uid + 1), false},
+		{"another account", other, false},
 		{"this account", me, true},
 	} {
 		k := &keeper{}
