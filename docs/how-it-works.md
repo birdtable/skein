@@ -151,7 +151,9 @@ one pause before each start again (`"60s"` unless set, at least `"5s"`), and `re
 into an installed unit. A fleet's worker that ends is run again by the Engine after
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
-Engine's log, until its fleet is handed over again or the Engine starts again.
+Engine's log and by `skein status`, until a person hands its fleet over again with
+`skein up --apply --watch`, which counts its ends anew and leaves every other fleet's worker as
+it is, or the Engine starts again. An agent's hand-over of a held fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
 asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
@@ -255,7 +257,7 @@ environment wins over them. `skein engine` shows each value with where it came f
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its worker started, or `held` since the time it was held after N ends
 (the Engine holds a worker that ended `Most` times within its window, and no agent queued for that
-fleet starts until the fleet is listed anew or the Engine starts again), and when its last round
+fleet starts until a person hands the fleet over again with `skein up --apply --watch` or the Engine starts again), and when its last round
 finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
@@ -282,7 +284,7 @@ hook timings yet, so the answer does not say 0.
 **What `skein engine` prints.** With no command it reads the Engine's own run, each fleet's keeping
 state and its background jobs from its socket and prints the Engine's state in plain words: since when
 it runs (hh:mm local), how long it took to answer, one line a fleet (its last round's age in s or min, then when it was last used and by whom (a caller other than its own worker, or that none has since the Engine started) or,
-for a held fleet, when it stopped keeping it and after how many ends), one line a background job (busy
+for a held fleet, when it stopped keeping it, after how many ends and the line that starts it again), one line a background job (busy
 with what since when, what waits for it and how long the oldest has waited, how long its last unit
 took), what waits for room, the hook's p99 (from the door's own table; `unread` only where it has answered no hook call yet), and one line
 a database after the Engine's own Go memory (its memory, temporary files, file and log, then its four

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -290,7 +291,7 @@ func (o Looked) jobWords(j spec.JobState) string {
 func (o Looked) fleetWords(k spec.Keeping) string {
 	switch {
 	case k.State == spec.KeepingHeld:
-		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log)", k.Since.Local().Format("15:04"), k.Ends)
+		return fmt.Sprintf("stopped keeping at %s, after it ended %d times (see engine.log); %s starts it again", k.Since.Local().Format("15:04"), k.Ends, names.Expand(names.Tool+" {up} --apply --watch"))
 	case k.LastRound == nil:
 		return "last round unread" + o.useWords(k)
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 )
 
-// markWorkerCost sets why the Engine is up or down, and r's worker cost and whether its rounds fail, from
+// markWorkerCost sets why the Engine is up or down, and r's worker cost and whether its rounds fail or its worker is held, from
 // the last rounds the fleet's worker told the Engine, read from the Engine's own run. Where no Engine is
 // wired or it is down, nothing is said here: status already says the hook
 // events were not read (R5). Any other failure is unread.
@@ -30,5 +30,11 @@ func markWorkerCost(ctx context.Context, state, fleet string, r *StatusReport) {
 			r.Cost, r.Failing = statusread.CostOf(p.Rounds, fleetNow()), statusread.FailingOf(p.Rounds)
 			return
 		}
+	}
+	switch k, err := heldKeeping(ctx, state, fleet); { // no worker of it runs
+	case err != nil:
+		r.Unread = append(r.Unread, "whether the fleet's worker is held: "+err.Error())
+	case k != nil:
+		r.Held = &statusread.Held{Since: k.Since, Ends: k.Ends}
 	}
 }

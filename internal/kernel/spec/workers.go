@@ -22,6 +22,9 @@ type Fleet struct {
 	// alive, where this fleet's worker is its first since then: its first
 	// round waits for something to move. Zero for every other worker.
 	RestedAt time.Time
+	// Handed counts the times the fleet was handed to this Engine: a worker
+	// held after its ends runs again once it moves.
+	Handed int
 }
 
 // Same is whether f and g are one fleet, as listed: name, file and
@@ -72,7 +75,7 @@ type Workers struct {
 	Again, Grace time.Duration
 	// Most and Window bound a worker that keeps ending: Again doubles for
 	// each other end in Window, and one that ended Most times in it is
-	// held, said once, until its fleet is listed anew. Most 0 is no bound.
+	// held, said once, until its fleet is handed over again. Most 0 is no bound.
 	Most   int
 	Window time.Duration
 	// RestedAt is when the Engine's last run stopped by itself, where this

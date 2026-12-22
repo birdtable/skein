@@ -155,8 +155,8 @@ func (c pool) within() time.Duration {
 
 // match starts a worker for each fleet in fleets that has none, and ends
 // the worker of each fleet no longer in it, or kept with another file or
-// environment than the worker runs with (serves), or kept now where its
-// worker was held before it was. A worker that
+// environment than the worker runs with (serves), or, where its worker is
+// held, kept now and not before or handed over again since. A worker that
 // ended is forgotten, so its fleet listed again has one again. Once ctx
 // has ended, no worker starts: a stop that came while match waited on a
 // worker's end has ended the others too, and fleets is the list from
@@ -175,11 +175,19 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 		default:
 		}
 		f, ok := listed[name]
-		anew := w.held.Load() && f.Kept && !w.fleet.Kept
+		held := w.held.Load()
+		anew := held && (f.Kept && !w.fleet.Kept || f.Handed != w.fleet.Handed)
 		if ok && !anew && c.serves(w.fleet, f) {
+			if !held { // a hand-over while it runs starts nothing, now or once it is held
+				w.fleet.Handed = f.Handed
+			}
 			continue
 		}
-		c.say("%s is off the list, or listed anew: its worker ends", name)
+		if ok && held {
+			c.say("%s is handed over again: its worker is held no more", name)
+		} else {
+			c.say("%s is off the list, or listed anew: its worker ends", name)
+		}
 		w.end()
 		<-w.done
 		c.ended(workers, name)
@@ -251,7 +259,7 @@ func (c pool) gone(f spec.Fleet, quiet <-chan struct{}) {
 // keep runs f's worker, and again after each end while f is listed, until
 // ctx ends. The pause is Again, doubled for each other end in Window; a
 // worker that ended Most times in Window is held, said once, until ctx
-// ends: its fleet listed anew has a keep of its own. It runs none before
+// ends: its fleet handed over again has a keep of its own. It runs none before
 // after, where that is not nil, and answers the same for the next keep of f:
 // what is closed once the acts its last worker left in flight have ended.
 func (c pool) keep(ctx context.Context, f spec.Fleet, held *atomic.Bool, after <-chan struct{}) <-chan struct{} {
