@@ -52,12 +52,12 @@ func wireEvent() {
 	recorder.Append = onApply(func(e event.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	event.Register()
 	agentrows.LocalMachine = event.LocalMachine
-	spec.RegisterEvents(events) // reads of the Engine's rows
+	spec.RegisterEvents(Events) // reads of the Engine's rows
 }
 
-// events is the events skein-engine's rows hold under state. A hook waits
+// Events is the events skein-engine's rows hold under state. A hook waits
 // for the Engine no longer than hookWait, inside its budget.
-func events(state string) spec.EventSource {
+func Events(state string) spec.EventSource {
 	s := statusread.Events{State: state, List: cmd.Engine.List, Reads: cmd.EngineReads}
 	if program.Hook() {
 		s.Deadline = hookWait

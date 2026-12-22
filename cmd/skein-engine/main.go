@@ -38,6 +38,7 @@ import (
 	look "github.com/birdtable/go-console/ui"
 	goversion "github.com/birdtable/go-run/version"
 
+	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
@@ -168,11 +169,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := event.LocalMachine()
 	useInbox(machine)
 	wireHolds()
+	rows := &ownRows{}
 	switch on, err := runsLoops(getenv); {
 	case err != nil:
 		say("%v", err)
 	case on:
-		wireLoops(getenv, machine)
+		logs := &loopLogs{state: d.State, errw: errw}
+		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
+		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, say: say}.wire()
 		say("%s=%s: the fleets' loops are wired in this process", loopsEnv, loopsInside)
 	}
 	held := inProcess{databases{dirs: d}}

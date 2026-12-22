@@ -36,17 +36,34 @@ func runsLoops(getenv func(string) string) (bool, error) {
 	}
 }
 
-// wireLoops gives the loops what skein gives its commands, once a process
-// and before any runs: their adapters, and a session that applies, as a
-// worker is started with --apply. What the Engine answers in its own way is
-// wired again after it, since the last one wired stands.
-func wireLoops(getenv func(string) string, machine string) {
+// loopsWiring is what wiring the loops takes: the wiring the two programs
+// share, this engine's folders, machine and environment, the fleets' rows
+// and logs, and where it says a thing.
+type loopsWiring struct {
+	commands func(wire.Program) // wire.Commands
+	getenv   func(string) string
+	state    string
+	machine  string
+	rows     *ownRows
+	logs     *loopLogs
+	say      func(format string, a ...any)
+}
+
+// wire gives the loops what skein gives its commands, once a process and
+// before any runs: their adapters, and a session that applies, as a worker
+// is started with --apply. What the Engine answers in its own way is wired
+// after it, since the last one wired stands. No loop takes the process's
+// streams, which are every fleet's here: its lines go to its fleet's log.
+func (l loopsWiring) wire() {
 	s := cmd.NewConsole()
 	s.SetDryRun(false)
 	cmd.SetConsole(s)
 	cmd.SetBuild(version, commit)
-	wire.Commands(wire.Program{Version: version, Commit: commit, Getenv: getenv, Hook: func() bool { return false }, Loops: true})
-	wireOwn(machine)
+	l.commands(wire.Program{Version: version, Commit: commit, Getenv: l.getenv, Hook: func() bool { return false }, Loops: true})
+	wireOwn(l.machine)
+	wireInProcess(l.rows, l.state, l.say)
+	cmd.Lines = l.logs.session
+	cmd.WatchLog = func(string) func() { return func() {} }
 }
 
 // wireOwn wires what this process answers in its own way: its transcripts'
