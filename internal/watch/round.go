@@ -2,6 +2,8 @@ package watch
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -45,6 +47,9 @@ type Deps struct {
 	// fleet that failed: it tells them and closes no notice of anything
 	// else, which it could not see.
 	Only bool
+	// ContextUnread names the agents whose context the round did not read:
+	// it finds no warning of theirs, and closes none.
+	ContextUnread map[string]bool
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
@@ -104,7 +109,9 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	var out []Sent
 	var failed []error
 	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices, Unattended: d.Unattended, Tell: d.Tell,
-		Keep: func(n spec.Notice) bool { return d.Only || kept(n.Ask, findings, now) },
+		Keep: func(n spec.Notice) bool {
+			return d.Only || kept(n.Ask, findings, now) || unreadContext(n.Ask, d.ContextUnread)
+		},
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
 			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)
 			if err != nil {
@@ -197,6 +204,26 @@ func kept(key string, findings []Finding, now time.Time) bool {
 	return true
 }
 
+// unreadContext is whether the ask key is an agent's context warning and
+// the round did not read that agent's context: finding none says nothing of
+// the climb, so its rows stay until a round reads it.
+func unreadContext(key string, unread map[string]bool) bool {
+	agent, rest, ok := strings.Cut(key, "|")
+	return ok && strings.HasPrefix(rest, ContextNear+"|") && unread[agent]
+}
+
+// noteID names the note that tells rows: the same for the same rows however
+// often they are sent, so a note posted whose row was then not written is
+// not held twice, and another once a send of theirs is recorded.
+func noteID(rows []spec.Notice) string {
+	var told []byte
+	for _, n := range rows {
+		told = fmt.Appendf(told, "%q %d %q %q %d %d\n", n.Ask, n.Step, n.Channel, n.To, n.Due.Unix(), n.Attempts)
+	}
+	sum := sha256.Sum256(told)
+	return "notice-" + hex.EncodeToString(sum[:16])
+}
+
 // send sends text, the lines of rows, of f, through their channel: an
 // agent's inbox, with what skein does about it after a message's line, the
 // operator's push, or, for a record, nowhere.
@@ -213,7 +240,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		case n.Step == 0:
 			text += then(f)
 		}
-		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: from, Text: text})
+		return d.Post(d.Dirs, project, n.To, spec.InboxNote{ID: noteID(rows), At: d.Now(), From: from, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
 			return errors.New(spec.NoticeNoChannel)
