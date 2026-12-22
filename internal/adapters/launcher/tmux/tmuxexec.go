@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -79,5 +80,45 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return run(ctx, path, argv, execTimeout(), ExecMaxOutput)
+	argv, unset := sessionEnv(argv, hasEnv)
+	if len(argv) > 1 && argv[1] == "new-session" {
+		// new-session is the call that brings the psmux server into being, and
+		// the server owns every pane. It starts detached and broken out of the
+		// worker's job so the server, and the sessions it hosts, outlive the
+		// worker and skein down on Windows (server.go, #615). The short query and
+		// kill calls stay on run: waited on, their output read.
+		return startServer(ctx, path, argv, unset, execTimeout(), ExecMaxOutput)
+	}
+	return run(ctx, path, argv, unset, execTimeout(), ExecMaxOutput)
+}
+
+// hasEnv is whether this machine has the env program a session's command
+// starts through (homeArgv). A Windows PC has none.
+func hasEnv() bool {
+	_, err := exec.LookPath("env")
+	return err == nil
+}
+
+// sessionEnv is argv as tmux is to run it, and the variables its own
+// environment is to lack. With an env program it is argv as it is. Without
+// one, a new-session's command loses its "env -u NAME" words, however many,
+// which nothing could run, and each NAME is taken from tmux's environment
+// instead: psmux, the tmux of a machine with no env, gives a session the
+// environment of the command that made it, not its server's. hasEnv is asked
+// only of a new-session that starts through env, never of the calls a round
+// repeats, and never of one with no command left to run after the unsets.
+func sessionEnv(argv []string, hasEnv func() bool) (out, unset []string) {
+	i := slices.Index(argv, "--")
+	if len(argv) < 2 || argv[1] != "new-session" || i < 0 || i+1 >= len(argv) || argv[i+1] != "env" {
+		return argv, nil
+	}
+	j := i + 2
+	for j+1 < len(argv) && argv[j] == "-u" {
+		unset = append(unset, argv[j+1])
+		j += 2
+	}
+	if len(unset) == 0 || j >= len(argv) || hasEnv() {
+		return argv, nil
+	}
+	return slices.Concat(argv[:i+1], argv[j:]), unset
 }

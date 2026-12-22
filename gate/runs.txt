@@ -5,8 +5,11 @@
 # Only a launcher, a runtime and the adapters named here start a program; a test
 # file starts what it likes and is not read.
 
-claude internal/adapters/runtime/claude
+claude internal/adapters/launcher/claudebg internal/adapters/runtime/claude
 codex internal/adapters/runtime/codex
+# env is looked up, never started here (tmuxexec.go): whether the machine has the env program
+# a default-home session's command line starts inside tmux, which Windows has none of.
+env internal/adapters/launcher/tmux
 go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine
@@ -22,6 +25,7 @@ tmux internal/adapters/launcher/tmux
 #                      reads, and one write, a run log's day file through the contents API (runlog.go)
 #   forge/github/shim  shim.go: the agent's own gh, the first on its PATH past skein's shim, or the program SKEIN_GH names under go test, through go-proc (#3586)
 #   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)
+#   launcher/claudebg  run.go: the path LookPath(Name) found, or the program SKEIN_CLAUDE names under go test; it starts and stops background sessions
 #   launcher/superset  run.go: the path LookPath(supersetProgram) found
 #   launcher/tmux      run.go: the path LookPath(tmuxProgram) found; job.go: a heavy job's own command, as argv (HoldJob)
 #   proc               engine.go: the Engine's program, skein-engine beside skein by its full path, started detached through go-proc where no service runs it
@@ -33,4 +37,4 @@ tmux internal/adapters/launcher/tmux
 #   cmd/skein-hook     main.go: skein beside this program, by its full path, on the same hook line, through go-proc
 #   tooling/isolate    script.go: the repo's own script, named by the test; tool.go: a pinned tool go install built, or git, named by the test (#3535)
 #   tooling/standin    session.go: this stand-in itself (os.Executable), started detached through go-proc as a host's session process (#3561)
-unseen cmd/skein-hook internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin
+unseen cmd/skein-hook internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/claudebg internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin

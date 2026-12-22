@@ -64,7 +64,7 @@ func TestTheRemoveCommandLineIsNeverForced(t *testing.T) {
 	if err := w.WorktreeRemove(context.Background(), "/m", "/m/agents/b"); err != nil {
 		t.Fatal(err)
 	}
-	want := append(hooksOff(), "-C", "/m", "worktree", "remove", "--", "/m/agents/b")
+	want := append(start(), "-C", "/m", "worktree", "remove", "--", "/m/agents/b")
 	if !slices.Equal(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
 	}

@@ -54,8 +54,8 @@ func fleetAt(t *testing.T, now time.Time) string {
 	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "s-hub", Config: old.Hash, At: now}); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600)
-	_ = os.WriteFile(filepath.Join(sessions, "102.json"), []byte(`{"pid":102,"cwd":"`+lead+`","sessionId":"s-lead","status":"waiting","waitingFor":"permission prompt","procStart":"b"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":`+js(hub)+`,"sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600)
+	_ = os.WriteFile(filepath.Join(sessions, "102.json"), []byte(`{"pid":102,"cwd":`+js(lead)+`,"sessionId":"s-lead","status":"waiting","waitingFor":"permission prompt","procStart":"b"}`), 0o600)
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a", 102: "b"}[pid], nil })
 	rows := engineReads{events: []spec.SpoolEvent{
 		// oldest first, as the Engine returns them

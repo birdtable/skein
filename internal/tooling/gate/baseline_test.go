@@ -209,7 +209,7 @@ func TestACompareKeysARedOnItsSubtestAndItsFailureText(t *testing.T) {
 // keeps one digest, while a real change in its text still moves it.
 func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 	t.Parallel()
-	const one, two = "/home/box/scratch/one", "/home/box/scratch/two/"
+	const one, two = "/home/someone/scratch/one", "/home/someone/scratch/two/"
 	say := func(tmp, stamp, what string) string {
 		return "    repo_test.go:12: skein " + stamp + ": " + tmp + "/TestRepo3141/001/out: " + what + "\n"
 	}
@@ -234,7 +234,7 @@ func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 // while a change to the path below the root still moves it.
 func TestAFailureKeepsItsDigestAcrossTheClonesRoot(t *testing.T) {
 	t.Parallel()
-	const one, two, tmp = "/home/box/agents/hub", "/Users/acme/clones/skein/", "/home/box/tmp"
+	const one, two, tmp = "/home/someone/agents/hub", "/Users/someone/clones/skein/", "/home/someone/tmp"
 	panicAt := func(root, file string) string {
 		return "panic: boom\n\ngoroutine 7 [running]:\nexample.com/acme/internal/cli.Run()\n\t" +
 			root + "/internal/cli/" + file + ":40 +0x1c\n"

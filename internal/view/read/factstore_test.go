@@ -42,7 +42,7 @@ func TestAStatusReadAfterARoundParsesOnlyTheGain(t *testing.T) { //nolint:parall
 	if puts == 0 {
 		t.Fatal("the worker's round put nothing in the record: the test reads nothing from it")
 	}
-	gain := grow(t, filepath.Join(cfg.ClaudeDir, "projects", "-bench-home-agents-hub"))
+	gain := grow(t, benchTranscripts(cfg.ClaudeDir, "hub"))
 
 	view := cfg
 	view.Store = read.NewFactsStore(rows, func() []string { return []string{"acme"} }, "box", fr)
@@ -162,7 +162,7 @@ func TestTheRecordAndTheViewCountEachStretchOnce(t *testing.T) { //nolint:parall
 	round()
 	open := withStore(read.NewFactsStore(rows, acme, "box", fr))
 	before := snapshot(open)
-	growWithAnEarlierReply(t, filepath.Join(cfg.ClaudeDir, "projects", "-bench-home-agents-hub"))
+	growWithAnEarlierReply(t, benchTranscripts(cfg.ClaudeDir, "hub"))
 	puts := feeder.PutCount()
 	round() // the worker puts the gain: the record is now past the open view's place
 	if feeder.PutCount() == puts {

@@ -54,9 +54,10 @@ func TestTheMuxOpensThroughTheLauncherThatHoldsIt(t *testing.T) {
 			t.Errorf("%s %s opens as %v", h.Launcher, h.Key, got.Argv)
 		}
 	}
-	for _, l := range []spec.Launcher{&claudebg.Launcher{}} {
-		if got, ok := l.Open(spec.Handle{Launcher: l.Name(), Key: "k", Version: spec.HandleVersion}); ok {
-			t.Errorf("%s opens as %v, with no command to name", l.Name(), got.Argv)
-		}
+	// outside the Mux the claude launcher opens its own handle, by claude attach
+	cl := &claudebg.Launcher{}
+	want := []string{claudebg.Name, "attach", "b2408302"}
+	if got, ok := cl.Open(spec.Handle{Launcher: cl.Name(), Key: "b2408302", Version: spec.HandleVersion}); !ok || !reflect.DeepEqual(got.Argv, want) {
+		t.Errorf("%s opens its own session as %v, %v, want %v", cl.Name(), got.Argv, ok, want)
 	}
 }

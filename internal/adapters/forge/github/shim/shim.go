@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
@@ -172,6 +173,12 @@ func (CLI) Run(ctx context.Context, args []string) (int, error) {
 // this binary by its real path. A link there already to another path, a
 // skein since replaced, is made again; anything else named gh there is
 // left alone and refused, since skein never removes what it did not make.
+//
+// The shim carries this binary's own suffix where it has the one a system
+// needs to run a program (Name), and where the account may make no link it
+// is a second name of this binary's file, a hard link, with a marker beside
+// it that says skein made it, so one to a skein since replaced is made
+// again as a link is.
 func (CLI) Link(dir string) error {
 	self, err := os.Executable()
 	if err == nil {
@@ -184,11 +191,16 @@ func (CLI) Link(dir string) error {
 }
 
 // linkIn is Link to self.
-func linkIn(dir, self string) error {
+func linkIn(dir, self string) error { return linkWith(dir, self, os.Symlink) }
+
+// linkWith is linkIn, making a link through symlink, which a test has
+// refuse as an account that may make none is refused.
+func linkWith(dir, self string, symlink func(to, at string) error) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	at := filepath.Join(dir, Program)
+	at := filepath.Join(dir, Name(self))
+	mark := filepath.Join(dir, "."+Name(self)+markSuffix)
 	switch to, err := os.Readlink(at); {
 	case err == nil && to == self:
 		return nil
@@ -196,10 +208,65 @@ func linkIn(dir, self string) error {
 		if err := os.Remove(at); err != nil {
 			return err
 		}
-	case !errors.Is(err, os.ErrNotExist):
+	case errors.Is(err, os.ErrNotExist):
+	case sameFile(at, self):
+		return nil
+	case made(mark):
+		if err := os.Remove(at); err != nil {
+			return err
+		}
+	default:
 		return fmt.Errorf("%s is there and is not skein's link: %w", at, err)
 	}
-	return os.Symlink(self, at)
+	linkErr := symlink(self, at)
+	if linkErr == nil {
+		if err := os.Remove(mark); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	// An account that may make no link gives the shim as a second name of
+	// the binary's own file, which runs as the binary does.
+	if err := os.Link(self, at); err != nil {
+		return fmt.Errorf("%s could be made neither a link to %s (%w) nor a second name of it (%w)", at, self, linkErr, err)
+	}
+	return write.File(mark, []byte("skein made "+Name(self)+" here, a second name of "+self+"\n"), write.Mode(0o600))
+}
+
+// markSuffix ends the name of the marker beside a shim that is a second
+// name of the binary and no link, which no Readlink can tell from a
+// stranger's gh.
+const markSuffix = ".skein"
+
+// exeSuffix is the suffix a program's file carries on a system that runs
+// a file by its suffix.
+const exeSuffix = ".exe"
+
+// Name is the shim's file name beside the binary self: Program, with
+// self's own suffix where that is the one a system needs to run a program,
+// so the shim runs wherever self does. No system is asked its name.
+func Name(self string) string {
+	if ext := filepath.Ext(self); strings.EqualFold(ext, exeSuffix) {
+		return Program + ext
+	}
+	return Program
+}
+
+// sameFile is whether a and b are two names of one file, as the file
+// system says.
+func sameFile(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
+}
+
+// made is whether the marker mark is there.
+func made(mark string) bool {
+	_, err := os.Lstat(mark)
+	return err == nil
 }
 
 // ErrNoGH is a PATH that holds no gh past the shim.
@@ -226,7 +293,7 @@ func Real(path string) (string, error) {
 }
 
 // realIn is the first gh in path's folders, as look finds one, that does
-// not lead to self.
+// not lead to self and is not self's file by another name.
 func realIn(path, self string, look func(dir string) (string, bool)) (string, error) {
 	for _, dir := range filepath.SplitList(path) {
 		if dir == "" {
@@ -236,8 +303,8 @@ func realIn(path, self string, look func(dir string) (string, bool)) (string, er
 		if !ok {
 			continue
 		}
-		if r, err := filepath.EvalSymlinks(p); err == nil && r == self {
-			continue
+		if r, err := filepath.EvalSymlinks(p); err == nil && r == self || sameFile(p, self) {
+			continue // the shim: a link to self, or a second name of its file
 		}
 		return p, nil
 	}

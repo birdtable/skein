@@ -1,0 +1,139 @@
+package tmux
+
+// The one call that may start the psmux server, tmux new-session, run detached
+// and broken out of every job the caller is in. The server owns every pane, so
+// once it is outside the Engine's worker's job (go-proc Cmd.AllowBreakaway on
+// the worker, Detached.AllowBreakaway on the Engine), the sessions it hosts
+// outlive the worker's call and skein down on Windows (#615). The short query
+// and kill calls stay on os/exec (run.go): they are waited on and read.
+//
+// Off Windows Breakaway changes nothing and tmux daemonises the server itself,
+// so this is the one code path on every system (go-proc Detached docs).
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/runcost"
+)
+
+// startServer runs a tmux new-session as a detached tree of its own, with argv
+// (less the words Exec stripped) and this process's environment less unset, and
+// waits for the client to exit, under limit. It reads the client's status and
+// output as run does: a non-zero exit is an *ExitError carrying its status and
+// stderr, output past maxOut is refused, and a client that never exits is cut
+// off at limit. The psmux server the client forks is in the detached tree, not
+// the caller's job, so it is not reaped with the client.
+func startServer(ctx context.Context, path string, argv, unset []string, limit time.Duration, maxOut int) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	// The client's stdout and stderr go to a file: a detached tree reads nothing
+	// and writes to a file, never a pipe this process holds. The server tmux
+	// forks detaches its own stdio, so it does not keep this file open.
+	dir, err := os.MkdirTemp("", "skein-tmux-new-session-")
+	if err != nil {
+		return nil, fmt.Errorf("%q: a folder for tmux's output: %w", argv, err)
+	}
+	defer os.RemoveAll(dir)                                                              //nolint:errcheck // a temp folder the server does not hold once it has detached
+	capture, err := os.OpenFile(filepath.Join(dir, "out"), os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // G304: a file in a temp folder this call just made, named by no one else
+	if err != nil {
+		return nil, fmt.Errorf("%q: a file for tmux's output: %w", argv, err)
+	}
+	defer capture.Close() //nolint:errcheck // closed again is no error worth telling
+
+	runcost.Started(runcost.Name("tmux", argv[1:]...))
+	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
+
+	tree, err := startBrokenAway(proc.Start, proc.Detached{
+		Path: path, Args: argv[1:], Env: environLess(unset), Output: capture,
+		Breakaway: true, Priority: proc.PriorityReset,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
+	if tree.Leader == nil {
+		return nil, fmt.Errorf("%q: tmux new-session started no process", argv)
+	}
+
+	type waited struct {
+		st  *os.ProcessState
+		err error
+	}
+	done := make(chan waited, 1)
+	go func() {
+		st, err := tree.Leader.Wait()
+		done <- waited{st, err}
+	}()
+	select {
+	case <-ctx.Done():
+		_ = tree.Leader.Kill() //nolint:errcheck // a client already gone needs no kill; the server broke away and runs on
+		<-done
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, fmt.Errorf("%q: did not answer in %s", argv, limit)
+		}
+		return nil, fmt.Errorf("%q: %w", argv, ctx.Err())
+	case w := <-done:
+		if w.err != nil {
+			return nil, fmt.Errorf("%q: waiting for tmux new-session: %w", argv, w.err)
+		}
+		if _, err := capture.Seek(0, io.SeekStart); err != nil {
+			return nil, fmt.Errorf("%q: reading tmux's output: %w", argv, err)
+		}
+		out, err := io.ReadAll(io.LimitReader(capture, int64(maxOut)+1))
+		if err != nil {
+			return nil, fmt.Errorf("%q: reading tmux's output: %w", argv, err)
+		}
+		if len(out) > maxOut {
+			return nil, fmt.Errorf("%q: printed more than %d bytes", argv, maxOut)
+		}
+		if code := w.st.ExitCode(); code != 0 {
+			msg := string(out)
+			if len(msg) > 512 {
+				msg = msg[:512]
+			}
+			return out, &ExitError{Argv: argv, Status: code, Stderr: msg}
+		}
+		return out, nil
+	}
+}
+
+// startBrokenAway starts d through start and keeps it out of the caller's job
+// (d.Breakaway). Where the system cannot hold d's priority, as Unix does from a
+// caller whose nice is not 0, it starts again at the caller's own
+// (PriorityNormal), as the worker does for its own run (worker.runAtLow). Where
+// a job in the chain allows no breakaway, nothing started and the session would
+// die with the worker, so it says that plainly (ErrNoBreakaway).
+func startBrokenAway(start func(proc.Detached) (proc.Tree, error), d proc.Detached) (proc.Tree, error) {
+	tree, err := start(d)
+	if errors.Is(err, proc.ErrNotHeld) && d.Priority != proc.PriorityNormal {
+		d.Priority = proc.PriorityNormal
+		tree, err = start(d)
+	}
+	if errors.Is(err, proc.ErrNoBreakaway) {
+		return proc.Tree{}, fmt.Errorf("the session host could not start outside skein's job, so its sessions would die when the worker ends: %w", err)
+	}
+	return tree, err
+}
+
+// environLess is this process's environment less the variables unset names, as
+// run builds a session's. A detached start reads a nil Env as a bare one, so the
+// whole environment is always passed.
+func environLess(unset []string) []string {
+	env := os.Environ() //nolint:forbidigo // tmux gets this process's environment, as run hands it, less what the session is to lack
+	if len(unset) == 0 {
+		return env
+	}
+	return slices.DeleteFunc(env, func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return slices.ContainsFunc(unset, func(u string) bool { return strings.EqualFold(u, k) })
+	})
+}

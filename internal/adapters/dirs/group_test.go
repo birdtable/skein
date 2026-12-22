@@ -44,7 +44,7 @@ func TestMkdirGroupMakesForItsOwnGroupsAlone(t *testing.T) {
 	}
 	own, err := user.LookupGroupId(me.Gid)
 	if err != nil {
-		t.Fatal(err)
+		t.Skip("needs the name of this account's own group, and this system gives none: " + err.Error()) //nolint:forbidigo // tests.admission.5: where an account's primary group is no group with a name (Windows gives the account itself), there is no own group to make a folder for
 	}
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "made")

@@ -1,6 +1,7 @@
 package standin_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // steps runs a stand-in's calls in turn against one environment.
@@ -52,7 +55,11 @@ func agents(t *testing.T, home string) (string, []int) {
 
 // session is an agents --json entry as the hosts write it, its pid P.
 func session(sid, cwd, name string) string {
-	return `{"sessionId": "` + sid + `", "pid": P, "cwd": "` + cwd + `", "name": "` + name + `", "kind": "interactive", "status": "idle", "startedAt": 1792500000000}`
+	path, err := json.Marshal(cwd)
+	if err != nil {
+		return err.Error()
+	}
+	return `{"sessionId": "` + sid + `", "pid": P, "cwd": ` + string(path) + `, "name": "` + name + `", "kind": "interactive", "status": "idle", "startedAt": 1792500000000}`
 }
 
 // holds checks that each of pids runs, or with not that none does.
@@ -240,4 +247,45 @@ func lines(s string) []string {
 		return nil
 	}
 	return strings.Split(strings.TrimRight(s, "\n"), "\n")
+}
+
+// TestTheSupersetStandInListsAnyPathAndNameAsJSON holds what the stand-in
+// prints to JSON whatever a workspace's folder and name hold: a backslash,
+// as in every path Windows writes, and a quote come back as they were put.
+//
+// What it costs when this fails: on Windows the launcher's tests read
+// "invalid escape sequence" where a workspace's folder should be, and test
+// the launcher's handling of a broken list, not of a workspace.
+func TestTheSupersetStandInListsAnyPathAndNameAsJSON(t *testing.T) {
+	t.Parallel()
+	const ws = "00000000-0000-4000-8000-000000000001"
+	const folder, name, tag = `C:\Users\someone\acme "one"`, `acme\"hub"`, `skein-"acme"\n`
+	ran := 0
+	for impl, argv := range programs(t, "superset") {
+		ran++
+		d := isolate.TempDir(t)
+		env := []string{"SKEIN_FAKE_SUPERSET_DIR=" + d, "CLAUDE_CONFIG_DIR=", "SKEIN_FAKE_SUPERSET_FAIL=", "SKEIN_FAKE_SUPERSET_EMPTY=", "SKEIN_FAKE_SUPERSET_NOPANE="}
+		if got := run(t, argv, env, "workspaces", "create", "--local", "--json", "--project", "acme", "--name", name, "--tag", tag); got.code != 0 {
+			t.Fatalf("%s: create: %+v", impl, got)
+		}
+		write(t, filepath.Join(d, "ws", ws, "path"), folder+"\n")
+		got := run(t, argv, env, "workspaces", "list", "--json")
+		var listed []struct {
+			Name, Tags, WorktreePath string
+		}
+		if err := json.Unmarshal([]byte(got.out), &listed); err != nil {
+			t.Fatalf("%s: the list is not JSON: %v\n%s", impl, err, got.out)
+		}
+		if len(listed) != 1 || listed[0].Name != name || listed[0].Tags != tag || listed[0].WorktreePath != folder {
+			t.Errorf("%s: listed %+v, want the name %q, the tag %q and the folder %q", impl, listed, name, tag, folder)
+		}
+		got = run(t, argv, env, "snapshot")
+		var snap struct{ Workspaces []struct{ Name string } }
+		if err := json.Unmarshal([]byte(got.out), &snap); err != nil || len(snap.Workspaces) != 1 || snap.Workspaces[0].Name != name {
+			t.Errorf("%s: the snapshot names %+v (%v), want %q\n%s", impl, snap, err, name, got.out)
+		}
+	}
+	if ran == 0 {
+		t.Fatal("no superset stand-in ran: the test read nothing")
+	}
 }

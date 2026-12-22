@@ -160,7 +160,7 @@ func following(t *testing.T) (*lines, spec.FleetList, string, context.Context) {
 	said := newLines()
 	said.said = before
 	go said.read(s)
-	return said, appengine.DoorList(engineclient.AtSocket(filepath.Join(home, "s", "skein"))), home, ctx
+	return said, appengine.DoorList(engineclient.AtSocket(stateIn(t, home))), home, ctx
 }
 
 // standInName is the stand-in's name: skein, as beside names it, with no

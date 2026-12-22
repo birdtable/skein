@@ -12,14 +12,14 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 func fake(t *testing.T) string {
 	t.Helper()
-	p, err := filepath.Abs("testdata/fake/hatch")
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := standin.Place(t, isolate.TempDir(t), "hatch")
 	t.Setenv(Var, p)
 	return p
 }
@@ -99,12 +99,8 @@ func TestArmedReadsHatchsExits(t *testing.T) {
 func TestAStopEndsHatchsTree(t *testing.T) {
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "child.pid")
-	script := filepath.Join(dir, "hatch")
-	body := "#!/bin/sh\ntrap '' INT\nsleep 300 &\necho $! >" + pidFile + "\nwait\n"
-	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(Var, script)
+	t.Setenv(Var, standin.Place(t, isolate.TempDir(t), "hatch"))
+	t.Setenv("SKEIN_FAKE_HATCH_CHILD", pidFile)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var pid int

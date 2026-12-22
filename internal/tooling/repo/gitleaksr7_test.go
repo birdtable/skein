@@ -59,10 +59,10 @@ func TestGitleaksFindsAHomeATailnetAndAnAddress(t *testing.T) {
 		"mac.md":       {"ether 00:1b:~21:3c:4d:5e", "home-address-mac", "00:1b:~21:3c:4d:5e"},
 	}
 	passed := map[string]string{
-		"you.md":       "/home/you/agents and /Users/you/Code",
-		"user.md":      "/home/user and C:\\Users\\user",
+		"you.md":       "/home/someone/agents and /Users/someone/Code",
+		"user.md":      "/home/someone and C:\\Users\\someone",
 		"var.md":       "/var/home/zzhost and $HOME/.claude and /home/$USER",
-		"homes.md":     "/home/you/x, /home/user, /Users/you/src, /Users/<name>/x, /acme/home/agents/hub, ~/trial/home/agents",
+		"homes.md":     "/home/someone/x, /home/someone, /Users/someone/src, /Users/<user>/x, /acme/home/agents/hub, ~/trial/home/agents",
 		"stand-in.md":  "box.example-tailnet.ts.net and example-tailnet.ts.net",
 		"docs-v4.md":   "192.0.2.1, 198.51.100.7 and 203.0.113.9",
 		"docs-v6.md":   "2001:db8::1, fd00:db8::1 and fd7a:115c:a1e0::1",

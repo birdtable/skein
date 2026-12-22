@@ -1,0 +1,2 @@
+body: '- The page shows the folder of a session outside the fleet as `~/repos/tidy` on every system. On Windows it read `~/repos\tidy`.'
+time: 2026-12-22T05:25:00.000000+01:00

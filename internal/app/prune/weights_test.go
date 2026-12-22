@@ -148,6 +148,9 @@ func TestAnItemThatCannotBeWalkedStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(locked, "inner"), 0o700) })
+	if _, err := os.ReadDir(filepath.Join(locked, "inner")); err == nil {
+		t.Skip("this account reads a folder of mode 0, so no item here is one that cannot be walked") //nolint:forbidigo // tests.admission.5: root, or a system whose mode bits do not close a folder, reads it, so there is nothing unread to keep
+	}
 	items, err := ForRoster(t.Context(), Deps{Project: "tidy", Roster: fixtures.Roster("tidy"), Registry: stopped{}, Dirs: d, After: 7 * 24 * time.Hour, Git: fakeGit{},
 		Named: func(a string) bool { return a == "builder" }, Now: now,
 		Alive: func(context.Context, string, string) (bool, string) { return false, "" }})

@@ -14,7 +14,7 @@ import (
 // state, last written ago.
 func stateFile(t *testing.T, rel string, ago time.Duration) string {
 	t.Helper()
-	p := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "tidy", "agents", rel)
+	p := filepath.Join(envDirs(t).State, "tidy", "agents", rel)
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestACleanStopPrunesItsOldScratch(t *testing.T) {
 		p.worktree(t, "builder")
 		p.fake.Hold("acme", "builder")
 		p.session(t, map[string]string{"builder": "idle"})
-		scratch := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "acme", "agents", "builder", "scratch")
+		scratch := filepath.Join(envDirs(t).State, "acme", "agents", "builder", "scratch")
 		old, recent := filepath.Join(scratch, "old.md"), filepath.Join(scratch, "recent.md")
 		for p, ago := range map[string]time.Duration{old: 10 * 24 * time.Hour, recent: time.Hour} {
 			if err := os.MkdirAll(scratch, 0o700); err != nil {

@@ -38,7 +38,7 @@ func TestTheRostersAnchorMovesTheConfigVersion(t *testing.T) {
 		return roster.VersionID(in)
 	}
 	unset := version("")
-	one := version("[record]\nanchor = { to = \"/srv/receipts\" }\n")
+	one := version("[record]\nanchor = { to = '" + filepath.Join(dir, "receipts") + "' }\n") // a full path on every system, in quotes that keep a \ as it is
 	other := version("[record]\nanchor = { to = \"https://tsa.example.com/stamp\" }\n")
 	if one == unset || other == unset || one == other {
 		t.Errorf("version ids: unset %s, a folder %s, a service %s; want three", unset, one, other)

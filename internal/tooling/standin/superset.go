@@ -165,23 +165,23 @@ func wsJSON(w string, asList bool) string {
 	id := filepath.Base(w)
 	name, proj, tag, typ := firstLine(filepath.Join(w, "name")), firstLine(filepath.Join(w, "project")), firstLine(filepath.Join(w, "tag")), firstLine(filepath.Join(w, "type"))
 	wp := firstLine(filepath.Join(w, "path"))
-	pj := `"` + proj + `"`
+	pj := jsonString(proj)
 	extra := ""
 	if typ == "session" {
 		pj, extra = "null", `,"branch":"main"`
 	}
-	tags := `"` + tag + `"`
+	tags := jsonString(tag)
 	if asList {
 		tags = "[]"
 		if tag != "" {
-			tags = `["` + tag + `"]`
+			tags = `[` + jsonString(tag) + `]`
 		}
 	}
 	path := ""
 	if wp != "" {
-		path = `,"worktreePath":"` + wp + `"`
+		path = `,"worktreePath":` + jsonString(wp)
 	}
-	return fmt.Sprintf(`{"id":"%s","projectId":%s,"name":"%s","type":"%s","tags":%s%s%s,"archivedAt":null}`, id, pj, name, typ, tags, path, extra)
+	return fmt.Sprintf(`{"id":"%s","projectId":%s,"name":%s,"type":"%s","tags":%s%s%s,"archivedAt":null}`, id, pj, jsonString(name), typ, tags, path, extra)
 }
 
 func (c supersetCall) projects() (int, bool) {
@@ -463,7 +463,7 @@ func (c supersetCall) snapshot() (int, bool) {
 				ts = append(ts, fmt.Sprintf(`{"id":"%s","agent":null}`, filepath.Base(t)))
 			}
 		}
-		ws = append(ws, fmt.Sprintf(`{"id":"%s","name":"%s","terminals":[%s]}`, filepath.Base(w), firstLine(filepath.Join(w, "name")), strings.Join(ts, ",")))
+		ws = append(ws, fmt.Sprintf(`{"id":"%s","name":%s,"terminals":[%s]}`, filepath.Base(w), jsonString(firstLine(filepath.Join(w, "name"))), strings.Join(ts, ",")))
 	}
 	return c.print(`{"workspaces":[%s]}`, strings.Join(ws, ","))
 }

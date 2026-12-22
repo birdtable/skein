@@ -1,11 +1,12 @@
 package tmux
 
-// The probe at a launcher's first start: tmux tells a crash from a
-// clean end only by a dead pane's exit status, which State reads. psmux
-// v3.4.0, the tmux a Windows PC finds, reports a pane that died with 7 as
-// "1 0", so every crash would read as a clean end. One pane that exits 7 is
-// asked once per launcher, and a tmux that reports anything else is refused.
-// There is no second way to guess the code.
+// The probe at a launcher's first start: tmux tells a crash from a clean end
+// only by a dead pane's exit status, which State reads. psmux v3.4.0, the
+// tmux a Windows PC finds, reports a pane that died with 7 as "1 0", so every
+// crash would read as a clean end. One pane that exits 7 is asked once per
+// launcher. A tmux that reports anything else still hosts sessions: Start
+// marks each (exitMark), and State leaves a marked session's 0 unread. There
+// is no second way to guess the code.
 
 import (
 	"context"
@@ -32,16 +33,19 @@ const probeWait, probeEvery = 5 * time.Second, 50 * time.Millisecond
 // needed is the tmux that reports a dead pane's exit status.
 const needed = "tmux 3.0 or later, or a psmux release after v3.4.0"
 
-// probed is whether t's tmux reports a dead pane's exit status, asked once:
-// nil when it does. A tmux that could not be asked is an error, and is
-// asked again at the next start; one that answered wrongly is refused for
-// the launcher's life.
+// probed asks t's tmux once whether it reports a dead pane's exit status, and
+// is nil once it has answered either way. A tmux that could not be asked is
+// an error, and is asked again at the next start.
 func (t *Launcher) probed(ctx context.Context) error {
 	if t.probeDone {
-		return t.probeErr
+		return nil
 	}
 	return t.probe(ctx, probeCommand)
 }
+
+// HidesExit is why the sessions t starts end with their status unread, ""
+// for a tmux that reports it or has not been asked: t asks at its first start.
+func (t *Launcher) HidesExit() string { return t.hides }
 
 // probe asks t's tmux once, its pane respawned into command, and keeps the
 // answer. The session starts on tmux's default shell, remain-on-exit is set,
@@ -77,9 +81,9 @@ func (t *Launcher) probe(ctx context.Context, command string) error {
 	if got != "1 "+probeCode {
 		version := "its version unread"
 		if out, err := t.Run(ctx, []string{"tmux", "-V"}); err == nil && strings.TrimSpace(string(out)) != "" {
-			version = strings.TrimSpace(string(out))
+			version = strings.Join(strings.Fields(string(out)), " ")
 		}
-		t.probeErr = fmt.Errorf("not ready: the tmux on PATH (%s) reports a pane that exited %s as %q, so a crash would read as a clean end; skein needs %s", version, probeCode, got, needed)
+		t.hides = fmt.Sprintf("the tmux on PATH (%s) reports a pane that exited %s as %q, so how a session ended is unread; %s reports it", version, probeCode, got, needed)
 	}
-	return t.probeErr
+	return nil
 }

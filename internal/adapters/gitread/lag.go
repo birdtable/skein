@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-gitrun/gitrun"
 	"github.com/dustin/go-humanize/english"
 )
 
@@ -83,14 +85,30 @@ func (l Lag) Obstacles() []string {
 // linked worktree, a file in dir belongs to. ErrNotARepo is a folder in
 // none; any other error is git's, which could not tell.
 func Toplevel(ctx context.Context, dir string) (string, error) {
-	out, err := read(ctx, ShortTimeout(), dir, "rev-parse", "--show-toplevel")
-	if err != nil && strings.Contains(err.Error(), "not a git repository") {
+	top, err := topLevel(ctx, dir)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		top, err = topLevel(ctx, dir) // a read, tried once more as read tries one
+	}
+	if nr, ok := errors.AsType[*gitrun.NotReady](err); ok && nr.Reason == gitrun.NoRepository {
 		return "", fmt.Errorf("%s: %w", dir, ErrNotARepo)
 	}
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(out)), nil
+	return top, err
+}
+
+// topLevel is gitrun's TopLevel of dir under the short limit: the top in
+// this system's own form, whatever separator git printed it with.
+func topLevel(ctx context.Context, dir string) (string, error) {
+	return within(ctx, ShortTimeout(), "top-level", func(ctx context.Context, g *gitrun.Git) (string, error) {
+		return g.TopLevel(ctx, folder(dir))
+	})
+}
+
+// gitPath is a path as git printed it, in this system's own form: git prints
+// a Windows path with forward slashes, which gitrun refuses as not clean.
+// It stays for the answers gitrun has no reader of: the git dir, the common
+// dir and the lock a failed fetch names. The work tree's top is TopLevel's.
+func gitPath(out []byte) string {
+	return filepath.FromSlash(strings.TrimSpace(string(out)))
 }
 
 // GitDir is the absolute folder of dir's own git files: where its
@@ -100,7 +118,7 @@ func GitDir(ctx context.Context, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	return gitPath(out), nil
 }
 
 // LagOf reads clone's Lag against origin/HEAD as last fetched: it fetches

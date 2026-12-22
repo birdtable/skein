@@ -17,7 +17,7 @@ import (
 // right does not start.
 func TestCheck(t *testing.T) {
 	t.Parallel()
-	root := filepath.FromSlash("/home/you")
+	root := filepath.FromSlash("/home/someone")
 	skein := Protected{Name: "the skein folder", Path: filepath.Join(root, "skein")}
 	hooks := Protected{Name: "the hooks", Path: filepath.Join(root, "skein", "hooks")}
 	protected := []Protected{skein, hooks}

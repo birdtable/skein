@@ -1,6 +1,7 @@
 package dirs
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -27,15 +28,15 @@ func folderCases() []folderCase {
 	return []folderCase{
 		{
 			name:  "no XDG variable",
-			env:   map[string]string{"HOME": "/home/you"},
-			state: "/home/you/.local/state/skein", data: "/home/you/.local/share/skein", config: "/home/you/.config/skein",
-			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
-			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
-			project: "/home/you/.local/share/skein/acme",
+			env:   map[string]string{"HOME": "/home/someone"},
+			state: "/home/someone/.local/state/skein", data: "/home/someone/.local/share/skein", config: "/home/someone/.config/skein",
+			scratch: "/home/someone/.local/state/skein/acme/agents/hub/scratch",
+			tmp:     "/home/someone/.local/state/skein/acme/agents/hub/tmp",
+			project: "/home/someone/.local/share/skein/acme",
 		},
 		{
 			name:  "every XDG variable",
-			env:   map[string]string{"HOME": "/home/you", "XDG_STATE_HOME": "/x/state", "XDG_DATA_HOME": "/x/data", "XDG_CONFIG_HOME": "/x/config"},
+			env:   map[string]string{"HOME": "/home/someone", "XDG_STATE_HOME": "/x/state", "XDG_DATA_HOME": "/x/data", "XDG_CONFIG_HOME": "/x/config"},
 			state: "/x/state/skein", data: "/x/data/skein", config: "/x/config/skein",
 			scratch: "/x/state/skein/acme/agents/hub/scratch",
 			tmp:     "/x/state/skein/acme/agents/hub/tmp",
@@ -43,35 +44,35 @@ func folderCases() []folderCase {
 		},
 		{
 			name:  "XDG_STATE_HOME alone",
-			env:   map[string]string{"HOME": "/home/you", "XDG_STATE_HOME": "/x/state"},
-			state: "/x/state/skein", data: "/home/you/.local/share/skein", config: "/home/you/.config/skein",
+			env:   map[string]string{"HOME": "/home/someone", "XDG_STATE_HOME": "/x/state"},
+			state: "/x/state/skein", data: "/home/someone/.local/share/skein", config: "/home/someone/.config/skein",
 			scratch: "/x/state/skein/acme/agents/hub/scratch",
 			tmp:     "/x/state/skein/acme/agents/hub/tmp",
-			project: "/home/you/.local/share/skein/acme",
+			project: "/home/someone/.local/share/skein/acme",
 		},
 		{
 			name:  "XDG_DATA_HOME alone",
-			env:   map[string]string{"HOME": "/home/you", "XDG_DATA_HOME": "/x/data"},
-			state: "/home/you/.local/state/skein", data: "/x/data/skein", config: "/home/you/.config/skein",
-			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
-			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
+			env:   map[string]string{"HOME": "/home/someone", "XDG_DATA_HOME": "/x/data"},
+			state: "/home/someone/.local/state/skein", data: "/x/data/skein", config: "/home/someone/.config/skein",
+			scratch: "/home/someone/.local/state/skein/acme/agents/hub/scratch",
+			tmp:     "/home/someone/.local/state/skein/acme/agents/hub/tmp",
 			project: "/x/data/skein/acme",
 		},
 		{
 			name:  "XDG_CONFIG_HOME alone",
-			env:   map[string]string{"HOME": "/home/you", "XDG_CONFIG_HOME": "/x/config"},
-			state: "/home/you/.local/state/skein", data: "/home/you/.local/share/skein", config: "/x/config/skein",
-			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
-			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
-			project: "/home/you/.local/share/skein/acme",
+			env:   map[string]string{"HOME": "/home/someone", "XDG_CONFIG_HOME": "/x/config"},
+			state: "/home/someone/.local/state/skein", data: "/home/someone/.local/share/skein", config: "/x/config/skein",
+			scratch: "/home/someone/.local/state/skein/acme/agents/hub/scratch",
+			tmp:     "/home/someone/.local/state/skein/acme/agents/hub/tmp",
+			project: "/home/someone/.local/share/skein/acme",
 		},
 		{
 			name:  "XDG variables set empty",
-			env:   map[string]string{"HOME": "/home/you", "XDG_STATE_HOME": "", "XDG_DATA_HOME": "", "XDG_CONFIG_HOME": ""},
-			state: "/home/you/.local/state/skein", data: "/home/you/.local/share/skein", config: "/home/you/.config/skein",
-			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
-			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
-			project: "/home/you/.local/share/skein/acme",
+			env:   map[string]string{"HOME": "/home/someone", "XDG_STATE_HOME": "", "XDG_DATA_HOME": "", "XDG_CONFIG_HOME": ""},
+			state: "/home/someone/.local/state/skein", data: "/home/someone/.local/share/skein", config: "/home/someone/.config/skein",
+			scratch: "/home/someone/.local/state/skein/acme/agents/hub/scratch",
+			tmp:     "/home/someone/.local/state/skein/acme/agents/hub/tmp",
+			project: "/home/someone/.local/share/skein/acme",
 		},
 	}
 }
@@ -104,7 +105,7 @@ func TestReadPutsTheFoldersWhereTheyWere(t *testing.T) {
 			}
 			want := map[string]string{"state": c.state, "data": c.data, "config": c.config, "agent": strings.TrimSuffix(c.scratch, "/scratch"), "scratch": c.scratch, "tmp": c.tmp, "project": c.project}
 			for k, w := range want {
-				if got[k] != w {
+				if filepath.FromSlash(got[k]) != filepath.FromSlash(w) { // the same bytes on Linux and macOS, and the same path where the separator is another
 					t.Errorf("%s, %s: %s %s, want %s", goos, c.name, k, got[k], w)
 				}
 			}
@@ -119,8 +120,8 @@ func TestReadPutsTheFoldersWhereTheyWere(t *testing.T) {
 func TestReadTakesNoRelativeFolder(t *testing.T) {
 	t.Parallel()
 	env := map[string]string{"XDG_STATE_HOME": "rel/state"}
-	d, err := Read("linux", "/home/you", func(k string) string { return env[k] })
-	if err != nil || d.State != "/home/you/.local/state/skein" {
+	d, err := Read("linux", "/home/someone", func(k string) string { return env[k] })
+	if err != nil || d.State != "/home/someone/.local/state/skein" {
 		t.Errorf("a relative XDG_STATE_HOME: %s %v, want the home's", d.State, err)
 	}
 	if _, err := Read("linux", "", func(string) string { return "/x" }); err == nil {
@@ -153,8 +154,8 @@ func TestTheFoldersComeFromTheValueNotTheProcess(t *testing.T) {
 // is the one handed in.
 func TestTheBaseFoldersAreAppdirs(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ goos, home string }{{"linux", "/home/you"}, {"darwin", "/Users/you"}, {"windows", `C:\Users\you`}} {
-		env := map[string]string{"XDG_RUNTIME_DIR": "/run/user/1000", "LOCALAPPDATA": `C:\Users\you\AppData\Local`}
+	for _, c := range []struct{ goos, home string }{{"linux", "/home/someone"}, {"darwin", "/Users/someone"}, {"windows", `C:\Users\someone`}} {
+		env := map[string]string{"XDG_RUNTIME_DIR": "/run/user/1000", "LOCALAPPDATA": `C:\Users\someone\AppData\Local`}
 		getenv := func(k string) string { return env[k] }
 		d, err := Read(c.goos, c.home, getenv)
 		if err != nil {
@@ -164,7 +165,7 @@ func TestTheBaseFoldersAreAppdirs(t *testing.T) {
 		if want := (paths.Dirs{Home: c.home, Config: f.Config, State: f.State, Cache: f.Cache, Run: f.Run, Data: f.Data}); d != want {
 			t.Errorf("%s: %+v, want %+v", c.goos, d, want)
 		}
-		if c.goos == "windows" && d.State != `C:\Users\you\AppData\Local\skein\State` {
+		if c.goos == "windows" && d.State != `C:\Users\someone\AppData\Local\skein\State` {
 			t.Errorf("windows: the state folder is %s, not under LOCALAPPDATA", d.State)
 		}
 	}

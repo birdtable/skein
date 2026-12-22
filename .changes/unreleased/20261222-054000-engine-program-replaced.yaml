@@ -1,0 +1,2 @@
+body: '- On Windows an Engine whose program is replaced by an upgrade now says it `was replaced`. It said `was written again`: which file a program started from was read at its first check, after the new one was in place. On Linux and macOS nothing changes.'
+time: 2026-12-22T05:40:00.000000+01:00

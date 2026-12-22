@@ -25,6 +25,11 @@ func Running(path string) (Started, error) {
 	if err != nil {
 		return Started{}, err
 	}
+	// A FileInfo may read which file it is only when first compared, from
+	// its path (Windows): compared now, it is the file there at the start.
+	if !os.SameFile(fi, fi) {
+		return Started{}, fmt.Errorf("%s: which file it is could not be read", path)
+	}
 	return Started{Path: path, file: fi}, nil
 }
 

@@ -35,6 +35,7 @@ var registered = map[string]string{
 	"wire_superset.go: superset.Register": "into its own spec.Launchers; wireLaunchers wraps the factory",
 	"wire_claudebg.go: claudebg.Register": "into its own registry; wireLaunchers wraps the factory",
 	"wire_claudebg.go: claudebg.Name":     "the launcher's name, a constant",
+	"wire_claudebg.go: claudebg.Exec":     "the launcher's Runner; wireLaunchers hands it to spec.Wired beside the wrapped factory",
 	"wire_claude.go: claude.Register":     "into its own spec.Launchers; wrapCaps wraps the session list",
 	"wire_notify.go: notify.Register":     "into spec.Channel, whose For is then wrapped",
 }

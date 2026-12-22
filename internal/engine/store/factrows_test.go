@@ -197,3 +197,36 @@ func TestTheWriterKeepsTheFactRowsContract(t *testing.T) {
 		return openChained(t)
 	})
 }
+
+// TestASweepsFolderHoldsAPathHoweverItsSeparatorsAreWritten holds the
+// sweep's reach to the files under its folders, the stored path and the
+// folder each read as the system writes one, and to nothing beside them.
+//
+// What it costs when this fails: a transcript that is gone stays held at
+// its last place on a system whose separator is not the one its path was
+// written with, or a sweep retires a file in a folder it never walked.
+func TestASweepsFolderHoldsAPathHoweverItsSeparatorsAreWritten(t *testing.T) {
+	t.Parallel()
+	folder := "/srv/acme/.claude"
+	cases := []struct {
+		path string
+		want bool
+	}{
+		{"/srv/acme/.claude/projects/a/s.jsonl", true},
+		{filepath.FromSlash("/srv/acme/.claude/projects/a/s.jsonl"), true},
+		{"/srv/acme/.claude", true},
+		{"/srv/acme/.claude-work/projects/a/s.jsonl", false},
+		{"/srv/acme", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		for _, f := range []string{folder, filepath.FromSlash(folder)} {
+			if got := within(c.path, []string{f}); got != c.want {
+				t.Errorf("within(%q, %q) = %v, want %v", c.path, f, got, c.want)
+			}
+		}
+	}
+	if within("/srv/acme/.claude/s.jsonl", nil) {
+		t.Error("a sweep of no folder holds a path")
+	}
+}

@@ -1,0 +1,2 @@
+body: '- machine.toml''s refusal of a `[clones]` folder or a `[backup]` `to` that is neither absolute nor from `~/` now says `is not a folder''s absolute path or one from ~/`. It said `from / or ~/`, which is not what an absolute path starts with on Windows.'
+time: 2026-12-22T05:35:00.000000+01:00

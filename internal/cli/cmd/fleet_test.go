@@ -187,7 +187,7 @@ b = { kind = "builder", repo = "me/acme" }
 // What it costs when this fails: a start goes ahead below the memory floor without naming the reading, or the machine cap misses another project's sessions (R4).
 func TestTheMachineHoldsAStart(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 3))
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 2\n[memory]\navailable = \"6G\"\n"), 0o600)
 	swap(t, &MachineInfo, func(string) machine.Info {
@@ -600,7 +600,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 // What it costs when this fails: skein job runs two heavy jobs at once, loses a command's exit status, or runs a job machine.toml does not name.
 func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	out, _ := capture(t, func() int { return Job(envDirs(t), JobOptions{}) })
 	if !strings.Contains(out, "no [jobs]") {
@@ -901,7 +901,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if out, err := held.ReleaseStopped(nil); err != nil || len(out) != 1 {
 		t.Fatalf("release: %v %v", out, err)
 	}
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("cap = 4\n"), 0o600)
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return hidden{p.fake}, nil })
@@ -1319,7 +1319,7 @@ func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	if code != 0 || !strings.Contains(flat, want) || strings.Contains(out, "gh repo clone") {
 		t.Errorf("no [clones]: exit %d, want the suggestion and no clone line:\n%s", code, out)
 	}
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	if exists(mt) {
 		t.Fatal("a suggestion wrote machine.toml")
 	}

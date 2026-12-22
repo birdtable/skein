@@ -7,10 +7,13 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/go-proc/proc"
 
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -45,8 +48,24 @@ type Run struct {
 // (104 bytes on macOS). A folder in an agent's scratch is about 80 bytes
 // before the tool's own name, and tsx's IPC socket failed with EINVAL
 // there. Where it is not a folder, the run's is made under the
-// TMPDIR skein job was given.
+// TMPDIR skein job was given. A system where it names no one folder, a
+// path its own rules read against the drive the process happens to be on,
+// has no such limit to keep inside and no short root: TempRoot.
 const ShortRoot = "/tmp"
+
+// TempRoot is where a run's temp folder is made where the Run names no
+// root: ShortRoot where that is an absolute path on this system, and the
+// temp folder this process was given where it is not.
+func TempRoot() string { return tempRoot(filepath.IsAbs, os.TempDir) }
+
+// tempRoot is TempRoot by the system's own reading of a path, isAbs, and
+// its own temp folder, temp.
+func tempRoot(isAbs func(string) bool, temp func() string) string {
+	if isAbs(ShortRoot) {
+		return ShortRoot
+	}
+	return temp()
+}
 
 // Hold runs run.Argv through host with a TMPDIR of the run's own: a
 // folder made for this run under run.Root, named skj- and a random tail,
@@ -61,16 +80,16 @@ const ShortRoot = "/tmp"
 func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree string) error) (int, error) {
 	root := run.Root
 	if root == "" {
-		root = ShortRoot
+		root = TempRoot()
 	}
 	dir, err := machine.MakeTempUnder(root, "skj-")
 	if err != nil {
 		return 1, fmt.Errorf("the run's TMPDIR: %w", err)
 	}
-	prev, had := os.LookupEnv("TMPDIR") //nolint:forbidigo // the job's TMPDIR is read where the job is set up
 	// skein job is one run in one process: the host hands the command this
-	// process's environment, so the TMPDIR set here is the command's
-	if err := os.Setenv("TMPDIR", dir); err != nil {
+	// process's environment, so the temp folder set here is the command's
+	restoreTemp, err := setTemp(dir)
+	if err != nil {
 		return 1, errors.Join(fmt.Errorf("the run's TMPDIR: %w", err), machine.RemoveTemp(dir))
 	}
 	restoreCores, err := setEnv(run.Cores, run.Env)
@@ -91,17 +110,47 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 	code, err := host(ctx, run.Out, argv, record...)
 	unwatch()
 	err = errors.Join(err, restoreCores())
-	restore := os.Unsetenv("TMPDIR")
-	if had {
-		restore = os.Setenv("TMPDIR", prev)
-	}
-	if restore != nil {
+	if restore := restoreTemp(); restore != nil {
 		err = errors.Join(err, fmt.Errorf("TMPDIR was not set back: %w", restore))
 	}
 	if rerr := machine.RemoveTemp(dir); rerr != nil {
 		err = errors.Join(err, fmt.Errorf("the run's TMPDIR %s was not removed: %w", dir, rerr))
 	}
 	return code, err
+}
+
+// setTemp points every variable a program on this system reads for its
+// temp folder at dir, the list go-proc's TempEnv gives (TMPDIR, TMP and
+// TEMP): a program that reads only TEMP would else write to the folder
+// skein job was given, which no run's end removes. It returns what puts
+// each back as it was, set or not; a failure has put back what it had set.
+func setTemp(dir string) (func() error, error) {
+	vars, err := proc.TempEnv(dir)
+	if err != nil {
+		return nil, err
+	}
+	var undo []func() error
+	restore := func() error {
+		var err error
+		for _, u := range undo {
+			err = errors.Join(err, u())
+		}
+		return err
+	}
+	for _, kv := range vars {
+		key, val, _ := strings.Cut(kv, "=")
+		prev, had := os.LookupEnv(key) //nolint:forbidigo // the job's temp folder is read where the job is set up
+		if err := os.Setenv(key, val); err != nil {
+			return nil, errors.Join(err, restore())
+		}
+		undo = append(undo, func() error {
+			if had {
+				return os.Setenv(key, prev)
+			}
+			return os.Unsetenv(key)
+		})
+	}
+	return restore, nil
 }
 
 // setEnv gives the process, and so the command it hands its environment

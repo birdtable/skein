@@ -21,7 +21,7 @@ func StartEngine(program, log string, env []string) (int, error) {
 		return 0, fmt.Errorf("the Engine's log: %w", err)
 	}
 	defer out.Close() //nolint:errcheck // the Engine holds its own copy
-	tree, err := gp.Start(gp.Detached{Path: program, Env: env, Output: out})
+	tree, err := gp.Start(engineDetached(program, env, out))
 	if err != nil {
 		return 0, err
 	}
@@ -29,4 +29,14 @@ func StartEngine(program, log string, env []string) (int, error) {
 		return 0, fmt.Errorf("%s was not started", program)
 	}
 	return tree.Leader.Pid(), nil
+}
+
+// engineDetached is how StartEngine starts the Engine. Breakaway takes it out
+// of every job the starting command sits in, so an Engine a skein command
+// auto-starts inside a psmux pane's kill-on-close job does not die when that
+// pane closes; AllowBreakaway lets the worker it starts, and the session host
+// below that, break away in turn (go-proc Detached docs). Both are no-ops off
+// Windows.
+func engineDetached(program string, env []string, out *os.File) gp.Detached {
+	return gp.Detached{Path: program, Env: env, Output: out, Breakaway: true, AllowBreakaway: true}
 }

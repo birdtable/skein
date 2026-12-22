@@ -33,8 +33,8 @@ func TestTheCapabilitiesAreDesign006sAndProcess(t *testing.T) {
 // A session skein starts carries its project and agent, and what is set of
 // the rest, in its environment; its session id is a UUID version 4.
 func TestAStartsEnvironmentAndSessionID(t *testing.T) {
-	env := spec.Env(spec.StartSpec{Project: "acme", Agent: "builder-2", Kind: "builder", ConfigDir: "/home/you"})
-	if env["SKEIN_PROJECT"] != "acme" || env["SKEIN_AGENT"] != "builder-2" || env["SKEIN_KIND"] != "builder" || env["CLAUDE_CONFIG_DIR"] != "/home/you" {
+	env := spec.Env(spec.StartSpec{Project: "acme", Agent: "builder-2", Kind: "builder", ConfigDir: "/home/someone"})
+	if env["SKEIN_PROJECT"] != "acme" || env["SKEIN_AGENT"] != "builder-2" || env["SKEIN_KIND"] != "builder" || env["CLAUDE_CONFIG_DIR"] != "/home/someone" {
 		t.Errorf("env %v", env)
 	}
 	if _, ok := env["SKEIN_START_ID"]; ok {

@@ -1,15 +1,17 @@
 # AGENTS.md
 
 **skein** keeps a project's fleet of AI coding agents to the roster the project wrote
-down: each agent declared once in `skein.toml`, started through a launcher (tmux or
-Superset), briefed on who it is as it starts, and stopped when it goes idle with its work
+down: each agent declared once in `skein.toml`, started through a launcher (tmux,
+Superset or `claude --bg`), briefed on who it is as it starts, and stopped when it goes idle with its work
 pushed. Claude Code is the only runtime today.
 
-**The CLI starts and stops a roster through tmux or Superset.** `plan`, `up` (and `--watch`),
+**The CLI starts and stops a roster through tmux, Superset or `claude --bg`.** `plan`, `up` (and `--watch`),
 `start`, `run`, `stop`, `park`, `send`, `release`, `setup`, `job` and `prune` are built, inside R4's guards; how
-to add to them is [docs/extending.md](./docs/extending.md). tmux and Superset run, one
-project can mix them (`launcher` in a kind's or an agent's file), `claude --bg` is a stub that runs nothing (it says what it would
-run).
+to add to them is [docs/extending.md](./docs/extending.md). tmux, Superset and `claude --bg` run, one
+project can mix them (`launcher` in a kind's or an agent's file), and `claude --bg` (`launcher = "claude"`) needs
+neither, only Claude Code, on Windows as elsewhere: Claude Code's own supervisor hosts the session, skein keeps
+a record of each session it starts under `<state>/<project>/claudebg/`, and a background session no record names is a person's. A tmux that reports a crashed pane as exited 0 (psmux v3.4.0, a Windows PC's) still hosts sessions: the launcher's
+probe finds it at the first start, each session is marked, and its exit status is unread, never 0 (R5, docs/wsl.md).
 
 ## Setup, build and test
 
@@ -141,10 +143,12 @@ run).
   package on every system, and a child is given `testkit.Clean(os.Environ())`, never `os.Environ()`, which a repo test refuses. Each case's runs of the binary have a HOME of the case's own, and two cases running side by side given one home folder (HOME, the XDG config and state folders, Claude's config home) fail, naming it, through `testkit.Claim`.
 - The tests never start, stop or type into a session, and never run `claude`, `tmux` or
   `superset`. A launcher test hands the launcher a Runner that records, or runs
-  the fakes `SKEIN_TMUX` and `SKEIN_SUPERSET` name (skein's Go stand-ins, `internal/tooling/standin`). The
-  calls that read Claude (`claude --version`, `claude agents --json`) run, under `go test`,
+  the fakes `SKEIN_TMUX`, `SKEIN_SUPERSET` and `SKEIN_CLAUDE` name (skein's Go stand-ins, `internal/tooling/standin`). The
+  calls that read Claude (`claude --version`, `claude agents --json`), and the claude launcher's
+  (`claude --bg`, `claude stop`), run, under `go test`,
   only the fake that `SKEIN_CLAUDE` names (`internal/tooling/standin`),
-  which prints fixtures; `internal/adapters/runtime/claude` refuses the machine's own in a test.
+  which prints fixtures and hosts background sessions in a folder of the test's; `internal/adapters/runtime/claude`
+  and `internal/adapters/launcher/claudebg` refuse the machine's own in a test.
 
 [docs/testing.md](./docs/testing.md) is the one guide to writing, moving and changing a test.
 A test's timeout detects a hang; a member's time budget is its row in `gate/budgets.yaml`. `task
@@ -335,6 +339,7 @@ and a runtime says what the process is. Nothing else calls tmux, Superset or
 says, program by program, which package starts each, and `hatch runs` (`TestHatchRunsHoldsTheTreeToGateRuns`, in make
 check's tests) holds the tree to it, with the sites where it cannot see the program named; depguard's `os-exec` row holds `os/exec` to the packages it names. Today they are
 `internal/adapters/launcher/tmux` and `internal/adapters/launcher/superset` (each its own program, and tmux a heavy job's host),
+`internal/adapters/launcher/claudebg` (`claude --bg`, `claude stop` and `claude agents --json`, the one place a session of claude's supervisor is started or stopped, and never `claude rm`),
 `internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and status, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
@@ -509,9 +514,9 @@ funny. The CLI can't.
                            orphans, never unsaved work nor a live agent's
     internal/adapters/gitread/  a worktree's git status, read-only (R3, status)
     internal/machine/      machine.toml, and the OS reader's names, forwarded
-    kernel/spec's Launcher the one interface to tmux and Superset (R8); each runs in
-                           adapters/launcher/tmux and superset, a fake in fake/, and
-                           tmux's job.go hosts a heavy job's command
+    kernel/spec's Launcher the one interface to tmux, Superset and claude --bg (R8); each
+                           runs in adapters/launcher/tmux, superset and claudebg, a fake
+                           in fake/, and tmux's job.go hosts a heavy job's command
     kernel/spec's Runtime  the one interface to an agent CLI; its runtime #1 is
                            adapters/runtime/claude, whose transcript/ reads
                            Claude's transcripts; the claude --bg

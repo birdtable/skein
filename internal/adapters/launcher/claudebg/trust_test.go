@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -31,17 +32,16 @@ func (f fakeTruster) Trust(_ context.Context, home, dir string) (string, error) 
 // prompt nobody can see, and sits there as busy.
 func TestTrustFirst(t *testing.T) {
 	t.Parallel()
-	c := contractCommand()
-	c.Dir = "/work/acme/builder-2"
+	c := builder("/work/acme/builder-2")
 	t.Run("trust, then the run", func(t *testing.T) {
 		t.Parallel()
 		o := &order{}
-		l := &Launcher{Trust: fakeTruster{o: o}, Home: "default", Run: func(_ context.Context, argv []string) ([]byte, error) {
-			o.events = append(o.events, "run "+argv[0])
-			return nil, nil
+		l := &Launcher{Trust: fakeTruster{o: o}, Home: "default", Records: "/state", Run: func(_ context.Context, argv []string) ([]byte, error) {
+			o.events = append(o.events, "run "+strings.Join(argv[:3], " "))
+			return nil, errors.New("the Runner ran, which is all this asks")
 		}}
 		_, _ = l.Start(t.Context(), "acme", "builder-2", c)
-		if want := []string{"trust default /work/acme/builder-2", "run claude"}; !slices.Equal(o.events, want) {
+		if want := []string{"trust default /work/acme/builder-2", "run env -C /work/acme/builder-2"}; !slices.Equal(o.events, want) {
 			t.Errorf("events %q, want %q", o.events, want)
 		}
 	})
@@ -49,7 +49,7 @@ func TestTrustFirst(t *testing.T) {
 		t.Parallel()
 		o := &order{}
 		why := errors.New("the file is read-only")
-		l := &Launcher{Trust: fakeTruster{o: o, err: why}, Home: "default", Run: func(context.Context, []string) ([]byte, error) {
+		l := &Launcher{Trust: fakeTruster{o: o, err: why}, Home: "default", Records: "/state", Run: func(context.Context, []string) ([]byte, error) {
 			o.events = append(o.events, "run")
 			return nil, nil
 		}}

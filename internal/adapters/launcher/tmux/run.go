@@ -10,7 +10,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,18 +44,22 @@ func (e *ExitError) Error() string {
 // ExitCode is the status it exited with.
 func (e *ExitError) ExitCode() int { return e.Status }
 
-// run runs path with argv's arguments under limit and max.
-//
-// It stays on os/exec, not go-proc's Run: Run ends every process
-// descended from the program when the program exits, and tmux new-session forks the tmux server,
-// which must outlive the call. A kill that reached it would end every
-// agent it hosts, and the tests, which run the fake, cannot see it. It
-// moves once go-proc can end the leader alone.
-func run(ctx context.Context, path string, argv []string, limit time.Duration, maxOut int) ([]byte, error) {
+// run runs path with argv's arguments under limit and max, in this process's
+// environment less the variables unset names, waits for it, and reads its
+// output. It is for the short query and kill calls, whose server must already
+// be running; the call that may start the server is detached instead, so the
+// server outlives the worker (server.go, #615).
+func run(ctx context.Context, path string, argv, unset []string, limit time.Duration, maxOut int) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	c := exec.CommandContext(ctx, path, argv[1:]...) //nolint:gosec // argv, of the one program Exec runs
 	c.Stdin = nil
+	if len(unset) > 0 {
+		c.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { //nolint:forbidigo // tmux gets this process's environment, as with no Env set, less what the session is to lack
+			k, _, _ := strings.Cut(kv, "=")
+			return slices.ContainsFunc(unset, func(u string) bool { return strings.EqualFold(u, k) })
+		})
+	}
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second

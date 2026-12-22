@@ -137,11 +137,13 @@ const ghMaxOutput = 1 << 20
 // ghEnv is all of skein's environment gh is given beside proc.Bare's PATH,
 // LANG and HOME: its token, its host, where its login lives, and the proxy
 // and certificates its way to the host takes, which Go reads in either case.
+// APPDATA is where gh keeps its login on Windows (%APPDATA%\GitHub CLI), so
+// without it the Engine's worker's gh is logged out and cannot publish.
 // A fake that SKEIN_GH names keeps SKEIN_FAKE_GH_STATE, SKEIN_FAKE_GH_CALLS
 // and SKEIN_FAKE_GH_ROUTES too, the answers it prints and where it keeps
 // what it was asked.
 func ghEnv() []string {
-	return []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_CONFIG_DIR", "XDG_CONFIG_HOME",
+	return []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_CONFIG_DIR", "XDG_CONFIG_HOME", "APPDATA",
 		"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
 		"SSL_CERT_FILE", "SSL_CERT_DIR"}
 }

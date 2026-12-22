@@ -9,10 +9,10 @@ loaded at run time.
 
 Every extension keeps three rules:
 
-- **One door to each program.** Only `internal/adapters/launcher/tmux`, `internal/adapters/launcher/superset`, `internal/adapters/runtime/claude`, `internal/adapters/proc`, `internal/adapters/gitread`
+- **One door to each program.** Only `internal/adapters/launcher/tmux`, `internal/adapters/launcher/superset`, `internal/adapters/launcher/claudebg`, `internal/adapters/runtime/claude`, `internal/adapters/proc`, `internal/adapters/gitread`
   and `internal/tooling/clitest` may import `os/exec`. A launcher that runs a program lives in an adapter of its own under
-  `internal/adapters/launcher`; anything that runs `claude` lives under `internal/adapters/runtime/claude`, and only its
-  `exec.go` runs it. `internal/tooling/repo`'s test fails otherwise.
+  `internal/adapters/launcher`; anything that reads `claude` lives under `internal/adapters/runtime/claude`, and only its
+  `exec.go` runs it, while the starts and stops of `claude --bg` are the claude launcher's, through its own `exec.go`. `internal/tooling/repo`'s test fails otherwise.
 - **Unread is not zero.** What could not be read is unread, with why, never a zero and never left out.
 - **Claude first.** If Claude Code already does it, call it. Build only what it doesn't do.
 
@@ -40,7 +40,14 @@ by method, and runs its suite.
    `Run spec.Runner` field. Every command goes through `Run`: `spec.Wired.Runner(name)` gives
    tmux `tmux.Exec`, which runs tmux only and under `go test` only the fake `SKEIN_TMUX` names,
    and every launcher registered without one `spec.Refuse`, so a test sees the argv and
-   nothing starts.
+   nothing starts. A Runner takes an argv and nothing else, so a launcher whose program must
+   run in the agent's folder with the agent's environment, and has no flag for either, leads
+   its argv with env words (`env -C <dir> NAME=value ... claude --bg ...`), which its own
+   Runner reads into the child's folder and environment: `claudebg.Exec` does, and runs no
+   program called `env`, which Windows does not have.
+   A launcher whose host keeps no label keeps its own record of each session it starts, under
+   `LauncherOptions.Records`, and lists by that, never by a name: Superset's workspaces and
+   the claude launcher's sessions are both kept so.
    A launcher that can list every project's sessions implements `spec.AllLister`, which
    the machine cap counts. One that leaves something behind for an agent, as
    Superset's workspace is, implements `spec.Orphaner`: `Orphans` names what it made for
@@ -64,8 +71,10 @@ by method, and runs its suite.
    a list; a handle another launcher wrote is refused; a list keeps only labelled sessions),
    a row in `internal/adapters/launcher/launchertest/launchers_test.go` (each launcher does
    what its caps say)
-   and `internal/adapters/launcher/claudebg/claudebg_test.go` (the start is refused with its argv; the
-   source scan that no code path spells `rm`).
+   and `internal/adapters/launcher/claudebg`'s: `contract_test.go` (the whole contract suite
+   on the program's stand-in, with no row skipped), `exec_test.go` (the Runner runs its one
+   program and nothing else) and `claudebg_test.go` (the start's argv as one line; the source
+   scan that no code path spells `rm`).
 
 ## A status source
 

@@ -101,11 +101,29 @@ func (l *login) check(t *testing.T, alone bool) {
 // configHooks is whether the git gitrun starts runs config hooks, which came
 // in 2.54, and so whether gitrun refuses a Login for one. Before it git
 // reads a [hook] section as nothing, gitrun refuses nothing, and a run
-// reads the account's whole config with no retry. It is the git gitrun.Find
-// finds, which skein runs, not the one a test's own git commands find on
-// PATH: on a Mac runner the first is Apple's /usr/bin/git, older than the
-// Homebrew git ahead of it on PATH.
+// reads the account's whole config with no retry.
 func configHooks(t *testing.T) bool {
+	t.Helper()
+	major, minor := gitVersion(t)
+	return major > 2 || major == 2 && minor >= 54
+}
+
+// hooksByEvent is whether gitrun judges a config hook by its event, which
+// go-gitrun v0.3.12 does on git 2.56 alone: there a verb whose run fires
+// none of the events the account's hooks name runs, the account's whole
+// config read, and only a hook on an event the run may fire refuses it. On
+// 2.54, 2.55 and any git past 2.56 a hook on any event refuses.
+func hooksByEvent(t *testing.T) bool {
+	t.Helper()
+	major, minor := gitVersion(t)
+	return major == 2 && minor == 56
+}
+
+// gitVersion is the version of the git gitrun.Find finds, which skein runs,
+// not the one a test's own git commands find on PATH: on a Mac runner the
+// first is Apple's /usr/bin/git, older than the Homebrew git ahead of it on
+// PATH.
+func gitVersion(t *testing.T) (major, minor int) {
 	t.Helper()
 	p, err := gitAt()
 	if err != nil {
@@ -116,11 +134,10 @@ func configHooks(t *testing.T) bool {
 		t.Fatalf("%s version: %v", p, err)
 	}
 	v := strings.TrimSpace(string(out))
-	var major, minor int
 	if _, err := fmt.Sscanf(v, "git version %d.%d", &major, &minor); err != nil {
 		t.Fatalf("git's version %q: %v", v, err)
 	}
-	return major > 2 || major == 2 && minor >= 54
+	return major, minor
 }
 
 // On go-gitrun v0.3.2: for an account whose global config names a
@@ -132,21 +149,26 @@ func configHooks(t *testing.T) bool {
 // and loginWrite ran it again with NoAccount. Without that retry gitrun's
 // refusal is the answer, on git 2.54 and later. Before 2.54 the hook is
 // nothing to git, and the run reads the account's whole config, the header
-// on every request, with no retry.
+// on every request, with no retry. So it does on git 2.56 since go-gitrun
+// v0.3.12 (hooksByEvent): an ls-remote fires no hook event, gitrun refuses
+// nothing, and the hook holder logs in as an account with no hook does.
 //
 // What it costs when this fails: on a machine whose person keeps a commit or
 // push check as a config hook, doctor reads every login as unread; or a
-// header, rewrite or proxy of the person's own reaches skein's access check.
+// header, rewrite or proxy of the person's own reaches skein's access check
+// on a git where gitrun refused the account's config.
 func TestAnLsRemoteLogsInAsTheAccountAndReadsNothingElseOfIt(t *testing.T) { //nolint:paralleltest // serial: accountLogin sets HOME with t.Setenv
 	url, l := accountLogin(t, true)
 	a := LsRemote(t.Context(), "acme", url)
 	t.Logf("ls-remote: %v %s", a.Got, a.Detail)
-	l.check(t, configHooks(t))
+	l.check(t, configHooks(t) && !hooksByEvent(t))
 }
 
 // On go-gitrun v0.3.2: for an account whose global config names a
 // config hook, the fetch of a clone's default branch logs in as the account and reads nothing else of its configuration, as the
 // ls-remote does (TestAnLsRemoteLogsInAsTheAccountAndReadsNothingElseOfIt).
+// A fetch may fire reference-transaction, which the account's hooks name, so
+// gitrun refuses it on every git from 2.54, 2.56 among them.
 //
 // What it costs when this fails: on a machine whose person keeps a commit or
 // push check as a config hook, the phase and the run logs are never fetched,

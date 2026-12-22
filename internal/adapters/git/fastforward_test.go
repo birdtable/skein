@@ -38,8 +38,9 @@ func behind(t *testing.T) (clone, head string) {
 }
 
 // #657: a fast-forward
-// is git merge --ff-only of the default branch, and nothing else, with the
-// repository's hooks off; a branch that reads as an option is refused. It
+// is git merge --ff-only of the default branch, and nothing else (that no
+// hook runs is TestARepositorysHooksRunInNoWrite's); a branch that reads as
+// an option is refused. It
 // never runs while another git holds the clone's index.lock: it tries once,
 // says ErrLocked, and leaves the lock and the checkout as they are, for a
 // later round; it never removes the lock, and never waits (#663's review).
@@ -50,7 +51,7 @@ func behind(t *testing.T) (clone, head string) {
 // holds, or holds the project's round while it waits for one.
 func TestAFastForwardLeavesAnotherGitsLockAndNeverRemovesIt(t *testing.T) {
 	argv, err := FastForwardArgv("/r/fleet", "main")
-	if err != nil || !strings.HasSuffix(strings.Join(argv, " "), "-C /r/fleet merge --ff-only --quiet refs/remotes/origin/main") || !strings.Contains(strings.Join(argv, " "), "core.hooksPath=") {
+	if err != nil || strings.Join(argv, " ") != "git -C /r/fleet merge --ff-only --quiet refs/remotes/origin/main" {
 		t.Errorf("the command line: %q %v", argv, err)
 	}
 	for _, bad := range []string{"", "-x", "--upload-pack=x", "a..b"} {

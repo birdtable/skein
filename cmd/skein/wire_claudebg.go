@@ -1,7 +1,6 @@
 package main
 
-// The claude launcher, claude --bg: registered with no Runner
-// of its own, so its commands are refused.
+// The claude launcher, claude --bg, with the Runner that runs claude for it.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/launcher/claudebg"
@@ -16,7 +15,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	f, _ := r.Get(claudebg.Name)
 	var own spec.Launchers
-	if err := own.Add(claudebg.Name, f, nil); err != nil {
+	if err := own.Add(claudebg.Name, f, claudebg.Exec); err != nil {
 		panic(err)
 	}
 	wireLaunchers(&own)

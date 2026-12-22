@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 
@@ -26,6 +25,10 @@ import (
 //	exports/<name>/sum.json              data's digest and listing (treesum)
 //
 // sum.json is written last, so a folder without it is not a whole export.
+// A name handed to the root is joined with the system's own separator
+// (filepath), which go-files' walk takes as clean on every system; sum.json's
+// listing is treesum's, with a / on every system, so an export checks on a
+// system other than the one that wrote it.
 // The check says whether data is what sum.json pins. It is no lock: whoever
 // can write the folder can write both again.
 const (
@@ -82,7 +85,7 @@ func (s *Store) Export(ctx context.Context, name string) (dir string, m Manifest
 	if err := root.Mkdir(exportsFolder, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", m, fmt.Errorf("export: %w", err)
 	}
-	at := path.Join(exportsFolder, name)
+	at := filepath.Join(exportsFolder, name)
 	if err := root.Mkdir(at, 0o700); err != nil {
 		return "", m, fmt.Errorf("export to %q: %w", name, err)
 	}
@@ -102,21 +105,21 @@ func (w *Writer) Export(ctx context.Context, name string) (string, Manifest, err
 // exportInto fills the export at at, beneath root, whose data folder is data.
 func (s *Store) exportInto(ctx context.Context, root *os.Root, at, data string) (Manifest, error) {
 	var m Manifest
-	if err := root.Mkdir(path.Join(at, dataFolder), 0o700); err != nil {
+	if err := root.Mkdir(filepath.Join(at, dataFolder), 0o700); err != nil {
 		return m, err
 	}
 	m, err := s.copyTables(ctx, data)
 	if err != nil {
 		return m, err
 	}
-	if err := writeJSON(root, path.Join(at, dataFolder, manifestFile), m); err != nil {
+	if err := writeJSON(root, filepath.Join(at, dataFolder, manifestFile), m); err != nil {
 		return m, err
 	}
-	digest, listing, err := treesum.Sum(root, path.Join(at, dataFolder), exportCaps())
+	digest, listing, err := treesum.Sum(root, filepath.Join(at, dataFolder), exportCaps())
 	if err != nil {
 		return m, err
 	}
-	return m, writeJSON(root, path.Join(at, sumFile), exportSum{Digest: digest, Listing: string(listing)})
+	return m, writeJSON(root, filepath.Join(at, sumFile), exportSum{Digest: digest, Listing: string(listing)})
 }
 
 // copyTables writes each table to its Parquet file in the folder data, all
@@ -191,7 +194,7 @@ func CheckExport(dir string) (m Manifest, err error) {
 	if err := treesum.Check(root, dataFolder, exportCaps(), sum.Digest, []byte(sum.Listing)); err != nil {
 		return m, fmt.Errorf("check the export at %s: %w", dir, err)
 	}
-	if err := readJSON(root, path.Join(dataFolder, manifestFile), &m); err != nil {
+	if err := readJSON(root, filepath.Join(dataFolder, manifestFile), &m); err != nil {
 		return Manifest{}, fmt.Errorf("check the export at %s: %w", dir, err)
 	}
 	return m, nil

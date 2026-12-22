@@ -49,7 +49,8 @@ go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without the
 view's page, `skein-engine` or `skein-hook`: it plans and checks a roster but starts no agent, so install
-from the release archive first. On Windows, use WSL: [docs/wsl.md](docs/wsl.md).
+from the release archive first. On Windows, use WSL; Windows itself, with psmux as its tmux, is a
+build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 
 skein drives [Claude Code](https://claude.ai/code), tmux or [Superset](https://superset.sh),
 git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
@@ -165,7 +166,9 @@ what an agent gets and the file and line each value came from.
 
 - skein never runs as root and holds no credential: it uses the git, gh and Claude logins
   already on the machine. The Engine listens on a socket only you can reach.
-- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session.
+- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session. `launcher = "claude"`
+  needs only Claude Code itself, on Windows as elsewhere. It stops a session with
+  `claude stop`, which keeps the conversation, and never runs `claude rm`.
 - **The ssh launcher, opt-in.** machine.toml's `[launcher]` can name it, and it is not usable
   yet: no start runs over ssh. [SECURITY.md](SECURITY.md) says what you
   trust with it.

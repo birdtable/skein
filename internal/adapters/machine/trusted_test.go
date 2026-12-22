@@ -152,12 +152,12 @@ func TestTrustingNamesTheAccountsHomeAsOverflowAbove(t *testing.T) {
 		err        error
 		want       string
 	}{
-		{"an absolute home", "/home/you", nil, "/home/you"},
-		{"a home with a trailing separator", "/home/you/", nil, "/home/you"},
-		{"a home with a .. in it", "/home/alex/../you", nil, "/home/you"},
-		{"a relative home", "home/you", nil, ""},
+		{"an absolute home", rooted(t, "/home/someone"), nil, rooted(t, "/home/someone")},
+		{"a home with a trailing separator", rooted(t, "/home/someone/"), nil, rooted(t, "/home/someone")},
+		{"a home with a .. in it", rooted(t, "/home/x/../someone"), nil, rooted(t, "/home/someone")},
+		{"a relative home", "home/someone", nil, ""},
 		{"an empty home", "", nil, ""},
-		{"a home that does not read", "/home/you", errors.New("no $HOME"), ""},
+		{"a home that does not read", rooted(t, "/home/someone"), errors.New("no $HOME"), ""},
 	} {
 		got := trustingWith(group, func() (string, error) { return c.home, c.err }).OverflowAbove
 		if got != c.want {
@@ -308,4 +308,16 @@ func TestATrustedLineQuotesAQuoteOnce(t *testing.T) {
 	if got := readWords(t, "chmod go-w '/tmp/it''s'"); got[2] == "/tmp/it's" {
 		t.Error("a quote quoted twice was read back as the path")
 	}
+}
+
+// rooted is the slash path p as this system writes an absolute one: itself
+// where a path starts at /, and with the working folder's volume before it
+// where a path has one.
+func rooted(t *testing.T, p string) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.VolumeName(wd) + filepath.FromSlash(p)
 }

@@ -51,7 +51,9 @@ session runs as.
 
 > Resume hosts c again in h. ErrNotSupported without NativeResume.
 
-No row of its own: the suite starts sessions and does not resume them.
+No row of its own: the suite starts sessions and does not resume them. The claude launcher,
+the one with `NativeResume`, holds its own in `resume_test.go`: `claude --bg --resume <session id>`
+brings a parked session back under the id it had, and a session skein has no record of is not resumed.
 
 ## Close
 
@@ -79,7 +81,9 @@ does not.
 > State is whether h is still held, with h as the launcher reads it now: a short-lived id read again.
 
 Read in the `start` and `close` rows: a started session is held, a closed one is gone, and
-what could not be read is unread, never gone.
+what could not be read is unread, never gone. A gone session's exit status is set only where
+the launcher read it: tmux leaves it unset, never 0, for a session whose tmux reports a crash
+as 0 ([wsl.md](wsl.md#windows-itself-through-psmux)).
 
 ## Name
 

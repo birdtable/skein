@@ -36,7 +36,7 @@ If you're looking for something, start here.
     config/      an agent's settings from machine.toml, skein.toml, kinds/ and agents/,
                  merged into one effective config with each value's file and line
     domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
-    launcher/    the one interface to tmux and Superset, and a fake for the tests
+    launcher/    the one interface to tmux, Superset and claude --bg, and a fake for the tests
     runtime/     the one interface to an agent CLI; claude/transcript/ reads its transcripts
     adapters/gitread/   a worktree's branch, dirty paths and unpushed commits, through git status
     adapters/dirs/   skein's folders, paths.Dirs, from go-files appdirs: XDG on Linux and macOS,
@@ -177,8 +177,12 @@ same session.
                  runs) and run.go (its run); cmd/skein's wire registers it
     adapters/launcher/fake/   the launcher held in memory that the tests above the launchers hand
                  in: fake.New, Hold, Exit, ServerGone, Provide, Gone
-    adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
-                 on kernel/spec's launcher types
+    adapters/launcher/claudebg/   the claude launcher, claude --bg, on kernel/spec's launcher
+                 types: claudebg.go (a start and a resume), list.go (claude agents --json, read
+                 for State, List and ListAll), records.go (skein's record of each session it
+                 started, the label claude does not keep), close.go (claude stop, never rm),
+                 exec.go (the one place it runs claude, reading the env words of a start
+                 itself) and run.go (its run); cmd/skein's wire registers it
     adapters/service/   spec.Service: the watch as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the
@@ -217,7 +221,9 @@ same session.
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a
-                 socket's path), private (0700, the socket 0600), through go-socket's listen,
+                 socket's path), private (0700, the socket 0600), or a named pipe of this
+                 account's where go-socket gives one for that folder (kernel/spec's IsPipe,
+                 docs/wsl.md), through go-socket's listen,
                  another account's connection closed before a byte is read, through its peer,
                  and its path recorded in the state folder's engine/socket (Record), since
                  only the Engine chooses the folder;

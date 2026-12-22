@@ -3,14 +3,17 @@ package standin
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// claude stands in for Claude Code. It starts nothing and reads nothing of the
-// machine's: it prints the fixture in the config home it is given, and refuses
-// every call but the two skein makes to read.
+// claude stands in for Claude Code. It reads nothing of the machine's: it
+// prints the fixture in the config home it is given, hosts background
+// sessions there as claude --bg does (background.go), and refuses every call
+// but the two skein makes to read and the two its claude launcher makes to
+// start and stop a session.
 //
 //	CLAUDE_CONFIG_DIR, else $HOME/.claude   the home, as claude reads it
 //	<home>/fake-agents.json                 what agents --json prints ([] without it)
@@ -47,6 +50,10 @@ func claude(s sys, args []string) (int, bool) {
 			v = "2.1.304"
 		}
 		return say(s.out, 0, "%s (Claude Code)", v)
+	case len(args) > 0 && args[0] == "--bg":
+		return bgStart(s, home, mode, args[1:])
+	case len(args) == 2 && args[0] == "stop":
+		return bgStop(s, home, args[1])
 	case line == "agents --json", line == "agents --json --all",
 		strings.HasPrefix(line, "agents --json --cwd "), strings.HasPrefix(line, "agents --json --all --cwd "):
 	default:
@@ -76,7 +83,22 @@ func claude(s sys, args []string) (int, bool) {
 	}
 	b, err := os.ReadFile(filepath.Join(home, "fake-agents.json")) //nolint:gosec // G304: the test's own fixture
 	if err != nil {
-		return say(s.out, 0, "[]")
+		b = []byte("[]\n")
+	}
+	cwd := ""
+	if i := slices.Index(args, "--cwd"); i >= 0 && i+1 < len(args) {
+		cwd = args[i+1]
+	}
+	bg, err := bgListed(home, slices.Contains(args, "--all"), cwd)
+	if err != nil {
+		return failed(s, err)
+	}
+	if len(bg) > 0 {
+		// a home with no background session prints its fixture as it is
+		// written, whatever it holds
+		if b, err = bgMerged(b, bg); err != nil {
+			return failed(s, err)
+		}
 	}
 	_, _ = s.out.Write(b) //nolint:errcheck // a reader that stops early is its own test
 	return 0, true
