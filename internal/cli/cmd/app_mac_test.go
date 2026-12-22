@@ -37,7 +37,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	tests := jobs.Queue{Name: "tests", Rule: machine.Job{Slots: 3}, Status: jobs.Status{
 		Holders: []jobs.Holder{
-			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3)},
+			{Slot: 0, Project: "shop", Agent: "api-lead", Command: "task check", Since: ago(3), Unconfined: "signals_outside"},
 			{Slot: 1, Project: "acme", Agent: "builder-1", Command: "go test ./...", Since: ago(72), Progress: ago(60)},
 			{Slot: 2, Command: spec.SlotUnread, Since: ago(1)},
 		},
@@ -52,7 +52,7 @@ func TestJobSlotsSaysWhoHoldsAndWho(t *testing.T) {
 	}
 	p := slotsPage([]jobs.Queue{tests, build}, now)
 	at := 0
-	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
+	for _, want := range []string{"tests   3 of 3 in use", "acme/builder-1   1 h 12 min, no progress for 1 h 0 min", "shop/api-lead   3 min (signals not confined)   task check", "held, by whom is unread", "acme/builder-2   waits 2 min, next", "pid 4120, not an agent   waits 1 min   make", "build   2 of 2 free"} {
 		i := strings.Index(pageText(p), want)
 		if i < at {
 			t.Fatalf("%q is missing or out of order in:\n%s", want, pageText(p))

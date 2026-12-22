@@ -300,7 +300,7 @@ func slotsPage(qs []jobs.Queue, now time.Time) *tui.MacPage {
 			if stalled {
 				says += ", no progress for " + agoWords(quiet)
 			}
-			lines = append(lines, tui.MacLine{Text: holderName(h) + "   " + says + "   " + h.Command, Attn: stalled, Cut: true})
+			lines = append(lines, tui.MacLine{Text: holderName(h) + "   " + says + jobs.OpenMark(h) + "   " + h.Command, Attn: stalled, Cut: true})
 		}
 		for i, h := range q.Status.Waiting {
 			says := "waits " + agoWords(now.Sub(h.Since))
