@@ -11,12 +11,19 @@ import (
 )
 
 type engineLeft struct {
+	stop   *spec.EngineStop
 	at     time.Time
 	panics string
 }
 
 func (engineLeft) LogTail(int) ([]string, error) { return []string{"skein-engine: stopped"}, nil }
-func (l engineLeft) Panics() (string, error)     { return l.panics, nil }
+func (l engineLeft) LastStop() (spec.EngineStop, bool, error) {
+	if l.stop == nil {
+		return spec.EngineStop{}, false, nil
+	}
+	return *l.stop, true, nil
+}
+func (l engineLeft) Panics() (string, error) { return l.panics, nil }
 
 func (f *fakeEngineUnit) Units() ([]string, error) { return []string{f.EngineLabel()}, nil }
 

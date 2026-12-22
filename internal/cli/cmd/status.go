@@ -55,6 +55,9 @@ type StatusReport struct {
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
+	// Engine is whether the Engine starts at login and why it is up or down,
+	// "" where none ran here.
+	Engine string `json:"engine,omitempty"`
 	// Worker is when the fleet's worker last finished a round and how far its history is taken in.
 	statusread.Worker
 	// statusBudgets is the budgets past warn_at (status_budgets.go).
@@ -174,6 +177,9 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "", r.CostLine())
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
 	printEach(con.Note, "", r.Running())
+	if r.Engine != "" {
+		printEach(con.Note, "the Engine: ", []string{r.Engine})
+	}
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }

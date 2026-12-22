@@ -76,7 +76,7 @@ login or `skein engine start`. Command by command:
 | `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
 | `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
 | `skein verify` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
-| `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
+| `skein status` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine |
 | `skein engine start` | shows what it starts and asks, at a terminal; `--apply` starts it with no question |
 | an agent's own command, `skein engine log` | never starts it; an agent's `report`, `usage`, `job history` or `export --apply` says the past is unread and ends not ready (exit 4) |
@@ -257,7 +257,8 @@ What needs it:
 
 What it can't read counts as needing it. An agent parked or stopped with nothing to come does not
 keep it up. Each fleet's ledger gets a `rested` line, and the next command that needs the Engine
-starts it. An Engine its login unit started never stops by itself. Windows has no login unit, so
+starts it. `skein engine` and `skein status` say whether start at login is on, and what keeps the
+Engine up, when it will stop, or how it last stopped. An Engine its login unit started never stops by itself. Windows has no login unit, so
 there it always may.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to

@@ -32,6 +32,11 @@ type EngineOwnRun struct {
 	StartedBy string     `json:"started_by"`
 	AtLogin   bool       `json:"at_login"`
 	Gap       *EngineGap `json:"gap,omitempty"`
+	// NeededBy is what keeps the Engine up, as it last asked, and RestsAt
+	// when it stops by itself if nothing comes, nil while something needs
+	// it. Both are empty for a run that never stops by itself.
+	NeededBy string     `json:"needed_by,omitempty"`
+	RestsAt  *time.Time `json:"rests_at,omitempty"`
 	// Databases is each database the Engine holds open, the machine's first,
 	// as it read them for this answer.
 	Databases []EngineDatabase `json:"databases"`

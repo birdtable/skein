@@ -6,6 +6,8 @@ at_login bool
 gap *spec.EngineGap omitempty
 gap.from time.Time
 gap.to time.Time
+needed_by string omitempty
+rests_at *time.Time omitempty
 databases []spec.EngineDatabase
 databases[].name string
 databases[].memory []spec.MemoryTag

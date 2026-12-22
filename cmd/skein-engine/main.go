@@ -203,6 +203,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Machine:   machine,
 		RestAfter: restAfter(d),
 		Rested:    ledger.RestedLine,
+		Stopped:   func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
 		Alive:     proc.Alive,
 		Jobs:      jobRuns(d),
 		State:     d.State,

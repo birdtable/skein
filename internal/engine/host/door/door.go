@@ -10,9 +10,11 @@ package door
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -62,6 +64,24 @@ func Record(state, addr string) error {
 	}
 	if err := filewrite.File(file, []byte(addr+"\n"), filewrite.Mode(Mode)); err != nil {
 		return fmt.Errorf("skein-engine's socket record %s: %w", file, err)
+	}
+	return nil
+}
+
+// RecordStop writes s beside the socket's record in state, whose folder
+// Record made private: how the engine's last run ended, for a client that
+// finds it down.
+func RecordStop(state string, s spec.EngineStop) error {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(state, Folder, spec.EngineStopFile)
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		return err
+	}
+	if err := filewrite.File(file, append(b, '\n'), filewrite.Mode(Mode)); err != nil {
+		return fmt.Errorf("skein-engine's last stop %s: %w", file, err)
 	}
 	return nil
 }

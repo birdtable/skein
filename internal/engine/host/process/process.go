@@ -134,8 +134,11 @@ type Config struct {
 	// that runs on this machine, "" for none.
 	RestAfter func() time.Duration
 	Rested    RestedLine
-	Alive     spec.Liveness
-	Jobs      func() (string, error)
+	// Stopped, when not nil, keeps how this run ended where a client reads
+	// it with the engine down, told at the start with no reason.
+	Stopped func(spec.EngineStop) error
+	Alive   spec.Liveness
+	Jobs    func() (string, error)
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
