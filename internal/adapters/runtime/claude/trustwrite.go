@@ -263,11 +263,7 @@ var ErrNoGit = errors.New("no git to read the repository's root, so nothing is t
 // when there was nothing to do. It is runtime.Truster,
 // and an act of ctx's step (step.Act).
 func (c *Claude) Trust(ctx context.Context, label, dir string) (root string, err error) {
-	err = step.Act(ctx, func(ctx context.Context) error {
-		root, err = c.trustRoot(ctx, label, dir)
-		return err
-	})
-	return root, err
+	return wrote(ctx, func(ctx context.Context) (string, error) { return c.trustRoot(ctx, label, dir) })
 }
 
 func (c *Claude) trustRoot(ctx context.Context, label, dir string) (string, error) {
@@ -292,11 +288,7 @@ func (c *Claude) trustRoot(ctx context.Context, label, dir string) (string, erro
 // when every home read and none trusts it. It says which key it trusted, ""
 // when there was nothing to do. It is runtime.AddedTruster, and an act of ctx's step.
 func (c *Claude) TrustAdded(ctx context.Context, label, dir string) (root string, err error) {
-	err = step.Act(ctx, func(ctx context.Context) error {
-		root, err = c.trustAdded(ctx, label, dir)
-		return err
-	})
-	return root, err
+	return wrote(ctx, func(ctx context.Context) (string, error) { return c.trustAdded(ctx, label, dir) })
 }
 
 func (c *Claude) trustAdded(ctx context.Context, label, dir string) (string, error) {
@@ -311,4 +303,14 @@ func (c *Claude) trustAdded(ctx context.Context, label, dir string) (string, err
 		return key, Trust(h, key)
 	}
 	return "", nil
+}
+
+// wrote is do, a write in Claude's own file, as an act of ctx's step: refused
+// once the step was left. Its answer is do's.
+func wrote(ctx context.Context, do func(context.Context) (string, error)) (said string, err error) {
+	err = step.Act(ctx, func(ctx context.Context) error {
+		said, err = do(ctx)
+		return err
+	})
+	return said, err
 }

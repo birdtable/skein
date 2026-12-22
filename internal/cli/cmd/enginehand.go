@@ -7,7 +7,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -19,7 +18,7 @@ import (
 // hand is fl's c, of actions planned actions, handed on in a hand-over's
 // environment (launchdEnv), and a line past the bound.
 func hand(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
-	c.Env = engine.Unset(launchdEnv(fl.Dirs), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) // what the caller has unset, its worker has too
+	c.Env = engine.Unset(launchdEnv(fl.Dirs), carriedVars()...) // what the caller has unset, its worker has too
 	bound := enginecmd.Within(max(enginecmd.Bound(actions), handFloor(ctx)), fl.by, fleetNow())
 	return enginecmd.Hand(ctx, door, c, fleetNow, bound, func(t enginecmd.Told) {
 		if t == enginecmd.Taken {

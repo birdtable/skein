@@ -8,6 +8,7 @@ package loop
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
@@ -57,9 +58,7 @@ func (c *Crew) ReadAgents(ctx context.Context, h Host, was *Crew, names []string
 			w.Observed[name] = o
 		}
 	}
-	for name, o := range one.Observed {
-		w.Observed[name] = o
-	}
+	maps.Copy(w.Observed, one.Observed)
 	w.NoList, w.Boot, w.BootUnread = one.NoList, was.World.Boot, was.World.BootUnread
 	if !one.Boot.IsZero() || one.BootUnread != "" {
 		w.Boot, w.BootUnread = one.Boot, one.BootUnread

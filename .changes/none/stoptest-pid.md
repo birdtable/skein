@@ -1,0 +1,1 @@
+- A test of `skein job stop` can no longer signal a process it did not start: a person running skein notices nothing.

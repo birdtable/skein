@@ -36,6 +36,9 @@ import (
 // WorkerMemory and WorkerGC are what a fleet's worker holds its Go memory
 // to (workermemory.go): its soft limit, which follows its live heap unless
 // set, and the collector's GOGC percent, Go's own unless set.
+//
+// HTTPHook is the port on 127.0.0.1 a session's http hook asks the Engine
+// at, no port and no listener unless set.
 type Engine struct {
 	Restart             string `toml:"restart"`
 	RestartPause        string `toml:"restart_pause"`
@@ -53,6 +56,7 @@ type Engine struct {
 	SafetyRound         string `toml:"safety_round"`
 	SilenceRead         string `toml:"silence_read"`
 	AuditRead           string `toml:"audit_read"`
+	HTTPHook            *int   `toml:"http_hook"`
 }
 
 // SafetyOff is the value of [engine] silence_read and audit_read that turns
@@ -193,6 +197,14 @@ func (e Engine) LogKeepOr() int {
 	return *e.LogKeep
 }
 
+// HTTPHookPort is [engine] http_hook, 0 where it is off.
+func (e Engine) HTTPHookPort() int {
+	if e.HTTPHook == nil {
+		return 0
+	}
+	return *e.HTTPHook
+}
+
 // [engine] restart's values.
 const (
 	RestartOnFailure = "on-failure"
@@ -226,6 +238,30 @@ func (e Engine) check() []error {
 	if v := e.Restart; v != "" && v != RestartOnFailure && v != RestartOff {
 		errs = append(errs, fmt.Errorf("engine.restart %q is not one of %s, %s", v, RestartOnFailure, RestartOff))
 	}
+	errs = append(errs, e.checkTimes()...)
+	if n := e.HTTPHook; n != nil && (*n < 1024 || *n > 65535) {
+		errs = append(errs, fmt.Errorf("engine.http_hook is %d, and it is a port from 1024 to 65535; leave it out for none", *n))
+	}
+	if n := e.JobHistoryDays; n != nil && *n < 1 {
+		errs = append(errs, fmt.Errorf("engine.job_history_days is %d, and a job run is kept at least 1 day", *n))
+	}
+	if e.WorkerRestartMax < 0 {
+		errs = append(errs, fmt.Errorf("engine.worker_restart_max %d is not a count of ends, 1 or more", e.WorkerRestartMax))
+	}
+	for _, k := range []struct{ key, v string }{{"worker_restart_window", e.WorkerRestartWindow}, {"worker_restart_gap", e.WorkerRestartGap}} {
+		if d, err := time.ParseDuration(k.v); k.v != "" && (err != nil || d <= 0) {
+			errs = append(errs, fmt.Errorf("engine.%s %q is not a time like 10s or 30m", k.key, k.v))
+		}
+	}
+	if k := e.LogKeep; k != nil && *k < 1 {
+		errs = append(errs, fmt.Errorf("engine.log_keep is %d, and 1 or more day files are kept", *k))
+	}
+	return append(errs, e.checkWorker()...)
+}
+
+// checkTimes is what is wrong with [engine]'s times that have a least.
+func (e Engine) checkTimes() []error {
+	var errs []error
 	for _, t := range []struct {
 		key, v, like string
 		least        time.Duration
@@ -245,19 +281,5 @@ func (e Engine) check() []error {
 			errs = append(errs, fmt.Errorf("engine.%s %q is not a time in whole seconds of %s or more, such as %s", t.key, t.v, t.least, t.like))
 		}
 	}
-	if n := e.JobHistoryDays; n != nil && *n < 1 {
-		errs = append(errs, fmt.Errorf("engine.job_history_days is %d, and a job run is kept at least 1 day", *n))
-	}
-	if e.WorkerRestartMax < 0 {
-		errs = append(errs, fmt.Errorf("engine.worker_restart_max %d is not a count of ends, 1 or more", e.WorkerRestartMax))
-	}
-	for _, k := range []struct{ key, v string }{{"worker_restart_window", e.WorkerRestartWindow}, {"worker_restart_gap", e.WorkerRestartGap}} {
-		if d, err := time.ParseDuration(k.v); k.v != "" && (err != nil || d <= 0) {
-			errs = append(errs, fmt.Errorf("engine.%s %q is not a time like 10s or 30m", k.key, k.v))
-		}
-	}
-	if k := e.LogKeep; k != nil && *k < 1 {
-		errs = append(errs, fmt.Errorf("engine.log_keep is %d, and 1 or more day files are kept", *k))
-	}
-	return append(errs, e.checkWorker()...)
+	return errs
 }

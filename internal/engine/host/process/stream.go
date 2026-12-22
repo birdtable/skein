@@ -61,6 +61,9 @@ func newStream(owned func() []string) *stream {
 }
 
 func (r *reader) add(m spec.Moved) {
+	if had := r.pending[keyOf(m)]; had.At.After(m.At) {
+		m.At, m.Source = had.At, had.Source // m's event was taken in late
+	}
 	r.pending[keyOf(m)] = m
 	select {
 	case r.wake <- struct{}{}:
@@ -68,8 +71,8 @@ func (r *reader) add(m spec.Moved) {
 	}
 }
 
-// moved is a commit of project's and what it moved (its Table, Agent and
-// What): each the next Moved, kept and handed to every reader. It never
+// moved is a commit of project's and what it moved, as Announce tells it:
+// each the next Moved, kept and handed to every reader. It never
 // waits on a reader.
 func (s *stream) moved(project string, moved []spec.Moved) {
 	s.mu.Lock()
@@ -79,7 +82,8 @@ func (s *stream) moved(project string, moved []spec.Moved) {
 	}
 	for _, t := range moved {
 		s.seq++
-		m := spec.Moved{Project: project, Table: t.Table, Agent: t.Agent, What: t.What, Cursor: spec.StreamCursor{Run: s.run, Seq: s.seq}}
+		m := t
+		m.Project, m.Cursor = project, spec.StreamCursor{Run: s.run, Seq: s.seq}
 		if len(s.kept) == keepMoved {
 			s.kept = slices.Delete(s.kept, 0, 1)
 		}
@@ -210,6 +214,12 @@ var _ spec.EngineStream = (*Fleets)(nil)
 // Follow is spec.EngineStream's, over the owned fleets' commits.
 func (f *Fleets) Follow(ctx context.Context, after spec.StreamCursor) (<-chan spec.Moved, error) {
 	return f.stream.Follow(ctx, after)
+}
+
+// ReadingStale puts a read's finding that project's reading is stale on the
+// stream, which the fleet's worker runs a round for.
+func (f *Fleets) ReadingStale(project string) {
+	f.stream.moved(project, []spec.Moved{{Table: spec.MovedReading}})
 }
 
 // ownedNames is the fleets owned now, by name.

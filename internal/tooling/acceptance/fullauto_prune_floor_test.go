@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
@@ -54,11 +52,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 	if r := run("plan"); !strings.Contains(r.Out(), "disk below floor") {
 		t.Fatalf("plan on a disk under a floor of 999T: exit %d, want builder queued on the floor:\n%s", r.Code, r.Out())
 	}
-	engine := engineclient.AtSocket(state)
-	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: roster}); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = engine.LetGo(t.Context(), "tidy") }()
+	keptByTheEngine(t, dir, env, run)
 	for end := time.Now().Add(45 * time.Second); ; {
 		if _, err := os.Stat(old); os.IsNotExist(err) {
 			break

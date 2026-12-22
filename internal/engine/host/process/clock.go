@@ -84,12 +84,7 @@ func (c *clock) run(ctx context.Context, f *Fleets) {
 }
 
 // timersMoved wakes the clock, without waiting on it.
-func (f *Fleets) timersMoved() {
-	select {
-	case f.timed <- struct{}{}:
-	default:
-	}
-}
+func (f *Fleets) timersMoved() { tellNow(f.timed) }
 
 // fire fires each open fleet's timers that are due now, and is how long
 // until it should read them again, false where no timer waits. A timer of a

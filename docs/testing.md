@@ -80,6 +80,19 @@ said, "over budget, load unknown on this system, not judged", and is not red. A 
 a rise needs a line `budget <id>: <reason>` in the change file, which the `budget-rise` member
 checks.
 
+## The silent budget
+
+What a quiet fleet costs while nothing happens in it: CPU at rest, wake-ups, processes per tool
+call, rows an hour and memory. Each figure's limit and the design's target are in
+`internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
+`gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
+in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
+held.
+
+A limit only falls: the change that earns it lowers the number in `silent.json`, to what the run
+measured plus its noise. A new figure comes with a judge and a planted regression its control goes
+red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs.
+
 ## Which packages a push tests
 
 `task select` prints them. gta lists the packages the change reaches from `origin/main`: each
@@ -111,6 +124,9 @@ that skipped is said. Every test runs twice first, and one whose run took over 5
 case runs the binary, 30 s a run) is not run again: its two runs still shuffle it among its
 package's and after itself, and the member says it with its time and its count. A changed helper
 does not bring in the tests that call it. No test changed is green at once; `task new-tests RACE=1` is the same run under the race detector, the drain's.
+The drain's runs in three jobs side by side (`ci-new-tests-1` to `-3`, `PART=k/3`): the changed tests, sorted by
+package and name, are dealt to the parts in turn, so each runs in exactly one, shuffled among that part's tests of
+its package; a part with none says so and passes, and each has the budget and the 10 minutes of the one job before.
 Each run has `NEW_TEST_TIMEOUT` (30 s) of its own, so each go test holds its runs times it: a
 loaded machine slows the check and does not fail it, and a new test's speed is held where runs are
 unloaded, on CI. Its budget (`gate/budgets.yaml`'s 20 s for each head the push carries: a

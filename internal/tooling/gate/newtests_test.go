@@ -452,3 +452,60 @@ func TestAPackagesRunsEndAtALimitForEachOfItsTests(t *testing.T) {
 		t.Errorf("a run cut off at its limit:\n%s", out.String())
 	}
 }
+
+// The hosted run's parts together are the whole list of changed tests, each once, whatever the
+// number of parts, one with nothing to run included.
+//
+// What it costs when this fails: a changed test runs in no part, and the drain is green without it.
+func TestThePartsOfNewTestsHoldEachTestOnce(t *testing.T) {
+	t.Parallel()
+	tests := map[string][]string{"./a": {"TestOne", "TestTwo", "TestThree", "TestFour"}, "./b": {"TestOne"}}
+	for n := 1; n <= 7; n++ {
+		ran := map[string]int{}
+		for k := 1; k <= n; k++ {
+			p, ok := readPart(fmt.Sprintf("%d/%d", k, n))
+			if !ok {
+				t.Fatalf("part %d/%d is not read", k, n)
+			}
+			for pkg, names := range p.share(tests) {
+				for _, name := range names {
+					ran[pkg+" "+name]++
+				}
+			}
+		}
+		if len(ran) != countTests(tests) {
+			t.Errorf("%d parts run %d tests, want %d: %v", n, len(ran), countTests(tests), ran)
+		}
+		for name, times := range ran {
+			if times != 1 {
+				t.Errorf("%d parts run %s %d times", n, name, times)
+			}
+		}
+	}
+	for _, bad := range []string{"", "0/3", "4/3", "1", "a/b"} {
+		if _, ok := readPart(bad); ok {
+			t.Errorf("part %q is read", bad)
+		}
+	}
+}
+
+// A part whose share is empty says so and passes, running nothing.
+//
+// What it costs when this fails: a drain that changes one test is red in the other two parts.
+func TestAPartWithNoTestPasses(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	file := filepath.Join(dir, "p_test.go")
+	diff := filepath.Join(dir, "new-tests.diff")
+	for name, body := range map[string]string{file: "package p\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) {}\n", diff: "+++ b/" + file + "\n@@ -0,0 +1,5 @@\n"} {
+		if err := os.WriteFile(name, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(context.Context, []string) ([]byte, error) { return nil, errors.New("go test was run") }
+	var out, errs strings.Builder
+	code := newTests(t.Context(), dir, []string{"-part", "2/3", "-timeout", "60s", diff}, run, &lines{w: &out}, &lines{w: &errs})
+	if code != 0 || !strings.Contains(out.String(), "part 2 of 3: 0 of 1 changed tests") {
+		t.Errorf("exit %d:\n%s\n%s", code, out.String(), errs.String())
+	}
+}

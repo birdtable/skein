@@ -269,6 +269,35 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 	return exec.CommandContext(ctx, "go", args...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
 }
 
+// A part is one of the hosted run's jobs side by side, k of n. The zero value is the whole list.
+type part struct{ k, n int }
+
+// share is the part's tests: all of them sorted by package and then name, dealt in turn, so the n
+// parts hold each test exactly once and a package's slow tests do not all land in one part.
+func (p part) share(tests map[string][]string) map[string][]string {
+	if p.n == 0 {
+		return tests
+	}
+	out, i := map[string][]string{}, 0
+	for _, pkg := range slices.Sorted(maps.Keys(tests)) {
+		for _, name := range slices.Sorted(slices.Values(tests[pkg])) {
+			if i%p.n == p.k-1 {
+				out[pkg] = append(out[pkg], name)
+			}
+			i++
+		}
+	}
+	return out
+}
+
+// readPart reads "k/n", k from 1 to n.
+func readPart(s string) (part, bool) {
+	ks, ns, _ := strings.Cut(s, "/")
+	k, kerr := strconv.Atoi(ks)
+	n, nerr := strconv.Atoi(ns)
+	return part{k, n}, kerr == nil && nerr == nil && k >= 1 && k <= n
+}
+
 // newTests is the new-tests member: the Test functions a branch adds or changes, read from its
 // git diff -U0 against the push's base (the file the task writes), each package's run alone with
 // -shuffle=on (and -race with -race first), every one of them past the first red. Each package's
@@ -276,11 +305,12 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 // slow one is said, with its time and its two runs, and that time, no more than its package's run
 // took, is left out of the member's own: its start, in out, moves on by it. Its budget is its row
 // in the budgets file for each head the push carries (-heads, a drain's merges), written to out
-// as the row hatch budget judges it by. No test changed is green at once.
+// as the row hatch budget judges it by. No test changed is green at once, and so is a part (-part
+// k/n) whose share holds none.
 func newTests(ctx context.Context, out string, args []string, run goStream, o, e *lines) int {
 	a, ok := newTestsArgs(args)
 	if !ok {
-		e.f("usage: gate new-tests [-race] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
+		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] <diff>\n")
 		return 2
 	}
 	of := ""
@@ -313,6 +343,14 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 		o.f("new-tests: no test changed\n")
 		return 0
 	}
+	if a.part.n > 0 {
+		all := countTests(tests)
+		tests = a.part.share(tests)
+		o.f("new-tests: part %d of %d: %d of %d changed tests\n", a.part.k, a.part.n, countTests(tests), all)
+		if len(tests) == 0 {
+			return 0
+		}
+	}
 	goTest := func(names []string, count int, pkg string) ([]byte, error) {
 		most := runsLimit(names, count, a.limit) + 30*time.Second
 		rctx, cancel := context.WithTimeout(ctx, most)
@@ -335,6 +373,14 @@ func newTests(ctx context.Context, out string, args []string, run goStream, o, e
 	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", quick, of, time.Since(began).Seconds())
 	judgeOn(out, quick, e)
 	return code
+}
+
+func countTests(tests map[string][]string) int {
+	n := 0
+	for _, names := range tests {
+		n += len(names)
+	}
+	return n
 }
 
 // newTestsLimit is the file, in out, that holds new-tests' budget row as hatch budget judges it:
@@ -363,22 +409,30 @@ func headsSaid(n int) string {
 	return strconv.Itoa(n) + " heads"
 }
 
-// newTestsWords is what new-tests' words say: its runs, the budgets file, the heads the push
+// newTestsWords is what new-tests' words say: its runs, its part, the budgets file, the heads the push
 // carries and the diff.
 type newTestsWords struct {
 	race          bool
 	limit         time.Duration
 	budgets, diff string
 	heads         int
+	part          part
 }
 
-// newTestsArgs reads new-tests' words: -race, then -timeout and its duration, then -budgets and
+// newTestsArgs reads new-tests' words: -race, then -part and k/n, then -timeout and its duration, then -budgets and
 // its file, then -heads and its count, then the diff; and false for any other words. A count
 // under 1, a branch with no merge on it, is 1: one head, the branch's own.
 func newTestsArgs(args []string) (newTestsWords, bool) {
 	w := newTestsWords{heads: 1}
 	if len(args) > 0 && args[0] == "-race" {
 		w.race, args = true, args[1:]
+	}
+	if len(args) > 1 && args[0] == "-part" {
+		p, ok := readPart(args[1])
+		if !ok {
+			return w, false
+		}
+		w.part, args = p, args[2:]
 	}
 	if len(args) < 3 || args[0] != "-timeout" {
 		return w, false

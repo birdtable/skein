@@ -34,6 +34,9 @@ func TestAHomeLostToAPanicIsUnread(t *testing.T) {
 	if len(l.Unread) != 1 || !strings.HasPrefix(l.Unread[0], "work: ") {
 		t.Errorf("unread: %q, want the work home alone", l.Unread)
 	}
+	if len(l.NoList) != 1 || !strings.HasPrefix(l.NoList[0], "work: ") {
+		t.Errorf("lists not read: %q, want the work home's alone, which holds a start", l.NoList)
+	}
 	if _, ok := errors.AsType[*step.Panic](err); !ok {
 		t.Errorf("the step ended with %v, want the panic", err)
 	}

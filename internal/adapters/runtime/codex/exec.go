@@ -85,7 +85,7 @@ func program(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrInTest
 	}
-	p, err := e.LookPath(binary, exec.LookPath)
+	p, err := e.LookPath(binary, func() (string, error) { return exec.LookPath(binary) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrMissing, err)
 	}

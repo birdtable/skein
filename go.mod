@@ -26,7 +26,7 @@ require (
 	github.com/birdtable/go-console v0.25.0
 	github.com/birdtable/go-files v0.27.0
 	github.com/birdtable/go-gitrun v0.3.11
-	github.com/birdtable/go-proc v0.41.0
+	github.com/birdtable/go-proc v0.43.0
 	github.com/birdtable/go-run v0.12.0
 	github.com/birdtable/go-shell v0.2.1
 	github.com/birdtable/go-socket v0.9.2
@@ -38,6 +38,7 @@ require (
 	github.com/digitorus/timestamp v0.0.0-20260914073129-b4b58b92aa51
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
 	github.com/dustin/go-humanize v1.1.0
+	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gobwas/glob v1.1.0
 	github.com/hbollon/go-edlib v1.8.0
 	github.com/icza/backscanner v0.0.0-20261011082459-39f3f2531fb4

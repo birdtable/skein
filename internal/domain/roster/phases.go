@@ -79,12 +79,17 @@ func stateKeys() []string { return []string{"roles", "repos", "unattended", "ask
 // are not read from the old table, and where both are set the old one's
 // would decide nothing. A [phases.<name>] holding only rollout stays.
 func (f *Formation) movedPhases() []error {
-	phases := f.phasesAsWritten()
+	phases := f.table("phases")
+	if phases == nil {
+		return nil
+	}
 	var errs []error
-	for _, name := range sortedKeys(phases) {
+	written := phases.Keys()
+	slices.Sort(written)
+	for _, name := range written {
 		var set []string
 		for _, k := range stateKeys() {
-			if _, ok := phases[name][k]; ok {
+			if _, ok := f.table("phases", name).Get(k); ok {
 				set = append(set, k)
 			}
 		}
@@ -233,8 +238,8 @@ func (f *Formation) checkGateAndRuns() []error {
 		// One form for a team's run logs, inside its own table: a
 		// [teams.<team>.runs] header is refused, as it was when RemoveTeam
 		// took a team's table only up to the next header.
-		if at, ok := f.lines.Headers["teams."+name+".runs"]; ok {
-			bad(at, "team %s: write its run logs in [teams.%s] as runs = { repo = %q, dir = %q }, so the team's table holds them", name, name, r.Repo, r.Folder())
+		if t := f.table("teams", name, "runs"); t != nil && t.Header {
+			bad(t.Line, "team %s: write its run logs in [teams.%s] as runs = { repo = %q, dir = %q }, so the team's table holds them", name, name, r.Repo, r.Folder())
 			continue
 		}
 		at := f.line("teams." + name)

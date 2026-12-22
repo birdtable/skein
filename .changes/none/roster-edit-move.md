@@ -1,0 +1,1 @@
+- skein.toml's editor moves from formation to facts/roster/edit, beside the editor of kinds/ and agents/ files, with no change to what team, adopt, remove and rename write: a person running skein notices nothing.

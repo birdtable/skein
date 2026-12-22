@@ -41,6 +41,7 @@ func TestAMoveStartsARoundOnlyWhereThePlanReadsIt(t *testing.T) {
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolTurnStart}, ""},
 		{spec.Moved{Table: "agent_state"}, ""},
 		{spec.Moved{Table: "holds"}, ""},
+		{spec.Moved{Table: spec.MovedReading}, "a read found the reading stale"},
 		{spec.Moved{}, "the Engine: read the whole fleet again"},
 	} {
 		why, ok := Reads(c.m)
@@ -257,27 +258,31 @@ func mustFree(t *testing.T, m spec.Moved) string {
 }
 
 // Every event of the fleet's agents is told as it comes, a tool call among
-// them, which starts no round; another fleet's, a ledger line and the
-// fleet's own event are not.
+// them, which starts no round, each close of one and the Engine's word that
+// some were lost; another fleet's, any other ledger line and the fleet's own
+// event are not.
 //
 // What it costs when this fails: an agent at work is read for a silence it
-// never kept, or each of its tool calls runs a round.
+// never kept, each of its tool calls runs a round, or the audit counts a
+// session skein closed as an end no event told.
 func TestAnEventThatStartsNoRoundIsStillHeard(t *testing.T) {
 	t.Parallel()
-	moves := make(chan spec.Moved, 5)
+	moves := make(chan spec.Moved, 8)
 	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolToolBefore}
 	moves <- spec.Moved{Project: "tidy", Table: spec.MovedEvents, Agent: "web", What: spec.SpoolToolBefore}
 	moves <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerWatch}
 	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, What: spec.SpoolSample}
 	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "core", What: spec.SpoolTurnEnd}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "docs", What: spec.LedgerClosed}
+	moves <- spec.Moved{Project: "acme"}
 	close(moves)
 	var heard []string
-	ch := make(chan Event, 5)
+	ch := make(chan Event, 8)
 	relay(t.Context(), moves, told{project: "acme", heard: func(m spec.Moved) { heard = append(heard, m.Agent+" "+m.What) }}, &spec.StreamCursor{}, ch)
-	if want := []string{"hub tool.before", "core turn.end"}; !slices.Equal(heard, want) {
+	if want := []string{"hub tool.before", "core turn.end", "docs closed", " "}; !slices.Equal(heard, want) {
 		t.Errorf("heard %q, want %q", heard, want)
 	}
-	if e := <-ch; e.Agent != "core" || len(ch) != 1 { // the stream's end is the other
-		t.Errorf("a round for %+v and %d more, want core's turn alone", e, len(ch))
+	if e := <-ch; e.Agent != "core" || len(ch) != 3 { // the close, the loss and the stream's end are the others
+		t.Errorf("a round for %+v and %d more, want core's turn and 3", e, len(ch))
 	}
 }

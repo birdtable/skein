@@ -13,7 +13,6 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // AcceptKey is the .claude.json key Claude reads for the acceptance of
@@ -164,11 +163,7 @@ func (c *Claude) acceptDecision(ctx context.Context, label, mode string) (write 
 // is an error that wraps spec.ErrNotRecorded and nothing is written. It is
 // spec.Accepter, and an act of ctx's step.
 func (c *Claude) Accept(ctx context.Context, label, mode string) (recorded string, err error) {
-	err = step.Act(ctx, func(ctx context.Context) error {
-		recorded, err = c.accept(ctx, label, mode)
-		return err
-	})
-	return recorded, err
+	return wrote(ctx, func(ctx context.Context) (string, error) { return c.accept(ctx, label, mode) })
 }
 
 func (c *Claude) accept(ctx context.Context, label, mode string) (string, error) {

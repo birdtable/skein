@@ -203,9 +203,9 @@ func program(e environ.Env, dir string) (string, []string, error) {
 	var err error
 	pre := Pinned(dir)
 	if pre != nil {
-		p, err = e.LookPath(goBinary, exec.LookPath)
+		p, err = e.LookPath(goBinary, func() (string, error) { return exec.LookPath(goBinary) }, exec.LookPath)
 	} else {
-		p, err = e.LookPath(binary, exec.LookPath)
+		p, err = e.LookPath(binary, func() (string, error) { return exec.LookPath(binary) }, exec.LookPath)
 	}
 	if err != nil {
 		return "", nil, spec.ErrNoArmer

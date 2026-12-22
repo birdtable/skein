@@ -18,7 +18,7 @@
 //	tempdirs <baseline> <path>...        a test file with more bare temp folder calls than its row, or fewer
 //	tempdirs -write <baseline> <path>... the baseline counted again from the tree's test files
 //	repotests <table> <path>...   the repo checks a push of those paths reads, a package and its -run pattern a line
-//	new-tests [-race] -timeout <d> <diff>  the tests a branch's git diff -U0 adds or changes, each package's run shuffled ten times
+//	new-tests [-race] [-part <k>/<n>] -timeout <d> <diff>  the tests a branch's git diff -U0 adds or changes, each package's run shuffled ten times
 //	r7list <roster>               write R7's list outside the tree and print its path
 //	linktmp                       a folder reached through a link, outside the tree; print the link
 //	linkdone <link>               remove the folder linktmp made for link, and nothing else

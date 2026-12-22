@@ -51,7 +51,7 @@ func supersetPath(e environ.Env) (string, error) {
 	if testing.Testing() {
 		return "", ErrSupersetInTest
 	}
-	p, err := e.LookPath(supersetProgram, exec.LookPath)
+	p, err := e.LookPath(supersetProgram, func() (string, error) { return exec.LookPath(supersetProgram) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoSuperset, err)
 	}

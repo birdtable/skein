@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -205,5 +206,25 @@ func TestDoctorNamesEachLogWhereItIs(t *testing.T) {
 	}
 	if got := LogsSay("", "acme"); !strings.Contains(got, "the Engine's log") || !strings.Contains(got, "watch.crash.log") {
 		t.Errorf("with no state folder, LogsSay = %q: it names neither log", got)
+	}
+}
+
+// A caller's environment taken by a process another caller started names ""
+// each variable that would be carried and the caller has not, by an XDG_
+// name or a setting's, and leaves what is never carried as the process has
+// it.
+//
+// What it costs when this fails: a stop typed in one shell runs with the
+// folders, or the Claude account, of another.
+func TestACallersEnvironmentLeavesNothingOfAnothers(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{"HOME": "/b", "XDG_STATE_HOME": "/b/state"}
+	got := Exact(env, []string{"HOME=/a", "XDG_STATE_HOME=/a/state", "XDG_CACHE_HOME=/a/cache", "CLAUDE_CONFIG_DIR=/a/claude", "EDITOR=vi"}, "CLAUDE_CONFIG_DIR", "TMUX_TMPDIR")
+	want := map[string]string{"HOME": "/b", "XDG_STATE_HOME": "/b/state", "XDG_CACHE_HOME": "", "CLAUDE_CONFIG_DIR": ""}
+	if !maps.Equal(got, want) {
+		t.Errorf("taken: %v, want %v", got, want)
+	}
+	if len(env) != 2 {
+		t.Errorf("the caller's own was changed: %v", env)
 	}
 }

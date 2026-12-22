@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// A running up --apply --watch leaves down what stop --all stood
-// down. The stop holds each agent in the fleet's holds, every round of the watch
-// after the closes plans each as held and starts nothing, and only a
-// person's up --apply releases them, which starts all three again. start
+// An up --apply --watch leaves down what stop --all stood down. The stop has
+// the Engine let the fleet go and holds each agent in the fleet's holds; handed
+// back, every round of the watch plans each as held and starts nothing, and only
+// a person's up --apply releases them, which starts all three again. start
 // NAME --apply releases its one. A dry stop holds nothing: that is
 // TestADryStopHoldsNothing's.
 //
@@ -22,7 +23,11 @@ import (
 // close, as it did in the live trial.
 func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
+	// the worker, which reads this from its Engine, looks for a change every
+	// 250 ms, not every 2 s, so its rounds come soon after the stop's closes land
+	env["SKEIN_WATCH_POLL"] = "250ms"
+	enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--team", "3", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -44,10 +49,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if starts() != 3 {
 		t.Fatalf("the team did not start:\n%s", calls(t, env))
 	}
-	// w reads for a change every 250 ms, not every 2 s, so its
-	// rounds come soon after the stop's closes land
-	env["SKEIN_WATCH_POLL"] = "250ms"
-	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
+	log := keptByTheEngine(t, dir, env, run)
 	until := func(what string, ok func() bool) {
 		t.Helper()
 		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
@@ -55,9 +57,9 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("%s did not happen:\n%s\n%s", what, w.Out(), calls(t, env))
+		t.Fatalf("%s did not happen:\n%s\n%s", what, log(), calls(t, env))
 	}
-	until("the watch's first round", func() bool { return strings.Contains(w.Out(), "the watch started") })
+	until("the watch's first round", func() bool { return strings.Contains(log(), "the watch started") })
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "--all", "--apply", "--wait", "20s")
@@ -65,16 +67,19 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down: a running watch leaves them down until skein up --apply") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// the closes are ledger lines, each a trigger: rounds that see all three closed
+	// a person's stop of the whole fleet has the Engine let it go, so the
+	// watch is handed back while the holds stand: its first round sees all
+	// three closed, and up --watch releases none of them
+	log = keptByTheEngine(t, dir, env, run)
 	until("a round with all three held", func() bool {
-		return strings.Count(w.Out(), "held down by skein stop --all") >= 3
+		return strings.Count(log(), "held down by skein stop --all") >= 3
 	})
 	if n := starts(); n != 3 {
-		t.Fatalf("the watch started %d again after the stop:\n%s\n%s", n-3, w.Out(), calls(t, env))
+		t.Fatalf("the watch started %d again after the stop:\n%s\n%s", n-3, log(), calls(t, env))
 	}
 	// The watch never releases a hold, so it names a person's up
 	// --apply, not the command that is running
-	if out := w.Out(); strings.Contains(out, "skein up --apply starts it again") || !strings.Contains(out, "the watch leaves it down; skein up --apply, without --watch, starts it again") {
+	if out := log(); strings.Contains(out, "skein up --apply starts it again") || !strings.Contains(out, "the watch leaves it down; skein up --apply, without --watch, starts it again") {
 		t.Errorf("the watch's held lines:\n%s", out)
 	}
 	// the watch leaves them; a person's plan counts the lead as the start
@@ -83,19 +88,15 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	// w ends before a person releases the holds. It is run by hand, so
-	// start's and up's Commands go to the worker the Engine starts for the
-	// fleet, a process apart, whose turn w's
-	// rounds do not take: the round a release triggers and the Command
-	// would each start the agent, and the second fail with a duplicate
-	// session. The Engine's own worker takes both in turn.
-	w.Stop()
+	// a person releases the holds while the rounds go on: the fleet's one
+	// worker takes the Commands and its rounds in turn, so none is started twice
 	if r := run("start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
 		t.Fatalf("start lead --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder, e2e, held down by a stop") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
+	until("the two others' starts", func() bool { return starts() >= 6 })
 	if n := starts(); n != 6 {
 		t.Errorf("%d sessions started in all, not the three and the three again:\n%s", n, calls(t, env))
 	}

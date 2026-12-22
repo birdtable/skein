@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -314,12 +315,29 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests", "ci-os-files", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}
 		if !strings.Contains(tasks, "\n  "+task+":\n") {
 			t.Errorf("Taskfile.yml has no task %s, which test.yml's ci job runs", task)
+		}
+	}
+	// The new tests run in parts side by side: a part the call or the Taskfile lacks is tests that
+	// run nowhere while the rest is green.
+	parts := strings.Count(tasks, "\n  ci-new-tests-")
+	if got := strings.Count(call, `"task": "ci-new-tests`); parts == 0 || got != parts {
+		t.Errorf("test.yml's ci job names %d parts of the new tests, the Taskfile has %d", got, parts)
+	}
+	for k := 1; k <= parts; k++ {
+		name := fmt.Sprintf("ci-new-tests-%d", k)
+		if !strings.Contains(call, `"task": "`+name+`"`) {
+			t.Errorf("test.yml's ci job does not name the task %s", name)
+		}
+		_, body, _ := strings.Cut(tasks, "\n  "+name+":\n")
+		body, _, _ = strings.Cut(body, "judge new-tests")
+		if !strings.Contains(body, fmt.Sprintf("RACE=1 PART=%d/%d'", k, parts)) {
+			t.Errorf("Taskfile.yml's %s does not run part %d of %d", name, k, parts)
 		}
 	}
 	prepare := readRepoFile(t, ".github/ci/prepare.sh")
@@ -331,13 +349,34 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	// verdict hands its needs to birdtable/ci's verdict, which uploads proved-tree-<tree> when the
 	// whole tree of a drain or the merge queue is green
 	verdict := strings.Join(jobs["verdict"], "\n")
-	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true", "drain-needs-label: ci:full", "own-ci: true"} {
+	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", ciVerdictNeeds, "proof: true", "drain-needs-label: ci:full", "own-ci: true"} {
 		if !strings.Contains(verdict, want) {
 			t.Errorf("test.yml's verdict lacks %q", want)
 		}
 	}
 	if strings.Contains(wf, "GOPRIVATE") {
 		t.Error("test.yml fetches a module privately: every module skein needs is public")
+	}
+}
+
+// ciVerdictNeeds is what verdict reads: on a draft labelled ci:full, one failed need named for why
+// in place of the call, whose every test job go-lib skips on a draft while it ends green.
+const ciVerdictNeeds = `needs: >-
+            ${{ github.event.pull_request.draft == true && contains(github.event.pull_request.labels.*.name, 'ci:full')
+            && '{"draft: no test ran":{"result":"failure","outputs":{}}}' || toJSON(needs) }}`
+
+// A draft labelled ci:full calls go-lib, which skips every test job on a draft, so its verdict is
+// red and says so; the skip stays, so a parked draft takes no test runner.
+//
+// What it costs when this fails: a run that tested nothing reads as a proof of its head.
+func TestADraftLabelledCiFullDoesNotPass(t *testing.T) {
+	t.Parallel()
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	if !strings.Contains(strings.Join(jobs["verdict"], "\n"), ciVerdictNeeds) {
+		t.Error("test.yml's verdict is green on a draft labelled ci:full, where no test ran")
+	}
+	if ciKey(jobs["ci"], "draft") != "" || strings.Contains(strings.Join(jobs["ci"], "\n"), "\n      draft:") {
+		t.Error("test.yml's go-lib call sets draft:, so a parked draft takes test runners")
 	}
 }
 
@@ -906,7 +945,7 @@ func TestTheVerdictPassesOnlyWhatWasToRun(t *testing.T) {
 	if !strings.Contains(verdict, "drain-needs-label: ci:full") || strings.Contains(verdict, "run: |") {
 		t.Error("test.yml's verdict does not fail a push to a ready drain without ci:full by drain-needs-label, or has a step of its own")
 	}
-	if !strings.Contains(verdict, "needs: ${{ toJSON(needs) }}") || ciKey(jobs["verdict"], "needs") != "[ci]" {
+	if !strings.Contains(verdict, ciVerdictNeeds) || ciKey(jobs["verdict"], "needs") != "[ci]" {
 		t.Error("test.yml's verdict does not read the result of the call it needs")
 	}
 }
