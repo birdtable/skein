@@ -101,6 +101,7 @@ type Fleet struct {
 	Names             []string // the agents it declares, as the filter finds them
 	Running, NeedsYou int
 	Down              int // stopped unexpectedly, never folded into off
+	Unread            int // whose state was not read, never folded into off (R5)
 	Read              bool
 	Why               string
 	// Warnings is the settings warnings the fleet's files carry, each named
@@ -186,6 +187,8 @@ func (w World) overview(f Fleet) string {
 		return "Couldn't read what runs in " + f.Name + ": " + f.Why
 	case !f.Read:
 		return "Couldn't read what runs in " + f.Name + "."
+	case f.Unread > 0:
+		return "Couldn't read what " + strconv.Itoa(f.Unread) + " of its " + strconv.Itoa(f.Agents) + " agents do."
 	case f.Running > 0 || f.NeedsYou > 0:
 		return ""
 	case f.Agents == 0:
@@ -207,7 +210,8 @@ func (w World) edge(f Fleet) string {
 
 // running is what runs in f, in a person's words: nothing, a count and how
 // many of it need a person, "reading" until the counts come, and unread with
-// why where they could not be read.
+// why where they could not be read. The agents not read are counted apart, and
+// "nothing running" is said only where there are none.
 func (w World) running(f Fleet) string {
 	switch {
 	case !f.Read && !w.Counted:
@@ -216,22 +220,23 @@ func (w World) running(f Fleet) string {
 		return "unread: " + f.Why
 	case !f.Read:
 		return wordUnread
-	case f.Running == 0 && f.NeedsYou == 0 && f.Down > 0:
-		return "nothing running · " + strconv.Itoa(f.Down) + " down"
-	case f.Running == 0 && f.NeedsYou == 0:
-		return "nothing running"
-	case w.Engine == EngineDown && f.Running > 0:
-		return strconv.Itoa(f.Running) + " open, tool calls refused"
 	}
-	s := strconv.Itoa(f.Running) + " running"
+	s, engineDown := strconv.Itoa(f.Running)+" running", w.Engine == EngineDown && f.Running > 0
 	switch {
+	case engineDown:
+		s = strconv.Itoa(f.Running) + " open, tool calls refused"
+	case f.Running == 0 && f.NeedsYou == 0 && f.Unread == 0:
+		s = "nothing running"
 	case f.NeedsYou == 1:
 		s += " (1 needs you)"
 	case f.NeedsYou > 1:
 		s += " (" + strconv.Itoa(f.NeedsYou) + " need you)"
 	}
-	if f.Down > 0 {
+	if f.Down > 0 && !engineDown {
 		s += " · " + strconv.Itoa(f.Down) + " down"
+	}
+	if f.Unread > 0 {
+		s += " · " + strconv.Itoa(f.Unread) + " unread"
 	}
 	return s
 }

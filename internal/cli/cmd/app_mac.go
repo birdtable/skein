@@ -28,8 +28,6 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 		s.accountsRow(),
 		s.diskRow(),
 		s.slotsRow(),
-		// the record's size, backup and check are the Engine's to read
-		{Name: "Data", Unread: "this screen does not read it yet"},
 	}
 }
 
@@ -39,11 +37,11 @@ func (s *appSource) engineRow(ctx context.Context) tui.MacRow {
 	r := tui.MacRow{Name: "Engine"}
 	switch s.engine(ctx) {
 	case tui.EngineUp:
-		r.Text = "keeps skein"
+		r.Text = "running"
 	case tui.EngineNeverRan, tui.EngineDown:
 		r.Text = "isn't running · skein engine start"
 	case tui.EngineOther:
-		r.Text = "is another release · skein engine restart"
+		r.Text = "runs another version · skein engine restart"
 	case tui.EngineUnread:
 		r.Unread = "it did not answer"
 	}
@@ -60,7 +58,7 @@ func (s *appSource) accountsRow() tui.MacRow {
 		r.Unread = account.Pathless(err)
 		return r
 	case errors.Is(found.ReportErr, account.ErrNoSwitcher):
-		r.Text = "no account switcher on this machine"
+		r.Text = "no account switcher on this computer"
 		return r
 	case found.ReportErr != nil:
 		r.Unread = account.Pathless(found.ReportErr)

@@ -116,8 +116,12 @@ func agentsOpen(n int) string {
 	return strconv.Itoa(n) + " agents are"
 }
 
-// capEsc is the cap of the key that leaves a screen.
-const capEsc = "esc"
+// The key bar's caps and words more than one screen shows.
+const (
+	capEsc   = "esc" // the key that leaves a screen
+	wordOpen = "open"
+	wordMove = "move"
+)
 
 // needsHead heads the rows that need a person, on Fleets and an overview.
 const needsHead = "Needs you"
@@ -211,31 +215,31 @@ func (m *Model) barKeys() []widgets.Key {
 	case m.help:
 		out = append(out, widgets.Key{Cap: capEsc, Words: "close help"})
 	case m.finding:
-		return append(out, widgets.Key{Cap: "↵", Words: "open"}, widgets.Key{Cap: capEsc, Words: "back"})
+		return append(out, widgets.Key{Cap: "↵", Words: wordOpen}, widgets.Key{Cap: capEsc, Words: "back"})
 	case m.screen == ScreenStart:
 		esc := "back"
 		if m.filter != "" {
 			esc = "clear"
 		}
-		return append(out, widgets.Key{Cap: "type", Words: "to filter"}, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: capEsc, Words: esc})
+		return append(out, widgets.Key{Cap: "type", Words: "to filter"}, widgets.Key{Cap: "↑↓", Words: wordMove}, widgets.Key{Cap: capEsc, Words: esc})
 	case m.screen == ScreenMac:
 		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"})
 	case m.screen == ScreenFleet:
 		out = append(out, widgets.Key{Cap: capEsc, Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet", Least: true})
 		if m.acts() > 1 {
-			out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true})
+			out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
 		}
 		if _, ok := m.opens(); ok {
-			out = append(out, widgets.Key{Cap: "↵", Words: "open"})
+			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
 		}
 		out = append(out, find)
 	case len(m.world.Fleets) > 0:
-		out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, widgets.Key{Cap: "↵", Words: "open"}, find, mac)
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, widgets.Key{Cap: "↵", Words: wordOpen}, find, mac)
 	default:
 		out = append(out, mac)
 	}
 	for _, b := range keys.For(keys.All) {
-		if b.Foot {
+		if b.Foot && (!m.help || b.Action != keys.ToggleHelp) { // esc closes the help
 			out = append(out, widgets.Key{Cap: b.Keys[0], Words: b.Help})
 		}
 	}

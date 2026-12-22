@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/usage"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -99,7 +100,7 @@ func cacheLines(b *strings.Builder, r usage.Report) {
 	}
 	fmt.Fprintf(b, "\ncache, the last %s\nagent\tmodel\tcalls\tcache share\tanother model\n", r.Week)
 	for _, c := range r.Cache {
-		share := "unread"
+		share := string(reasons.Unread)
 		if c.Efficiency != nil {
 			share = fmt.Sprintf("%.0f%%", *c.Efficiency*100)
 		}

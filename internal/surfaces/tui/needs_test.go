@@ -89,7 +89,8 @@ func TestAReadingMovesNoRowAPersonChose(t *testing.T) {
 	}
 }
 
-// Fleets says nothing needs you only where every fleet was read. With the
+// Fleets says nothing needs you only where every agent was read. With one of a
+// fleet's agents read and the rest not, it speaks for the agents read, and with the
 // fleets, or all their counts, unread it says it can't tell, with some unread
 // it speaks for the others alone, and before the counts come it says nothing.
 //
@@ -98,7 +99,9 @@ func TestAReadingMovesNoRowAPersonChose(t *testing.T) {
 func TestNothingNeedsYouIsSaidOnlyOfWhatWasRead(t *testing.T) {
 	t.Parallel()
 	const none, some, cant = "Nothing needs you.", "Nothing needs you in the fleets that were read.", "Can't tell what needs you: the fleets weren't read."
-	reading, partly, uncounted := fourFleets(), fourFleets(), fourFleets()
+	const agents = "Nothing needs you among the agents that were read."
+	reading, partly, uncounted, oneAgent := fourFleets(), fourFleets(), fourFleets(), fourFleets()
+	oneAgent.Fleets[1].Running, oneAgent.Fleets[1].Unread = 0, 27
 	reading.Counted = false
 	partly.Fleets[3].Read, partly.Fleets[3].Why = false, "no roster"
 	for i := range uncounted.Fleets {
@@ -112,6 +115,7 @@ func TestNothingNeedsYouIsSaidOnlyOfWhatWasRead(t *testing.T) {
 		{"every fleet read", fourFleets(), none},
 		{"no fleet known", World{Counted: true}, none},
 		{"one fleet unread", partly, some},
+		{"one of acme's agents read", oneAgent, agents},
 		{"every count unread", uncounted, cant},
 		{"the fleets unread", World{Counted: true, Unread: "no answer"}, cant},
 		{"the fleets unread, before the counts", World{Unread: "no answer"}, cant},
@@ -201,5 +205,48 @@ func TestTheEngineDownSaysToolCallsAreRefused(t *testing.T) {
 		if !strings.Contains(frame, want) {
 			t.Errorf("the frame does not say %q:\n%s", want, frame)
 		}
+	}
+}
+
+// A fleet with agents nobody read counts them apart, on its row and its
+// overview, and never says that nothing runs.
+//
+// What it costs when this fails: 27 agents nobody could read look off, and a
+// person starts them again or walks away from them (R5).
+func TestAgentsNotReadAreCountedApart(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		running int
+		want    string
+	}{{6, "6 running · 22 unread"}, {0, "0 running · 28 unread"}} {
+		w := fourFleets()
+		w.Fleets[1].Running, w.Fleets[1].Unread = c.running, 28-c.running
+		f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame
+		if !strings.Contains(f, "acme   28 agents    "+c.want) {
+			t.Errorf("acme's row does not say %q:\n%s", c.want, f)
+		}
+		f = uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 80, 24).Frame
+		if !strings.Contains(strings.Split(f, "\n")[2], c.want) || !strings.Contains(f, "of its 28 agents do.") || strings.Contains(f, "None of its") {
+			t.Errorf("acme's overview does not say %q, or says that none runs:\n%s", c.want, f)
+		}
+	}
+}
+
+// ↵ on a need of no fleet, a stalled job's, opens This computer, and the key
+// bar names the command that checks it.
+//
+// What it costs when this fails: the bar offers ↵ on a row where it does
+// nothing.
+func TestANeedOfNoFleetOpensThisComputer(t *testing.T) {
+	t.Parallel()
+	w := fourFleets()
+	w.Needs = []Need{{Fleet: "this computer", Agent: "pid 41", Reason: "tests run has stalled"}}
+	m := fleetsModel(w)
+	s := uitest.ModelScreen(m)
+	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "▌› this computer/pid 41") || !strings.HasSuffix(f, "$ skein doctor") {
+		t.Errorf("the need is not selected with skein doctor on the bar:\n%s", f)
+	}
+	if uitest.Run(s, 80, 24, "enter"); m.Screen() != ScreenMac {
+		t.Errorf("enter opened screen %d, not This computer", m.Screen())
 	}
 }

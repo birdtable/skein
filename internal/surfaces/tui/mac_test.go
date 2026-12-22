@@ -22,11 +22,10 @@ func TestThisMacHoldsItsRowsAndNeverReadsUnreadAsZero(t *testing.T) {
 		Reading(context.Background(), func(context.Context, bool) World { return fourFleets() }).
 		ReadingMac(func(context.Context) []MacRow {
 			return []MacRow{
-				{Name: "Engine", Text: "keeps skein"},
+				{Name: "Engine", Text: "running"},
 				{Name: "Accounts", Text: "2 accounts · work: session 41%, week 10%"},
 				{Name: "Disk", Unread: "no volume was named"},
 				{Name: "Job slots", Text: "lint 2 of 2 free · tests 0 of 2 free, 1 waiting"},
-				{Name: "Data", Unread: "this screen does not read it yet"},
 			}
 		}).Showing(fourFleets())
 	s := uitest.ModelScreen(m)
@@ -36,7 +35,7 @@ func TestThisMacHoldsItsRowsAndNeverReadsUnreadAsZero(t *testing.T) {
 		t.Fatalf("m did not open This computer:\n%s", frame)
 	}
 	at := strings.Index(frame, "╭─ This computer ─")
-	for _, want := range []string{"Engine      keeps skein", "Accounts    2", "Disk        unread: no volume was named", "Job slots   lint", "Data        unread:", "esc  fleets", "$ skein doctor"} {
+	for _, want := range []string{"Engine      running", "Accounts    2", "Disk        unread: no volume was named", "Job slots   lint", "esc  fleets", "$ skein doctor"} {
 		i := strings.Index(frame, want)
 		if at < 0 || i < at {
 			t.Fatalf("%q is missing or out of order in:\n%s", want, frame)
@@ -57,7 +56,7 @@ func TestThisMacOpenedAgainReadsOnce(t *testing.T) {
 	t.Parallel()
 	m := New(widgets.Look{Plain: true}).
 		Reading(context.Background(), func(context.Context, bool) World { return fourFleets() }).
-		ReadingMac(func(context.Context) []MacRow { return []MacRow{{Name: "Engine", Text: "keeps skein"}} })
+		ReadingMac(func(context.Context) []MacRow { return []MacRow{{Name: "Engine", Text: "running"}} })
 	m.openMac()
 	m.back()
 	m.openMac()

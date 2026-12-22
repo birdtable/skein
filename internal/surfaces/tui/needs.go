@@ -88,10 +88,12 @@ func (w World) needsOf(fleet string) []Need {
 }
 
 // noNeeds is what Fleets says where it lists no need: that nothing needs you
-// only where every fleet was read, and what was not read otherwise (R5).
+// only where every agent of every fleet was read, and what was not read
+// otherwise (R5).
 func (w World) noNeeds() string {
-	read := 0
+	read, unread := 0, 0
 	for _, f := range w.Fleets {
+		unread += f.Unread
 		if f.Read {
 			read++
 		}
@@ -99,6 +101,8 @@ func (w World) noNeeds() string {
 	switch {
 	case w.Unread != "", read == 0 && len(w.Fleets) > 0:
 		return "Can't tell what needs you: the fleets weren't read."
+	case unread > 0:
+		return "Nothing needs you among the agents that were read."
 	case read < len(w.Fleets):
 		return "Nothing needs you in the fleets that were read."
 	}

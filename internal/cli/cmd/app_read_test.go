@@ -16,16 +16,16 @@ import (
 // running (R5), or a paragraph takes the row a need has.
 func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 	t.Parallel()
-	working := 1
+	working, unread := 1, 1
 	w := tui.World{Fleets: []tui.Fleet{{Name: "acme"}, {Name: "shop"}, {Name: "tidy", Why: "no roster"}}}
 	fill(&w, api.Home{
-		Projects: []api.ProjectSummary{{Name: "acme", Total: 3, Running: 2, NeedsYou: 1, Working: &working}, {Name: "shop", Total: 4}, {Name: "tidy"}},
+		Projects: []api.ProjectSummary{{Name: "acme", Total: 3, Running: 1, NeedsYou: 1, Unread: &unread, Working: &working}, {Name: "shop", Total: 4}, {Name: "tidy"}},
 		NeedsYou: []api.NeedsYou{
 			{Project: "acme", Agent: "hub", What: "waiting on an answer"},
 			{Title: "pid 41", Headline: "tests run has stalled", What: "No CPU time for 14 minutes."},
 		},
 	})
-	if f := w.Fleets[0]; !f.Read || f.Running != 2 || f.NeedsYou != 1 || f.Agents != 3 {
+	if f := w.Fleets[0]; !f.Read || f.Running != 1 || f.NeedsYou != 1 || f.Agents != 3 || f.Unread != 1 {
 		t.Errorf("acme, read, is %+v", f)
 	}
 	if f := w.Fleets[1]; f.Read || f.Why == "" {

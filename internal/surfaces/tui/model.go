@@ -22,8 +22,8 @@ import (
 type Screen int
 
 // The screens: Fleets, every fleet skein knows, one fleet's overview, This
-// computer: the Engine, the accounts, the disk, the job slots and the data, and
-// the Start screen, which picks one of a fleet's agents to start.
+// computer: the Engine, the accounts, the disk and the job slots, and the
+// Start screen, which picks one of a fleet's agents to start.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet

@@ -51,6 +51,9 @@ func fill(w *tui.World, h api.Home) {
 		f := &w.Fleets[i]
 		if p, ok := read[f.Name]; ok {
 			f.Agents, f.Running, f.NeedsYou, f.Down, f.Read = p.Total, p.Running, p.NeedsYou, p.Failed, true
+			if p.Unread != nil {
+				f.Unread = *p.Unread
+			}
 			continue
 		}
 		f.Why = cmp.Or(f.Why, "what its agents do was not read")
