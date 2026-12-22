@@ -64,6 +64,9 @@ type Fleets struct {
 	// taken is told, without waiting, each time a fleet's database is
 	// opened, so its agents' folders are weighed at once (weigh.go).
 	taken chan struct{}
+	// timed is told, without waiting, each time a fleet's timers may have
+	// moved: one set or dropped, or its database opened (clock.go).
+	timed chan struct{}
 	// say, where set, is told what the engine logs of a fleet's database,
 	// such as a transaction that held its writer long.
 	say  func(format string, a ...any)
@@ -100,7 +103,7 @@ func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, onCall: map[string]called{}}
 	f.stream = newStream(f.ownedNames)
-	f.taken = make(chan struct{}, 1)
+	f.taken, f.timed = make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }
 

@@ -175,7 +175,7 @@ func TestALetGosCloseHoldsNoOtherFleetAndItsReopenWaitsForIt(t *testing.T) {
 // opened or last handed to a caller, by Rows or Ledger; the engine's own
 // loops, which read databases(), are no use of it.
 //
-// What it costs when this fails: the clock's tick every 2 s keeps every
+// What it costs when this fails: the clock's own reads keep every
 // fleet in use, so none is ever idle, or a fleet in use reads as idle.
 func TestAFleetsLastUseIsItsLastHandOutAndNotTheLoops(t *testing.T) {
 	t.Parallel()
