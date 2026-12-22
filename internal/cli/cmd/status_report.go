@@ -44,7 +44,7 @@ func (sr statusRead) report(ctx context.Context, f *formation.Formation, reads [
 		Held: stopHolds(ctx, sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
 		Words:     statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn},
 		Hooks:     sr.hooks,
-		Untrusted: func(dir string) string { return untrusted(sr.dirs, dir) }}
+		Untrusted: func(dir string) string { return untrusted(ctx, sr.dirs, dir) }}
 	for _, a := range f.Agents {
 		if len(sr.of) > 0 && !slices.Contains(sr.of, a.Name) {
 			continue

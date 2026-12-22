@@ -14,9 +14,11 @@ import (
 // read is the loop's Read of this fleet, over this machine; readKept is
 // send's and start's, from what the Engine's worker kept while it is young,
 // its age said (loop.Crew.ReadKept). Each reads every agent's held notes
-// in one list (inbox.ReadOnce).
+// in one list (inbox.ReadOnce) and asks for the ledger once (ledgerOnce).
 func (fl *crew) read(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
+	_, end := fl.ledgerOnce()
+	defer end()
 	fl.Read(ctx, fl.reading())
 }
 
@@ -36,7 +38,7 @@ func (fl *crew) readKept(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
 	past, end := fl.ledgerOnce()
 	defer end()
-	fl.AgentRows = fl.sendsRows()
+	fl.AgentRows = fl.sendsRows(ctx)
 	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading(), past))
 }
 
@@ -44,8 +46,8 @@ func (fl *crew) readKept(ctx context.Context) {
 // vouch for an older kept world (loop.Crew.ReadKept): nil for any other
 // command and for the Engine's worker's run of a send, which read as
 // before, and where no reader is wired.
-func (fl *crew) sendsRows() func(context.Context) ([]spec.AgentState, error) {
-	if fl.SweepOnly == "" || act.Load() != nil {
+func (fl *crew) sendsRows(ctx context.Context) func(context.Context) ([]spec.AgentState, error) {
+	if fl.SweepOnly == "" || commandOf(ctx) != nil {
 		return nil
 	}
 	return statusread.AgentStatesOf(EngineReads, fl.Dirs.State, fl.Roster.Project)

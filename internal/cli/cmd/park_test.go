@@ -458,15 +458,13 @@ func defaultHomeBinding(t *testing.T, id string) func() {
 // What it costs when this fails: a park waits out the worker's round, 150
 // to 240 s on a busy fleet, and the stand-down that asked for it hangs
 // with it.
-func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, parkWithin and serving, the package's own
+func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run and parkWithin, the package's own
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "idle"})
 	dryRun(t, false)
 	noGates(t)
-	serving.Store(true)
-	t.Cleanup(func() { serving.Store(false) })
 	held, ok := loop.Turn(t.Context(), "acme")
 	if !ok {
 		t.Fatal("no turn on a free fleet")
@@ -478,7 +476,7 @@ func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // 
 	var out string
 	var code int
 	go func() {
-		out, code = capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
+		out, code = capture(t, func() int { return Park(serving(t.Context()), ParkOptions{File: p.file, Name: "builder"}) })
 		close(done)
 	}()
 	select {
@@ -503,15 +501,13 @@ func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // 
 // What it costs when this fails: a park on a loaded machine is refused
 // again and again, and the idle seat stays held while a queued start
 // needs it.
-func TestAParkWithAWaitOutlastsTheRoundThatHoldsTheTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, parkWithin and serving, the package's own
+func TestAParkWithAWaitOutlastsTheRoundThatHoldsTheTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run and parkWithin, the package's own
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "idle"})
 	dryRun(t, false)
 	noGates(t)
-	serving.Store(true)
-	t.Cleanup(func() { serving.Store(false) })
 	held, ok := loop.Turn(t.Context(), "acme")
 	if !ok {
 		t.Fatal("no turn on a free fleet")
@@ -520,7 +516,7 @@ func TestAParkWithAWaitOutlastsTheRoundThatHoldsTheTurn(t *testing.T) { //nolint
 	time.AfterFunc(150*time.Millisecond, held)
 
 	out, code := capture(t, func() int {
-		return Park(t.Context(), ParkOptions{File: p.file, Name: "builder", Wait: 10 * time.Second})
+		return Park(serving(t.Context()), ParkOptions{File: p.file, Name: "builder", Wait: 10 * time.Second})
 	})
 	if code != 0 || p.closes() != 1 {
 		t.Fatalf("exit %d closes %d\n%s", code, p.closes(), out)

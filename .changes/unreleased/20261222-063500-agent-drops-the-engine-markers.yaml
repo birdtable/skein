@@ -1,2 +1,0 @@
-body: '- An agent no longer inherits the Engine''s own markers `SKEIN_ENGINE_FLEET` and `SKEIN_WATCH_UNIT` from the worker that starts it: the launcher strips both from every session it starts, so `skein log now` and `skein start` in an agent''s pane act as the agent''s and never as the worker''s. On a Windows PC, where psmux hands a session its caller''s environment, the launcher takes the two out of the environment it runs tmux in; elsewhere the session''s command drops them through `env -u`.'
-time: 2026-12-22T06:35:00.000000+01:00
