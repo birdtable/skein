@@ -33,13 +33,14 @@ func TestOnlyTheNotedProcessIsEnded(t *testing.T) { //nolint:paralleltest // ser
 		noted, then read
 		ends        bool
 		named       bool
+		gone        bool
 	}{
-		{"the same process", read{born: born}, read{born: born}, true, false},
-		{"the pid given to another", read{born: born}, read{born: other}, false, false},
-		{"gone", read{born: born}, read{err: gp.ErrNoProcess}, false, false},
-		{"unread when noted", read{err: unread}, read{born: born}, false, true},
-		{"unread at the end", read{born: born}, read{err: unread}, false, true},
-		{"gone when noted", read{err: gp.ErrNoProcess}, read{born: born}, false, false},
+		{"the same process", read{born: born}, read{born: born}, true, false, false},
+		{"the pid given to another", read{born: born}, read{born: other}, false, false, true},
+		{"gone", read{born: born}, read{err: gp.ErrNoProcess}, false, false, true},
+		{"unread when noted", read{err: unread}, read{born: born}, false, true, false},
+		{"unread at the end", read{born: born}, read{err: unread}, false, true, false},
+		{"gone when noted", read{err: gp.ErrNoProcess}, read{born: born}, false, false, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			wasStart, wasEnd := startOf, endTree
@@ -53,6 +54,9 @@ func TestOnlyTheNotedProcessIsEnded(t *testing.T) { //nolint:paralleltest // ser
 			}
 			n := Note(4321)
 			now = c.then
+			if got := n.Gone(); got != c.gone {
+				t.Errorf("Gone = %v, want %v", got, c.gone)
+			}
 			_, err := n.End(time.Second)
 			if want := map[bool][]int{true: {4321}}[c.ends]; !slices.Equal(ended, want) {
 				t.Errorf("ended %v, want %v", ended, want)

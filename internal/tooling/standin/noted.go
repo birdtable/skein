@@ -55,3 +55,17 @@ func (n Noted) End(grace time.Duration) (gp.TreeEnd, error) {
 	}
 	return endTree(n.PID, grace)
 }
+
+// Gone is whether the noted process no longer runs, by reading alone: none
+// has its pid, or one with another start does. A start not read, then or
+// now, is not taken for gone.
+func (n Noted) Gone() bool {
+	if n.err != nil {
+		return errors.Is(n.err, gp.ErrNoProcess)
+	}
+	now, err := startOf(n.PID)
+	if err != nil {
+		return errors.Is(err, gp.ErrNoProcess)
+	}
+	return !now.Equal(n.born)
+}
