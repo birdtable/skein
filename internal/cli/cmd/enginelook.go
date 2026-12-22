@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -38,9 +39,9 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 		if why := whyDown(ctx, d.State); why != "" {
 			con.Log("  %s", why)
 		}
-		return ending.Code(ending.NotReady)
+		return because(reasons.CauseEngineDown, ending.Code(ending.NotReady))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err)))
 	}
 	got.SafetyRound, got.SilenceRead, got.AuditRead = safetyWords(d), silenceWords(d), auditReadWords(d)
 	got.Worker = workerWords(d)

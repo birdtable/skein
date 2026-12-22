@@ -5,11 +5,14 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
@@ -37,6 +40,27 @@ line.
 	}
 	fmt.Fprintf(&b, "\nThe table also holds %s, at code %d, because go-console's session needs\nthe kind. No skein command ends on it.\n",
 		ending.Declined, ending.Code(ending.Declined))
+	b.WriteString(`
+## A failure's last line
+
+A run that fails ends on one more line, last, on stderr, so a ` + "`--json`" + ` run's stdout
+stays its objects: why, in a token a script matches, and whether running the
+same command again can help. A start that queued says it too, though it exits 0.
+
+    reason: <token> · retry: safe|no|after N s
+
+A command whose exit code is another program's (` + "`skein job`" + `'s
+command, the forge program, the hook) passes it on with no line. A tool call the
+hook refuses for want of the Engine's answer says the line in its refusal.
+
+| Token | Retry | Meaning |
+|---|---|---|
+`)
+	said := words.Tokens()
+	for _, t := range slices.Sorted(maps.Keys(said)) {
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", t, said[t].Retry, said[t].Meaning)
+	}
+	b.WriteString("\nNo command ends on `renamed` or `needs_yes` yet: they are for the refusals of a\nretired name, and of a question with nobody to answer it.\n")
 	b.WriteString(`
 ## The old codes
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -47,11 +48,11 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 		}
 	}
 	if len(refused) > 0 {
-		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; "))))
+		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; ")).Because(reasons.CauseAgentsRunning)))
 	}
 	for _, p := range parks { // each said as it is parked, the order they are done
 		if !con.DryRun() && Park(ctx, ParkOptions{File: p.file, Name: p.name, Quiet: true}) != 0 {
-			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not parked; the agents parked before it stay parked")))
+			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not parked; the agents parked before it stay parked").Because(reasons.CauseAgentsRunning)))
 		}
 		con.Change("park %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
 	}

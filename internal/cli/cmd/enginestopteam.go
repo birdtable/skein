@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -74,7 +75,7 @@ func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop,
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked here", t.again))
+		ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked here", t.again).Because(sentCause(err)))
 		return ending.Code(ending.NotReady), true
 	case done.Code != 0:
 		return stopSaid(done), true
@@ -135,7 +136,7 @@ func (fl *crew) closeHanded(door spec.EngineDoor) func(context.Context, stopping
 		case done.Code == 0:
 			return stopOutcome{Closed: true, Stood: last.Reason == closeStood}
 		case done.Code == ending.Code(ending.Refused):
-			return stopOutcome{Code: done.Code, Why: strings.TrimSuffix(strings.TrimPrefix(last.Reason, "left running: "), " (R3)")}
+			return stopOutcome{Code: done.Code, Why: strings.TrimSuffix(strings.TrimPrefix(last.Reason, r3Before), r3After), Unsaved: stopCause(last) == reasons.CauseUnsavedWork}
 		}
 		return stopOutcome{Code: done.Code, Why: last.Reason}
 	}

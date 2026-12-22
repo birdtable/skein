@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
@@ -68,7 +69,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	if w != nil {
 		if keep != w.digest {
 			w.moved = true
-			return ending.As(ending.NotReady, closedTo(w, ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again")))
+			return ending.As(ending.NotReady, closedTo(w, ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again").Because(reasons.CauseFleetMoved)))
 		}
 		return writeNow(ctx, w, nowRuns(fl, r.Repo, r.Folder()), a.Team, who, text)
 	}
@@ -88,7 +89,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
-		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the Engine took this and has not said it is done: read "+r.Repo+"'s run log to see whether the line landed")))
+		return ending.As(ending.NotReady, closedTo(w, ui.Refused("the Engine took this and has not said it is done: read "+r.Repo+"'s run log to see whether the line landed").Because(sentCause(err))))
 	case enginecmd.Done:
 	}
 	return applied(done)

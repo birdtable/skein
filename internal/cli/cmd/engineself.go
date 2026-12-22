@@ -141,7 +141,7 @@ func handUp(ctx context.Context, fl *crew, door spec.EngineDoor, c spec.EngineCo
 // engineDown is a person's command refused, not ready, where the Engine is
 // down and could not be started: err says what failed and how to start it.
 func engineDown(err error) int {
-	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error()).Because(engineCause(err))))
 }
 
 // looseEngine is doctor's line while the Engine answers and no unit is

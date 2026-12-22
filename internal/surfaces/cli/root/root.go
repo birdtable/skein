@@ -110,6 +110,7 @@ func Execute(stamped, commit string) int {
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
 	cmd.SetConsole(session(terminal()))
+	ui.Ended, ui.Cause, ui.Passed = nil, "", false
 	args := os.Args[1:]
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times
@@ -151,6 +152,7 @@ func Execute(stamped, commit string) int {
 		// twice): neither is a command line misread
 		code = ending.Code(ending.Failed)
 	}
+	sayReason(code)
 	j.finish(code)
 	total()
 	return code

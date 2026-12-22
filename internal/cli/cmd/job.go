@@ -82,7 +82,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell})
+		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell}))
 	}
 	// the waiter is told its place, who is ahead, and why it is there
 	s.Waiting = func(held, ahead []jobs.Holder) {
@@ -103,7 +103,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		tellf("skein: %v\n", err)
 	}
-	return code
+	return passed(code)
 }
 
 // JobStop stops the caller's runs of name's job, or every job's (jobs.StopRuns).

@@ -29,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -314,7 +315,7 @@ func wake(fl *crew, name string, more int, posted bool) int {
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
 		leftHeld(fl.Dirs, fl.Roster.Project, name, a.Reason)
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
-			names.Expand(names.Tool+" {up} --apply --watch")))))
+			names.Expand(names.Tool+" {up} --apply --watch"))).Because(reasons.CauseQueued)))
 	}
 	keep := stepsFor(p, name)
 	keep.Warnings = fl.homeWrites(ctx, keep)

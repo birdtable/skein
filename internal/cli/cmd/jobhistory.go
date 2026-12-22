@@ -57,9 +57,9 @@ func JobHistory(ctx context.Context, d paths.Dirs, o JobHistoryOptions) int {
 	runs, err := EngineJobHistory(d.State).JobRuns(ctx, ask)
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return ending.As(ending.NotReady, ui.Die("the job history was not read: skein is not up. %s", reasons.StartIt()))
+		return because(engineCause(err), ending.As(ending.NotReady, ui.Die("the job history was not read: skein is not up. %s", reasons.StartIt())))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the job history was not read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the job history was not read: %v", err)))
 	case o.JSON:
 		out := make([]jobRunJSON, 0, len(runs))
 		for _, r := range runs {

@@ -24,6 +24,47 @@ line.
 The table also holds declined, at code 6, because go-console's session needs
 the kind. No skein command ends on it.
 
+## A failure's last line
+
+A run that fails ends on one more line, last, on stderr, so a `--json` run's stdout
+stays its objects: why, in a token a script matches, and whether running the
+same command again can help. A start that queued says it too, though it exits 0.
+
+    reason: <token> · retry: safe|no|after N s
+
+A command whose exit code is another program's (`skein job`'s
+command, the forge program, the hook) passes it on with no line. A tool call the
+hook refuses for want of the Engine's answer says the line in its refusal.
+
+| Token | Retry | Meaning |
+|---|---|---|
+| agents_running | no | an agent has to be stopped or parked first, and it still runs |
+| busy | safe | exit 3, busy, where no step named the cause |
+| declined | no | exit 6, declined, where no step named the cause |
+| door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
+| engine_down | no | skein's Engine is not running, and a person starts it |
+| engine_restarting | safe | skein's Engine is restarting and did not answer in the wait, and nothing needs starting |
+| engine_rested | no | skein's Engine stopped by itself since nothing needed it, and a person starts it |
+| engine_slow | safe | skein's Engine runs and did not answer in time |
+| engine_unread | safe | skein's Engine did not answer, and whether it runs could not be read |
+| event_unread | no | the runtime's event could not be read, so nothing was asked |
+| failed | no | exit 1, failed, where no step named the cause |
+| fleet_moved | safe | the fleet moved since the plan was made, so nothing was applied |
+| needs_yes | no | the command asks before it acts, and there was no terminal to ask at and no yes given |
+| no_name | no | the command needs an agent's name, and none was given |
+| not_idle | safe | the agent is not idle at its prompt, and only an idle one is parked |
+| not_ready | no | exit 4, not ready, where no step named the cause |
+| not_set_up | no | skein's Engine keeps no database for the fleet on this machine |
+| queued | no | a guard holds the start, and it waits its turn: the lines above say what for |
+| refused | no | exit 5, refused, where no step named the cause |
+| renamed | no | what was typed has a new name, which the line above gives |
+| start_failed | safe | a start was tried and did not take |
+| unsaved_work | no | the agent's work is not committed or not pushed, so it was not stopped or removed (R3) |
+| usage | no | exit 2, usage, where no step named the cause |
+
+No command ends on `renamed` or `needs_yes` yet: they are for the refusals of a
+retired name, and of a question with nobody to answer it.
+
 ## The old codes
 
 Earlier releases of skein exited with sysexits' codes, and a script that branched on

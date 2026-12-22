@@ -122,7 +122,8 @@ answer and how many were refused for want of it, by token.
 
 Each such refusal ends with one line in the form every failure takes, `reason: <token> ·
 retry: safe|no|after N s`, so a script can read it; who to tell is in the sentence, never in
-the retry. The tokens are one set, in `kernel/reasons`:
+the retry. The tokens are one set, in `kernel/reasons`, with a command's own, which
+[exit codes](exit-codes.md) lists. These are the hook's:
 
 | token | when | retry |
 |---|---|---|

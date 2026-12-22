@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -64,7 +65,7 @@ func Rename(o RenameOptions) int {
 	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
 	if s.Running {
-		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" is running: stand it down first ("+names.Expand(names.Tool+" {stop} "+a.Name+" --apply")+"), then rename it")))
+		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" is running: stand it down first ("+names.Expand(names.Tool+" {stop} "+a.Name+" --apply")+"), then rename it").Because(reasons.CauseAgentsRunning)))
 	}
 	if code := settledOrRefuse(a.Name, s); code != 0 {
 		return code

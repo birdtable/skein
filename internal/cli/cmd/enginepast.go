@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -60,7 +61,7 @@ func wakeEngineFor(ctx context.Context, d paths.Dirs, reads string, quiet bool) 
 	}
 	if agentEnv() != "" {
 		ui.Aside(pastUnread)
-		return ending.Code(ending.NotReady), nil
+		return because(reasons.CauseEngineDown, ending.Code(ending.NotReady)), nil
 	}
 	began := time.Now()
 	if err := bringUp(ctx, d, door, quietly{}); err != nil {

@@ -27,6 +27,10 @@ const (
 	askedIt, askGone, askPane = "asked", "gone", "pane"
 )
 
+// r3Before and r3After stand around why a close was refused over unsaved work,
+// in the worker's reason, which its caller reads it back from (stopCause).
+const r3Before, r3After = "left running: ", " (R3)"
+
 // stopPlan is step of name's stop, as its digest reads it.
 func stopPlan(project, name, step string) plan.Plan {
 	return plan.Plan{Project: project, Actions: []plan.Action{{Agent: name, Do: names.Stop + " " + step}}}
@@ -101,7 +105,7 @@ func stopNotAnswered(name string, err error) int {
 	if err != nil {
 		ui.Warn("the Engine: %v", err)
 	}
-	ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name)))
+	ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name)).Because(sentCause(err)))
 	return ending.Code(ending.NotReady)
 }
 
@@ -111,7 +115,7 @@ func stopSaid(a spec.EngineApplied) int {
 	if a.Code == 0 {
 		return ui.End(ui.Done(last.Action))
 	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last.Action)))
+	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last.Action).Because(stopCause(last))))
 }
 
 // heldSay is stop's note of the hold on name, where held, once its outcome
@@ -256,7 +260,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 		tell(spec.EngineActionDone, said, stood)
 		return 0
 	case out.Code == ending.Code(ending.Refused):
-		tell(spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), "left running: "+out.Why+" (R3)")
+		tell(spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), r3Before+out.Why+r3After)
 	default:
 		tell(spec.EngineActionFailed, out.Why, out.Why)
 	}

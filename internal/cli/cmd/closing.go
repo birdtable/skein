@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -17,9 +18,10 @@ import (
 // closingMark starts the action a worker's apply sends its closing words as.
 const closingMark = "ends "
 
-// closed ends an apply on e, which the worker also tells its caller.
+// closed ends an apply on e, which the worker also tells its caller
+// (closingReason).
 func closed(e ui.Ending) int {
-	tell(spec.EngineActionDone, closingMark+e.Word(), e.What()+"\n"+e.Next())
+	tell(spec.EngineActionDone, closingMark+e.Word(), closingReason(e))
 	return ui.End(e)
 }
 
@@ -31,8 +33,7 @@ func applied(a spec.EngineApplied) int {
 	worded := slices.ContainsFunc(a.Actions, func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
 	for _, x := range a.Actions {
 		if word, ok := strings.CutPrefix(x.Action, closingMark); ok {
-			what, next, _ := strings.Cut(x.Reason, "\n")
-			e := ui.Worded(word, what, next)
+			e := closingWords(word, x.Reason)
 			words = &e
 			continue
 		}
@@ -58,6 +59,9 @@ func applied(a spec.EngineApplied) int {
 	}
 	if a.Code == 0 {
 		return ui.End(ui.Done("the Engine's worker applied it"))
+	}
+	if len(a.Replan) > 0 {
+		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(a.Replan[0]).Because(reasons.CauseFleetMoved)))
 	}
 	if last == "" {
 		last = fmt.Sprintf("the Engine's worker ended on %d", a.Code)

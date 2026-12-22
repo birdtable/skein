@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -102,7 +103,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 			return apply()
 		}
 		a.moved = true
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
+		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved)))
 	}
 	door := commandDoor(fl)
 	if door == nil {
@@ -120,7 +121,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 // tookNone is a command's end where an Engine answered and took nothing of
 // it, as err says: nothing was done.
 func tookNone(err error) int {
-	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error()).Because(engineCause(err))))
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the

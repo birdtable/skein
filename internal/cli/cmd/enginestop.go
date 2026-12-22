@@ -59,7 +59,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	case errors.Is(err, spec.ErrEngineDown):
 		return ui.End(ui.Done("the Engine is not running" + noneParked(park)))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
 	var label string
 	if again {

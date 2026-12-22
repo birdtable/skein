@@ -70,7 +70,7 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 	if err != nil {
 		ui.Warn("the Engine: %v", err)
 	}
-	return ending.As(ending.NotReady, ui.End(ui.Refused(unsaid)))
+	return ending.As(ending.NotReady, ui.End(ui.Refused(unsaid).Because(sentCause(err))))
 }
 
 // liftFromArgs is the worker's release, from its Command's args against
