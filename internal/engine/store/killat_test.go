@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	osexec "os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -78,13 +77,11 @@ func killAt(t *testing.T, marker string, args ...string) string {
 	if !hit {
 		t.Fatalf("the child ended (%v) before it printed %q:\n%s%s", ended, marker, said.String(), stderr.String())
 	}
-	sig, ok := testkit.Signal(ended)
-	byKill := ok && sig == os.Kill
-	if filepath.VolumeName(self) != "" { // Windows has no signals: a killed process ends with status 1, as a failed test does, which says so
-		var status *osexec.ExitError
-		byKill = killed && errors.As(ended, &status) && status.ExitCode() == 1 && !strings.Contains(said.String(), "FAIL")
-	}
-	if !byKill {
+	// a kill is no signal on every system: where it is none the child ends
+	// with a status, as a failed test does, which says so
+	sig, signalled := testkit.Signal(ended)
+	var status *osexec.ExitError
+	if !killed || !errors.As(ended, &status) || signalled && sig != os.Kill || strings.Contains(said.String(), "FAIL") {
 		t.Fatalf("killed at %q, the child ended %v, not by the kill:\n%s%s", marker, ended, said.String(), stderr.String())
 	}
 	return said.String()

@@ -24,10 +24,7 @@ func newPluginMachine(t *testing.T) pluginMachine {
 	m := pluginMachine{data: t.TempDir(), conf: t.TempDir()}
 	for _, p := range []*string{&m.installed, &m.candidate} {
 		d := t.TempDir()
-		*p = filepath.Join(d, "skein")
-		if filepath.VolumeName(d) != "" { // Windows finds a program on PATH by its .exe
-			*p += ".exe"
-		}
+		*p = skeinIn(t, d)
 		if err := os.WriteFile(*p, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
 			t.Fatal(err)
 		}

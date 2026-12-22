@@ -494,7 +494,7 @@ func TestStopTakesANameAllOrATeam(t *testing.T) {
 // What it costs when this fails: a dry run of setup writes the plugin or the launchd agent (R1), or setup prints a git line it never runs.
 func TestSetupWritesThePluginOnlyWithApply(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	bin := skeinIn(isolate.TempDir(t))
+	bin := skeinIn(t, isolate.TempDir(t))
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
@@ -540,7 +540,7 @@ func TestSetupNamesTheTrustStepOnlyWithTrustFoldersOff(t *testing.T) { //nolint:
 			roster = strings.Replace(roster, "cap = 2\n", "cap = 2\ntrust_folders = false\n", 1)
 		}
 		p := newProject(t, roster)
-		bin := skeinIn(isolate.TempDir(t))
+		bin := skeinIn(t, isolate.TempDir(t))
 		swap(t, &skeinPath, func() string { return bin })
 		swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 		dryRun(t, true)
@@ -568,7 +568,7 @@ func TestSetupSaysHowToMakeEveryAddDir(t *testing.T) {
 	_ = os.MkdirAll(there, 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "agents", "builder.toml"),
 		[]byte(fmt.Sprintf("add_dirs = [%q, %q, %q, %q]\n", "repos/me/docs", filepath.Join(p.home, "repos", "me", "acme"), notes, there)), 0o600)
-	bin := skeinIn(isolate.TempDir(t))
+	bin := skeinIn(t, isolate.TempDir(t))
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)
@@ -1360,7 +1360,7 @@ func TestAFolderSkeinMakesBesideMachineTomlIsNoChange(t *testing.T) { //nolint:p
 // repo the operator already has, on a disk that is tight.
 func TestSetupHangsWorktreesOffThePersonsClone(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	bin := skeinIn(isolate.TempDir(t))
+	bin := skeinIn(t, isolate.TempDir(t))
 	swap(t, &skeinPath, func() string { return bin })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" }) // the installed skein (B-652)
 	dryRun(t, true)

@@ -121,13 +121,10 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
 	posixShell(t)
 	file := "../../formation/testdata/acme.toml"
-	setting := "CLAUDE_CONFIG_DIR=" + work
-	if strings.Contains(work, `\`) { // an escape to the shell the line is for, so the word is quoted
-		setting = "'" + setting + "'"
-	}
-	for agent, want := range map[string]string{"builder-2": "env " + setting + " claude attach a1b2"} {
+	for agent, want := range map[string]string{"builder-2": "env CLAUDE_CONFIG_DIR=" + work + " claude attach a1b2"} {
 		out, code := capture(t, func() int { return Open(OpenOptions{File: file, Agent: agent}) })
-		if code != 0 || !strings.Contains(out, want) {
+		// read without its quotes: the shell's quoting of a folder has its own test
+		if code != 0 || !strings.Contains(strings.ReplaceAll(out, "'", ""), want) {
 			t.Errorf("%s: exit %d\n%s", agent, code, out)
 		}
 	}

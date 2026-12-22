@@ -225,7 +225,7 @@ func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:parallelte
 	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
 	engineHere(t, door, unit)
 	swap(t, &launchdHere, false) // up --watch hands over onto the Engine's list here, never through the machine's launchctl
-	runsAs(t, skeinIn(isolate.TempDir(t)))
+	runsAs(t, skeinIn(t, isolate.TempDir(t)))
 
 	dryRun(t, true)
 	capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
