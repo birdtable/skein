@@ -35,6 +35,7 @@ func TestWhatASessionTellsWakesARoundOfItsAgent(t *testing.T) {
 		{"Stop", `"stop_hook_active": false`, "turn.end"},
 	} {
 		f.wakes(t, "changed: the session of builder, "+e.kind, func() { f.tells(t, "builder", e.event, e.fields) })
+		f.quiet(t) // a round still owed takes the next event in and names its own first alone
 	}
 	since := f.wakes(t, "changed: the session of builder, session.end", func() {
 		downByItself(t, f.env, "builder", filepath.Join(f.agents, "builder"))

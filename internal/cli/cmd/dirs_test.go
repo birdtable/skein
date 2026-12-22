@@ -34,7 +34,7 @@ func ownDirs(t testing.TB) paths.Dirs {
 	home := isolate.TempDir(t)
 	env := map[string]string{
 		"HOME":            home,
-		"USERPROFILE":     home,
+		"USERPROFILE":     home, // the home where a system names it so
 		"LOCALAPPDATA":    filepath.Join(home, "AppData", "Local"),
 		"XDG_CONFIG_HOME": home + "/.config",
 		"XDG_STATE_HOME":  home + "/.local/state",
