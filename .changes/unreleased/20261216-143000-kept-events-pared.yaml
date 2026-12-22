@@ -1,2 +1,0 @@
-body: '- The Engine''s worker keeps less of the last day of a fleet''s events between its rounds: each row keeps only the data keys the watch reads, so a busy fleet''s worker holds a smaller heap, and what the watch tells is the same.'
-time: 2026-12-16T14:30:00.000000+00:00

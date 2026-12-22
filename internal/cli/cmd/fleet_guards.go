@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,7 +24,7 @@ func (fl *crew) guards() *guard.Registry {
 	for n, tm := range f.Teams {
 		shares[n] = tm.Share
 	}
-	ph := lifecycle.PhaseGuard(f, fl.Dirs, fl.Now, &fl.Releases, &fl.PhaseRead, phaseSource)
+	ph := lifecycle.PhaseGuard(f, fl.Dirs, fl.Now, lifecycle.PhaseFirst{Releases: &fl.Releases, Read: &fl.PhaseRead, Ahead: fl.phaseAhead}, phaseSource)
 	return new(guard.Registry).MustAdd(guard.NameCap, guard.Cap{Max: f.Cap}).
 		MustAdd(guard.NameShare, guard.Share{Cap: f.Cap, Shares: shares}).
 		MustAdd(guard.NameKind, guard.KindMax{}).
@@ -34,6 +35,16 @@ func (fl *crew) guards() *guard.Registry {
 		MustAdd(guard.NameAccount, &guard.Account{Accounts: accountsAt(fl.Switcher, func() []spec.ConfigHome { return fl.found.Homes }),
 			On: m.Guards.AccountGuard(), Reserve: m.Guards.AccountReserve, Scoped: m.Accounts.Scoped, Now: fl.Now}).
 		MustAdd(guard.NameHolder, guard.Holder{}).MustAdd(lifecycle.SetupGuard(f, warm.Failed(fl.Dirs)))
+}
+
+// aheadPhase begins a releasing crew's fresh phase read (plan's and up's),
+// so its fetch runs beside the fleet's read; the crew's first phase check
+// takes its answer. A crew that has read the phase, or releases nothing,
+// begins none.
+func (fl *crew) aheadPhase(ctx context.Context) {
+	if fl.Releases && !fl.PhaseRead && fl.phaseAhead == nil {
+		fl.phaseAhead = lifecycle.AheadPhase(ctx, fl.Roster, fl.Dirs, fl.Now, phaseSource)
+	}
 }
 
 // The plugin skein passes every session: its hooks and the
