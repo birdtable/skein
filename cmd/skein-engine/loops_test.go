@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/cli/cmd"
@@ -31,6 +34,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/registry"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -96,10 +100,10 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 	logs := &loopLogs{state: state, errw: io.Discard}
 	t.Cleanup(func() { _ = logs.close() })
 
-	loopsWiring{commands: commands, getenv: func(string) string { return "" }, state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
+	loopsWiring{commands: commands, getenv: func(string) string { return "" }, skein: "/opt/skein", state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
 
-	if !given.Loops || given.Hook() {
-		t.Errorf("the commands were wired for %+v, want a program that runs loops and answers no hook", given)
+	if !given.Loops || given.Hook() || given.Skein != "/opt/skein" {
+		t.Errorf("the commands were wired for %+v, want a program that runs loops, answers no hook and names the skein beside it", given)
 	}
 	if registry.Up != nil || cmd.RunEngine != nil {
 		t.Error("a way to start an Engine is left wired inside the Engine")
@@ -356,6 +360,73 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	}
 	if r := p.Wait(); r.Code != 0 {
 		t.Errorf("a signal: code %d, want 0:\n%s", r.Code, r.Out())
+	}
+}
+
+// A round of a loop in this program starts an agent as skein does: the
+// session's hooks, its gh and its setup run skein, the program beside this
+// one, and never this one, which takes no arguments.
+//
+// What it costs when this fails: every agent a round starts has hooks that
+// end with a usage error, so none is briefed, bound or guarded, or no round
+// starts an agent at all.
+func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
+	t.Parallel()
+	b, home := built(t)
+	file := filepath.Join(home, "skein.toml")
+	if err := os.WriteFile(file, []byte(noAgents(home)+"hub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	clitest.Pushed(t, filepath.Join(home, "fleet", "agents", "hub"))
+	// skein's own plugin, as its setup --apply writes it: this engine's, by its own path, is nowhere
+	skein := beside(program.Path())
+	sum := sha256.Sum256([]byte(skein))
+	files, err := claude.Plugin{}.PluginFiles(hook.Plugin(skein))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range files {
+		path := filepath.Join(foldersIn(t, placed(map[string]string{"HOME": home, "XDG_DATA_HOME": filepath.Join(home, "d")})).Data, "plugins", "claude-"+hex.EncodeToString(sum[:])[:12], name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	// git asks this folder, which holds no repo, where it would ask the remote
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[url \"file://"+filepath.ToSlash(isolate.TempDir(t))+"/\"]\n\tinsteadOf = https://github.com/\n\tinsteadOf = git@"+"github.com:\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Env(loopsInsideEnv(t, home)...).Env("CLAUDE_CONFIG_DIR="+clitest.SignedIn(t, isolate.TempDir(t)), "SKEIN_FAKE_TMUX_DIR="+isolate.TempDir(t), "XDG_DATA_HOME="+filepath.Join(home, "d"),
+		"SKEIN_GH=/nonexistent/gh", "SKEIN_HATCH="+standin.Place(t, home, "hatch"), "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cancel(); p.Wait() })
+	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
+		t.Fatalf("own acme: %d", code)
+	}
+	state := stateIn(t, home)
+	var lines strings.Builder
+	for !strings.Contains(lines.String(), `"action":"started"`) && !strings.Contains(lines.String(), `"reason":"start: `) {
+		select {
+		case <-ctx.Done():
+			log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog)) // none where no round was made
+			t.Fatalf("no line of hub's within a minute; acme's log:\n%s\nits ledger:\n%s", log, lines.String())
+		case <-time.After(50 * time.Millisecond):
+		}
+		lines.Reset()
+		if err := engineclient.AtSocket(state).Ledger(ctx, "acme", event.LocalMachine(), &lines); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.Contains(lines.String(), `"action":"started"`) {
+		log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog))
+		t.Errorf("hub was not started; acme's ledger:\n%s\nits log:\n%s", lines.String(), log)
 	}
 }
 
