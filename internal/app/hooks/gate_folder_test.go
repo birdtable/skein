@@ -3,13 +3,17 @@ package hooks
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A held push is judged in the folder it runs in, which cd and git -C
@@ -62,6 +66,69 @@ func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 				t.Errorf("%q from %s: denied %q, want denied %v", c.line, c.cwd, r.Deny, c.denied)
 			}
 		})
+	}
+}
+
+// skein job runs what follows its --, so a push there is held as one is:
+// by the phase, by a deny rule of the roster's, and by the landing rule.
+//
+// What it costs when this fails: a push of a held repo, or of an unproven
+// tree, lands because the line names a job first.
+func TestAPushInASkeinJobIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, line := range []string{"skein job tests -- git push", "skein job anything -- git -C /work/shop push origin x"} {
+		w := newGuardWorld(t, "builder-2", pausedFile)
+		w.d.Remote = func(context.Context, string) (string, error) { return "acme/shop", nil }
+		if r := Gate(bashEvent(driven(line)), nil, w.d); !strings.Contains(r.Deny, "the phase is paused") {
+			t.Errorf("%q: denied %q, want the phase's refusal", line, r.Deny)
+		}
+	}
+
+	// a deny rule of the builders' kind
+	roster := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.CopyFS(roster, os.DirFS(filepath.Dir(fixtures.Roster("acme")))); err != nil {
+		t.Fatal(err)
+	}
+	kind := filepath.Join(roster, "kinds", "builder.toml")
+	b, err := os.ReadFile(kind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kind, append([]byte("deny = [\"Bash(git push --force*)\"]\n"), b...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := config.Load(config.Paths{Roster: filepath.Join(roster, "skein.toml"), Machine: fixtures.Machine()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newGuardWorld(t, "builder-2", `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`)
+	w.d.Load = func(string) (*Project, error) { return &Project{Tree: tr}, nil }
+	if r := Gate(bashEvent("skein job tests -- git push --force"), nil, w.d); !strings.Contains(r.Deny, "the roster denies") {
+		t.Errorf("a denied command in a job: denied %q, want the rule's refusal", r.Deny)
+	}
+
+	// the landing rule, on a tree nothing proves
+	w = newGuardWorld(t, "builder-2", `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`)
+	load := w.d.Load
+	w.d.Load = func(name string) (*Project, error) {
+		p, err := load(name)
+		if err == nil {
+			p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+		}
+		return p, err
+	}
+	w.d.Default = func(context.Context, string) (string, error) { return "main", nil }
+	w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) {
+		return nil, errors.New("not read here")
+	}
+	w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) {
+		return []spec.Commit{{SHA: "c3c3c3c3c3c3c3", Tree: "3333333333"}}, nil
+	}
+	w.d.Proofs = func(context.Context, *formation.Formation, time.Time, func(*formation.Formation, formation.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
+		return func(string) bool { return false }, nil
+	}
+	if r := Gate(bashEvent("skein job tests -- git push origin HEAD:main"), nil, w.d); r.Deny == "" {
+		t.Error("an unproven tree was landed from a job")
 	}
 }
 

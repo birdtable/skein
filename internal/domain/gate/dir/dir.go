@@ -3,7 +3,7 @@
 // the hook's cwd, so `git -C../other push` was held against the wrong repo.
 //
 // The line is read by go-shell's shell/bash, as the gate reads it, and not through
-// gate.Commands, which takes git's -C out with its other globals. bash.Commands gives the simple
+// gate.Commands, which takes git's -C out with its other globals. gate.Read gives the simple
 // commands in order and flat: it does not say whether a cd and the command after it are joined
 // by && or ;, or whether the cd ran in a subshell. So each command says the directory it runs in
 // when every cd before it took effect (Dir), and every other directory it may run in when one
@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-shell/shell/bash"
 	"github.com/birdtable/skein/internal/domain/gate"
 )
 
@@ -51,7 +50,7 @@ type step struct {
 // Of says where each simple command of line runs, in the order the line runs them. A line the
 // gate's reader can't read is gate.ErrUnparsed, with no command.
 func Of(line string) ([]Command, error) {
-	cmds, err := bash.Commands(line, bash.Limits{Depth: gate.MaxDepth, Bytes: gate.MaxCommand})
+	cmds, err := gate.Read(line)
 	if err != nil {
 		return nil, err
 	}

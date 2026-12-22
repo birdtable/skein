@@ -226,7 +226,7 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 	if err != nil || len(e.Denies) == 0 {
 		return "", ""
 	}
-	cmds, err := gate.Commands(in.Command)
+	cmds, err := gate.Judged(in.Command)
 	if err != nil {
 		return "", ""
 	}

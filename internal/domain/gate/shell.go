@@ -117,7 +117,7 @@ func Match(pattern string, words []string) bool {
 // rule whose literal words appear in it at all: the gate holds what it
 // can't read, so it fails closed.
 func Gated(patterns []string, line string) (rule string, command []string, err error) {
-	cmds, err := Commands(line)
+	cmds, err := Judged(line)
 	if err != nil {
 		bare := strings.ToLower(exeEnd.ReplaceAllString(line, ""))
 		for _, p := range patterns {
