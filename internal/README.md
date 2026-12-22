@@ -124,6 +124,8 @@ same session.
     clock/    time as a value: the machine's, or a test's Fake
     step/     one round or Command bounded: a panic in any of its goroutines ends it alone, and
               one past its limit is left behind, unable to act or to hold a lock
+    environ/  the environment and folder a fleet's work runs in, carried by its context, the
+              process's own where it carries none
     seam/     the one shape every extension point takes: a small ordered registry
     nearest/  the one "Did you mean": the known key closest to a typo in a config file
     redact/   gitleaks' rules, one home: what the reads hand on and the logs write
