@@ -37,7 +37,7 @@ builder-1 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
 builder-2 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
 `)
 	dryRun(t, false)
-	ctx := environ.With(t.Context(), "", os.Environ())
+	ctx := environ.With(t.Context(), "", os.Environ()) // not a child's environment: the command's own, with newProject's fakes in it
 	asked := context.WithValue(ctx, actingKey{}, &acting{agent: "builder-2", project: "acme"})
 	t.Cleanup(environ.MustBeCarried())
 	unknown := errNoCaller.Error()
@@ -195,7 +195,7 @@ func TestAFleetOpenedForNobodyIsNotAPersons(t *testing.T) { //nolint:paralleltes
 	if fl, _ := openFleet(envDirs(t), p.file); fl != nil {
 		t.Error("a fleet opened in no fleet's environment, in a process of several")
 	}
-	fl, code := openFleetIn(environ.With(t.Context(), "", os.Environ()), envDirs(t), p.file)
+	fl, code := openFleetIn(environ.With(t.Context(), "", os.Environ()), envDirs(t), p.file) // not a child's environment: the command's own, with newProject's fakes in it
 	if fl == nil {
 		t.Fatal(code)
 	}
