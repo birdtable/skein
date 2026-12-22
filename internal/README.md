@@ -186,6 +186,9 @@ same session.
     adapters/daylog/   the watch's day log: --log's file through timberjack, its one
                  importer, a new file at midnight and seven kept, and Streams, which sends the
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
+    adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
+                 fsnotify, its one importer; skein-engine waits on it for an unsent event and for
+                 its own program replaced, and looks on its own once a minute too
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
                  after a start, PutOrchestrator, PutAgentState, SeeAgent and AgentStates), each

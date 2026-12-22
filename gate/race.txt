@@ -6,6 +6,7 @@
 internal/adapters/anchor/fake
 internal/adapters/daylog
 internal/adapters/engineclient
+internal/adapters/filenotice
 internal/adapters/forge/github
 internal/adapters/gitread
 internal/adapters/launcher/fake

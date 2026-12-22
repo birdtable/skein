@@ -21,7 +21,8 @@ import (
 // dropped is no longer read, and its row stays with its text, when it went
 // and, for a drop, why, its first mark kept; another agent's or machine's
 // notes are not this agent's, and a note with no id, or let go at no time,
-// is refused. Each write is told as a move of inbox.
+// is refused. Each write is told as a move of inbox, a note newly held
+// naming its agent, which wakes the read its idle session holds.
 //
 // What it costs when this fails: a note reaches the session twice, never,
 // or out of order, or a quiet one wakes the agent; or a held note is lost
@@ -31,12 +32,12 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
 	var mu sync.Mutex
-	var told []string
+	var told, heldFor []string
 	w.Announce(func(moved []spec.Moved) {
 		mu.Lock()
 		defer mu.Unlock()
 		for _, m := range moved {
-			told = append(told, m.Table)
+			told, heldFor = append(told, m.Table), append(heldFor, m.Agent)
 		}
 	})
 	note := func(id string, after time.Duration) spec.HeldNote {
@@ -58,6 +59,11 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	if err := w.HoldNote(ctx, again); err != nil {
 		t.Fatal(err)
 	}
+	mu.Lock()
+	if want := []string{"builder-2", "builder-2", "builder-2", "hub", "builder-2", ""}; !slices.Equal(heldFor, want) {
+		t.Errorf("the notes held were told as for %q, want %q, the one held already for no one", heldFor, want)
+	}
+	mu.Unlock()
 	marks := map[string]int64{}
 	held := func(what string, want ...spec.HeldNote) {
 		t.Helper()

@@ -118,6 +118,11 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// UnsentMoved, when not nil, has the folders unsent events are kept in
+	// watched, each of fleets' made where it is not there, and is told once
+	// one of them moved. It is called again before each look, so a folder
+	// new since is watched too; nil from it is no notice (unsent.go).
+	UnsentMoved func(fleets []string) <-chan struct{}
 	// Waiting, when not nil, says how many unsent events wait and when the
 	// oldest was kept, for the line that says a delay is a delay
 	// (unsent.go).

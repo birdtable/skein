@@ -2,7 +2,12 @@ package engineclient
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -102,5 +107,64 @@ func TestTheClientReadsAFleetsInboxesPastOneAnswer(t *testing.T) {
 		if n.ID != k.notes[i].ID || n.Agent != k.notes[i].Agent {
 			t.Fatalf("FleetHeldNotes: note %d is %s's %s, want %s's %s", i, n.Agent, n.ID, k.notes[i].Agent, k.notes[i].ID)
 		}
+	}
+}
+
+// notesDoor answers a held read with one note and a hand-out with done, and
+// keeps what each asked.
+type notesDoor struct {
+	asked []string
+	asks  []spec.EngineInboxAsk
+}
+
+func (d *notesDoor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var ask spec.EngineInboxAsk
+	_ = json.NewDecoder(r.Body).Decode(&ask) //nolint:errcheck // an ask that is not its message fails the test's own reads of it
+	d.asked, d.asks = append(d.asked, r.URL.RequestURI()), append(d.asks, ask)
+	if r.URL.Path == spec.EngineInboxHandPath {
+		_ = json.NewEncoder(w).Encode(spec.EngineDone{Contract: spec.DoorVersion}) //nolint:errcheck // the client's error says it
+		return
+	}
+	_ = json.NewEncoder(w).Encode(spec.EngineInbox{Contract: spec.DoorVersion, Notes: []spec.EngineNote{{Agent: "builder-2", ID: "send-8", Seq: 8}}, More: true}) //nolint:errcheck // the client's error says it
+}
+
+// loopback is a LocalDialer to an HTTP test server.
+type loopback struct{ addr string }
+
+func (l loopback) Local(ctx context.Context, _ string) (net.Conn, error) {
+	return (&net.Dialer{}).DialContext(ctx, "tcp", l.addr)
+}
+
+func (l loopback) Until(ctx context.Context, addr string, _ time.Time) (net.Conn, error) {
+	return l.Local(ctx, addr)
+}
+
+// A read held for a note is one call, its wait and its mark in the ask, a
+// longer wait than the door holds cut to what it does, and the page it
+// answers handed on as it is; a nudge is a hand-out that names no note.
+//
+// What it costs when this fails: an idle session's wait pages through its
+// inbox or gives up before the Engine would answer it.
+func TestTheClientHoldsAReadForANoteInOneCall(t *testing.T) {
+	t.Parallel()
+	d := &notesDoor{}
+	srv := httptest.NewServer(d)
+	defer srv.Close()
+	c := New("engine", loopback{srv.Listener.Addr().String()})
+	got, err := c.NoteWithin(t.Context(), "acme", "box", "builder-2", 7, 48*time.Hour)
+	if err != nil || len(got) != 1 || got[0].Seq != 8 {
+		t.Fatalf("NoteWithin: %v, %v, want the note at mark 8", got, err)
+	}
+	if want := []string{spec.EngineInboxHeldPath + "?until=note&wait=24h0m0s"}; !slices.Equal(d.asked, want) {
+		t.Errorf("it asked %q, want %q", d.asked, want)
+	}
+	if a := d.asks[0].After; a == nil || *a != 7 {
+		t.Errorf("it asked after %v, want after 7", a)
+	}
+	if err := c.NudgeNotes(t.Context(), "acme", "box", "builder-2", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if last := d.asks[len(d.asks)-1]; d.asked[len(d.asked)-1] != spec.EngineInboxHandPath || len(last.IDs) != 0 || last.At.IsZero() {
+		t.Errorf("the nudge asked %s with %+v, want a hand-out of no note", d.asked[len(d.asked)-1], last)
 	}
 }

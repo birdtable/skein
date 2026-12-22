@@ -35,7 +35,7 @@ func (w *Writer) PutHostTimer(ctx context.Context, t spec.HostTimer) error {
 	case !slices.Contains(spec.TimerKinds(), t.Kind):
 		return fmt.Errorf("%w: %q is no kind of a Host's timer", spec.ErrRefusedRow, t.Kind)
 	}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, spec.MovedHostTimers, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO host_timers (project, machine, agent, kind, ref, fires_at, set_at, attempts)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (project, machine, agent, kind, ref) DO UPDATE SET
@@ -71,7 +71,7 @@ func (w *Writer) HostTimers(ctx context.Context, project, machine string) (out [
 // DropHostTimer is spec.HostTimers': the one row goes, and a timer that is
 // not there is no error.
 func (w *Writer) DropHostTimer(ctx context.Context, project, machine, agent, kind, ref string) error {
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, spec.MovedHostTimers, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `DELETE FROM host_timers WHERE project = ? AND machine = ? AND agent = ? AND kind = ? AND ref = ?`,
 			project, machine, agent, kind, ref)
 		if err != nil {
