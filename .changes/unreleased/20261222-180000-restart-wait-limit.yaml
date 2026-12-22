@@ -1,0 +1,3 @@
+body: |-
+    A tool call that waits out an Engine restart keeps its own time for the answer. An Engine that came back late in the 10 s wait could have the call refused as slow.
+time: 2026-12-22T18:00:00Z
