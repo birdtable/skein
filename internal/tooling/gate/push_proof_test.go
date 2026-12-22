@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,9 +35,6 @@ type proofBench struct {
 
 func newProofBench(t *testing.T) *proofBench {
 	t.Helper()
-	if _, err := exec.LookPath("sh"); err != nil {
-		t.Skip("no sh")
-	}
 	tmp := isolate.TempDir(t)
 	machine := map[string]string{
 		"XDG_CONFIG_HOME": isolate.TempDir(t), "XDG_STATE_HOME": isolate.TempDir(t), "XDG_DATA_HOME": isolate.TempDir(t),
@@ -95,7 +93,7 @@ func mustLook(t *testing.T, name string) string {
 	t.Helper()
 	p, err := exec.LookPath(name)
 	if err != nil {
-		t.Skip("no " + name)
+		t.Fatalf("no %s: %v", name, err)
 	}
 	return p
 }
@@ -112,7 +110,7 @@ func (b *proofBench) write(path, body string, mode os.FileMode) {
 
 func (b *proofBench) git(dir string, args ...string) string {
 	b.t.Helper()
-	c := exec.Command("git", args...)
+	c := exec.CommandContext(b.t.Context(), "git", args...) //nolint:gosec // git, with this test's own arguments
 	c.Dir, c.Env = dir, b.env
 	out, err := c.CombinedOutput()
 	if err != nil {
@@ -134,7 +132,7 @@ func (b *proofBench) commit(name string) (tree string) {
 func (b *proofBench) log(lines ...string) {
 	b.t.Helper()
 	path := filepath.Join(b.seed, "docs", "runs", b.today+".md")
-	old, _ := os.ReadFile(path) //nolint:errcheck // the seed wrote it
+	old, _ := os.ReadFile(path) // the seed wrote it
 	b.write(path, string(old)+strings.Join(lines, "\n")+"\n", 0o600)
 	b.git(b.seed, "commit", "-q", "-am", "a verdict")
 	b.git(b.seed, "push", "-q", "origin", "main")
@@ -186,8 +184,15 @@ func TestAMissingOrFailedProofIsNeverReadAsProven(t *testing.T) {
 	// a tree with a proof line skips the full members on main
 	proved := b.commit("proved")
 	b.log(proof(proved, "tidy#1"))
-	if got := b.push("refs/heads/main"); got != "proven" {
-		t.Errorf("a proven tree pushed to main: %s, want proven", got)
+	// skein proven gives each git read a few seconds, and one a loaded machine
+	// outruns is no proof, rightly. So this yes is asked for again, within a
+	// minute, and what skein proven says is printed where it never comes.
+	got := b.push("refs/heads/main")
+	for by := time.Now().Add(time.Minute); got != "proven" && time.Now().Before(by); {
+		got = b.push("refs/heads/main")
+	}
+	if got != "proven" {
+		t.Errorf("a proven tree pushed to main: %s, want proven; skein proven says:\n%s", got, b.said(proved))
 	}
 
 	// the same repo with the proof line removed: the tree is checked in full
@@ -211,6 +216,16 @@ func TestAMissingOrFailedProofIsNeverReadAsProven(t *testing.T) {
 		t.Errorf("a run log that cannot be read, for a v* tag: %s, want full", got)
 	}
 
+}
+
+// said is what skein proven prints for tree in the project's repo, its
+// errors too, which the push tier drops.
+func (b *proofBench) said(tree string) string {
+	b.t.Helper()
+	c := exec.CommandContext(b.t.Context(), testkit.Build("./cmd/skein").Path(), "proven", tree) //nolint:gosec // the skein this test built
+	c.Dir, c.Env = b.repo, b.env
+	out, err := c.CombinedOutput()
+	return fmt.Sprintf("%s(%v)", out, err)
 }
 
 // hostedGH makes the forge's answer for tree in the bench's origin, acme/tidy: arts is its

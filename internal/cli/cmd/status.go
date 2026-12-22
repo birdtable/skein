@@ -28,7 +28,10 @@ type StatusReport struct {
 	hooksUnread string
 	// cands is the candidates the report read, which the contexts ask takes
 	// again as they are, not found twice a round.
-	cands   []contract.Candidate
+	cands []contract.Candidate
+	// of is the agents the report was read of, the rest an older report's:
+	// none is every agent.
+	of      []string
 	Schema  int           `json:"schema"`
 	Project string        `json:"project"`
 	Agents  []AgentStatus `json:"agents"`
@@ -55,6 +58,9 @@ type StatusReport struct {
 	Roster  string `json:"roster,omitempty"`
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
+	// Engine is whether the Engine starts at login and why it is up or down,
+	// "" where none ran here.
+	Engine string `json:"engine,omitempty"`
 	// Worker is when the fleet's worker last finished a round and how far its history is taken in.
 	statusread.Worker
 	// statusBudgets is the budgets past warn_at (status_budgets.go).
@@ -110,9 +116,15 @@ type AgentStatus struct {
 	// noSession is no session record matching it, with every record read
 	// (statusread.Agent.NoSession).
 	noSession bool
+	// ledgerDown is its state unread for the Engine being down alone
+	// (statusread.Agent.LedgerDown), and rests that settleEngineless gave it
+	// a state: it runs nothing, so it has no context to read.
+	ledgerDown, rests bool
 	// idleSince is when an idle session went idle, from its record: zero
 	// when it is not idle or the record does not say.
 	idleSince time.Time
+	// says is statusread's Says, which the worker's audit reads.
+	says contract.State
 	// resumed is the note naming a session resumed outside skein, kept
 	// so the pane's reading, which writes the note again, keeps it.
 	resumed string
@@ -153,7 +165,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		return code
 	}
 	r.settleEngineless(r.everRan(d))
-	r.quietEngine()
+	resting := r.quietEngine()
 	if o.JSON {
 		if code := printJSON(r); code != 0 || r.NoList == "" {
 			return code
@@ -167,13 +179,16 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		for _, a := range r.Agents {
 			printAgent("", a)
 		}
-		printMachine(d, r.Project) // status_forge.go
+		printMachine(d, r.Project, resting) // status_forge.go
 	}
 	printWarnings(r) // status_budgets.go
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printEach(con.Note, "", r.CostLine())
 	printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
 	printEach(con.Note, "", r.Running())
+	if r.Engine != "" {
+		printEach(con.Note, "the Engine: ", []string{r.Engine})
+	}
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.needsEngine(), r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }

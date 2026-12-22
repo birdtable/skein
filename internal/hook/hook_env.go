@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -71,6 +72,14 @@ type Deps struct {
 	Screen spec.ScreenReader
 	// Engine is asked first, and its answer is the hook's; nil asks none.
 	Engine spec.EngineHook
+	// Traces is what the Engine left on disk, which says of one that is
+	// down whether it stopped by itself; nil reads none.
+	Traces spec.EngineTraces
+	// Handed is the ask the small hook program put to the Engine and handed
+	// on unanswered (hookask.EnvAsked): its error is decided on, by its
+	// deadline, and the Engine is not asked again. nil where skein's hook
+	// was run itself.
+	Handed *hookask.Handed
 	// alone is a question the engine, up but slow, did not answer, which the
 	// hook's own process answers (answerAlone): what needs the engine's
 	// counts is let through.
@@ -144,6 +153,16 @@ func (d Deps) Told(says spec.StandDownSayer) Deps {
 	return d
 }
 
+// handedFrom is the ask s, the environment's EnvAsked, hands on, nil for
+// none.
+func handedFrom(s string) *hookask.Handed {
+	h, ok := hookask.HandedFrom(s)
+	if !ok {
+		return nil
+	}
+	return &h
+}
+
 // Machine is the binary's Deps, over d, skein's folders as the run read
 // them once at its start.
 func Machine(d paths.Dirs) Deps {
@@ -158,6 +177,7 @@ func Machine(d paths.Dirs) Deps {
 		},
 		Screen:    ReadScreen,
 		Engine:    engineOf(d),
+		Traces:    tracesOf(d),
 		Redaction: hooks.RedactionOf,
 		Phase:     func(f *formation.Formation) (phase.Source, error) { return phase.SourceOf(d, f) },
 		Runs:      runlog.SourceWith(d, gitread.DefaultBranch{}),
@@ -188,6 +208,7 @@ func Machine(d paths.Dirs) Deps {
 			return plan.HoldsAt(d.State, project).ReadStoppedIn(ctx)
 		},
 	}
+	m.Handed = handedFrom(m.Env.Asked)
 	m.Load = func(name string) (*Project, error) { return loadGiven(d, name, m.Env.Roster) }
 	m.PushedRoster = func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
 		return pushedRoster(ctx, d, rosterOf{project, m.Env.Roster}, dir, src, commits)

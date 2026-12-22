@@ -12,7 +12,7 @@ package record
 // no key of the rest.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
+// ci_waits, probe_runs, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -96,6 +96,20 @@ func init() {
 			{Name: "since", Type: Time, Note: "when it was asked, or from when a run on the ref counts"},
 			{Name: "until", Type: Time, Note: "when it is given up"},
 			{Name: "created_at", Type: Time, Nullable: true, Note: "when the forge made the run"},
+		},
+	})
+	Register(Table{
+		Name: "probe_runs", Kind: Live, PrimaryKey: []string{"project", "name"},
+		Note: "one machine probe's last run and the failure episode now on, so a restart neither repeats a run nor tells a failure twice",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "name", Type: Text, Note: "the probe"},
+			{Name: "last_run_at", Type: Time, Note: "when it last ran, whatever came of it"},
+			{Name: "failing_since", Type: Time, Nullable: true, Note: "when the failure now on began; NULL while the last run that read passed"},
+			{Name: "code", Type: Integer, Note: "the exit of the episode's latest failed run, 0 outside one"},
+			{Name: "output", Type: Text, Note: "what that run wrote, redacted and capped"},
+			{Name: "unread", Type: Integer, Check: "unread >= 0", Note: "runs in a row that could not be read"},
+			{Name: "why", Type: Text, Note: "why the last of them could not"},
 		},
 	})
 	Register(Table{
@@ -260,6 +274,7 @@ func init() {
 			{Name: "last_seen_at", Type: Time, Note: "written again about once a minute while it runs"},
 			{Name: "stopped_at", Type: Time, Nullable: true, Note: "null while it runs, and for good where it ended without saying"},
 			{Name: "stop_reason", Type: Text, Nullable: true, Check: "stop_reason IN ('signal', 'command', 'replaced', 'failed')"},
+			{Name: "rested", Type: Bool, Default: new("0"), Note: "it stopped by itself, since nothing needed it; stop_reason is 'command' then"},
 		},
 	})
 	Register(Table{

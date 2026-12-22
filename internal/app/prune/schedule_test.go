@@ -44,3 +44,26 @@ func TestThePruneIsDueDailyAndHourlyOnTheFloor(t *testing.T) {
 		}
 	}
 }
+
+// The prune's timer is due at the moment Due first says one runs, a day past
+// the last or an hour while the disk is below its floor, and not a second
+// before.
+//
+// What it costs when this fails: the timer fires, the prune finds nothing
+// due, and none is set again.
+func TestThePrunesTimerComesDueWhenThePruneDoes(t *testing.T) {
+	t.Parallel()
+	last := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	for _, below := range []bool{false, true} {
+		at := Next(last, below, 24*time.Hour, time.Hour)
+		if early := Due(last, below, at.Add(-time.Second), 24*time.Hour, time.Hour, Wait{}); early != "" {
+			t.Errorf("below %v: due a second before %s: %q", below, at, early)
+		}
+		if Due(last, below, at, 24*time.Hour, time.Hour, Wait{}) == "" {
+			t.Errorf("below %v: not due at %s", below, at)
+		}
+	}
+	if at := Next(time.Time{}, false, 24*time.Hour, time.Hour); !at.IsZero() {
+		t.Errorf("never pruned, and the timer waits until %s", at)
+	}
+}

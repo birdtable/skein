@@ -69,6 +69,9 @@ type Crew struct {
 	// kept across them (live_kept.go); nil, a command's own plan, keeps
 	// nothing.
 	Lived LiveKept
+	// Again reads one agent again just before a park or a stand-down acts
+	// on what the crew read of it (again.go); nil reads nothing again.
+	Again ReadAgain
 	// PastLimit and Account are the command's --past-limit and --account:
 	// the read marks each roster agent with them, so every plan the
 	// command makes asks again.
@@ -85,6 +88,11 @@ type Crew struct {
 	// the round keeps what it read for the commands between rounds, keyed
 	// to it (snapshot.go).
 	Mark plan.Mark
+	// ReadAt is when the last read of the whole fleet ended: a read of some
+	// agents (ReadAgents) leaves it, as the rest are as old as that.
+	ReadAt time.Time
+	// among is the agents a read under way is of, nil for the whole fleet.
+	among *among
 	// listed is the last read's listing, whose sessions and whether it was
 	// read whole a kept world takes, and log the ledger as it answered the
 	// read, whose answers a kept world takes too.

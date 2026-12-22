@@ -43,11 +43,11 @@ func TestACommandInHandIsAnsweredPastTheWorkersEnd(t *testing.T) {
 		},
 	}
 	var doCtx error
-	Serve(ctx, c, "acme", func(inHand context.Context, _ spec.EngineCommand) spec.EngineApplied {
+	Serve(ctx, c, "acme", Does{Do: func(inHand context.Context, _ spec.EngineCommand) spec.EngineApplied {
 		cancel() // the Engine ends the worker now
 		doCtx = inHand.Err()
 		return spec.EngineApplied{Code: 0}
-	}, time.Millisecond, func(string, ...any) {})
+	}}, time.Millisecond, func(string, ...any) {})
 	if doCtx != nil || c.doneCtx != nil {
 		t.Errorf("the Command in hand was done on %v and answered on %v, want neither ended", doCtx, c.doneCtx)
 	}
@@ -60,7 +60,8 @@ func TestACommandInHandIsAnsweredPastTheWorkersEnd(t *testing.T) {
 }
 
 // midApply is the Engine's Commands for a worker with one Command, c7: it
-// hands c7 on the first ask and, once the worker is told to end, never again;
+// says the fleet is kept, then hands c7 on and, once the worker is told to
+// end, never again;
 // Done notes whether the context it was given had ended.
 type midApply struct {
 	taken    bool
@@ -68,7 +69,10 @@ type midApply struct {
 	answered chan spec.EngineApplied
 }
 
-func (m *midApply) Pending(ctx context.Context, _ string, _ time.Duration) (spec.EngineCommand, bool, error) {
+func (m *midApply) Pending(ctx context.Context, _ string, kept bool, _ time.Duration) (spec.EngineCommand, bool, error) {
+	if !kept {
+		return spec.EngineCommand{Command: spec.EngineSaysKept}, true, nil
+	}
 	if m.taken {
 		<-ctx.Done()
 		return spec.EngineCommand{}, false, ctx.Err()
@@ -105,12 +109,12 @@ func TestAWorkerToldToEndFinishesTheCommandInHandAndAnswersIt(t *testing.T) {
 	returned := make(chan struct{})
 	go func() {
 		defer close(returned)
-		Serve(ctx, m, "acme", func(c context.Context, _ spec.EngineCommand) spec.EngineApplied {
+		Serve(ctx, m, "acme", Does{Do: func(c context.Context, _ spec.EngineCommand) spec.EngineApplied {
 			close(applying)
 			<-finish
 			doCtx <- c.Err()
 			return spec.EngineApplied{Code: 0}
-		}, time.Millisecond, func(string, ...any) {})
+		}}, time.Millisecond, func(string, ...any) {})
 	}()
 	<-applying
 	end() // the worker is told to end while c7 is mid-apply
@@ -136,42 +140,44 @@ func TestAWorkerToldToEndFinishesTheCommandInHandAndAnswersIt(t *testing.T) {
 	}
 }
 
-// The worker's rounds ending with a Command in hand do not end Beside:
+// The worker's rounds ending with a Command in hand do not end Work:
 // it returns the rounds' answer once that Command is done and told back,
 // so the worker's process never exits before its answer.
 //
-// It fails when Beside returns as the rounds do: "returned with the
+// It fails when Work returns as the rounds do: "returned with the
 // Command in hand", its caller then waiting out the bound.
 //
 // What it costs when this fails: skein engine worker, told to end, exits
 // mid-Command and nobody answers the command that handed it on.
-func TestBesideReturnsOnceTheCommandInHandIsAnswered(t *testing.T) {
+func TestWorkReturnsOnceTheCommandInHandIsAnswered(t *testing.T) {
 	t.Parallel()
 	m := &midApply{doneCtx: make(chan error, 1), answered: make(chan spec.EngineApplied, 1)}
 	applying, finish := make(chan struct{}), make(chan struct{})
 	code := make(chan int, 1)
 	go func() {
-		code <- Beside(t.Context(), Serving(m, "acme", func(context.Context, spec.EngineCommand) spec.EngineApplied {
-			close(applying)
-			<-finish
-			return spec.EngineApplied{Code: 0}
-		}, time.Millisecond, func(string, ...any) {}), func(context.Context) int {
+		code <- Work(t.Context(), func(asking context.Context, keeps func(bool)) {
+			Serve(asking, m, "acme", Does{Do: func(context.Context, spec.EngineCommand) spec.EngineApplied {
+				close(applying)
+				<-finish
+				return spec.EngineApplied{Code: 0}
+			}, Keeps: keeps}, time.Millisecond, func(string, ...any) {})
+		}, func(context.Context) int {
 			<-applying
 			return 3 // the rounds end while c7 is mid-apply
 		})
 	}()
 	select {
 	case <-code:
-		t.Fatal("Beside returned with the Command in hand")
+		t.Fatal("Work returned with the Command in hand")
 	case <-time.After(100 * time.Millisecond):
 	}
 	close(finish)
 	select {
 	case got := <-code:
 		if got != 3 || len(m.answered) != 1 {
-			t.Errorf("Beside returned %d with %d answers, want the rounds' 3 after c7's answer", got, len(m.answered))
+			t.Errorf("Work returned %d with %d answers, want the rounds' 3 after c7's answer", got, len(m.answered))
 		}
 	case <-time.After(3 * time.Second):
-		t.Error("Beside did not return once the Command in hand was answered")
+		t.Error("Work did not return once the Command in hand was answered")
 	}
 }

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,7 +34,7 @@ func (w wakeJobs) JobRuns(context.Context, spec.JobRunsAsk) ([]spec.JobRun, erro
 // What it costs when this fails: a person asking what happened last night is
 // sent to a second command, a script's JSON holds a line that is not JSON,
 // or an agent starts the Engine, which only a person does.
-func TestAReadOfThePastStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and EngineJobHistory
+func TestAReadOfThePastStartsTheEngine(t *testing.T) { // serial: it swaps EngineDoor, launchd and EngineJobHistory
 	p := newProject(t, asleepRoster)
 	roster := strings.Replace(asleepRoster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+filepath.ToSlash(p.home)+"\"\n", 1)
 	if err := os.WriteFile(p.file, []byte(roster), 0o600); err != nil { // a Windows path's backslashes are escapes in TOML
@@ -61,7 +62,7 @@ func TestAReadOfThePastStartsTheEngine(t *testing.T) { //nolint:paralleltest // 
 			{who: "agent", agent: "hub"},
 			{who: "person, the Engine up", up: true},
 		} {
-			t.Run(c.name+" by "+k.who, func(t *testing.T) { //nolint:paralleltest // serial: as its test
+			t.Run(c.name+" by "+k.who, func(t *testing.T) { // serial: as its test
 				unit, door := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}, &fakeDoor{}
 				if k.up {
 					door.upAt = 1
@@ -167,5 +168,69 @@ func TestStatusSettlesARestingAgentWithNoEngine(t *testing.T) {
 		if got := r.Agents[0]; got.State != string(c.want) || (got.Why == "") != (c.want != contract.Unknown) {
 			t.Errorf("%s: %s, why %q, want %s", c.name, got.State, got.Why, c.want)
 		}
+	}
+}
+
+// Usage and the report of a person whose Engine can't be started still
+// print, exit 0, and say on stderr why the Engine's part is unread and how to
+// start it, --json too; the job history, which is nothing without the
+// Engine, is not ready.
+//
+// What it costs when this fails: a broken Engine takes the whole morning
+// report with it, or the report's gaps are never said.
+func TestAReadGoesOnWhereTheEngineCantBeStarted(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and EngineJobHistory
+	p := newProject(t, asleepRoster)
+	roster := strings.Replace(asleepRoster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+filepath.ToSlash(p.home)+"\"\n", 1)
+	if err := os.WriteFile(p.file, []byte(roster), 0o600); err != nil { // a Windows path's backslashes are escapes in TOML
+		t.Fatal(err)
+	}
+	d := paths.Dirs{Home: p.home, State: isolate.TempDir(t), Config: isolate.TempDir(t)}
+	swap(t, &launchdHere, true)
+	engineHere(t, &fakeDoor{}, &fakeEngineUnit{stateErr: errors.New("no session")})
+	swap(t, &EngineJobHistory, func(string) spec.JobHistory { return wakeJobs{unit: &fakeEngineUnit{}} })
+	for _, c := range []struct {
+		name string
+		code int
+		run  func() int
+	}{
+		{"usage", 0, func() int { return Usage(t.Context(), d, UsageOptions{File: p.file}) }},
+		{"usage --json", 0, func() int { return Usage(t.Context(), d, UsageOptions{File: p.file, JSON: true}) }},
+		{"report", 0, func() int { return MorningReport(d, ReportOptions{File: p.file}) }},
+		{"report --json", 0, func() int { return MorningReport(d, ReportOptions{File: p.file, JSON: true}) }},
+		{"job history", ending.Code(ending.NotReady), func() int { return JobHistory(t.Context(), d, JobHistoryOptions{}) }},
+	} {
+		out, code := capture(t, c.run)
+		if code != c.code || !strings.Contains(out, "could not be started") || !strings.Contains(out, "Start it: skein engine start") {
+			t.Errorf("%s: exit %d, want %d and why the Engine did not start:\n%s", c.name, code, c.code, out)
+		}
+		if c.code == 0 && !strings.Contains(out, "unread: ") {
+			t.Errorf("%s does not say its part is unread:\n%s", c.name, out)
+		}
+	}
+}
+
+// Where no Engine has run, the bindings read as none and the ledger alone is
+// unread for it: such an agent is settled too, with no context to read and no
+// word of its held notes; its own other notes stay, and a ledger unread for
+// another fault settles nothing.
+//
+// What it costs when this fails: status on a new machine calls every agent
+// unknown and warns of an Engine nothing needs.
+func TestStatusSettlesAnAgentWhereNoEngineHasRun(t *testing.T) {
+	t.Parallel()
+	const why = "no live session record, and its transcript was not read"
+	held := "held: held notes unread: " + spec.ErrEngineNeverRan.Error()
+	r := StatusReport{Unread: []string{"the agents' contexts: " + spec.ErrEngineNeverRan.Error()},
+		Agents: []AgentStatus{{Name: "hub", State: string(contract.Unknown), Why: why, noSession: true, ledgerDown: true, ContextLimit: 1000, Note: "adopted; " + held}}}
+	r.settleEngineless(func(string) spec.Tri { return spec.No })
+	resting := r.quietEngine()
+	a := r.Agents[0]
+	if a.State != string(contract.NotStarted) || a.Why != "" || a.Note != "adopted" || a.contextText() != "no context" || !resting || len(r.Unread) != 0 {
+		t.Errorf("%s, why %q, note %q, %q, resting %v, unread %q", a.State, a.Why, a.Note, a.contextText(), resting, r.Unread)
+	}
+	r = StatusReport{Agents: []AgentStatus{{Name: "hub", State: string(contract.Unknown), Why: why, noSession: true, Note: held}}}
+	r.settleEngineless(func(string) spec.Tri { return spec.No })
+	if resting := r.quietEngine(); resting || r.Agents[0].State != string(contract.Unknown) || r.Agents[0].Note != held {
+		t.Errorf("a ledger unread for another fault: %s, note %q, resting %v", r.Agents[0].State, r.Agents[0].Note, resting)
 	}
 }

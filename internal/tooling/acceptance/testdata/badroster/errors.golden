@@ -38,7 +38,7 @@ warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from be
 exit 1
 --- stdout
 --- stderr
-error: $ROOT/skein.toml:6: cap: cannot decode TOML string into a value of type int
+error: $ROOT/skein.toml:6: cap: a string given for an integer
 === 6. wrong type for a list (kinds/builder.toml)
 exit 1
 --- stdout

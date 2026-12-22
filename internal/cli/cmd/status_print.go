@@ -22,7 +22,7 @@ func paint(s string) string {
 }
 
 func printAgent(prefix string, a AgentStatus) {
-	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(read.ContextText(a.Context, a.ContextLimit, a.ContextRise)+a.columns())
+	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(a.contextText()+a.columns())
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}
@@ -35,6 +35,15 @@ func printAgent(prefix string, a AgentStatus) {
 		con.Info("%s", con.Attn(strings.Repeat(" ", len(prefix))+"config changed since its start ("+shortHash(c.Started)+" → "+shortHash(c.Now)+"): "+what))
 	}
 	printEach(con.Note, strings.Repeat(" ", len(prefix)), a.details())
+}
+
+// contextText is a's context, none where status knows it runs nothing with
+// the Engine down (settleEngineless).
+func (a AgentStatus) contextText() string {
+	if a.rests {
+		return "no context"
+	}
+	return read.ContextText(a.Context, a.ContextLimit, a.ContextRise)
 }
 
 // printTree draws the formation from the operator down, through each lead to its agents.

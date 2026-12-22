@@ -11,11 +11,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -64,6 +64,12 @@ type Fleets struct {
 	// taken is told, without waiting, each time a fleet's database is
 	// opened, so its agents' folders are weighed at once (weigh.go).
 	taken chan struct{}
+	// timed is told, without waiting, each time a fleet's timers may have
+	// moved: one set or dropped, or its database opened (clock.go).
+	timed chan struct{}
+	// fresh is told, without waiting, each time a fleet's database is
+	// opened, so its unsent events' folder is watched (unsent.go).
+	fresh chan struct{}
 	// say, where set, is told what the engine logs of a fleet's database,
 	// such as a transaction that held its writer long.
 	say  func(format string, a ...any)
@@ -73,9 +79,11 @@ type Fleets struct {
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool
 	refused map[string]string
-	// onCall is each fleet not owned that a Command put on call, by name:
-	// its roster and until when its worker is listed.
-	onCall map[string]called
+	// reached is each fleet a Command gave a worker, by name, until it is
+	// owned (Reach), and keptMoved, where set, is told each fleet owned or
+	// let go, with mu held: it must not call back.
+	reached   map[string]spec.Fleet
+	keptMoved func(fleet string)
 
 	// The machine's database, what backs a database up and what exports a
 	// fleet's; copying is held, for reading, while a backup or an export
@@ -88,6 +96,13 @@ type Fleets struct {
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex
+	// tidying is whether the sweep runs now, a compaction among its work,
+	// and need what the last ask of the rest found (rest.go).
+	tidying atomic.Bool
+	need    atomic.Pointer[need]
+	// lastRound is the last round a fleet's worker told, nil where the
+	// engine runs no worker.
+	lastRound func(fleet string) (spec.EngineRound, bool)
 
 	// stream is the owned fleets' commits, as each one's writer announces
 	// them (stream.go).
@@ -98,29 +113,21 @@ type Fleets struct {
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
-		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, onCall: map[string]called{}}
+		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, reached: map[string]spec.Fleet{}}
 	f.stream = newStream(f.ownedNames)
-	f.taken = make(chan struct{}, 1)
+	f.taken, f.timed, f.fresh = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }
 
-// called is a fleet on call: its roster, its worker's environment, and
-// until when its worker is listed.
-type called struct {
-	file  string
-	env   map[string]string
-	until time.Time
-}
-
-// OnCall puts the fleet name, whose roster is file, on call: its worker,
-// run in env over the engine's own, is listed for spec.EngineCommandBound
-// from now, by when it has taken the Command that put it there, answers its
-// Commands alone and makes no round. Each Command renews it. A fleet owned
-// with file has its own worker, so nothing changes; one owned with another
-// file, or on call with another file or environment, is refused, as is a
-// name or file Own refuses: a fleet off the list is refused naming that cause
-// and the line that hands it to the Engine.
-func (f *Fleets) OnCall(name, file string, env map[string]string) error {
+// Reach gives the fleet name a worker for a Command from the roster file,
+// where it has none: the worker every fleet has, started in env over the
+// engine's own and listed until the engine stops or a fleet of that name is
+// owned and let go. It makes no round while the fleet is not owned, and runs
+// each Command from its own caller's roster and in its environment, so one
+// worker serves every caller, whatever shell or folder each is in. A fleet
+// owned with file has its worker, so nothing changes; one owned with another
+// file is refused, as is a name or file Own refuses.
+func (f *Fleets) Reach(name, file string, env map[string]string) error {
 	if err := ownable(name, file); err != nil {
 		return err
 	}
@@ -132,14 +139,24 @@ func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 		}
 		return nil
 	}
-	if c, ok := f.onCall[name]; ok && f.now().Before(c.until) {
-		if c.file != file || !maps.Equal(c.env, env) {
-			// a command from another roster file or environment holds it on call for a minute
-			return errors.New(reasons.OffTheList(name, filepath.Dir(file)))
-		}
+	if _, ok := f.reached[name]; !ok {
+		f.reached[name] = spec.Fleet{Name: name, File: file, Env: maps.Clone(env)}
 	}
-	f.onCall[name] = called{file: file, env: maps.Clone(env), until: f.now().Add(spec.EngineCommandBound)}
 	return nil
+}
+
+// tellsKept has tell told each fleet owned or let go from now on (moved).
+func (f *Fleets) tellsKept(tell func(fleet string)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.keptMoved = tell
+}
+
+// moved tells keptMoved that name is owned now, or let go; f.mu is held.
+func (f *Fleets) moved(name string) {
+	if f.keptMoved != nil {
+		f.keptMoved(name)
+	}
 }
 
 // Own owns the fleet fl, whose roster is fl.File: an absolute, clean path
@@ -221,6 +238,8 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 	}
 	f.owned[fl.Name] = spec.EngineFleet{Name: fl.Name, File: fl.File, Since: f.now().UTC()}
 	f.env[fl.Name] = fl.Env
+	delete(f.reached, fl.Name)
+	f.moved(fl.Name)
 	return nil
 }
 
@@ -280,6 +299,7 @@ func (f *Fleets) letGoUnlisted(byName map[string]spec.Fleet, say func(format str
 		}
 		delete(f.owned, name)
 		delete(f.env, name)
+		f.moved(name)
 		say("%s is off the list of fleets this engine owns, or listed anew, so it is let go", name)
 		if err := f.closeOne(name); err != nil {
 			say("%s is let go, and its database did not close: %v", name, err)
@@ -309,24 +329,17 @@ func (f *Fleets) ownListed(listed []spec.Fleet, say func(format string, a ...any
 }
 
 // Workers is every fleet owned, as its worker runs it: by name, with its
-// roster and the environment it was listed with; then each fleet on call
-// and not owned, until its time is up.
+// roster and the environment it was listed with, kept; then each fleet a
+// Command gave a worker (Reach), not kept.
 func (f *Fleets) Workers() ([]spec.Fleet, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make([]spec.Fleet, 0, len(f.owned)+len(f.onCall))
+	out := make([]spec.Fleet, 0, len(f.owned)+len(f.reached))
 	for _, o := range f.list() {
-		out = append(out, spec.Fleet{Name: o.Name, File: o.File, Env: f.env[o.Name]})
+		out = append(out, spec.Fleet{Name: o.Name, File: o.File, Env: f.env[o.Name], Kept: true})
 	}
-	now := f.now()
-	for _, name := range slices.Sorted(maps.Keys(f.onCall)) {
-		c := f.onCall[name]
-		_, owned := f.owned[name]
-		if owned || !now.Before(c.until) {
-			delete(f.onCall, name)
-			continue
-		}
-		out = append(out, spec.Fleet{Name: name, File: c.file, Env: maps.Clone(c.env), OnCall: true})
+	for _, name := range slices.Sorted(maps.Keys(f.reached)) {
+		out = append(out, f.reached[name])
 	}
 	return out, nil
 }
@@ -357,6 +370,7 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 	}
 	delete(f.owned, name)
 	delete(f.env, name)
+	f.moved(name)
 	// The row goes first: shut lets f.mu go while the database closes, and
 	// follow would own a fleet still listed again.
 	var errs []error
@@ -433,12 +447,21 @@ func (f *Fleets) Ledger(ctx context.Context, name string, write bool) (door.Rows
 	return f.handOut(ctx, name, db), nil
 }
 
-// opened tells the weighing, without waiting, that a fleet's database was
-// opened, so its agents' folders are weighed now, not at the next tick
-// (weigh.go).
+// opened tells the loops that a fleet's database was opened: the weighing,
+// so its agents' folders are weighed now, not at the next tick (weigh.go),
+// the clock, so its timers are read (clock.go), and the take-in, so its
+// unsent events' folder is watched (unsent.go).
 func (f *Fleets) opened() {
+	tellNow(f.taken)
+	f.timersMoved()
+	tellNow(f.fresh)
+}
+
+// tellNow wakes the loop that waits on ch, without waiting on it: a wake it
+// has not taken yet stands for this one too.
+func tellNow(ch chan<- struct{}) {
 	select {
-	case f.taken <- struct{}{}:
+	case ch <- struct{}{}:
 	default:
 	}
 }

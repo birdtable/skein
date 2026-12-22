@@ -39,6 +39,28 @@ type Rounds struct {
 	mu     sync.Mutex
 	kept   []spec.EngineRound
 	served []spec.EngineRound
+	audit  *spec.EngineAudit
+}
+
+// Audit keeps what the worker's audits have found so far, told with its
+// rounds.
+func (r *Rounds) Audit(found *spec.EngineAudit) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.audit = found
+}
+
+// Audited is what Audit last kept, nil for none.
+func (r *Rounds) Audited() *spec.EngineAudit {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.audit
 }
 
 // Round is one round being measured, from Start to End: nil measures
@@ -57,6 +79,7 @@ type Round struct {
 	command bool // a command served, kept among the served, not the rounds
 	// failed is why the round failed (Fail); a served command keeps it empty
 	failed string
+	waits  string // Waits
 }
 
 // Start begins measuring a round run for why.
@@ -106,6 +129,17 @@ func (rd *Round) Fail(err error) {
 	}
 }
 
+// Waits says what a later round would do by itself, "" for nothing.
+func (rd *Round) Waits(what string) {
+	if rd == nil {
+		return
+	}
+	if len(what) > whyKept {
+		what = strings.ToValidUTF8(what[:whyKept], "")
+	}
+	rd.waits = what
+}
+
 // End ends the round and its step, and keeps it among the last RoundsKept.
 func (rd *Round) End() {
 	if rd == nil {
@@ -116,7 +150,7 @@ func (rd *Round) End() {
 	rd.endStep(now)
 	spent, asked := runcost.Read(r.CPU).Since(rd.spent), r.asked()
 	out := spec.EngineRound{At: now.UTC(), Why: rd.why, WallMS: ms(now.Sub(rd.start)), AllocBytes: spent.AllocBytes, GCCPUMS: ms(spent.GCCPU),
-		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Children: spent.Children, Starts: spent.Starts}
+		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Waits: rd.waits, Children: spent.Children, Starts: spent.Starts}
 	if spent.CPUErr != nil {
 		out.Unread = append(out.Unread, "cpu: "+spent.CPUErr.Error())
 	} else {

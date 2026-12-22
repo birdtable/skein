@@ -34,11 +34,10 @@ const (
 // pending commands, the given copies and the ledger do.
 const EngineFleetQuery = "fleet"
 
-// OnCallQueue is what a worker on call asks by for fleet's Commands. A
-// Command for a fleet the Engine does not own is held under it, so the
-// fleet's own worker, let go a moment before and ending, never takes one it
-// would not live to answer.
-func OnCallQueue(fleet string) string { return fleet + "@on-call" }
+// EngineKeptQuery is the query key by which a fleet's worker, asking for
+// its next Command, says whether it takes its fleet to be kept: "true" or
+// "false". The engine answers at once where that is not so any more.
+const EngineKeptQuery = "kept"
 
 // EngineStartWait is how long skein engine start waits, after it has the
 // service manager start the Engine, for its socket to answer "up".

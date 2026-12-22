@@ -170,3 +170,94 @@ func TestTheSafetyRoundIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// What it costs when this fails: the Engine stops sooner than its owner set,
+// between two commands typed in a row, or never.
+func TestRestAfterIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]time.Duration{
+		"":                                5 * time.Minute,
+		"[engine]\nrest_after = \"1h\"\n": time.Hour,
+	} {
+		if c, err := ParseConfig("machine.toml", []byte(body)); err != nil || c.Engine.Rests() != want {
+			t.Errorf("%q: %s, %v; want %s", body, c.Engine.Rests(), err, want)
+		}
+	}
+	for _, v := range []string{"5s", "soon", "0s"} {
+		if _, err := ParseConfig("machine.toml", []byte("[engine]\nrest_after = \""+v+"\"\n")); err == nil || !strings.Contains(err.Error(), `engine.rest_after "`+v+`"`) {
+			t.Errorf("rest_after = %q: %v, want it refused by name", v, err)
+		}
+	}
+}
+
+// [engine] silence_read is how long a working agent goes unheard before it
+// is read: two minutes unset, a time of 10s or more, off for none; anything
+// else refused, naming the key.
+//
+// What it costs when this fails: a typo turns the read off, and an agent
+// that hung reads as working.
+func TestTheSilenceReadIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]time.Duration{
+		"":                                   2 * time.Minute,
+		"[engine]\nsilence_read = \"5m\"\n":  5 * time.Minute,
+		"[engine]\nsilence_read = \"off\"\n": 0,
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if got := c.Engine.SilenceReads(); err != nil || got != want {
+			t.Errorf("%q: %s %v, want %s", body, got, err, want)
+		}
+	}
+	for _, v := range []string{"5s", "never", "0", "10500ms"} {
+		body := "[engine]\nsilence_read = \"" + v + "\"\n"
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), `engine.silence_read "`+v+`"`) {
+			t.Errorf("%q: %v, want it refused", body, err)
+		}
+	}
+}
+
+// [engine] audit_read is the time between a fleet's audits: six hours
+// unset, a time of a minute or more, off for none; anything else refused,
+// naming the key.
+//
+// What it costs when this fails: a typo turns the audit off, and its count
+// of zero is read as no event lost.
+func TestTheAuditReadIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]time.Duration{
+		"":                                 6 * time.Hour,
+		"[engine]\naudit_read = \"1h\"\n":  time.Hour,
+		"[engine]\naudit_read = \"off\"\n": 0,
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if got := c.Engine.AuditReads(); err != nil || got != want {
+			t.Errorf("%q: %s %v, want %s", body, got, err, want)
+		}
+	}
+	for _, v := range []string{"5s", "never", "0", "10500ms"} {
+		body := "[engine]\naudit_read = \"" + v + "\"\n"
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), `engine.audit_read "`+v+`"`) {
+			t.Errorf("%q: %v, want it refused", body, err)
+		}
+	}
+}
+
+// [engine] http_hook is off unless a person names a port, and a port no
+// program of a person's may take, or that is none, is refused by its key.
+//
+// What it costs when this fails: the Engine listens on a port nobody asked
+// for, or a mistyped one turns the option off without a word.
+func TestTheHTTPHookIsOffUnlessAPortIsNamed(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]int{"": 0, "[engine]\n": 0, "[engine]\nhttp_hook = 48417\n": 48417} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if err != nil || c.Engine.HTTPHookPort() != want {
+			t.Errorf("%q: port %d, %v, want %d", body, c.Engine.HTTPHookPort(), err, want)
+		}
+	}
+	for _, port := range []string{"0", "-1", "80", "65536"} {
+		if _, err := ParseConfig("machine.toml", []byte("[engine]\nhttp_hook = "+port+"\n")); err == nil || !strings.Contains(err.Error(), "engine.http_hook") {
+			t.Errorf("http_hook = %s: %v, want engine.http_hook refused", port, err)
+		}
+	}
+}

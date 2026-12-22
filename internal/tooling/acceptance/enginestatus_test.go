@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
-
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // statusEngine is what `skein status --json` says of each agent's row in
@@ -45,24 +45,21 @@ type statusEngine struct {
 // down with it.
 func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	t.Parallel()
-	dir, env, run := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
+	dir, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil { // as up --apply --watch's hand-over has it
-		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
-	}
+	keptByTheEngine(t, dir, env, run)
+	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
@@ -70,11 +67,11 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 			break
 		}
 		if !errors.Is(err, spec.ErrNoAgentState) {
-			t.Fatalf("builder's sign of life: %v\nthe Engine said:\n%s", err, engine.Out())
+			t.Fatalf("builder's sign of life: %v\nthe Engine said:\n%s", err, enginetest.Output(env))
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("no row for builder within 2 minutes of up: the Engine said:\n%s", engine.Out())
+			t.Fatalf("no row for builder within 2 minutes of up: the Engine said:\n%s", enginetest.Output(env))
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -101,9 +98,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 		t.Errorf("status with the Engine running says it is unread: %s", u)
 	}
 
-	if r := engine.Stop(); r.Code != 0 {
-		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
-	}
+	enginetest.Stop(t, env)
 	down := status("the Engine stopped")
 	for _, a := range down.Agents {
 		if a.Name == "builder" && a.Engine != nil {

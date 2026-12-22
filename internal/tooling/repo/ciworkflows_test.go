@@ -331,13 +331,34 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	// verdict hands its needs to birdtable/ci's verdict, which uploads proved-tree-<tree> when the
 	// whole tree of a drain or the merge queue is green
 	verdict := strings.Join(jobs["verdict"], "\n")
-	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true", "drain-needs-label: ci:full", "own-ci: true"} {
+	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", ciVerdictNeeds, "proof: true", "drain-needs-label: ci:full", "own-ci: true"} {
 		if !strings.Contains(verdict, want) {
 			t.Errorf("test.yml's verdict lacks %q", want)
 		}
 	}
 	if strings.Contains(wf, "GOPRIVATE") {
 		t.Error("test.yml fetches a module privately: every module skein needs is public")
+	}
+}
+
+// ciVerdictNeeds is what verdict reads: on a draft labelled ci:full, one failed need named for why
+// in place of the call, whose every test job go-lib skips on a draft while it ends green.
+const ciVerdictNeeds = `needs: >-
+            ${{ github.event.pull_request.draft == true && contains(github.event.pull_request.labels.*.name, 'ci:full')
+            && '{"draft: no test ran":{"result":"failure","outputs":{}}}' || toJSON(needs) }}`
+
+// A draft labelled ci:full calls go-lib, which skips every test job on a draft, so its verdict is
+// red and says so; the skip stays, so a parked draft takes no test runner.
+//
+// What it costs when this fails: a run that tested nothing reads as a proof of its head.
+func TestADraftLabelledCiFullDoesNotPass(t *testing.T) {
+	t.Parallel()
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	if !strings.Contains(strings.Join(jobs["verdict"], "\n"), ciVerdictNeeds) {
+		t.Error("test.yml's verdict is green on a draft labelled ci:full, where no test ran")
+	}
+	if ciKey(jobs["ci"], "draft") != "" || strings.Contains(strings.Join(jobs["ci"], "\n"), "\n      draft:") {
+		t.Error("test.yml's go-lib call sets draft:, so a parked draft takes test runners")
 	}
 }
 
@@ -823,7 +844,8 @@ func TestEveryPackageIsInOneDomain(t *testing.T) {
 	}
 }
 
-// The hook gate lists the C files of what cmd/skein links outside the standard library, with cgo
+// The hook gate lists the C files of what cmd/skein, cmd/skein-plain and
+// cmd/skein-hook link outside the standard library, with cgo
 // on whatever the host's default, builds with it off, and reads back from the binary that it was
 // off. A failed step ends the command: a bare `;` would drop the C-file check's exit status. The
 // list's format is templated twice, in the call to member and in member, so it is escaped twice:
@@ -843,9 +865,9 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 		}
 	}
 	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
-	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain)")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook)")
 	if !found || !closed {
-		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's and cmd/skein-plain's, with cgo on")
+		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's, cmd/skein-plain's and cmd/skein-hook's, with cgo on")
 	}
 	for pass := range 2 {
 		tmpl, err := template.New("format").Parse(format)
@@ -905,7 +927,7 @@ func TestTheVerdictPassesOnlyWhatWasToRun(t *testing.T) {
 	if !strings.Contains(verdict, "drain-needs-label: ci:full") || strings.Contains(verdict, "run: |") {
 		t.Error("test.yml's verdict does not fail a push to a ready drain without ci:full by drain-needs-label, or has a step of its own")
 	}
-	if !strings.Contains(verdict, "needs: ${{ toJSON(needs) }}") || ciKey(jobs["verdict"], "needs") != "[ci]" {
+	if !strings.Contains(verdict, ciVerdictNeeds) || ciKey(jobs["verdict"], "needs") != "[ci]" {
 		t.Error("test.yml's verdict does not read the result of the call it needs")
 	}
 }

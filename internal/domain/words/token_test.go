@@ -17,6 +17,7 @@ func TestEveryRefusalEndsOnItsReasonLine(t *testing.T) {
 	t.Parallel()
 	want := map[reasons.Token]string{
 		reasons.CauseEngineDown:       "reason: engine_down · retry: no",
+		reasons.CauseEngineRested:     "reason: engine_rested · retry: no",
 		reasons.CauseEngineSlow:       "reason: engine_slow · retry: safe",
 		reasons.CauseEngineRestarting: "reason: engine_restarting · retry: safe",
 		reasons.CauseEngineUnread:     "reason: engine_unread · retry: safe",

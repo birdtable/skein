@@ -21,12 +21,12 @@ carries main. A push of a `v*` tag, and `SKEIN_PREPUSH=full`, is full too.
 tree, naming a package that differs; then the fuzz targets for a minute each,
 govulncheck, the secret scan over the history, and a build of the last tag.
 
-`hook-p99`, in `task verify`, holds `skein hook claude PreToolUse` to a p99 under 300 ms over 101
-cold starts, or says "not measured: load".
+`hook-p99`, in `task verify`, holds `skein-hook hook claude PreToolUse`, the small hook program,
+to a p99 under 300 ms over 101 cold starts, or says "not measured: load".
 
-`hook-gate`, in `task verify`, and in test.yml as a job `test` waits on (a drain, a tree-wide change, and a change to `cmd/` or `internal/hook/`), holds the hook binary built as the release builds
-it (`CGO_ENABLED=0`, `-trimpath`, `-s -w`): no package it links holds C files, it is under 34 MB,
-and the best of 21 cold starts is under 50 ms. The best, not a
+`hook-gate`, in `task verify`, and in test.yml as a job `test` waits on (a drain, a tree-wide change, and a change to `cmd/` or `internal/hook/`), holds the hook program, `cmd/skein-hook`, built as the release builds
+it (`CGO_ENABLED=0`, `-trimpath`, `-s -w`): no package it, `cmd/skein` or `cmd/skein-plain` links
+holds C files, it is under 12 MB, and the best of 21 cold starts is under 50 ms. The best, not a
 p99, is judged because a busy runner slows a start and never speeds one, so a start over the limit
 in every run is the binary's own; 50 ms is about fifteen times the 3 ms a quiet box measures, which
 a hosted runner's noise stays under and a DuckDB init or a sleep in main does not. It says the size
@@ -79,6 +79,19 @@ over its limit is red, and a test member names its slowest tests. With the 1-min
 said, "over budget, load unknown on this system, not judged", and is not red. A limit only falls:
 a rise needs a line `budget <id>: <reason>` in the change file, which the `budget-rise` member
 checks.
+
+## The silent budget
+
+What a quiet fleet costs while nothing happens in it: CPU at rest, wake-ups, processes per tool
+call, rows an hour and memory. Each figure's limit and the design's target are in
+`internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
+`gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
+in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
+held.
+
+A limit only falls: the change that earns it lowers the number in `silent.json`, to what the run
+measured plus its noise. A new figure comes with a judge and a planted regression its control goes
+red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs.
 
 ## Which packages a push tests
 

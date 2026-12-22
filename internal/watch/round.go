@@ -47,9 +47,12 @@ type Deps struct {
 	// fleet that failed: it tells them and closes no notice of anything
 	// else, which it could not see.
 	Only bool
-	// ContextUnread names the agents whose context the round did not read:
+	// ContextUnread names the agents whose context, or state, the round did not read:
 	// it finds no warning of theirs, and closes none.
 	ContextUnread map[string]bool
+	// QuietUnread names the agents whose folder the round left unread
+	// (Quiet): as ContextUnread, for their quiet notices.
+	QuietUnread map[string]bool
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
@@ -110,7 +113,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	var failed []error
 	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices, Unattended: d.Unattended, Tell: d.Tell,
 		Keep: func(n spec.Notice) bool {
-			return d.Only || kept(n.Ask, findings, now) || unreadContext(n.Ask, d.ContextUnread)
+			return d.Only || kept(n.Ask, findings, now) || unreadOf(n.Ask, ContextNear, d.ContextUnread) || unreadOf(n.Ask, QuietOnLive, d.QuietUnread)
 		},
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
 			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)
@@ -204,12 +207,12 @@ func kept(key string, findings []Finding, now time.Time) bool {
 	return true
 }
 
-// unreadContext is whether the ask key is an agent's context warning and
-// the round did not read that agent's context: finding none says nothing of
-// the climb, so its rows stay until a round reads it.
-func unreadContext(key string, unread map[string]bool) bool {
+// unreadOf is whether the ask key is an agent's finding of kind and the
+// round did not read what that kind is found from: finding none says nothing
+// of it, so its rows stay until a round reads it.
+func unreadOf(key, kind string, unread map[string]bool) bool {
 	agent, rest, ok := strings.Cut(key, "|")
-	return ok && strings.HasPrefix(rest, ContextNear+"|") && unread[agent]
+	return ok && strings.HasPrefix(rest, kind+"|") && unread[agent]
 }
 
 // noteID names the note that tells rows: the same for the same rows however

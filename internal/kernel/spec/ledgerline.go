@@ -81,6 +81,15 @@ const (
 	// and Compacted. No plan reads either.
 	LedgerSwept     = "swept"
 	LedgerCompacted = "compacted"
+	// LedgerRested is the Engine's own stop, since nothing needed it:
+	// facts/ledger's Rested. No plan reads it.
+	LedgerRested = "rested"
+	// LedgerJobTaken is one hold of a heavy job's slot, written as skein job
+	// lets it go. It names no agent.
+	LedgerJobTaken = "job taken"
+	// LedgerMissed is an event the Engine was never told of, its agent's, as
+	// the audit found it. No plan reads it.
+	LedgerMissed = "event missed"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:

@@ -6,8 +6,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -88,5 +90,34 @@ func TestTheLogTailReadsBackAcrossItsDays(t *testing.T) {
 	}
 	if lines, err := tr.LogTail(50); slices.Contains(lines, "panic: a test") || err != nil {
 		t.Errorf("the panic file read as a day of the log: %q %v", lines, err)
+	}
+}
+
+// What the Engine writes as it stops is what a client reads with it down;
+// a folder it never wrote in has no last stop, and a torn file is an error.
+//
+// What it costs when this fails: a person can't tell an Engine that stopped
+// by itself from one that fell.
+func TestLastStopIsWhatTheEngineLeft(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	tr := engineclient.TracesAt(state)
+	if s, ran, err := tr.LastStop(); ran || err != nil {
+		t.Errorf("never ran: %+v %v %v", s, ran, err)
+	}
+	want := spec.EngineStop{At: time.Date(2026, 12, 22, 14, 37, 0, 0, time.UTC), Reason: spec.EngineStopRested, After: "5m0s"}
+	for _, s := range []spec.EngineStop{{At: want.At}, want} {
+		if err := door.RecordStop(state, s); err != nil {
+			t.Fatal(err)
+		}
+		if got, ran, err := tr.LastStop(); got != s || !ran || err != nil {
+			t.Errorf("%+v %v %v, want %+v", got, ran, err, s)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(state, spec.EngineSocketFolder, spec.EngineStopFile), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ran, err := tr.LastStop(); ran || err == nil {
+		t.Errorf("a torn file: %v %v", ran, err)
 	}
 }

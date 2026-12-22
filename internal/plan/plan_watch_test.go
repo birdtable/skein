@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// The watch: a trigger runs a round at once, an account's reset
-// runs one at its time, the safety round runs one, and each round applies
-// what it planned. In a synctest bubble, so nothing waits a real minute.
+// The watch: a trigger runs a round at once, the safety round runs one, and
+// a held start's reset in the plan runs none of its own, its timer being a
+// trigger's to keep. In a synctest bubble, so nothing waits a real minute.
 //
 // What it costs when this fails: a stand-down frees a seat and the queue
 // sits until morning.
@@ -32,17 +32,18 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 		var mu sync.Mutex
 		var whys []string
 		w := &Watcher{Floor: time.Minute,
-			Triggers: []Trigger{func(ctx context.Context, ch chan<- string) {
+			Triggers: []Trigger{func(ctx context.Context, ch chan<- Event) {
 				for {
 					select {
 					case <-ctx.Done():
 						return
 					case why := <-trig:
-						send(ctx, ch, why)
+						send(ctx, ch, Event{Why: why})
 					}
 				}
 			}},
-			Round: func(_ context.Context, why string) (Plan, error) {
+			Round: func(_ context.Context, wake Wake) (Plan, error) {
+				why := wake.Why
 				mu.Lock()
 				whys = append(whys, why)
 				mu.Unlock()
@@ -64,7 +65,7 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 		defer mu.Unlock()
 		got := strings.Join(whys, "; ")
 		if !strings.HasPrefix(got, "the watch started; changed: runs.jsonl; the safety round;") ||
-			!strings.HasSuffix(got, "; a held start's limit reset") {
+			strings.Contains(got, heldLifts) {
 			t.Errorf("%s", got)
 		}
 	})
@@ -82,7 +83,7 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 		path := t.TempDir() + "/runs.jsonl"
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		ch := make(chan string, 4)
+		ch := make(chan Event, 4)
 		go Changed(time.Second, path)(ctx, ch)
 		var avail int64 = 1 << 30
 		var mu sync.Mutex
@@ -99,7 +100,7 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 		pass(time.Second)
 		select {
 		case why := <-ch:
-			t.Fatalf("fired for nothing: %s", why)
+			t.Fatalf("fired for nothing: %+v", why)
 		default:
 		}
 		if err := writeFile(path, "x"); err != nil {
@@ -113,7 +114,7 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 		for range 2 {
 			select {
 			case why := <-ch:
-				got[strings.SplitN(why, ":", 2)[0]] = true
+				got[strings.SplitN(why.Why, ":", 2)[0]] = true
 			default:
 				t.Fatalf("only %v", got)
 			}
@@ -143,7 +144,8 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 		rounds := make(chan string, 16)
 		w := &Watcher{Floor: time.Hour,
 			Triggers: []Trigger{RunsChanged(time.Second, ledgerOf(dir))},
-			Round: func(_ context.Context, why string) (Plan, error) {
+			Round: func(_ context.Context, wake Wake) (Plan, error) {
+				why := wake.Why
 				appendLine(ledger.Watch)
 				rounds <- why
 				return Plan{}, nil
@@ -193,7 +195,7 @@ func TestALineBeforeTheTriggersFirstReadStillRunsARound(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		ch := make(chan string, 4)
+		ch := make(chan Event, 4)
 		go trigger(ctx, ch)
 		pass(time.Second)
 		select {
@@ -220,7 +222,7 @@ func TestAFailedFirstReadFiresOnTheFirstPoll(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		ch := make(chan string, 4)
+		ch := make(chan Event, 4)
 		go RunsChanged(time.Second, read)(ctx, ch)
 		pass(time.Second)
 		select {
@@ -251,7 +253,7 @@ func TestAWaitExpiresOrIsAdmitted(t *testing.T) {
 		n := 0
 		start = now()
 		reason, expired, err = WaitFor(context.Background(), now, start.Add(time.Hour), time.Hour,
-			[]Trigger{func(ctx context.Context, ch chan<- string) { <-trig; send(ctx, ch, "freed") }},
+			[]Trigger{func(ctx context.Context, ch chan<- Event) { <-trig; send(ctx, ch, Event{Why: "freed"}) }},
 			func(context.Context) (bool, string, error) {
 				n++
 				if n == 1 {
@@ -295,7 +297,7 @@ func TestTheWatchdogHoldsEachRoundAndItsTelling(t *testing.T) {
 		say := func(s string) { mu.Lock(); seen = append(seen, s); mu.Unlock() }
 		w := &Watcher{Floor: time.Minute,
 			Watchdog: func(string) func() { say("armed"); return func() { say("done") } },
-			Round:    func(context.Context, string) (Plan, error) { say("round"); return Plan{}, nil },
+			Round:    func(context.Context, Wake) (Plan, error) { say("round"); return Plan{}, nil },
 			Rounds:   func(string, Plan, error) { say("told") }}
 		ctx, cancel := context.WithCancel(context.Background())
 		ended := make(chan error)

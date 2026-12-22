@@ -34,7 +34,7 @@ func (s stubEngineDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.Eng
 func (s stubEngineDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.EngineApplied, bool, error) {
 	return spec.EngineApplied{Contract: spec.DoorVersion, ID: id, Code: 5}, s.err == nil, s.err
 }
-func (s stubEngineDoor) Pending(_ context.Context, fleet string, _ time.Duration) (spec.EngineCommand, bool, error) {
+func (s stubEngineDoor) Pending(_ context.Context, fleet string, _ bool, _ time.Duration) (spec.EngineCommand, bool, error) {
 	return spec.EngineCommand{Contract: spec.DoorVersion, Fleet: fleet}, s.err == nil, s.err
 }
 func (s stubEngineDoor) Done(context.Context, spec.EngineApplied) error { return s.err }
@@ -195,8 +195,8 @@ func TestWrapTheCommandCall(t *testing.T) { //nolint:paralleltest // serial: fre
 		iq, ierr := inner.Apply(ctx, cmd)
 		wa, wdone, werr2 := d.Applied(ctx, "start", time.Second)
 		ia, idone, ierr2 := inner.Applied(ctx, "start", time.Second)
-		wp, wok, werr3 := w.Pending(ctx, "acme", time.Second)
-		ip, iok, ierr3 := inner.Pending(ctx, "acme", time.Second)
+		wp, wok, werr3 := w.Pending(ctx, "acme", true, time.Second)
+		ip, iok, ierr3 := inner.Pending(ctx, "acme", true, time.Second)
 		if wq != iq || !errors.Is(werr, ierr) || !reflect.DeepEqual(wa, ia) || wdone != idone || !errors.Is(werr2, ierr2) ||
 			!reflect.DeepEqual(wp, ip) || wok != iok || !errors.Is(werr3, ierr3) || !errors.Is(w.Done(ctx, wa), inner.Done(ctx, wa)) {
 			t.Fatalf("%v: a call returned another result than the client's", failed)

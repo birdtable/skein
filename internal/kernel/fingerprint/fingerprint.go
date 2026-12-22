@@ -6,6 +6,9 @@
 package fingerprint
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
 	"sync"
 	"sync/atomic"
@@ -94,6 +97,45 @@ func (p Print) Moved() (string, bool) {
 func (p Print) Seen() Print {
 	p.young = ""
 	return p
+}
+
+// savedPath is one path of a print as Save writes it.
+type savedPath struct {
+	Path  string      `json:"path"`
+	There bool        `json:"there"`
+	Size  int64       `json:"size"`
+	Mod   time.Time   `json:"mod"`
+	Mode  fs.FileMode `json:"mode"`
+}
+
+// Save is p for a file, to be read back by another process with Saved. A
+// print not settled has already moved, so it is not one to save.
+func (p Print) Save() ([]byte, error) {
+	if !p.Settled() || len(p.seen) == 0 {
+		return nil, errors.New("only a settled print of some path can be saved")
+	}
+	out := make([]savedPath, len(p.seen))
+	for i, s := range p.seen {
+		out[i] = savedPath{s.path, s.there, s.size, s.mod, s.mode}
+	}
+	return json.Marshal(out)
+}
+
+// Saved is the print Save wrote, its paths read again through stat. One of
+// no path is refused: it would stand for ever.
+func Saved(stat Stat, b []byte) (Print, error) {
+	var in []savedPath
+	if err := json.Unmarshal(b, &in); err != nil {
+		return Print{}, fmt.Errorf("a saved print: %w", err)
+	}
+	if len(in) == 0 {
+		return Print{}, errors.New("a saved print of no path")
+	}
+	p := Print{stat: stat, seen: make([]seen, len(in))}
+	for i, s := range in {
+		p.seen[i] = seen{s.Path, s.There, s.Size, s.Mod, s.Mode}
+	}
+	return p, nil
 }
 
 // Paths are the paths the print holds, in the order it took them.

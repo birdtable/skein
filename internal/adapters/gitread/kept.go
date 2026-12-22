@@ -4,13 +4,15 @@ package gitread
 // git files its answer rests on (kernel/fingerprint): a round in which no
 // ref, no index and no config moved starts no git for them, a fetch that
 // brought nothing included. A stat starts no process, where each read here
-// starts several. What a write needs is read live just before it, never
+// starts several. A command, a new process each time, finds them on disk
+// (keptdisk.go). What a write needs is read live just before it, never
 // from here.
 
 import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,22 +31,23 @@ var (
 )
 
 // keptIn is read's answer kept in k by key, on the stats of the git files of
-// the clone at dir and of more: a failed read is not kept.
-func keptIn[V any](k *fingerprint.Kept[string, V], key, dir string, more []string, read func() (V, error)) (V, error) {
-	return k.Get(key, func(began time.Time) (V, fingerprint.Print, error) {
+// the clone at dir and of more, in this process and, under kind, on disk
+// (KeepIn): a failed read is not kept.
+func keptIn[V any](k *fingerprint.Kept[string, V], kind, key, dir string, more []string, read func() (V, error)) (V, error) {
+	return k.Get(key, onDisk(kind, key, always[V], func(began time.Time) (V, fingerprint.Print, error) {
 		v, err := read()
 		if err != nil {
 			return v, fingerprint.Print{}, err
 		}
 		return v, fingerprint.Take(os.Stat, began, append(gitFiles(dir), more...)), nil
-	})
+	}))
 }
 
 // topRead is a folder's Toplevel as read: a folder in no repository is an
 // answer too, and kept as one.
 type topRead struct {
-	top string
-	err error
+	Top  string
+	None bool // it is in no repository
 }
 
 // KeptToplevel is Toplevel of dir, read again only once dir, or the git
@@ -52,20 +55,23 @@ type topRead struct {
 // no repository is kept as ErrNotARepo while dir and the folders above it
 // stand; any other failure is not kept.
 func KeptToplevel(ctx context.Context, dir string) (string, error) {
-	r, err := tops.Get(dir, func(began time.Time) (topRead, fingerprint.Print, error) {
+	r, err := tops.Get(dir, onDisk("top", dir, always[topRead], func(began time.Time) (topRead, fingerprint.Print, error) {
 		top, err := Toplevel(ctx, dir)
 		switch {
 		case errors.Is(err, ErrNotARepo):
-			return topRead{err: err}, fingerprint.Take(os.Stat, began, above(dir)), nil
+			return topRead{None: true}, fingerprint.Take(os.Stat, began, above(dir)), nil
 		case err != nil:
 			return topRead{}, fingerprint.Print{}, err
 		}
-		return topRead{top: top}, fingerprint.Take(os.Stat, began, append([]string{dir}, gitFiles(top)...)), nil
-	})
+		return topRead{Top: top}, fingerprint.Take(os.Stat, began, append([]string{dir}, gitFiles(top)...)), nil
+	}))
 	if err != nil {
 		return "", err
 	}
-	return r.top, r.err
+	if r.None {
+		return "", fmt.Errorf("%s: %w", dir, ErrNotARepo)
+	}
+	return r.Top, nil
 }
 
 // KeptLag is LagOf clone, read again only once one of the git files it
@@ -73,25 +79,29 @@ func KeptToplevel(ctx context.Context, dir string) (string, error) {
 // refs, packed refs, the index and the config. A tracked
 // file changed in the work tree and not staged moves none of them, so the
 // Lag's Dirty may lag until the index or a ref moves; the fast-forward that
-// acts on a Lag reads the clone live first. A failed read is not kept.
+// acts on a Lag reads the clone live first. Only a clone in step is kept on
+// disk: what is in the way of one that is behind is said, its Dirty with it,
+// and a command would say an old one for as long as no ref moved. A failed
+// read is not kept.
 func KeptLag(ctx context.Context, clone string) (Lag, error) {
-	return lags.Get(clone, func(began time.Time) (Lag, fingerprint.Print, error) {
+	return lags.Get(clone, onDisk("lag", clone, func(l Lag) bool { return l.Behind == 0 }, func(began time.Time) (Lag, fingerprint.Print, error) {
 		l, err := LagOf(ctx, clone)
 		if err != nil {
 			return Lag{}, fingerprint.Print{}, err
 		}
 		return l, fingerprint.Take(os.Stat, began, gitFiles(clone)), nil
-	})
+	}))
 }
 
 // KeptCounts is how many reads of the kept clone facts were answered from
-// what was kept (hits) and how many ran git (misses).
+// what was kept, here or on disk (hits), and how many ran git (misses).
 func KeptCounts() (hits, misses int64) {
 	for _, c := range []func() (int64, int64){tops.Counts, lags.Counts, defaults.Counts, onRefs.Counts, pointed.Counts} {
 		h, m := c()
 		hits, misses = hits+h, misses+m
 	}
-	return hits, misses
+	n := diskHits.Load()
+	return hits + n, misses - n
 }
 
 // above is dir and the .git of dir and of each folder above it: a .git
