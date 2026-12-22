@@ -17,6 +17,13 @@ import (
 // the time is not measured, and the member is judged by its command alone.
 const excused = "not measured: load"
 
+// unjudged is what the summary says of an overrun where the system keeps no load
+// average, which noLoad finds in hatch budget's words: no load can excuse it.
+const (
+	unjudged = "over budget, load unknown on this system, not judged"
+	noLoad   = "load unknown: load: no load average: unsupported operation"
+)
+
 // readIn is the file name in the results folder out, and whether it was there.
 func readIn(out, name string) (string, bool) {
 	b, err := os.ReadFile(filepath.Join(out, name)) //nolint:gosec // a file of the gate's own results folder
@@ -30,9 +37,9 @@ func writeIn(out, name, text string) error {
 
 // A result is what one member left in <out>.
 type result struct {
-	ran, red, over, unmeasured bool
-	exit                       int
-	skipped, budget            string
+	ran, red, over, unmeasured, noLoad bool
+	exit                               int
+	skipped, budget                    string
 }
 
 func resultOf(out, id string) result {
@@ -57,6 +64,9 @@ func resultOf(out, id string) result {
 		r.budget = strings.Join(ls[:len(ls)-1], "; ")
 		r.over = strings.HasPrefix(last, "exit ") && last != "exit 0"
 		r.unmeasured = strings.Contains(r.budget, excused)
+		if r.over && strings.Contains(r.budget, "is over its budget") && strings.Contains(r.budget, noLoad) {
+			r.over, r.noLoad = false, true
+		}
 	}
 	return r
 }
@@ -99,16 +109,22 @@ func reset(out string, e *lines) int {
 	return 0
 }
 
-// A push is what a member is skipped for: its kind, full, branch or proven.
+// A push is what a member is skipped for: its kind, full, branch, hookPush
+// (a branch push the hook runs), proven or goproven.
 type push struct {
 	kind string
 }
 
+// hookPush is the kind of a branch push the hook runs, where this machine's
+// push gate applies; a branch run by hand is "branch".
+const hookPush = "push"
+
 // skip is 0 when member id does not run on goos, on a branch push for a
-// member marked full, or on any full push of a tree E2E proved (push is
-// "proven": skein proven named it, #195), having said why in out and on o,
-// and 1 when it runs: go-task's status, which skips a task whose status
-// commands all exit 0.
+// member marked full, on a branch push the hook runs for a member this
+// machine's light push leaves to the hosted run (weight.go), or on any full
+// push of a tree E2E proved (push is "proven": skein proven named it, #195),
+// having said why in out and on o, and 1 when it runs: go-task's status,
+// which skips a task whose status commands all exit 0.
 func skip(c cfg, id, goos string, at push, o, e *lines) int {
 	ms, err := gatefile.Members(c.members)
 	if err != nil {
@@ -126,8 +142,20 @@ func skip(c cfg, id, goos string, at push, o, e *lines) int {
 		why = "E2E proved this tree (skein proven); the push's check is skipped"
 	case !slices.Contains(m.OS, goos):
 		why = "it does not run on " + goos + " (it runs on " + strings.Join(m.OS, ", ") + ")"
-	case m.Full && at.kind == "branch":
+	case m.Full && (at.kind == "branch" || at.kind == hookPush):
 		why = "a branch push; the push to main runs it"
+	case at.kind == hookPush && m.Compiles:
+		w := hereWeight(ms)
+		if w.unread != "" {
+			if err := writeIn(c.out, unreadGate, w.unread+"\n"); err != nil {
+				e.f("gate skip: %v\n", err)
+			}
+			return 1
+		}
+		if !w.light(id) {
+			return 1
+		}
+		why = hostedCI + ": this machine's push is light (" + w.from + ")"
 	case m.GoProof && at.kind == "goproven":
 		why = "the Linux box proved this tree's Go tiers (go, race, accept, lint, fuzz)"
 	default:
@@ -155,6 +183,8 @@ func verdict(r result) (string, bool) {
 		said, red = "red: over its limit", true
 	case r.unmeasured:
 		said = "ok, " + excused
+	case r.noLoad:
+		said = "ok, " + unjudged
 	default:
 		said = "ok"
 	}
@@ -209,6 +239,19 @@ func summary(c cfg, tier string, o, e *lines) int {
 			o.f("  %s: %s\n", l.m.ID, l.said)
 		}
 	}
+	var hosted []string
+	why := ""
+	for _, l := range skipped {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(l.said), hostedCI+": "); ok {
+			hosted, why = append(hosted, l.m.ID), rest
+		}
+	}
+	if len(hosted) > 0 {
+		o.f("%s: %s; %s\n", hostedCI, strings.Join(hosted, ", "), why)
+	}
+	if why, ok := readIn(c.out, unreadGate); ok {
+		o.f("push gate unread, so every branch member ran: %s", why)
+	}
 	named := ""
 	if len(red) > 0 {
 		ids := make([]string, len(red))
@@ -223,6 +266,10 @@ func summary(c cfg, tier string, o, e *lines) int {
 	}
 	return 0
 }
+
+// unreadGate is the file a push's skip writes where this machine's push
+// gate could not be read, which the summary says.
+const unreadGate = "push-gate.unread"
 
 // failing is what a member's output says of what failed: go test's FAIL,
 // a linter's or compiler's error, a refusal, a check's red.
