@@ -3,6 +3,8 @@ package superset
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A terminal Superset made and whose id was not read is handed back by its
@@ -18,7 +20,7 @@ func TestATerminalWhoseIDWasNotReadIsHandedBack(t *testing.T) {
 		},
 		"superset terminals create": func() ([]byte, error) { return []byte("made it"), nil },
 	}}
-	s := &Launcher{Run: r.run, Project: "0f1e2d3c-4b5a-4968-8776-655443322110", Records: t.TempDir()}
+	s := &Launcher{Run: r.run, Project: "0f1e2d3c-4b5a-4968-8776-655443322110", Records: isolate.TempDir(t)}
 	if err := s.writeRecord("acme", "hub", supersetRecord{Workspace: "w9"}); err != nil {
 		t.Fatal(err)
 	}
