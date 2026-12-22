@@ -34,8 +34,14 @@ func TestAFleetsFolderOpensItsOverview(t *testing.T) {
 		t.Errorf("the overview does not say what runs and where:\n%s", frame)
 	}
 	foot := lines[len(lines)-1]
-	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "←→  fleet") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein status --project acme") {
-		t.Errorf("the key bar is %q, not esc, ←→ and acme's command, with no ↵ while no row acts", foot)
+	if !strings.Contains(foot, "esc  fleets") || !strings.Contains(foot, "/  find") || strings.Contains(foot, "↵") || !strings.HasSuffix(foot, "$ skein status --project acme") {
+		t.Errorf("the key bar is %q, not esc, / and acme's command, with no ↵ while no row acts", foot)
+	}
+
+	// at 80 the movement keys give way to the rest, whole; with room they show
+	wide := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(w)), 100, 24).Frame
+	if !strings.Contains(wide, "esc  fleets   ←→  fleet   /  find   q  quit   ?  help") {
+		t.Errorf("at 100 the key bar lacks a key of the overview:\n%s", wide)
 	}
 
 	w.Fleets[1].Here = false

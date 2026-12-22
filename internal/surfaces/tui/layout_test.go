@@ -80,7 +80,7 @@ func TestTheFrame(t *testing.T) {
 		t.Errorf("%d rows are selected, not 1:\n%s", sel, frame)
 	}
 	foot := lines[len(lines)-1]
-	if !strings.Contains(foot, "↑↓  move") || !strings.Contains(foot, "q  quit") || !strings.HasSuffix(foot, "$ skein status --project acme") {
+	if !strings.Contains(foot, "↵  open") || !strings.Contains(foot, "/  find") || !strings.Contains(foot, "q  quit") || !strings.HasSuffix(foot, "$ skein status --project acme") {
 		t.Errorf("the key bar is %q, not the keys and the selected fleet's command", foot)
 	}
 	moved := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 80, 24, "down").Frame

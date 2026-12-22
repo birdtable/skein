@@ -12,7 +12,7 @@ import "slices"
 // A Scope is a set of keys a screen takes whole.
 type Scope string
 
-// The scopes. Every screen takes All; one with a selection takes Move as well, and one
+// The scopes. Every screen takes All but one typed into, which takes Typing alone; one with a selection takes Move as well, and one
 // that lists agents takes Agents; the help overlay takes Help while it is open.
 const (
 	All    Scope = "all"
@@ -21,6 +21,8 @@ const (
 	Tabs   Scope = "tabs"  // a screen under the tabs: ← and → move between them
 	Fleet  Scope = "fleet" // a fleet's screen: esc goes back to Fleets
 	Agents Scope = "agents"
+	Finds  Scope = "finds"  // a screen that opens the filter over every fleet's agents
+	Typing Scope = "typing" // the filter while it is open: text goes to the query, so it takes no letter key
 )
 
 // An Action is what a key does.
@@ -40,6 +42,9 @@ const (
 	Job
 	Open // the selected row's screen
 	Back // the screen above
+	Find // the filter over every fleet's agents
+	CloseFind
+	Backspace
 )
 
 // A Binding is one row of the table: the keys that do an action in a scope, and the
@@ -64,6 +69,13 @@ func Table() []Binding {
 		{Keys: []string{"h", "left"}, Scope: Tabs, Action: Left, Help: "the tab before"},
 		{Keys: []string{"l", "right"}, Scope: Tabs, Action: Right, Help: "the tab after"},
 		{Keys: []string{"esc"}, Scope: Fleet, Action: Back, Help: "fleets"},
+		{Keys: []string{"/"}, Scope: Finds, Action: Find, Help: "find an agent"},
+		{Keys: []string{"enter"}, Scope: Typing, Action: Open, Help: "open"},
+		{Keys: []string{"esc"}, Scope: Typing, Action: CloseFind, Help: "back"},
+		{Keys: []string{"down", "ctrl+n"}, Scope: Typing, Action: Down, Help: "next agent"},
+		{Keys: []string{"up", "ctrl+p"}, Scope: Typing, Action: Up, Help: "previous agent"},
+		{Keys: []string{"backspace"}, Scope: Typing, Action: Backspace, Help: "delete a letter"},
+		{Keys: []string{"ctrl+c"}, Scope: Typing, Action: Quit, Help: "quit"},
 		{Keys: []string{"K"}, Scope: Agents, Action: Park, Help: "park"},
 		{Keys: []string{"J"}, Scope: Agents, Action: Job, Help: "run a job"},
 	}
@@ -124,7 +136,7 @@ func (s Selection) Move(a Action, rows, cols int) Selection {
 		s.Row--
 	case Down:
 		s.Row++
-	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back:
+	case None, Quit, ToggleHelp, CloseHelp, Park, Job, Open, Back, Find, CloseFind, Backspace:
 		return s
 	}
 	s.Row = min(max(s.Row, 0), max(rows-1, 0))

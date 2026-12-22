@@ -66,6 +66,9 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			m.err = msg.Err.Error()
 		}
 	case tea.KeyPressMsg:
+		if m.finding && !m.help {
+			return m.findKey(msg)
+		}
 		a := keys.Lookup(msg.String(), m.scopes()...)
 		switch a {
 		case keys.Quit:
@@ -86,8 +89,10 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			}
 		case keys.Back:
 			m.back()
-		case keys.None, keys.Park, keys.Job:
-			// no screen yet takes a park or a job
+		case keys.Find:
+			m.startFind()
+		case keys.None, keys.Park, keys.Job, keys.CloseFind, keys.Backspace:
+			// no screen yet takes a park or a job, and the filter takes its own
 		}
 	}
 	return nil

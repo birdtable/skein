@@ -5,6 +5,7 @@ package widgets
 // to lines, cut at the width, so a golden holds it.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -142,18 +143,38 @@ func panelRow(l Look, r PanelRow, inner int) string {
 }
 
 // A Key is one key of the key bar: its cap and what it does.
-type Key struct{ Cap, Words string }
+type Key struct {
+	Cap, Words string
+	Least      bool // left out first where the keys do not fit
+}
 
 // KeyBar is the keys on one line, each cap in reverse with its words after,
-// and on the right the typed command that does the same, after "$".
+// and on the right the typed command that does the same, after "$". Keys that
+// do not fit are left out whole, never cut mid word: the Least first, then
+// from the third last back. The last two, quit and help, stay, and help lists
+// every key.
 func KeyBar(l Look, keys []Key, typed string, width int) string {
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, l.style(ui.ToneStrong).Reverse(!l.Plain).Render(" "+k.Cap+" ")+" "+k.Words)
-	}
 	right := ""
 	if typed != "" {
 		right = l.style(ui.ToneMuted).Render("$ ") + l.style(ui.ToneAction).Render(typed) + " "
 	}
-	return l.out(spread(" "+strings.Join(parts, "  "), right, width))
+	left := l.keys(keys)
+	for len(keys) > 2 && ansi.StringWidth(left)+2+ansi.StringWidth(right) > width {
+		out := slices.IndexFunc(keys, func(k Key) bool { return k.Least })
+		if out < 0 {
+			out = len(keys) - 3
+		}
+		keys = slices.Delete(slices.Clone(keys), out, out+1)
+		left = l.keys(keys)
+	}
+	return l.out(spread(left, right, width))
+}
+
+// keys is ks on one line, each cap in reverse with its words after.
+func (l Look) keys(ks []Key) string {
+	parts := make([]string, 0, len(ks))
+	for _, k := range ks {
+		parts = append(parts, l.style(ui.ToneStrong).Reverse(!l.Plain).Render(" "+k.Cap+" ")+" "+k.Words)
+	}
+	return " " + strings.Join(parts, "  ")
 }

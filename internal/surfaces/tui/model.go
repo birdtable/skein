@@ -44,6 +44,10 @@ type Model struct {
 	fleet         string // the fleet on show on ScreenFleet
 	openHere      bool   // the first world opens on this folder's fleet
 	told          bool   // Fleets said what a fleet is, and the person has moved on
+	finding       bool   // the filter over every fleet's agents is open
+	query         string
+	hit           int  // the selected hit of the filter
+	opened        *Hit // the agent the person opened from the filter
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -187,13 +191,20 @@ func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
+	if m.finding {
+		return []keys.Scope{keys.Typing}
+	}
 	if m.screen == ScreenFleet {
-		return []keys.Scope{keys.Fleet, keys.Tabs, keys.All}
+		return []keys.Scope{keys.Fleet, keys.Tabs, keys.Finds, keys.All}
+	}
+	out := []keys.Scope{keys.Tabs, keys.All}
+	if len(m.world.Fleets) > 0 {
+		out = append(out, keys.Finds)
 	}
 	if len(m.picks()) > 0 {
-		return []keys.Scope{keys.Move, keys.Tabs, keys.All}
+		out = append(out, keys.Move)
 	}
-	return []keys.Scope{keys.Tabs, keys.All}
+	return out
 }
 
 // Screen is the screen on show.

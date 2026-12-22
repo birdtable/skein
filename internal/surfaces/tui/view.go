@@ -38,6 +38,9 @@ func (m *Model) View() string {
 	if f, ok := m.world.find(m.fleet); ok && m.screen == ScreenFleet {
 		title, edge, rows = f.Name, m.world.running(f), m.fleetOverview(f)
 	}
+	if m.finding {
+		title, edge, rows = findTitle, "", m.findRows()
+	}
 	if m.help {
 		title, rows = "Keys", helpRows(m.scopes())
 	}
@@ -66,7 +69,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	case m.world.Unread != "":
 		return append(rows, widgets.PanelRow{Text: "unread: " + m.world.Unread, Dim: true})
 	case len(m.world.Fleets) == 0 && !m.world.Counted && m.src != nil:
-		return append(rows, widgets.PanelRow{Text: "reading…", Dim: true})
+		return append(rows, widgets.PanelRow{Text: reading, Dim: true})
 	case len(m.world.Fleets) == 0:
 		return append(rows, widgets.PanelRow{Text: "skein knows no fleet yet. skein init makes one.", Dim: true})
 	}
@@ -140,6 +143,8 @@ func window(rows []widgets.PanelRow, n int) []widgets.PanelRow {
 func (m *Model) typed() string {
 	switch f, ok := m.selected(); {
 	case m.help:
+	case m.finding:
+		return m.findTyped()
 	case m.screen == ScreenFleet:
 		return "skein status --project " + m.fleet
 	case ok:
@@ -152,13 +157,16 @@ func (m *Model) typed() string {
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
 	var out []widgets.Key
+	find := widgets.Key{Cap: "/", Words: "find"}
 	switch {
 	case m.help:
 		out = append(out, widgets.Key{Cap: "esc", Words: "close help"})
+	case m.finding:
+		return append(out, widgets.Key{Cap: "↵", Words: "open"}, widgets.Key{Cap: "esc", Words: "back"})
 	case m.screen == ScreenFleet:
-		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet"})
+		out = append(out, widgets.Key{Cap: "esc", Words: "fleets"}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, find)
 	case len(m.world.Fleets) > 0:
-		out = append(out, widgets.Key{Cap: "↑↓", Words: "move"}, widgets.Key{Cap: "↵", Words: "open"})
+		out = append(out, widgets.Key{Cap: "↑↓", Words: "move", Least: true}, widgets.Key{Cap: "↵", Words: "open"}, find)
 	}
 	for _, b := range keys.For(keys.All) {
 		if b.Foot {
