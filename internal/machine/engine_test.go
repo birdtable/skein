@@ -189,3 +189,23 @@ func TestRestAfterIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// [engine] http_hook is off unless a person names a port, and a port no
+// program of a person's may take, or that is none, is refused by its key.
+//
+// What it costs when this fails: the Engine listens on a port nobody asked
+// for, or a mistyped one turns the option off without a word.
+func TestTheHTTPHookIsOffUnlessAPortIsNamed(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]int{"": 0, "[engine]\n": 0, "[engine]\nhttp_hook = 48417\n": 48417} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if err != nil || c.Engine.HTTPHookPort() != want {
+			t.Errorf("%q: port %d, %v, want %d", body, c.Engine.HTTPHookPort(), err, want)
+		}
+	}
+	for _, port := range []string{"0", "-1", "80", "65536"} {
+		if _, err := ParseConfig("machine.toml", []byte("[engine]\nhttp_hook = "+port+"\n")); err == nil || !strings.Contains(err.Error(), "engine.http_hook") {
+			t.Errorf("http_hook = %s: %v, want engine.http_hook refused", port, err)
+		}
+	}
+}

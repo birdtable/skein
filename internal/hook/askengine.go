@@ -170,14 +170,10 @@ func askEngine(runtime, event, guard string, d Deps) int {
 			Payload: payload, Env: d.Env, ID: id, Started: d.Now(), Alone: alone(event, guard)}, waits())
 		a, err, began = asked.Answer, asked.Err, asked.Began
 	}
+	if code, why, ok := refusedWith(err, d); ok {
+		return unanswered(event, guard, code, why, payload, d)
+	}
 	switch {
-	case errors.Is(err, spec.ErrEngineRestarting):
-		return unanswered(event, guard, reasons.CauseEngineRestarting, fmt.Sprintf(restarting, int(restartWait/time.Second)), payload, d)
-	case errors.Is(err, spec.ErrEngineDown):
-		cause, says := whyDown(d)
-		return unanswered(event, guard, cause, says, payload, d)
-	case errors.Is(err, spec.ErrFleetNotSetUp):
-		return unanswered(event, guard, reasons.CauseNotSetUp, notSetUp, payload, d)
 	case err != nil && alone(event, guard):
 		return answerAlone(runtime, event, payload, unasked{id, time.Since(began), causeOf(err)}, d)
 	case errors.Is(err, spec.ErrEngineSlow) || errors.Is(err, context.DeadlineExceeded):
@@ -195,6 +191,25 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
 	return a.Exit
+}
+
+// refusedWith is the code and the words an ask that ended on err refuses a
+// tool call with on every entry, the plain one's guards never asked: an
+// Engine that is down or restarting, a fleet not set up, or an event that
+// did not read. ok is false for any other error, and for none.
+func refusedWith(err error, d Deps) (code reasons.Token, why string, ok bool) {
+	switch {
+	case errors.Is(err, hookask.ErrPayloadUnread):
+		return reasons.CauseEventUnread, eventUnread, true
+	case errors.Is(err, spec.ErrEngineRestarting):
+		return reasons.CauseEngineRestarting, fmt.Sprintf(restarting, int(restartWait/time.Second)), true
+	case errors.Is(err, spec.ErrEngineDown):
+		code, why = whyDown(d)
+		return code, why, true
+	case errors.Is(err, spec.ErrFleetNotSetUp):
+		return reasons.CauseNotSetUp, notSetUp, true
+	}
+	return "", "", false
 }
 
 // askBy is hookask's AskBy under the hook's waits.

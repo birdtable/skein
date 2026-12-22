@@ -21,7 +21,7 @@ import (
 
 // asked is a listener where state's record says the Engine's socket is, as
 // the Engine records it, that answers nothing and counts the connections
-// made to it, closed when t ends. A system with no Unix socket ends the
+// made to it, closed, and the record put back, when t ends. A system with no Unix socket ends the
 // test.
 func asked(t *testing.T, state string) *atomic.Int32 {
 	t.Helper()
@@ -30,6 +30,7 @@ func asked(t *testing.T, state string) *atomic.Int32 {
 	if err != nil {
 		t.Skipf("no Unix socket here: %v", err) //nolint:forbidigo // tests.admission.5: Windows has no Unix socket, and the Engine none there
 	}
+	enginetest.PutsBackSocket(t, state)
 	if err := door.Record(state, addr); err != nil {
 		t.Fatal(err)
 	}

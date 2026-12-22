@@ -25,8 +25,9 @@ type Follow func(ctx context.Context, after spec.StreamCursor) (<-chan spec.Move
 
 // quietLines are the ledger actions no reader of the plan reads, so a line
 // of one starts no round: the watch's own line, a guard's answer to a hook
-// (passed over by every fold in facts/ledger's index), and the Engine's
-// keeping of the database. Every other action starts one, the Engine's gap
+// (passed over by every fold in facts/ledger's index), a job's slot let go
+// (it names no agent, and the jobs that wait watch the slots), and the
+// Engine's keeping of the database. Every other action starts one, the Engine's gap
 // among them: facts/ledger's folds read each
 // line of an agent, whatever its action, for ClosedSince and LastRan, so an
 // action the plan seems not to read is read there.
@@ -36,6 +37,7 @@ var quietLines = map[string]bool{ //nolint:gochecknoglobals // a fixed list, rea
 	spec.LedgerSwept:     true,
 	spec.LedgerCompacted: true,
 	spec.LedgerRested:    true,
+	spec.LedgerJobTaken:  true,
 }
 
 // sessionEvents are the event kinds that move what a round reads of an
@@ -107,11 +109,11 @@ func agentOr(agent string) string {
 // another fleet's move that Frees takes fires too; nil is never.
 func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration, waiting func() bool) Trigger {
 	moved, err := follow(ctx, spec.StreamCursor{})
-	return func(ctx context.Context, ch chan<- string) {
+	return func(ctx context.Context, ch chan<- Event) {
 		var at spec.StreamCursor
 		for {
 			if err != nil {
-				send(ctx, ch, "the Engine's stream could not be followed: "+err.Error())
+				send(ctx, ch, Event{Why: "the Engine's stream could not be followed: " + err.Error()})
 			} else if !relay(ctx, moved, project, waiting, &at, ch) {
 				return
 			}
@@ -125,36 +127,39 @@ func Pushed(ctx context.Context, follow Follow, project string, retry time.Durat
 	}
 }
 
-// relay sends on ch why a round should run for each of project's moves on
-// moved that Reads takes, and each other fleet's that Frees takes while
-// waiting, keeping in at the cursor of the last move seen, until moved ends,
-// which it sends too. false when ctx ends first.
-func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting func() bool, at *spec.StreamCursor, ch chan<- string) bool {
+// relay sends on ch the event of each of project's moves on moved that Reads
+// takes, and of each other fleet's that Frees takes while waiting, keeping
+// in at the cursor of the last move seen, until moved ends, which it sends
+// too. false when ctx ends first.
+func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting func() bool, at *spec.StreamCursor, ch chan<- Event) bool {
 	for {
 		select {
 		case <-ctx.Done():
 			return false
 		case m, ok := <-moved:
 			if !ok {
-				send(ctx, ch, "the Engine's stream ended")
+				send(ctx, ch, Event{Why: "the Engine's stream ended"})
 				return true
 			}
 			*at = m.Cursor
-			if why, ok := wakes(m, project, waiting); ok {
-				send(ctx, ch, why)
+			if e, ok := wakes(m, project, waiting); ok {
+				send(ctx, ch, e)
 			}
 		}
 	}
 }
 
-// wakes is why m starts a round of project's: a move of its own that Reads
-// takes, or another fleet's that Frees takes while waiting.
-func wakes(m spec.Moved, project string, waiting func() bool) (string, bool) {
+// wakes is the event a round of project's runs for at m: a move of its own
+// that Reads takes, its agent's, or another fleet's that Frees takes while
+// waiting, which is no agent's of project.
+func wakes(m spec.Moved, project string, waiting func() bool) (Event, bool) {
 	if m.Project == project {
-		return Reads(m)
+		why, ok := Reads(m)
+		return Event{Agent: m.Agent, What: m.What, Why: why}, ok
 	}
 	if waiting == nil || !waiting() {
-		return "", false
+		return Event{}, false
 	}
-	return Frees(m)
+	why, ok := Frees(m)
+	return Event{What: m.What, Why: why}, ok
 }

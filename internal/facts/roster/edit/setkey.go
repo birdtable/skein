@@ -1,7 +1,8 @@
-// Package edit is the one writer of a setting in a roster's own files: a
-// kind's kinds/<kind>.toml and an agent's agents/<name>.toml. It changes the
-// one value it is asked to and keeps every other byte, comments and order
-// included.
+// Package edit is the one editor of a roster's files: a setting in a kind's
+// kinds/<kind>.toml or an agent's agents/<name>.toml (SetKey), and
+// skein.toml's agent lines, teams and top-level keys (edit.go). It changes
+// the one thing it is asked to and keeps every other byte, comments and
+// order included.
 package edit
 
 import (

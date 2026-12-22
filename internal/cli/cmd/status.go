@@ -28,7 +28,10 @@ type StatusReport struct {
 	hooksUnread string
 	// cands is the candidates the report read, which the contexts ask takes
 	// again as they are, not found twice a round.
-	cands   []contract.Candidate
+	cands []contract.Candidate
+	// of is the agents the report was read of, the rest an older report's:
+	// none is every agent.
+	of      []string
 	Schema  int           `json:"schema"`
 	Project string        `json:"project"`
 	Agents  []AgentStatus `json:"agents"`

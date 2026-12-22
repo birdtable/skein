@@ -1,8 +1,10 @@
-package formation
+package edit
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/formation"
 )
 
 const editRoster = `# acme's roster
@@ -152,7 +154,7 @@ share = 1
 	if string(got) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := Parse("skein.toml", got); err != nil {
+	if _, err := formation.Parse("skein.toml", got); err != nil {
 		t.Errorf("the renamed roster does not parse: %v", err)
 	}
 	if _, err := RenameAgent(src, "lead", "e2e"); err == nil {
@@ -169,6 +171,9 @@ share = 1
 const goldenRoster = `# acme's roster: every byte here is the person's
 project   =   "acme"   # the project
 skein = "0.1"
+
+# How many run at once.
+# Raised with a team.
 cap       = 2        # two at once
 
 [teams.core]   # the core team
@@ -178,6 +183,8 @@ share = 1.0
 # Who works here, one line each.
 [agents]
 hub       = {kind="orchestrator",   team = "core", repo = "acme/shop"}   # the lead
+
+# builder-2 takes what the hub sends.
 builder-2 = { kind = "builder", team = "core", reports_to = "hub", repo = "acme/shop", summary = "says reports_to = \"hub\" in words" }
 
 # Machine settings, kept.
@@ -212,6 +219,8 @@ func TestEachEditChangesOnlyItsBytes(t *testing.T) {
 	edit("unset", got, err, `team = "core", reports_to = "hub", repo`, `team = "core", repo`)
 	got, err = RemoveEntry(src, "hub")
 	edit("remove entry", got, err, "hub       = {kind=\"orchestrator\",   team = \"core\", repo = \"acme/shop\"}   # the lead\n", "")
+	got, err = RemoveEntry(src, "builder-2")
+	edit("remove entry and the comment above it", got, err, "\n# builder-2 takes what the hub sends.\nbuilder-2 = { kind = \"builder\", team = \"core\", reports_to = \"hub\", repo = \"acme/shop\", summary = \"says reports_to = \\\"hub\\\" in words\" }\n", "")
 	got, err = AddTeam(src, "web", 0.5, "builder-2")
 	edit("add team", got, err, "model = \"opus\"   # every agent's\n", "model = \"opus\"   # every agent's\n\n[teams.web]\nshare = 0.5\nlead = \"builder-2\"\n")
 	got, err = RemoveTeam(src, "core")
@@ -225,5 +234,38 @@ func TestEachEditChangesOnlyItsBytes(t *testing.T) {
 	want := strings.NewReplacer(`lead  = "hub"`, `lead  = "chief"`, "hub       = {kind", "chief       = {kind", `reports_to = "hub", repo`, `reports_to = "chief", repo`).Replace(goldenRoster)
 	if string(got) != want {
 		t.Errorf("rename:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A rename takes the whole name: an agent whose name starts with the old
+// one, a reports_to that names it and a team it leads keep theirs.
+//
+// What it costs when this fails: skein rename of builder leaves builder-20's
+// reports and team naming an agent that is not theirs.
+func TestRenameTakesTheWholeName(t *testing.T) {
+	t.Parallel()
+	src := `[agents]
+builder    = { kind = "builder", team = "core" }
+builder-20 = { kind = "builder", team = "web" }
+e2e        = { kind = "e2e", team = "core", reports_to = "builder" }
+docs       = { kind = "docs", team = "web", reports_to = "builder-20" }
+
+[teams.core]
+lead = "builder"
+
+[teams.web]
+lead = "builder-20"
+`
+	got, err := RenameAgent([]byte(src), "builder", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer(
+		"builder    = {", "builder-2    = {",
+		`reports_to = "builder" }`, `reports_to = "builder-2" }`,
+		`lead = "builder"`+"\n", `lead = "builder-2"`+"\n",
+	).Replace(src)
+	if string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }

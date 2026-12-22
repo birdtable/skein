@@ -53,5 +53,6 @@ budgets:
   - {id: hook-p99, limit: 120, reason: "go build and 101 cold hook starts; the hook's own limit is its p99, 300 ms, in the member"}
   - {id: kept-p50, limit: 180, reason: "go test of acceptance's binary build, a 31-agent fleet set up with its Engine worker, and 21 sends and 21 statuses; the member's own limit is each p50, 200 ms"}
   - {id: hook-gate, limit: 120, reason: "go list, release-flags builds of skein and skein-hook and 21 cold starts of skein-hook; the member's own limits are 12 MB and a best start of 50 ms"}
+  - {id: silent-controls, limit: 120, reason: "one package's tests once; the limit leaves room for its build"}
   - {id: cache-compare, limit: 1200, reason: "go test over every package twice, cached and uncached, by hand"}
   - {id: last-tag, limit: 300, reason: "go build of the last tag's tree"}

@@ -25,8 +25,8 @@ import (
 func TestTheStopWaitsAndWakesWithNoFileEvent(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Watchers = watchers(x.d.Dirs, x.d.Says, func(spec.Event, map[string]any) {})
-	parent := 7
-	x.d.Wait = WaitClock{Poll: time.Millisecond, Limit: time.Minute, Parent: func() int { return parent }}
+	ended := false
+	x.d.Wait = WaitClock{Poll: time.Millisecond, Limit: time.Minute, Ended: func() bool { return ended }}
 	post := func(id, text string) {
 		t.Helper()
 		if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: id, At: at, From: "hub", Text: text}); err != nil {
@@ -70,7 +70,7 @@ func TestTheStopWaitsAndWakesWithNoFileEvent(t *testing.T) {
 	}
 
 	// the session ends, and its process with it: its wait ends too
-	x.d.Wait.Sleep = func(time.Duration) { parent = 1 }
+	x.d.Wait.Sleep = func(time.Duration) { ended = true }
 	if code := x.run(EvStop, WaitAtStop, `{"session_id": "s-1"}`); code != 0 {
 		t.Errorf("the wait outlived its session: exit %d", code)
 	}

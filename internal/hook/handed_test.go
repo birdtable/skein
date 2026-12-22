@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -104,5 +105,32 @@ func TestAHandedAskKeepsTheSmallProgramsDeadline(t *testing.T) {
 	}
 	if got := deadlineOf(EvPreToolUse, GuardGate, nil, now); !got.Equal(own) {
 		t.Errorf("nothing handed: %s, want %s", got, own)
+	}
+}
+
+// never is a payload that never comes.
+type never struct{}
+
+func (never) Read([]byte) (int, error) { select {} }
+
+// A plain tool call handed on with a cause that refuses it is refused at the
+// deadline too, however slow skein was to start and record: the answer was
+// known when it was handed. One whose cause leaves the call to skein's own
+// guards passes there, as it does with an Engine it asked itself.
+//
+// What it costs when this fails: with the Engine down, a tool call goes
+// through on a busy machine because skein took too long to say no (R9).
+func TestAHandedRefusalIsKeptAtTheDeadline(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	for cause, refuses := range map[string]bool{
+		hookask.CauseDown: true, hookask.CauseRestarting: true, hookask.CauseNotSetUp: true, hookask.CauseUnread: true,
+		hookask.CauseSlow: false, hookask.CauseDeadline: false, hookask.CauseDoor: false, hookask.CauseFailed: false,
+	} {
+		x := newFixture(t, "builder-2", "building")
+		x.d.In = io.Reader(never{})
+		x.d.Handed = &hookask.Handed{ID: "q1", Cause: cause, By: time.Now().Add(20 * time.Millisecond)}
+		code := Run("claude", EvPreToolUse, "", x.d)
+		if said := x.out.String() + x.err.String(); (code == 2 || strings.Contains(said, `"deny"`)) != refuses {
+			t.Errorf("%s: exit %d, %q; want it refused: %v", cause, code, said, refuses)
+		}
 	}
 }
