@@ -38,7 +38,12 @@ type Moved struct {
 const (
 	MovedLedger = "ledger" // What is the line's action
 	MovedEvents = "events" // What is the event's kind
-	MovedInbox  = "inbox"  // Agent is whose note was held, "" for one handed out or let go
+)
+
+// The tables a Moved names that the engine's own waits sleep on.
+const (
+	MovedInbox      = "inbox"       // a note held, its Agent named, or one handed out or let go
+	MovedHostTimers = "host_timers" // a Host's timer set or dropped
 )
 
 // EngineStream follows skein-engine's commits after a cursor: a Moved for

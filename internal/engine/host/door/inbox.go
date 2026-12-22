@@ -39,7 +39,6 @@ var errNoInbox = errors.New("this fleet's database keeps no inbox")
 func inboxRoutes(mux *http.ServeMux, k Keeper) {
 	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	byName := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, false) }
-	var wake inboxWake
 	nudged := inboxNudges{by: map[string]*inboxWake{}}
 	writeInto(mux, into, InboxHoldPath, maxBody, noteHead, holdNote)
 	mux.HandleFunc("POST "+InboxHeldPath, func(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +51,7 @@ func inboxRoutes(mux *http.ServeMux, k Keeper) {
 		if r.URL.Query().Get("until") == "note" {
 			got, err = noteWithin(r.Context(), k, &m, nudged.of(&m), waitUpTo(r, spec.EngineNoteWaitMost))
 		} else {
-			got, err = heldNotesWithin(r.Context(), k, &m, &wake, waitOf(r))
+			got, err = heldNotesWithin(r.Context(), k, &m, waitOf(r))
 		}
 		if err == nil {
 			got, err = inboxPage(got, m.After)
@@ -78,12 +77,12 @@ func inboxRoutes(mux *http.ServeMux, k Keeper) {
 		}
 		answer(w, http.StatusOK, got)
 	})
-	writeInto(mux, byName, InboxHandPath, maxBody, inboxHead, nudged.after(wake.after(handNotes)))
-	writeInto(mux, byName, InboxDropPath, maxBody, inboxHead, wake.after(dropNotes))
+	writeInto(mux, byName, InboxHandPath, maxBody, inboxHead, nudged.after(handNotes))
+	writeInto(mux, byName, InboxDropPath, maxBody, inboxHead, dropNotes)
 }
 
-// inboxWake wakes the reads held open on an inbox when a note is handed out
-// or let go: a channel closed and replaced by each.
+// inboxWake wakes the reads held for a note of one agent when its inbox is
+// nudged: a channel closed and replaced by each nudge.
 type inboxWake struct {
 	mu sync.Mutex
 	ch chan struct{}
@@ -105,17 +104,6 @@ func (w *inboxWake) fire() {
 	if w.ch != nil {
 		close(w.ch)
 		w.ch = nil
-	}
-}
-
-// after is write, then a wake where it wrote.
-func (w *inboxWake) after(write func(context.Context, Rows, *spec.EngineInboxAsk) error) func(context.Context, Rows, *spec.EngineInboxAsk) error {
-	return func(ctx context.Context, r Rows, m *spec.EngineInboxAsk) error {
-		err := write(ctx, r, m)
-		if err == nil {
-			w.fire()
-		}
-		return err
 	}
 }
 
@@ -196,10 +184,6 @@ func wakesAfter(got spec.EngineInbox, after *int64) bool {
 	return slices.ContainsFunc(got.Notes, func(n spec.EngineNote) bool { return !n.Quiet && (after == nil || n.Seq > *after) })
 }
 
-// inboxRecheck is how often a held read looks again with no write to wake
-// it, for a note let go by a path that does not come through the door.
-const inboxRecheck = time.Second
-
 // waitOf is r's ?wait, at most spec.EngineWaitMost.
 func waitOf(r *http.Request) time.Duration { return waitUpTo(r, spec.EngineWaitMost) }
 
@@ -212,26 +196,41 @@ func waitUpTo(r *http.Request, most time.Duration) time.Duration {
 	return min(wait, most)
 }
 
-// heldNotesWithin is heldNotes, held up to wait while the agent has an undelivered note, which is a
-// note that is not quiet.
-func heldNotesWithin(ctx context.Context, k Keeper, m *spec.EngineInboxAsk, w *inboxWake, wait time.Duration) (spec.EngineInbox, error) {
-	end := time.Now().Add(wait)
+// heldNotesWithin is heldNotes, held up to wait while the agent has an
+// undelivered note, one that is not quiet. It sleeps on the engine's stream
+// of commits and reads again only when the fleet's inbox moved, whichever
+// path wrote it, and once more as the wait ends. A stream that ends, as when
+// the engine stops, ends the wait; with none to follow, the read at the
+// wait's end is the one that sees a note let go.
+func heldNotesWithin(ctx context.Context, k Keeper, m *spec.EngineInboxAsk, wait time.Duration) (spec.EngineInbox, error) {
+	if wait <= 0 {
+		return heldNotes(ctx, k, m)
+	}
+	fctx, end := context.WithCancel(ctx)
+	defer end()
+	var moved <-chan spec.Moved
+	if s, ok := k.(spec.EngineStream); ok {
+		moved, _ = s.Follow(fctx, spec.StreamCursor{}) //nolint:errcheck // not followed as the engine stops: the wait's end reads
+	}
+	over := time.After(wait)
 	for {
-		woken := w.next()
 		got, err := heldNotes(ctx, k, m)
-		left := time.Until(end)
-		if err != nil || left <= 0 || !undelivered(got) {
+		if err != nil || !undelivered(got) {
 			return got, err
 		}
-		t := time.NewTimer(min(left, inboxRecheck))
-		select {
-		case <-woken:
-		case <-t.C:
-		case <-ctx.Done():
-			t.Stop()
-			return got, nil
+		for woken := false; !woken; {
+			select {
+			case <-ctx.Done():
+				return got, nil
+			case <-over:
+				return heldNotes(ctx, k, m)
+			case mv, ok := <-moved:
+				if !ok {
+					return got, nil
+				}
+				woken = mv.Project == m.Project && (mv.Table == spec.MovedInbox || mv.Table == "")
+			}
 		}
-		t.Stop()
 	}
 }
 
