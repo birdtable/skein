@@ -137,6 +137,10 @@ type Agent struct {
 	// warning names are only the agent's while ContextLeft is within them.
 	ContextLeft time.Duration
 	LeftRead    bool
+	// ContextUnread says the round did not read its context, and RiseUnread
+	// that it read the context and not the replies that date its warning.
+	ContextUnread bool
+	RiseUnread    bool
 	// IdleSince is when an idle session went idle, from its record: zero
 	// where it is not idle or that was not read.
 	IdleSince time.Time
@@ -237,6 +241,12 @@ func Minutes(d time.Duration) string {
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
 	return append(append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), questionFindings(a, events)...), assessState(a, events, now, th)...)
+}
+
+// ClimbUnread is whether the round can't say that a's climb has ended: its
+// state was not read, or it runs and its context or its rise was not.
+func (a Agent) ClimbUnread() bool {
+	return a.State == contract.Unknown || a.State.Running() && (a.ContextUnread || a.RiseUnread)
 }
 
 // contextFinding is the finding for an agent whose context is warned of:
