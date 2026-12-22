@@ -85,13 +85,13 @@ func TestRunHandsEachTryToTheWorker(t *testing.T) { //nolint:paralleltest // ser
 // What it costs when this fails: every hand-off of run finds the fleet
 // moved, or the run log says a run was refused twice.
 func TestTheWorkersRunIsTheCallersTry(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
-	if n := runName("builder"); len(n) != len("builder-0000") {
+	if n := runName(t.Context(), "builder"); len(n) != len("builder-0000") {
 		t.Errorf("a command's run is named %q, want builder- and four hex", n)
 	}
 	a := &acting{digest: "d", args: map[string]string{"name": "builder-2"}}
 	act.Store(a)
 	t.Cleanup(func() { act.Store(nil) })
-	if n := runName("builder"); n != "builder-2" {
+	if n := runName(t.Context(), "builder"); n != "builder-2" {
 		t.Errorf("the worker's run is named %q, want the Command's builder-2", n)
 	}
 	wrote := 0

@@ -34,7 +34,7 @@ func (fl *crew) readAgents(ctx context.Context, was *crew, names, already []stri
 
 func (fl *crew) readKept(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
-	fl.AgentRows = fl.sendsRows()
+	fl.AgentRows = fl.sendsRows(ctx)
 	printEach(con.Note, "", fl.ReadKept(ctx, fl.reading()))
 }
 
@@ -42,8 +42,8 @@ func (fl *crew) readKept(ctx context.Context) {
 // vouch for an older kept world (loop.Crew.ReadKept): nil for any other
 // command and for the Engine's worker's run of a send, which read as
 // before, and where no reader is wired.
-func (fl *crew) sendsRows() func(context.Context) ([]spec.AgentState, error) {
-	if fl.SweepOnly == "" || act.Load() != nil {
+func (fl *crew) sendsRows(ctx context.Context) func(context.Context) ([]spec.AgentState, error) {
+	if fl.SweepOnly == "" || commandOf(ctx) != nil {
 		return nil
 	}
 	return statusread.AgentStatesOf(EngineReads, fl.Dirs.State, fl.Roster.Project)

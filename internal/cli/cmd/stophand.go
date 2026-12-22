@@ -48,7 +48,7 @@ func tell(outcome, action, reason string) {
 func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int, bool) {
 	held := !a.Instance
 	door := commandDoor(fl)
-	if con.DryRun() || door == nil || act.Load() != nil {
+	if con.DryRun() || door == nil || commandOf(ctx) != nil {
 		return holdOwn(ctx, fl, a.Name, held), false
 	}
 	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepAsk})

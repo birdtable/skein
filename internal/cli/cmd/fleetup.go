@@ -54,7 +54,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	fl.Releases, fl.Handed = true, act.Load() != nil
+	fl.Releases, fl.Handed = true, commandOf(ctx) != nil
 	if !con.DryRun() {
 		if code := liftHolds(ctx, fl, nil); code != 0 {
 			return code
@@ -103,7 +103,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 // worker a plan it makes again; the worker applies only the plan it makes
 // (handAs). Any other up reads the fleet itself.
 func upPlan(ctx context.Context, fl *crew) (plan.Plan, int) {
-	if con.DryRun() || act.Load() != nil || commandDoor(fl) == nil {
+	if con.DryRun() || commandOf(ctx) != nil || commandDoor(fl) == nil {
 		return planFor(ctx, fl)
 	}
 	fl.aheadPhase(ctx)

@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // Two fleets' Commands applied side by side in one process are each asked
@@ -55,5 +56,28 @@ builder-2 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
 	}
 	if n := p.starts(); len(n) != 0 {
 		t.Errorf("it started %v", n)
+	}
+}
+
+// Two Commands applied side by side in one process keep to their own: each
+// applies only the plan its own caller was shown, says of itself alone that
+// the fleet moved, and starts the instance its caller was told the name of.
+//
+// What it costs when this fails: one fleet's start is applied under the
+// plan another fleet's caller was shown.
+func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:paralleltest // serial: it captures what the package's console prints
+	keep := plan.Plan{Project: "acme", Actions: []plan.Action{{Agent: "builder-1", Do: plan.Start}}}
+	shown := &acting{digest: keep.Digest(), args: map[string]string{"name": "builder-aaaa"}}
+	other := &acting{digest: "another plan", args: map[string]string{"name": "builder-bbbb"}}
+	applied := 0
+	for _, a := range []*acting{shown, other} {
+		ctx := context.WithValue(t.Context(), actingKey{}, a)
+		capture(t, func() int { return handOrApply(ctx, nil, names.Start, nil, keep, func() int { applied++; return 0 }) })
+		if got := runName(ctx, "builder"); got != a.args["name"] {
+			t.Errorf("an instance is called %q, want %q", got, a.args["name"])
+		}
+	}
+	if applied != 1 || shown.moved || !other.moved {
+		t.Errorf("applied %d, moved %t and %t; want the plan shown applied alone, and the other told the fleet moved", applied, shown.moved, other.moved)
 	}
 }

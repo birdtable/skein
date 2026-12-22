@@ -24,7 +24,7 @@ const lifeLift = "lift-holds"
 // project has no Engine. Nothing is handed on where no hold would go, and
 // the worker's own start and up release none: their caller did.
 func liftHolds(ctx context.Context, fl *crew, agents []string) int {
-	if act.Load() != nil {
+	if commandOf(ctx) != nil {
 		return 0
 	}
 	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents) //nolint:contextcheck // the holds' calls bound their own wait

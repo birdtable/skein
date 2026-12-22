@@ -59,7 +59,7 @@ func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 // down, which the command applies itself (ownStop).
 func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop, tally *fleetTally) (int, bool) {
 	door := commandDoor(fl)
-	if con.DryRun() || door == nil || act.Load() != nil || len(agents) == 0 {
+	if con.DryRun() || door == nil || commandOf(ctx) != nil || len(agents) == 0 {
 		return 0, false
 	}
 	all := strings.Join(plan.Names(agents), ",")

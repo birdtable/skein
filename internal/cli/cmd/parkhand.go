@@ -30,7 +30,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool, wait tim
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
 	}
 	keep := parkPlan(fl.Roster.Project, name)
-	if a := act.Load(); a != nil {
+	if a := commandOf(ctx); a != nil {
 		if keep.Digest() == a.digest {
 			return 0, false
 		}

@@ -29,8 +29,8 @@ var errNotAnswered = errors.New("the Engine took this and has not said it is don
 
 // runName is the name of kind's new instance: the one the Command names,
 // in the worker, so its plan is the caller's; a new one otherwise.
-func runName(kind string) string {
-	if a := act.Load(); a != nil && a.args["name"] != "" {
+func runName(ctx context.Context, kind string) string {
+	if a := commandOf(ctx); a != nil && a.args["name"] != "" {
 		return a.args["name"]
 	}
 	return kind + "-" + hex4()
@@ -40,7 +40,7 @@ func runName(kind string) string {
 // Engine's worker did, or not, and then the plugin the command's own
 // apply needs is in place, or err says why not.
 func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.Plan) (bool, string, bool, error) {
-	if a := act.Load(); a != nil {
+	if a := commandOf(ctx); a != nil {
 		if one.Digest() != a.digest {
 			a.moved = true
 			return false, "the fleet moved since this plan, so nothing was applied", true, nil
@@ -136,7 +136,7 @@ func serve(cmds spec.EngineCommands) spec.EngineCommands {
 // that plan only where the fleet has not moved since. A turn ctx ends
 // waiting for is not held, and the apply goes on alone.
 func fleetTurn(ctx context.Context, project string) func() {
-	if !serving.Load() && act.Load() == nil {
+	if !serving.Load() && commandOf(ctx) == nil {
 		return func() {}
 	}
 	release, _ := loop.Turn(ctx, project)
@@ -186,7 +186,7 @@ func (t *heldTurn) outside(ctx context.Context, slow func(context.Context)) {
 func turnWithin(ctx context.Context, project string, d time.Duration) (func(), bool) {
 	ctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
-	if !serving.Load() && act.Load() == nil {
+	if !serving.Load() && commandOf(ctx) == nil {
 		return func() {}, true
 	}
 	return loop.Turn(ctx, project)

@@ -97,7 +97,7 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 // handAs is handOrApply for c, its command, args and caller: the agent
 // that runs the command, "" for a person.
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
-	if a := act.Load(); a != nil {
+	if a := commandOf(ctx); a != nil {
 		if keep.Digest() == a.digest {
 			return apply()
 		}
