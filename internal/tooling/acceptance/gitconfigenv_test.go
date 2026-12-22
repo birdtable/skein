@@ -157,3 +157,12 @@ func plainGit(t *testing.T, planted map[string]string, args ...string) error {
 	t.Logf("git %v: %v\n%s", args, err, out)
 	return err
 }
+
+func mustLook(t *testing.T, name string) string {
+	t.Helper()
+	p, err := exec.LookPath(name)
+	if err != nil {
+		t.Skip("no " + name)
+	}
+	return p
+}
