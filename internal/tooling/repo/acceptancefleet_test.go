@@ -30,18 +30,25 @@ var loopPackages = []string{ //nolint:gochecknoglobals // the table the test rea
 // loopLeft are the acceptance files that import one of loopPackages, each
 // with why it runs no fleet through it.
 var loopLeft = map[string]string{ //nolint:gochecknoglobals // the table the test reads
-	"internal/tooling/acceptance/budgetrun_test.go":     "reads a plan's digest, which the park it measures carries: a measurement, not a journey",
-	"internal/tooling/acceptance/detect_crash_test.go":  "makes a plan in memory from an unread boot time, which nothing outside the binary can bring about; its journey runs skein's commands",
-	"internal/tooling/acceptance/detect_resume_test.go": "hands the detector a context it could not read, which no plan's words show; its journey runs skein's commands",
+	"internal/tooling/acceptance/budgetrun_test.go":    "reads a plan's digest, which the park it measures carries: a measurement, not a journey",
+	"internal/tooling/acceptance/detect_crash_test.go": "makes a plan in memory from an unread boot time, which nothing outside the binary can bring about; its journey runs skein's commands",
+}
+
+// handedLeft are the acceptance files that hand a fleet to the Engine on its
+// socket, each with why it does not do it as a person does.
+var handedLeft = map[string]string{ //nolint:gochecknoglobals // the table the test reads
+	"internal/tooling/acceptance/budgetrun_test.go":    "measures the Engine and its worker on a database written for it, whose fleet no up made: a measurement, not a journey",
+	"internal/tooling/acceptance/silentbudget_test.go": "measures what an Engine it starts three times costs with nothing to do, which an up's own calls would be counted in: a measurement, not a journey",
 }
 
 // Every acceptance case that runs a fleet runs it as a person does: skein's
 // commands, and the Engine's worker behind them. None imports the packages
-// that make a round or apply a plan, and none runs the worker's command
-// itself.
+// that make a round or apply a plan, none runs the worker's command itself,
+// and none hands a fleet over, or takes it back, on the Engine's socket.
 //
 // What it costs when this fails: a case passes on a path no person takes,
-// a worker run by hand beside the Engine's own, and the path a person does
+// a worker run by hand beside the Engine's own or a hand-over that skips
+// what up --apply --watch checks and carries, and the path a person does
 // take breaks with the suite green.
 func TestAcceptanceRunsAFleetThroughTheEngine(t *testing.T) {
 	t.Parallel()
@@ -52,23 +59,37 @@ func TestAcceptanceRunsAFleetThroughTheEngine(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatalf("no Go file is under %s: the suite moved, and this test reads nothing", acceptanceSuite)
 	}
-	left := map[string]bool{}
+	imported, handed := map[string][]string{}, map[string][]string{}
 	for _, rel := range files {
-		imports, runs := besideTheEngine(t, rel, tree[rel].Data)
-		if why, ok := loopLeft[rel]; ok && len(imports) > 0 {
-			left[rel] = true
-			if why == "" {
-				t.Errorf("%s: its row in loopLeft says no reason", rel)
-			}
-			imports = nil
-		}
-		for _, found := range slices.Concat(imports, runs) {
+		w := besideTheEngine(t, rel, tree[rel].Data)
+		imported[rel], handed[rel] = w.imports, w.hands
+		for _, found := range w.runs {
 			t.Errorf("%s: drive the fleet with skein's commands through the Engine (keptByTheEngine)", found)
 		}
 	}
-	for rel := range loopLeft {
-		if !left[rel] {
-			t.Errorf("loopLeft names %s, which imports none of the loop's packages: take its row out", rel)
+	onlyLeft(t, "loopLeft", loopLeft, imported)
+	onlyLeft(t, "handedLeft", handedLeft, handed)
+}
+
+// onlyLeft fails t for each way round the Engine found in a file that table,
+// called name, does not name, and for each of its rows with no reason or
+// whose file has none.
+func onlyLeft(t *testing.T, name string, table map[string]string, found map[string][]string) {
+	t.Helper()
+	for rel, ways := range found {
+		if _, ok := table[rel]; ok {
+			continue
+		}
+		for _, way := range ways {
+			t.Errorf("%s: drive the fleet with skein's commands through the Engine (keptByTheEngine)", way)
+		}
+	}
+	for rel, why := range table {
+		if why == "" {
+			t.Errorf("%s: its row in %s says no reason", rel, name)
+		}
+		if len(found[rel]) == 0 {
+			t.Errorf("%s names %s, which no longer goes that way round the Engine: take its row out", name, rel)
 		}
 	}
 }
@@ -88,22 +109,28 @@ func TestAWayRoundTheEngineIsFound(t *testing.T) {
 		"a worker by hand":     {head + "var _ = start(t, dir, env,\n\t\"engine\", \"worker\", \"--apply\")", []string{"a_test.go:3 runs engine worker"}},
 		"a worker's arguments": {head + `var _ = []string{"engine", "worker"}`, []string{"a_test.go:2 runs engine worker"}},
 		"a name alike":         {head + `import _ "github.com/birdtable/skein/internal/planner"`, nil},
+		"a hand-over":          {head + "var _, _ = client.Own(ctx,\n\tspec.Fleet{})", []string{"a_test.go:2 calls Own"}},
+		"a hand-back":          {head + `var _ = engineclient.AtSocket(state).LetGo`, []string{"a_test.go:2 calls LetGo"}},
+		"another's Own":        {head + `var _ = Own() + owned.Owner`, nil},
 		"skein's commands":     {head + `var _ = run("up", "--apply", "--watch") + run("engine", "start", "--apply")`, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			imports, runs := besideTheEngine(t, "a_test.go", []byte(c.src))
-			if got := slices.Concat(imports, runs); !slices.Equal(got, c.want) {
+			w := besideTheEngine(t, "a_test.go", []byte(c.src))
+			if got := slices.Concat(w.imports, w.runs, w.hands); !slices.Equal(got, c.want) {
 				t.Errorf("found %q, want %q", got, c.want)
 			}
 		})
 	}
 }
 
-// besideTheEngine is where src, the Go file at path, goes round the Engine:
-// each import of a loop package, and each list of arguments that runs the
-// worker's command.
-func besideTheEngine(t *testing.T, path string, src []byte) (imports, runs []string) {
+// ways are where a file goes round the Engine, or round a person's way to it:
+// each import of a loop package, each list of arguments that runs the
+// worker's command, and each use of the socket's own hand-over or hand-back.
+type ways struct{ imports, runs, hands []string }
+
+// besideTheEngine is the ways of src, the Go file at path.
+func besideTheEngine(t *testing.T, path string, src []byte) (w ways) {
 	t.Helper()
 	set := token.NewFileSet()
 	f, err := parser.ParseFile(set, path, src, 0)
@@ -115,12 +142,16 @@ func besideTheEngine(t *testing.T, path string, src []byte) (imports, runs []str
 		name, _ := strconv.Unquote(i.Path.Value)
 		pkg, ours := strings.CutPrefix(name, "github.com/birdtable/skein/")
 		if ours && slices.ContainsFunc(loopPackages, func(p string) bool { return pkg == p || strings.HasPrefix(pkg, p+"/") }) {
-			imports = append(imports, at(i.Pos())+" imports "+pkg)
+			w.imports = append(w.imports, at(i.Pos())+" imports "+pkg)
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		var args []ast.Expr
 		switch x := n.(type) {
+		case *ast.SelectorExpr:
+			if x.Sel.Name == "Own" || x.Sel.Name == "LetGo" {
+				w.hands = append(w.hands, at(x.Sel.Pos())+" calls "+x.Sel.Name)
+			}
 		case *ast.CallExpr:
 			args = x.Args
 		case *ast.CompositeLit:
@@ -128,12 +159,12 @@ func besideTheEngine(t *testing.T, path string, src []byte) (imports, runs []str
 		}
 		for i := 1; i < len(args); i++ {
 			if text(args[i-1]) == "engine" && text(args[i]) == "worker" {
-				runs = append(runs, at(args[i].Pos())+" runs engine worker")
+				w.runs = append(w.runs, at(args[i].Pos())+" runs engine worker")
 			}
 		}
 		return true
 	})
-	return imports, runs
+	return w
 }
 
 // text is e's value where it is a string literal, "" otherwise.

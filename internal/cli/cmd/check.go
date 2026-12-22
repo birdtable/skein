@@ -55,7 +55,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 			ui.Warn("add_dirs %s of %s is not there: %s prints the line that makes it", d.path, strings.Join(d.agents, ", "), names.Expand(names.Tool+" {setup}"))
 		}
 	}
-	checkMachine(t.Machine)
+	checkMachine(t.Machine, func(a string) bool { _, ok := f.Agent(a); return ok })
 	return checkArmed(ctx, f.ClonesIn(d))
 }
 

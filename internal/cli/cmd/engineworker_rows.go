@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -39,9 +40,9 @@ func workerRows(ctx context.Context, fl *crew, cost *engine.Rounds) loop.RowSend
 // timer among them, and then what the machine was given and
 // the starts it holds. A round of some agents sends the rows of those, and
 // leaves the anchoring, what the machine was given and the memory sample to
-// the next round of the whole fleet.
-func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
-	var rows, chain ui.Told
+// the next round of the whole fleet. anchor is anchorsWith's.
+func rowsAfter(ctx context.Context, fl **crew, anchor func(*crew)) func(string, plan.Plan, error) {
+	var rows ui.Told
 	give, hold, sample := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), holdsAfter(ctx), sampleAfter(ctx)
 	return func(_ string, p plan.Plan, err error) {
 		c := *fl
@@ -50,8 +51,7 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 		}
 		whole := len(c.of) == 0
 		if ctx.Err() == nil && whole {
-			failed := anchoring.Fleet{Setting: anchoring.Setting(c.Roster.Anchoring().Setting()), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
-			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
+			anchor(c)
 		}
 		if err == nil {
 			// a sight is a sign of life: only of an agent the round read
@@ -66,5 +66,18 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 				sample(c)
 			}
 		}
+	}
+}
+
+// anchorsWith anchors a fleet's chain when due, and tells next when to look
+// again, nil for nobody.
+func anchorsWith(ctx context.Context, next func(time.Time)) func(*crew) {
+	var chain ui.Told
+	return func(c *crew) {
+		if c.Rows == nil {
+			return
+		}
+		failed := anchoring.Fleet{Setting: anchoring.Setting(c.Roster.Anchoring().Setting()), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now, Next: next}.Run(ctx)
+		chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 	}
 }

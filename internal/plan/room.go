@@ -214,15 +214,16 @@ func room(p *Plan, w World, byName map[string]Agent, now time.Time) {
 // past the floor that room did not park is held by something no clock lifts.
 func parkDue(p *Plan, w World, cands []int, in func(int) bool, waiter string, now time.Time) {
 	var at time.Time
+	var agent string
 	for _, i := range cands {
 		if !in(i) {
 			continue
 		}
 		if t := w.Observed[p.Actions[i].Agent].IdleSince.Add(ParkFloor); t.After(now) && (at.IsZero() || t.Before(at)) {
-			at = t
+			at, agent = t, p.Actions[i].Agent
 		}
 	}
 	if !at.IsZero() {
-		p.due = append(p.due, Due{At: at, Why: "an idle agent becomes parkable for " + waiter + "'s start"})
+		p.due = append(p.due, Due{Agent: agent, Rule: spec.ClockPark, At: at, Why: "an idle agent becomes parkable for " + waiter + "'s start"})
 	}
 }

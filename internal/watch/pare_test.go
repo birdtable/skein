@@ -61,10 +61,8 @@ func TestParedRowsGiveTheFindingsOfWholeRows(t *testing.T) {
 			if got, want := Assess(a, pared, now, Defaults), Assess(a, events, now, Defaults); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s at +%dm: pared rows give %+v, whole rows %+v", state, minute, got, want)
 			}
-			gotAt, gotWhy := Due(a, pared, now, Defaults)
-			wantAt, wantWhy := Due(a, events, now, Defaults)
-			if !gotAt.Equal(wantAt) || gotWhy != wantWhy {
-				t.Errorf("%s at +%dm: pared rows are due %v %q, whole rows %v %q", state, minute, gotAt, gotWhy, wantAt, wantWhy)
+			if got, want := Clocks(a, pared, now, Defaults), Clocks(a, events, now, Defaults); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s at +%dm: pared rows are due %v, whole rows %v", state, minute, got, want)
 			}
 		}
 	}

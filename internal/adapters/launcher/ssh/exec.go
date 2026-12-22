@@ -10,13 +10,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
@@ -66,8 +66,8 @@ func Argv(host string, remote ...string) []string {
 
 // sshPath is the ssh to run: SKEIN_SSH when it is set, which must be an
 // absolute path, or ssh on PATH. Under go test only SKEIN_SSH runs.
-func sshPath() (string, error) {
-	if p := os.Getenv("SKEIN_SSH"); p != "" {
+func sshPath(e environ.Env) (string, error) {
+	if p := e.Get("SKEIN_SSH"); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("SKEIN_SSH=%q is not an absolute path", p)
 		}
@@ -76,7 +76,7 @@ func sshPath() (string, error) {
 	if testing.Testing() {
 		return "", ErrSSHInTest
 	}
-	p, err := exec.LookPath(sshProgram)
+	p, err := e.LookPath(sshProgram, func() (string, error) { return exec.LookPath(sshProgram) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoSSH, err)
 	}
@@ -89,13 +89,15 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != sshProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotSSH)
 	}
-	path, err := sshPath()
+	e := environ.From(ctx)
+	path, err := sshPath(e)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, ExecTimeout)
 	defer cancel()
 	c := exec.CommandContext(ctx, path, argv[1:]...) //nolint:gosec // argv, of the one program Exec runs
+	c.Dir, c.Env = e.Dir(), e.List()
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second

@@ -36,7 +36,7 @@ func fullAutoLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	retries, gap := m.Notify.RetryCount(), m.Notify.RetryGapDuration()
-	roster, _, _ := leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
+	leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -64,7 +64,7 @@ func fullAutoLimit(t *testing.T) {
 			}
 		}
 	}
-	engineOwns(t, env, roster)
+	keptByTheEngine(t, dir, env, run)
 
 	// each failed turn continued, up to turn_retries
 	for i := 1; i <= retries; i++ {

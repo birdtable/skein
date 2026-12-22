@@ -8,11 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
 )
 
 // tmuxProgram is the one program Exec runs.
@@ -36,8 +37,8 @@ var (
 
 // tmuxPath is the tmux to run: SKEIN_TMUX when it is set, which must be an
 // absolute path, or tmux on PATH. Under go test only SKEIN_TMUX runs.
-func tmuxPath() (string, error) {
-	if p := os.Getenv("SKEIN_TMUX"); p != "" {
+func tmuxPath(e environ.Env) (string, error) {
+	if p := e.Get("SKEIN_TMUX"); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("SKEIN_TMUX=%q is not an absolute path", p)
 		}
@@ -46,7 +47,7 @@ func tmuxPath() (string, error) {
 	if testing.Testing() {
 		return "", ErrTmuxInTest
 	}
-	p, err := exec.LookPath(tmuxProgram)
+	p, err := e.LookPath(tmuxProgram, func() (string, error) { return exec.LookPath(tmuxProgram) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoTmux, err)
 	}
@@ -58,11 +59,11 @@ func tmuxPath() (string, error) {
 // loaded machine can hold past 10 s while it does nothing wrong, so the
 // suite gives it a minute. A hang still fails, at the minute; the machine's
 // own tmux, found on PATH, keeps the 10 s.
-func execTimeout() time.Duration {
-	if os.Getenv("SKEIN_TMUX") == "" {
+func execTimeout(e environ.Env) time.Duration {
+	if e.Get("SKEIN_TMUX") == "" {
 		return ExecTimeout
 	}
-	if d, err := time.ParseDuration(os.Getenv("SKEIN_TMUX_TIMEOUT")); err == nil && d > 0 {
+	if d, err := time.ParseDuration(e.Get("SKEIN_TMUX_TIMEOUT")); err == nil && d > 0 {
 		return d
 	}
 	return ExecTimeout
@@ -75,9 +76,10 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != tmuxProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotTmux)
 	}
-	path, err := tmuxPath()
+	e := environ.From(ctx)
+	path, err := tmuxPath(e)
 	if err != nil {
 		return nil, err
 	}
-	return run(ctx, path, argv, execTimeout(), ExecMaxOutput)
+	return run(ctx, path, argv, execTimeout(e), ExecMaxOutput)
 }

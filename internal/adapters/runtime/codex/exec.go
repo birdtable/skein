@@ -19,6 +19,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
@@ -74,8 +75,8 @@ func readOnly(args []string) bool {
 // program is the codex to run: SKEIN_CODEX when it is set, which must be an
 // absolute path, or codex on PATH. Under go test only SKEIN_CODEX is run, so
 // no test can reach the machine's own.
-func program() (string, error) {
-	if p := os.Getenv(ProgramVar); p != "" { //nolint:forbidigo // the runtime's own switch to a fake, read where the program is chosen, as claude's is
+func program(e environ.Env) (string, error) {
+	if p := e.Get(ProgramVar); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("%s=%q is not an absolute path", ProgramVar, p)
 		}
@@ -84,7 +85,7 @@ func program() (string, error) {
 	if testing.Testing() {
 		return "", ErrInTest
 	}
-	p, err := exec.LookPath(binary)
+	p, err := e.LookPath(binary, func() (string, error) { return exec.LookPath(binary) }, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrMissing, err)
 	}
@@ -93,9 +94,9 @@ func program() (string, error) {
 
 // env is the environment of a call: skein's own, with CODEX_HOME set to
 // home, or taken out for the default home.
-func env(home string) []string {
+func env(e environ.Env, home string) []string {
 	var out []string
-	for _, kv := range os.Environ() { //nolint:forbidigo // codex is handed this process's environment, with only its config home set
+	for _, kv := range e.List() {
 		if !strings.HasPrefix(kv, HomeVar+"=") {
 			out = append(out, kv)
 		}
@@ -115,14 +116,15 @@ func run(ctx context.Context, c Call, timeout time.Duration, limit int) ([]byte,
 	if !readOnly(c.Args) {
 		return nil, fmt.Errorf("%s: %w", c, ErrNotAllowed)
 	}
-	path, err := program()
+	e := environ.From(ctx)
+	path, err := program(e)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c, err)
 	}
 	runcost.Started(runcost.Name("codex", c.Args...))
 	defer runcost.Trace("codex " + strings.Join(c.Args[:min(len(c.Args), 2)], " "))()
 	r, err := gp.Run(ctx, gp.Cmd{
-		Path: path, Args: c.Args, Env: env(c.Home),
+		Path: path, Args: c.Args, Dir: e.Dir(), Env: env(e, c.Home),
 		Timeout: timeout, MaxOutput: limit,
 	})
 	ended, _ := errors.AsType[gp.Ended](err)

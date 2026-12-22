@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -24,7 +25,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	t.Parallel()
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
-	roster, _, _ := leadFleet(t, dir, env, run, "", "every = \"1h\"\n")
+	leadFleet(t, dir, env, run, "", "every = \"1h\"\n")
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -40,7 +41,8 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	}
 	enginetest.Bind(t, env, spec.Binding{Schema: 2, Project: "tidy", Agent: "builder", SessionID: launchedSession(t, env, "tidy", "builder"),
 		PID: &pid, PIDStart: start, Source: "startup", At: time.Now()})
-	client := engineOwns(t, env, roster)
+	keptByTheEngine(t, dir, env, run)
+	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

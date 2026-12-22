@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -45,11 +46,12 @@ func (c Client) Applied(ctx context.Context, id string, wait time.Duration) (spe
 	return a, true, contract(a.Contract)
 }
 
-// Pending waits up to wait for the next Command for fleet: false where
-// none came.
-func (c Client) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+// Pending waits up to wait for the next Command for fleet, or the engine's
+// word that the fleet is kept or not where that is not what kept says:
+// false where neither came.
+func (c Client) Pending(ctx context.Context, fleet string, kept bool, wait time.Duration) (spec.EngineCommand, bool, error) {
 	var m spec.EngineCommand
-	path := spec.EnginePendingPath + "?" + url.Values{spec.EngineFleetQuery: {fleet}, "wait": {wait.String()}}.Encode()
+	path := spec.EnginePendingPath + "?" + url.Values{spec.EngineFleetQuery: {fleet}, spec.EngineKeptQuery: {strconv.FormatBool(kept)}, "wait": {wait.String()}}.Encode()
 	status, err := c.exchange(ctx, http.MethodGet, path, nil, wait, map[int]any{http.StatusOK: &m, http.StatusNoContent: nil})
 	if err != nil || status != http.StatusOK {
 		return spec.EngineCommand{}, false, err

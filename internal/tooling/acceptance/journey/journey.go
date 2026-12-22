@@ -66,8 +66,7 @@ func New(t *testing.T) *Journey {
 		"XDG_CONFIG_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
 		"SKEIN_TMUX":        tmux, "SKEIN_FAKE_TMUX_DIR": t.TempDir(),
-		// one for every part: an Engine's worker on call takes no Command run
-		// with another environment
+		// one for every part, as one person's shell has them
 		"HOME": t.TempDir(), "SKEIN_CLAUDE": standin.Place(t, fakes, "claude"), "SKEIN_SUPERSET": standin.Place(t, fakes, "superset"),
 		"SKEIN_CSWAP_DIR": filepath.Join(fakes, "no-switcher"),
 	}, now: time.Now, owner: t}

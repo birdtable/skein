@@ -28,7 +28,8 @@ func TestAWorkerWithAWriterHoldsTheLinesHandedToIt(t *testing.T) { //nolint:para
 	}
 	r := nowRuns(fl, "", "")
 	r.Every = time.Hour // the test's own turn, below
-	ctx := nowline.Writing(t.Context(), f, r, t.Logf)
+	defer nowline.Writing(t.Context(), f, r, t.Logf)()
+	ctx := nowline.Holding(t.Context(), f, r)
 	for _, seat := range []struct{ who, text string }{{"builder", "picked up the fix"}, {"builder-2", "PR next"}} {
 		var got spec.EngineApplied
 		out, _ := capture(t, func() int {
