@@ -17,6 +17,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-shell/shell"
@@ -93,7 +95,7 @@ func (l *Launcher) script(d shell.Dialect, c spec.Command) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	line, err := shell.Quote(d, c.Argv)
+	line, err := fileLine(d, c.Argv)
 	if err != nil {
 		return "", err
 	}
@@ -107,12 +109,63 @@ func (l *Launcher) script(d shell.Dialect, c spec.Command) (string, error) {
 	return shScript(env, cleared, c.Dir, line)
 }
 
+// The private-use runes fileLine puts in for another one.
+const (
+	standFirst = '\uE000'
+	standLast  = '\uF8FF'
+)
+
+// stoodIn is whether r goes through Quote as a stand-in: any rune past ASCII
+// that is no control, and for cmd a % or a !.
+func stoodIn(d shell.Dialect, r rune) bool {
+	if r < utf8.RuneSelf {
+		return d == shell.Cmd && (r == '%' || r == '!')
+	}
+	return !unicode.IsControl(r)
+}
+
+// fileLine is argv as a line of a start file. shell.Quote writes a line a
+// person pastes, so it also refuses a rune they could not see and, for cmd,
+// a % or a !, which a prompt cmd reads would expand. A file is read by its
+// shell alone, where a doubled %% is one % and ! is plain with delayed
+// expansion off, so each of those goes through Quote as a private-use rune
+// and is put back in its line. A control character is still refused.
+func fileLine(d shell.Dialect, argv []string) (string, error) {
+	stands, back := map[rune]rune{}, []string{}
+	next := standFirst
+	masked := make([]string, len(argv))
+	for i, a := range argv {
+		if !utf8.ValidString(a) {
+			return "", fmt.Errorf("argument %d: %w", i, shell.ErrNotUTF8)
+		}
+		masked[i] = strings.Map(func(r rune) rune {
+			if !stoodIn(d, r) {
+				return r
+			}
+			if _, ok := stands[r]; !ok {
+				if next > standLast {
+					return 0 // more runes than there are stand-ins: Quote refuses a NUL
+				}
+				is := string(r)
+				if r == '%' {
+					is = "%%"
+				}
+				stands[r], back = next, append(back, string(next), is)
+				next++
+			}
+			return stands[r]
+		}, a)
+	}
+	line, err := shell.Quote(d, masked)
+	return strings.NewReplacer(back...).Replace(line), err
+}
+
 // cmdScript is a batch file. Its last line moves the file away, which one
 // taker alone can do: where skein removed it first the move fails and nothing
 // runs. The same line then deletes it, runs the program and exits: cmd reads
 // a batch file a line at a time, and there is no next line once it is gone.
 func cmdScript(env map[string]string, cleared []string, dir, line string) (string, error) {
-	ls := []string{"@echo off", "setlocal DisableDelayedExpansion"}
+	ls := []string{"@echo off", "chcp 65001 >nul", "setlocal DisableDelayedExpansion"}
 	for _, p := range []string{spec.EnvPrefix, orcaPrefix} {
 		ls = append(ls, `for /f "delims==" %%v in ('set `+p+` 2^>nul') do set "%%v="`)
 	}

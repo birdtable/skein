@@ -145,13 +145,15 @@ What it can't do:
   no record of is listed as outside in every project.
 - **Say after a lost answer whether the agent runs.** The start then says it may be running, and
   to look in Orca before you start it again.
-- **On Windows, carry every command line.** The start file is one for `cmd`, so an argument with
-  `%`, `!` or a line end refuses the start.
+- **On Windows, start with a very long line.** The start file is one for `cmd`, which reads 8,191
+  characters a line, and a start with a longer command or variable is refused.
 
-No fleet of real agents has run in it yet. We have started, written to and closed a plain program
-through it, on Windows only, with Orca 1.4.259 and its server without the window. On macOS and
-Linux the start file is one for `sh`, tested by itself and never yet inside Orca. What an update
-of Orca, or closing its window, does to a running agent we have not seen.
+We have run two agents in it for four minutes, which is not a long time. That was on Windows, with
+Orca 1.4.259 and its server without the window: they started, took notes, were parked and resumed
+their conversations, and no second copy ran when we ended Orca's server, or its terminal host,
+under them. On macOS and Linux the start file is one for `sh`, tested by itself and never yet
+inside Orca. A stop after a stand-down, an update of Orca, and what closing its window does to a
+running agent we have not seen.
 
 ## A repo's git hooks
 

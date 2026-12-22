@@ -42,7 +42,7 @@ func runsOnce(t *testing.T, d shell.Dialect) {
 	}
 	out := filepath.Join(isolate.TempDir(t), "ran")
 	l := &Launcher{Records: isolate.TempDir(t), Env: func(string) string { return "" }}
-	c := spec.Command{Argv: []string{self, helperArg, out}, Dir: isolate.TempDir(t),
+	c := spec.Command{Argv: append([]string{self, helperArg, out}, hard()...), Dir: isolate.TempDir(t),
 		Env: map[string]string{"SKEIN_AGENT": "builder 2 & 100% <it's>"}}
 	text, err := l.script(d, c)
 	if err != nil {
@@ -96,6 +96,9 @@ func runsOnce(t *testing.T, d shell.Dialect) {
 	}
 	got := strings.Split(strings.TrimSpace(string(b)), "\n")
 	want := []string{"SKEIN_AGENT=builder 2 & 100% <it's>"}
+	for _, a := range hard() {
+		want = append(want, "arg "+a+".")
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the program saw %q, want %q", got, want)
 	}
@@ -111,6 +114,12 @@ func runsOnce(t *testing.T, d shell.Dialect) {
 	if _, err := os.Stat(out); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the program ran a second time: %v", err)
 	}
+}
+
+// hard is what a prompt or a note may hold that a shell reads as its own, or
+// that a person could not see in a line they paste.
+func hard() []string {
+	return []string{"it is at 95%, %PATH% and %%, go!", `say "a & b" | (c) ^ <d> $HOME ` + "`e`", "caf\u00e9 \u26a0\ufe0f\u00a0ok", `ends in \`, ""}
 }
 
 // helperArg is the first argument of the program a start file runs in a test.
@@ -129,6 +138,9 @@ func helperProgram(args []string) int {
 		}
 	}
 	slices.Sort(saw)
+	for _, a := range args[1:] {
+		saw = append(saw, "arg "+a+".")
+	}
 	if err := os.WriteFile(args[0], []byte(strings.Join(saw, "\n")), 0o600); err != nil {
 		return 1
 	}
