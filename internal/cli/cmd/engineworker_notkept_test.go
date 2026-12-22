@@ -66,21 +66,32 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 		t.Fatal(err)
 	}
 	t.Setenv(engineFleetVar, "acme") // the Engine started it
+	// a caller's environment, as its command hands it on, with no
+	// XDG_CACHE_HOME; the worker was started by one that had it
+	t.Setenv("XDG_CACHE_HOME", "")
+	callers := func(tmux string) map[string]string {
+		env := launchdEnv(envDirs(t))
+		env["TMUX_TMPDIR"] = tmux
+		return env
+	}
+	one, none := callers("/one"), callers("")
 	t.Setenv("TMUX_TMPDIR", "/the/worker's")
+	t.Setenv("XDG_CACHE_HOME", "/the/worker's")
 	var ran, commits []string
 	forge := &runlog.FakeForge{}
 	runs := nowline.Keeping(nowline.Runs{Repo: "acme/fleet", Folder: "docs/runs", Budget: time.Minute}, isolate.TempDir(t), "acme")
 	swap(t, &logNowForge, func() spec.Forge { return forge })
 	swapRun(t, names.Start, func(ctx context.Context, _ string, _ map[string]string) int {
 		v, set := os.LookupEnv("TMUX_TMPDIR")
-		ran = append(ran, fmt.Sprint(v, " ", set))
+		_, cache := os.LookupEnv("XDG_CACHE_HOME")
+		ran = append(ran, fmt.Sprint(v, " ", set, " ", cache))
 		commits = append(commits, nowSent(ctx, t, forge, runs))
 		return 0
 	})
 	args := map[string]string{"agent": "hub", argConfig: envDirs(t).Config, argRuntimeHome: runtimeHome(envDirs(t).Home)}
 	cmds := &notKept{answered: make(chan spec.EngineApplied, 3), cmds: []spec.EngineCommand{
-		{ID: "c1", Command: names.Start, Args: args, Plan: "p", File: file, Env: map[string]string{"TMUX_TMPDIR": "/one"}},
-		{ID: "c2", Command: names.Start, Args: args, Plan: "p", File: file, Env: map[string]string{"TMUX_TMPDIR": ""}},
+		{ID: "c1", Command: names.Start, Args: args, Plan: "p", File: file, Env: one},
+		{ID: "c2", Command: names.Start, Args: args, Plan: "p", File: file, Env: none},
 		{ID: "c3", Command: names.Start, Args: args, Plan: "p"},
 	}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
@@ -110,8 +121,8 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	if code != 0 {
 		t.Errorf("the worker ended %d, want 0:\n%s", code, out)
 	}
-	if want := []string{"/one true", " false", "/the/worker's true"}; !slices.Equal(ran, want) {
-		t.Errorf("the Commands ran with TMUX_TMPDIR %q, want %q: each its caller's, and one with none the worker's", ran, want)
+	if want := []string{"/one true false", " false false", "/the/worker's true true"}; !slices.Equal(ran, want) {
+		t.Errorf("the Commands ran with TMUX_TMPDIR, whether it was set and whether XDG_CACHE_HOME was: %q, want %q: each its caller's alone, and one that carries none the worker's", ran, want)
 	}
 	if slices.Contains(commits, "") {
 		t.Errorf("NOW lines written as %q, want each at once: a line held would be written later, by gh in whichever environment a Command left the worker in", commits)

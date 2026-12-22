@@ -205,7 +205,9 @@ func commandDo(fl *crew, file string) func(context.Context, spec.EngineCommand) 
 	return func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 		d := fl.Dirs
 		if c.Env != nil {
-			restore, err := inEnv(c.Env)
+			// the worker may have been started by another caller, whose
+			// variables this one does not have
+			restore, err := inEnv(engine.Exact(c.Env, os.Environ(), carriedVars()...)) //nolint:forbidigo // read to unset what the caller has not
 			defer restore()
 			if err != nil {
 				return spec.EngineApplied{Declined: "the worker could not take the command's environment: " + err.Error()}
