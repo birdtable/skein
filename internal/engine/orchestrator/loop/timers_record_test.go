@@ -59,7 +59,7 @@ func TestAStartedEngineSetsTheTimersAgainFromTheRecord(t *testing.T) {
 		stopped := make(chan struct{})
 		go func() { defer close(stopped); first.Run(ctx, f.fire) }()
 		read(first)
-		time.Sleep(time.Minute)
+		pass(time.Minute)
 		stop()
 		<-stopped
 		f.want(t, "before the restart")
@@ -67,7 +67,7 @@ func TestAStartedEngineSetsTheTimersAgainFromTheRecord(t *testing.T) {
 		second, g := running(t)
 		g.start = began
 		read(second)
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		g.want(t, "after the restart",
 			"builder-5 continue 2m0s", "builder-1 note 5m0s", "builder-4 wait 10m0s", "builder-3 silence 15m0s",
 			"builder-1 quiet 20m0s", "builder-1 quiet 30m0s", "builder-2 restart 30m0s", "builder-1 stand_down 45m0s")

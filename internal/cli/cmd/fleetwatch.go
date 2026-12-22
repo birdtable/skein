@@ -79,7 +79,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var contexts string
 	// finish applies p, a round's plan made in its turn, which release lets
 	// go, and tells what the round found
-	finish := func(ctx context.Context, wake plan.Wake, began time.Time, p plan.Plan, release func()) (plan.Plan, error) {
+	finish := func(ctx context.Context, wake plan.Wake, began time.Time, p plan.Plan, release func()) {
 		why := wake.Why
 		// a round that failed writes no line: its trigger is said in the
 		// rounds the worker keeps, and its failure once (failedRounds)
@@ -108,7 +108,6 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			}
 		}
 		clocks.set(fl, wake, p, found, began)
-		return p, nil
 	}
 	w := &plan.Watcher{Triggers: triggers, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
@@ -137,7 +136,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			if next, p, release, ok := planAgents(ctx, fl, wake.Agents, turn); ok {
 				fl = next
 				rd.Step("apply")
-				return finish(ctx, wake, began, p, release)
+				finish(ctx, wake, began, p, release)
+				return p, nil
 			}
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
@@ -172,7 +172,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 				clocks.again(wake)
 				return p, roundFailed(p, code)
 			}
-			return finish(ctx, wake, began, p, release)
+			finish(ctx, wake, began, p, release)
+			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
 	return ui.End(ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up} --apply --watch")+" starts it again"))

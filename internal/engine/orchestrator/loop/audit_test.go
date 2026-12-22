@@ -85,25 +85,25 @@ func TestAnAuditComesDueWhileASessionLives(t *testing.T) {
 		round := func(live bool, every time.Duration) { set.Set("audit", nil, a.Due(live, every, time.Now())) }
 		round(true, 6*time.Hour)
 		for range 5 {
-			time.Sleep(time.Hour)
+			pass(time.Hour)
 			round(true, 6*time.Hour)
 		}
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		f.want(t, "6h, with a round each hour", " audit 6h0m0s")
 		round(true, 6*time.Hour) // its round failed, so it is owed still
 		f.want(t, "an audit not made", " audit 6h0m0s", " audit 6h0m0s")
 		a.Ran()
 		round(true, 6*time.Hour)
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		round(false, 6*time.Hour)
-		time.Sleep(24 * time.Hour)
+		pass(24 * time.Hour)
 		f.want(t, "a day with no session", " audit 6h0m0s", " audit 6h0m0s")
 		round(true, 6*time.Hour)
-		time.Sleep(6 * time.Hour)
+		pass(6 * time.Hour)
 		f.want(t, "6h of a new session", " audit 6h0m0s", " audit 6h0m0s", " audit 37h0m0s")
 		a.Ran()
 		round(true, 0)
-		time.Sleep(24 * time.Hour)
+		pass(24 * time.Hour)
 		f.want(t, "off", " audit 6h0m0s", " audit 6h0m0s", " audit 37h0m0s")
 	})
 }

@@ -56,6 +56,7 @@ func standingOf(state statecontract.State) standing {
 		return isAtPrompt
 	case statecontract.NotStarted, statecontract.Exited, statecontract.StoppedUnexpectedly, statecontract.Done:
 		return isDown
+	case statecontract.WaitingOnYou, statecontract.Starting, statecontract.Queued, statecontract.StandingDown, statecontract.Held, statecontract.Unknown:
 	}
 	return ""
 }

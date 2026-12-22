@@ -22,18 +22,18 @@ func TestASilentWorkingAgentIsReadOnce(t *testing.T) {
 		set, f := running(t)
 		s := Silence{Timers: set, After: func() time.Duration { return 2 * time.Minute }}
 		s.Read("builder-1", statecontract.Working, time.Now(), time.Now())
-		time.Sleep(90 * time.Second)
+		pass(90 * time.Second)
 		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
-		time.Sleep(119 * time.Second)
+		pass(119 * time.Second)
 		f.want(t, "3m29s, an event at 1m30s")
-		time.Sleep(time.Second)
+		pass(time.Second)
 		one := "builder-1 silence_read 3m30s"
 		f.want(t, "3m30s", one)
 		s.Read("builder-1", statecontract.Working, f.start.Add(90*time.Second), time.Now()) // the read finds it working still
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		f.want(t, "an hour on, with no event", one)
 		s.Heard("builder-1", spec.SpoolToolAfter, time.Now())
-		time.Sleep(2 * time.Minute)
+		pass(2 * time.Minute)
 		f.want(t, "2m past its next event", one, "builder-1 silence_read 1h5m30s")
 	})
 }
@@ -53,15 +53,15 @@ func TestOnlyAWorkingAgentIsReadForItsSilence(t *testing.T) {
 		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
 		s.Heard("builder-2", spec.SpoolTurnEnd, time.Now())
 		s.Heard("builder-3", spec.SpoolTurnStart, time.Now())
-		time.Sleep(time.Second)
+		pass(time.Second)
 		s.Read("builder-1", statecontract.Idle, time.Now(), time.Now())
 		s.Read("builder-3", statecontract.Idle, f.start.Add(-time.Minute), f.start.Add(-time.Second)) // read before its turn began
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		f.want(t, "one idle since, one at its turn's end, one that began a turn", "builder-3 silence_read 2m0s")
 		after = 0
 		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
 		s.Read("builder-2", statecontract.Working, time.Now(), time.Now())
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		f.want(t, "off", "builder-3 silence_read 2m0s")
 	})
 }
@@ -80,14 +80,14 @@ func TestAnUnreadAgentKeepsItsSilenceTimerAndOffTakesIt(t *testing.T) {
 		s := Silence{Timers: set, After: func() time.Duration { return after }}
 		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
 		s.Read("builder-1", statecontract.Unknown, time.Time{}, time.Now())
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		one := "builder-1 silence_read 2m0s"
 		f.want(t, "unread", one)
 		s.Heard("builder-1", spec.SpoolToolBefore, time.Now())
 		s.Heard("builder-2", spec.SpoolToolBefore, time.Now()) // which the next round does not read
 		after = 0
 		s.Read("builder-1", statecontract.Working, time.Now(), time.Now())
-		time.Sleep(time.Hour)
+		pass(time.Hour)
 		f.want(t, "off", one)
 	})
 }

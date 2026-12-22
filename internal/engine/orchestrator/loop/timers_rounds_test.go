@@ -45,7 +45,7 @@ func TestATimerRunsTheRoundOfItsAgentAtItsTime(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error)
 		go func() { done <- w.Run(ctx) }()
-		time.Sleep(24 * time.Hour)
+		pass(24 * time.Hour)
 		cancel()
 		if err := <-done; err != nil {
 			t.Fatal(err)

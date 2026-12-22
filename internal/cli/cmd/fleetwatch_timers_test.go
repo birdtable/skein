@@ -41,7 +41,7 @@ func (r soonRows) Between(string, time.Time, time.Time) (spec.SpoolRead, error) 
 func aliveHere(t *testing.T, p *project) {
 	t.Helper()
 	list := filepath.Join(p.claude, "fake-agents.json")
-	b, err := os.ReadFile(list) //nolint:gosec // the test's own fixture
+	b, err := os.ReadFile(list)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func aliveHere(t *testing.T, p *project) {
 // What it costs when this fails: with no periodic round a stalled agent is
 // never told of, or each timer of each agent reads the whole fleet.
 func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
-	for why, age := range map[string]time.Duration{
+	for why, age := range map[string]time.Duration{ //nolint:paralleltest // serial, as the test
 		"a3 reaches stall_after with no event":                   15 * time.Minute,
 		"a3 works, and nothing was heard of it for silence_read": 2 * time.Minute,
 	} {
@@ -96,7 +96,7 @@ func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest 
 			}
 			cost := &engine.Rounds{Now: time.Now, CPU: func() (time.Duration, error) { return time.Second, nil }}
 			ended := func(n int) bool {
-				for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+				for end := time.Now().Add(20 * time.Second); time.Now().Before(end); <-time.After(5 * time.Millisecond) {
 					if len(cost.Last()) >= n {
 						return true
 					}
@@ -157,7 +157,7 @@ func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
 				t.Errorf("%s: the first stall is due at %s, want %s", when, got, want)
 			}
 		}
-		time.Sleep(10 * time.Minute)
+		<-time.After(10 * time.Minute)
 		c.heard(spec.Moved{Agent: "a3", What: spec.SpoolSample})
 		due("a sample", 15*time.Minute)
 		c.heard(spec.Moved{Agent: "a3", What: spec.SpoolToolBefore})
@@ -175,7 +175,7 @@ func TestAWorkingAgentsEventPutsOffItsStall(t *testing.T) {
 // What it costs when this fails: one unread list at the moment an agent's
 // timer comes due, and its stall is never told of.
 func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
-	for name, spoil := range map[string]func(t *testing.T, p *project) (mend func()){
+	for name, spoil := range map[string]func(t *testing.T, p *project) (mend func()){ //nolint:paralleltest // serial, as the test
 		"the launcher's list": func(_ *testing.T, p *project) func() {
 			p.fake.Fail["listall"], p.fake.Fail["list"] = errors.New("no answer"), errors.New("no answer")
 			return func() {}
@@ -220,7 +220,7 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				return n
 			}
 			until := func(ok func() bool) bool {
-				for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+				for end := time.Now().Add(15 * time.Second); time.Now().Before(end); <-time.After(5 * time.Millisecond) {
 					if ok() {
 						return true
 					}
@@ -235,7 +235,7 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				until(func() bool { return len(cost.Last()) > 0 })
 				// until the rounds the first one's own files woke are over: one
 				// that ran after the fault is planted would take it
-				for n := 0; n < len(cost.Last()); time.Sleep(time.Second) {
+				for n := 0; n < len(cost.Last()); <-time.After(time.Second) {
 					n = len(cost.Last())
 				}
 				mend := spoil(t, p)
@@ -273,7 +273,7 @@ func TestARoundThatKeepsReadingNothingIsMadeAgainLater(t *testing.T) {
 			for i := range 6 {
 				c.again(wakes[i%len(wakes)])
 				got = append(got, time.Until(c.timers.Next()))
-				time.Sleep(time.Second)
+				<-time.After(time.Second)
 			}
 			return got
 		}

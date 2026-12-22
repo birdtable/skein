@@ -273,7 +273,7 @@ func TestAnEventThatStartsNoRoundIsStillHeard(t *testing.T) {
 	close(moves)
 	var heard []string
 	ch := make(chan Event, 5)
-	relay(t.Context(), moves, "acme", nil, func(m spec.Moved) { heard = append(heard, m.Agent+" "+m.What) }, &spec.StreamCursor{}, ch)
+	relay(t.Context(), moves, told{project: "acme", heard: func(m spec.Moved) { heard = append(heard, m.Agent+" "+m.What) }}, &spec.StreamCursor{}, ch)
 	if want := []string{"hub tool.before", "core turn.end"}; !slices.Equal(heard, want) {
 		t.Errorf("heard %q, want %q", heard, want)
 	}
