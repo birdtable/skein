@@ -57,7 +57,7 @@ func rowsAfter(ctx context.Context, fl **crew, anchor func(*crew)) func(string, 
 			// a sight is a sign of life: only of an agent the round read
 			seen := slices.DeleteFunc(loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), func(s spec.AgentSight) bool { return !c.readNow(s.Agent) })
 			failed := c.Rows.After(ctx, c.Now(), seen, loop.QueueOf(p), plan.Floor)
-			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's rows, which the next round sends again: %s", "the Engine is sent the round's rows again")
+			rows.Tell(c.out(), errors.Join(failed...), "the Engine was not sent the round's rows, which the next round sends again: %s", "the Engine is sent the round's rows again")
 			if whole {
 				give(c)
 			}
@@ -78,6 +78,6 @@ func anchorsWith(ctx context.Context, next func(time.Time)) func(*crew) {
 			return
 		}
 		failed := anchoring.Fleet{Setting: anchoring.Setting(c.Roster.Anchoring().Setting()), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now, Next: next}.Run(ctx)
-		chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
+		chain.Tell(c.out(), failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 	}
 }

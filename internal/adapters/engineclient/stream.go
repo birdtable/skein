@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 var _ spec.EngineStream = Client{}
@@ -67,7 +68,7 @@ func (c Client) Follow(ctx context.Context, after spec.StreamCursor) (<-chan spe
 		return nil, err
 	}
 	out := make(chan spec.Moved)
-	go func() {
+	step.Go(ctx, func() {
 		defer close(out)
 		defer end()
 		defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the stream has ended; a close that fails loses nothing
@@ -82,6 +83,6 @@ func (c Client) Follow(ctx context.Context, after spec.StreamCursor) (<-chan spe
 				return
 			}
 		}
-	}()
+	})
 	return out, nil
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -28,10 +29,11 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	if err != nil {
 		return nil
 	}
-	_, homes, _, err := machineHomes(sr.dirs)
+	_, homes, _, err := machineHomesIn(ctx, sr.dirs)
 	if err != nil {
 		return nil
 	}
+	loop.SeedFromKept(ctx, sr.dirs, t.Formation.Project)
 	var warn []string
 	for _, a := range sr.report(ctx, t.Formation, sessions(ctx, homes).Reads).Agents {
 		if a.Adopted {

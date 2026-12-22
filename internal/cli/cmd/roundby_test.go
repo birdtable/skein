@@ -34,7 +34,7 @@ func TestARoundsLedgerLinesNameSkein(t *testing.T) { //nolint:paralleltest // se
 		t.Fatal(code)
 	}
 	round.AsRound() // as watchFleet marks its crew
-	if gone, _, err := round.SweepFor("builder-1"); err != nil || gone != 1 {
+	if gone, _, err := round.SweepFor(t.Context(), "builder-1"); err != nil || gone != 1 {
 		t.Fatalf("the sweep dropped %d, %v; want the three-day-old note", gone, err)
 	}
 	round.Stand.Log("builder-1", loop.Requested, "asked by skein: idle", nil)

@@ -20,6 +20,7 @@ package loop
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -41,7 +42,7 @@ const closed = "closed|"
 // agent, which a note wakes, once those that went stale are out.
 // Only a note an agent or a person sent counts: a watch finding skein filed
 // itself waits for the next start and wakes nothing.
-func (c *Crew) Counted(a plan.Agent) plan.Agent {
+func (c *Crew) Counted(ctx context.Context, a plan.Agent) plan.Agent {
 	if !a.OnDemand {
 		return a
 	}
@@ -55,7 +56,7 @@ func (c *Crew) Counted(a plan.Agent) plan.Agent {
 		a.Held, a.HeldUnread = c.among.was[a.Name].Held, c.among.was[a.Name].HeldUnread
 		return a
 	}
-	s, err := c.sweep(a.Name)
+	s, err := c.sweep(ctx, a.Name)
 	if err != nil {
 		a.HeldUnread = err.Error()
 		return a
@@ -68,9 +69,9 @@ func (c *Crew) Counted(a plan.Agent) plan.Agent {
 // many it took out, and how many still wait, as Pending counts them, those
 // it took out left out under a dry run too. The reads that follow it read no
 // agent's notes (SweepOnly).
-func (c *Crew) SweepFor(name string) (gone, left int, err error) {
+func (c *Crew) SweepFor(ctx context.Context, name string) (gone, left int, err error) {
 	c.SweepOnly = name
-	s, err := c.sweep(name)
+	s, err := c.sweep(ctx, name)
 	return s.gone, s.left, err
 }
 
@@ -83,14 +84,14 @@ type swept struct{ gone, waking, left int }
 // sweep takes the notes held for agent that no longer apply out of its
 // inbox. Under a dry run it says which it would drop, writes nothing, and
 // counts them gone.
-func (c *Crew) sweep(agent string) (s swept, err error) {
+func (c *Crew) sweep(ctx context.Context, agent string) (s swept, err error) {
 	held, err := c.Mail.Held(c.Roster.Project, agent)
 	if err != nil {
 		return s, err
 	}
 	ttl, limited := c.Roster.HeldNoteLimit()
 	now := c.Now()
-	states, serr := heldStates(held.Notes, c.TicketState)
+	states, serr := heldStates(ctx, held.Notes, c.TicketState)
 	for _, n := range held.Notes {
 		if n.Quiet {
 			continue
