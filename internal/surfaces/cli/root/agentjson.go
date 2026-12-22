@@ -76,10 +76,11 @@ func agentJSON(c *cobra.Command) {
 }
 
 // isDry is whether c's run is a dry one: withApply, inside the run, is what
-// makes a run without --apply dry. A command with no --apply is never one.
+// makes a run without --apply dry. A command with no --apply is one only
+// under --dry-run.
 func isDry(c *cobra.Command) bool {
 	f := c.Flags().Lookup("apply")
-	return f != nil && (!f.Changed || cmd.Console().DryRun())
+	return is(c, flagDryRun) || f != nil && (!f.Changed || cmd.Console().DryRun())
 }
 
 // misread is the answer of a line the command tree refused, a flag it does

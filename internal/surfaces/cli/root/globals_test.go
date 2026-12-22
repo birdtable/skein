@@ -2,6 +2,8 @@ package root
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,36 +16,35 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// globalBlock is the flags skein --help ends on, the ones every command
-// takes, word for word.
-const globalBlock = `
-    --debug                                         Say on stderr how long each read and call took
-    -n --dry-run                                    Say what would happen, and change nothing
-    --file                                          The formation file (env: SKEIN_FILE) (skein.toml)
-    --fleet                                         A registered fleet, wherever this runs (env: SKEIN_FLEET)
-    -h --help                                       Help for skein
-    --no-color                                      Print no color (env: NO_COLOR)
-    --no-input                                      Ask nothing
-    --plain                                         Print as into a pipe: no color, no lines fitted to the terminal
-    --project                                       A registered project, wherever this runs (env: SKEIN_PROJECT)
-    -q --quiet                                      Leave out the lines on the way: an --apply that did it all says how it ended
-    --version                                       Print this build, and run nothing
-`
-
-// skein --help ends on the global flags, each with what it does.
+// skein --help ends on the global flags, each with what it does: its FLAGS
+// block is testdata/golden/global-flags.txt. SKEIN_GOLDEN=write writes it
+// again for review.
 //
 // What it costs when this fails: a flag every command takes is one nobody
 // can find, or its line says what it no longer does.
-func TestTheHelpEndsOnTheGlobalFlags(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+func TestGoldenGlobalFlags(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	out, _, code := runStreams(t, []string{"--help"})
-	_, got, found := strings.Cut(out, "FLAGS  \n")
-	lines := strings.FieldsFunc(got, func(r rune) bool { return r == '\n' })
-	for i := range lines {
-		lines[i] = strings.TrimRight(lines[i], " ")
+	_, block, found := strings.Cut(out, "FLAGS  \n")
+	if code != 0 || !found {
+		t.Fatalf("skein --help: exit %d, no FLAGS block:\n%s", code, out)
 	}
-	lines = slices.DeleteFunc(lines, func(l string) bool { return l == "" })
-	if got = "\n" + strings.Join(lines, "\n") + "\n"; code != 0 || !found || got != globalBlock {
-		t.Errorf("exit %d, the global flags are\n%s\nwant\n%s", code, got, globalBlock)
+	got := strings.Join(linesOf(block), "\n") + "\n"
+	p := filepath.Join("testdata", "golden", "global-flags.txt")
+	if os.Getenv("SKEIN_GOLDEN") == "write" {
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(got), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatalf("%v: run it with SKEIN_GOLDEN=write", err)
+	}
+	if strings.ReplaceAll(string(want), "\r\n", "\n") != got {
+		t.Errorf("the global flags moved: run it with SKEIN_GOLDEN=write and read the diff\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -150,6 +151,7 @@ func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest
 		"status --json --plain":                 {"--json", "--plain"},
 		"stop hub --dry-run --apply":            {"--dry-run", "--apply"},
 		"stop hub -n --apply":                   {"--dry-run", "--apply"},
+		"hook claude Stop -n":                   {"--dry-run"},
 		"job heavy-test -n -- true":             {"--dry-run"},
 		"status --fleet acme --project zeta":    {"--fleet acme", "--project zeta"},
 		"park hub --apply -n --json":            {"--dry-run", "--apply"},
@@ -182,6 +184,35 @@ func TestADryRunsLineLeavesDryRunOut(t *testing.T) { //nolint:paralleltest // bu
 	}
 	if got := applyLine(c, c.Flags().Args()); got != "skein stop hub --fleet acme --apply" {
 		t.Errorf("the line is %q", got)
+	}
+}
+
+// --quiet leaves a failed run's reason line, its error and its exit code as
+// they are, on an applied run and on a read.
+//
+// What it costs when this fails: an agent that runs skein quietly can't tell
+// whether to try again.
+func TestQuietKeepsTheReasonAndTheExit(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	for _, line := range []string{"stop hub --apply", "up --apply", "check", "assign hub 41 --apply"} {
+		args := append(strings.Fields(line), "--file", "no-such-roster.toml")
+		_, wantErr, want := runStreams(t, args)
+		_, errOut, code := runStreams(t, append(args, "-q"))
+		if code != want || code == 0 || errOut != wantErr || !strings.Contains(errOut, "reason: ") || !strings.Contains(errOut, "retry: ") {
+			t.Errorf("%s -q: exit %d, want %d\n%s\nwant\n%s", line, code, want, errOut, wantErr)
+		}
+	}
+}
+
+// A read's answer says it was a dry run where --dry-run was given, as a
+// command that writes does.
+//
+// What it costs when this fails: a script that asked for a dry run is told
+// it had a real one.
+func TestADryRunOfAReadSaysSo(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+	for line, want := range map[string]bool{"projects --json": false, "projects --json -n": true, "assign hub 41 --json": true} {
+		if doc, _, _ := answered(t, look.Terminal{}, line); doc.DryRun != want {
+			t.Errorf("%s: dry_run %v, want %v", line, doc.DryRun, want)
+		}
 	}
 }
 

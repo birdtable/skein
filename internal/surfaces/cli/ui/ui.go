@@ -50,11 +50,8 @@ func Warn(format string, a ...any) {
 }
 
 // Aside says one dim line on stderr, beside the answer on stdout, as a
-// read that first had to start something does. --quiet leaves it out.
+// read that first had to start something does.
 func Aside(line string) {
-	if Run.Quiet {
-		return
-	}
 	if t := current().Terminal(); t.ErrColour && t.Colour {
 		line = current().Note(line)
 	}

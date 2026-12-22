@@ -34,7 +34,9 @@ const runJSONDoc = "\n" +
 	"`changes` is each change made, or in a dry run the ones `--apply` would make. `lines` is\n" +
 	"what a person reads on stdout, line by line. `error` is the failure's words. `fleet` is\n" +
 	"empty where the command does not say its fleet. `config` alone, `hook`, `engine worker`,\n" +
-	"`tui` and the shell's completion take no `--json`.\n"
+	"`tui` and the shell's completion take no `--json`.\n" +
+	"A line skein can't read, or flags that say two things, such as `--json` with `--plain`,\n" +
+	"end on usage: the object then has no changes, no lines and the reason `usage`.\n"
 
 // exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
 // table, then what became of the old codes.

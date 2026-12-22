@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -115,6 +116,38 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 					t.Errorf("%d starts, want none, said:\n%s", unit.starts, out)
 				}
 			})
+		}
+	}
+}
+
+// A read of the past under --dry-run finds the Engine down and starts
+// nothing: it ends not ready and says why, under --quiet too, which leaves
+// out the line of a start and never of an answer that is unread.
+//
+// What it costs when this fails: --dry-run, which changes nothing, starts
+// the Engine and every fleet it keeps.
+func TestADryRunOfAReadStartsNoEngine(t *testing.T) { //nolint:paralleltest // it swaps the Engine's door, and ui.Run is the run's
+	swap(t, &launchdHere, true) // the unit is the fake's, whatever system this is
+	root := isolate.TempDir(t)
+	d := paths.Dirs{Home: root, State: root, Config: root}
+	was := ui.Run
+	t.Cleanup(func() { ui.Run = was })
+	for _, c := range []struct {
+		dry, quiet   bool
+		starts, code int
+		says         string
+	}{
+		{true, false, 0, 4, pastDry},
+		{true, true, 0, 4, pastDry},
+		{false, false, 1, 0, "Engine started to read the history ("},
+		{false, true, 1, 0, ""},
+	} {
+		ui.Run.DryRun, ui.Run.Quiet = c.dry, c.quiet
+		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
+		engineHere(t, &fakeDoor{}, unit)
+		out, code := capture(t, func() int { return wakeForPast(t.Context(), d, "to read the history", false) })
+		if unit.starts != c.starts || code != c.code || !strings.Contains(out, c.says) || c.says == "" && out != "" {
+			t.Errorf("--dry-run=%v --quiet=%v: exit %d, %d starts, want %d and %d, saying %q:\n%s", c.dry, c.quiet, code, unit.starts, c.code, c.starts, c.says, out)
 		}
 	}
 }

@@ -112,7 +112,7 @@ func Execute(stamped, commit string) int {
 	args := os.Args[1:]
 	first := readEarly(args)
 	cmd.SetConsole(session(first.on(terminal())))
-	ui.Run.Quiet, ui.Run.NoInput, ui.Run.NoColour = first.quiet, false, first.noColour || first.plain
+	ui.Run.Quiet, ui.Run.NoInput, ui.Run.NoColour, ui.Run.DryRun = first.quiet, false, first.noColour || first.plain, false
 	runcost.Debug(first.debug)
 	ui.Ended, ui.Cause, ui.Passed, ui.Died = nil, "", false, ""
 	ui.Outcomes, ui.Fleet, ui.Agent, answering = nil, "", "", asking{}
@@ -341,6 +341,9 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		}
 		for p := c; p != nil; p = p.Parent() {
 			if p.Parent() == root && p.Name() == names.Hook && c.Name() != names.Floor {
+				if is(c, flagDryRun) {
+					return errors.New("the hook has no dry run: it records and answers the event it is given. Leave --dry-run out")
+				}
 				return nil
 			}
 		}
