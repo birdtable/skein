@@ -16,7 +16,7 @@
     "worker": {"target": 150}
   },
   "calls_pre": {
-    "Bash": {"limit": 2, "target": 1},
+    "Bash": {"limit": 1, "target": 1},
     "Read": {"limit": 1, "target": 1}
   },
   "calls_post": {
