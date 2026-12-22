@@ -199,7 +199,7 @@ func (m *Model) back() {
 			m.sel, m.placed = i, true
 		}
 	}
-	m.screen, m.told = ScreenFleets, true
+	m.screen, m.told, m.engine.told = ScreenFleets, true, ""
 }
 
 // scopes is the keys taken now: the help overlay's while it is open, else

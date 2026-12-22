@@ -33,7 +33,11 @@ type World struct {
 	// EngineWhy is what could not be read of the Engine, or the command that
 	// fixes one that is down or another version.
 	EngineWhy string
-	Fleets    []Fleet
+	// EngineEnded is how the Engine that is down stopped, a sentence, "" where
+	// none is known, and EngineDownAt when: zero where that was not said.
+	EngineEnded  string
+	EngineDownAt time.Time
+	Fleets       []Fleet
 	// Unread is why the fleets skein knows could not be read, the cause alone:
 	// never an empty list that reads as none.
 	Unread  string
@@ -126,6 +130,9 @@ func (w World) engineWord() string {
 	case EngineUp, EngineNeverRan:
 		return ""
 	case EngineDown:
+		if w.atRest() {
+			return "Engine not running"
+		}
 		return "Engine down"
 	case EngineOther:
 		return "Engine: another version"

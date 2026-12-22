@@ -87,6 +87,9 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		w.EngineWhy = reasons.RestartEngine()
 	case tui.EngineDown:
 		w.EngineWhy = reasons.StartEngine()
+		if EngineTraces != nil {
+			w.EngineEnded, w.EngineDownAt = howEnded(EngineTraces(s.d.State), time.Now())
+		}
 	case tui.EngineUnread, tui.EngineUp, tui.EngineNeverRan:
 	}
 	if s.unread != "" {
@@ -168,6 +171,47 @@ func (s *appSource) engine(ctx context.Context) tui.Engine {
 		return tui.EngineOther
 	}
 	return tui.EngineUnread
+}
+
+// howEnded is how the Engine that is down stopped, a sentence for the app,
+// and when, zero where its last run did not say: read from the file it left.
+func howEnded(left spec.EngineTraces, now time.Time) (string, time.Time) {
+	stop, ran, err := left.LastStop()
+	switch {
+	case err != nil:
+		return "How it stopped is unread: " + strings.TrimSuffix(account.Pathless(err), ".") + ".", time.Time{}
+	case !ran:
+		return "", time.Time{}
+	}
+	at := stop.At.Local().Format("15:04")
+	if stop.At.Local().Format(time.DateOnly) != now.Local().Format(time.DateOnly) {
+		at = stop.At.Local().Format("2 Jan 15:04")
+	}
+	var says string
+	switch stop.Reason {
+	case spec.EngineStopRested:
+		says = "It stopped by itself at " + at + ", after " + graceWords(stop.After) + " with nothing to do."
+	case spec.EngineStopCommand:
+		says = "A command stopped it at " + at + "."
+	case spec.EngineStopSignal:
+		says = "It was told to stop at " + at + "."
+	case spec.EngineStopReplaced:
+		says = "It stopped at " + at + ", because its program was replaced."
+	case spec.EngineStopFailed:
+		says = "It failed at " + at + "."
+	default:
+		return "It started at " + at + " and ended without saying why.", time.Time{}
+	}
+	return says, stop.At
+}
+
+// graceWords is an Engine's grace, "5m0s", in words where it is whole minutes.
+func graceWords(after string) string {
+	d, err := time.ParseDuration(after)
+	if err != nil || d < time.Minute || d%time.Minute != 0 {
+		return after
+	}
+	return plural(int(d/time.Minute), "minute", "minutes")
 }
 
 // samePath is whether a roster file is roster, with links followed: "" is

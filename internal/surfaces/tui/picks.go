@@ -1,12 +1,17 @@
 package tui
 
 // A pick is one row of Fleets that a person can select: a need, by its index
-// in the world's needs, or a fleet, by its index in its fleets; the other is -1.
+// in the world's needs, or a fleet, by its index in its fleets; the other is
+// -1, and both are for the row that starts the Engine.
 type pick struct{ need, fleet int }
 
-// picks is Fleets' rows that select, in order: what needs you, then the fleets.
+// picks is Fleets' rows that select, in order: the Engine's start while it is
+// down, what needs you, then the fleets.
 func (m *Model) picks() []pick {
-	out := make([]pick, 0, len(m.world.Needs)+len(m.world.Fleets))
+	out := make([]pick, 0, 1+len(m.world.Needs)+len(m.world.Fleets))
+	if m.world.Engine == EngineDown {
+		out = append(out, pick{need: -1, fleet: -1})
+	}
 	for i := range m.world.Needs {
 		out = append(out, pick{need: i, fleet: -1})
 	}
@@ -18,10 +23,13 @@ func (m *Model) picks() []pick {
 
 // keyOf is p by name, so a selection outlives a reading that moves it.
 func (m *Model) keyOf(p pick) string {
-	if p.need >= 0 {
+	switch {
+	case p.need >= 0:
 		return m.world.Needs[p.need].key()
+	case p.fleet >= 0:
+		return "fleet " + m.world.Fleets[p.fleet].Name
 	}
-	return "fleet " + m.world.Fleets[p.fleet].Name
+	return "engine"
 }
 
 // key is n by name and reason, so two needs of one agent are two rows.
@@ -42,14 +50,17 @@ func (m *Model) selected() (Fleet, bool) {
 	if m.screen != ScreenFleets || m.sel >= len(ps) {
 		return Fleet{}, false
 	}
-	if p := ps[m.sel]; p.need < 0 {
+	switch p := ps[m.sel]; {
+	case p.need >= 0:
+		return m.world.find(m.world.Needs[p.need].Fleet)
+	case p.fleet >= 0:
 		return m.world.Fleets[p.fleet], true
 	}
-	return m.world.find(m.world.Needs[ps[m.sel].need].Fleet)
+	return Fleet{}, false
 }
 
-// acts is how many rows of the overview on show select: its needs and its
-// actions.
+// acts is how many rows of the overview on show select: the Engine's start
+// while it is down, its needs and its actions.
 func (m *Model) acts() int {
 	f, ok := m.world.find(m.fleet)
 	if !ok {

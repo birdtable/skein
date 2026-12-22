@@ -169,13 +169,16 @@ func (m *Model) move(a keys.Action) {
 func (m *Model) open() tea.Cmd {
 	switch m.screen {
 	case ScreenFleets:
+		if m.onEngine() {
+			return m.startEngine()
+		}
 		if f, ok := m.selected(); ok {
 			m.openFleet(f.Name)
 		} else if len(m.picks()) > 0 {
 			return m.openMac()
 		}
 	case ScreenFleet:
-		if m.canStartEngine() {
+		if m.onEngine() {
 			return m.startEngine()
 		}
 		if to, ok := m.opens(); ok && to == ScreenStart {

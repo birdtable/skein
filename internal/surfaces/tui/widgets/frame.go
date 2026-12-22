@@ -50,14 +50,18 @@ func spread(left, right string, width int) string {
 }
 
 // Brand is the brand line: the mark, the name and the version, dim, and on
-// the right engine, in the attention tone, where it is not "": the Engine is
-// named only when it is not up.
-func Brand(l Look, version, engine string, width int) string {
+// the right engine where it is not "", in the attention tone where fault says
+// so, else dim: the Engine is named only when it is not up.
+func Brand(l Look, version, engine string, fault bool, width int) string {
 	left := " " + l.markStyle(0).Render(markPair) + l.markStyle(1).Render(markLead) + " " +
 		l.style(ui.ToneStrong).Render("skein") + "  " + l.style(ui.ToneMuted).Render(version)
 	right := ""
 	if engine != "" {
-		right = l.style(ui.ToneAttn).Render("○ "+engine) + " "
+		tone := ui.ToneMuted
+		if fault {
+			tone = ui.ToneAttn
+		}
+		right = l.style(tone).Render("○ "+engine) + " "
 	}
 	return l.out(spread(left, right, width))
 }

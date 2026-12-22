@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/go-console/ui"
@@ -32,7 +31,7 @@ func (m *Model) View() string {
 		engine = m.world.engineWord()
 	}
 	out := []string{
-		widgets.Brand(m.look, m.world.Version, engine, m.width),
+		widgets.Brand(m.look, m.world.Version, engine, !m.world.atRest(), m.width),
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
 	title, edge, rows := fleetsTab, "", m.fleetRows()
@@ -72,8 +71,8 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 	if !m.told {
 		rows = append(append(rows, m.wrap("A fleet is all the coding agents one skein.toml lists.", true)...), widgets.PanelRow{})
 	}
-	if n := m.world.open(); m.world.Engine == EngineDown && n > 0 {
-		rows = append(append(rows, m.wrap("The Engine is down. "+agentsOpen(n)+" still open, but every tool call they make is refused until it's back.", false)...), widgets.PanelRow{})
+	if e := m.engineRows(m.sel == 0); len(e) > 0 {
+		rows = append(append(rows, e...), widgets.PanelRow{})
 	}
 	rows = append(rows, m.needRows()...)
 	rows = append(rows, widgets.PanelRow{Text: "All fleets", Head: true})
@@ -98,7 +97,7 @@ func (m *Model) fleetRows() []widgets.PanelRow {
 		width = max(width, ansi.StringWidth(f.Name))
 	}
 	for i, f := range m.world.Fleets {
-		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: len(m.world.Needs)+i == m.sel})
+		rows = append(rows, widgets.PanelRow{Text: m.world.fleetLine(f, width), Sel: m.engineRow()+len(m.world.Needs)+i == m.sel})
 	}
 	return append(rows, m.madeRows()...)
 }
@@ -115,17 +114,9 @@ func (m *Model) needRows() []widgets.PanelRow {
 		return append(append(rows, m.wrap(m.world.noNeeds(), true)...), widgets.PanelRow{})
 	}
 	for i, l := range m.world.needLines(m.world.Needs, false) {
-		rows = append(rows, widgets.PanelRow{Text: l, Sel: i == m.sel})
+		rows = append(rows, widgets.PanelRow{Text: l, Sel: m.engineRow()+i == m.sel})
 	}
 	return append(rows, widgets.PanelRow{})
-}
-
-// agentsOpen is n agents, "are" or "is" with it.
-func agentsOpen(n int) string {
-	if n == 1 {
-		return "1 agent is"
-	}
-	return strconv.Itoa(n) + " agents are"
 }
 
 // The key bar's caps and words more than one screen shows.
@@ -169,7 +160,7 @@ func (m *Model) fleetOverview(f Fleet) []widgets.PanelRow {
 		about = append(about, widgets.PanelRow{Text: f.Dir, Dim: true})
 	}
 	var rows []widgets.PanelRow
-	for _, part := range [][]widgets.PanelRow{m.engineRows(), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
+	for _, part := range [][]widgets.PanelRow{m.engineRows(m.act == 0), needs, about, m.warnRows(f), actionRows(f, m.act-m.engineRow()-len(lines))} {
 		if len(part) > 0 {
 			rows = append(append(rows, part...), widgets.PanelRow{})
 		}
@@ -204,6 +195,8 @@ func (m *Model) typed() string {
 		return m.findTyped()
 	case m.screen == ScreenNewFleet:
 		return m.newFleetTyped()
+	case m.onEngine():
+		return "" // the row says it, where a narrow bar would drop it
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
 	case m.screen == ScreenStarting:
@@ -219,8 +212,6 @@ func (m *Model) typed() string {
 			return "skein start " + m.picked()
 		}
 		return "skein start " + m.picked() + " --project " + m.fleet
-	case m.onEngine():
-		return asTyped(engineLine())
 	case m.screen == ScreenFleet, m.screen == ScreenStart:
 		return "skein status --project " + m.fleet
 	case ok:
@@ -276,7 +267,11 @@ func (m *Model) barKeys() []widgets.Key {
 		}
 		out = append(out, find)
 	case len(m.world.Fleets) > 0:
-		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, widgets.Key{Cap: "↵", Words: wordOpen}, find, mac)
+		open := widgets.Key{Cap: "↵", Words: wordOpen}
+		if m.canStartEngine() {
+			open.Words = names.Start
+		}
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}, widgets.Key{Cap: "←→", Words: "fleet", Least: true}, open, find, mac)
 		if m.maker != nil {
 			out = append(out, widgets.Key{Cap: "n", Words: "new fleet"})
 		}

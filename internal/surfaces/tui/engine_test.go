@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-console/uitest"
 
@@ -16,7 +17,7 @@ import (
 func downAcme(t *testing.T, h *recordingHand) *Model {
 	t.Helper()
 	w := threeNeeds()
-	w.Engine = EngineDown
+	w.Engine, w.EngineEnded = EngineDown, "A command stopped it at 11:45."
 	return New(widgets.Look{Plain: true}).OpenHere().Reading(t.Context(), func(context.Context, bool) World {
 		if h.up && len(h.ran) > 0 {
 			return threeNeeds()
@@ -38,7 +39,7 @@ func TestTheOverviewStartsAnEngineThatIsDown(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24).Frame
 	uitest.Golden(t, "engine-down-80", f)
-	for _, want := range []string{"The Engine is down. 10 agents are still open", "▌› Start the Engine", "$ skein engine start --apply", "↵  start"} {
+	for _, want := range []string{"▌› Start the Engine", "The Engine is down. A command stopped it at 11:45.", "$ skein engine start --apply", "↵  start"} {
 		if !strings.Contains(f, want) {
 			t.Errorf("the overview lacks %q:\n%s", want, f)
 		}
@@ -57,10 +58,10 @@ func TestTheOverviewStartsAnEngineThatIsDown(t *testing.T) {
 	if !slices.Equal(h.ran, []string{"engine start --apply"}) {
 		t.Errorf("↵ ran %q", h.ran)
 	}
-	if f = m.View(); !strings.Contains(f, "Engine up in 0.0 s: 3 fleets resumed.") || strings.Contains(f, "The Engine is down") {
+	if f = m.View(); !strings.Contains(f, "Engine up in 0.0 s. 3 fleets resumed.") || strings.Contains(f, "The Engine is down") {
 		t.Errorf("before the next reading the overview says both:\n%s", f)
 	}
-	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "Engine up in 0.0 s: 3 fleets resumed.") || strings.Contains(f, "Start the Engine") || !strings.Contains(f, "▌› hub") {
+	if f = uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "Engine up in 0.0 s. 3 fleets resumed.") || strings.Contains(f, "Start the Engine") || !strings.Contains(f, "▌› hub") {
 		t.Errorf("the Engine up again is not said, or its row stays:\n%s", f)
 	}
 }
@@ -76,7 +77,7 @@ func TestAnEngineThatDidNotStartSaysWhy(t *testing.T) {
 	s := uitest.ModelScreen(m)
 	m.Update(pressed(m)())
 	f := uitest.Run(s, 80, 24).Frame
-	if !strings.Contains(f, "The Engine didn't start: the Engine did not answer within 10s") || !strings.Contains(f, "▌› Start the Engine") {
+	if !strings.Contains(f, "The Engine didn't start: the Engine did not answer within 10s") || !strings.Contains(f, "▌› Try again") {
 		t.Errorf("a failed start is not said, or can't be tried again:\n%s", f)
 	}
 	w := threeNeeds()
@@ -101,7 +102,7 @@ func TestAnEngineAtRestIsNoFault(t *testing.T) {
 	}
 	m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
 	f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
-	if !strings.Contains(f, "That is how it rests.") || !strings.Contains(f, "$ skein engine start --apply") || strings.Contains(f, "↵") {
+	if !strings.Contains(f, "The Engine isn't running, and nothing needs it now.") || !strings.Contains(f, "$ skein engine start --apply") || strings.Contains(f, "↵") || strings.Contains(f, "Engine down") {
 		t.Errorf("an Engine at rest reads as a fault, or ↵ is offered with no hand:\n%s", f)
 	}
 	if pressed(m) != nil {
@@ -109,7 +110,63 @@ func TestAnEngineAtRestIsNoFault(t *testing.T) {
 	}
 	w.Fleets[2].Unread = 1
 	m.Showing(w)
-	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; strings.Contains(f, "rests") {
+	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; strings.Contains(f, "nothing needs it") || !strings.Contains(f, "Whether any agent is open is unread.") {
 		t.Errorf("with an agent nobody read the Engine is said to rest:\n%s", f)
+	}
+}
+
+// Fleets, where the app opens, has the same first row, and ↵ on it starts the
+// Engine where fleets are unread for want of it too; the fleets stay a key
+// below it, and the selection stays on its fleet as the row goes.
+//
+// What it costs when this fails: the screen a person opens on says what is
+// refused and not the way out, or ↵ on a fleet starts the Engine.
+func TestFleetsStartsAnEngineThatIsDown(t *testing.T) {
+	t.Parallel()
+	h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up"}}}
+	for _, w := range []World{fourFleets(), {Counted: true, Unread: "no Engine"}} {
+		w.Engine = EngineDown
+		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return w }).Showing(w).Acting(h)
+		f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
+		if !strings.Contains(f, "▌› Start the Engine") || !strings.Contains(f, "$ skein engine start --apply") {
+			t.Errorf("Fleets does not start the Engine:\n%s", f)
+		}
+		if pressed(m) == nil {
+			t.Error("↵ on Fleets' first row starts no Engine")
+		}
+	}
+	w := fourFleets()
+	w.Engine = EngineDown
+	m := New(widgets.Look{Plain: true}).Showing(w).Acting(h)
+	s := uitest.ModelScreen(m)
+	if f := uitest.Run(s, 80, 24, "down").Frame; !strings.Contains(f, "▌› acme") {
+		t.Errorf("the first fleet is not under the Engine's row:\n%s", f)
+	}
+	w.Engine = EngineUp
+	if m.Showing(w); !strings.Contains(uitest.Run(s, 80, 24).Frame, "▌› acme") {
+		t.Error("the Engine's row going moved the selection off acme")
+	}
+}
+
+// How long the Engine was down is said by the clock, with its day over
+// midnight, and not at all where nobody knows when it stopped.
+//
+// What it costs when this fails: a person looks for refused work in the wrong
+// hours, or reads an invented time.
+func TestHowLongTheEngineWasDown(t *testing.T) {
+	t.Parallel()
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 12, day, hour, minute, 0, 0, time.Local) }
+	for _, c := range []struct {
+		from, to time.Time
+		want     string
+	}{
+		{at(22, 11, 45), at(22, 12, 11), "It was down 11:45–12:11."},
+		{at(21, 23, 10), at(22, 8, 2), "It was down from 21 Dec 23:10 to 08:02."},
+		{time.Time{}, at(22, 8, 2), ""},
+		{at(22, 12, 11), at(22, 11, 45), ""},
+	} {
+		if got := wasDown(c.from, c.to); got != c.want {
+			t.Errorf("down from %v to %v says %q, want %q", c.from, c.to, got, c.want)
+		}
 	}
 }

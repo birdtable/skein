@@ -1,10 +1,11 @@
 package tui
 
-// The Engine, down: what a fleet's overview says of it, and the row that
-// starts it, first and selected, by the command a person types.
+// The Engine, down: what Fleets and a fleet's overview say of it, and the row
+// that starts it, first and selected, by the command a person types.
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,17 +15,18 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// engineStart is the Engine's start from the overview: whether it runs now,
-// and how the last one ended, said until that overview is left. up is that it
+// engineStart is the Engine's start from Fleets or an overview: whether it runs now,
+// and how the last one ended, said until that screen is left. up is that it
 // ended with the Engine up.
 type engineStart struct {
 	doing, up bool
 	told      string
 }
 
-// engineMsg is how the Engine's start ended, and how long it took.
+// engineMsg is how the Engine's start ended, when, and how long it took.
 type engineMsg struct {
 	did  Did
+	at   time.Time
 	took time.Duration
 }
 
@@ -32,18 +34,22 @@ type engineMsg struct {
 // run.
 func engineLine() []string { return []string{names.Engine, names.Start, "--apply"} }
 
-// engineRow is 1 where the overview's first row starts the Engine, else 0:
-// how many rows are above its needs.
+// engineRow is 1 where the first row starts the Engine, else 0: how many rows
+// are above what needs you, on Fleets and on an overview.
 func (m *Model) engineRow() int {
-	if _, ok := m.world.find(m.fleet); ok && m.world.Engine == EngineDown {
+	if m.world.Engine == EngineDown {
 		return 1
 	}
 	return 0
 }
 
-// onEngine is whether the overview's selected row starts the Engine.
+// onEngine is whether the selected row starts the Engine.
 func (m *Model) onEngine() bool {
-	return m.screen == ScreenFleet && m.engineRow() == 1 && m.act == 0
+	at := m.act
+	if m.screen == ScreenFleets {
+		at = m.sel
+	}
+	return (m.screen == ScreenFleets || m.screen == ScreenFleet) && m.engineRow() == 1 && at == 0
 }
 
 // canStartEngine is whether ↵ starts the Engine now: a person's app, on its
@@ -52,14 +58,17 @@ func (m *Model) canStartEngine() bool {
 	return m.onEngine() && m.hand != nil && m.ctx != nil && !m.engine.doing
 }
 
-// startEngine runs the Engine's start.
+// startEngine runs the Engine's start, nil where it can't.
 func (m *Model) startEngine() tea.Cmd {
+	if !m.canStartEngine() {
+		return nil
+	}
 	m.engine = engineStart{doing: true}
 	hand, ctx := m.hand, m.ctx
 	return func() tea.Msg {
 		began := time.Now()
 		did := hand.Run(ctx, engineLine())
-		return engineMsg{did: did, took: time.Since(began)}
+		return engineMsg{did: did, at: time.Now(), took: time.Since(began)}
 	}
 }
 
@@ -69,50 +78,94 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	switch {
 	case !msg.did.OK:
 		m.engine = engineStart{told: "The Engine didn't start: " + msg.did.Says}
+		return m.read(true)
 	case up && (rest == "" || rest[0] == ':'):
-		m.engine = engineStart{up: true, told: fmt.Sprintf("Engine up in %.1f s%s.", msg.took.Seconds(), rest)}
+		says := fmt.Sprintf("Engine up in %.1f s.", msg.took.Seconds())
+		if was := wasDown(m.world.EngineDownAt, msg.at); was != "" {
+			says += " " + was
+		}
+		if fleets := strings.TrimPrefix(rest, ": "); fleets != "" {
+			says += " " + fleets + "."
+		}
+		m.engine = engineStart{up: true, told: says}
 	default:
 		m.engine = engineStart{up: true, told: sentence(msg.did.Says)}
 	}
-	if m.engine.up {
-		m.world.Engine = EngineUp // until the next reading says for itself
-	}
+	m.world.Engine = EngineUp // until the next reading says for itself
+	m.sel, m.act = max(m.sel-1, 0), max(m.act-1, 0)
 	return m.read(true)
 }
 
-// engineRows is the overview's rows on the Engine: how its start ended, and
-// while it is down what that stops, the row that starts it and the command
-// that row runs. Down with no agent open is how it rests, and no fault.
-func (m *Model) engineRows() []widgets.PanelRow {
+// wasDown is how long the Engine that stopped at from was down, up again at
+// to: "" where no time it stopped is known.
+func wasDown(from, to time.Time) string {
+	if from.IsZero() || !from.Before(to) {
+		return ""
+	}
+	from, to = from.Local(), to.Local()
+	if from.Format(time.DateOnly) == to.Format(time.DateOnly) {
+		return "It was down " + from.Format("15:04") + "–" + to.Format("15:04") + "."
+	}
+	return "It was down from " + from.Format("2 Jan 15:04") + " to " + to.Format("15:04") + "."
+}
+
+// engineRows is the first rows of Fleets and of an overview: how the Engine's
+// start ended, and while it is down the row that starts it, sel where that is
+// the selected one, and under it the command it runs and what its being down
+// stops.
+func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	if m.engine.told != "" && (!m.engine.up || m.engineRow() == 0) {
 		rows = m.wrap(m.engine.told, false)
 	}
-	if m.engineRow() == 0 {
+	switch {
+	case m.engineRow() == 0:
 		return rows
-	}
-	if m.engine.doing {
+	case m.engine.doing:
 		return append(rows, widgets.PanelRow{Text: "Starting the Engine…"})
 	}
-	says := "The Engine is down. Until it's back every tool call an agent makes is refused, and notes to agents are held."
-	if n := m.world.open(); n > 0 {
-		says = "The Engine is down. " + agentsOpen(n) + " still open: until it's back every tool call they make is refused, and notes to them are held."
-	} else if m.world.allRead() {
-		says = "The Engine isn't running, and no agent is. That is how it rests."
+	label := "Start the Engine"
+	if len(rows) > 0 {
+		label = "Try again"
 	}
-	rows = append(rows, m.wrap(says, false)...)
-	rows = append(rows, widgets.PanelRow{Text: "Start the Engine", Sel: m.act == 0})
-	return append(rows, m.wrap("$ "+asTyped(engineLine()), true)...)
+	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
+	rows = append(rows, m.wrap("$ "+asTyped(engineLine()), true)...)
+	return append(rows, m.wrap(m.world.engineDown(), m.world.atRest())...)
 }
 
-// allRead is whether every agent of every fleet was read, so that none open
-// is a count and not a gap (R5).
-func (w World) allRead() bool {
-	if w.Unread != "" || !w.Counted {
+// engineDown is what the Engine's being down stops: with agents open every
+// tool call of theirs, with none nothing, and where that was not read, that.
+func (w World) engineDown() string {
+	ended := ""
+	if w.EngineEnded != "" {
+		ended = " " + w.EngineEnded
+	}
+	switch n := w.open(); {
+	case n > 0:
+		return "The Engine is down." + ended + " Until it's back, every tool call " + openAgents(n) + " makes is refused and no note reaches them."
+	case w.atRest():
+		return "The Engine isn't running, and nothing needs it now." + ended
+	}
+	return "The Engine isn't running." + ended + " Whether any agent is open is unread."
+}
+
+// openAgents is n open agents, before a verb of one.
+func openAgents(n int) string {
+	if n == 1 {
+		return "the 1 open agent"
+	}
+	return "any of the " + strconv.Itoa(n) + " open agents"
+}
+
+// atRest is whether the Engine is down with every agent of every fleet read
+// and none open, which is no fault; one nobody read keeps it from being said
+// (R5).
+func (w World) atRest() bool {
+	if w.Engine != EngineDown || w.Unread != "" || !w.Counted {
 		return false
 	}
 	for _, f := range w.Fleets {
-		if !f.Read || f.Unread > 0 {
+		if !f.Read || f.Unread > 0 || f.Running > 0 {
 			return false
 		}
 	}
