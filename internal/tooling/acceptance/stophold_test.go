@@ -83,12 +83,12 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 		t.Errorf("plan: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	// w ends before a person releases the holds. It is run by hand
-	// for a fleet the Engine does not own, so start's and up's Commands go
-	// to the Engine's worker on call, a process apart, whose turn w's
+	// w ends before a person releases the holds. It is run by hand, so
+	// start's and up's Commands go to the worker the Engine starts for the
+	// fleet, a process apart, whose turn w's
 	// rounds do not take: the round a release triggers and the Command
 	// would each start the agent, and the second fail with a duplicate
-	// session. An owned fleet's one worker takes both in turn.
+	// session. The Engine's own worker takes both in turn.
 	w.Stop()
 	if r := run("start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
 		t.Fatalf("start lead --apply: exit %d:\n%s", r.Code, r.Out())

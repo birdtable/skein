@@ -1,0 +1,2 @@
+body: '- A command on a fleet you never handed to the Engine is no longer refused because an earlier one came from another shell or another copy of `skein.toml`. Every fleet has one worker: `skein up --apply --watch` from the same shell keeps the one it has, and it makes rounds only while the Engine keeps the fleet.'
+time: 2026-12-22T10:15:00Z

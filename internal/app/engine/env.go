@@ -28,12 +28,9 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 }
 
 // WorkerArgs is skein's line for f's worker: engine worker on its roster,
-// applying, on call where f is, logging to log when it is not "".
+// applying, logging to log when it is not "".
 func WorkerArgs(f spec.Fleet, log string) []string {
 	args := []string{names.Engine, names.Worker, "--apply", "--fleet", f.File}
-	if f.OnCall {
-		args = append(args, "--on-call")
-	}
 	if log != "" {
 		args = append(args, "--log", log)
 	}

@@ -421,8 +421,7 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	}
 	// what skein measures again (facts/derived) is under the run's own
 	// HOME, as with no XDG_CACHE_HOME: the test binary's is the whole
-	// package's, and a run's environment stays the same from part to part
-	// of a case that sets its HOME, which an Engine's worker on call holds
+	// package's
 	if _, set := env["XDG_CACHE_HOME"]; !set {
 		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
 	}

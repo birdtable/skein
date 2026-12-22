@@ -25,11 +25,11 @@ import (
 // rows are rows; any other fleet is not owned. The fleet tidy has a ledger
 // to write and none to read yet.
 type keeper struct {
-	owned  []spec.EngineFleet
-	fail   error
-	calls  int
-	rows   fleetRows
-	onCall []spec.Fleet // each fleet put on call, in order
+	owned   []spec.EngineFleet
+	fail    error
+	calls   int
+	rows    fleetRows
+	reached []spec.Fleet // each fleet given a worker, in order
 	// opened is each fleet opened by name to write, made where it had no
 	// database.
 	opened []string
@@ -40,9 +40,9 @@ type keeper struct {
 // TakeIn notes fleet as taken in.
 func (k *keeper) TakeIn(_ context.Context, fleet string) { k.taken = append(k.taken, fleet) }
 
-// OnCall puts the fleet on call, as Fleets does: refused with fail when set,
+// Reach gives the fleet a worker, as Fleets does: refused with fail when set,
 // and where the fleet is owned with another file.
-func (k *keeper) OnCall(name, file string, env map[string]string) error {
+func (k *keeper) Reach(name, file string, env map[string]string) error {
 	k.calls++
 	if k.fail != nil {
 		return k.fail
@@ -52,7 +52,7 @@ func (k *keeper) OnCall(name, file string, env map[string]string) error {
 			return fmt.Errorf("%s is %w, %s", name, ErrHeld, o.File)
 		}
 	}
-	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, Env: env, OnCall: true})
+	k.reached = append(k.reached, spec.Fleet{Name: name, File: file, Env: env})
 	return nil
 }
 
