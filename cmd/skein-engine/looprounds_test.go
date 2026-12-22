@@ -45,14 +45,21 @@ func TestAFleetsLastRoundIsItsOwnNewest(t *testing.T) {
 
 // The program with the switch on stops by itself, with code 0, once its
 // fleet's loop has made its round and nothing needs it: no agent, no session
-// and no caller. What it leaves says why it stopped.
+// and no caller. Its loop calls its own door for as long as it runs, and is no
+// caller whatever the program's file is named: this one's is "binary". What it
+// leaves says why it stopped.
 //
 // What it costs when this fails: with the switch on, the Engine waits for
-// ever for a first round that no loop tells it of, and never stops by itself.
+// ever for a first round that no loop tells it of, or takes its own loop for a
+// command that is connected, and never stops by itself.
 func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
 	t.Parallel()
 	b, home := built(t)
-	conf := filepath.Join(home, "c", "skein", "machine.toml")
+	folders := foldersIn(t, placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c")}))
+	conf, err := machine.ConfigPath(folders)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(conf), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +85,7 @@ func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
 	}
 
 	r := p.Wait() // nobody asks it anything meanwhile, since a call is a reason to stay
-	state := filepath.Join(home, "s", "skein")
+	state := folders.State
 	log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog)) // none where no round was made
 	if r.Code != 0 || ctx.Err() != nil {
 		t.Fatalf("code %d (%v), want its own stop within a minute:\n%s\nacme's log:\n%s", r.Code, ctx.Err(), r.Out(), log)

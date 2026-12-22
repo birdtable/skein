@@ -100,6 +100,7 @@ func versionLine(stamped, commit string) string {
 }
 
 func main() {
+	engineclient.NameSelf(name)
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
 		if len(args) == 1 && args[0] == "--version" {
 			_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
@@ -224,6 +225,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        work,
 		LastRound:      last,
+		OwnCall:        engineclient.OwnCall,
 		StartedBy:      startedBy(getenv),
 		Say:            say,
 		Schedule:       backupSchedule(d),

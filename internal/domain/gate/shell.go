@@ -54,7 +54,8 @@ var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 // Named is words with a Windows program's .exe, in any case, taken off its
 // program, so a rule for gh holds gh.exe. The path stays as the line wrote
 // it, since a rule may name it; git alone, which the gate reads itself, is
-// git by any path and in any case, since a Windows or macOS disk finds it so.
+// git by any path and in any case, with .exe or without, since a Windows or
+// macOS disk finds it so.
 func Named(words []string) []string {
 	const exe = ".exe"
 	if len(words) == 0 {
@@ -108,7 +109,8 @@ func gitGlobals(w []string) []string {
 // that follow, or none, and a word may hold * and ? as a glob. A pattern
 // word that is a flag, as -n, matches only a word the command reads as an
 // option, and reads it as the command does (flags.go). Both name their
-// program as Named does, so a rule may be written with .exe or without.
+// program as Named does, so a rule may be written with .exe or without, and
+// a program is the rule's in any case, as Windows and a Mac's disk find it.
 func Match(pattern string, words []string) bool {
 	return readArgv(words).match(Named(strings.Fields(pattern)), 0)
 }
