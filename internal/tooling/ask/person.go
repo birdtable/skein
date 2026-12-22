@@ -77,6 +77,7 @@ func (p *Person) Said() string {
 func (p *Person) ask(q string) {
 	p.mu.Lock()
 	p.asked = append(p.asked, q)
+	p.typed = "" // another question: the last typed one may come again
 	p.mu.Unlock()
 }
 
@@ -101,12 +102,14 @@ func (p *Person) answer(said string) (string, error) {
 	// end the input, which ends the question
 	p.mu.Lock()
 	again := title == p.typed
-	p.typed = title
 	p.mu.Unlock()
 	if again {
 		return "", fmt.Errorf("the question %q was asked again: its reply was refused", title)
 	}
 	p.ask(title)
+	p.mu.Lock()
+	p.typed = title // after ask, which forgets the one before
+	p.mu.Unlock()
 	if p.Reply == nil {
 		return "", nil
 	}

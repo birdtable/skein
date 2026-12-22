@@ -25,3 +25,18 @@ func TestATypedQuestionAskedAgainEndsTheInput(t *testing.T) {
 	}
 	t.Error("the same question was answered three times")
 }
+
+// The same typed question after another one is a new question, not a refusal.
+func TestATypedQuestionMayComeAgainAfterAnother(t *testing.T) {
+	t.Parallel()
+	p := &ask.Person{Reply: func(string) (string, bool) { return "acme", true }}
+	b := make([]byte, 64)
+	for _, q := range []string{"Name ", "Go on? [y/N] ", "Name "} {
+		if _, err := p.Write([]byte("\n" + q)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Read(b); err != nil {
+			t.Fatalf("%q: %v", q, err)
+		}
+	}
+}
