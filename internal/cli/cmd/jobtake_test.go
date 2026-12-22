@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // a run through the real wait path writes one line saying what held
@@ -17,10 +18,10 @@ import (
 // slot, so a light run in the heavy-test slot goes unseen.
 func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	config := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", config)
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	if err := os.MkdirAll(filepath.Join(config, "skein"), 0o700); err != nil {

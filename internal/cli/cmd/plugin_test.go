@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // machine is a machine for the plugin's tests: its data and config folders
@@ -40,7 +41,7 @@ func newPluginMachine(t *testing.T) pluginMachine {
 	}
 	t.Setenv("XDG_DATA_HOME", m.data)
 	t.Setenv("XDG_CONFIG_HOME", m.conf)
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("PATH", t.TempDir())
 	was, dry := skeinPath, con.DryRun()
 	t.Cleanup(func() { skeinPath = was; con.SetDryRun(dry) })

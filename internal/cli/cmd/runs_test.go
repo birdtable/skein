@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	morning "github.com/birdtable/skein/internal/report"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // teams is a roster whose two teams keep their run logs in two repos.
@@ -87,7 +88,7 @@ func TestTheReportStillReadsTheProjectsRuns(t *testing.T) {
 // What it costs when this fails: a person cannot see which repo a team's brief reads its run log from.
 func TestCheckAndConfigShowSayWhereTheRunLogsAre(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	out, code := capture(t, func() int { return Check(teams) })
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)

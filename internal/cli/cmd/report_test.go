@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // fleetAt sets up acme's hub, busy in its own folder and started on an
@@ -37,7 +38,7 @@ func fleetAt(t *testing.T, now time.Time) string {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	_ = os.MkdirAll(sessions, 0o700)
 	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
@@ -283,7 +284,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := t.TempDir()
 	b, err := os.ReadFile("../../formation/testdata/acme.toml")
 	if err != nil {

@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // homes is a confined machine with two config homes, the default and
@@ -372,7 +373,7 @@ func TestFindSessionNeedsAnIDAndAFolder(t *testing.T) {
 func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	f, err := formation.Parse("skein.toml", []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)

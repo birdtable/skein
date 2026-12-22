@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // stamps are what changes from run to run in a --json form: a time and a
@@ -132,7 +133,7 @@ func TestGoldenJSONForms(t *testing.T) {
 // What it costs when this fails: doctor --json keys change case or drop a built-in setting, and a program reading them breaks.
 func TestGoldenDoctorJSON(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	out, _ := capture(t, func() int { return Doctor(DoctorOptions{JSON: true}) })
 	if !json.Valid([]byte(out)) || strings.Contains(out, `"Key"`) || !strings.Contains(out, `"key": "autoContinueAtUsageLimit"`) {

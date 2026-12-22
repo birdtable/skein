@@ -3,6 +3,8 @@ package cmd
 import (
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // check lists, per job, the example lines each rule catches among those
@@ -13,7 +15,7 @@ import (
 // for gates:fast again, as on 26 Oct, and nothing a person runs shows it.
 func TestCheckSaysWhatEachJobCatches(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	writeMachine(t, "[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm run gates*)\"]\n"+
 		"examples = [\"npm run gates\", \"npm run gates:fast\", \"npm run test:e2e\"]\n")
 	out, code := capture(t, func() int { return Check(teams) })
@@ -34,7 +36,7 @@ func TestCheckSaysWhatEachJobCatches(t *testing.T) {
 // declares no job commands or nothing to test them on.
 func TestCheckSaysNoCatchWithoutCommandsOrExamples(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	for name, body := range map[string]string{
 		"no machine file": "",
 		"no commands":     "[jobs.heavy-test]\nslots = 1\nexamples = [\"npm run gates\"]\n",

@@ -27,7 +27,7 @@ func TestJobStopRefusesASessionID(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	for _, agent := range []string{"builder-2", ""} {
 		t.Setenv("SKEIN_PROJECT", "acme")
 		t.Setenv("SKEIN_AGENT", agent)
@@ -92,7 +92,7 @@ func TestJobNamesAHoldersLeadAndRoster(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
 	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
 	t.Setenv("XDG_DATA_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	d := envDirs(t)
 	shop := filepath.Join(isolate.TempDir(t), "skein.toml") // past its links, as registry.Register holds it
 	if err := os.WriteFile(shop, []byte("project = \"shop\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\n"+

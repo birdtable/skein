@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // check warns of idle_timeout = never with no park_after, which make-room
@@ -14,7 +16,7 @@ import (
 // parked at its prompt while its work runs elsewhere.
 func TestCheckWarnsNeverIdleTimeoutIsStillParked(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	const roster = `project = "acme"
 skein = "0.1"
 launcher = "tmux"
