@@ -140,71 +140,96 @@ type Report struct {
 // others and left alone (R2).
 func (r Reader) Report(ctx context.Context, in Input) Report {
 	var out Report
+	var f facts
 	in.Ledger = in.taken(r)
-	lines, _, ledgerErr := in.Ledger.Read()
-	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
-	hooks, hooksErr := in.Hooks(r.Dirs, r.Project, p.Found)
-	if hooksErr != nil {
-		out.HooksUnread = hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
+	f.lines, _, f.ledgerErr = in.Ledger.Read()
+	f.project = observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
+	hooks, err := in.Hooks(r.Dirs, r.Project, f.project.Found)
+	if err != nil {
+		out.HooksUnread = err.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
-	pending, pendingErr := unsent.Agents(r.Dirs.State, r.Project, r.Now())
+	f.hooks = hooks
+	f.pending, f.pendingErr = unsent.Agents(r.Dirs.State, r.Project, r.Now())
 	for _, m := range in.Members {
-		l := in.Limits[m.Name]
-		s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
-		mine, bound := p.Found[m.Name], boundTo(in.Candidates, m.Name)
-		dir := dirOf(in.Candidates, m.Name)
-		a := observed.Agent{Binding: bound, Records: mine, Held: in.Held[m.Name], LedgerRead: ledgerErr == nil, Hook: observe.HookOf(hooks, mine),
-			Untrusted: func() string { return in.Untrusted(dir) }}
-		if u := in.Unbound[m.Name]; u != "" {
-			a.BindingErr = errors.New(u)
-		}
-		if a.LedgerRead {
-			a.Ran, a.Clean = in.ended(lines, m.Name)
-		}
-		if len(mine) == 1 {
-			a.Alive = observe.Alive(mine[0], r.Alive)
-		}
-		ans := observe.Derive(a, p, r.Alive, in.Drift)
-		d := ans.Derived
-		s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
-		s.NoSession = len(mine) == 0 && p.Unreadable == 0
-		s.LedgerDown = ledgerDown(a, ledgerErr)
-		if ans.Unended {
-			s.Started = in.lastStart(lines, m.Name)
-		}
-		if ans.AdoptedDown {
-			d.Note = in.Words.AdoptedDown
-		}
-		link := ""
-		if len(mine) == 1 {
-			rd := mine[0]
-			s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
-			s.IdleSince = idleSince(d, rd, a.Hook)
-			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
-			if a.LedgerRead && d.State.Running() {
-				link = in.linkNote(lines, m.Name, rd.Record)
-			}
-		}
-		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
-		s.Says = runtimeSays(a, d.State)
-		if _, waits := pending[m.Name]; waits || pendingErr != nil || s.Adopted {
-			s.Says = contract.Unknown // an event of it is on its way, or it has none of skein's hooks
-		}
-		if d.Asks != "" {
-			s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
-		}
-		if link != "" {
-			s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
-		}
-		s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dir))
-		s.Note = r.withHolders(s.Note, in.Reads, s.Session, bound, s.PID)
-		s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, bound), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
-		s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
-		s.markAdopted(in.Words)
-		out.Agents = append(out.Agents, s)
+		out.Agents = append(out.Agents, r.agent(ctx, in, f, m))
 	}
-	out.Others, out.Elsewhere = r.others(in.Folders, p.Unmatched)
+	out.Others, out.Elsewhere = r.others(in.Folders, f.project.Unmatched)
 	return out
+}
+
+// facts are what a Report reads once for every agent.
+type facts struct {
+	lines     []ledger.Line
+	ledgerErr error
+	project   observed.Project
+	hooks     map[string]*contract.HookReading
+	// pending are the agents with an event that has no row yet, and
+	// pendingErr why they could not be read.
+	pending    map[string]time.Time
+	pendingErr error
+}
+
+// observed is what f holds of the declared agent named name, as the state
+// is derived from it.
+func (r Reader) observed(in Input, f facts, name string) observed.Agent {
+	mine, dir := f.project.Found[name], dirOf(in.Candidates, name)
+	a := observed.Agent{Binding: boundTo(in.Candidates, name), Records: mine, Held: in.Held[name], LedgerRead: f.ledgerErr == nil, Hook: observe.HookOf(f.hooks, mine),
+		Untrusted: func() string { return in.Untrusted(dir) }}
+	if u := in.Unbound[name]; u != "" {
+		a.BindingErr = errors.New(u)
+	}
+	if a.LedgerRead {
+		a.Ran, a.Clean = in.ended(f.lines, name)
+	}
+	if len(mine) == 1 {
+		a.Alive = observe.Alive(mine[0], r.Alive)
+	}
+	return a
+}
+
+// agent is the reading of m, one declared agent.
+func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
+	l := in.Limits[m.Name]
+	s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
+	a := r.observed(in, f, m.Name)
+	ans := observe.Derive(a, f.project, r.Alive, in.Drift)
+	d := ans.Derived
+	s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
+	s.NoSession = len(a.Records) == 0 && f.project.Unreadable == 0
+	s.LedgerDown = ledgerDown(a, f.ledgerErr)
+	if ans.Unended {
+		s.Started = in.lastStart(f.lines, m.Name)
+	}
+	if ans.AdoptedDown {
+		d.Note = in.Words.AdoptedDown
+	}
+	link := ""
+	if len(a.Records) == 1 {
+		rd := a.Records[0]
+		s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
+		s.IdleSince = idleSince(d, rd, a.Hook)
+		s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
+		if a.LedgerRead && d.State.Running() {
+			link = in.linkNote(f.lines, m.Name, rd.Record)
+		}
+	}
+	s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
+	s.Says = runtimeSays(a, d.State)
+	if _, waits := f.pending[m.Name]; waits || f.pendingErr != nil || s.Adopted {
+		s.Says = contract.Unknown // an event of it is on its way, or it has none of skein's hooks
+	}
+	if d.Asks != "" {
+		s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
+	}
+	if link != "" {
+		s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
+	}
+	s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dirOf(in.Candidates, m.Name)))
+	s.Note = r.withHolders(s.Note, in.Reads, s.Session, a.Binding, s.PID)
+	s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, a.Binding), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
+	s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
+	s.markAdopted(in.Words)
+	return s
 }
 
 // ledgerDown is whether a's binding was read and its ledger was not, for the

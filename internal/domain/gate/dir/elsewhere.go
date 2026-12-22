@@ -68,19 +68,13 @@ func prefixSetsAside(p bash.Prefix) string {
 }
 
 // commandSetsAside is setAside for a command that changes what later ones are given: export and
-// its like of a repo's variable, and set -a. A shell the line names by a word the shell expands
-// ($x/bash -c, which go-shell gives beside its script's commands) may be another program too, or
-// one behind a wrapper that moves the folder.
+// its like of a repo's variable, and set -a.
 func commandSetsAside(words []string) string {
 	if len(words) == 0 {
 		return ""
 	}
-	reads, _ := gate.Shell(words)
-	if own := gate.Program(words[0]); own == "eval" || own == "trap" {
-		reads = words[0]
-	}
-	if reads != "" && !plain(reads) {
-		return reads + ", which reads a script, is named by a word the shell expands"
+	if why := readerSetsAside(words); why != "" {
+		return why
 	}
 	switch words[0] {
 	case "export", "declare", "typeset", "readonly", "local", "nameref":
@@ -90,14 +84,34 @@ func commandSetsAside(words []string) string {
 			}
 		}
 	case "set":
-		for i, w := range words[1:] {
-			if len(w) < 2 || w[0] != '-' || w[1] == '-' {
-				continue
-			}
-			long := strings.HasSuffix(w, "o") && i+2 < len(words) && words[i+2] == "allexport"
-			if long || strings.Contains(w, "a") {
-				return "set -a hands every variable set to later commands"
-			}
+		return setSetsAside(words)
+	}
+	return ""
+}
+
+// readerSetsAside is commandSetsAside for what reads a script. A shell the line names by a word the
+// shell expands ($x/bash -c, which go-shell gives beside its script's commands) may be another
+// program too, or one behind a wrapper that moves the folder.
+func readerSetsAside(words []string) string {
+	reads, _ := gate.Shell(words)
+	if own := gate.Program(words[0]); own == "eval" || own == "trap" {
+		reads = words[0]
+	}
+	if reads != "" && !plain(reads) {
+		return reads + ", which reads a script, is named by a word the shell expands"
+	}
+	return ""
+}
+
+// setSetsAside is commandSetsAside for set, words[0], with -a or its long name on.
+func setSetsAside(words []string) string {
+	for i, w := range words[1:] {
+		if len(w) < 2 || w[0] != '-' || w[1] == '-' {
+			continue
+		}
+		long := strings.HasSuffix(w, "o") && i+2 < len(words) && words[i+2] == "allexport"
+		if long || strings.Contains(w, "a") {
+			return "set -a hands every variable set to later commands"
 		}
 	}
 	return ""
