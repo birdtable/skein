@@ -71,7 +71,7 @@ func (l loopsWiring) wire() {
 	wireSeams(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
 	cmd.WatchLog = func(string) func() { return func() {} }
-	cmd.RoundEnded = l.rounds.ended
+	cmd.LoopRounds = l.rounds.measure
 	environ.MustBeCarried()
 }
 

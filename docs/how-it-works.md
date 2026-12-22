@@ -234,7 +234,11 @@ served in the round counts in it. A CPU time this build does not read is null, w
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
-mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost. A round that
+mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost.
+A fleet's loop that runs inside the Engine is listed too, `role` `loop`, with the Engine's pid, its rounds and no
+memory of its own, which is in the Engine's figure. Its times and steps are its own; its CPU, allocations, asks and
+processes are the whole Engine's over the round, other fleets' and the tool calls' among them, so the line ends
+`cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
 last rounds fail, status says so in a line of its own, `the fleet's rounds fail: the last 3, since
 <time>: <the last reason>` (`failing` in `--json`); the worker says a reason once, and again only

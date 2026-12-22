@@ -32,6 +32,10 @@ type Cost struct {
 	P90MS      float64                `json:"p90Ms"`
 	// Children is the processes a round started, on average.
 	Children float64 `json:"children"`
+	// Shared is a loop's inside the Engine: the CPU, the bytes and the
+	// processes are all the Engine's over its rounds, other fleets' and the
+	// tool calls' among them, so the fleet's own are at most these.
+	Shared bool `json:"shared,omitempty"`
 }
 
 // CostOf is rounds' cost, oldest first as the worker keeps them, read at
@@ -92,7 +96,7 @@ func CostOf(rounds []spec.EngineRound, now time.Time) *Cost {
 // 210 ms (reading 120, feed 40, apply 30), 2.0 MB allocated, 3 processes
 // started; worst round 220 ms with 18000 ms cpu, p90 220 ms". A worst round
 // whose CPU any round left unread says "cpu unread", never a smaller figure
-// (R5).
+// (R5). A loop's says whose its counts are (Shared).
 func (c Cost) Said() string {
 	share := "cpu unread"
 	if c.CoreShare != nil {
@@ -110,9 +114,13 @@ func (c Cost) Said() string {
 	if c.WorstCPUMS != nil {
 		worstCPU = fmt.Sprintf("%.0f ms cpu", *c.WorstCPUMS)
 	}
-	return fmt.Sprintf("%d %s in %s, %s; a round %.0f ms%s, %s allocated, %s started; worst round %.0f ms with %s, p90 %.0f ms",
+	whose := ""
+	if c.Shared {
+		whose = "; cpu, bytes and processes are the whole Engine's"
+	}
+	return fmt.Sprintf("%d %s in %s, %s; a round %.0f ms%s, %s allocated, %s started; worst round %.0f ms with %s, p90 %.0f ms%s",
 		c.Rounds, plural(c.Rounds, "round", "rounds"), c.Over.Round(time.Second), share, c.RoundMS, inSteps, bytesSaid(c.AllocBytes), processesSaid(c.Children),
-		c.WorstMS, worstCPU, c.P90MS)
+		c.WorstMS, worstCPU, c.P90MS, whose)
 }
 
 // processesSaid is n processes a round, whole where it is whole: "no

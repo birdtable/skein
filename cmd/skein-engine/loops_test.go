@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/skein/cmd/internal/wire"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -53,11 +54,11 @@ func TestTheLoopsRunInTheEngineOnlyWhereTheSwitchSaysInside(t *testing.T) {
 func keepWiring(t *testing.T) {
 	t.Helper()
 	up, runs, asks, traces := registry.Up, cmd.RunEngine, hook.Engine, hook.Traces
-	con, lines, watchLog, ended := cmd.Console(), cmd.Lines, cmd.WatchLog, cmd.RoundEnded
+	con, lines, watchLog, ended := cmd.Console(), cmd.Lines, cmd.WatchLog, cmd.LoopRounds
 	t.Cleanup(func() {
 		registry.Up, cmd.RunEngine, hook.Engine, hook.Traces = up, runs, asks, traces
 		cmd.SetConsole(con)
-		cmd.Lines, cmd.WatchLog, cmd.RoundEnded = lines, watchLog, ended
+		cmd.Lines, cmd.WatchLog, cmd.LoopRounds = lines, watchLog, ended
 		spec.RegisterProjectRows(projectfake.At) // as TestMain wires it
 		ledger.Use(&ledger.Memory{})
 	})
@@ -117,7 +118,7 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 		t.Error("the loops' session is a dry run, which a round refuses")
 	}
 	cmd.WatchLog("watch.log")()
-	cmd.RoundEnded("acme", spec.EngineRound{Why: "a round's"})
+	cmd.LoopRounds("acme", &engine.Rounds{Now: time.Now}).Start("a round's").End()
 	if r, ok := rounds.of("acme"); !ok || r.Why != "a round's" {
 		t.Errorf("acme's last round as the Engine's rest reads it: %+v, %t; want the one its loop told", r, ok)
 	}

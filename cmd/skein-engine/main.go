@@ -179,6 +179,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	wireSeams(rows, d.State, say)
 	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
 	var last func(fleet string) (spec.EngineRound, bool) // nil with a worker process a fleet, which tells its rounds at the door
+	listed := processes
 	switch on, err := runsLoops(getenv); {
 	case err != nil:
 		say("%v", err)
@@ -188,7 +189,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
 		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
 		work, answers = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers)
-		last = rounds.of
+		last, listed = rounds.of, func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) }
 		say("%s=%s: the fleets' loops run in this process", loopsEnv, loopsInside)
 	}
 	if err := unwired(d.State); err != nil {
@@ -218,7 +219,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		},
 		Databases:      held,
 		HandRows:       rows.hand,
-		Processes:      processes,
+		Processes:      listed,
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),

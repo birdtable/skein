@@ -12,27 +12,44 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
 // A fleet's last round is its own newest: another fleet's is not read for
-// it, an older one told late does not take its place, and a fleet with none
-// has none.
+// it, one kept after a later one does not take its place, and a fleet with
+// none has none. A loop run again adds to the rounds the one before it left,
+// and the Engine lists each loop by its fleet's name, in its own process.
 //
 // What it costs when this fails: the Engine stops by itself while a start
-// waits in a fleet, or never does, since a fleet's round is never read.
+// waits in a fleet, or never does, since a fleet's round is never read; or
+// status gives a fleet another's cost, or none once its loop ran again.
 func TestAFleetsLastRoundIsItsOwnNewest(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)
+	now := at
 	var l loopRounds
 	if r, ok := l.of("acme"); ok {
 		t.Errorf("before any round: %+v, want none", r)
 	}
-	l.ended("acme", spec.EngineRound{At: at, Why: "first", Waits: "hub waits to start"})
-	l.ended("acme", spec.EngineRound{At: at.Add(time.Minute), Why: "second"})
-	l.ended("acme", spec.EngineRound{At: at.Add(time.Second), Why: "left behind", Failed: "it was ended"})
-	l.ended("tidy", spec.EngineRound{At: at.Add(time.Hour), Why: "tidy's"})
+	made := func() *engine.Rounds { return &engine.Rounds{Now: func() time.Time { return now }} }
+	round := func(r *engine.Rounds, end time.Time, why string) {
+		rd := r.Start(why)
+		now = end
+		rd.End()
+	}
+	acme := l.measure("acme", made())
+	if r, ok := l.of("acme"); ok {
+		t.Errorf("a loop with no round ended: %+v, want none", r)
+	}
+	round(acme, at, "first")
+	round(acme, at.Add(time.Minute), "second")
+	round(acme, at.Add(time.Second), "left behind")
+	round(l.measure("tidy", made()), at.Add(time.Hour), "tidy's")
+	if again := l.measure("acme", made()); again != acme {
+		t.Error("acme's loop, run again, begins with none of the rounds before it")
+	}
 	for fleet, want := range map[string]string{"acme": "second", "tidy": "tidy's"} {
 		if r, ok := l.of(fleet); !ok || r.Why != want {
 			t.Errorf("%s's last round: %+v, %t; want %q", fleet, r, ok, want)
@@ -40,6 +57,14 @@ func TestAFleetsLastRoundIsItsOwnNewest(t *testing.T) {
 	}
 	if r, ok := l.of("other"); ok {
 		t.Errorf("a fleet with no round: %+v, want none", r)
+	}
+	acme.Serve("send").End()
+	got := l.loops(7)
+	if len(got) != 2 || got[0].Fleet != "acme" || got[1].Fleet != "tidy" {
+		t.Fatalf("the loops listed: %+v, want acme's and tidy's", got)
+	}
+	if a := got[0]; a.Role != spec.ProcessLoop || a.PID != 7 || a.RSS != nil || a.Footprint != nil || len(a.Rounds) != 3 || len(a.Served) != 1 {
+		t.Errorf("acme's loop: %+v; want it in process 7 with no memory of its own, 3 rounds and 1 Command", a)
 	}
 }
 
