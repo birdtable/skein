@@ -301,11 +301,15 @@ func systemDir(d string, sep rune) string {
 // wherever it was told to.
 func shellsOwn(d string, sep rune) bool { return sep == '\\' && strings.HasPrefix(d, "/") }
 
-// unplaced says that to, a folder as a line names it, is one only the shell
-// can place, "" when the system can: read as it stands it would be another
-// folder, on the drive skein runs from.
-func unplaced(to string, sep rune) string {
-	if at := systemDir(to, sep); shellsOwn(at, sep) {
+// unplaced says that to, a folder as a line names it from cwd, is one only
+// the shell can place, "" when the system can: read as it stands it would be
+// another folder, on the drive skein runs from. One that climbs above its
+// drive is the shell's too (dir.Join).
+func unplaced(cwd, to string, sep rune) string {
+	if to == "" {
+		return ""
+	}
+	if at := folderFrom(cwd, to, sep); shellsOwn(at, sep) {
 		return at + ", a folder only Git Bash knows"
 	}
 	return ""
@@ -321,7 +325,7 @@ type tally struct {
 // push judges one git push of the line, whose words from "push" on are
 // words, and is why it is refused, "" when it is not.
 func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
-	if why := unplaced(c.Dir, filepath.Separator); why != "" {
+	if why := unplaced(in.Cwd, c.Dir, filepath.Separator); why != "" {
 		return "skein gate: this push is refused: it runs in " + why + ", so where it lands can't be read: name the folder with its drive, as git -C C:/repo push, or cd there in a call of its own and push from it"
 	}
 	at := folderAt(in.Cwd, c.Dir)

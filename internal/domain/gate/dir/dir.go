@@ -111,22 +111,35 @@ func walk(cds, own []step, taken int) string {
 	d := ""
 	for i, s := range cds {
 		if taken&(1<<i) != 0 {
-			d = join(d, s.to)
+			d = Join(d, s.to)
 		}
 	}
 	for _, s := range own {
-		d = join(d, s.to)
+		d = gitJoin(d, s.to)
 	}
 	return d
 }
 
-// join is to taken from d, as cd and git -C take it: a whole path replaces d.
-func join(d, to string) string {
-	if to == "" {
+// Join is to taken from d, as cd and git -C take it: a whole path replaces d.
+// A path on a drive keeps it, C:/../b is C:/b. One that climbs from there
+// above the drive is Above it, /../b: Git Bash's cd goes on in its own root,
+// and git's -C stays on the drive, so it is read as neither.
+func Join(d, to string) string {
+	switch {
+	case to == "":
 		return d
-	}
-	if path.IsAbs(to) || onDrive(to) {
+	case OnDrive(to):
+		return to[:2] + path.Clean("/"+slashed(to[3:]))
+	case path.IsAbs(to):
 		return path.Clean(to)
+	case Above(d):
+		return d + "/" + to
+	case OnDrive(d):
+		j := path.Join(slashed(d[3:]), slashed(to))
+		if Above("/" + j) {
+			return "/" + j
+		}
+		return d[:2] + path.Join("/", j)
 	}
 	if j := path.Join(d, to); j != "." {
 		return j
@@ -134,10 +147,31 @@ func join(d, to string) string {
 	return ""
 }
 
-// onDrive is whether p is whole by its drive, C:/repo or C:\repo, as git and Git Bash's cd take
+// gitJoin is Join for git's -C, whose .. from Git Bash's /c/a stays on the
+// drive where cd's leaves it: one that climbs above /c is Above it. Where /c
+// is a folder as any, that is the same folder by another name.
+func gitJoin(d, to string) string {
+	j := Join(d, to)
+	if len(d) > 1 && d[0] == '/' && letter(d[1]) && (len(d) == 2 || d[2] == '/') && !path.IsAbs(to) && !OnDrive(to) &&
+		j != d[:2] && !strings.HasPrefix(j, d[:2]+"/") {
+		return "/.." + j
+	}
+	return j
+}
+
+// Above is whether p climbed above its drive (Join): never cleaned, so a
+// later step can't bring it back to a folder that is another.
+func Above(p string) bool { return p == "/.." || strings.HasPrefix(p, "/../") }
+
+// slashed is p with each \ of Windows written /.
+func slashed(p string) string { return strings.ReplaceAll(p, `\`, "/") }
+
+func letter(b byte) bool { return b|0x20 >= 'a' && b|0x20 <= 'z' }
+
+// OnDrive is whether p is whole by its drive, C:/repo or C:\repo, as git and Git Bash's cd take
 // it on Windows.
-func onDrive(p string) bool {
-	return len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\') && (p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z')
+func OnDrive(p string) bool {
+	return len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\') && letter(p[0])
 }
 
 // cdStep is the move cd or pushd makes: its one directory, its -L, -P, -e and -@ options passed

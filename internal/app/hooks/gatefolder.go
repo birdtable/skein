@@ -53,14 +53,14 @@ func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCom
 			h.unread = "the call names no folder for " + c.Dir + " to start from"
 		}
 		if h.unread == "" {
-			h.unread = unplaced(c.Dir, filepath.Separator)
+			h.unread = unplaced(in.Cwd, c.Dir, filepath.Separator)
 		}
 		out = append(out, h)
 		if certain || h.unread != "" {
 			continue
 		}
 		for _, to := range c.Maybe {
-			h.dir, h.maybe, h.unread = folderAt(in.Cwd, to), true, unplaced(to, filepath.Separator)
+			h.dir, h.maybe, h.unread = folderAt(in.Cwd, to), true, unplaced(in.Cwd, to, filepath.Separator)
 			out = append(out, h)
 		}
 	}
@@ -69,13 +69,20 @@ func heldCommands(in spec.Event, patterns []string, g guard.GateInput) []heldCom
 
 // folderAt is the folder to, as a line names it, from cwd: "" is cwd itself,
 // and Git Bash's /c/repo is the system's C:/repo.
-func folderAt(cwd, to string) string {
-	to = systemDir(to, filepath.Separator)
+func folderAt(cwd, to string) string { return folderFrom(cwd, to, filepath.Separator) }
+
+// folderFrom is folderAt on a system whose separator is sep.
+func folderFrom(cwd, to string, sep rune) string {
+	to = systemDir(to, sep)
 	switch {
 	case to == "":
 		return cwd
-	case rooted(to):
+	case dir.Above(to) && sep == '/': // no drive to climb above: a folder as any
+		return path.Clean(to)
+	case rooted(to) || dir.OnDrive(to):
 		return to
+	case dir.OnDrive(cwd):
+		return dir.Join(cwd, to)
 	}
 	return filepath.Join(cwd, to)
 }

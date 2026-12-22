@@ -172,12 +172,42 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 func TestAPushFromAFolderOnlyGitBashKnowsIsHeld(t *testing.T) {
 	t.Parallel()
 	drives := filepath.Separator == '\\'
-	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd C:/other; git push"} {
+	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd C:/other; git push", "cd ../../../tmp/other && git push"} {
 		w := newGuardWorld(t, "builder-2", pausedFile)
 		w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil } // the repo the phase lets through
-		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "/work/shop"}, nil, w.d)
+		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "C:/work/me"}, nil, w.d)
 		if held := strings.Contains(r.Deny, "/tmp/other, a folder only Git Bash knows"); held != drives || (r.Deny != "") != drives {
 			t.Errorf("%q: %q, want it held, naming the folder: %v", line, r.Deny, drives)
+		}
+	}
+}
+
+// A push from a folder that is no repo is refused, where the phase holds a
+// repo and where a landing needs a verdict: which repo it is of was not read.
+//
+// What it costs when this fails: a folder the gate read wrongly, and found no
+// repo in, lets a held push through.
+func TestAPushFromAFolderThatIsNoRepoIsHeld(t *testing.T) {
+	t.Parallel()
+	for name, phase := range map[string]string{
+		"a held phase": pausedFile, "land_requires": `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`} {
+		for _, line := range []string{"cd ../nowhere && git push origin HEAD:main", "git -C C:/nowhere push origin HEAD:main"} {
+			w := newGuardWorld(t, "builder-2", phase)
+			load, none := w.d.Load, errors.New("not a git repository")
+			w.d.Load = func(project string) (*Project, error) {
+				p, err := load(project)
+				if err == nil && name == "land_requires" {
+					p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+				}
+				return p, err
+			}
+			w.d.Remote = func(context.Context, string) (string, error) { return "", none }
+			w.d.Default = func(context.Context, string) (string, error) { return "", none }
+			w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) { return nil, none }
+			w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) { return nil, none }
+			if r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "C:/work/me"}, nil, w.d); !strings.Contains(r.Deny, none.Error()) {
+				t.Errorf("%s: %q: %q, want it refused for %v", name, line, r.Deny, none)
+			}
 		}
 	}
 }
