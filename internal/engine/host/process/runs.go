@@ -34,11 +34,13 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 		if c.Stopped == nil {
 			return
 		}
+		s.Build = c.Build
 		if err := c.Stopped(s); err != nil {
 			said(c.Say)("%v", err)
 		}
 	}
 	put(run)
+	f.restedAt = rested(c)
 	left(spec.EngineStop{At: run.StartedAt})
 	seen = func() {
 		run.LastSeenAt = at()
@@ -52,6 +54,8 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 			run.StopReason = spec.EngineStopReplaced
 		case errors.Is(context.Cause(ctx), spec.ErrEngineRested):
 			run.StopReason = spec.EngineStopRested
+		case errors.Is(context.Cause(ctx), errStopTaken):
+			run.StopReason = spec.EngineStopCommand
 		case ctx.Err() != nil:
 			run.StopReason = spec.EngineStopSignal
 		case ended != nil:
@@ -66,4 +70,22 @@ func (f *Fleets) recordsRun(ctx context.Context, c Config, now func() time.Time)
 		}
 		left(last)
 	}
+}
+
+// rested is when the run before this one stopped by itself, and zero where
+// it ended in another way, another build ran it, or how it ended is unread:
+// what moved since is then not known, and each fleet is read.
+func rested(c Config) time.Time {
+	if c.LastStop == nil {
+		return time.Time{}
+	}
+	last, ran, err := c.LastStop()
+	switch {
+	case err != nil:
+		said(c.Say)("%v; every fleet is read as after a crash", err)
+		return time.Time{}
+	case !ran || last.Reason != spec.EngineStopRested || c.Build == "" || last.Build != c.Build:
+		return time.Time{}
+	}
+	return last.At
 }

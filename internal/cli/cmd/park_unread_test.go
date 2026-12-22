@@ -27,7 +27,7 @@ func TestAStandDownTheIdleAgentNeverReadNoLongerBlocksAPark(t *testing.T) {
 	path := holdsOf(envDirs(t), "acme")
 	asked := func(ago time.Duration) {
 		t.Helper()
-		if err := path.HoldAsleep("builder", time.Now().Add(-ago)); err != nil {
+		if err := path.HoldAsleep(t.Context(), "builder", time.Now().Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 	}

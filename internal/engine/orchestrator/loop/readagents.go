@@ -8,7 +8,6 @@ package loop
 
 import (
 	"context"
-	"maps"
 	"slices"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
@@ -25,11 +24,12 @@ type among struct {
 
 // ReadAgents is Read of names alone, everything else taken from was, the
 // crew of the round before. It is false, and the crew is to be read whole,
-// where was cannot stand in for the rest: it was read under another config
-// or left something unread (R5), a name is no roster agent's, or the
+// there are no names, or where was cannot stand in for the rest: it was read
+// under another config or left something unread (R5), a name is no roster
+// agent's, or the
 // launcher could not list what it holds.
 func (c *Crew) ReadAgents(ctx context.Context, h Host, was *Crew, names []string) bool {
-	if was == nil || was.ReadAt.IsZero() || was.Tree != c.Tree || was.NotWhole(c.Mark) != "" || !c.declares(names) {
+	if len(names) == 0 || was == nil || was.ReadAt.IsZero() || was.Tree != c.Tree || was.NotWhole(c.Mark) != "" || !c.declares(names) {
 		return false
 	}
 	defer c.readNotesOnce()()
@@ -58,13 +58,18 @@ func (c *Crew) ReadAgents(ctx context.Context, h Host, was *Crew, names []string
 			w.Observed[name] = o
 		}
 	}
-	maps.Copy(w.Observed, one.Observed)
+	// the list of what runs may name agents nobody asked the launcher of
+	for _, name := range names {
+		if o, ok := one.Observed[name]; ok {
+			w.Observed[name] = o
+		}
+	}
 	w.NoList, w.Boot, w.BootUnread = one.NoList, was.World.Boot, was.World.BootUnread
 	if !one.Boot.IsZero() || one.BootUnread != "" {
 		w.Boot, w.BootUnread = one.Boot, one.BootUnread
 	}
 	w.Fleet = c.recount(w.Observed, was.World, names)
-	c.finish(&w, h)
+	c.finish(ctx, &w, h)
 	c.World.Context = h.LastContext
 	c.ReadAt = was.ReadAt
 	return true

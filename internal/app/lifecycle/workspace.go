@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,8 @@ type Reads interface {
 	Worktrees(ctx context.Context, main string) ([]Worktree, error)
 	// Included is the ignored files main's .worktreeinclude names.
 	Included(ctx context.Context, main string) ([]string, error)
+	// Ignored is what git ignores in the worktree dir.
+	Ignored(ctx context.Context, dir string) ([]string, error)
 	// Absent is each of files, relative to dir, that dir lacks.
 	Absent(dir string, files []string) []string
 }
@@ -268,15 +271,28 @@ func Resolved(p string) (string, error) {
 }
 
 // SameFolder is whether a and b are one folder by Resolved: a macOS temp
-// folder is /var under one name and /private/var under another. A
-// side it cannot resolve is an error, never "the same" or "another".
+// folder is /var under one name and /private/var under another. Two names
+// still apart are one folder where the system says so, as C:\Fleet and
+// c:\fleet are. A side it cannot resolve or look at is an error, never "the
+// same" or "another".
 func SameFolder(a, b string) (bool, error) {
 	ra, err := Resolved(a)
 	if err != nil {
 		return false, err
 	}
 	rb, err := Resolved(b)
-	return err == nil && ra == rb, err
+	if err != nil || ra == rb {
+		return err == nil, err
+	}
+	var at [2]os.FileInfo
+	for i, p := range []string{ra, rb} {
+		if at[i], err = os.Stat(p); errors.Is(err, fs.ErrNotExist) {
+			return false, nil // a folder not made yet is known by its name alone
+		} else if err != nil {
+			return false, err
+		}
+	}
+	return os.SameFile(at[0], at[1]), nil
 }
 
 // MaybeSame is whether a and b may be one folder: the same by SameFolder, or

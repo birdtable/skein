@@ -62,7 +62,7 @@ func TestThePortsBookKeepsAWholeLine(t *testing.T) {
 	}
 	var b spec.LedgerBook = Port{Dirs: d}
 	for _, l := range want {
-		if err := b.WriteLine(l); err != nil {
+		if err := b.WriteLine(t.Context(), l); err != nil {
 			t.Fatal(err)
 		}
 	}

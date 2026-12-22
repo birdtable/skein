@@ -89,6 +89,13 @@ func TestOverLaysACommandsVariablesOnTheEnvironmentCarried(t *testing.T) {
 	if want := []string{"KEPT=yes", "PATH=/caller/bin"}; !slices.Equal(e.List(), want) || e.Dir() != "/fleet" {
 		t.Errorf("the Command runs in %q with %q, want /fleet with %q", e.Dir(), e.List(), want)
 	}
+	windows := With(t.Context(), "", []string{"Path=/fleet/bin", "Temp=/fleet/tmp"})
+	if ctx, err = Over(windows, map[string]string{"PATH": "", "TEMP": "/caller/tmp"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := from(t, ctx).List(), []string{"TEMP=/caller/tmp"}; !slices.Equal(got, want) {
+		t.Errorf("over names written in another case the Command runs with %q, want %q", got, want)
+	}
 	own, err := Over(t.Context(), map[string]string{"TMUX_TMPDIR": "/caller"})
 	if err != nil {
 		t.Fatal(err)
@@ -116,5 +123,24 @@ func TestOnlyIsTheVariablesNamed(t *testing.T) {
 	e := from(t, With(t.Context(), "", []string{"PATH=/bin", "SECRET=x", "BAD=a\x00b"}))
 	if got, want := e.Only("PATH", "UNSET", "BAD"), []string{"PATH=/bin"}; !slices.Equal(got, want) {
 		t.Errorf("a child is handed %q, want %q", got, want)
+	}
+}
+
+// A variable asked for in two spellings, as a proxy's is, is handed on once,
+// as it is set, and both where the environment holds both.
+//
+// What it costs when this fails: on Windows, where the two are one variable,
+// the child keeps the last spelling given it, not the one the person set.
+func TestOnlyHandsOnAVariableOnceAsItIsSet(t *testing.T) {
+	t.Parallel()
+	asked := []string{"PATH", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"}
+	for name, c := range map[string]struct{ set, want []string }{
+		"one of each":               {[]string{"Path=/bin", "HTTPS_PROXY=a", "no_proxy=b"}, []string{"PATH=/bin", "HTTPS_PROXY=a", "no_proxy=b"}},
+		"both":                      {[]string{"HTTPS_PROXY=a", "https_proxy=b"}, []string{"HTTPS_PROXY=a", "https_proxy=b"}},
+		"in neither spelling asked": {[]string{"Https_Proxy=a"}, []string{"HTTPS_PROXY=a"}},
+	} {
+		if got := from(t, With(t.Context(), "", c.set)).Only(asked...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: a child is handed %q, want %q", name, got, c.want)
+		}
 	}
 }

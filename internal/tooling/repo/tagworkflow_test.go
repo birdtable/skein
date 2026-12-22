@@ -47,8 +47,8 @@ func TestTheTagWorkflowIsACallerOfTagPushAndTheTaskMakesTheAnnotatedTag(t *testi
 	if strings.Contains(does, "records:") {
 		t.Error("tag.yml names records: tag-push.yml's records-pr would open a pull request")
 	}
-	if !regexp.MustCompile(`(?m)^    uses: birdtable/ci/\.github/workflows/tag-push\.yml@[0-9a-f]{40} # main$`).MatchString(job) {
-		t.Error("tag.yml's job does not call tag-push.yml pinned at a full commit")
+	if ciKey(jobs["tag"], "uses") != "birdtable/ci/.github/workflows/tag-push.yml@main" {
+		t.Error("tag.yml's job does not call tag-push.yml at main")
 	}
 	for _, bad := range []string{"steps:", "secrets.", "git push", "actions/checkout", "--force"} {
 		if strings.Contains(does, bad) {

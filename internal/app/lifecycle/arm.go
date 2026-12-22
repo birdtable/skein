@@ -22,6 +22,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -150,12 +151,12 @@ func PointsOff(ctx context.Context, r spec.HookReads, clones func(func(agent, re
 	var g errgroup.Group
 	g.SetLimit(pointsOffAtOnce)
 	for i, c := range cs {
-		g.Go(func() error {
+		g.Go(step.Guard(ctx, func() error {
 			lines[i] = pointsOff(ctx, r, c)
 			return nil
-		})
+		}))
 	}
-	if err := g.Wait(); err != nil { // no read returns one: each keeps its own failure as no line, as before
+	if err := g.Wait(); err != nil { // only a panic, which has ended the step: no read returns one, each keeps its own failure as no line
 		return nil
 	}
 	return slices.DeleteFunc(lines, func(l string) bool { return l == "" })

@@ -53,6 +53,7 @@ func Handlers() map[string]func(arg string, args []string) (int, bool) {
 		"tmux":      bind(tmux),
 		"worker":    bind(worker),
 		"hold":      bind(hold),
+		"skein":     func(log string, args []string) (int, bool) { return skeinJob(s, log, args) },
 	}
 }
 

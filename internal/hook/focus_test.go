@@ -171,7 +171,7 @@ func TestAHeldNoteIsDeliveredOnceTheOperatorUnfocuses(t *testing.T) {
 	payload := `{"hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`
 
 	x.run("UserPromptExpansion", "", typed("/skein:focus 1h"))
-	if err := inbox.Post(x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "n1", At: time.Now().UTC(), From: "builder-2", Text: "#41 is gated", Hold: "30m0s"}); err != nil {
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "shop-lead", inbox.Note{ID: "n1", At: time.Now().UTC(), From: "builder-2", Text: "#41 is gated", Hold: "30m0s"}); err != nil {
 		t.Fatal(err)
 	}
 	if code := x.run("FileChanged", "", payload); code != 0 || strings.Contains(x.err.String(), "#41") {

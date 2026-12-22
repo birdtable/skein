@@ -81,7 +81,7 @@ func TestAQuietAgentOnLiveWorkIsToldToItsLeadOnceASpell(t *testing.T) {
 
 	var posted []string
 	dp := Deps{Notices: rows(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return now },
-		Post: func(_ paths.Dirs, _, agent string, _ spec.InboxNote) error {
+		Post: func(_ context.Context, _ paths.Dirs, _, agent string, _ spec.InboxNote) error {
 			posted = append(posted, agent)
 			return nil
 		}}

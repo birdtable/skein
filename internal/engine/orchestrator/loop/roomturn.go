@@ -23,6 +23,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -83,7 +84,11 @@ func (t RoomTurn) Take(ctx context.Context, a plan.Agent, act plan.Action) (func
 		}
 		return nil, &plan.RoomRefusal{Guard: spec.GuardMachine, Reason: "unread: the machine's turn was not taken, so its room was not read again as " + a.Name + " launched: " + why}
 	}
-	defer held.Release() //nolint:errcheck // the kernel lets it go with the process
+	letGo, err := step.Hold(ctx, func() { _ = held.Release() }) //nolint:errcheck // the kernel lets it go with the process
+	defer letGo()
+	if err != nil {
+		return nil, err
+	}
 	s, unread := t.read(ctx, a)
 	if unread != "" {
 		return nil, &plan.RoomRefusal{Guard: spec.GuardMachine, Reason: "unread: " + unread}

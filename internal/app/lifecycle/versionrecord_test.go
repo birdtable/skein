@@ -79,7 +79,7 @@ func TestAStartKeepsItsConfigVersion(t *testing.T) {
 	var calls atomic.Int32
 	rec := NewRecorder(wired{counted{probed{version: "2.1.330"}, &calls}})
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	if err := rec.Record(d, e, "--model"); err != nil {
+	if err := rec.Record(t.Context(), d, e, "--model"); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	plain := paths.Dirs{State: isolate.TempDir(t)}
@@ -129,7 +129,7 @@ func TestAStartKeepsItsConfigVersion(t *testing.T) {
 		t.Errorf("parts %+v: the unread file keeps \"\" %v, the runtime is claude 2.1.330 %v", c.Parts, unread, runtime)
 	}
 
-	if err := rec.Record(d, started("builder-3")); err != nil {
+	if err := rec.Record(t.Context(), d, started("builder-3")); err != nil {
 		t.Fatal(err)
 	}
 	if n := calls.Load(); n != 1 {
@@ -145,7 +145,7 @@ func TestAStartKeepsItsVersionWithTheRuntimeUnread(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	rec := NewRecorder(wired{probed{err: errors.New("exit 1")}})
 	e := started("builder-2")
-	if err := rec.Record(d, e); err != nil {
+	if err := rec.Record(t.Context(), d, e); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	in, _ := VersionInputs(e, roster.Runtime{Name: "claude", Version: Unread})
@@ -154,7 +154,7 @@ func TestAStartKeepsItsVersionWithTheRuntimeUnread(t *testing.T) {
 	}
 
 	instance := started("")
-	if err := rec.Record(paths.Dirs{State: isolate.TempDir(t)}, instance); err == nil {
+	if err := rec.Record(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, instance); err == nil {
 		t.Error("an instance with no name of its own was recorded")
 	}
 }
@@ -264,7 +264,7 @@ func TestRecordedRunKeepsHooksNone(t *testing.T) {
 			return in, json.Unmarshal(hook, &in.Hooks)
 		}
 		d := paths.Dirs{State: isolate.TempDir(t)}
-		if err := rec.Record(d, started("builder-2")); err != nil {
+		if err := rec.Record(t.Context(), d, started("builder-2")); err != nil {
 			t.Fatalf("Record: %v", err)
 		}
 		if len(in.Hooks) != 1 {
@@ -312,7 +312,7 @@ func sorted(s []string) []string {
 func TestAStartsRecordWaitsAsLongAsTwoEngineWritesMay(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(d, started("builder-2")); err != nil {
+	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(t.Context(), d, started("builder-2")); err != nil {
 		t.Fatal(err)
 	}
 	if got, ok := configs.Of(d.State).Within(); !ok || got < spec.EngineWriteWait-5*time.Second {

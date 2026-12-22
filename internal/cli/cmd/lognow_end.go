@@ -20,6 +20,8 @@ func nowWritten(w *acting, r nowline.Runs, l nowline.Line, commit string, err er
 		return ending.As(ending.Failed, closedTo(w, ui.Refused("the forge "+r.Repo+" is on does not write a run log: not supported, and nothing was written")))
 	case errors.Is(err, nowline.ErrKept):
 		return closedTo(w, ui.NeedsYou("kept, not lost: "+r.Repo+" would not take the line, and the next skein log now writes it first", ""))
+	case errors.Is(err, nowline.ErrStuck):
+		return closedTo(w, ui.NeedsYou(err.Error()+"; the line is kept and written with the others", ""))
 	case err != nil:
 		return ending.As(ending.Failed, closedTo(w, ui.Refused("the line was not written: "+err.Error())))
 	}

@@ -40,7 +40,8 @@ func With(ctx context.Context, dir string, vars []string) context.Context {
 
 // Over is ctx carrying the environment it has, its folder with it, and vars
 // over it, a variable named "" taken out: a Command's, which names what its
-// caller had set and unset.
+// caller had set and unset. A name takes out each that differs from it only
+// in case, as Lookup finds one: Windows writes Path.
 func Over(ctx context.Context, vars map[string]string) (context.Context, error) {
 	e, err := From(ctx)
 	if err != nil {
@@ -48,8 +49,12 @@ func Over(ctx context.Context, vars map[string]string) (context.Context, error) 
 	}
 	list := slices.DeleteFunc(e.List(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
-		_, named := vars[k]
-		return named
+		for name := range vars {
+			if strings.EqualFold(k, name) {
+				return true
+			}
+		}
+		return false
 	})
 	for _, k := range slices.Sorted(maps.Keys(vars)) {
 		v := vars[k]
@@ -143,10 +148,22 @@ func (e Env) Get(name string) string {
 }
 
 // Only is each of names the environment sets, "NAME=value", for a child that
-// is handed no more of it.
+// is handed no more of it. Two of names that differ in case alone are one
+// variable where the environment holds one: it is handed on once, under the
+// name it is set by, else the first of them, since Windows keeps the last of
+// two spellings and a person's own was lost.
 func (e Env) Only(names ...string) []string {
+	held := map[string]bool{}
+	for _, kv := range e.List() {
+		k, _, _ := strings.Cut(kv, "=")
+		held[k] = true
+	}
 	list := []string{}
-	for _, k := range names {
+	for i, k := range names {
+		again := func(n string) bool { return strings.EqualFold(n, k) }
+		if !held[k] && (slices.ContainsFunc(names[:i], again) || slices.ContainsFunc(names, func(n string) bool { return held[n] && again(n) })) {
+			continue
+		}
 		if v, ok := e.Lookup(k); ok && !strings.ContainsRune(v, 0) {
 			list = append(list, k+"="+v)
 		}

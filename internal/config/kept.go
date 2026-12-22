@@ -64,9 +64,9 @@ type Fingerprint = fingerprint.Print
 
 // watched is every path the load of t from p read or looked for: each file
 // it read, each instruction file beside them, machine.toml where it is and
-// where formation reads its clones from, there or not, and the folders
-// whose listing it read or in which it looked for a file, so a file added
-// or taken away there is a change.
+// where formation reads its clones from and the machine.md beside it, there
+// or not, and the roster's folders, whose listing it read or in which it
+// looked for a file, so a file added or taken away there is a change.
 func (t *Tree) watched(p Paths) []string {
 	out := make([]string, 0, len(t.files)+len(t.kinds)+len(t.agentMD)+len(t.cards)+10)
 	for _, s := range t.files {
@@ -88,11 +88,13 @@ func (t *Tree) watched(p Paths) []string {
 			out = append(out, filepath.Join(t.dir, set[a]))
 		}
 	}
+	// the two files by name, never their folder: on Windows it holds skein's
+	// state, cache and plugins too, so skein's own writes would move it
 	if p.Machine != "" {
-		out = append(out, p.Machine, filepath.Dir(p.Machine))
+		out = append(out, p.Machine, filepath.Join(filepath.Dir(p.Machine), MachineMD))
 	}
 	if p.Dirs.Config != "" {
-		out = append(out, filepath.Join(p.Dirs.Config, "machine.toml"), p.Dirs.Config)
+		out = append(out, filepath.Join(p.Dirs.Config, "machine.toml"))
 	}
 	return out
 }

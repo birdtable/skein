@@ -41,7 +41,9 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	release = turn()
 	if now, moved := fl.movedInTurn(); moved {
 		more, one := movers(fl.Mark, now)
-		if one {
+		// no names: only lines no round reads moved, so the plan stands, and a
+		// read of no agent would be read as one of the whole fleet
+		if one && len(more) > 0 {
 			next = reread(ctx, fl)
 			next.ledger = &now
 			fl, p, ok = planNamed(ctx, fl, next, more, fl.of)
@@ -53,6 +55,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	}
 	planStep("place", func() { place(ctx, fl, &p) })
 	planStep("home writes", func() { p.Warnings = append(p.Warnings, fl.homeWrites(ctx, p)...) })
+	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
 	planStep("notes", func() { p.Notes = append(fl.runtimeNotes(), fl.hooksNote()...) })
 	p.Warnings = append(p.Warnings, ownPluginStarts(fl.Dirs, p)...)

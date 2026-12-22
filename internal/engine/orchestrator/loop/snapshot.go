@@ -164,7 +164,7 @@ func (c *Crew) ReadFrom(ctx context.Context, h Host, s Snapshot, now time.Time, 
 	for name, session := range s.Sessions {
 		c.listed.Agents = append(c.listed.Agents, Seen{Name: name, Session: session})
 	}
-	c.finish(&w, h)
+	c.finish(ctx, &w, h)
 	c.World.Context = h.LastContext
 	return true
 }

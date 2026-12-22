@@ -55,7 +55,7 @@ func TestALostSessionIsStoppedUnexpectedlyAndResumed(t *testing.T) {
 		t.Errorf("an adopted builder: %v", s)
 	}
 	// The plan resumes hub's conversation: its minted id is its launch row.
-	if err := writeLaunched(envDirs(t), "acme", "hub", "11111111-1111-4111-8111-111111111111"); err != nil {
+	if err := writeLaunched(t.Context(), envDirs(t), "acme", "hub", "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatal(err)
 	}
 	// and its transcript is there: a resume needs one.
@@ -85,7 +85,7 @@ func TestStatusSaysAStoppedAgentIsHeldByYou(t *testing.T) {
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Closed, Reason: "closed: stood down clean"})
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldStopped([]string{"builder"}, "stop", time.Now()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range (statusRead{dirs: envDirs(t)}).report(t.Context(), tr.Formation, nil).Agents {
@@ -290,7 +290,7 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldStopped([]string{"hub", "builder"}, "stop", time.Now()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"hub", "builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })

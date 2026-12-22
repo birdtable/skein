@@ -42,6 +42,10 @@ func ReadTimes(text string) (Times, bool) {
 		}
 		seen[k] = true
 		if k == "load" {
+			// a proof on a machine with no load to read says so: not read, never 0 (R5)
+			if v == "unread" {
+				continue
+			}
 			n, err := strconv.ParseFloat(v, 64)
 			if err != nil || n < 0 {
 				return Times{}, false

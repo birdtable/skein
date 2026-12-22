@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // fleetAt sets up acme's hub, busy in its own folder and started on an
@@ -37,10 +38,11 @@ func fleetAt(t *testing.T, now time.Time) string {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	_ = os.MkdirAll(sessions, 0o700)
-	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
-	lead := filepath.Join(data, "skein", "acme", "agents", "shop-lead")
+	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
+	lead := filepath.Join(envDirs(t).Data, "acme", "agents", "shop-lead")
 	_ = os.MkdirAll(hub, 0o700)
 	_ = os.MkdirAll(lead, 0o700)
 	tr, err := config.Load(config.Paths{Roster: "../../formation/testdata/acme.toml"})
@@ -165,7 +167,7 @@ func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //n
 		t.Errorf("%+v %+v", sent, fake.Sent)
 	}
 	notes, mark, _ := inbox.Held(envDirs(t), "acme", "hub")
-	_ = inbox.TakeTo(envDirs(t), "acme", "hub", mark)
+	_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "hub", mark)
 	if len(notes) != 1 || !strings.Contains(notes[0].Text, "shop-lead waiting on permission") {
 		t.Errorf("%+v", notes)
 	}
@@ -282,6 +284,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	roster := t.TempDir()
 	b, err := os.ReadFile("../../formation/testdata/acme.toml")
 	if err != nil {
@@ -301,7 +304,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 	_ = os.MkdirAll(sessions, 0o700)
 	idleAt := now.Add(-50 * time.Minute).UnixMilli()
 	for pid, a := range map[int]struct{ name, status string }{102: {"shop-lead", leadStatus}, 103: {"builder-2", "idle"}} {
-		dir := filepath.Join(data, "skein", "acme", "agents", a.name)
+		dir := filepath.Join(envDirs(t).Data, "acme", "agents", a.name)
 		_ = os.MkdirAll(dir, 0o700)
 		rec := fmt.Sprintf(`{"pid":%d,"cwd":%q,"sessionId":"s-%s","status":%q,"statusUpdatedAt":%d,"procStart":"p%d"}`, pid, dir, a.name, a.status, idleAt, pid)
 		_ = os.WriteFile(filepath.Join(sessions, fmt.Sprintf("%d.json", pid)), []byte(rec), 0o600)
@@ -324,7 +327,7 @@ func TestAWatchRoundTellsOfALeadIdleOverItsTeam(t *testing.T) {
 	told := func() []string {
 		var out []string
 		notes, mark, _ := inbox.Held(envDirs(t), "acme", "hub")
-		_ = inbox.TakeTo(envDirs(t), "acme", "hub", mark)
+		_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "hub", mark)
 		for _, n := range notes {
 			out = append(out, n.Text)
 		}
@@ -383,7 +386,7 @@ func TestAWatchRoundTellsALeadOfAnIdleEngineer(t *testing.T) {
 	idleNotes := func() []string {
 		var out []string
 		notes, mark, _ := inbox.Held(envDirs(t), "acme", "shop-lead")
-		_ = inbox.TakeTo(envDirs(t), "acme", "shop-lead", mark)
+		_ = inbox.TakeTo(t.Context(), envDirs(t), "acme", "shop-lead", mark)
 		for _, n := range notes {
 			if strings.Contains(n.Text, "idle at its prompt") {
 				out = append(out, n.Text)
@@ -424,7 +427,7 @@ func TestAWatchRoundTellsALeadOfAnIdleEngineer(t *testing.T) {
 
 	file = idleLeadFleet(t, now, "busy", "")
 	set(file, "30m")
-	if err := inbox.Post(envDirs(t), "acme", "builder-2", inbox.Note{ID: "n1", At: now, From: "shop-lead", Text: "take #41"}); err != nil {
+	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder-2", inbox.Note{ID: "n1", At: now, From: "shop-lead", Text: "take #41"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := WatchRound(context.Background(), envDirs(t), file, &nfake.Fake{}, now); err != nil {

@@ -30,7 +30,7 @@ import (
 func TestStatusReadsTheRowsTheEngineHolds(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
+	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
@@ -55,7 +55,7 @@ func TestStatusReadsTheRowsTheEngineHolds(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c := engineclient.AtSocket(filepath.Join(home, "s", "skein"))
+	c := engineclient.AtSocket(stateIn(t, home))
 	if _, err := c.Own(t.Context(), spec.Fleet{Name: "acme", File: file}); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}

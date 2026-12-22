@@ -34,7 +34,7 @@ func (u unreleasing) ReleaseHolds(context.Context, string, []string, string) ([]
 func TestARefusedReleaseSaysWhomItHeldAndWhy(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, the holds' wiring and con.DryRun()
 	failing := errors.New("the fleet's writer did not commit within 10s")
 	p, _ := engined(t, nil)
-	if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "operator", fleetNow()); err != nil {
+	if err := holdsOf(envDirs(t), "acme").HoldStopped(t.Context(), []string{"builder"}, "operator", fleetNow()); err != nil {
 		t.Fatal(err)
 	}
 	restore := spec.RegisterHolds(func(state string) spec.HoldRows { return unreleasing{memoryHolds(state), failing} })

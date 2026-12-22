@@ -273,14 +273,16 @@ func (s *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 		TerminalID string `json:"terminalId"`
 	}
 	if err := json.Unmarshal(out, &term); err != nil || term.TerminalID == "" {
-		return spec.Handle{}, fmt.Errorf("reading the terminal superset made for %s: %w", agent, orNoID(err))
+		// the terminal was made and runs, though which it is was not read
+		return spec.NewHandle(s.Name(), agent, ws, supersetState{Project: project}), fmt.Errorf("reading the terminal superset made for %s: %w", agent, orNoID(err))
 	}
+	h := spec.NewHandle(s.Name(), agent, ws, supersetState{Terminal: term.TerminalID, Project: project})
 	rec.Terminal, rec.Dir = term.TerminalID, dir
 	if err := s.writeRecord(project, agent, rec); err != nil {
-		return spec.Handle{}, fmt.Errorf("recording terminal %s for %s: %w", term.TerminalID, agent, err)
+		return h, fmt.Errorf("recording terminal %s for %s: %w", term.TerminalID, agent, err)
 	}
 	s.show(ctx, ws, term.TerminalID)
-	return spec.NewHandle(s.Name(), agent, ws, supersetState{Terminal: term.TerminalID, Project: project}), nil
+	return h, nil
 }
 
 // ErrSharedFolder is a start refused because another agent's session runs

@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"sync"
 	"time"
@@ -56,7 +57,7 @@ type Config struct {
 	Traces spec.EngineTraces
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns. An empty Program runs no worker.
+	// fleets it owns. An empty Program and no Inside runs no worker.
 	Workers spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
@@ -105,8 +106,9 @@ type Config struct {
 	// at it are refused (R9).
 	HookPort func(ctx context.Context) (serve func(ctx context.Context, d door.Decider))
 	// HandRows, when not nil, is given the way to the fleets' rows once the
-	// databases can be opened, before the Engine listens, so the program's
-	// own code records without a request to its own door.
+	// databases can be opened, before the Engine listens and its workers
+	// start, so the program's own code, a loop inside it too, records
+	// without a request to its own door.
 	HandRows func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
@@ -173,6 +175,19 @@ type Config struct {
 	// Stopped, when not nil, keeps how this run ended where a client reads
 	// it with the engine down, told at the start with no reason.
 	Stopped func(spec.EngineStop) error
+	// LastStop, when not nil, is how the run before this one ended, read as
+	// this one starts, and Build this program's build: after a stop of that
+	// run's own, by the same build, no fleet is read until something moves
+	// (spec.Workers.RestedAt).
+	LastStop func() (spec.EngineStop, bool, error)
+	Build    string
+	// LastRound, when not nil, is the last round of a fleet whose worker
+	// runs in this process, which tells its rounds here and not at the door.
+	LastRound func(fleet string) (spec.EngineRound, bool)
+
+	// OwnCall is whether a call at the door, by its headers, is this
+	// process's own, which keeps no engine up; nil is for none.
+	OwnCall func(http.Header) bool
 	Alive   spec.Liveness
 	Jobs    func() (string, error)
 	// CloseLimit is how long the stop gives the databases' closes together,
@@ -274,8 +289,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	if c.Workers.Program != "" {
+	if works(c.Workers) {
 		fl.lastRound = d.LastRound
+		if c.LastRound != nil {
+			fl.lastRound = c.LastRound
+		}
 	}
 	rested := make(chan struct{})
 	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
@@ -287,6 +305,10 @@ func Run(ctx context.Context, c Config) (err error) {
 		serveHooks(wctx, fl)
 	}()
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	// a person's stop ends the run as a signal does, its workers with it: the
+	// door would wait out each worker's open call before they were told
+	d.Taken(func() { end(errStopTaken) })
+	d.Own(c.OwnCall)
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
@@ -303,20 +325,26 @@ func Run(ctx context.Context, c Config) (err error) {
 	return errors.Join(err, <-ended)
 }
 
-// runnable refuses c's fleets' workers where they have a program that
-// can't run: no full path, or a pause of zero.
+// errStopTaken is the cause of a run a person's stop ended.
+var errStopTaken = errors.New("a person's stop was taken")
+
+// works is whether w runs a worker for a fleet: a program, or one inside.
+func works(w spec.Workers) bool { return w.Program != "" || w.Inside != nil }
+
+// runnable refuses c's fleets' workers where they can't run: a program with
+// no full path, or a pause of zero.
 func runnable(c Config) error {
-	if p := c.Workers; p.Program != "" && (!filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
+	if p := c.Workers; works(p) && (p.Inside == nil && !filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
 		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", p.Program, p.Every, p.Again)
 	}
 	return nil
 }
 
-// beside runs w's processes until ctx ends, and is told how they ended:
-// at once, with nothing, where w has no program.
+// beside runs w's workers until ctx ends, and is told how they ended:
+// at once, with nothing, where w runs none.
 func beside(ctx context.Context, w spec.Workers) <-chan error {
 	ended := make(chan error, 1)
-	if w.Program == "" {
+	if !works(w) {
 		ended <- nil
 		return ended
 	}
@@ -373,7 +401,7 @@ func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, wh
 	w := c.Workers
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
-	w.Fleets, w.Moved = fl.Workers, fl.listed
+	w.Fleets, w.Moved, w.RestedAt = fl.Workers, fl.listed, fl.restedAt
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }
 		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(read, said(c.Say)); return fl.Workers() }

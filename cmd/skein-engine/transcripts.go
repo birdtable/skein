@@ -10,6 +10,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
+func init() { wireTranscripts() } //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
+
+func wireTranscripts() {
 	spec.RegisterTranscripts(transcript.Reader{Rises: &transcript.Rises{}})
 }

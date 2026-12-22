@@ -72,9 +72,9 @@ func (p *project) idleAt(t *testing.T, at time.Time) {
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	body := fmt.Sprintf(`{"pid":1,"cwd":%q,"sessionId":"11111111-1111-4111-8111-111111111110","status":"idle","procStart":"a","statusUpdatedAt":%d}`,
-		filepath.Join(p.home, "agents", "builder"), at.UnixMilli())
-	if err := os.WriteFile(filepath.Join(sessions, "1.json"), []byte(body), 0o600); err != nil {
+	body := fmt.Sprintf(`{"pid":%d,"cwd":%q,"sessionId":"11111111-1111-4111-8111-111111111110","status":"idle","procStart":"a","statusUpdatedAt":%d}`,
+		alive(), filepath.Join(p.home, "agents", "builder"), at.UnixMilli())
+	if err := os.WriteFile(filepath.Join(sessions, fmt.Sprintf("%d.json", alive())), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	swap(t, &proc.StartOf, func(int) (string, error) { return "a", nil })
@@ -132,7 +132,7 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 		t.Errorf("the idle sleep's stand-down request: %+v %v, want asked by %s", r, err, plan.BySkein)
 	}
 	path := holdsOf(envDirs(t), "acme")
-	if err := path.HoldStopped([]string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
+	if err := path.HoldStopped(t.Context(), []string{"hub"}, names.Stop+" hub", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if s, ok := path.PersonsStop("hub"); !ok || s.By != names.Stop+" hub" {
@@ -196,7 +196,7 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 
 	// Its claude has exited: the list and the record no longer have it.
 	p.session(t, map[string]string{"hub": "idle"})
-	_ = os.Remove(filepath.Join(p.claude, "sessions", "1.json"))
+	_ = os.Remove(filepath.Join(p.claude, "sessions", fmt.Sprintf("%d.json", alive())))
 	up(plan.AsleepNote)
 	if len(p.starts()) != 0 {
 		t.Fatalf("up --apply woke it: %v", p.starts())
@@ -432,7 +432,7 @@ func TestUpRestartsAnOnDemandAgentTheHostRebootKilled(t *testing.T) {
 // memoryShort is a machine 150 MB short of its memory floor for one start.
 func memoryShort(t *testing.T) {
 	t.Helper()
-	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
+	mt := filepath.Join(envDirs(t).Config, "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, []byte("[memory]\navailable = \"6G\"\n"), 0o600)
 	swap(t, &MachineInfo, func(string) machine.Info {
@@ -503,7 +503,7 @@ reports_to = "hub"
 	}
 
 	p.session(t, map[string]string{"hub": "idle"})
-	_ = os.Remove(filepath.Join(p.claude, "sessions", "1.json"))
+	_ = os.Remove(filepath.Join(p.claude, "sessions", fmt.Sprintf("%d.json", alive())))
 	rep, _ := ReadStatus(context.Background(), envDirs(t), p.file)
 	if len(rep.Agents) != 3 || !strings.Contains(idleSettled(rep.Agents[1].Note), "made room: idle 1m0s at its prompt, the longest, and newbie waits on") {
 		t.Errorf("status: %+v", rep.Agents)

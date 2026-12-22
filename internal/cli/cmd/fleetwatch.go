@@ -71,9 +71,10 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	nudged, untold := map[string]int{}, &loop.Untold{}
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
+	planted, ended := fl.planted, fl.ended // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
-	bg := beside.New(fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
+	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
 	defer bg.Wait()
 	rows := rowsAfter(ctx, &fl, clocks.anchor)
 	var rd *engine.Round
@@ -90,7 +91,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		why := wake.Why
 		// a round that failed writes no line: its trigger is said in the
 		// rounds the worker keeps, and its failure once (failedRounds)
-		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+		_ = ledger.AppendDone(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck // a lost line is lost
 		to := fl.out()
 		to.Log("")
 		to.Log("%s", to.Note(clock.Stamp(fl.Now())+" "+why))
@@ -112,10 +113,10 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		_, found, err := watchRound(ctx, fl.Roster, roundStatus{st, true}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
 		untold.Say(err, fl.warn, to.Info)
 		contexts.say(fl, st.Unread)
-		clocks.set(fl, wake, p, found, began) //nolint:contextcheck // a miss's line is written by ledger.Append, which takes no context
+		clocks.set(ctx, fl, wake, p, found, began)
 		cost.Audit(clocks.found())
 	}
-	w := &plan.Watcher{Triggers: triggers, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
+	w := &plan.Watcher{Triggers: triggers, Rests: func(context.Context) bool { return fl.rests(cost) }, Aside: func(ctx context.Context, e plan.Event) bool { return clocks.upkeep(ctx, fl, e, bg) }, Gap: watchGap, Every: func() time.Duration { return safetyEvery(fl) },
 		Rounds: func(why string, p plan.Plan, err error) {
 			onMemory.Store(p.OnMemory())
 			onRoom.Store(p.OnMachineRoom())
@@ -125,10 +126,14 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			rd.Fail(err)
 			rd.Waits(p.Waits())
 			rd.End()
+			tellEnded(ended, fl.Now(), why, p.Waits(), err)
 		},
-		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(ctx, fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds(), machineOf(fl.Tree.Machine).Engine.WorkerProfile), Round: func(ctx context.Context, wake plan.Wake) (plan.Plan, error) {
 			why, began := wake.Why, time.Now()
 			rd = cost.Start(why)
+			if planted != nil {
+				planted(ctx)
+			}
 			// The round's line is written in its turn, so a Command that
 			// takes the turn after reading the line takes it after the round.
 			turn := func() func() {

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
 	"github.com/birdtable/skein/internal/app/bareclone"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -74,5 +76,48 @@ func TestARoundSetsAFlippedBareCloneBackAndNamesIt(t *testing.T) {
 	}
 	if again, _ := bareclone.Repair(ctx, w, dirs, "tidy", plan.BySkein, []string{flipped}); len(again) != 0 {
 		t.Errorf("a repaired clone is repaired again: %q", again)
+	}
+}
+
+// leftMidway is git whose repair is made, its round given up on then, and
+// which returns once the round was left.
+type leftMidway struct {
+	workspace.GitWrite
+	giveUp func()
+	left   chan struct{}
+}
+
+func (g leftMidway) UnflipBare(ctx context.Context, clone, lock string) error {
+	err := g.GitWrite.UnflipBare(ctx, clone, lock)
+	g.giveUp()
+	<-g.left
+	return err
+}
+
+// A repair let in before its round was given up on is told in the ledger,
+// though the round was left between the two, and one after it is not made.
+//
+// What it costs when this fails: skein changed a clone's config and no line
+// says so, or a round given up on writes into a clone beside the next.
+func TestARepairAndItsLineAreOneActOfARound(t *testing.T) {
+	t.Parallel()
+	dirs, root := ownDirs(t), isolate.TempDir(t)
+	first, second := flippedClone(t, root, "first"), flippedClone(t, root, "second")
+	ctx, giveUp := context.WithCancel(t.Context())
+	w := leftMidway{GitWrite: gitwrite.Writer{}, giveUp: giveUp, left: make(chan struct{})}
+	err := step.Run(ctx, step.Limits{Late: func(int) { close(w.left) }}, func(ctx context.Context) error {
+		ctx = context.WithoutCancel(ctx) // git's own calls go on: what stops the second is the step
+		bareclone.Repair(ctx, w, dirs, "tidy", plan.BySkein, []string{first, second})
+		return nil
+	})
+	if !errors.Is(err, step.ErrLeft) {
+		t.Fatalf("the round: %v, want it left", err)
+	}
+	lines, _, err := ledger.Read(dirs, "tidy")
+	if err != nil || len(lines) != 1 || !strings.Contains(lines[0].Reason, first) {
+		t.Errorf("the ledger: %v %+v, want the one repair of %s", err, lines, first)
+	}
+	if got := gitAs(t, second, "config", "--local", "core.bare"); got != "true" {
+		t.Errorf("the clone after it: core.bare %s, want it left for the next round", got)
 	}
 }

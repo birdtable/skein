@@ -75,12 +75,16 @@ func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bo
 		time.Sleep(swapPoll)
 	}
 	var closeErr error
+	returned := make(chan struct{})
 	if cl, ok := inner.(io.Closer); ok {
-		closeErr = closeAt(c.path, c.within(), cl.Close)
+		closeErr = closeAt(c.path, c.within(), func() error {
+			defer close(returned)
+			return cl.Close()
+		})
 	}
 	if errors.Is(closeErr, spec.ErrNotClosed) {
 		c.mu.Lock()
-		c.inner = nil
+		c.inner, c.hung = nil, returned
 		c.mu.Unlock()
 		return false, fmt.Errorf("close the database for its swap: %w", closeErr)
 	}

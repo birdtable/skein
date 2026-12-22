@@ -73,11 +73,16 @@ type fleetOf struct {
 func (f *fleetOf) deps(project string, l spec.Launcher, turn RoomTurn) plan.Deps {
 	turn.Project, turn.Launcher = project, l
 	return plan.Deps{Launcher: l, Runtime: &claude.Claude{Alive: proc.Alive}, Room: turn.Take,
-		Spec: func(a plan.Agent) (spec.StartSpec, error) {
+		Spec: func(_ context.Context, a plan.Agent) (spec.StartSpec, error) {
 			return spec.StartSpec{Project: project, Agent: a.Name, Kind: a.Kind, Dir: "/w/" + project + "/" + a.Name}, nil
 		},
-		Log: func(l spec.LedgerLine) error { f.mu.Lock(); f.lines = append(f.lines, l); f.mu.Unlock(); return nil },
-		Queue: func(agent, _ string, _ bool) {
+		Log: func(_ context.Context, l spec.LedgerLine) error {
+			f.mu.Lock()
+			f.lines = append(f.lines, l)
+			f.mu.Unlock()
+			return nil
+		},
+		Queue: func(_ context.Context, agent, _ string, _ bool) {
 			f.mu.Lock()
 			f.queued = append(f.queued, agent)
 			f.mu.Unlock()

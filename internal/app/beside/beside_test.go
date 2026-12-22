@@ -28,7 +28,7 @@ func TestAPieceRunsBesideItsCaller(t *testing.T) {
 	d := dirs(t)
 	release, began := make(chan struct{}), make(chan struct{})
 	var said []string
-	r := New(d, "acme", time.Now, func(f string, a ...any) { said = append(said, f) })
+	r := New(t.Context(), d, "acme", time.Now, func(f string, a ...any) { said = append(said, f) })
 	slow := func(context.Context) (string, error) {
 		close(began)
 		<-release
@@ -69,7 +69,7 @@ func TestAPieceRunsBesideItsCaller(t *testing.T) {
 func TestAPieceStopsAtItsBound(t *testing.T) {
 	t.Parallel()
 	d := dirs(t)
-	r := New(d, "acme", time.Now, nil)
+	r := New(t.Context(), d, "acme", time.Now, nil)
 	r.Start(context.Background(), "prune", 20*time.Millisecond, func(ctx context.Context) (string, error) {
 		<-ctx.Done()
 		return "12 folders walked", ctx.Err()
@@ -93,10 +93,10 @@ func TestAPieceStopsAtItsBound(t *testing.T) {
 func TestAPieceLeftRunningEndsWithItsWorker(t *testing.T) {
 	t.Parallel()
 	d := dirs(t)
-	first := New(d, "acme", time.Now, nil)
+	first := New(t.Context(), d, "acme", time.Now, nil)
 	stop := make(chan struct{})
 	first.Start(context.Background(), "prune", time.Minute, func(context.Context) (string, error) { <-stop; return "", nil })
-	New(d, "acme", time.Now, nil)
+	New(t.Context(), d, "acme", time.Now, nil)
 	ps, err := Kept(d, "acme")
 	if err != nil || len(ps) != 1 || ps[0].Running() || ps[0].Failed == "" {
 		t.Fatalf("kept after a new worker: %+v, %v; want prune ended with its worker", ps, err)

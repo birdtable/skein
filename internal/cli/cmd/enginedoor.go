@@ -56,7 +56,7 @@ func woken(ctx context.Context, fl *crew) (*crew, int) {
 	}
 	fl.Unread = unread
 	// a dry run's Engine, down, is one its --apply starts
-	fl.LedgerLater = door == nil && !unread && con.DryRun() && personsDoor(fl.Dirs, fl.Roster.Project) != nil
+	fl.LedgerLater = door == nil && !unread && con.DryRun() && personsDoor(ctx, fl.Dirs, fl.Roster.Project) != nil
 	return fl, 0
 }
 
@@ -74,13 +74,13 @@ func stopsFleet(ctx context.Context, o StopOptions) (*crew, int) {
 
 // personsDoor is the Engine's client for a person's command on project,
 // nil for an agent's, the Engine's worker for it, or where none is wired.
-func personsDoor(d paths.Dirs, project string) spec.EngineDoor {
-	return doorFor(d, project, agentEnv())
+func personsDoor(ctx context.Context, d paths.Dirs, project string) spec.EngineDoor {
+	return doorFor(ctx, d, project, agentEnv())
 }
 
 // doorFor is personsDoor with agent, the command's SKEIN_AGENT, read.
-func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
-	if EngineDoor == nil || d.State == "" || agent != "" || underService(project) {
+func doorFor(ctx context.Context, d paths.Dirs, project, agent string) spec.EngineDoor {
+	if EngineDoor == nil || d.State == "" || agent != "" || underService(ctx, project) {
 		return nil
 	}
 	return EngineDoor(d.State)
@@ -91,7 +91,7 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 // not up, a refusal's words; an answer not read is said with otherwise,
 // what the command does then, and is unread. nil where it does not answer.
 func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool, down error) {
-	door := personsDoor(d, project)
+	door := personsDoor(ctx, d, project)
 	if door == nil {
 		return nil, false, nil
 	}
@@ -120,7 +120,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 // one request, which a dry run does not send. An Engine that is down owns
 // nothing, so it is not started for this.
 func letFleetGo(ctx context.Context, d paths.Dirs, project string) {
-	door := personsDoor(d, project)
+	door := personsDoor(ctx, d, project)
 	if door == nil || con.DryRun() {
 		return
 	}

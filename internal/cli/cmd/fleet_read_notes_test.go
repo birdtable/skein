@@ -43,7 +43,7 @@ func readAsks(t *testing.T, round, once bool, reads int) map[string]int {
 		fl.Dry = func() bool { return false } // a worker's round applies; a dry run kicks nothing
 	}
 	if once {
-		fl.Settled("hub", loop.Request{}) // a stop's wait asks it before each read again
+		fl.Settled(t.Context(), "hub", loop.Request{}) // a stop's wait asks it before each read again
 	}
 	asks := &heldAsks{Mail: fl.Mail, n: map[string]int{}}
 	fl.Mail = asks

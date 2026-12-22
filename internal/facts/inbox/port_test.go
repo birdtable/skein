@@ -21,10 +21,10 @@ func TestThePortGivesANoteWithNoIDOne(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	if err := (Port{}).Post(state, "acme", "hub", spec.InboxNote{At: at, From: "builder-2", Text: "builder-2 is stalled"}); err != nil {
+	if err := (Port{}).Post(t.Context(), state, "acme", "hub", spec.InboxNote{At: at, From: "builder-2", Text: "builder-2 is stalled"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Port{}).Post(state, "acme", "hub", spec.InboxNote{ID: "n1", At: at, From: "builder-2", Text: "again"}); err != nil {
+	if err := (Port{}).Post(t.Context(), state, "acme", "hub", spec.InboxNote{ID: "n1", At: at, From: "builder-2", Text: "again"}); err != nil {
 		t.Fatal(err)
 	}
 	notes, _, err := Held(paths.Dirs{State: state}, "acme", "hub")

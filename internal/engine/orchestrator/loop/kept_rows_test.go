@@ -33,12 +33,12 @@ func (startsAny) Resume(_ spec.SessionRef, s spec.StartSpec) (spec.Command, erro
 func launchingOn(l *fakelauncher.Launcher, seats func(context.Context, plan.Agent, plan.Action) error, lines *[]spec.LedgerLine) plan.Deps {
 	n := 0
 	return plan.Deps{Launcher: l, Runtime: startsAny{}, NoTrust: true, Seats: seats,
-		Spec: func(a plan.Agent) (spec.StartSpec, error) {
+		Spec: func(_ context.Context, a plan.Agent) (spec.StartSpec, error) {
 			return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name}, nil
 		},
 		NewID: func() (string, error) { n++; return "id-" + string(rune('a'+n)), nil },
 		Now:   func() time.Time { return time.Unix(1_800_000_000, 0) },
-		Log:   func(l spec.LedgerLine) error { *lines = append(*lines, l); return nil }}
+		Log:   func(_ context.Context, l spec.LedgerLine) error { *lines = append(*lines, l); return nil }}
 }
 
 // The Engine's kept state says there is room: one of the cap's three runs,

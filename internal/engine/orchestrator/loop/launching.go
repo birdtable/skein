@@ -1,9 +1,11 @@
 package loop
 
 import (
+	"context"
 	"slices"
 	"sync"
 
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -19,24 +21,30 @@ var launching = struct { //nolint:gochecknoglobals // the process's, as its turn
 // Claim claims agent's start in project for this process, answering its
 // release, and false, with nothing to release, where a start of agent is
 // in flight already. It is taken and let go in the fleet's turn (Turn).
-func Claim(project, agent string) (release func(), ok bool) {
+func Claim(ctx context.Context, project, agent string) (release func(), ok bool) {
+	if !claims(project, agent) {
+		return func() {}, false
+	}
+	release, err := step.Hold(ctx, func() {
+		launching.Lock()
+		defer launching.Unlock()
+		delete(launching.by[project], agent)
+	})
+	return release, err == nil
+}
+
+// claims marks agent of project as starting, false where it is already.
+func claims(project, agent string) bool {
 	launching.Lock()
 	defer launching.Unlock()
 	if launching.by[project][agent] {
-		return func() {}, false
+		return false
 	}
 	if launching.by[project] == nil {
 		launching.by[project] = map[string]bool{}
 	}
 	launching.by[project][agent] = true
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			launching.Lock()
-			defer launching.Unlock()
-			delete(launching.by[project], agent)
-		})
-	}, true
+	return true
 }
 
 // Launching is the agents of project whose start is in flight in this

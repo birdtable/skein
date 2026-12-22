@@ -1,6 +1,7 @@
 package warm
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -49,7 +50,7 @@ func Here(s Seat, cwd string, step Step, again bool) (Plan, error) {
 
 // notify posts text to the seat's agent and to its lead, each a note in its
 // inbox, from the agent.
-func (s Seat) notify(text string) error {
+func (s Seat) notify(ctx context.Context, text string) error {
 	in := s.Inbox
 	if in == nil {
 		wired, err := spec.WiredInbox()
@@ -65,7 +66,7 @@ func (s Seat) notify(text string) error {
 			continue
 		}
 		id := fmt.Sprintf("setup-%s-%s-%s", s.Agent, to, at.Format("20060102T150405.000"))
-		errs = append(errs, in.Post(s.Dirs.State, s.Project, to, spec.InboxNote{ID: id, At: at, From: s.Agent, Text: text}))
+		errs = append(errs, in.Post(ctx, s.Dirs.State, s.Project, to, spec.InboxNote{ID: id, At: at, From: s.Agent, Text: text}))
 	}
 	return errors.Join(errs...)
 }

@@ -35,7 +35,7 @@ func callInput(wf, key string) string {
 	return ""
 }
 
-// The release is birdtable/ci's go-release.yml, called at a full commit sha, and nothing else: no
+// The release is birdtable/ci's go-release.yml, called at main, and nothing else: no
 // job of release.yml has steps of its own, and the call alone is granted contents: write, which
 // go-release.yml gives its publish job alone (birdtable/ci docs/go-release.md). The call runs no test again but
 // on the systems a drain's proof leaves out, builds only a tree a drain proved, twice to the same
@@ -58,8 +58,8 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 	if strings.Contains(wf, "\n    steps:") || strings.Contains(wf, "\n    runs-on:") {
 		t.Error("release.yml has a job of its own, with steps or a runner: every job is a call")
 	}
-	if got := ciKey(jobs["release"], "uses"); !regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-release\.yml@[0-9a-f]{40} # `).MatchString(got) {
-		t.Errorf("release.yml's release job uses %q, want birdtable/ci's go-release.yml at a full commit sha", got)
+	if got := ciKey(jobs["release"], "uses"); got != "birdtable/ci/.github/workflows/go-release.yml@main" {
+		t.Errorf("release.yml's release job uses %q, want birdtable/ci's go-release.yml at main", got)
 	}
 	if !strings.Contains(wf, "\npermissions:\n  contents: read\n  actions: read\n\n") {
 		t.Error("release.yml's token does not read contents and actions alone")
