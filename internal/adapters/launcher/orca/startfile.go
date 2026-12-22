@@ -1,0 +1,213 @@
+package orca
+
+// The start file. Orca's terminal create takes no environment, and a
+// terminal inherits the one Orca was started in, so a start writes what the
+// session runs as in a file of its own and the terminal runs that. The file
+// removes itself before the program runs, so a terminal Orca brings back
+// with its old command finds no file and runs nothing: never a second copy
+// of an agent.
+
+import (
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-files/write"
+	"github.com/birdtable/go-shell/shell"
+
+	"github.com/birdtable/skein/internal/kernel/redact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ErrSecret is a start whose environment holds what reads as a secret, which
+// no start file is written with.
+var ErrSecret = errors.New("reads as a secret, and a start file never holds one")
+
+// orcaPrefix begins what Orca sets for the programs in its terminals.
+const orcaPrefix = "ORCA_"
+
+// notRemoved is what a start file that could not remove itself exits with,
+// its program not run.
+const notRemoved = 97
+
+// inherited are the variables a session takes from skein's own environment,
+// as it would from a tmux server skein started: where claude and skein are
+// found, and skein's folders. Superset's launcher hands on the same.
+func inherited() []string {
+	return []string{"PATH", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"}
+}
+
+// here is the shell a start file is written for on this system: cmd where
+// paths are Windows', whose shell Orca lets a call choose, and sh elsewhere.
+func here() shell.Dialect {
+	if os.PathSeparator == '\\' {
+		return shell.Cmd
+	}
+	return shell.POSIX
+}
+
+// cmdLine is the longest line cmd reads.
+const cmdLine = 8191
+
+var varName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// environment is what c's session is given: skein's own of inherited, then
+// c's. A value no line of a file carries, or one that reads as a secret, is
+// refused by its name alone.
+func (l *Launcher) environment(c spec.Command) (map[string]string, error) {
+	get := l.Env
+	if get == nil {
+		get = os.Getenv //nolint:forbidigo // the default reader of skein's own environment, nil in a test
+	}
+	env := map[string]string{}
+	for _, k := range inherited() {
+		if v := get(k); v != "" {
+			env[k] = v
+		}
+	}
+	maps.Copy(env, c.Env)
+	for _, k := range sorted(env) {
+		switch v := env[k]; {
+		case !varName.MatchString(k):
+			return nil, fmt.Errorf("%q is not a variable's name", k)
+		case strings.ContainsAny(v, "\x00\r\n"):
+			return nil, fmt.Errorf("%s holds a line end, which a start file can't carry", k)
+		case len(redact.Scan(k+"="+v)) > 0:
+			return nil, fmt.Errorf("%s %w", k, ErrSecret)
+		}
+	}
+	return env, nil
+}
+
+// script is c as a start file for d.
+func (l *Launcher) script(d shell.Dialect, c spec.Command) (string, error) {
+	env, err := l.environment(c)
+	if err != nil {
+		return "", err
+	}
+	line, err := shell.Quote(d, c.Argv)
+	if err != nil {
+		return "", err
+	}
+	if line == "" {
+		return "", errors.New("no command to run")
+	}
+	cleared := []string{spec.ConfigDirVar, spec.PluginDirsVar}
+	if d == shell.Cmd {
+		return cmdScript(env, cleared, c.Dir, line)
+	}
+	return shScript(env, cleared, c.Dir, line)
+}
+
+// cmdScript is a batch file. The line that removes the file also runs the
+// program and exits: cmd reads a batch file a line at a time, and there is no
+// next line to read once the file is gone.
+func cmdScript(env map[string]string, cleared []string, dir, line string) (string, error) {
+	ls := []string{"@echo off", "setlocal DisableDelayedExpansion"}
+	for _, p := range []string{spec.EnvPrefix, orcaPrefix} {
+		ls = append(ls, `for /f "delims==" %%v in ('set `+p+` 2^>nul') do set "%%v="`)
+	}
+	for _, k := range cleared {
+		ls = append(ls, `set "`+k+`="`)
+	}
+	set := func(name, v string) (string, error) {
+		if strings.Contains(v, `"`) {
+			return "", fmt.Errorf("%s holds a double quote, which cmd can't carry in a variable", name)
+		}
+		return strings.ReplaceAll(v, "%", "%%"), nil
+	}
+	for _, k := range sorted(env) {
+		v, err := set(k, env[k])
+		if err != nil {
+			return "", err
+		}
+		ls = append(ls, `set "`+k+`=`+v+`"`)
+	}
+	if dir != "" {
+		v, err := set("the folder", dir)
+		if err != nil {
+			return "", err
+		}
+		ls = append(ls, `cd /d "`+v+`" || exit`)
+	}
+	ls = append(ls, `del /f /q "%~f0" >nul 2>&1 & if not exist "%~f0" `+line+` & exit`, fmt.Sprintf("exit %d", notRemoved))
+	for _, l := range ls {
+		if len(l) > cmdLine {
+			return "", fmt.Errorf("a line of the start file is %d characters, and cmd reads %d", len(l), cmdLine)
+		}
+	}
+	return strings.Join(ls, "\r\n") + "\r\n", nil
+}
+
+// shScript is a file for sh, which becomes the program.
+func shScript(env map[string]string, cleared []string, dir, line string) (string, error) {
+	word := func(v string) string { return "'" + strings.ReplaceAll(v, "'", `'\''`) + "'" }
+	ls := []string{
+		"for v in $(env | sed -n -e 's/^\\(" + spec.EnvPrefix + "[A-Za-z0-9_]*\\)=.*/\\1/p' -e 's/^\\(" + orcaPrefix + "[A-Za-z0-9_]*\\)=.*/\\1/p'); do unset \"$v\"; done",
+		"unset " + strings.Join(cleared, " "),
+	}
+	for _, k := range sorted(env) {
+		ls = append(ls, "export "+k+"="+word(env[k]))
+	}
+	if dir != "" {
+		ls = append(ls, "cd "+word(dir)+" || exit")
+	}
+	ls = append(ls, `rm -f "$0"`, fmt.Sprintf(`[ ! -e "$0" ] || exit %d`, notRemoved), "exec "+line)
+	return strings.Join(ls, "\n") + "\n", nil
+}
+
+// A startFile is a start file on disk and how a terminal runs it.
+type startFile struct{ path string }
+
+// write puts text in a new file of project's folder, which only this account
+// reaches, under a name no start used before.
+func (l *Launcher) write(project, agent string, d shell.Dialect, text string) (f startFile, err error) {
+	root, dir, err := l.private(project)
+	if err != nil {
+		return startFile{}, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	name := agent + "-" + strings.ToLower(rand.Text()) + ".sh"
+	if d == shell.Cmd {
+		name = strings.TrimSuffix(name, ".sh") + ".cmd"
+	}
+	if err := write.FileIn(root, name, []byte(text), write.Mode(0o600), write.NoReplace()); err != nil {
+		return startFile{}, err
+	}
+	return startFile{path: filepath.Join(dir, name)}, nil
+}
+
+// run is terminal create's flags that run f.
+func (f startFile) run(d shell.Dialect) ([]string, error) {
+	if d == shell.Cmd {
+		line, err := shell.Quote(d, []string{f.path})
+		return []string{"--shell", "cmd.exe", "--command", line}, err
+	}
+	line, err := shell.Quote(d, []string{"exec", "/bin/sh", f.path})
+	return []string{"--command", line}, err
+}
+
+// drop removes f, and is whether it was still there: a file that is gone
+// removed itself, so its program ran, or is about to.
+func (f startFile) drop() (was bool, err error) {
+	err = os.Remove(f.path)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, os.ErrNotExist):
+		return false, nil
+	}
+	return false, err
+}
+
+// flags is terminal create's command line for f in dir.
+func (f startFile) flags(d shell.Dialect, dir, title string) ([]string, error) {
+	run, err := f.run(d)
+	return slices.Concat([]string{"terminal", "create", "--worktree", "path:" + dir, "--title", title}, run), err
+}

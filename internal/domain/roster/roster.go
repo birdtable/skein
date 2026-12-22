@@ -46,7 +46,7 @@ const Operator = "operator"
 
 // Launchers are the values `launcher` may take. Each has an implementation
 // behind launcher.Launcher (R8).
-func Launchers() []string { return []string{"tmux", "superset", Claude} }
+func Launchers() []string { return []string{"tmux", "superset", "orca", Claude} }
 
 // SSH is the launcher a roster never names: ssh to a machine of the
 // person's own is opt-in by the machine's owner, in machine.toml's

@@ -47,6 +47,7 @@ func Handlers() map[string]func(arg string, args []string) (int, bool) {
 		"gh":        bind(gh),
 		"hatch":     bind(hatch),
 		"launchctl": bind(launchctl),
+		"orca":      bind(orca),
 		"ssh":       bind(ssh),
 		"superset":  bind(superset),
 		"systemctl": bind(systemctl),

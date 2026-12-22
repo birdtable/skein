@@ -114,6 +114,44 @@ nothing and holds no credential. The key is read and checked, and no start runs 
 ssh. [SECURITY.md](../SECURITY.md) says what you
 trust with it.
 
+## The Orca launcher
+
+`launcher = "orca"`, in `skein.toml` or in a kind's or an agent's file, runs each agent as a
+terminal in [Orca](https://github.com/stablyai/orca), the desktop app, through Orca's own
+`orca` command. Two things are yours to do first, and skein does neither for you:
+
+- **Start Orca.** skein opens no app. While Orca is closed or does not answer, its agents are
+  unread, never gone, and nothing is started in their place.
+- **Tell Orca about each repo**, once: `orca repo add --path <the repo's main clone>`. That
+  covers the agents' worktrees too. A start in a repo Orca does not know is refused and names
+  the command.
+
+skein keeps a record of each terminal it makes: Orca's handle, the terminal's incarnation, its
+process and when that process started. A terminal that does not match all of them is yours,
+whatever its title and folder say. It is listed as outside, and never typed into or closed.
+
+Orca gives a new terminal the environment Orca was started in, so skein writes each start's
+own as a small file in its state folder that only your account can read. The file removes itself
+before the agent runs, so a tab Orca brings back later finds nothing to run and no agent runs
+twice. A value that reads as a secret refuses the start.
+
+What it can't do:
+
+- **Outlive a restart of the machine, or of Orca's terminal host.** Closing Orca's server left
+  the terminals running, and they were there when it came back. The host is the process
+  that holds them, and when it ends they end. skein asks Orca about the host before each start,
+  and refuses where a new terminal would not be kept.
+- **Say which terminals are a project's.** Orca has no label for it, so every terminal skein has
+  no record of is listed as outside in every project.
+- **Say after a lost answer whether the agent runs.** The start then says it may be running, and
+  to look in Orca before you start it again.
+- **On Windows, carry every command line.** The start file is one for `cmd`, so an argument with
+  `%`, `!` or a line end refuses the start.
+
+We have run it on Windows only, with Orca 1.4.259 and its server without the window. On macOS and
+Linux the start file is one for `sh`, tested by itself and never yet inside Orca. What an update
+of Orca, or closing its window, does to a running agent we have not seen.
+
 ## A repo's git hooks
 
 A push from an agent's worktree runs the hooks its repo holds on origin's default branch,

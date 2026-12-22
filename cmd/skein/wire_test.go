@@ -33,6 +33,7 @@ const edgesPkg = "github.com/birdtable/skein/internal/app/edges"
 var registered = map[string]string{
 	"wire_tmux.go: tmux.Register":         "into its own spec.Launchers; wireLaunchers wraps the factory",
 	"wire_superset.go: superset.Register": "into its own spec.Launchers; wireLaunchers wraps the factory",
+	"wire_orca.go: orca.Register":         "into its own spec.Launchers; wireLaunchers wraps the factory",
 	"wire_claudebg.go: claudebg.Register": "into its own registry; wireLaunchers wraps the factory",
 	"wire_claudebg.go: claudebg.Name":     "the launcher's name, a constant",
 	"wire_claude.go: claude.Register":     "into its own spec.Launchers; wrapCaps wraps the session list",
