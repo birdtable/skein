@@ -164,10 +164,19 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		e[runcost.TraceEnv] = "1"
 		return clitest.RunIn(t, filepath.Dir(roster), e, args...) // the folder init wrote the roster in, where run runs
 	}
-	if r := traced("status"); r.Code > 1 { // the first command reads each clone with git, and those measured find what it kept
+	// what the setup and the worker's rounds kept of the clones is dropped, so
+	// the first command reads each with git, and those measured find what it kept
+	kept := filepath.Join(env["XDG_CACHE_HOME"], "skein", "_machine", "git")
+	if files, err := os.ReadDir(kept); err != nil || len(files) == 0 {
+		t.Fatalf("no clone's facts are kept in %s: %d files, %v", kept, len(files), err)
+	}
+	if err := os.RemoveAll(kept); err != nil {
+		t.Fatal(err)
+	}
+	if r := traced("status"); r.Code > 1 {
 		t.Fatalf("status: exit %d:\n%s", r.Code, r.Out())
 	} else if n := perf.TraceCounts(r.Stderr)[perf.GitReads]; n == 0 {
-		t.Fatal("the first status read no clone with git, so the reads of those after it say nothing")
+		t.Fatal("a status with nothing kept read no clone with git, so the reads of those after it say nothing")
 	}
 	out := perf.Run{Agents: s.Agents, Days: s.Days}
 	for _, args := range [][]string{{"status"}, {"send", "agent-001", "the tests are green"}, {"up"}} {
