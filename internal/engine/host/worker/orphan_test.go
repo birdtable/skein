@@ -26,7 +26,7 @@ func TestTheEngineThatIsKilled(t *testing.T) {
 	t.Parallel()
 	args := flag.Args()
 	if len(args) != 3 {
-		t.Skip("run by TestAKilledEngineLeavesNoWorker alone")
+		return // run without them it keeps nothing: TestAKilledEngineLeavesNoWorker gives them
 	}
 	f := fleetIn(t, filepath.Dir(args[1]), "a")
 	err := Run(context.Background(), spec.Workers{
