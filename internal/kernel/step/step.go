@@ -30,6 +30,16 @@ type Panic struct {
 
 func (p *Panic) Error() string { return fmt.Sprintf("panicked: %v", p.Value) }
 
+// Stuck is a step that was left with acts still in flight past its
+// Limits.Stuck. Its locks are held until Quiet, which is closed once those
+// acts have ended: until then its fleet's work is not safe to start again.
+type Stuck struct {
+	Acts  int
+	Quiet <-chan struct{}
+}
+
+func (s *Stuck) Error() string { return fmt.Sprintf("%d of its acts did not end", s.Acts) }
+
 type key struct{}
 
 // step is one Run's.
@@ -60,6 +70,9 @@ type Limits struct {
 	// a fleet's loop, and Grace how long it has to return once its context
 	// has ended.
 	Limit, Grace time.Duration
+	// Stuck is how long Run waits for the acts in flight as the step is left,
+	// 0 for as long as they take: past it Run's error is a *Stuck too.
+	Stuck time.Duration
 	// Late, when not nil, is told that the step is left with acts of it still
 	// in flight, which Run waits for: its fleet has no work until they end.
 	Late func(acts int)
@@ -72,8 +85,8 @@ type Limits struct {
 // *Panic that ended it. Past l.Limit its context ends, which kills the
 // children started under it; one that has not returned l.Grace later is left
 // behind. Run returns only once no act of the step is in flight and its
-// locks are let go, so its fleet's work is safe to start again; the error of
-// a step past its limit is ErrLeft.
+// locks are let go, so its fleet's work is safe to start again, or with a
+// *Stuck; the error of a step past its limit is ErrLeft.
 //
 // A step run in another's, a round in its fleet's loop, ends alone, and acts
 // only where the other may too.
@@ -86,9 +99,12 @@ func Run(ctx context.Context, l Limits, do func(context.Context) error) error {
 	go func() { done <- Guard(sctx, func() error { return do(sctx) })() }()
 	ended := func(err error) error {
 		end(nil) // a goroutine it started and did not wait for ends too, and acts no more
-		s.leave(l.Late)
+		stuck := s.leave(l)
 		if p := s.failed(); p != nil {
-			return p // a child's panic, which do may have taken for a cancel
+			err = p // a child's panic, which do may have taken for a cancel
+		}
+		if stuck != nil {
+			return errors.Join(err, stuck)
 		}
 		return err
 	}
@@ -116,14 +132,30 @@ func Run(ctx context.Context, l Limits, do func(context.Context) error) error {
 		return err
 	case <-wait.C:
 	}
-	s.leave(l.Late)
+	stuck := s.leave(l)
 	if !errors.Is(why, ErrLeft) {
 		why = errors.Join(ErrLeft, why)
 	}
 	if p := s.failed(); p != nil && !errors.Is(why, p) {
 		why = errors.Join(why, p)
 	}
+	if stuck != nil {
+		why = errors.Join(why, stuck)
+	}
 	return why
+}
+
+// Overrun ends ctx's step as one past its limit, what naming the piece of it
+// that ran past a limit of its own, as a round in its fleet's loop: Run gives
+// it its grace, leaves it behind after, and its error is ErrLeft with what.
+// It is false, and does nothing, outside a step.
+func Overrun(ctx context.Context, what string) bool {
+	s := from(ctx)
+	if s == nil {
+		return false
+	}
+	s.end(fmt.Errorf("%w (%s)", ErrLeft, what))
+	return true
 }
 
 // Within is whether ctx is a step's, one a round or a Command runs in: a
@@ -270,17 +302,33 @@ func (s *step) failed() *Panic {
 }
 
 // leave has every later act refused, and waits for those in flight, telling
-// late of them.
-func (s *step) leave(late func(acts int)) {
+// l.Late of them: nil once they ended, a *Stuck past l.Stuck.
+func (s *step) leave(l Limits) *Stuck {
 	s.mu.Lock()
 	s.left = true
 	acts := s.acts
 	s.settle()
 	s.mu.Unlock()
-	if acts > 0 && late != nil {
-		late(acts)
+	if acts > 0 && l.Late != nil {
+		l.Late(acts)
 	}
-	<-s.quiet
+	if l.Stuck <= 0 {
+		<-s.quiet
+		return nil
+	}
+	bound := time.NewTimer(l.Stuck)
+	defer bound.Stop()
+	select {
+	case <-s.quiet:
+		return nil
+	case <-bound.C:
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil // they ended as the bound came
+	}
+	return &Stuck{Acts: s.acts, Quiet: s.quiet}
 }
 
 // settle lets the locks go once the step is left with no act in flight. The
