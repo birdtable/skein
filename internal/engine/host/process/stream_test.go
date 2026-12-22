@@ -136,3 +136,20 @@ func TestTheStreamKeepsTheAgentAndWhatEachMoveNames(t *testing.T) {
 		t.Errorf("a move as it came: %+v", first)
 	}
 }
+
+// A stale reading is a move on the stream, naming its fleet.
+//
+// What it costs when this fails: the fleet's worker never hears that a read
+// found its reading stale.
+func TestAStaleReadingIsAMoveOnTheStream(t *testing.T) {
+	t.Parallel()
+	f := &Fleets{stream: newStream(func() []string { return nil })}
+	moved, err := f.Follow(t.Context(), spec.StreamCursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.ReadingStale("acme")
+	if m := next(t, moved); what(m) != "acme/"+spec.MovedReading {
+		t.Errorf("the move is %+v", m)
+	}
+}

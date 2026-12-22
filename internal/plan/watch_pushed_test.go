@@ -39,6 +39,7 @@ func TestAMoveStartsARoundOnlyWhereThePlanReadsIt(t *testing.T) {
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolTurnStart}, ""},
 		{spec.Moved{Table: "agent_state"}, ""},
 		{spec.Moved{Table: "holds"}, ""},
+		{spec.Moved{Table: spec.MovedReading}, "a read found the reading stale"},
 		{spec.Moved{}, "the Engine: read the whole fleet again"},
 	} {
 		why, ok := Reads(c.m)

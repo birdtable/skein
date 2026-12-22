@@ -212,6 +212,12 @@ func (f *Fleets) Follow(ctx context.Context, after spec.StreamCursor) (<-chan sp
 	return f.stream.Follow(ctx, after)
 }
 
+// ReadingStale puts a read's finding that project's reading is stale on the
+// stream, which the fleet's worker runs a round for.
+func (f *Fleets) ReadingStale(project string) {
+	f.stream.moved(project, []spec.Moved{{Table: spec.MovedReading}})
+}
+
 // ownedNames is the fleets owned now, by name.
 func (f *Fleets) ownedNames() []string {
 	f.mu.Lock()
