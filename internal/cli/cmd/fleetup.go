@@ -81,7 +81,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil))
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // the launch rows bound their own wait (launchWait)
 		}
 		return blindEnd()
 	}

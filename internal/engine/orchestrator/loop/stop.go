@@ -218,7 +218,7 @@ func (c *Crew) AskedState(name, session string, read contract.State) contract.St
 
 // HoldStopped marks each agent a stop holds down, with why, for the plan.
 func (c *Crew) HoldStopped(ctx context.Context) error {
-	holds, err := c.Stand.Holds().ReadStopped()
+	holds, err := c.Stand.Holds().ReadStopped() //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
 		return err
 	}
