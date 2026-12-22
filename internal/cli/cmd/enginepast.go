@@ -24,31 +24,52 @@ import (
 // pastUnread is what an agent's read of the past says with the Engine down.
 const pastUnread = "unread: the Engine isn't running; a person's command starts it"
 
-// wakeForPast finds the Engine up for a read of the past, or starts it for
-// a person's, saying why in reads ("to read usage"), which quiet leaves
-// out, as --json does. These commands take no --apply, so a dry run is not
-// asked about. 0 where the read goes on: an Engine that answers, or whose
-// answer is unread, which the read itself then says.
+// wakeForPast finds the Engine up for a read that is nothing without it, or
+// starts it for a person's, saying why in reads ("to read the history"),
+// which quiet leaves out, as --json does. These commands take no --apply, so
+// a dry run is not asked about. 0 where the read goes on: an Engine that
+// answers, or whose answer is unread, which the read itself then says.
 func wakeForPast(ctx context.Context, d paths.Dirs, reads string, quiet bool) int {
+	code, err := wakeEngineFor(ctx, d, reads, quiet)
+	if err != nil {
+		return engineDown(err)
+	}
+	return code
+}
+
+// wakeForPart is wakeForPast for a read the Engine gives a part of (usage,
+// report): an Engine that can't be started is said, with why and how to
+// start it, and the read goes on, that part unread.
+func wakeForPart(ctx context.Context, d paths.Dirs, reads string, quiet bool) int {
+	code, err := wakeEngineFor(ctx, d, reads, quiet)
+	if err != nil {
+		ui.Aside("unread: " + err.Error())
+	}
+	return code
+}
+
+// wakeEngineFor is wakeForPast's start, its error why the Engine could not be
+// started, and its code an agent's, which starts nothing.
+func wakeEngineFor(ctx context.Context, d paths.Dirs, reads string, quiet bool) (int, error) {
 	if EngineDoor == nil || d.State == "" {
-		return 0
+		return 0, nil
 	}
 	door := EngineDoor(d.State)
 	if !errors.Is(door.Up(ctx), spec.ErrEngineDown) {
-		return 0
+		return 0, nil
 	}
 	if agentEnv() != "" {
 		ui.Aside(pastUnread)
-		return ending.Code(ending.NotReady)
+		return ending.Code(ending.NotReady), nil
 	}
 	began := time.Now()
 	if err := bringUp(ctx, d, door, quietly{}); err != nil {
-		return engineDown(err)
+		return 0, err
 	}
 	if !quiet {
 		ui.Aside(startedLine(reads, time.Since(began)))
 	}
-	return 0
+	return 0, nil
 }
 
 // startedLine says the Engine was started, for what where a read needed
@@ -72,15 +93,15 @@ func (r *StatusReport) settleEngineless(everRan func(agent string) spec.Tri) {
 	}
 	for i := range r.Agents {
 		a := &r.Agents[i]
-		if contract.State(a.State) != contract.Unknown || !a.noSession || !strings.Contains(a.Why, spec.ErrEngineDown.Error()) {
+		if contract.State(a.State) != contract.Unknown || !a.noSession || !a.ledgerDown && !engineDownIn(a.Why) {
 			continue
 		}
 		switch everRan(a.Name) {
 		case spec.Unread: // a state not read is left as it is
 		case spec.Yes:
-			a.State, a.Why = string(contract.Exited), ""
+			a.State, a.Why, a.rests = string(contract.Exited), "", true
 		case spec.No:
-			a.State, a.Why = string(contract.NotStarted), ""
+			a.State, a.Why, a.rests = string(contract.NotStarted), "", true
 		}
 	}
 }
@@ -122,11 +143,22 @@ func (r *StatusReport) needsEngine() bool {
 	})
 }
 
-// quietEngine takes out of r's unread lines those that say only that the
-// Engine is down, where nothing needs it: that is how it rests.
-func (r *StatusReport) quietEngine() {
+// quietEngine takes out of r what says only that the Engine is down, its
+// unread lines and its agents' notes, where nothing needs it: that is how it
+// rests. It says whether the Engine rests so.
+func (r *StatusReport) quietEngine() bool {
 	if r.needsEngine() {
-		return
+		return false
 	}
-	r.Unread = slices.DeleteFunc(r.Unread, func(line string) bool { return strings.Contains(line, spec.ErrEngineDown.Error()) })
+	was := len(r.Unread)
+	r.Unread = slices.DeleteFunc(r.Unread, engineDownIn)
+	for i := range r.Agents {
+		if a := &r.Agents[i]; engineDownIn(a.Note) {
+			a.Note = strings.Join(slices.DeleteFunc(strings.Split(a.Note, "; "), engineDownIn), "; ")
+		}
+	}
+	return len(r.Unread) < was
 }
+
+// engineDownIn is whether line says the Engine is down.
+func engineDownIn(line string) bool { return strings.Contains(line, spec.ErrEngineDown.Error()) }
