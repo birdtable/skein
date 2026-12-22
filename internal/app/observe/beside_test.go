@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The sessions beside an agent are those that run, or may, in its folder or
@@ -18,7 +19,7 @@ import (
 // runs, or an agent whose folder holds the others' can never be pruned.
 func TestTheSessionsBesideAnAgent(t *testing.T) {
 	t.Parallel()
-	fleet := filepath.Join(t.TempDir(), "fleet")
+	fleet := filepath.Join(isolate.TempDir(t), "fleet")
 	at := func(names ...string) string { return filepath.Join(append([]string{fleet}, names...)...) }
 	cands := []contract.Candidate{
 		{Agent: "hub", Dir: fleet},

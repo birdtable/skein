@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // adapters is the import path every adapter package is under.
@@ -189,7 +190,7 @@ func TestTheBinaryWiresTheTranscriptPorts(t *testing.T) {
 // is no agent's, and a start puts a second one beside it.
 func TestTheBinaryWiresTheSameFolderAnswer(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	if ask := spec.WiredSameFolder(); ask == nil || ask(dir, dir) != spec.Yes {
 		t.Error("the same-folder answer is not wired, or a folder is not itself")
 	}

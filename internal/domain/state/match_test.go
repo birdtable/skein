@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // whole is p as this system names a folder in full: with a drive before it
@@ -185,7 +186,7 @@ func TestARelativeFolderIsNeverReadAgainstTheWorkingFolder(t *testing.T) {
 // is taken for the agent's.
 func TestALetterCaseIsTheFileSystemsToSettle(t *testing.T) {
 	t.Parallel()
-	agents := filepath.Join(t.TempDir(), "agents") // not made, so every name keeps its spelling
+	agents := filepath.Join(isolate.TempDir(t), "agents") // not made, so every name keeps its spelling
 	dir := filepath.Join(agents, "builder")
 	cands := []contract.Candidate{{Agent: "hub", Dir: filepath.Join(agents, "hub")}, {Agent: "builder", Dir: dir}}
 	runs := func(int, string) spec.Tri { return spec.Yes }
@@ -234,7 +235,7 @@ func TestALetterCaseIsTheFileSystemsToSettle(t *testing.T) {
 // its files taken from under every session on it.
 func TestEveryFolderIsInsideItsRoot(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	root := filepath.VolumeName(dir) + string(filepath.Separator)
 	for _, p := range []string{root, dir} {
 		if got := Inside(p, root, nil); got != spec.Yes {
