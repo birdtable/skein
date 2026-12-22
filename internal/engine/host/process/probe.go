@@ -71,31 +71,41 @@ func newProber(f *Fleets, c Config, now func() time.Time) *prober {
 func (p *prober) round(ctx context.Context) time.Duration {
 	wait := probeLook
 	for _, fl := range p.f.Owned() {
-		probes, err := p.c.Probes(fl.Name)
-		if err != nil {
-			p.once("%s's probes are not run: %v", fl.Name, err)
-			continue
-		}
-		for _, pr := range probes {
-			if ctx.Err() != nil {
-				return wait
-			}
-			key := fl.Name + "/" + pr.Name
-			if last, ok := p.last[key]; ok {
-				if left := pr.Every - p.now().Sub(last); left > 0 {
-					wait = min(wait, left)
-					continue
-				}
-			}
-			left, err := p.run(ctx, fl, pr)
-			if err != nil {
-				p.once("%s's probe %s: %v", fl.Name, pr.Name, err)
-				continue
-			}
-			wait = min(wait, left)
-		}
+		wait = min(wait, p.fleet(ctx, fl))
 	}
 	return max(wait, time.Second)
+}
+
+// fleet is round for fl's probes alone.
+func (p *prober) fleet(ctx context.Context, fl spec.EngineFleet) time.Duration {
+	wait := probeLook
+	probes, err := p.c.Probes(fl.Name)
+	if err != nil {
+		p.once("%s's probes are not run: %v", fl.Name, err)
+		return wait
+	}
+	for _, pr := range probes {
+		if ctx.Err() != nil {
+			return wait
+		}
+		key := fl.Name + "/" + pr.Name
+		if last, ok := p.last[key]; ok {
+			if left := pr.Every - p.now().Sub(last); left > 0 {
+				wait = min(wait, left)
+				continue
+			}
+		}
+		left, err := p.run(ctx, fl, pr)
+		if ctx.Err() != nil { // the engine is stopping
+			return wait
+		}
+		if err != nil {
+			p.once("%s's probe %s: %v", fl.Name, pr.Name, err)
+			continue
+		}
+		wait = min(wait, left)
+	}
+	return wait
 }
 
 // once says a fault the first time it is met.
@@ -121,15 +131,9 @@ func (p *prober) run(ctx context.Context, fl spec.EngineFleet, pr spec.Probe) (t
 	if !ok {
 		return 0, fmt.Errorf("the database keeps no probe's runs, so it is not run")
 	}
-	states, err := record.Probes(ctx, project)
+	st, err := kept(ctx, record, project, pr.Name)
 	if err != nil {
-		return 0, fmt.Errorf("its record can't be read, so it is not run: %w", err)
-	}
-	st := spec.ProbeState{Name: pr.Name}
-	for _, s := range states {
-		if s.Name == pr.Name {
-			st = s
-		}
+		return 0, err
 	}
 	key, at := project+"/"+pr.Name, p.now().UTC()
 	if left := pr.Every - at.Sub(st.LastRun); !st.LastRun.IsZero() && left > 0 {
@@ -137,22 +141,11 @@ func (p *prober) run(ctx context.Context, fl spec.EngineFleet, pr spec.Probe) (t
 		return left, nil
 	}
 	res := p.c.ProbeRun(ctx, pr.ProbeCmd)
-	if ctx.Err() != nil { // the engine is stopping: the run says nothing
-		return pr.Every, nil
+	if err := ctx.Err(); err != nil { // the engine is stopping: the run says nothing
+		return 0, err
 	}
-	st.LastRun, p.last[key] = at, at
-	begins := res.Outcome == spec.ProbeFailed && st.FailingSince.IsZero()
-	switch res.Outcome {
-	case spec.ProbeFailed:
-		if begins {
-			st.FailingSince = at
-		}
-		st.Code, st.Output, st.Unread, st.Why = res.Code, res.Output, 0, ""
-	case spec.ProbePassed:
-		st = spec.ProbeState{Name: pr.Name, LastRun: at}
-	default:
-		st.Unread, st.Why = st.Unread+1, res.Why
-	}
+	p.last[key] = at
+	st, begins := ran(st, res, at)
 	// Kept before the agent is told: a failure told and not kept would be told
 	// again each run.
 	if err := record.PutProbe(ctx, project, st); err != nil {
@@ -160,20 +153,66 @@ func (p *prober) run(ctx context.Context, fl spec.EngineFleet, pr spec.Probe) (t
 	}
 	switch {
 	case begins:
-		if err := p.tell(ctx, project, pr, st); err != nil {
-			st.FailingSince = time.Time{} // the next run tells it
-			if perr := record.PutProbe(ctx, project, st); perr != nil {
-				return 0, fmt.Errorf("its failure is not told (%w), and will not be: %w", err, perr)
-			}
-			return 0, fmt.Errorf("its failure is not told, and the next run tries again: %w", err)
+		if err := p.begun(ctx, record, fl, pr, st); err != nil {
+			return 0, err
 		}
-		p.wrote(ctx, project, spec.LedgerProbeFailed, at, pr.Name+" exited "+strconv.Itoa(st.Code))
-		p.wake(ctx, fl, pr)
 	case res.Outcome == spec.ProbeUnread && (st.Unread == 1 || st.Unread == probeUnreadAgain):
 		said(p.c.Say)("%s's probe %s could not be read, %d in a row: %s", project, pr.Name, st.Unread, st.Why)
 		p.wrote(ctx, project, spec.LedgerProbeUnread, at, pr.Name+": "+st.Why)
 	}
 	return pr.Every, nil
+}
+
+// kept is what record keeps of project's probe name, the state of one never
+// run where it keeps none.
+func kept(ctx context.Context, record spec.ProbeRecord, project, name string) (spec.ProbeState, error) {
+	states, err := record.Probes(ctx, project)
+	if err != nil {
+		return spec.ProbeState{}, fmt.Errorf("its record can't be read, so it is not run: %w", err)
+	}
+	for _, s := range states {
+		if s.Name == name {
+			return s, nil
+		}
+	}
+	return spec.ProbeState{Name: name}, nil
+}
+
+// ran is st after the run at at that ended as res, and whether that run
+// begins a failure.
+func ran(st spec.ProbeState, res spec.ProbeResult, at time.Time) (spec.ProbeState, bool) {
+	st.LastRun = at
+	switch res.Outcome {
+	case spec.ProbeFailed:
+		begins := st.FailingSince.IsZero()
+		if begins {
+			st.FailingSince = at
+		}
+		st.Code, st.Output, st.Unread, st.Why = res.Code, res.Output, 0, ""
+		return st, begins
+	case spec.ProbePassed:
+		return spec.ProbeState{Name: st.Name, LastRun: at}, false
+	default:
+		st.Unread, st.Why = st.Unread+1, res.Why
+		return st, false
+	}
+}
+
+// begun tells pr's agent of the failure st begins, writes it in the ledger
+// and wakes the agent. One not told is kept as not failing, so the next run
+// tells it.
+func (p *prober) begun(ctx context.Context, record spec.ProbeRecord, fl spec.EngineFleet, pr spec.Probe, st spec.ProbeState) error {
+	project := fl.Name
+	if err := p.tell(ctx, project, pr, st); err != nil {
+		st.FailingSince = time.Time{}
+		if perr := record.PutProbe(ctx, project, st); perr != nil {
+			return fmt.Errorf("its failure is not told (%w), and will not be: %w", err, perr)
+		}
+		return fmt.Errorf("its failure is not told, and the next run tries again: %w", err)
+	}
+	p.wrote(ctx, project, spec.LedgerProbeFailed, st.LastRun, pr.Name+" exited "+strconv.Itoa(st.Code))
+	p.wake(ctx, fl, pr)
+	return nil
 }
 
 // note is what pr's agent is told of its failure st: as much of the end of
@@ -202,13 +241,11 @@ func (p *prober) wake(ctx context.Context, fl spec.EngineFleet, pr spec.Probe) {
 	if p.c.Wake == nil {
 		return
 	}
-	p.waking.Add(1)
-	go func() {
-		defer p.waking.Done()
+	p.waking.Go(func() {
 		if err := p.c.Wake(ctx, fl, pr.Agent); err != nil {
 			said(p.c.Say)("%s's probe %s told %s, and did not wake it: %v", fl.Name, pr.Name, pr.Agent, err)
 		}
-	}()
+	})
 }
 
 // tell puts the note of pr's failure st into its agent's inbox, by the Host's

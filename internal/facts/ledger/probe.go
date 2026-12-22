@@ -12,5 +12,5 @@ import (
 // probe of project's at at, and why: spec.LedgerProbeFailed or
 // spec.LedgerProbeUnread.
 func ProbeLine(head spec.Head, machine, project, action string, at time.Time, reason string) ([]byte, error) {
-	return Next(head, Line{Machine: machine, At: at.UTC(), Project: project, Action: action, By: "engine", Reason: reason})
+	return Next(head, Line{Machine: machine, At: at.UTC(), Project: project, Action: action, By: byEngine, Reason: reason})
 }

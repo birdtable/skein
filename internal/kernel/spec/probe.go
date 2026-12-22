@@ -79,7 +79,7 @@ func (s ProbeState) Check() error {
 }
 
 // ProbeRecord holds each project's probe states.
-type ProbeRecord interface {
+type ProbeRecord interface { //nolint:iface // a port: engine/store fills it and the Engine's prober calls it, outside spec
 	// PutProbe records s, replacing the state of the probe of its name. A
 	// state that fails Check is refused.
 	PutProbe(ctx context.Context, project string, s ProbeState) error

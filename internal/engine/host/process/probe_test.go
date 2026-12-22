@@ -77,7 +77,7 @@ func newProbed() *probed {
 	p.config = Config{Machine: "box", State: "/state",
 		Inbox: func(spec.InboxRows) spec.Inbox { return p.inbox },
 		Probes: func(string) ([]spec.Probe, error) {
-			return []spec.Probe{{ProbeCmd: spec.ProbeCmd{Name: "disk", Argv: []string{"check-disk", "/"}}, Agent: "hub", Every: 10 * time.Minute}}, nil
+			return []spec.Probe{{Name: "disk", Argv: []string{"check-disk", "/"}, Agent: "hub", Every: 10 * time.Minute}}, nil
 		},
 		ProbeRun: func(context.Context, spec.ProbeCmd) spec.ProbeResult { p.runs++; return p.result },
 		ProbeLine: func(_ spec.Head, _, _, action string, _ time.Time, reason string) ([]byte, error) {
@@ -102,11 +102,16 @@ func (p *probed) after(t *testing.T, e *prober, d time.Duration, r spec.ProbeRes
 	return e.round(t.Context())
 }
 
-var (
-	passed = spec.ProbeResult{Outcome: spec.ProbePassed}
-	failed = spec.ProbeResult{Outcome: spec.ProbeFailed, Code: 2, Output: "disk full"}
-	unread = spec.ProbeResult{Outcome: spec.ProbeUnread, Why: "timed out"}
-)
+// passed, failed and unread are a run of each outcome.
+func passed() spec.ProbeResult { return spec.ProbeResult{Outcome: spec.ProbePassed} }
+
+func failed() spec.ProbeResult {
+	return spec.ProbeResult{Outcome: spec.ProbeFailed, Code: 2, Output: "disk full"}
+}
+
+func unread() spec.ProbeResult {
+	return spec.ProbeResult{Outcome: spec.ProbeUnread, Why: "timed out"}
+}
 
 // Test: a probe that passes puts nothing in any inbox, and one that fails
 // tells its agent once for as long as it fails, a changed exit code and an
@@ -118,24 +123,24 @@ func TestAFailingProbeTellsItsAgentOnce(t *testing.T) {
 	t.Parallel()
 	p := newProbed()
 	e := p.engine()
-	p.after(t, e, 0, passed)
-	p.after(t, e, 10*time.Minute, passed)
+	p.after(t, e, 0, passed())
+	p.after(t, e, 10*time.Minute, passed())
 	if len(p.inbox.notes) != 0 || len(p.db.ledger) != 0 {
 		t.Fatalf("a passing probe told %v and wrote %v, want nothing", p.inbox.notes, p.db.ledger)
 	}
-	p.after(t, e, 10*time.Minute, failed)
+	p.after(t, e, 10*time.Minute, failed())
 	want := "hub: probe disk (check-disk /) exited 2 at 09:20Z, and says nothing more until it has passed. Its output:\ndisk full"
 	if strings.Join(p.inbox.notes, "|") != want {
 		t.Fatalf("told %q, want %q", p.inbox.notes, want)
 	}
-	p.after(t, e, 10*time.Minute, failed)
-	p.after(t, e, 10*time.Minute, unread)
+	p.after(t, e, 10*time.Minute, failed())
+	p.after(t, e, 10*time.Minute, unread())
 	p.after(t, e, 10*time.Minute, spec.ProbeResult{Outcome: spec.ProbeFailed, Code: 7})
 	if len(p.inbox.notes) != 1 {
 		t.Fatalf("one episode told %d times: %q", len(p.inbox.notes), p.inbox.notes)
 	}
-	p.after(t, e, 10*time.Minute, passed)
-	p.after(t, e, 10*time.Minute, failed)
+	p.after(t, e, 10*time.Minute, passed())
+	p.after(t, e, 10*time.Minute, failed())
 	if len(p.inbox.notes) != 2 {
 		t.Errorf("a failure after a pass told %d times in all, want 2", len(p.inbox.notes))
 	}
@@ -151,14 +156,14 @@ func TestAFailingProbeTellsItsAgentOnce(t *testing.T) {
 func TestARestartKeepsAProbesDueTime(t *testing.T) {
 	t.Parallel()
 	p := newProbed()
-	p.after(t, p.engine(), 0, failed)
-	if wait := p.after(t, p.engine(), 4*time.Minute, failed); p.runs != 1 || wait != time.Minute {
+	p.after(t, p.engine(), 0, failed())
+	if wait := p.after(t, p.engine(), 4*time.Minute, failed()); p.runs != 1 || wait != time.Minute {
 		t.Errorf("4m after a run of a 10m probe: %d runs and a wait of %s, want 1 run and the loop's longest wait, 1m", p.runs, wait)
 	}
-	if wait := p.after(t, p.engine(), 5*time.Minute+30*time.Second, failed); p.runs != 1 || wait != 30*time.Second {
+	if wait := p.after(t, p.engine(), 5*time.Minute+30*time.Second, failed()); p.runs != 1 || wait != 30*time.Second {
 		t.Errorf("30s before it is due: %d runs, wait %s", p.runs, wait)
 	}
-	p.after(t, p.engine(), 30*time.Second, failed)
+	p.after(t, p.engine(), 30*time.Second, failed())
 	if p.runs != 2 || len(p.inbox.notes) != 1 {
 		t.Errorf("once due: %d runs and %d notes, want 2 and 1", p.runs, len(p.inbox.notes))
 	}
@@ -170,10 +175,10 @@ func TestAProbesUndeliveredFailureIsToldNextRun(t *testing.T) {
 	p := newProbed()
 	e := p.engine()
 	p.inbox.refuse = errors.New("inbox full")
-	p.after(t, e, 0, failed)
+	p.after(t, e, 0, failed())
 	p.inbox.refuse = nil
-	p.after(t, e, 10*time.Minute, failed)
-	p.after(t, e, 10*time.Minute, failed)
+	p.after(t, e, 10*time.Minute, failed())
+	p.after(t, e, 10*time.Minute, failed())
 	if len(p.inbox.notes) != 1 {
 		t.Errorf("told %d times, want once, by the run after the refusal", len(p.inbox.notes))
 	}

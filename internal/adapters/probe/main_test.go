@@ -17,7 +17,7 @@ const loud = "probe-test-loud"
 func TestMain(m *testing.M) {
 	// Run as a probe's program, the test binary writes much and fails.
 	if len(os.Args) == 2 && os.Args[1] == loud {
-		os.Stdout.WriteString(strings.Repeat("noise line\n", 6000) + "the end\n") //nolint:errcheck // a test's program
+		_, _ = os.Stdout.WriteString(strings.Repeat("noise line\n", 6000) + "the end\n") //nolint:forbidigo // a test's program writes to its own stdout
 		os.Exit(1)
 	}
 	code, err := testkit.Main(m, testkit.Keep("SKEIN_GOLDEN", "SKEIN_SCREENS", "SKEIN_BENCH", "SKEIN_R7_ROSTER"), testkit.SelfOnPath("skein"))

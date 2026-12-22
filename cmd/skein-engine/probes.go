@@ -50,7 +50,7 @@ func probes(d paths.Dirs) func(fleet string) ([]spec.Probe, error) {
 		var out []spec.Probe
 		for _, p := range c.Probes {
 			if _, named := f.Agent(p.Agent); named {
-				out = append(out, spec.Probe{ProbeCmd: spec.ProbeCmd{Name: p.Name, Argv: p.Command, Dir: dir, Timeout: p.Limit()},
+				out = append(out, spec.Probe{Name: p.Name, Argv: p.Command, Dir: dir, Timeout: p.Limit(),
 					Agent: p.Agent, Every: p.Interval()})
 			}
 		}
