@@ -7,7 +7,7 @@
 //	gate [-out <dir>] [-members <file>] <command> ...
 //
 //	reset                         empty the results folder for a run
-//	skip <id> <goos> full|branch|proven|goproven  exit 0 (skip, and say why) or 1 (run)
+//	skip <id> <goos> full|branch|push|proven|goproven  exit 0 (skip, and say why) or 1 (run)
 //	judge <id>...                 each member's result; exit 1 on a red one, for a run of members alone
 //	summary <tier> [<budgets>]    every member of the tier's result; exit 1 on a red; with budgets, say a tier over its row
 //	slow <id>                     exit 0 when <id> is red or over its limit
@@ -191,7 +191,7 @@ func commands() map[string]command {
 
 // skipShape is skip's: a tier, a member and the push's kind.
 func skipShape(r []string) bool {
-	return len(r) == 3 && slices.Contains([]string{"full", "branch", "proven", "goproven"}, r[2])
+	return len(r) == 3 && slices.Contains([]string{"full", "branch", hookPush, "proven", "goproven"}, r[2])
 }
 
 // slow is 0 when member's result is red or over its budget, else 1.
