@@ -22,7 +22,7 @@ type mailbox struct {
 
 // focusYoung is how long a read of the focus answers for: a send asks as it
 // posts its note, and again in the fleet's read a moment later.
-const focusYoung = 2 * time.Second
+var focusYoung = 2 * time.Second //nolint:gochecknoglobals // test seam: a slow run puts a longer one in its place
 
 // taken is project's turn starts at now: the last read where it is young,
 // else a read, kept.
