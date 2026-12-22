@@ -371,7 +371,9 @@ keeping its lines, each marked answered alone with why, for the Engine to take i
 where the Engine is slow over it; with no Engine at the port no program is there to answer
 alone, and every tool call is refused.) Only the
 entries that need the Engine refuse then, a named list in code (`needsTheEngine`: the closed
-guards, gate and ask), saying what failed with its reason token, and any other event passes.
+guards, gate and ask), saying what failed with its reason token, and any other event passes,
+a turn's end kept unsent too, so a turn that ends while the Engine is swapped does not read as
+working.
 A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's entry alone,
 which records the step and asks the plain entry's guards first, so each tool call is asked once.
 An Engine that is down refuses every tool call, saying skein is not up and `skein engine
