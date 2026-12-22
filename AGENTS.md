@@ -305,7 +305,8 @@ first, from skein-engine's rows alone, the fleet owned by the Engine or not; the
 then the records, then the ledger for an agent no live record speaks for,
 and name the source. A session with an event that has no row yet has none of its
 rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
-`status` and the plan say the hook events were not read.
+the plan says the hook events were not read, and so does `status` while an agent runs, is queued, fell or
+is unknown; with none, `status` says in one line how the Engine last stopped, and nothing where it never ran.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name. The one thing skein writes in a runtime's own file is a folder's trust: before a start,
@@ -422,8 +423,9 @@ funny. The CLI can't.
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in the
                            machine's database so a restart owns them again, and says which,
-                           stops on a signal, every worker ended and
-                           every database closed
+                           stops on a signal, or by itself once nothing has needed it for
+                           [engine] rest_after with no login unit installed, every worker
+                           ended and every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is

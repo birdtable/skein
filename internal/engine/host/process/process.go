@@ -146,6 +146,22 @@ type Config struct {
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
 	StartedBy string
+	// RestAfter, when not nil, is how long the engine goes with nothing
+	// needing it before it ends its own run, read again at each ask; nil,
+	// or a run its login unit started, never ends itself (rest.go). Rested
+	// is each owned fleet's ledger line for that stop, Alive reads the
+	// process table for the sessions that need it, and Jobs is a skein job
+	// that runs on this machine, "" for none.
+	RestAfter func() time.Duration
+	// Answers, when not nil, is whether the engine that holds the lock takes
+	// calls: one that does not is stopping, and its lock is waited for.
+	Answers func(ctx context.Context) bool
+	Rested  RestedLine
+	// Stopped, when not nil, keeps how this run ended where a client reads
+	// it with the engine down, told at the start with no reason.
+	Stopped func(spec.EngineStop) error
+	Alive   spec.Liveness
+	Jobs    func() (string, error)
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -162,7 +178,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	if c.Lock != "" {
-		held, herr := hold(c.Lock)
+		held, herr := holdOnceFree(ctx, c.Lock, c.Answers)
 		if herr != nil {
 			return herr
 		}
@@ -172,6 +188,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	if now == nil {
 		now = time.Now
 	}
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil) // after its stop is recorded, which reads the cause
 	fl := NewFleets(now)
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
@@ -224,6 +242,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	if c.Workers.Program != "" {
+		fl.lastRound = d.LastRound
+	}
+	rested := make(chan struct{})
+	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
 	ported := make(chan struct{})
 	go func() {
 		defer close(ported)
@@ -242,6 +265,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-rested
 	<-ported
 	return errors.Join(err, <-ended)
 }

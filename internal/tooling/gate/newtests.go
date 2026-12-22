@@ -169,7 +169,8 @@ type newRun struct {
 	out                     map[string]*strings.Builder
 	pkgOut                  strings.Builder
 	// took is each test's seconds over its runs, longest its longest run's, and pkgTook the
-	// package's own runs', its wall time: go test's Elapsed.
+	// package's own runs', its wall time: go test's Elapsed. A test's leaves out its parallel
+	// subtests, so a run of it takes at least its longest subtest's.
 	took, longest map[string]float64
 	pkgTook       float64
 }
@@ -177,6 +178,7 @@ type newRun struct {
 func readNewRun(stream []byte) newRun {
 	r := newRun{passed: map[string]int{}, failed: map[string]int{}, skipped: map[string]int{}, out: map[string]*strings.Builder{},
 		took: map[string]float64{}, longest: map[string]float64{}}
+	below := map[string]float64{} // the longest subtest of each test's run now read
 	sc := bufio.NewScanner(bytes.NewReader(stream))
 	sc.Buffer(make([]byte, 1<<20), 1<<26)
 	for sc.Scan() {
@@ -186,12 +188,17 @@ func readNewRun(stream []byte) newRun {
 			continue
 		}
 		top, _, _ := strings.Cut(ev.Test, "/")
-		if ev.Test == top && (ev.Action == "pass" || ev.Action == statusFail) {
-			if ev.Test == "" {
+		if ev.Action == "pass" || ev.Action == statusFail {
+			switch ev.Test {
+			case "":
 				r.pkgTook += ev.Elapsed
-			} else {
-				r.took[top] += ev.Elapsed
-				r.longest[top] = max(r.longest[top], ev.Elapsed)
+			case top:
+				took := max(ev.Elapsed, below[top])
+				delete(below, top)
+				r.took[top] += took
+				r.longest[top] = max(r.longest[top], took)
+			default:
+				below[top] = max(below[top], ev.Elapsed)
 			}
 		}
 		switch {

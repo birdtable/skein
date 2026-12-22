@@ -37,6 +37,7 @@ var quietLines = map[string]bool{ //nolint:gochecknoglobals // a fixed list, rea
 	spec.LedgerDecision:  true,
 	spec.LedgerSwept:     true,
 	spec.LedgerCompacted: true,
+	spec.LedgerRested:    true,
 	spec.LedgerJobTaken:  true,
 	spec.LedgerMissed:    true,
 }

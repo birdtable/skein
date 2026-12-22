@@ -59,7 +59,7 @@ func TestEngineLookRun(t *testing.T) { //nolint:paralleltest // serial: it swaps
 			"rules    stopped keeping at 13:02, after it ended 5 times (see engine.log)", "Background", "writer", "idle", "Waiting", "Hook answers", "p99 unread"}, nil},
 		{"fleets unread", engineLooks{run: run, kerr: errors.New("no answer in 1 s")}, false, 0, []string{"unread: no answer in 1 s"}, []string{"none handed"}},
 		{"json", engineLooks{run: run, ks: ks}, true, 0, []string{`"answer_ms": 0`, `"last_round_s": 4`, `"kept": false`, `"hook_p99_ms": null`}, nil},
-		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start --apply"}, []string{"since"}},
+		{"down", engineLooks{err: spec.ErrEngineDown}, false, 4, []string{"The Engine isn't running. Start it: skein engine start"}, []string{"since"}},
 	} {
 		swap(t, &EngineLooks, func(string) spec.EngineLook { return c.l })
 		said, code := capture(t, func() int { return EngineLookRun(t.Context(), d, c.json) })

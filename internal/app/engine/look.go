@@ -13,7 +13,7 @@ import (
 )
 
 // DownLine is what skein engine prints, alone, where the Engine does not run.
-const DownLine = "The Engine isn't running. Start it: skein engine start --apply"
+const DownLine = "The Engine isn't running. Start it: skein engine start"
 
 // FleetLook is one fleet in `skein engine --json`: LastRoundS is how many
 // seconds ago its last round finished, nil where none is read.
@@ -53,8 +53,13 @@ type WaitLook struct {
 // Looked is `skein engine --json`: AnswerMS is how long the Engine took to
 // answer, and a field it holds no reading of is null (R5), with why in Unread.
 type Looked struct {
-	Since    string      `json:"since"`
-	AnswerMS int         `json:"answer_ms"`
+	Since    string `json:"since"`
+	AnswerMS int    `json:"answer_ms"`
+	// AtLogin is whether the Engine starts at login; NeededBy is what keeps
+	// it up, and RestsAt when it stops by itself if nothing comes.
+	AtLogin  bool        `json:"start_at_login"`
+	NeededBy string      `json:"needed_by,omitempty"`
+	RestsAt  string      `json:"rests_at,omitempty"`
 	Fleets   []FleetLook `json:"fleets"`
 	Jobs     []JobLook   `json:"jobs"`
 	HookP99  *int        `json:"hook_p99_ms"`
@@ -107,7 +112,7 @@ func Look(ctx context.Context, l spec.EngineLook, clock func() time.Time) (Looke
 	if err != nil {
 		return Looked{}, err
 	}
-	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Cost: run.Cost, Processes: run.Processes, Routes: run.Routes, run: run}
+	out := Looked{Since: run.StartedAt.UTC().Format(time.RFC3339), AnswerMS: int(answered.Milliseconds()), Fleets: []FleetLook{}, Databases: run.Databases, GoMemory: run.GoMemory, Cost: run.Cost, Processes: run.Processes, Routes: run.Routes, AtLogin: run.AtLogin, NeededBy: run.NeededBy, RestsAt: iso(run.RestsAt), run: run}
 	if out.Databases == nil {
 		out.Databases = []spec.EngineDatabase{}
 	}
@@ -153,7 +158,7 @@ func IsDown(err error) bool { return errors.Is(err, spec.ErrEngineDown) }
 
 // Lines is the plain-words block.
 func (o Looked) Lines() []string {
-	ls := []string{fmt.Sprintf("The Engine is running, since %s · answered in %d ms", o.run.StartedAt.Local().Format("15:04"), o.AnswerMS), "Fleets it keeps"}
+	ls := []string{fmt.Sprintf("The Engine is running, since %s · answered in %d ms", o.run.StartedAt.Local().Format("15:04"), o.AnswerMS), "  " + Stays(o.run), "Fleets it keeps"}
 	switch {
 	case o.kerr != nil:
 		ls = append(ls, fmt.Sprintf("  unread: %v", o.kerr))

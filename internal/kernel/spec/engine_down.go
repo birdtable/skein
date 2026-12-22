@@ -13,10 +13,12 @@ import (
 // log, today's file, beside which the day log keeps the days before it; and
 // the file its unit or the skein that started it sends its streams to,
 // which holds only what the process printed before its log took them, or
-// after, as a panic's trace.
+// after, as a panic's trace; and the file that says how its last run ended,
+// since only the Engine opens the database that holds its runs.
 const (
 	EngineLogFile   = "engine.log"
 	EnginePanicFile = "engine-panic.log"
+	EngineStopFile  = "last-stop.json"
 	EngineBeatEvery = time.Minute // how often the engine says in its run that it is up
 )
 
@@ -26,6 +28,16 @@ const (
 // keeps its streams.
 const EngineDayLogEnv = "SKEIN_ENGINE_DAY_LOG"
 
+// EngineStop is how the Engine's last run ended, as EngineStopFile keeps
+// it: At and Reason, one of engine_runs' stop reasons, and After, the grace
+// of a stop of its own. Reason is "" while a run goes on, and for good
+// where it ended with no chance to say so; At is then when it started.
+type EngineStop struct {
+	At     time.Time `json:"at"`
+	Reason string    `json:"reason,omitempty"`
+	After  string    `json:"after,omitempty"`
+}
+
 // EngineTraces reads what a skein-engine left in skein's state folder.
 type EngineTraces interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
 	// LogTail is the last lines of its log, n at most, read back across its
@@ -34,6 +46,9 @@ type EngineTraces interface { //nolint:iface // port: the engine's client implem
 	// Panics is the path of EnginePanicFile where it holds anything, ""
 	// where it is empty or not there.
 	Panics() (string, error)
+	// LastStop is EngineStopFile, false where there is none: no Engine that
+	// writes it has run here.
+	LastStop() (EngineStop, bool, error)
 }
 
 // The ways a stopped unit's last run ended.
@@ -57,4 +72,12 @@ func (j ServiceJob) Ended() string {
 		return EndedOutOfMemory
 	}
 	return EndedCrashed
+}
+
+// EngineStarted is a start of the Engine's program by a command, where no
+// service runs it: its process, and Ended, closed once that process has
+// ended. nil is an end nobody watches for.
+type EngineStarted struct {
+	PID   int
+	Ended <-chan struct{}
 }

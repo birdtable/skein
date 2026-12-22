@@ -4,7 +4,9 @@ package engineclient
 // socket.
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -93,6 +95,22 @@ func tail(path string) (lines []string, err error) {
 		}
 	}
 	return lines, nil
+}
+
+// LastStop is how the engine's last run ended.
+func (t Traces) LastStop() (spec.EngineStop, bool, error) {
+	var s spec.EngineStop
+	b, err := os.ReadFile(filepath.Join(t.Dir, spec.EngineStopFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return s, false, nil
+	}
+	if err == nil {
+		err = json.Unmarshal(b, &s)
+	}
+	if err != nil {
+		return s, false, fmt.Errorf("how the Engine's last run ended: %w", err)
+	}
+	return s, true, nil
 }
 
 // Panics is the path of the panic file where it holds anything.
