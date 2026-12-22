@@ -58,6 +58,9 @@ type crew struct {
 	// turn is the fleet's turn the command holds, which its starts step
 	// out of while they launch; nil for a round, which holds its own.
 	turn *heldTurn
+	// phaseAhead is plan's and up's fresh phase read, begun before the
+	// fleet's read (aheadPhase); nil until then.
+	phaseAhead *lifecycle.PhaseAhead
 }
 
 // openFleet reads the project at file: its config, kept while its files
