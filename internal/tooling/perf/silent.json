@@ -1,19 +1,19 @@
 {
   "cpu_core_pct": {
-    "engine": {"target": 0.1},
-    "worker": {"target": 0.1}
+    "engine": {"limit": 0.55, "target": 0.1},
+    "worker": {"limit": 0.2, "target": 0.1}
   },
   "wakeups_per_s": {
     "engine": {},
     "worker": {}
   },
   "memory_mb": {
-    "engine": {"target": 400},
-    "worker": {"target": 150}
+    "engine": {"limit": 400, "target": 400},
+    "worker": {"limit": 150, "target": 150}
   },
   "memory_idle_mb": {
-    "engine": {"target": 400},
-    "worker": {"target": 150}
+    "engine": {"limit": 400, "target": 400},
+    "worker": {"limit": 150, "target": 150}
   },
   "calls_pre": {
     "Bash": {"limit": 1, "target": 1},
@@ -23,5 +23,9 @@
     "Bash": {"limit": 1, "target": 1},
     "Read": {"limit": 1, "target": 1}
   },
-  "rows_per_hour": {}
+  "rows_per_hour": {
+    "ledger": {"limit": 66},
+    "content": {"limit": 66},
+    "*": {"limit": 0}
+  }
 }
