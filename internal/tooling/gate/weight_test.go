@@ -247,6 +247,24 @@ func TestAnUnreadGateOrAFailedSkipLeavesTheTestMembersOut(t *testing.T) {
 	}
 }
 
+// A gate skip that failed over a members file that can't be read leaves out
+// only the members that run tests. Every other check runs: the scans and the
+// names check start no test, and a push must not pass unscanned.
+//
+// What it costs when this fails: a broken members file pushes a secret or a
+// name no one looked for.
+func TestABrokenMembersFileLeavesOutOnlyTheTestMembers(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	c := cfg{out: dir, members: filepath.Join(dir, "no-members.yaml")}
+	for id, want := range map[string]int{"new-tests": 0, "repo-checks": 0, "secrets": 1, "secrets-staged": 1, "names": 1, "fmt": 1, "lint": 1} {
+		var out, errs strings.Builder
+		if got := left(c, id, hookPush, &lines{w: &out}, &lines{w: &errs}); got != want {
+			t.Errorf("%s: left is %d, want %d:\n%s%s", id, got, want, out.String(), errs.String())
+		}
+	}
+}
+
 // writeMachine writes text as machine.toml in skein's folder under the config folder cfg.
 func writeMachine(t *testing.T, cfg, text string) {
 	t.Helper()
