@@ -18,6 +18,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // writing marks a context whose worker runs a writer: a line sent is held.
@@ -32,7 +33,7 @@ func Writing(ctx context.Context, forge spec.Forge, r Runs, say func(format stri
 	if forge == nil || r.Kept.Dir == "" {
 		return ctx
 	}
-	go r.writes(ctx, forge, say)
+	step.Go(ctx, func() { r.writes(ctx, forge, say) })
 	return context.WithValue(ctx, writing{}, true)
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // SourceEngine names the Engine's rows as a source.
@@ -95,8 +96,15 @@ func within[T any](ctx context.Context, wait time.Duration, read func(context.Co
 	}
 	got := make(chan answer, 1)
 	go func() {
-		v, err := read(ctx)
-		got <- answer{v, err}
+		var a answer
+		err := step.Guard(ctx, func() error {
+			a.got, a.err = read(ctx)
+			return nil
+		})()
+		if err != nil {
+			a.err = err
+		}
+		got <- a
 	}()
 	select {
 	case a := <-got:

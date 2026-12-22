@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/read"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // A Home is one Claude config home: spec's, so the commands name a home
@@ -47,11 +48,15 @@ func List(ctx context.Context, run Runner, alive spec.Liveness, homes []Home) Li
 	got := make([]one, len(homes))
 	var wg sync.WaitGroup
 	for i, h := range homes {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			got[i].reads, got[i].unread, got[i].noList = listHome(ctx, run, alive, h)
-		}()
+		wg.Go(func() {
+			err := step.Guard(ctx, func() error {
+				got[i].reads, got[i].unread, got[i].noList = listHome(ctx, run, alive, h)
+				return nil
+			})()
+			if err != nil { // a home lost to a panic is unread, never one with no session
+				got[i] = one{unread: []string{fmt.Sprintf("%s: %v", h.Label, err)}}
+			}
+		})
 	}
 	wg.Wait()
 	var all []spec.SessionRead
