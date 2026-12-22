@@ -15,7 +15,8 @@ import (
 )
 
 // Own are skein's rules beside shape's Common, appended to it, so nothing
-// skein's own patterns took out before A-28 shows after it. First the GitHub
+// skein's own patterns took out before A-28 shows after it. First the token
+// a session's http hook carries (facts/hooktoken), whole. Then the GitHub
 // and Slack tokens Common's github-pat and slack-bot-token leave (a GitHub
 // Action's token is ghs_), each under gitleaks' id and pattern for it. Then
 // the old patterns' width where gitleaks' is narrower, each run after the
@@ -27,6 +28,7 @@ import (
 //     12 or more characters, its key= kept.
 func Own() []shape.Rule {
 	return []shape.Rule{
+		{ID: "skein-hook-token", Pattern: regexp.MustCompile(`skeinhook_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}`)},
 		{ID: "github-app-token", Pattern: regexp.MustCompile(`(?:ghu|ghs)_[0-9a-zA-Z]{36}`)},
 		{ID: "github-oauth", Pattern: regexp.MustCompile(`gho_[0-9a-zA-Z]{36}`)},
 		{ID: "github-refresh-token", Pattern: regexp.MustCompile(`ghr_[0-9a-zA-Z]{36}`)},

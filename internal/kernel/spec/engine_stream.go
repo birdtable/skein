@@ -24,7 +24,7 @@ type StreamCursor struct {
 // Agent and What name what moved where the write knows it, so a reader can
 // tell a move that concerns it from one that does not without reading a
 // row: a ledger line's agent and action (Table "ledger"), an event's agent
-// and kind (Table "events"). Both are "" where the write names neither, and
+// and kind (Table "events"), the agent a note is held for (Table "inbox"). Both are "" where the write names neither, and
 // Agent is "" for a fleet's own line or event.
 type Moved struct {
 	Project string       `json:"project"`
@@ -38,6 +38,12 @@ type Moved struct {
 const (
 	MovedLedger = "ledger" // What is the line's action
 	MovedEvents = "events" // What is the event's kind
+)
+
+// The tables a Moved names that the engine's own waits sleep on.
+const (
+	MovedInbox      = "inbox"       // a note held, its Agent named, or one handed out or let go
+	MovedHostTimers = "host_timers" // a Host's timer set or dropped
 )
 
 // EngineStream follows skein-engine's commits after a cursor: a Moved for
