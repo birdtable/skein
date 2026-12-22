@@ -73,10 +73,12 @@ const (
 	EngineSaysNotKept = "not kept"
 )
 
-// EngineQueued answers a Command the engine took, or one not done yet.
+// EngineQueued answers a Command the engine took, or one not done yet,
+// with Landed, the actions its worker said it has done so far, in order.
 type EngineQueued struct {
-	Contract int    `json:"contract"`
-	ID       string `json:"id"`
+	Contract int            `json:"contract"`
+	ID       string         `json:"id"`
+	Landed   []EngineAction `json:"landed,omitempty"`
 }
 
 // EngineAction is one action of a Command's plan and what came of it:

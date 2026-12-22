@@ -25,22 +25,26 @@ func closed(e ui.Ending) int {
 	return ui.End(e)
 }
 
-// applied says what the worker did and ends on its code, with the closing
-// words of its apply where it sent them.
+// applied says what the worker did, tells it for --json, and ends on its
+// code (endedAs).
 func applied(a spec.EngineApplied) int {
+	toldActions(a.Actions)
+	return endedAs(a)
+}
+
+// endedAs says what is left to say of what the worker did and ends on its
+// code, with the closing words of its apply where it sent them.
+func endedAs(a spec.EngineApplied) int {
 	last := ""
 	var words *ui.Ending
-	worded := slices.ContainsFunc(toldActions(a.Actions), func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
+	worded := slices.ContainsFunc(a.Actions, func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
 	for _, x := range a.Actions {
 		if word, ok := strings.CutPrefix(x.Action, closingMark); ok {
 			e := closingWords(word, x.Reason)
 			words = &e
 			continue
 		}
-		line := x.Action
-		if x.Reason != "" {
-			line += ": " + x.Reason
-		}
+		line := actionLine(x)
 		if x.Outcome == spec.EngineActionDone {
 			con.Info("%s", con.Note(line))
 			continue

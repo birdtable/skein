@@ -105,7 +105,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		a.moved = true
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again").Because(reasons.CauseFleetMoved)))
 	}
-	door := commandDoor(fl)
+	door := sayingLanded(commandDoor(fl))
 	if door == nil {
 		return apply()
 	}
@@ -115,7 +115,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if handed != enginecmd.Done {
 		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
 	}
-	return applied(done)
+	return endedAs(done) // door told its actions as they landed
 }
 
 // tookNone is a command's end where an Engine answered and took nothing of

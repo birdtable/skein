@@ -67,14 +67,13 @@ func toldApply(p plan.Plan, res []plan.Result) []plan.Result {
 }
 
 // toldActions tells what each of xs the Engine's worker did came to, each
-// of one agent's, by its ledger action, and gives xs back.
-func toldActions(xs []spec.EngineAction) []spec.EngineAction {
+// of one agent's, by its ledger action.
+func toldActions(xs []spec.EngineAction) {
 	for _, x := range xs {
 		if r, why := ledgerResult(x); x.Agent != "" && r != "" {
 			ui.AddOutcome(x.Agent, r, why)
 		}
 	}
-	return xs
 }
 
 // ledgerResult is the result x, a line the worker's apply wrote, comes to,

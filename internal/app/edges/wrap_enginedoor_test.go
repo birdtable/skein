@@ -197,7 +197,7 @@ func TestWrapTheCommandCall(t *testing.T) { //nolint:paralleltest // serial: fre
 		ia, idone, ierr2 := inner.Applied(ctx, "start", time.Second)
 		wp, wok, werr3 := w.Pending(ctx, "acme", true, time.Second)
 		ip, iok, ierr3 := inner.Pending(ctx, "acme", true, time.Second)
-		if wq != iq || !errors.Is(werr, ierr) || !reflect.DeepEqual(wa, ia) || wdone != idone || !errors.Is(werr2, ierr2) ||
+		if !reflect.DeepEqual(wq, iq) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wa, ia) || wdone != idone || !errors.Is(werr2, ierr2) ||
 			!reflect.DeepEqual(wp, ip) || wok != iok || !errors.Is(werr3, ierr3) || !errors.Is(w.Done(ctx, wa), inner.Done(ctx, wa)) {
 			t.Fatalf("%v: a call returned another result than the client's", failed)
 		}
