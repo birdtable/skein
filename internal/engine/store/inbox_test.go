@@ -124,6 +124,33 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	}
 }
 
+// A note newly held is told as a move of the inbox that names its agent, and
+// one held already as a move that names none.
+//
+// What it costs when this fails: the read an idle session holds for a note
+// is not woken by one, or every idle session of the fleet is.
+func TestANewlyHeldNoteIsToldAsItsAgents(t *testing.T) {
+	t.Parallel()
+	w, at := fleetWriter(t), at0(t)
+	var mu sync.Mutex
+	var told []spec.Moved
+	w.Announce(func(moved []spec.Moved) {
+		mu.Lock()
+		defer mu.Unlock()
+		told = append(told, moved...)
+	})
+	for _, n := range []struct{ agent, id string }{{"builder-2", "send-1"}, {"hub", "send-2"}, {"builder-2", "send-1"}} {
+		if err := w.HoldNote(t.Context(), spec.HeldNote{Project: "acme", Machine: "box", Agent: n.agent, ID: n.id, At: at, From: "hub", Text: "take #12"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []spec.Moved{{Table: inboxTable, Agent: "builder-2"}, {Table: inboxTable, Agent: "hub"}, {Table: inboxTable}}; !slices.Equal(told, want) {
+		t.Errorf("the notes held were told as %+v, want %+v", told, want)
+	}
+}
+
 // A fleet's held notes are read in one query, each agent's by mark, its
 // taken notes left out and another machine's and another fleet's not read.
 //

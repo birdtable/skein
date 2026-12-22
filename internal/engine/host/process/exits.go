@@ -17,16 +17,6 @@ import (
 // start is not watched, since its pid may be another process's by now: that
 // agent's end is its hook's session end, or the round's to see.
 
-// An ExitWatch is the system's notice of processes ending. Add watches the
-// process pid that started at start, and is false where it has ended
-// already; Exits gives each pid taken once, as it ends, and is closed when
-// the watch has ended, Err saying why.
-type ExitWatch interface {
-	Add(pid int, start string) (live bool, err error)
-	Exits() <-chan int
-	Err() error
-}
-
 // sessionEnder is a fleet's database that keeps the end of a session's
 // process in its agent's state (store.Writer.EndSession).
 type sessionEnder interface {
@@ -40,19 +30,16 @@ const movedBindings = "bindings"
 // exits keeps the ends of the owned fleets' sessions' processes.
 type exits struct {
 	fl    *Fleets
-	watch ExitWatch
+	watch spec.ExitWatch
 	now   func() time.Time
 	say   func(format string, a ...any)
 	said  map[string]bool // each fault said once, by what it is of
-	// watched is each process the watch holds, by its pid.
-	watched map[int]watchedProc
+	// watched is the fleet of each process the watch holds.
+	watched map[spec.ProcExit]string
 	// ended is each fleet's bindings whose process has ended and whose end
 	// is kept, so it is kept once; its key is there once the fleet is read.
 	ended map[string]map[boundProc]bool
 }
-
-// watchedProc is a process watched: its start, and the fleet it is of.
-type watchedProc struct{ start, project string }
 
 // boundProc is an agent's session and the process it runs in.
 type boundProc struct {
@@ -76,7 +63,7 @@ func (f *Fleets) watchExits(ctx context.Context, c Config, now func() time.Time)
 		}
 		return
 	}
-	x := &exits{fl: f, watch: w, now: now, say: say, said: map[string]bool{}, watched: map[int]watchedProc{}, ended: map[string]map[boundProc]bool{}}
+	x := &exits{fl: f, watch: w, now: now, say: say, said: map[string]bool{}, watched: map[spec.ProcExit]string{}, ended: map[string]map[boundProc]bool{}}
 	x.run(ctx)
 }
 
@@ -98,16 +85,16 @@ func (x *exits) run(ctx context.Context) {
 			if _, read := x.ended[m.Project]; !read || binds(m) {
 				x.look(ctx, m.Project)
 			}
-		case pid, ok := <-x.watch.Exits():
+		case p, ok := <-x.watch.Exits():
 			if !ok {
 				if ctx.Err() == nil {
 					x.say("a session that crashes is seen at the next round from now on, not at once: %v", x.watch.Err())
 				}
 				return
 			}
-			p := x.watched[pid]
-			delete(x.watched, pid)
-			x.lookAfter(ctx, p.project, pid, p.start)
+			project := x.watched[p]
+			delete(x.watched, p)
+			x.lookAfter(ctx, project, p)
 		}
 	}
 }
@@ -119,14 +106,13 @@ func binds(m spec.Moved) bool {
 
 // look reads the fleet project's bindings, watches each one's process, and
 // keeps the end of each that has ended already.
-func (x *exits) look(ctx context.Context, project string) { x.lookAfter(ctx, project, 0, "") }
+func (x *exits) look(ctx context.Context, project string) { x.lookAfter(ctx, project, spec.ProcExit{}) }
 
-// lookAfter is look once the process pid that started at start is told to
-// have ended: it is taken as ended even while the system still lists it, as
+// lookAfter is look once the process gone is told to have ended: it is taken as ended even while the system still lists it, as
 // it does one its parent has not waited for. What the fleet's hooks kept
 // unsent is taken in first, so a session resumed in a new process while the
 // engine was down is not ended by its old one.
-func (x *exits) lookAfter(ctx context.Context, project string, pid int, start string) {
+func (x *exits) lookAfter(ctx context.Context, project string, gone spec.ProcExit) {
 	ctx = door.WithAsker(ctx, door.WorkerAsker) // the engine's own work keeps no database open
 	x.fl.TakeIn(ctx, project)
 	bs, end, err := x.bindings(ctx, project)
@@ -148,7 +134,7 @@ func (x *exits) lookAfter(ctx context.Context, project string, pid int, start st
 			ended[p] = true
 			continue
 		}
-		if (p.pid != pid || p.start != start) && x.live(project, p) {
+		if (spec.ProcExit{PID: p.pid, Start: p.start}) != gone && x.live(project, p) {
 			continue
 		}
 		if err := end(ctx, project, p.agent, p.session, x.now()); err != nil {
@@ -164,16 +150,17 @@ func (x *exits) lookAfter(ctx context.Context, project string, pid int, start st
 // live is whether p's process runs, watched from now on where it does. One
 // that can't be read or watched is taken as running, said once.
 func (x *exits) live(project string, p boundProc) bool {
-	if w, ok := x.watched[p.pid]; ok && w.start == p.start {
+	is := spec.ProcExit{PID: p.pid, Start: p.start}
+	if _, ok := x.watched[is]; ok {
 		return true
 	}
-	live, err := x.watch.Add(p.pid, p.start)
+	live, err := x.watch.Watch(p.pid, p.start)
 	if err != nil {
 		x.once(project+"/"+p.agent, "%s: %s's process %d can't be watched, so its crash is seen at the next round: %v", project, p.agent, p.pid, err)
 		return true
 	}
 	if live {
-		x.watched[p.pid] = watchedProc{start: p.start, project: project}
+		x.watched[is] = project
 	}
 	return live
 }

@@ -42,7 +42,7 @@ func TestAMovedPrintStartsOneRoundUntilTheNext(t *testing.T) {
 		var latest atomic.Pointer[fingerprint.Print]
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		ch := make(chan string, 4)
+		ch := make(chan Event, 4)
 		go Moves(time.Second, latest.Load)(ctx, ch)
 		pass(time.Second) // no print yet
 		// the files' time is the zero time, so a read begun then is young
@@ -56,7 +56,7 @@ func TestAMovedPrintStartsOneRoundUntilTheNext(t *testing.T) {
 		pass(time.Second)
 		select {
 		case why := <-ch:
-			t.Fatalf("fired for a print that stands: %s", why)
+			t.Fatalf("fired for a print that stands: %+v", why)
 		default:
 		}
 		resize("/r/machine.toml", 2)
@@ -64,17 +64,17 @@ func TestAMovedPrintStartsOneRoundUntilTheNext(t *testing.T) {
 		if got := len(ch); got != 1 {
 			t.Fatalf("%d rounds for one move, want 1", got)
 		}
-		if why := <-ch; why != "changed: /r/machine.toml" {
+		if why := (<-ch).Why; why != "changed: /r/machine.toml" {
 			t.Errorf("why = %q", why)
 		}
 		latest.Store(take(time.Now())) // the round's own print
 		pass(time.Second)
 		if len(ch) != 0 {
-			t.Fatalf("fired for the round's own print: %s", <-ch)
+			t.Fatalf("fired for the round's own print: %+v", <-ch)
 		}
 		resize("/r/skein.toml", 2)
 		pass(time.Second)
-		if why := <-ch; why != "changed: /r/skein.toml" {
+		if why := (<-ch).Why; why != "changed: /r/skein.toml" {
 			t.Errorf("why = %q", why)
 		}
 	})

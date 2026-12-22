@@ -20,6 +20,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -87,11 +88,11 @@ func Remove(o RemoveOptions) int {
 	if s.Running {
 		con.Change("stop %s  through its stand-down first: its work committed and pushed, or it stays (R3)", a.Name)
 	}
-	con.Change("remove %s from %s  %s", a.Name, t.Formation.Name(), formation.EntryText(src, a.Name))
+	con.Change("remove %s from %s  %s", a.Name, t.Formation.Name(), edit.EntryText(src, a.Name))
 	if sh.collapse {
 		con.Change("remove [teams.%s] from %s  fewer than two agents are no team, and a team of one has no lead", a.Team, t.Formation.Name())
 		for _, b := range sh.stay {
-			con.Change("set %s's team in %s  %s", b.Name, t.Formation.Name(), formation.EntryText(next, b.Name))
+			con.Change("set %s's team in %s  %s", b.Name, t.Formation.Name(), edit.EntryText(next, b.Name))
 		}
 	}
 	keeps(d, t, after, sh.stay)
@@ -217,11 +218,11 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 
 // shrunk is src without a, and with its team gone when it collapses.
 func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([]byte, error) {
-	next, err := formation.RemoveEntry(src, a.Name)
+	next, err := edit.RemoveEntry(src, a.Name)
 	if err != nil || !sh.collapse {
 		return next, err
 	}
-	if next, err = formation.RemoveTeam(next, a.Team); err != nil {
+	if next, err = edit.RemoveTeam(next, a.Team); err != nil {
 		return nil, err
 	}
 	for _, b := range sh.stay {
@@ -229,7 +230,7 @@ func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([
 		if b.ReportsTo == a.Name || (b.ReportsTo != "" && b.ReportsTo == f.Teams[a.Team].Lead) {
 			unset = append(unset, "reports_to")
 		}
-		if next, err = formation.SetEntry(next, b.Name, nil, unset...); err != nil {
+		if next, err = edit.SetEntry(next, b.Name, nil, unset...); err != nil {
 			return nil, err
 		}
 	}

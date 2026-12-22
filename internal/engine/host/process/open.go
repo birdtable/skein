@@ -3,6 +3,7 @@ package process
 import (
 	"cmp"
 	"context"
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -54,11 +55,17 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 	return db, nil
 }
 
-// wire has db's writer tell the stream the tables each commit moves, and say
-// the transactions that held it long, as the fleet name's.
+// wire has db's writer tell the stream the tables each commit moves, and the
+// clock where they are its timers', and say the transactions that held it
+// long, as the fleet name's.
 func (f *Fleets) wire(name string, db FleetDatabase) {
 	if a, ok := db.(announcer); ok {
-		a.Announce(func(moved []spec.Moved) { f.stream.moved(name, moved) })
+		a.Announce(func(moved []spec.Moved) {
+			f.stream.moved(name, moved)
+			if slices.ContainsFunc(moved, func(m spec.Moved) bool { return m.Table == spec.MovedHostTimers }) {
+				f.timersMoved()
+			}
+		})
 	}
 	if t, ok := db.(slowTeller); ok && f.say != nil {
 		say := f.say

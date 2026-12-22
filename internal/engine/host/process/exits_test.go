@@ -46,23 +46,23 @@ func (d *boundDB) bind(agent, session string, pid int, start string) {
 }
 
 // madeWatch is a watch of made-up processes: those in runs, each by its
-// start, are live, and each added is said in adds.
+// start, are live, and each watched is said in adds.
 type madeWatch struct {
 	mu   sync.Mutex
 	runs map[int]string
 	adds chan string
-	out  chan int
+	out  chan spec.ProcExit
 }
 
-func (w *madeWatch) Add(pid int, start string) (bool, error) {
+func (w *madeWatch) Watch(pid int, start string) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.adds <- fmt.Sprint(pid, " ", start)
 	return w.runs[pid] == start, nil
 }
 
-func (w *madeWatch) Exits() <-chan int { return w.out }
-func (w *madeWatch) Err() error        { return errors.New("the watch broke") }
+func (w *madeWatch) Exits() <-chan spec.ProcExit { return w.out }
+func (w *madeWatch) Err() error                  { return errors.New("the watch broke") }
 
 // run has pid run from start.
 func (w *madeWatch) run(pid int, start string) {
@@ -97,7 +97,7 @@ func watching(t *testing.T, db *boundDB, w *madeWatch, with func(*Fleets)) (*Fle
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		fl.watchExits(ctx, Config{Exits: func(context.Context) (ExitWatch, error) { return w, nil },
+		fl.watchExits(ctx, Config{Exits: func(context.Context) (spec.ExitWatch, error) { return w, nil },
 			Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }}, time.Now)
 	}()
 	stop := func() []string { cancel(); <-done; return said }
@@ -106,7 +106,7 @@ func watching(t *testing.T, db *boundDB, w *madeWatch, with func(*Fleets)) (*Fle
 }
 
 func newBound() (*boundDB, *madeWatch) {
-	return &boundDB{ends: make(chan string, 16)}, &madeWatch{runs: map[int]string{}, adds: make(chan string, 16), out: make(chan int)}
+	return &boundDB{ends: make(chan string, 16)}, &madeWatch{runs: map[int]string{}, adds: make(chan string, 16), out: make(chan spec.ProcExit)}
 }
 
 // The end of a session's process is kept for the agent bound to it as the
@@ -142,18 +142,18 @@ func TestASessionsProcessEndingIsKeptForItsAgent(t *testing.T) {
 	if got := await(t, w.adds, "watch of a session started since"); got != "14 d" {
 		t.Errorf("watched %q, want builder-1's process", got)
 	}
-	w.out <- 14
+	w.out <- spec.ProcExit{PID: 14, Start: "d"}
 	if got := await(t, db.ends, "end told by the system"); got != "acme builder-1 s-b1" {
 		t.Errorf("kept %q, want builder-1's", got)
 	}
 
 	w.run(15, "e")
 	db.bind("hub", "s-hub", 15, "e") // resumed in a new process
-	w.out <- 11
+	w.out <- spec.ProcExit{PID: 11, Start: "a"}
 	if got := await(t, w.adds, "watch of the resumed session's process"); got != "15 e" {
 		t.Errorf("watched %q, want hub's new process", got)
 	}
-	w.out <- 15
+	w.out <- spec.ProcExit{PID: 15, Start: "e"}
 	if got := await(t, db.ends, "end of the resumed session"); got != "acme hub s-hub" {
 		t.Errorf("kept %q, want hub's", got)
 	}
@@ -197,12 +197,12 @@ func TestAWatchThatCannotRunIsSaid(t *testing.T) {
 	t.Parallel()
 	var said []string
 	say := func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
-	NewFleets(time.Now).watchExits(t.Context(), Config{Say: say, Exits: func(context.Context) (ExitWatch, error) {
+	NewFleets(time.Now).watchExits(t.Context(), Config{Say: say, Exits: func(context.Context) (spec.ExitWatch, error) {
 		return nil, errors.ErrUnsupported
 	}}, time.Now)
 	_, w := newBound()
 	close(w.out)
-	NewFleets(time.Now).watchExits(t.Context(), Config{Say: say, Exits: func(context.Context) (ExitWatch, error) { return w, nil }}, time.Now)
+	NewFleets(time.Now).watchExits(t.Context(), Config{Say: say, Exits: func(context.Context) (spec.ExitWatch, error) { return w, nil }}, time.Now)
 	want := []string{
 		"a session that crashes is seen at the next round, not at once: unsupported operation",
 		"a session that crashes is seen at the next round from now on, not at once: the watch broke",

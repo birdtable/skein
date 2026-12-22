@@ -80,6 +80,19 @@ said, "over budget, load unknown on this system, not judged", and is not red. A 
 a rise needs a line `budget <id>: <reason>` in the change file, which the `budget-rise` member
 checks.
 
+## The silent budget
+
+What a quiet fleet costs while nothing happens in it: CPU at rest, wake-ups, processes per tool
+call, rows an hour and memory. Each figure's limit and the design's target are in
+`internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
+`gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
+in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
+held.
+
+A limit only falls: the change that earns it lowers the number in `silent.json`, to what the run
+measured plus its noise. A new figure comes with a judge and a planted regression its control goes
+red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs.
+
 ## Which packages a push tests
 
 `task select` prints them. gta lists the packages the change reaches from `origin/main`: each
