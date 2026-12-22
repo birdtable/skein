@@ -21,6 +21,10 @@ type Session struct {
 	StartedAt       int64
 	StatusUpdatedAt int64
 	Version         string
+	// RemoteLink is the id of the session's Remote Control link, "" for one
+	// that is not linked. Only the session's record holds it, with Version:
+	// where Version is "" too, no record was read and the link is unread.
+	RemoteLink string
 
 	// What only the runtime's list holds: the kind
 	// (interactive or background), why a session waits, and for a

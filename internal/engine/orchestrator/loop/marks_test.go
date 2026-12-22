@@ -50,3 +50,26 @@ func TestAStandDownIsSettledOnlyIdleAndDelivered(t *testing.T) {
 		t.Errorf("busy: %+v", o)
 	}
 }
+
+// linked is a Log that says each agent's runs; nothing else of it is read.
+type linked struct {
+	Log
+	runs map[string]plan.Runs
+}
+
+func (l linked) Runs(agent string) plan.Runs { return l.runs[agent] }
+
+// What it costs when this fails: a switch is relinked every round, or plan
+// says nothing of an agent no link was seen for.
+func TestTheMarksPutEachRunsRemoteLinkOnItsSession(t *testing.T) {
+	t.Parallel()
+	w := plan.World{Observed: map[string]plan.Observed{"hub": {Held: true}, "builder": {Held: true}}}
+	MarkRelinked(&w, linked{runs: map[string]plan.Runs{"hub": {RanOn: "first", Relinked: "second"},
+		"builder": {RanOn: "first", UnlinkedOn: "second", Unlinks: 2, UnlinkWhy: "why"}}})
+	if o := w.Observed["hub"]; o.RanOn != "first" || o.Relinked != "second" || o.Unlinks != 0 {
+		t.Errorf("hub: %+v", o)
+	}
+	if o := w.Observed["builder"]; o.RanOn != "first" || o.Relinked != "" || o.UnlinkedOn != "second" || o.Unlinks != 2 || o.UnlinkWhy != "why" {
+		t.Errorf("builder: %+v", o)
+	}
+}

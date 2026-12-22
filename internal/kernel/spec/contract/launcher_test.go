@@ -22,7 +22,7 @@ func fakeLauncher(resume bool) func(*testing.T) LauncherCase {
 			Reached: func() int {
 				n := 0
 				for _, c := range f.Calls {
-					if verb, _, _ := strings.Cut(c, " "); verb == "start" || verb == "resume" || verb == "close" {
+					if verb, _, _ := strings.Cut(c, " "); verb == "start" || verb == "resume" || verb == "close" || verb == "enter" {
 						n++
 					}
 				}

@@ -101,6 +101,8 @@ func TestTheLastTurnsEndAndItsBackgroundAreRead(t *testing.T) {
 	put("c", "attention", 3, map[string]any{"why": "idle"})
 	put("d", "tool.after", 4, nil)
 	put("e", "turn.start", 6, nil)
+	put("f", "turn.error", 8, map[string]any{"why": "other_account"})
+	put("g", "attention", 9, map[string]any{"why": "idle"})
 	minute := func(mins int) time.Time { return at.Add(time.Duration(mins) * time.Minute).UTC() }
 	read := func(mins int, turns ...string) spec.LastHook {
 		t.Helper()
@@ -121,6 +123,7 @@ func TestTheLastTurnsEndAndItsBackgroundAreRead(t *testing.T) {
 		{"the turn's end", read(2, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "turn.end", At: minute(2), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
 		{"the runtime's nudge after it", read(5, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4), Turn: "turn.end", TurnAt: minute(2), Background: 2}},
 		{"a turn started since", read(7, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "turn.start", At: minute(6), Tool: minute(4), Turn: "turn.start", TurnAt: minute(6)}},
+		{"the nudge after a failed turn", read(9, turns...), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(9), Tool: minute(4), Turn: "turn.error", TurnAt: minute(8), TurnWhy: "other_account"}},
 		{"no Turns asked", read(5), spec.LastHook{Session: "s1", Agent: "hub", Kind: "attention", Why: "idle", At: minute(3), After: true, Tool: minute(4)}},
 	} {
 		if c.got != c.want {

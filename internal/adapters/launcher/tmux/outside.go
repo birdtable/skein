@@ -20,8 +20,8 @@ func (t *Launcher) Outside(ctx context.Context, _ string) ([]spec.Outside, error
 	}
 	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
 	if err != nil {
-		if exitCode(err) > 0 {
-			return nil, nil // no tmux server running: no sessions
+		if noServer(err) {
+			return nil, nil
 		}
 		return nil, fmt.Errorf("%w: %w", spec.OutsideUnread(t.Name()), err)
 	}

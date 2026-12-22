@@ -50,7 +50,7 @@ func TestTheClientReadsTheAgentsContexts(t *testing.T) { //nolint:paralleltest /
 	if err := door.Record(state, d.Addr()); err != nil {
 		t.Fatal(err)
 	}
-	q := spec.ContextsAsk{Project: "acme", At: time.Date(2026, 12, 9, 0, 40, 0, 0, time.UTC), Homes: []string{"/home/a/.claude"},
+	q := spec.ContextsAsk{Project: "acme", At: time.Date(2026, 12, 9, 0, 40, 0, 0, time.UTC), Homes: []string{"/home/x/.claude"},
 		Agents: []spec.ContextAsk{{Agent: "hub", Dir: "/acme/hub", Mode: true}, {Agent: "builder-2", Dir: "/acme/builder-2", LastText: true}}}
 	got, err := AtSocket(state).Contexts(t.Context(), q)
 	if err != nil || len(got) != 2 || got[0].Agent != "hub" || *got[0].Context != len("/acme/hub") || got[1].Agent != "builder-2" || *got[1].Context != len("/acme/builder-2") ||

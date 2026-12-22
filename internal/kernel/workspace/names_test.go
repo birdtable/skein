@@ -9,16 +9,16 @@ import "testing"
 func TestProvideSame(t *testing.T) {
 	t.Parallel()
 	req := Workspace{Project: "acme", Agent: "builder-2", Repo: "acme/shop"}
-	got := Resolve(req, "/home/acme/agents")
-	if got.Dir != "/home/acme/agents/builder-2" || got.Branch != "skein/builder-2" {
+	got := Resolve(req, "/home/me/agents")
+	if got.Dir != "/home/me/agents/builder-2" || got.Branch != "skein/builder-2" {
 		t.Fatalf("Resolve = %q on %q", got.Dir, got.Branch)
 	}
 	seated := req
 	seated.Seat, seated.Instance = "box", "run-1"
-	if s := Resolve(seated, "/home/acme/agents"); s.Dir != got.Dir || s.Branch != got.Branch {
+	if s := Resolve(seated, "/home/me/agents"); s.Dir != got.Dir || s.Branch != got.Branch {
 		t.Errorf("a seat and an instance moved the folder or branch: %q on %q", s.Dir, s.Branch)
 	}
-	named := Resolve(Workspace{Agent: "builder-2", Dir: "/x", Branch: "feature"}, "/home/acme/agents")
+	named := Resolve(Workspace{Agent: "builder-2", Dir: "/x", Branch: "feature"}, "/home/me/agents")
 	if named.Dir != "/x" || named.Branch != "feature" {
 		t.Errorf("a named folder and branch were not kept: %q on %q", named.Dir, named.Branch)
 	}

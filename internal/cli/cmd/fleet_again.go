@@ -24,3 +24,14 @@ func (fl *crew) again(ctx context.Context, a plan.Agent, o plan.Observed) loop.F
 	}
 	return loop.Fresh{Live: n == 1, State: live.State}
 }
+
+// remoteLink is the Remote Control link of a's session, o, as the runtime's
+// records hold it now, with no child process: "" for none or one not read.
+func (fl *crew) remoteLink(ctx context.Context, _ string, o plan.Observed) string {
+	for _, rd := range sessions(ctx, fl.Homes).Reads {
+		if rd.Err == nil && o.Session != "" && rd.Record.SessionID == o.Session {
+			return rd.Record.RemoteLink
+		}
+	}
+	return ""
+}

@@ -383,23 +383,6 @@ func Env(s StartSpec) map[string]string {
 // project's "builder-2" is which: "<project> · <agent>".
 func RemoteName(project, agent string) string { return project + " · " + agent }
 
-// RemoteControlCommand is what is typed into a running session to link it to
-// Remote Control again, after a switch of account dropped the link: the
-// slash command with the name its start passed as --remote-control=, so the
-// phone lists it under the same name, never a bare /remote-control.
-func RemoteControlCommand(project, agent string) string {
-	return "/remote-control " + RemoteName(project, agent)
-}
-
-// RemotePanelOpen is whether screen, what a session's pane shows, is Claude
-// Code's Remote Control panel, which /remote-control opens on a session
-// already linked: "Disconnect this session", "Show QR code" and "Continue".
-// The panel takes every key until it closes, and Enter takes its default,
-// Continue; skein presses Enter and never moves to Disconnect.
-func RemotePanelOpen(screen string) bool {
-	return strings.Contains(screen, "Disconnect this session") && strings.Contains(screen, "Continue")
-}
-
 // NewSessionID is a random UUID, version 4, as Claude's --session-id takes:
 // the standard library's (A-18), lowercase 8-4-4-4-12 as before. Its error
 // is always nil; the callers' signature is kept.

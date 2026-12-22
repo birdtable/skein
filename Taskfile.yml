@@ -987,6 +987,7 @@ tasks:
   # -arch. GoReleaser builds skein alone and carries what this writes, .tools/engine/<os>_<arch>,
   # into each archive and package. Linux's is fully static, so the packages depend on no glibc or
   # libstdc++; darwin's asks for macOS 15.0 or later, set here and not by the runner's own version.
+  # The release links Linux's in release.yml's engine-image: on arm64 not every libc.a can (there).
   # -trimpath, -s -w and the commit's own stamp make a build of the same tree the same bytes, which
   # the release's rebuild holds it to.
   release-engine:
