@@ -278,10 +278,10 @@ func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
 func TestAPushFromAFolderOnlyGitBashKnowsIsHeld(t *testing.T) {
 	t.Parallel()
 	drives := filepath.Separator == '\\'
-	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd C:/other; git push", "cd ../../../tmp/other && git push"} {
+	for _, line := range []string{"cd /tmp/other && git push", "git -C /tmp/other push", "cd /tmp/other; cd " + whole("/other") + "; git push", "cd ../../../tmp/other && git push"} {
 		w := newGuardWorld(t, "builder-2", pausedFile)
 		w.d.Remote = func(context.Context, string) (string, error) { return "acme/hq", nil } // the repo the phase lets through
-		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "C:/work/me"}, nil, w.d)
+		r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/me")}, nil, w.d)
 		if held := strings.Contains(r.Deny, "/tmp/other, a folder only Git Bash knows"); held != drives || (r.Deny != "") != drives {
 			t.Errorf("%q: %q, want it held, naming the folder: %v", line, r.Deny, drives)
 		}
@@ -297,7 +297,7 @@ func TestAPushFromAFolderThatIsNoRepoIsHeld(t *testing.T) {
 	t.Parallel()
 	for name, phase := range map[string]string{
 		"a held phase": pausedFile, "land_requires": `{"phase":"building","since":"2026-10-21","decision":"acme-11"}`} {
-		for _, line := range []string{"cd ../nowhere && git push origin HEAD:main", "git -C C:/nowhere push origin HEAD:main"} {
+		for _, line := range []string{"cd ../nowhere && git push origin HEAD:main", "git -C " + whole("/nowhere") + " push origin HEAD:main"} {
 			w := newGuardWorld(t, "builder-2", phase)
 			load, none := w.d.Load, errors.New("not a git repository")
 			w.d.Load = func(project string) (*Project, error) {
@@ -311,7 +311,7 @@ func TestAPushFromAFolderThatIsNoRepoIsHeld(t *testing.T) {
 			w.d.Default = func(context.Context, string) (string, error) { return "", none }
 			w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) { return nil, none }
 			w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) { return nil, none }
-			if r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: "C:/work/me"}, nil, w.d); !strings.Contains(r.Deny, none.Error()) {
+			if r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/me")}, nil, w.d); !strings.Contains(r.Deny, none.Error()) {
 				t.Errorf("%s: %q: %q, want it refused for %v", name, line, r.Deny, none)
 			}
 		}
@@ -325,6 +325,15 @@ func driven(line string) string {
 		return line
 	}
 	return strings.ReplaceAll(line, "/work/", "/c/work/")
+}
+
+// whole is dir as a whole path of this system: on C: where it has drives, and
+// as written where it has none, since C:/work is a relative path there.
+func whole(dir string) string {
+	if filepath.Separator != '\\' {
+		return dir
+	}
+	return "C:" + dir
 }
 
 func undriven(dir string) string { return strings.TrimPrefix(slashed(dir), "C:") }

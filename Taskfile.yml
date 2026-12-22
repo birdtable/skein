@@ -1050,14 +1050,14 @@ tasks:
     deps: [tools-bin]
     vars:
       HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
-      # slashes: Windows prints backslashes, which the recipe's shell takes for escapes
-      CHANGIE: {sh: 'p=$(go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie) && echo "$p" | tr "\\\\" /'}
+      # go prints it with backslashes on Windows, turned to slashes where the recipe reads it
+      CHANGIE: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie'}
     cmds:
       - cmd: |
           say() { echo "release: $*"; }
           v={{shellQuote (default "" .VERSION)}}
           # quoted, as the shell takes a bare Windows path's backslashes out of it
-          changie={{shellQuote .CHANGIE}}
+          changie={{shellQuote (toSlash .CHANGIE)}}
           if [ -z "$v" ]; then
             v=$("$changie" next patch)
             say "changie proposes $v, the patch after the last version batched. VERSION=vX.Y.Z says another"
