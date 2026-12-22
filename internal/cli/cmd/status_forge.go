@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
+	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -37,8 +38,13 @@ func readForge(deps forgecalls.Deps, project string) ([]ForgeSpender, string) {
 // printMachine is status's lines of what the project's agents use of the
 // machine and beyond it: the disk, and the agents that spent the forge's
 // shared quota most in the last hour, or what could not be read of them.
-func printMachine(d paths.Dirs, project string) {
-	printEach(con.Note, "disk ", diskLines(d, project, true))
+// While the Engine rests, that it has weighed no folder yet is left out.
+func printMachine(d paths.Dirs, project string, resting bool) {
+	disk := diskLines(d, project, true)
+	if resting {
+		disk = slices.DeleteFunc(disk, func(line string) bool { return line == prune.NotWeighed })
+	}
+	printEach(con.Note, "disk ", disk)
 	printStalled(d, project, fleetNow())
 	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, project)
 	printEach(con.Note, "spends ", forgeLines(spent))

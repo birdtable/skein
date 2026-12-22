@@ -71,7 +71,7 @@ login or `skein engine start`. Command by command:
 |---|---|
 | `skein up`, `start`, `run`, `park`, `send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
-| `skein report`, `usage`, `job history`, `export --apply` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)` |
+| `skein report`, `usage`, `job history`, `export --apply` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `report` and `usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` and `export` have nothing else to print and exit 4 |
 | `skein stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
 | `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |

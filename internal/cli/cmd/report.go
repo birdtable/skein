@@ -47,7 +47,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	if f == nil {
 		return code
 	}
-	if code := wakeForPast(context.Background(), d, "to read the report", o.JSON); code != 0 { //nolint:forbidigo // the command has no context of its own, as ReadStatus below
+	if code := wakeForPart(context.Background(), d, "to read the report", o.JSON); code != 0 { //nolint:forbidigo // the command has no context of its own, as ReadStatus below
 		return code
 	}
 	st, code := ReadStatus(context.Background(), d, f.Path())             //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
