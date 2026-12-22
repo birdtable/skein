@@ -167,6 +167,7 @@ func dataOf(native string, in spec.Event) map[string]any {
 			d["background_tasks"] = n
 		}
 		stopUsage(d, in.Transcript)
+		stopRefusal(d, in.Transcript)
 	case EvStopFailure:
 		// the error's type is the turn's why: rate_limit is a limit, any
 		// other a failed turn (contract.HookSays)

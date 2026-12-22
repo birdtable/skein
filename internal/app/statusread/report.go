@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/dustin/go-humanize/english"
@@ -183,6 +184,7 @@ func (r Reader) Report(ctx context.Context, in Input) Report {
 		if d.Asks != "" {
 			s.Note += "; it asks for " + d.Asks // what a lead can send it another route around
 		}
+		s.Note = withRefused(s.Note, a.Hook, d.State)
 		s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dir))
 		s.Note = r.withHolders(s.Note, in.Reads, s.Session, bound, s.PID)
 		s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, bound), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
@@ -350,4 +352,14 @@ func (in Input) taken(r Reader) *ledger.Taken {
 	}
 	t := ledger.TakeNow(r.Dirs, r.Project)
 	return &t
+}
+
+// withRefused is note with what h says of a refused last call, for a session
+// that still runs.
+func withRefused(note string, h *contract.HookReading, st contract.State) string {
+	n := h.RefusedNote()
+	if n == "" || !st.Running() {
+		return note
+	}
+	return strings.TrimPrefix(note+"; "+n, "; ")
 }

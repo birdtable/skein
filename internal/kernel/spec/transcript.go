@@ -199,6 +199,14 @@ type TranscriptUsage struct {
 	Input, Output, CacheRead, CacheWrite int64
 }
 
+// A RefusedCall is a call the runtime refused: the tool, the rule's name, ""
+// where the runtime named none, and when. It holds nothing of the call.
+type RefusedCall struct {
+	Tool string    `json:"tool"`
+	Rule string    `json:"rule,omitempty"`
+	At   time.Time `json:"at"`
+}
+
 // A TranscriptStore keeps what parsers read between processes, so a
 // transcript a process read is read on from where it stopped by the next.
 // Resume is where the store stopped reading the file, the
@@ -237,6 +245,11 @@ type TranscriptReader interface {
 	// context each main-thread reply held, newest first, until stop says
 	// enough of a reply, that one included, or the reader's bound.
 	ReadReplies(path string, stop func(TranscriptReading) bool) ([]TranscriptReading, error)
+	// LastRefusal is the call the transcript at path ends on where a
+	// permission rule or the auto mode classifier refused it, read from its
+	// end back: false where its newest call's result says anything else, or
+	// none is within the reader's bound.
+	LastRefusal(path string) (RefusedCall, bool, error)
 	// ContextOf is q's agent's context at at, from its transcripts under
 	// homes: the one written last in its folders and its session's own.
 	ContextOf(homes []string, q ContextAsk, at time.Time) ContextReading

@@ -95,13 +95,10 @@ func (w *Writer) readLastHooks(ctx context.Context, q spec.LastHooksAsk) (out []
 			h.Why, h.Call = data.Why, data.Call
 		}
 		if turnFields.Valid {
-			var data struct {
-				Background int `json:"background_tasks"`
-			}
-			if err := json.Unmarshal([]byte(turnFields.String), &data); err != nil {
+			var err error
+			if h.Background, h.Refused, err = readTurn(turnFields.String); err != nil {
 				return nil, fmt.Errorf("the data of %s's last %s: %w", h.Session, h.Turn, err)
 			}
-			h.Background = data.Background
 		}
 		out = append(out, h)
 	}
