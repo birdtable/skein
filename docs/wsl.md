@@ -24,7 +24,7 @@ is not on the distro's `PATH`.
 
 ## Keep the files in the home
 
-Keep skein's state folder and every clone under your home in the distro (`/home/you`),
+Keep skein's state folder and every clone under your home in the distro (`/home/someone`),
 never on a Windows drive (`/mnt/c`). A Windows drive is slow for git and its locks are
 unreliable, and skein's ledger and index take their locks through flock. File
 events do not arrive from it either.

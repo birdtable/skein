@@ -55,7 +55,7 @@ func (r *askedReader) ContextOf(homes []string, q spec.ContextAsk, at time.Time)
 func TestTheContextsAreReadThroughTheWiredReader(t *testing.T) { //nolint:paralleltest // serial: it wires the build's transcript reader
 	h := Handler(&keeper{})
 	at := time.Date(2026, 12, 9, 0, 30, 0, 0, time.UTC)
-	ask := fmt.Sprintf(`{"contract":%d,"project":"tidy","at":"%s","homes":["/home/a/.claude"],"agents":[{"agent":"hub","dir":"/acme/hub","session":"s1","mode":true,"lastText":true},{"agent":"builder","dir":"/acme/builder"}]}`,
+	ask := fmt.Sprintf(`{"contract":%d,"project":"tidy","at":"%s","homes":["/home/x/.claude"],"agents":[{"agent":"hub","dir":"/acme/hub","session":"s1","mode":true,"lastText":true},{"agent":"builder","dir":"/acme/builder"}]}`,
 		spec.DoorVersion, at.Format(time.RFC3339))
 
 	restore := spec.RegisterTranscripts(nil)
@@ -83,7 +83,7 @@ func TestTheContextsAreReadThroughTheWiredReader(t *testing.T) { //nolint:parall
 	if b := got.Contexts[1]; b.Agent != "builder" || b.Context != nil || b.Unread == "" || b.Mode != "" || strings.Contains(body, `"context":0`) {
 		t.Errorf("builder, with no transcript: %+v in %s", b, body)
 	}
-	if len(rd.homes) != 1 || rd.homes[0] != "/home/a/.claude" || !rd.at.Equal(at) {
+	if len(rd.homes) != 1 || rd.homes[0] != "/home/x/.claude" || !rd.at.Equal(at) {
 		t.Errorf("the reader was asked under %v at %v", rd.homes, rd.at)
 	}
 }
@@ -148,7 +148,7 @@ func TestASlowContextsReadHoldsNoOtherCall(t *testing.T) { //nolint:paralleltest
 	slow := make(chan answer, 1)
 	go func() {
 		code, body, err := post(t.Context(), d.Addr(), spec.EngineContextsPath, fmt.Sprintf(
-			`{"contract":%d,"project":"acme","at":"%s","homes":["/home/a/.claude"],"agents":[{"agent":"hub","dir":"/acme/hub","session":"s1"}]}`,
+			`{"contract":%d,"project":"acme","at":"%s","homes":["/home/x/.claude"],"agents":[{"agent":"hub","dir":"/acme/hub","session":"s1"}]}`,
 			spec.DoorVersion, at.Format(time.RFC3339)))
 		slow <- answer{code, body, err}
 	}()
@@ -225,7 +225,7 @@ func TestALargeFleetsContextsAreRead(t *testing.T) { //nolint:paralleltest // se
 	for i := range sessions {
 		sessions[i] = fmt.Sprintf("%08d-0000-4000-8000-000000000000", i)
 	}
-	ask := spec.ContextsAsk{Contract: spec.DoorVersion, Project: "acme", Homes: []string{"/home/a/.claude"}}
+	ask := spec.ContextsAsk{Contract: spec.DoorVersion, Project: "acme", Homes: []string{"/home/x/.claude"}}
 	for i, s := range sessions {
 		others := append(append([]string{}, sessions[:i]...), sessions[i+1:]...)
 		ask.Agents = append(ask.Agents, spec.ContextAsk{Agent: fmt.Sprintf("builder-%d", i), Dir: "/acme/builder", Session: s, Others: others})
