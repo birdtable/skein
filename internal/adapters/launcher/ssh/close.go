@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // Close is kill-session on h's host, after has-session, so a closed session
@@ -75,6 +76,10 @@ func (l *Launcher) Screen(ctx context.Context, h spec.Handle) (string, error) {
 
 // PressEnter presses Enter in h's pane.
 func (l *Launcher) PressEnter(ctx context.Context, h spec.Handle) error {
+	return step.Act(ctx, func(ctx context.Context) error { return l.pressEnter(ctx, h) })
+}
+
+func (l *Launcher) pressEnter(ctx context.Context, h spec.Handle) error {
 	host, err := l.hostOf(h)
 	if err != nil {
 		return err

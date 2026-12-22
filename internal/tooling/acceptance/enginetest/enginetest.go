@@ -110,6 +110,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	})
 	if pid != 0 && bornErr == nil {
 		t.Cleanup(stop)
+		running.Store(at["XDG_STATE_HOME"], stop)
 	}
 	if r.Code != 0 {
 		skipOrFail(t, r.Out()+Output(at))
@@ -198,14 +199,44 @@ func endedWithin(pid int, born gp.Born, wait time.Duration) bool {
 // saved id when t ends, or sooner by the stop returned.
 func AsService(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
-	p := clitest.StartOther(t, Beside(t), dir, env)
+	return AsServiceOf(t, Beside(t), dir, env)
+}
+
+// AsServiceOf is AsService with the skein-engine at program, for a case
+// whose Engine has a worker of the case's own beside it.
+func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop func()) {
+	t.Helper()
+	p := clitest.StartOther(t, program, dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	if err := client(env).Await(ctx, time.Now().Add(30*time.Second)); err != nil {
 		skipOrFail(t, err.Error()+"\n"+p.Out())
 	}
 	services.Store(env["XDG_STATE_HOME"], p)
+	running.Store(env["XDG_STATE_HOME"], func() {
+		if r := p.Stop(); r.Code != 0 {
+			t.Errorf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
+		}
+	})
 	return func() { p.Stop() }
+}
+
+// running is how the Engine last started on each state folder is stopped,
+// for Stop.
+var running sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
+
+// Stop stops the Engine that runs on env's state folder now, whether Start,
+// Again or AsService started it, and fails t where it does not end cleanly:
+// an up --apply --watch puts the login service's in the place of the one
+// Start gave the case, whose own stop then stops nothing.
+func Stop(t *testing.T, env map[string]string) {
+	t.Helper()
+	v, _ := running.Load(env["XDG_STATE_HOME"])
+	stop, ok := v.(func())
+	if !ok {
+		t.Fatalf("no Engine was started on %s", env["XDG_STATE_HOME"])
+	}
+	stop()
 }
 
 // skipOrFail ends a test whose Engine did not start: out is what was said. A

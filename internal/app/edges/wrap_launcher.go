@@ -46,6 +46,12 @@ func (w *launcherEdge) call(op, target string, fn func() (Sent, error)) error {
 	return w.r.Call("launcher", w.name+"."+op, target, fn)
 }
 
+// act is call for an op that starts, closes or types, refused once ctx's
+// step may act no more.
+func (w *launcherEdge) act(ctx context.Context, op, target string, fn func(context.Context) (Sent, error)) error {
+	return act(ctx, func(fn func() (Sent, error)) error { return w.call(op, target, fn) }, fn)
+}
+
 // Unwrap is the launcher underneath, for an optional role the wrapper does
 // not carry.
 func (w *launcherEdge) Unwrap() spec.Launcher { return w.l }
@@ -63,7 +69,7 @@ func (w *launcherEdge) Open(h spec.Handle) (spec.Command, bool) { return w.l.Ope
 // Start records the launcher's start, its target the project.
 func (w *launcherEdge) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
 	var h spec.Handle
-	err := w.call("start", project, func() (Sent, error) {
+	err := w.act(ctx, "start", project, func(ctx context.Context) (Sent, error) {
 		var err error
 		h, err = w.l.Start(ctx, project, agent, c)
 		return Sent{}, err
@@ -74,7 +80,7 @@ func (w *launcherEdge) Start(ctx context.Context, project, agent string, c spec.
 // Resume records the launcher's resume, its target the session's key.
 func (w *launcherEdge) Resume(ctx context.Context, h spec.Handle, c spec.Command) (spec.Handle, error) {
 	var out spec.Handle
-	err := w.call("resume", h.Key, func() (Sent, error) {
+	err := w.act(ctx, "resume", h.Key, func(ctx context.Context) (Sent, error) {
 		var err error
 		out, err = w.l.Resume(ctx, h, c)
 		return Sent{}, err
@@ -84,7 +90,7 @@ func (w *launcherEdge) Resume(ctx context.Context, h spec.Handle, c spec.Command
 
 // Close records the launcher's close, its target the session's key.
 func (w *launcherEdge) Close(ctx context.Context, h spec.Handle, grace time.Duration) error {
-	return w.call("close", h.Key, func() (Sent, error) {
+	return w.act(ctx, "close", h.Key, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.l.Close(ctx, h, grace)
 	})
 }
@@ -93,7 +99,7 @@ func (w *launcherEdge) Close(ctx context.Context, h spec.Handle, grace time.Dura
 // target the session's key. A session not settled is the launcher's
 // ErrNotSettled, recorded as a failed call, and nothing is closed.
 func (w *launcherEdge) CloseSettled(ctx context.Context, h spec.Handle, grace time.Duration, s spec.Settled) error {
-	return w.call("close_settled", h.Key, func() (Sent, error) {
+	return w.act(ctx, "close_settled", h.Key, func(ctx context.Context) (Sent, error) {
 		return Sent{}, w.l.CloseSettled(ctx, h, grace, s)
 	})
 }
@@ -101,7 +107,7 @@ func (w *launcherEdge) CloseSettled(ctx context.Context, h spec.Handle, grace ti
 // Send records the launcher's send and the bytes of text sent.
 func (w *launcherEdge) Send(ctx context.Context, h spec.Handle, text string) error {
 	n := int64(len(text))
-	return w.call("send", h.Key, func() (Sent, error) {
+	return w.act(ctx, "send", h.Key, func(ctx context.Context) (Sent, error) {
 		return Sent{Out: &n}, w.l.Send(ctx, h, text)
 	})
 }
@@ -167,7 +173,7 @@ func (w *launcherEdge) ListAll(ctx context.Context) ([]spec.Labelled, error) {
 // pane, it is spec.ErrNotSupported, recorded as a failed call, and
 // nothing is closed.
 func (w *launcherEdge) CloseDead(ctx context.Context, h spec.Handle) error {
-	return w.call("close_dead", h.Key, func() (Sent, error) {
+	return w.act(ctx, "close_dead", h.Key, func(ctx context.Context) (Sent, error) {
 		d, ok := spec.RoleOf[spec.DeadCloser](w.l)
 		if !ok {
 			return Sent{}, spec.ErrNotSupported

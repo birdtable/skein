@@ -1,6 +1,9 @@
 package spec
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // EngineStreamPath is where skein-engine's socket streams its commits, one
 // JSON line a Moved, from after the cursor its query names.
@@ -24,20 +27,31 @@ type StreamCursor struct {
 // Agent and What name what moved where the write knows it, so a reader can
 // tell a move that concerns it from one that does not without reading a
 // row: a ledger line's agent and action (Table "ledger"), an event's agent
-// and kind (Table "events"), the agent a note is held for (Table "inbox"). Both are "" where the write names neither, and
-// Agent is "" for a fleet's own line or event.
+// and kind (Table "events"), the agent a note is held for (Table "inbox").
+// Both are "" where the write names neither, and Agent is "" for a fleet's
+// own line or event. At is an event's own time, which one taken in late is
+// well behind, and Source a session's start's, as the runtime says it
+// (SourceCompact); both are absent from any other move.
 type Moved struct {
 	Project string       `json:"project"`
 	Table   string       `json:"table"`
 	Agent   string       `json:"agent,omitempty"`
 	What    string       `json:"what,omitempty"`
+	At      time.Time    `json:"at,omitzero"`
+	Source  string       `json:"source,omitempty"`
 	Cursor  StreamCursor `json:"cursor"`
 }
+
+// SourceCompact is the source of a session start a compaction made: the
+// session goes on, and so does the turn it was in.
+const SourceCompact = "compact"
 
 // The tables a Moved names that a reader tells apart by What.
 const (
 	MovedLedger = "ledger" // What is the line's action
 	MovedEvents = "events" // What is the event's kind
+	// MovedReading is no commit: a read found the fleet's reading stale.
+	MovedReading = "reading"
 )
 
 // The tables a Moved names that the engine's own waits sleep on.

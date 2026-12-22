@@ -81,10 +81,11 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	// first round tells the operator (watch.HookSilent).
 	// The Engine owns the fleet, so its worker runs the rounds and keeps
 	// the notices they send.
+	// Where a login service runs the Engine the up stops the one that made
+	// the start, and an edge its worker still held would be lost with it (R9).
+	enginetest.Settled(t, env)
+	keptByTheEngine(t, dir, env, run)
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
-		t.Fatal(err)
-	}
 	notified := func() bool {
 		rows, err := engine.EventsOfKind(t.Context(), "tidy", spec.SpoolNotified, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 		return err == nil && len(rows) > 0
@@ -92,8 +93,8 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && !notified(); {
 		time.Sleep(100 * time.Millisecond)
 	}
-	if _, err := engine.LetGo(t.Context(), "tidy"); err != nil {
-		t.Fatal(err)
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "builder", "--apply", "--wait", "20s")
