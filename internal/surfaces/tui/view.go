@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/go-console/ui"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -42,7 +43,10 @@ func (m *Model) View() string {
 		title, edge, rows = macTitle, "", m.macRows()
 	}
 	if m.screen == ScreenStart {
-		title, edge, rows = "Start one agent", m.startEdge(), m.startRows(m.height-frameRows)
+		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
+	}
+	if m.screen == ScreenStarting {
+		title, edge, rows = "Start "+m.run.agent, m.runEdge(), m.runPanel(m.height-frameRows)
 	}
 	if m.screen == ScreenNewFleet {
 		title, edge, rows = "New fleet", m.newFleetEdge(), m.newFleetRows()
@@ -202,6 +206,13 @@ func (m *Model) typed() string {
 		return m.newFleetTyped()
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
 		return "skein doctor"
+	case m.screen == ScreenStarting:
+		if lines := m.runLines(); len(lines) > 0 {
+			return asTyped(lines...)
+		}
+		return asTyped(m.lineOf(names.Start, m.run.agent))
+	case m.screen == ScreenStart && m.picked() != "" && m.hand != nil:
+		return asTyped(m.lineOf(names.Start, m.picked()))
 	case m.screen == ScreenStart && m.picked() != "":
 		// in the fleet's own folder skein start names that fleet already
 		if f, ok := m.world.find(m.fleet); ok && f.Here {
@@ -216,6 +227,20 @@ func (m *Model) typed() string {
 	return "skein projects"
 }
 
+// startKeys is the Start screen's keys: any letter filters, so no other key
+// works there.
+func (m *Model) startKeys() []widgets.Key {
+	esc := wordBack
+	if m.filter != "" {
+		esc = "clear"
+	}
+	out := []widgets.Key{{Cap: "type", Words: "to filter"}, {Cap: "↑↓", Words: wordMove}}
+	if m.canAct() {
+		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+	}
+	return append(out, widgets.Key{Cap: capEsc, Words: esc})
+}
+
 // barKeys is the key bar's keys for the screen on show: only keys that work
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
@@ -227,11 +252,9 @@ func (m *Model) barKeys() []widgets.Key {
 	case m.finding:
 		return append(out, widgets.Key{Cap: "↵", Words: wordOpen}, widgets.Key{Cap: capEsc, Words: wordBack})
 	case m.screen == ScreenStart:
-		esc := wordBack
-		if m.filter != "" {
-			esc = "clear"
-		}
-		return append(out, widgets.Key{Cap: "type", Words: "to filter"}, widgets.Key{Cap: "↑↓", Words: wordMove}, widgets.Key{Cap: capEsc, Words: esc})
+		return m.startKeys()
+	case m.screen == ScreenStarting:
+		out = append(out, m.runKeys()...)
 	case m.screen == ScreenNewFleet:
 		out = append(out, m.newFleetKeys()...)
 		if m.nf.typing {

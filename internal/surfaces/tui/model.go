@@ -23,14 +23,15 @@ type Screen int
 
 // The screens: Fleets, every fleet skein knows, one fleet's overview, This
 // computer: the Engine, the accounts, the disk and the job slots, the Start
-// screen, which picks one of a fleet's agents to start, and the new-fleet
-// steps.
+// screen, which picks one of a fleet's agents to start, the new-fleet steps,
+// and one start from ↵ to its end, with what holds it.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
 	ScreenMac
 	ScreenStart
 	ScreenNewFleet
+	ScreenStarting
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -49,7 +50,7 @@ type Model struct {
 	placed        bool   // the selection is the person's, or was put on a world with its counts
 	act           int    // the selected row of the overview: its needs, then its actions
 	seen          bool   // a world was read: until then the Engine is not named
-	fleet         string // the fleet on show on ScreenFleet and ScreenStart
+	fleet         string // the fleet on show on ScreenFleet, ScreenStart and ScreenStarting
 	openHere      bool   // the first world opens on this folder's fleet
 	told          bool   // Fleets said what a fleet is, and the person has moved on
 	finding       bool   // the filter over every fleet's agents is open
@@ -67,6 +68,8 @@ type Model struct {
 	maker         FleetMaker  // makes a new fleet; nil, n does nothing
 	nf            newFleet    // the new-fleet steps, while they are on show
 	made          []madeFleet // the fleets written since the app opened
+	hand          Hand        // starts and pauses agents; nil, the app shows the line and runs nothing
+	run           starting    // the start asked for, from ↵ to its end
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -133,7 +136,7 @@ func (m *Model) see(w World) {
 
 // Fleet is the fleet on show, "" on every other screen.
 func (m *Model) Fleet() string {
-	if m.screen == ScreenFleet || m.screen == ScreenStart {
+	if m.screen == ScreenFleet || m.screen == ScreenStart || m.screen == ScreenStarting {
 		return m.fleet
 	}
 	return ""
@@ -143,7 +146,7 @@ func (m *Model) Fleet() string {
 // This computer and the new-fleet steps.
 func (m *Model) on() string {
 	switch m.screen {
-	case ScreenFleet, ScreenStart:
+	case ScreenFleet, ScreenStart, ScreenStarting:
 		return m.fleet
 	case ScreenMac, ScreenNewFleet:
 		return ""
@@ -222,6 +225,13 @@ func (m *Model) screenScopes() []keys.Scope {
 		}
 		if m.acts() > 1 {
 			out = append(out, keys.Rows)
+		}
+		return out
+	}
+	if m.screen == ScreenStarting {
+		out := []keys.Scope{keys.Chosen, keys.All}
+		if m.runRows() > 0 {
+			out = append(out, keys.Chooses, keys.Rows)
 		}
 		return out
 	}

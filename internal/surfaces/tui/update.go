@@ -70,7 +70,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		return tea.Tick(readEvery, func(time.Time) tea.Msg { return readMsg{} })
 	case readMsg:
-		if m.screen == ScreenStart {
+		if m.screen == ScreenStart || m.screen == ScreenStarting {
 			return tea.Batch(m.read(true), m.readRoster())
 		}
 		return m.read(true)
@@ -103,6 +103,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			}
 		}
 		return m.press(a)
+	case holdMsg:
+		return m.seeHold(msg)
+	case didMsg:
+		return m.did(msg)
 	}
 	return nil
 }
@@ -125,6 +129,9 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 	case keys.Open:
 		return m.open()
 	case keys.Back:
+		if m.screen == ScreenStarting {
+			return m.leaveRun()
+		}
 		m.back()
 	case keys.OpenMac:
 		return m.openMac()
@@ -144,6 +151,8 @@ func (m *Model) move(a keys.Action) {
 	switch m.screen {
 	case ScreenStart:
 		m.pickSel = keys.Selection{Row: m.pickSel}.Move(a, len(m.shown()), 1).Row
+	case ScreenStarting:
+		m.run.sel = keys.Selection{Row: m.run.sel}.Move(a, m.runRows(), 1).Row
 	case ScreenFleet:
 		m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
 	case ScreenFleets:
@@ -153,8 +162,8 @@ func (m *Model) move(a keys.Action) {
 }
 
 // open is ↵: on Fleets the selected row's fleet, or This computer for a need
-// of no fleet; on an overview the screen its selected action opens. The Start
-// screen starts nothing yet.
+// of no fleet; on an overview the screen its selected action opens; on Start it
+// starts the agent picked, and where a guard holds that, what the row says.
 func (m *Model) open() tea.Cmd {
 	switch m.screen {
 	case ScreenFleets:
@@ -167,7 +176,13 @@ func (m *Model) open() tea.Cmd {
 		if to, ok := m.opens(); ok && to == ScreenStart {
 			return m.openStart(m.fleet)
 		}
-	case ScreenMac, ScreenStart, ScreenNewFleet:
+	case ScreenStart:
+		if m.canAct() {
+			return m.ask(m.picked())
+		}
+	case ScreenStarting:
+		return m.choose()
+	case ScreenMac, ScreenNewFleet:
 	}
 	return nil
 }

@@ -1,0 +1,167 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/domain/guard"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/tui"
+)
+
+// The app acts for a person alone: in an agent's session it has no hand.
+//
+// What it costs when this fails: an agent starts or pauses another through a
+// screen made for a person.
+func TestTheAppHasNoHandInAnAgentsSession(t *testing.T) {
+	t.Parallel()
+	if h := handFor(&appSource{}, "builder-2", nil); h != nil {
+		t.Errorf("an agent's app acts through %T", h)
+	}
+	if handFor(&appSource{}, "", nil) == nil {
+		t.Error("a person's app has no hand")
+	}
+}
+
+// How a command ended is its exit and its closing line, without the word the
+// line opens on; a start put in the queue is told from one that failed.
+//
+// What it costs when this fails: a queued start reads as a failure, or a
+// failed one gives no reason.
+func TestTheAppReadsHowACommandEnded(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		out, errs string
+		code      int
+		err       error
+		want      tui.Did
+	}{
+		{out: "  started web-lead\n\n  done       the Engine's worker applied it\n", want: tui.Did{OK: true, Says: "the Engine's worker applied it"}},
+		{
+			out: "\n  refused    web-lead is queued 1st: cap 6 reached (6 running)\n", code: ending.Code(ending.Refused),
+			want: tui.Did{Queued: true, Says: "web-lead is queued 1st: cap 6 reached (6 running)"},
+		},
+		{
+			out: "\n  refused    web-lead was not started: its folder is gone\n", code: ending.Code(ending.Refused),
+			want: tui.Did{Says: "web-lead was not started: its folder is gone"},
+		},
+		{out: "  not ready  the Engine took this\n", code: ending.Code(ending.NotReady), want: tui.Did{Unsure: true, Says: "the Engine took this"}},
+		{errs: "what runs could not be read\n", code: 1, want: tui.Did{Says: "what runs could not be read"}},
+		{code: 1, want: tui.Did{Says: "it said nothing of why"}},
+		{code: -1, err: errors.New("no such program"), want: tui.Did{Says: "skein start did not finish: no such program"}},
+	} {
+		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
+			return c.out, c.errs, c.code, c.err
+		}}
+		if got := h.Run(t.Context(), []string{"start", "web-lead", "--apply"}); got != c.want {
+			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
+		}
+	}
+}
+
+// A start's dry run that could not be read is unread with its own words, and
+// what it asks is the dry run alone.
+//
+// What it costs when this fails: the app starts an agent on a check it never
+// read (R4).
+func TestAnUnreadCheckIsNeverRoom(t *testing.T) {
+	t.Parallel()
+	var asked []string
+	h := appHand{run: func(_ context.Context, args []string, _ time.Duration) (string, string, int, error) {
+		asked = args
+		return "\n  failed     nothing can be planned: claude's list is unread\n", "", 1, nil
+	}}
+	got := h.Hold(t.Context(), "acme", "web-lead")
+	if got.Starts || got.Queues || got.Unread != "nothing can be planned: claude's list is unread" {
+		t.Errorf("an unread check reads as %+v", got)
+	}
+	if want := []string{"start", "web-lead", "--project", "acme", "--json"}; !slices.Equal(asked, want) {
+		t.Errorf("the check ran %q, not %q", asked, want)
+	}
+}
+
+// What holds a start is the limit its guard names, full, then the other of
+// the fleet's cap and this computer's. Memory, which counts nothing, is its
+// own reason with no limit.
+//
+// What it costs when this fails: the screen names a limit that isn't the one
+// in the way, and a pause made for it frees nothing.
+func TestAHoldNamesTheGuardAndItsLevel(t *testing.T) {
+	t.Parallel()
+	capped := guardcontract.Verdict{Guard: guard.NameCap, Refused: true}.At(6, 6)
+	room := guardcontract.Verdict{Guard: guard.NameMachine}.At(9, 20)
+	hold := func(a plan.Action) tui.Hold {
+		var out tui.Hold
+		a.Agent = "web-lead"
+		holdOf(&out, "acme", formation.Agent{Team: "shop"}, a)
+		return out
+	}
+	got := hold(plan.Action{Do: plan.Queued, Guard: guard.NameCap, Verdicts: []guardcontract.Verdict{capped, room}})
+	want := []tui.Limit{{Guard: guard.NameCap, Of: "acme", Used: 6, Max: 6, Full: true}, {Guard: guard.NameMachine, Used: 9, Max: 20}}
+	if !got.Queues || got.Starts || !slices.Equal(got.Limits, want) {
+		t.Errorf("a full cap holds as %+v", got)
+	}
+	unread := guardcontract.Verdict{Guard: guard.NameMachine, Refused: true, Unread: true}
+	if got = hold(plan.Action{Do: plan.Queued, Guard: guard.NameCap, Verdicts: []guardcontract.Verdict{capped, unread}}); len(got.Limits) != 2 || !got.Limits[1].Unread || got.Limits[1].Full {
+		t.Errorf("a computer's count not read holds as %+v", got.Limits)
+	}
+	if got = hold(plan.Action{Do: plan.Queued, Guard: guard.NameMemory, Reason: "3 GiB free", Verdicts: []guardcontract.Verdict{room}}); len(got.Limits) != 0 || got.Why != "3 GiB free" || !got.Queues {
+		t.Errorf("short of memory holds as %+v", got)
+	}
+	if got = hold(plan.Action{Do: plan.Resume}); !got.Starts || !got.Resumes {
+		t.Errorf("a resume holds as %+v", got)
+	}
+	if got = hold(plan.Action{Do: plan.Refused, Reason: "unread"}); got.Starts || got.Queues || got.Why != "unread" {
+		t.Errorf("a refused start holds as %+v", got)
+	}
+}
+
+// The agents offered for a pause are those idle at their prompt whose pause
+// frees the full limit, longest idle first: the fleet's for a cap, the team's
+// for a share, the kind's for a max. The top agent, a lead with one up under
+// it, one that waits on a person and one not read are never offered.
+//
+// What it costs when this fails: a person pauses an agent and still finds no
+// room, or a lead is closed over the agents it leads.
+func TestOnlyAPauseThatMakesRoomIsOffered(t *testing.T) {
+	t.Parallel()
+	ago := func(mins int) *time.Time {
+		at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC).Add(-time.Duration(mins) * time.Minute)
+		return &at
+	}
+	f := &formation.Formation{Agents: []formation.Agent{
+		{Name: "hub", Role: "lead"}, {Name: "web-lead", Role: "lead", Team: "web"}, {Name: "web-1", Role: "builder", Team: "web"},
+		{Name: "web-2", Role: "fixer", Team: "web"}, {Name: "ops-1", Role: "fixer", Team: "ops"}, {Name: "ops-2", Role: "fixer", Team: "ops"},
+		{Name: "ops-3", Role: "fixer", Team: "ops"}, {Name: "web-3", Role: "fixer", Team: "web"},
+	}}
+	agents := []api.Agent{
+		{Name: "hub", ReportsTo: "operator", State: "idle", Since: ago(500)},
+		{Name: "web-lead", ReportsTo: "hub", State: "idle", Since: ago(400)},
+		{Name: "web-1", ReportsTo: "web-lead", State: "idle", Since: ago(5)},
+		{Name: "web-2", ReportsTo: "web-lead", State: "idle", Since: ago(90)},
+		{Name: "ops-1", ReportsTo: "hub", State: "idle", Since: ago(30)},
+		{Name: "ops-2", ReportsTo: "hub", State: "waiting on you", Since: ago(300)},
+		{Name: "ops-3", ReportsTo: "hub", State: "unknown"},
+		{Name: "web-3", ReportsTo: "web-lead", State: "not started"},
+	}
+	for by, want := range map[string]string{
+		guard.NameCap: "web-2 ops-1 web-1", guard.NameMachine: "web-2 ops-1 web-1",
+		guard.NameShare: "web-2 web-1", guard.NameKind: "web-2 ops-1", guard.NameMemory: "", guard.NamePhase: "",
+	} {
+		var got []string
+		for _, i := range idleFor(by, "web-3", f, agents) {
+			got = append(got, i.Name)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("held by %s, %q are offered, not %q", by, got, want)
+		}
+	}
+}
