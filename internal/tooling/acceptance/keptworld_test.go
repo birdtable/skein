@@ -27,7 +27,7 @@ import (
 // worker read too long ago.
 func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	t.Parallel()
-	run, kept, w := keptFleet(t)
+	run, kept := keptFleet(t)
 	r := run("send", "agent07", "the tests are green")
 	if !strings.Contains(r.Out(), "what runs, as the Engine's worker read it") {
 		t.Fatalf("a send with the world kept read it live: exit %d:\n%s", r.Code, r.Out())
@@ -43,7 +43,9 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	if r := run("status", "--json"); !strings.Contains(r.Stdout, `"reading": {`) || strings.Contains(r.Stdout, "as the Engine read it") {
 		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
 	}
-	w.Stop()
+	if r := run("down", "--apply"); r.Code != 0 {
+		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
+	}
 
 	// with no worker the reading ages: past spec.ReadingStaleAfter status
 	// says so first and reads live, and a send no longer plans from it
@@ -55,7 +57,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 			break
 		}
 		if time.Now().After(end) {
-			t.Fatalf("status never said the Engine's reading was stale within 30s of the worker's stop:\n%s", r.Out())
+			t.Fatalf("status never said the Engine's reading was stale within 30s of the fleet's down:\n%s", r.Out())
 		}
 	}
 	stale(t, kept, time.Minute)
@@ -110,10 +112,10 @@ func firstLine(s string) string {
 }
 
 // keptFleet is a machine with the roster of builder and 30 on-demand
-// agents, each with a folder in skein's state, and the Engine's worker on
-// its fleet, once that worker has kept a world and weighed the folders:
-// how to run skein there, the kept world's file and the worker.
-func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string, *clitest.Process) {
+// agents, each with a folder in skein's state, handed to the Engine, once
+// its worker has kept a world and weighed the folders: how to run skein
+// there, and the kept world's file.
+func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -150,7 +152,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string, *clit
 	}
 	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own
 	kept, weighed := filepath.Join(cache, "observed.json"), filepath.Join(cache, "agents-disk.json")
-	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", roster)
+	log := keptByTheEngine(t, dir, env, run)
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	for _, f := range []string{kept, weighed} {
@@ -159,9 +161,9 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, string, *clit
 				break
 			}
 			if time.Now().After(end) {
-				t.Fatalf("the Engine wrote no %s within 30s:\n%s", filepath.Base(f), w.Out())
+				t.Fatalf("the Engine wrote no %s within 30s:\n%s", filepath.Base(f), log())
 			}
 		}
 	}
-	return run, kept, w
+	return run, kept
 }

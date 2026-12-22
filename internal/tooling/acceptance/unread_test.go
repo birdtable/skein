@@ -91,10 +91,10 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 // or the watch starts a duplicate while it can't see.
 func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 	t.Parallel()
-	dir, env, _ := heldAndDeclared(t)
+	dir, env, run := heldAndDeclared(t)
 	mode := filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-mode")
 	_ = os.WriteFile(mode, []byte("fail"), 0o600)
-	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
+	log := keptByTheEngine(t, dir, env, run)
 	until := func(what string, ok func() bool) {
 		t.Helper()
 		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
@@ -102,20 +102,19 @@ func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("%s did not happen:\n%s\n%s", what, w.Out(), calls(t, env))
+		t.Fatalf("%s did not happen:\n%s\n%s", what, log(), calls(t, env))
 	}
 	// One refused round: the second, a 5 s gap each, is held in-process by
 	// cli/cmd's TestTheWatchStartsNothingWhileTheListStaysUnread (#975).
-	until("a refused round", func() bool { return strings.Contains(w.Out(), "refused      hub") })
-	if strings.Contains(w.Out(), "the watch stopped") || strings.Contains(calls(t, env), "tidy_hub") {
-		t.Fatalf("an unread round ended the watch or started the hub:\n%s", w.Out())
+	until("a refused round", func() bool { return strings.Contains(log(), "refused      hub") })
+	if strings.Contains(log(), "the watch stopped") || strings.Contains(calls(t, env), "tidy_hub") {
+		t.Fatalf("an unread round ended the watch or started the hub:\n%s", log())
 	}
 	_ = os.Remove(mode)
 	until("the hub's start", func() bool { return strings.Contains(calls(t, env), "new-session -d -s tidy_hub") })
 	if n := strings.Count(calls(t, env), "new-session"); n != 2 {
 		t.Errorf("%d sessions started:\n%s", n, calls(t, env))
 	}
-	w.Stop()
 }
 
 // nothingStarts is one unread machine's checks: every command ends failed,
