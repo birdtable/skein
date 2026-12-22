@@ -55,9 +55,10 @@ func Commands(line string) ([][]string, error) {
 // that closes its path.
 var exeEnd = regexp.MustCompile(`(?i)\.exe\b['"]?`)
 
-// Named is words with their program named as a rule names it: a Windows
-// program's .exe, in any case, taken off and its path written with /, so
-// git.exe is git.
+// Named is words with a Windows program's .exe, in any case, taken off its
+// program, so a rule for gh holds gh.exe. The path stays as the line wrote
+// it, since a rule may name it; git alone, which the gate reads itself, is
+// git by any path and in any case.
 func Named(words []string) []string {
 	const exe = ".exe"
 	if len(words) == 0 {
@@ -68,7 +69,11 @@ func Named(words []string) []string {
 	if at <= 0 || !strings.EqualFold(w[at:], exe) {
 		return words
 	}
-	return append([]string{strings.ToLower(strings.ReplaceAll(w[:at], `\`, "/"))}, words[1:]...)
+	w = w[:at]
+	if strings.EqualFold(w[strings.LastIndexAny(w, `/\`)+1:], gitCmd) {
+		w = gitCmd
+	}
+	return append([]string{w}, words[1:]...)
 }
 
 // gitGlobals takes git's options before its subcommand out: -C, -c, and

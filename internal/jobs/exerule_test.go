@@ -21,6 +21,7 @@ func TestARuleHoldsAProgramWithOrWithoutItsExe(t *testing.T) {
 		{"Bash(go.exe test *)", "go.exe test ./...", true},
 		{"Bash(go.exe test *)", "go test ./...", true},
 		{"Bash(go.exe:*)", "go.exe build", true},
+		{"Bash(*/Python312/python* *)", "C:/Python312/python.exe -m pytest", true},
 		{"Bash(go.exe test *)", "go.exe vet ./...", false},
 		{"Bash(go.exe:*)", "gofmt.exe -l .", false},
 	} {

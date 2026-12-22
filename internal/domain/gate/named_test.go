@@ -10,7 +10,7 @@ import "testing"
 // because the line said git.exe.
 func TestAWindowsProgramsNameIsGatedAsItsOwn(t *testing.T) {
 	t.Parallel()
-	pushes, merges, kills := "git push *", "gh pr merge *", "taskkill.exe *"
+	pushes, merges, kills, builds := "git push *", "gh pr merge *", "taskkill.exe *", "C:/*/MSBuild *"
 	for _, c := range []struct{ line, rule string }{
 		{"git.exe push origin main", pushes},
 		{"GIT.EXE push", pushes},
@@ -23,8 +23,9 @@ func TestAWindowsProgramsNameIsGatedAsItsOwn(t *testing.T) {
 		{".exe push", ""},
 		{"taskkill.exe //F //IM node", kills},
 		{"taskkill //F //IM node", kills},
+		{"C:/Tools/MSBuild.exe site.sln", builds},
 	} {
-		if rule, _, err := Gated([]string{pushes, merges, kills}, c.line); err != nil || rule != c.rule {
+		if rule, _, err := Gated([]string{pushes, merges, kills, builds}, c.line); err != nil || rule != c.rule {
 			t.Errorf("%q: gated by %q (%v), want %q", c.line, rule, err, c.rule)
 		}
 	}
