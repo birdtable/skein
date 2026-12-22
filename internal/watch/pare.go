@@ -15,7 +15,7 @@ var DataKeys = []string{ //nolint:gochecknoglobals // a closed list, read only
 }
 
 // Pare is e with only DataKeys of its data, in a map of its own: the
-// findings Assess and Due make of it are the whole row's.
+// findings Assess and Clocks make of it are the whole row's.
 func Pare(e spec.SpoolEvent) spec.SpoolEvent {
 	if len(e.Data) == 0 {
 		return e

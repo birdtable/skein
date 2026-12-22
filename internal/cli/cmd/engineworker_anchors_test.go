@@ -82,7 +82,7 @@ func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest //
 	c.Dirs.State = dir
 	c.Now = func() time.Time { return now }
 	c.Rows = &agentrows.Sender{Machine: "box"} // only the Engine's worker sends rows
-	after := rowsAfter(t.Context(), &c)
+	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))
 	unapplied := errors.New("not applied") // anchored all the same, and no rows sent
 	after("timer", plan.Plan{}, unapplied)
 	if asked != 0 || len(door.rows) != 0 {

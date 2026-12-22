@@ -124,7 +124,14 @@ func TestHelperRun(t *testing.T) {
 		if _, err := syscall.Setsid(); err != nil {
 			os.Exit(2) //nolint:revive // helper-child: this test binary runs itself as the child
 		}
-		_ = os.WriteFile(os.Getenv("JOBS_STOP_PIDFILE"), []byte(strconv.Itoa(os.Getpid())), 0o600)
+		// written beside and renamed, so no reader ever sees part of the pid
+		file := os.Getenv("JOBS_STOP_PIDFILE")
+		if err := os.WriteFile(file+".part", []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
+			os.Exit(3) //nolint:revive // helper-child: this test binary runs itself as the child
+		}
+		if err := os.Rename(file+".part", file); err != nil {
+			os.Exit(4) //nolint:revive // helper-child: this test binary runs itself as the child
+		}
 		time.Sleep(time.Hour) //nolint:forbidigo // helper-child: this test binary runs itself as the child
 	}
 	fmt.Println("ready")  //nolint:forbidigo // helper-child: this test binary runs itself as the child
@@ -416,12 +423,16 @@ func TestStopEndsTheRunsTreeAcrossSessions(t *testing.T) { //nolint:paralleltest
 			t.Fatal("the run's grandchild never left for a session of its own")
 		}
 		b, _ := os.ReadFile(pidFile)
-		pid, _ = strconv.Atoi(string(b))
+		// only a pid above 1: kill(-1) is every process of the user, and 1 is init
+		if n, err := strconv.Atoi(string(b)); err == nil && n > 1 {
+			pid = n
+		}
 	}
-	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	if sid, err := unix.Getsid(pid); err != nil || sid != pid {
 		t.Fatalf("the grandchild %d is in session %d (%v), not one of its own: the test proves nothing", pid, sid, err)
 	}
+	// registered only now that pid is known to be the grandchild's
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	st, err := Read(dir, 1)
 	if err != nil || len(st.Holders) != 1 || st.Holders[0].Tree == "" || st.Holders[0].Group != 0 {
 		t.Fatalf("the slot does not record the run's tree alone: %+v %v", st, err)

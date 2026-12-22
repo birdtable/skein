@@ -44,12 +44,12 @@ func (m mailbox) Kick(project, agent string, at time.Time) error {
 	return inbox.Kick(m.d, project, agent, at)
 }
 
-func (m mailbox) Focus(project string, agents []string, now time.Time, def time.Duration) map[string]string {
-	why := map[string]string{}
+func (m mailbox) Focus(project string, agents []string, now time.Time, def time.Duration) map[string]loop.Focus {
+	with := map[string]loop.Focus{}
 	for name, s := range talk.ReadAll(m.d, project, agents, now, def) {
-		why[name] = s.Reason()
+		with[name] = loop.Focus{Why: s.Reason(), Until: s.Until}
 	}
-	return why
+	return with
 }
 
 func (m mailbox) Dropped(project, agent string, n loop.Note, why, by string, at time.Time) {

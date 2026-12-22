@@ -8,12 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
 )
 
 // tmuxProgram is the one program Exec runs.
@@ -37,8 +38,8 @@ var (
 
 // tmuxPath is the tmux to run: SKEIN_TMUX when it is set, which must be an
 // absolute path, or tmux on PATH. Under go test only SKEIN_TMUX runs.
-func tmuxPath() (string, error) {
-	if p := os.Getenv("SKEIN_TMUX"); p != "" {
+func tmuxPath(e environ.Env) (string, error) {
+	if p := e.Get("SKEIN_TMUX"); p != "" {
 		if !filepath.IsAbs(p) {
 			return "", fmt.Errorf("SKEIN_TMUX=%q is not an absolute path", p)
 		}
@@ -47,7 +48,7 @@ func tmuxPath() (string, error) {
 	if testing.Testing() {
 		return "", ErrTmuxInTest
 	}
-	p, err := exec.LookPath(tmuxProgram)
+	p, err := e.LookPath(tmuxProgram, exec.LookPath)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", ErrNoTmux, err)
 	}
@@ -59,11 +60,11 @@ func tmuxPath() (string, error) {
 // loaded machine can hold past 10 s while it does nothing wrong, so the
 // suite gives it a minute. A hang still fails, at the minute; the machine's
 // own tmux, found on PATH, keeps the 10 s.
-func execTimeout() time.Duration {
-	if os.Getenv("SKEIN_TMUX") == "" {
+func execTimeout(e environ.Env) time.Duration {
+	if e.Get("SKEIN_TMUX") == "" {
 		return ExecTimeout
 	}
-	if d, err := time.ParseDuration(os.Getenv("SKEIN_TMUX_TIMEOUT")); err == nil && d > 0 {
+	if d, err := time.ParseDuration(e.Get("SKEIN_TMUX_TIMEOUT")); err == nil && d > 0 {
 		return d
 	}
 	return ExecTimeout
@@ -76,26 +77,27 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != tmuxProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotTmux)
 	}
-	path, err := tmuxPath()
+	e := environ.From(ctx)
+	path, err := tmuxPath(e)
 	if err != nil {
 		return nil, err
 	}
-	argv, unset := sessionEnv(argv, hasEnv)
+	argv, unset := sessionEnv(argv, func() bool { return hasEnv(e) })
 	if len(argv) > 1 && argv[1] == "new-session" {
 		// new-session is the call that brings the psmux server into being, and
 		// the server owns every pane. It starts detached and broken out of the
 		// worker's job so the server, and the sessions it hosts, outlive the
 		// worker and skein down on Windows (server.go, #615). The short query and
 		// kill calls stay on run: waited on, their output read.
-		return startServer(ctx, path, argv, unset, execTimeout(), ExecMaxOutput)
+		return startServer(ctx, path, argv, unset, execTimeout(e), ExecMaxOutput)
 	}
-	return run(ctx, path, argv, unset, execTimeout(), ExecMaxOutput)
+	return run(ctx, path, argv, unset, execTimeout(e), ExecMaxOutput)
 }
 
-// hasEnv is whether this machine has the env program a session's command
+// hasEnv is whether e's PATH holds the env program a session's command
 // starts through (homeArgv). A Windows PC has none.
-func hasEnv() bool {
-	_, err := exec.LookPath("env")
+func hasEnv(e environ.Env) bool {
+	_, err := e.LookPath("env", exec.LookPath)
 	return err == nil
 }
 

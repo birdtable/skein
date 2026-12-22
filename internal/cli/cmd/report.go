@@ -26,7 +26,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/plan"
 	morning "github.com/birdtable/skein/internal/report"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -87,15 +86,13 @@ type roundStatus struct {
 }
 
 // watchRound is WatchRound on the status rs: the watch hands it the status
-// its plan was read from, so a round derives the fleet once. Its Due is the
-// first agent's finding to come due on its own, its stall, its wait on a
-// person or its held notes, zero where none waits on a time, which the
-// worker's round waits for.
-func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, plan.Due, error) {
+// its plan was read from, so a round derives the fleet once. What it
+// gathered comes back with it: the worker sets its timers from its clocks.
+func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, fleet, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, now)
 	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread, QuietUnread: g.quietUnread}, now)
-	return sent, g.due, err
+	return sent, g, err
 }
 
 // watchGather is what a watch round reads of f: the last day's events by
@@ -138,10 +135,11 @@ type fleet struct {
 	logsErr   []string
 	findings  []watch.Finding
 	unread    []string
-	// due is the first agent's finding to come due on its own, its stall,
-	// its wait on a person or its held notes, zero where none waits on a
-	// time (watch.Due)
-	due plan.Due
+	// clocks is when each agent's findings come due on their own
+	// (watch.Clocks, watch.IdleClocks), and when its oldest held note runs out
+	clocks []spec.Clocked
+	// heard is each agent's last event's time, no entry for none read
+	heard map[string]time.Time
 	// contextUnread is the running agents whose context was not read, which
 	// is not one read and low, and the agents whose state was not read
 	contextUnread map[string]bool
@@ -191,6 +189,7 @@ type fleetRound struct {
 	f            *formation.Formation
 	now          time.Time
 	th           watch.Thresholds
+	quiet        time.Duration // quiet_after
 	eventsUnread bool
 	byAgent      map[string][]spec.SpoolEvent
 	held         map[string]int
@@ -209,6 +208,7 @@ func newFleetRound(d paths.Dirs, f *formation.Formation, mc machine.Config, w wi
 	r := &fleetRound{
 		dirs: d, f: f, now: now,
 		th:           watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()},
+		quiet:        mc.Notify.QuietDuration(),
 		eventsUnread: w.err != nil || len(w.read.Unread) > 0,
 		byAgent:      w.byAgent,
 		watchAgents:  map[string]watch.Agent{},
@@ -253,8 +253,16 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 		wa.Held, wa.HeldSince, wa.HeldFrom = w.N, w.Since, onRoster(r.f, w.From)
 	}
 	g.findings = append(g.findings, watch.Assess(wa, r.byAgent[a.Name], r.now, r.th)...)
-	at, why := watch.Due(wa, r.byAgent[a.Name], r.now, r.th)
-	g.dueFirst(a.Name, at, why)
+	g.clocks = append(append(g.clocks, watch.Clocks(wa, r.byAgent[a.Name], r.now, r.th)...), watch.IdleClocks(wa, r.quiet, 0, r.now)...)
+	if ttl, ok := r.f.HeldNoteLimit(); ok && wa.Held > 0 && wa.HeldSince.Add(ttl).After(r.now) {
+		g.clocks = append(g.clocks, spec.Clocked{Agent: a.Name, Rule: spec.ClockNote, Ref: "held_note_ttl", At: wa.HeldSince.Add(ttl), Why: a.Name + " has held a note for held_note_ttl"})
+	}
+	if n := len(r.byAgent[a.Name]); n > 0 {
+		if g.heard == nil {
+			g.heard = map[string]time.Time{}
+		}
+		g.heard[a.Name] = r.byAgent[a.Name][n-1].TS
+	}
 }
 
 // reportAgent is agent a's line in the report, with s its status: its
@@ -272,14 +280,6 @@ func reportAgent(a formation.Agent, s AgentStatus) morning.Agent {
 		}
 	}
 	return ra
-}
-
-// dueFirst keeps agent name's due time at, for why, as g's due where it is
-// the first yet; a zero at waits on no time.
-func (g *fleet) dueFirst(name string, at time.Time, why string) {
-	if !at.IsZero() && (g.due.At.IsZero() || at.Before(g.due.At)) {
-		g.due = plan.Due{At: at, Why: name + " " + why}
-	}
 }
 
 // onRoster is the names in from that f's roster holds, in their order.
@@ -318,6 +318,7 @@ func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[str
 		if !ok {
 			continue
 		}
+		g.clocks = append(g.clocks, watch.IdleClocks(watchAgents[agent.Name], 0, after, now)...)
 		assess := func() ([]watch.Finding, []string) {
 			if len(team) == 0 {
 				return watch.AssessIdle(watchAgents[agent.Name], byName[agent.Name].idleSince, now, after)

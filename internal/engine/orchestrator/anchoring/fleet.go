@@ -39,6 +39,7 @@ type Fleet struct {
 	Setting                 Setting
 	Project, Machine, State string
 	Now                     func() time.Time
+	Next                    func(time.Time) // Round's
 }
 
 // Run is one round over the wiring: nothing where the roster names no anchor
@@ -55,7 +56,7 @@ func (f Fleet) Run(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, fleetLimit)
 	defer cancel()
 	return Round{Machine: f.Machine, Anchor: anchor, Kind: a.Kind, Every: a.Every, Keep: Keep(filepath.Join(f.State, "anchors", f.Project)),
-		Record: socketRecord{Door(f.State), f.Project}, Now: f.Now}.Run(ctx)
+		Record: socketRecord{Door(f.State), f.Project}, Now: f.Now, Next: f.Next}.Run(ctx)
 }
 
 // socketRecord is one fleet's anchors on the socket, as a round reads them.

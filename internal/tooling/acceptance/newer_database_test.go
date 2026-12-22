@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -83,7 +84,7 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	}
 	said := strings.Join(s.Unread, "\n")
 	if !newerSaid(said) || !strings.Contains(said, "the hook events are unread") {
-		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version 2 and this one's last step, 1", s.Unread)
+		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version 3 and this one's last step, 2", s.Unread)
 	}
 	if len(s.Agents) != 1 || s.Agents[0].Name != "builder" || s.Agents[0].State != "idle" {
 		t.Errorf("status --json's agents: %+v, want builder, idle from the list", s.Agents)
@@ -91,25 +92,28 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 }
 
 // newerSaid is whether said names the refusal of a newer skein's database
-// at version 2 by this skein, whose last step is 1.
+// at version 3 by this skein, whose last step is 2.
 func newerSaid(said string) bool {
-	return strings.Contains(said, "a newer skein wrote it") && strings.Contains(said, "version 2") && strings.Contains(said, "last step is 1")
+	return strings.Contains(said, "a newer skein wrote it") && strings.Contains(said, "version 3") && strings.Contains(said, "last step is 2")
 }
 
 // newerFleetDatabase is where tidy's database lies once an Engine built as a
-// newer skein, on a state folder of its own, owned tidy and stopped.
+// newer skein, on a state folder of its own, kept an event of tidy's and
+// stopped.
 func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string {
 	t.Helper()
 	at := maps.Clone(env)
 	at["XDG_STATE_HOME"], at["XDG_CONFIG_HOME"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	release := isolate.TempDir(t) // the newer Engine, with its worker beside it
-	engine := enginetest.Program.X(stepsBuilt, "2").Install(t, release, "skein-engine")
+	engine := enginetest.Program.X(stepsBuilt, "3").Install(t, release, "skein-engine")
 	skeinProgram.Install(t, release, "skein")
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	p, client := engineUp(ctx, t, engine, dir, at)
-	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
-		t.Fatalf("the newer Engine's own of tidy: %v\n%s", err, p.Out())
+	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+	e.ID = event.NewID(e.TS)
+	if err := client.PutEvent(ctx, e, nil); err != nil { // the fleet's first event, which its database is made for
+		t.Fatalf("the newer Engine's first event of tidy: %v\n%s", err, p.Out())
 	}
 	if r := p.Stop(); r.Code != 0 {
 		t.Fatalf("the newer Engine's stop: code %d:\n%s", r.Code, r.Out())

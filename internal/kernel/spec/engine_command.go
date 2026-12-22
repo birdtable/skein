@@ -47,11 +47,12 @@ var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
 // Caller is the agent that ran it, as SKEIN_AGENT named it, "" for a
 // person, so the worker applies it as that caller and not as itself. File
 // is the roster the caller planned from, by its full path: the engine
-// takes the Command where it owns Fleet with that file, or puts Fleet on
-// call. Env is the environment a worker on call runs with, over the
-// engine's own: the caller's, as a hand-over carries it. The engine holds
-// it for the fleet's worker and hands the Command on without it, and it is
-// never logged. ID is the engine's, set as it takes the Command.
+// takes the Command where it owns Fleet with that file, or does not own
+// Fleet, whose worker then runs it from that file and in Env, over the
+// engine's own: the caller's environment, as an up --watch carries it. A
+// fleet the engine owns has its worker's environment, and its Command is
+// handed on without one. Env is never logged. ID is the engine's, set as it
+// takes the Command.
 type EngineCommand struct {
 	Contract int               `json:"contract"`
 	ID       string            `json:"id,omitempty"`
@@ -63,6 +64,14 @@ type EngineCommand struct {
 	Caller   string            `json:"caller"`
 	Env      map[string]string `json:"env,omitempty"`
 }
+
+// What the engine tells a fleet's worker in answer to its ask, in an
+// EngineCommand's Command with no ID, where the worker takes its fleet to be
+// kept and it is not, or the other way about: nothing to do or to answer.
+const (
+	EngineSaysKept    = "kept"
+	EngineSaysNotKept = "not kept"
+)
 
 // EngineQueued answers a Command the engine took, or one not done yet.
 type EngineQueued struct {
@@ -109,8 +118,10 @@ type EngineApplied struct {
 
 // EngineCommands is the worker's side of the Command call, as the engine's
 // client gives it: Pending waits up to wait for the next Command for
-// fleet, false where none came; Done says what was done with one.
+// fleet, or the engine's word that the fleet is kept or not, where that is
+// not what kept says (EngineSaysKept); false where neither came. Done says
+// what was done with a Command.
 type EngineCommands interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
-	Pending(ctx context.Context, fleet string, wait time.Duration) (EngineCommand, bool, error)
+	Pending(ctx context.Context, fleet string, kept bool, wait time.Duration) (EngineCommand, bool, error)
 	Done(ctx context.Context, a EngineApplied) error
 }

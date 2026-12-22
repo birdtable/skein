@@ -107,7 +107,7 @@ func fullAutoContext(t *testing.T) {
 	t.Parallel()
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
-	roster, _, agents := leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
+	_, _, agents := leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
 	status := func(args ...string) string { return run(args...).Out() }
 	// the builder kind's limit is 300k tokens, warned at the default share of it
 	const limit = 300_000
@@ -117,7 +117,7 @@ func fullAutoContext(t *testing.T) {
 	cwd := filepath.Join(agents, "builder")
 	// 60%, 75%, then 90% of the limit: past the warning
 	climbOf(t, env, "tidy", "builder", cwd, limit*6/10, limit*75/100, limit*9/10)
-	engineOwns(t, env, roster)
+	keptByTheEngine(t, dir, env, run)
 	// the builder's plugin is firing: its session has a hook event, so the round has no silent hook to tell
 	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Session: launchedSession(t, env, "tidy", "builder"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)

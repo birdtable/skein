@@ -21,7 +21,7 @@ func ownRunRoute(mux *http.ServeMux, k Keeper, stats *routeStats) {
 		for i, p := range run.Processes {
 			if m, ok := stats.told(p.PID); ok && p.Role == spec.ProcessChild {
 				run.Processes[i].Fleet, run.Processes[i].GoHeapInuse, run.Processes[i].GoSys, run.Processes[i].Rounds = m.Fleet, &m.GoHeapInuse, &m.GoSys, m.Rounds
-				run.Processes[i].Served = m.Served
+				run.Processes[i].Served, run.Processes[i].Audit = m.Served, m.Audit
 			}
 		}
 		run.Routes = stats.snapshot()

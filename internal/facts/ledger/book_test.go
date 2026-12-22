@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/leftstep"
 )
 
 // fakeBook keeps what it is handed, and answers with err.
@@ -39,6 +42,25 @@ func TestTheLedgerGoesToTheWiredBook(t *testing.T) { //nolint:paralleltest // it
 	}
 	if got, _, err := Read(d, "acme"); !errors.Is(err, ErrUnwired) || got != nil {
 		t.Errorf("Read with no Book: %v and %d lines, want ErrUnwired and none", err, len(got))
+	}
+
+	// A step that was left records no line, and the one of an act let in
+	// before is recorded, its context ended or not.
+	kept := &fakeBook{}
+	Use(kept)
+	if err := AppendContext(context.WithoutCancel(leftstep.Context(t)), d, line); !errors.Is(err, step.ErrLeft) || len(kept.added) != 0 {
+		t.Errorf("AppendContext of a step that was left: %v and %d lines, want it refused and none", err, len(kept.added))
+	}
+	left := make(chan struct{})
+	limits := step.Limits{Limit: time.Millisecond, Late: func(int) { close(left) }}
+	err := step.Run(t.Context(), limits, func(ctx context.Context) error {
+		return step.Act(ctx, func(ctx context.Context) error {
+			<-left
+			return AppendContext(context.WithoutCancel(ctx), d, line)
+		})
+	})
+	if !errors.Is(err, step.ErrLeft) || len(kept.added) != 1 {
+		t.Errorf("the line of an act let in: %v and %d lines, want the step left and the line kept", err, len(kept.added))
 	}
 
 	down := errors.New("the book is down")

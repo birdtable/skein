@@ -71,7 +71,8 @@ func TestAWriterAnnouncesTheTablesItsCommitsMoved(t *testing.T) {
 }
 
 // A ledger line is told as a move of the ledger with its agent and action,
-// and an event as a move of the events with its agent and kind, so the
+// and an event as a move of the events with its agent, kind and time, and a
+// session's start with its source, so the
 // worker's watch tells a start from a tool call without reading a row. A
 // line refused as no next link is told nothing, and a write made again
 // alone after its batch rolled back is told once, for the try that
@@ -104,15 +105,16 @@ func TestAWriterNamesTheAgentAndWhatEachLineAndEventMoved(t *testing.T) {
 		t.Errorf("a refused line: told %v", got)
 	}
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	for i, kind := range []string{spec.SpoolToolBefore, spec.SpoolToolBefore, spec.SpoolTurnEnd} {
-		e := spec.SpoolEvent{ID: "e" + strconv.Itoa(i), TS: at, Project: "acme", Agent: "hub", Kind: kind, Src: "hook"}
+	for i, kind := range []string{spec.SpoolToolBefore, spec.SpoolToolBefore, spec.SpoolTurnEnd, spec.SpoolSessionStart} {
+		e := spec.SpoolEvent{ID: "e" + strconv.Itoa(i), TS: at, Project: "acme", Agent: "hub", Kind: kind, Src: "hook", Data: map[string]any{"source": spec.SourceCompact}}
 		if err := w.PutEvent(ctx, e, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	tool, end := spec.Moved{Table: "events", Agent: "hub", What: spec.SpoolToolBefore}, spec.Moved{Table: "events", Agent: "hub", What: spec.SpoolTurnEnd}
-	if got, want := took(), [][]spec.Moved{{tool}, {tool}, {end}}; !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("three events: told %v, want %v", got, want)
+	tool, end := spec.Moved{Table: "events", Agent: "hub", What: spec.SpoolToolBefore, At: at}, spec.Moved{Table: "events", Agent: "hub", What: spec.SpoolTurnEnd, At: at}
+	start := spec.Moved{Table: "events", Agent: "hub", What: spec.SpoolSessionStart, At: at, Source: spec.SourceCompact}
+	if got, want := took(), [][]spec.Moved{{tool}, {tool}, {end}, {start}}; !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("four events: told %v, want %v", got, want)
 	}
 
 	var next spec.Head

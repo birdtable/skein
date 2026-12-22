@@ -23,12 +23,13 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 )
 
 // startServer runs a tmux new-session as a detached tree of its own, with argv
-// (less the words Exec stripped) and this process's environment less unset, and
-// waits for the client to exit, under limit. It reads the client's status and
+// (less the words Exec stripped), in the environment and folder ctx carries less
+// unset, and waits for the client to exit, under limit. It reads the client's status and
 // output as run does: a non-zero exit is an *ExitError carrying its status and
 // stderr, output past maxOut is refused, and a client that never exits is cut
 // off at limit. The psmux server the client forks is in the detached tree, not
@@ -53,8 +54,9 @@ func startServer(ctx context.Context, path string, argv, unset []string, limit t
 	runcost.Started(runcost.Name("tmux", argv[1:]...))
 	defer runcost.Trace("tmux " + strings.Join(argv[1:min(len(argv), 3)], " "))()
 
+	e := environ.From(ctx)
 	tree, err := startBrokenAway(proc.Start, proc.Detached{
-		Path: path, Args: argv[1:], Env: environLess(unset), Output: capture,
+		Path: path, Args: argv[1:], Dir: e.Dir(), Env: environLess(e, unset), Output: capture,
 		Breakaway: true, Priority: proc.PriorityReset,
 	})
 	if err != nil {
@@ -124,15 +126,11 @@ func startBrokenAway(start func(proc.Detached) (proc.Tree, error), d proc.Detach
 	return tree, err
 }
 
-// environLess is this process's environment less the variables unset names, as
-// run builds a session's. A detached start reads a nil Env as a bare one, so the
-// whole environment is always passed.
-func environLess(unset []string) []string {
-	env := os.Environ() //nolint:forbidigo // tmux gets this process's environment, as run hands it, less what the session is to lack
-	if len(unset) == 0 {
-		return env
-	}
-	return slices.DeleteFunc(env, func(kv string) bool {
+// environLess is e's environment less the variables unset names, for tmux's
+// own. A detached start reads a nil Env as a bare one, so the whole
+// environment is always passed.
+func environLess(e environ.Env, unset []string) []string {
+	return slices.DeleteFunc(e.List(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
 		return slices.ContainsFunc(unset, func(u string) bool { return strings.EqualFold(u, k) })
 	})

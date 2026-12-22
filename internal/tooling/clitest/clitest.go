@@ -427,8 +427,7 @@ func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	}
 	// what skein measures again (facts/derived) is under the run's own
 	// HOME, as with no XDG_CACHE_HOME: the test binary's is the whole
-	// package's, and a run's environment stays the same from part to part
-	// of a case that sets its HOME, which an Engine's worker on call holds
+	// package's
 	if _, set := env["XDG_CACHE_HOME"]; !set {
 		out = append(out, "XDG_CACHE_HOME="+filepath.Join(homes["HOME"], ".cache"))
 	}
@@ -587,7 +586,11 @@ func start(t *testing.T, bin, dir string, env []string, args ...string) *Process
 	// AllowBreakaway so a session host a started skein-engine's worker brings up
 	// can leave the Engine's tree, as under a person's Engine (go-proc v0.42.0);
 	// off Windows this changes nothing.
-	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, AllowBreakaway: true})
+	// A test killed by its time limit runs no cleanup, so the system ends the
+	// tree. It ties it to the thread of control it knows: on Linux and macOS a
+	// starter that execs itself ends the tree though its pid lives. A helper
+	// only: an agent's session outlives what starts it and never has this.
+	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out, AllowBreakaway: true, EndWithParent: true})
 	if err != nil {
 		if tree.ID != "" {
 			_ = proc.Stop(tree.ID) //nolint:errcheck // it is stopped either way
