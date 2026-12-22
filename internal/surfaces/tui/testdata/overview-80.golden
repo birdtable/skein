@@ -3,7 +3,7 @@
 ╭─ acme ────────────────────────────────────────────── 6 running (2 need you) ─╮
 │ Needs you                                                                    │
 │▌› hub         31 min   waiting on a permission prompt                        │
-│   builder-2            tests run has stalled                                 │
+│   builder-2            its tests job has stalled                             │
 │                                                                              │
 │   ~/src/acme                                                                 │
 │                                                                              │

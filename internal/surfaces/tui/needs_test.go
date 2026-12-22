@@ -19,7 +19,7 @@ func threeNeeds() World {
 	ago := func(d time.Duration) *time.Time { t := w.At.Add(-d); return &t }
 	w.Needs = []Need{
 		{Fleet: "shop", Agent: "lead", Reason: "waiting on an answer", Since: ago(11 * time.Minute)},
-		{Fleet: "acme", Agent: "builder-2", Reason: "tests run has stalled"},
+		{Fleet: "acme", Agent: "builder-2", Reason: "its tests job has stalled"},
 		{Fleet: "acme", Agent: "hub", Reason: "waiting on a permission prompt", Since: ago(31 * time.Minute)},
 	}
 	SortNeeds(w.Needs)
@@ -53,7 +53,7 @@ func TestFleetsListsWhatNeedsYouOldestFirst(t *testing.T) {
 	uitest.Golden(t, "needs-80", frame)
 	want := "acme/hub 31 min waiting on a permission prompt\n" +
 		"shop/lead 11 min waiting on an answer\n" +
-		"acme/builder-2 tests run has stalled"
+		"acme/builder-2 its tests job has stalled"
 	if got := rowsUnder(frame, "Needs you", 3); got != want {
 		t.Errorf("the needs are\n%s\nnot, oldest first,\n%s", got, want)
 	}
@@ -240,7 +240,7 @@ func TestAgentsNotReadAreCountedApart(t *testing.T) {
 func TestANeedOfNoFleetOpensThisComputer(t *testing.T) {
 	t.Parallel()
 	w := fourFleets()
-	w.Needs = []Need{{Fleet: "this computer", Agent: "pid 41", Reason: "tests run has stalled"}}
+	w.Needs = []Need{{Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled"}}
 	m := fleetsModel(w)
 	s := uitest.ModelScreen(m)
 	if f := uitest.Run(s, 80, 24).Frame; !strings.Contains(f, "▌› this computer/pid 41") || !strings.HasSuffix(f, "$ skein doctor") {

@@ -22,7 +22,7 @@ func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 		Projects: []api.ProjectSummary{{Name: "acme", Total: 3, Running: 1, NeedsYou: 1, Unread: &unread, Working: &working}, {Name: "shop", Total: 4}, {Name: "tidy"}},
 		NeedsYou: []api.NeedsYou{
 			{Project: "acme", Agent: "hub", What: "waiting on an answer"},
-			{Title: "pid 41", Headline: "tests run has stalled", What: "No CPU time for 14 minutes."},
+			{Title: "pid 41", Headline: "its tests job has stalled", What: "No CPU time for 14 minutes."},
 		},
 	})
 	if f := w.Fleets[0]; !f.Read || f.Running != 1 || f.NeedsYou != 1 || f.Agents != 3 || f.Unread != 1 {
@@ -34,7 +34,7 @@ func TestTheAppTakesOnlyCountsThatWereRead(t *testing.T) {
 	if f := w.Fleets[2]; f.Read || f.Why != "no roster" {
 		t.Errorf("tidy, with no roster, is %+v, not unread for its own reason", f)
 	}
-	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer"}, {Fleet: "this computer", Agent: "pid 41", Reason: "tests run has stalled"}}
+	want := []tui.Need{{Fleet: "acme", Agent: "hub", Reason: "waiting on an answer"}, {Fleet: "this computer", Agent: "pid 41", Reason: "its tests job has stalled"}}
 	if len(w.Needs) != 2 || w.Needs[0] != want[0] || w.Needs[1] != want[1] {
 		t.Errorf("the needs are %+v, not %+v", w.Needs, want)
 	}

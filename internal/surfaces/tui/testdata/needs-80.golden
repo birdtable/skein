@@ -6,7 +6,7 @@
 │ Needs you                                                                    │
 │▌› acme/hub         31 min   waiting on a permission prompt                   │
 │   shop/lead        11 min   waiting on an answer                             │
-│   acme/builder-2            tests run has stalled                            │
+│   acme/builder-2            its tests job has stalled                        │
 │                                                                              │
 │ All fleets                                                                   │
 │   acme   28 agents    6 running (2 need you)   ← this folder                 │
