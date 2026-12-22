@@ -459,6 +459,29 @@ func helperProgram(args []string) int {
 	return 3
 }
 
+// A session gets skein's own folders, not those of whoever started Orca:
+// they come from the home and, on Windows, LOCALAPPDATA. A command's own
+// value wins.
+//
+// What it costs when this fails: an agent's hooks look for the Engine in
+// another state folder, and reach another fleet's or none.
+func TestAStartFileCarriesSkeinsFolders(t *testing.T) {
+	t.Parallel()
+	l := &Launcher{Env: func(k string) string { return "/skein/" + k }}
+	env, err := l.environment(spec.Command{Env: map[string]string{"PATH": "/own"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_STATE_HOME"} {
+		if env[k] != "/skein/"+k {
+			t.Errorf("%s is %q, want skein's own", k, env[k])
+		}
+	}
+	if env["PATH"] != "/own" {
+		t.Errorf("PATH is %q, want the command's", env["PATH"])
+	}
+}
+
 // What a start file can't carry is refused, a secret by its name alone.
 func TestAStartFileRefusesWhatItCannotCarry(t *testing.T) {
 	t.Parallel()

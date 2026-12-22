@@ -38,9 +38,11 @@ const notRemoved = 97
 
 // inherited are the variables a session takes from skein's own environment,
 // as it would from a tmux server skein started: where claude and skein are
-// found, and skein's folders. Superset's launcher hands on the same.
+// found, and what skein's folders come from, the home and LOCALAPPDATA on
+// Windows and the home and XDG's elsewhere. Orca may have been started with
+// others, and the session's hooks would then look for another Engine.
 func inherited() []string {
-	return []string{"PATH", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"}
+	return []string{"PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME"}
 }
 
 // here is the shell a start file is written for on this system: cmd where
