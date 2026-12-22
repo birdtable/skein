@@ -22,7 +22,7 @@ func TestAReplaysPanicEndsTheNextFeedsStepAlone(t *testing.T) {
 	}
 	<-x.Replayed()
 	err := step.Run(t.Context(), step.Limits{}, func(context.Context) error {
-		x.Feed(lines)
+		x.Feed(lines) //nolint:contextcheck // Feed takes no context
 		return nil
 	})
 	p, ok := errors.AsType[*step.Panic](err)

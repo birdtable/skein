@@ -27,8 +27,8 @@ func PlantedFault(value, fleet string) (func(context.Context), error) {
 	switch fault {
 	case "panic":
 		plant = func(ctx context.Context) {
-			step.Go(ctx, func() { panic("a planted fault") })
-			<-ctx.Done() // the panic ends the step
+			step.Go(ctx, func() { panic("a planted fault") }) //nolint:forbidigo // go.errors.3: the panic is what the test plants
+			<-ctx.Done()                                      // the panic ends the step
 		}
 	case "hang":
 		plant = func(context.Context) { select {} }
