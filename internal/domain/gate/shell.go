@@ -42,11 +42,7 @@ func Commands(line string) ([][]string, error) {
 	}
 	out := make([][]string, 0, len(cmds))
 	for _, c := range cmds {
-		w := Named(c.Words)
-		if len(w) > 0 && path.Base(w[0]) == gitCmd {
-			w = gitGlobals(w)
-		}
-		out = append(out, w)
+		out = append(out, Words(c.Words))
 	}
 	return out, nil
 }
@@ -74,6 +70,17 @@ func Named(words []string) []string {
 		w = gitCmd
 	}
 	return append([]string{w}, words[1:]...)
+}
+
+// Words are one command's words as a rule is matched against them: a Windows
+// program without its .exe (Named), and git by its name alone, its options
+// before the subcommand taken out.
+func Words(w []string) []string {
+	w = Named(w)
+	if len(w) > 0 && path.Base(w[0]) == gitCmd {
+		return gitGlobals(w)
+	}
+	return w
 }
 
 // gitGlobals takes git's options before its subcommand out: -C, -c, and
