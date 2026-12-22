@@ -75,12 +75,12 @@ func Stop(o StopOptions) int {
 	case o.All || o.Team != "":
 		return StopFleet(o)
 	}
-	fl, code := startFleet(o.File)
+	ctx := rootCtx()
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
 	fl.by = fleetNow().Add(waitOr(o.Wait))
-	ctx := context.Background()
 	fl.read(ctx)
 	if fl.World.Unread != "" {
 		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
@@ -94,10 +94,10 @@ func Stop(o StopOptions) int {
 	if a == nil {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, o.Name))
 	}
-	if code := mayAct(fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
 		return code
 	}
-	if code := fl.talkRefuses(ledger.WithYouStop, a.Name); code != 0 {
+	if code := fl.talkRefuses(ctx, ledger.WithYouStop, a.Name); code != 0 {
 		return code
 	}
 	if code, ended := stopHanded(ctx, fl, *a, o); ended || code != 0 {
@@ -137,7 +137,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 		dryStop(ctx, s, fl.World.Observed[a.Name].State.MidTurn())
 		return ui.End(ui.NeedsYou("dry run, nothing asked", stopLine(a.Name)))
 	}
-	if code := askStop(fl, &s); code != 0 {
+	if code := askStop(ctx, fl, &s); code != 0 {
 		say(false)
 		return code
 	}
@@ -203,7 +203,8 @@ func beginStop(ctx context.Context, fl *crew, a plan.Agent) (stopping, stopStep,
 			return stopping{}, stopPane, 0
 		}
 		if err := fl.Launcher.Close(ctx, obs.Handle, time.Second); err != nil {
-			return stopping{}, stopFailed, ui.Die("could not close %s's pane: %v", a.Name, err)
+			why := fmt.Sprintf("could not close %s's pane: %v", a.Name, err)
+			return stopping{Failed: why}, stopFailed, ui.Die("%s", why)
 		}
 		logStopExit(ctx, fl, a.Name, ledger.Closed, "closed: its process had exited", obs.Exit)
 		return stopping{}, stopPane, 0
@@ -219,7 +220,8 @@ func beginStop(ctx context.Context, fl *crew, a plan.Agent) (stopping, stopStep,
 	s := stopping{Name: a.Name, Dir: workDir(fl, a), Handle: obs.Handle, Made: a.Instance}
 	s.Session, s.PID = askedSession(ctx, fl, a.Name, s.Dir, recordedSession(fl, a.Name, obs))
 	if s.Session == "" {
-		return s, stopFailed, ending.As(ending.Failed, ui.Die("%s runs, and no session id is known for it: no record, no binding, no minted id. Nothing can be asked of it", a.Name))
+		s.Failed = a.Name + " runs, and no session id is known for it: no record, no binding, no minted id. Nothing can be asked of it"
+		return s, stopFailed, ending.As(ending.Failed, ui.Die("%s", s.Failed))
 	}
 	return s, stopAsk, 0
 }
@@ -247,10 +249,11 @@ func dryStop(ctx context.Context, s stopping, midTurn bool) {
 }
 
 // askStop writes s's request (D7, 1) and logs it.
-func askStop(fl *crew, s *stopping) int {
-	r, err := fl.Stand.Ask(s.Name, s.Session, caller())
+func askStop(ctx context.Context, fl *crew, s *stopping) int {
+	r, err := fl.Stand.Ask(s.Name, s.Session, callerOf(ctx))
 	if err != nil {
-		return ui.Die("could not write the stand-down request: %v", err)
+		s.Failed = fmt.Sprintf("could not write the stand-down request: %v", err)
+		return ui.Die("%s", s.Failed)
 	}
 	s.Request = r
 	con.Change("ask %s to stand down  session %s", s.Name, s.Session)

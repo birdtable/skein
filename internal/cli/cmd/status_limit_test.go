@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -32,7 +33,7 @@ func TestStatusSaysALimitedAgentsReset(t *testing.T) { //nolint:paralleltest // 
 	builder := func(pct int) AgentStatus {
 		t.Helper()
 		sw := switcherAt(t, now, week, pct)
-		swap(t, &account.Dir, func() (string, error) { return sw, nil })
+		swap(t, &account.Dir, func(environ.Env) (string, error) { return sw, nil })
 		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
 		if code != 0 {
 			t.Fatalf("status ended %d", code)

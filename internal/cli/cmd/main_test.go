@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/daylog"
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
 	"github.com/birdtable/skein/internal/adapters/launcher/tmux"
@@ -94,7 +95,7 @@ func TestMain(m *testing.M) {
 	// the repository's root is read as the binary reads it
 	GitRead = gitread.DefaultBranch{}
 	// skein's folders, read from the test's environment as the binary reads its own
-	ReadDirs = testDirs
+	ReadDirs, ReadDirsIn = testDirs, dirs.ReadHere
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in
 	UseService(service.New())

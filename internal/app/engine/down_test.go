@@ -26,7 +26,9 @@ type traces struct {
 	panicErr error
 }
 
-func (t traces) LogTail(int) ([]string, error)          { return t.log, nil }
+func (t traces) LogTail(int) ([]string, error) { return t.log, nil }
+func (traces) Restarting(time.Time) bool       { return false }
+
 func (traces) LastStop() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
 func (t traces) Panics() (string, error)                { return t.panics, t.panicErr }
 
