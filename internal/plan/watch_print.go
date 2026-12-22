@@ -17,7 +17,7 @@ import (
 // file that keeps moving starts one round each round, not one each poll. A
 // nil print, or one with no paths, fires nothing.
 func Moves(poll time.Duration, latest func() *fingerprint.Print) Trigger {
-	return func(ctx context.Context, ch chan<- string) {
+	return func(ctx context.Context, ch chan<- Event) {
 		var told *fingerprint.Print
 		for {
 			select {
@@ -30,7 +30,7 @@ func Moves(poll time.Duration, latest func() *fingerprint.Print) Trigger {
 				continue
 			}
 			if path, moved := p.Seen().Moved(); moved {
-				send(ctx, ch, "changed: "+path)
+				send(ctx, ch, Event{Why: "changed: " + path})
 				told = p
 			}
 		}

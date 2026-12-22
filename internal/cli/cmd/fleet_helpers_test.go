@@ -57,12 +57,13 @@ func newProject(t testing.TB, roster string) *project {
 	dir := t.TempDir()
 	p := &project{file: filepath.Join(dir, "skein.toml"), home: filepath.Join(dir, "home"), claude: t.TempDir(), fake: fakelauncher.New()}
 	if !strings.Contains(roster, "home =") {
-		roster = strings.Replace(roster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+p.home+"\"\n", 1)
+		roster = strings.Replace(roster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = '"+p.home+"'\n", 1)
 	}
 	if err := os.WriteFile(p.file, []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"} {
+	// LOCALAPPDATA is where skein's folders are in no XDG layout (Windows)
+	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA"} {
 		t.Setenv(k, t.TempDir())
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", p.claude)

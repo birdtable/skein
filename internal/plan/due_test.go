@@ -24,7 +24,8 @@ func TestADueAddedAfterThePlanRunsTheRoundAtItsTime(t *testing.T) {
 		var mu sync.Mutex
 		var whys []string
 		w := &Watcher{Floor: time.Hour,
-			Round: func(_ context.Context, why string) (Plan, error) {
+			Round: func(_ context.Context, wake Wake) (Plan, error) {
+				why := wake.Why
 				mu.Lock()
 				defer mu.Unlock()
 				whys = append(whys, why)

@@ -572,6 +572,14 @@ round starts on:
   machine's;
 - a held start's time.
 
+A round started by one agent's session or ledger line reads that agent
+alone: its session in the launcher, its status and its folder. The rest of
+the plan is made from the last read of the whole fleet, and an agent the
+plan would start, stop or park that this round has not read is read first
+and the plan made again. The first round, the safety round, a changed file,
+freed memory, another fleet's end and a held start's time read the whole
+fleet, and so does any round whose last whole read left something unread.
+
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent
 that went down with its work unfinished. machine.toml's `[engine]
