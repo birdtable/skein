@@ -81,7 +81,7 @@ func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocog
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // the launch rows bound their own wait (launchWait)
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) //nolint:contextcheck // the launch rows bound their own wait (launchWait)
 		}
 		return blindEnd()
 	}
@@ -168,7 +168,7 @@ func pluginFor(fl *crew, p plan.Plan) error {
 
 // applyPlan does p; the plugin is written already (pluginFor).
 func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]string) int {
-	res := plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(prompts)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	res := plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, prompts)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 	sleeps := map[string]bool{}
 	for _, a := range p.Actions {
 		sleeps[a.Agent] = a.Do == plan.Sleep || a.Do == plan.Park
@@ -191,15 +191,15 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return closed(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
+		return closed(ctx, ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, closed(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ctx, ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
-		return closed(heldEnding(started, held))
+		return closed(ctx, heldEnding(started, held))
 	}
-	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ctx, ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

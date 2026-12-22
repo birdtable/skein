@@ -2,6 +2,9 @@ package cmd
 
 import (
 	"context"
+	"runtime"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -9,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -85,19 +89,61 @@ func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:parallelt
 }
 
 // A note a Command left held is in the ledger as its own caller's, a person
-// among them, whoever's Command the process has in hand.
+// among them, whoever's session the process runs in.
 //
 // What it costs when this fails: the ledger says one fleet's agent sent a
 // note another fleet's did.
-func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) { //nolint:paralleltest // serial: it sets the process's Command, the package's own
+func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) { //nolint:paralleltest // serial: it sets the environment
 	d := envDirs(t)
-	act.Store(&acting{agent: "someone-else"})
-	t.Cleanup(func() { act.Store(nil) })
+	t.Setenv("SKEIN_AGENT", "someone-else")
 	for _, who := range []string{"hub", ""} {
 		leftHeld(context.WithValue(t.Context(), actingKey{}, &acting{agent: who, project: "acme"}), d, "acme", "builder-1", "it is held down")
 	}
 	ls, _, err := ledger.Read(d, "acme")
 	if err != nil || len(ls) != 2 || ls[0].By != "hub" || ls[1].By != formation.Operator {
 		t.Errorf("the ledger's lines: %+v %v, want hub's and the operator's", ls, err)
+	}
+}
+
+// What two Commands applied side by side say to their callers stays apart:
+// each one's answer holds its own actions, its ledger lines among them, and
+// a round beside them tells nobody.
+//
+// What it costs when this fails: a caller is told what another fleet's
+// command did, and its own start reads as not made.
+func TestCommandsSideBySideTellOnlyTheirOwnCaller(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry
+	was := commandRuns[names.Release]
+	t.Cleanup(func() { commandRuns[names.Release] = was })
+	both := make(chan struct{}, 2)
+	log := func(ledger.Line) error { return nil }
+	commandRuns[names.Release] = func(ctx context.Context, _ string, args map[string]string) int {
+		both <- struct{}{}
+		for len(both) < 2 { // each is under way before either tells
+			runtime.Gosched()
+		}
+		for range 50 {
+			_ = tee(ctx, log)(ledger.Line{Agent: args[argAgent], Action: ledger.Started})
+			tell(ctx, spec.EngineActionDone, args[argAgent], "")
+			_ = tee(t.Context(), log)(ledger.Line{Agent: "a-round's", Action: ledger.Started})
+		}
+		return 0
+	}
+	got := map[string]*spec.EngineApplied{"hub": {}, "lead": {}}
+	var wg sync.WaitGroup
+	for who, out := range got {
+		wg.Go(func() {
+			*out = doCommand(t.Context(), "", spec.EngineCommand{Command: names.Release, Caller: who, Fleet: "acme", Args: map[string]string{argAgent: who}})
+		})
+	}
+	wg.Wait()
+	for who, out := range got {
+		if len(out.Actions) != 100 {
+			t.Errorf("%s is told %d actions, want its own 100", who, len(out.Actions))
+		}
+		for _, a := range out.Actions {
+			if !strings.Contains(a.Action, who) {
+				t.Fatalf("%s is told %+v", who, a)
+			}
+		}
 	}
 }

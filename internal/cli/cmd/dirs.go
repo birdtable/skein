@@ -6,6 +6,8 @@ package cmd
 // ReadDirs again.
 
 import (
+	"context"
+
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -29,13 +31,24 @@ func ReadFolders() (paths.Dirs, int) {
 }
 
 // startFleet is a command's start on the project at file: its folders read
-// once, then openFleet. A failure has been printed, and code says how.
-func startFleet(file string) (*crew, int) {
+// once, then openFleet, for the caller ctx carries (askedBy). A failure has
+// been printed, and code says how.
+func startFleet(ctx context.Context, file string) (*crew, int) {
 	d, code := ReadFolders()
 	if code != 0 {
 		return nil, code
 	}
-	return openFleet(d, file)
+	fl, code := openFleet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	return askedBy(ctx, fl), code
+}
+
+// askedBy is fl, nil for none, run for the caller of the Command ctx
+// carries; with none it stays this process's own.
+func askedBy(ctx context.Context, fl *crew) *crew {
+	if fl != nil && commandOf(ctx) != nil {
+		fl.By = callerOf(ctx)
+	}
+	return fl
 }
 
 // FoldersOrUnread is ReadDirs' Dirs for a run that goes on past what it can't

@@ -147,7 +147,7 @@ func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 // callerOf is who runs the command of ctx, as caller names them: the caller
 // of the Command ctx carries, else this process's.
 func callerOf(ctx context.Context) string {
-	if a := carried(ctx); a != nil {
+	if a := commandOf(ctx); a != nil {
 		return cmp.Or(a.agent, formation.Operator)
 	}
 	return caller()

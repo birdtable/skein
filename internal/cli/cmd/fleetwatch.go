@@ -87,7 +87,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		con.Log("")
 		con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 		told = fl.printRound(p, told)
-		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(ctx, nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 		clocks.pruned(p.OnDiskFloor(), endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg))
 		rd.Step("feed")
 		feedRound(ctx, feed, fl)

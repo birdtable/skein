@@ -57,7 +57,7 @@ func BenchmarkAHeldFleetsRound(b *testing.B) {
 			b.Fatalf("plan: %d", code)
 		}
 		release, _ := loop.Turn(ctx, fl.Roster.Project)
-		plan.Apply(ctx, pl, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil)))
+		plan.Apply(ctx, pl, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(b.Context(), nil)))
 		endRound(ctx, release, fl, nudged, pl.OnDiskFloor(), bg)
 	}
 }

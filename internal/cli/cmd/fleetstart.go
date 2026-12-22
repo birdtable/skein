@@ -100,7 +100,7 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 	case heldBack(a):
 		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s was not started: %s", o.Name, a.Reason))))
 	case !a.Starts():
-		return queuedStart(fl, a, room)
+		return queuedStart(ctx, fl, a, room)
 	}
 	printPlan(keep)
 	if err := pluginFor(fl, keep); err != nil {
@@ -114,12 +114,12 @@ func startIn(ctx context.Context, o StartOptions) int { //nolint:gocognit // as 
 
 // queuedStart is start's answer for a start a guard holds, a: its queue
 // place and why, and room, the room made for it.
-func queuedStart(fl *crew, a plan.Action, room string) int {
+func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int {
 	con.Info("%s", a.Reason)
 	lost := ""
 	if !con.DryRun() {
 		// why it waits, as up's round logs it, with any --fresh and --account it keeps
-		if err := ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: caller(), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
+		if err := ledger.AppendContext(ctx, fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: callerOf(ctx), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
 			lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
 		} else if err != nil {
 			flags, then := "--fresh", "resumes"
@@ -158,7 +158,7 @@ func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words st
 		return "; room would be made by parking " + strings.Join(who, ", "), false
 	}
 	var parked, refused []string
-	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.Agents, fl.World.Observed, fl.deps(nil)) { //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.Agents, fl.World.Observed, fl.deps(ctx, nil)) { //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 		if r.Err != "" {
 			refused = append(refused, r.Agent+" ("+r.Err+")")
 			continue

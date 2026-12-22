@@ -5,6 +5,7 @@ package cmd
 // out, and a refusal is said as ever.
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -27,9 +28,9 @@ func (o ParkOptions) says(format string, args ...any) {
 
 // ends is the park's closing line and its code, left unsaid where o is
 // quiet.
-func (o ParkOptions) ends(e ui.Ending) int {
+func (o ParkOptions) ends(ctx context.Context, e ui.Ending) int {
 	if o.Quiet {
 		return 0
 	}
-	return closed(e)
+	return closed(ctx, e)
 }

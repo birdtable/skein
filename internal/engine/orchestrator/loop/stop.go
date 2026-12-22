@@ -104,6 +104,8 @@ type Stopping struct {
 	Handle spec.Handle
 	// Made is whether the folder is a throwaway's, which skein made for it.
 	Made bool
+	// Failed is why the stop could not begin, or ask, "" where it did.
+	Failed string
 }
 
 // A StopOutcome is how a settled stand-down ended: closed, or not, with

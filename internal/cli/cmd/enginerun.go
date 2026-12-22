@@ -107,9 +107,9 @@ func notStarted(name string, err error) int {
 
 // toldOrWritten is write, but in the worker it keeps the line as what the
 // Command did, unwritten: the command that waits writes how it ended.
-func toldOrWritten[D, L any](write func(D, L) error) func(D, L) error {
+func toldOrWritten[D, L any](ctx context.Context, write func(D, L) error) func(D, L) error {
 	return func(d D, l L) error {
-		if a := act.Load(); a != nil {
+		if a := commandOf(ctx); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
 			a.mu.Unlock()

@@ -34,7 +34,7 @@ func (standing) ListUnread(agent, why string) string {
 
 // Park closes o.Name at its prompt, and holds it parked.
 func Park(ctx context.Context, o ParkOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
@@ -74,7 +74,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
 		return code
 	}
-	if refused, err := fl.ParkAtPrompt(ctx, a, caller(), fl.read, within); err != nil {
+	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), fl.read, within); err != nil {
 		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
 			return ending.As(ending.Failed, ui.Die("%v", unheld))
 		}

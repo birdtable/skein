@@ -45,5 +45,5 @@ func workerFleet(o EngineWorkerOptions) (*crew, int) {
 	if o.Fleet == "" || !filepath.IsAbs(o.Fleet) {
 		return nil, ending.As(ending.Usage, ui.Die("--fleet is the fleet's skein.toml by its full path, not %q", o.Fleet))
 	}
-	return startFleet(o.Fleet)
+	return startFleet(rootCtx(), o.Fleet)
 }

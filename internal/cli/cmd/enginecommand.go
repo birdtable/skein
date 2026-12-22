@@ -16,7 +16,6 @@ import (
 	"os"
 	"strconv"
 	"sync"
-	"sync/atomic"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -45,30 +44,22 @@ type acting struct {
 	args                   map[string]string
 }
 
-var act atomic.Pointer[acting] //nolint:gochecknoglobals // one Command at a time, the worker's
-
-// agentEnv is who runs the command: the Command's caller in the worker,
-// and SKEIN_AGENT, which skein sets in every session it starts, otherwise.
+// agentEnv is who runs this process's command: SKEIN_AGENT, which skein sets
+// in every session it starts. A Command's caller is its context's (asker).
 func agentEnv() string {
-	if a := act.Load(); a != nil {
-		return a.agent
-	}
 	return os.Getenv("SKEIN_AGENT") //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // projectEnv is the project the caller is an agent of, as agentEnv.
 func projectEnv() string {
-	if a := act.Load(); a != nil {
-		return a.project
-	}
 	return os.Getenv("SKEIN_PROJECT") //nolint:forbidigo // the caller's project: skein sets SKEIN_PROJECT in every session it starts
 }
 
 // tee is the run log's writer log, each line it writes kept as what the
 // worker's Command did, while one is applied.
-func tee[L any](log func(L) error) func(L) error {
+func tee[L any](ctx context.Context, log func(L) error) func(L) error {
 	return func(l L) error {
-		if a := act.Load(); a != nil {
+		if a := commandOf(ctx); a != nil {
 			a.mu.Lock()
 			a.told = append(a.told, l)
 			a.mu.Unlock()
@@ -78,7 +69,7 @@ func tee[L any](log func(L) error) func(L) error {
 }
 
 // told keeps line among what the worker's Command did, with nothing written.
-func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
+func told(ctx context.Context, line any) { _ = tee(ctx, func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 
 // round takes the fleet's turn for fl's command (fleetTurn), and answers
 // its release: the turn fl's starts step out of (fl.turn).
@@ -274,7 +265,6 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}
-	defer bindActing(c.Command, a)()
 	code := run(context.WithValue(ctx, actingKey{}, a), file, c.Args)
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {

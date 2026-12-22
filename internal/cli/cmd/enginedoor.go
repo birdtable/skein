@@ -64,10 +64,10 @@ func woken(ctx context.Context, fl *crew) (*crew, int) {
 // it. A person's stop of the whole fleet, stop --all, has the Engine let it
 // go first, as the stop's intent: the stand-downs that follow are the
 // command's own.
-func stopsFleet(o StopOptions) (*crew, int) {
-	fl, code := startFleet(o.File)
+func stopsFleet(ctx context.Context, o StopOptions) (*crew, int) {
+	fl, code := startFleet(ctx, o.File)
 	if fl != nil && o.Team == "" && len(o.Names) == 0 {
-		letFleetGo(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		letFleetGo(ctx, fl.Dirs, fl.Roster.Project)
 	}
 	return fl, code
 }

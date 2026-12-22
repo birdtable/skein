@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -43,16 +44,16 @@ func openFleetQuiet(d paths.Dirs, file string) (*crew, int, error) {
 // commandFleet is the fleet at file as a worker's Command opens it, for
 // action: a failure is said in the worker's log and told to the Command's
 // caller, its words with it, so the caller's refusal names its reason.
-func commandFleet(action, file string) (*crew, int) {
+func commandFleet(ctx context.Context, action, file string) (*crew, int) {
 	d, err := foldersOr()
 	if err != nil {
-		return nil, refusedBecause(action, ending.Failed, fmt.Errorf("could not read skein's folders: %w", err))
+		return nil, refusedBecause(ctx, action, ending.Failed, fmt.Errorf("could not read skein's folders: %w", err))
 	}
-	fl, code, err := openFleetQuiet(d, file)
+	fl, code, err := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if err != nil {
-		return nil, refusedBecause(action, ending.KindOf(code), fmt.Errorf("could not open the fleet: %w", err))
+		return nil, refusedBecause(ctx, action, ending.KindOf(code), fmt.Errorf("could not open the fleet: %w", err))
 	}
-	return fl, 0
+	return askedBy(ctx, fl), 0
 }
 
 // foldersOr is ReadFolders saying nothing: a failure is its error.
@@ -65,8 +66,8 @@ func foldersOr() (paths.Dirs, error) {
 
 // refusedBecause says err, why action was refused, in the worker's log and
 // to the Command's caller, and is the code of kind.
-func refusedBecause(action, kind string, err error) int {
+func refusedBecause(ctx context.Context, action, kind string, err error) int {
 	ui.Warn("%s: %v", action, err)
-	tell(spec.EngineActionRefused, action, err.Error())
+	tell(ctx, spec.EngineActionRefused, action, err.Error())
 	return ending.Code(kind)
 }

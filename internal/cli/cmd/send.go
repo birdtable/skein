@@ -55,7 +55,7 @@ func Release(o ReleaseOptions) int { return releaseIn(rootCtx(), o) }
 
 // releaseIn is Release for the caller, and in the environment, ctx carries.
 func releaseIn(ctx context.Context, o ReleaseOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
@@ -255,7 +255,7 @@ func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int
 	// releases it by hand.
 	release, why := wakeTurn(ctx, fl, name)
 	if why != "" {
-		told(enginecmd.Refused(name, why))
+		told(ctx, enginecmd.Refused(name, why))
 		leftHeld(ctx, fl.Dirs, fl.Roster.Project, name, why)
 		return ending.As(ending.Busy, ui.End(ui.Refused(why)))
 	}
@@ -339,13 +339,13 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 // the fleet's next round's, carries them.
 func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
-		told(enginecmd.NudgeFailed(name, err.Error()))
+		told(ctx, enginecmd.NudgeFailed(name, err.Error()))
 		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
 	}
 	left, waited, err := stillHeld(fl.Dirs, fl.Roster.Project, name)
 	if waited && err == nil && left > 0 {
 		if w := lifecycle.UntilBind(state, "", func() (int, error) { return left, nil }); w != "" {
-			told(enginecmd.Nudged(name, "it is starting: "+w))
+			told(ctx, enginecmd.Nudged(name, "it is starting: "+w))
 			return ui.End(ui.Done(name + " is starting: " + w))
 		}
 		// the hook has not taken them: an idle session may not run it, and
@@ -353,14 +353,14 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		unloaded := fmt.Sprintf("waiting in %[1]s's inbox (not read yet): %[1]s runs, and its hook has not delivered %[2]s: %[3]d still held in its inbox (its hook is not loaded, its inbox is not watched, or its session is not bound yet)", name, notes, left)
 		if done, ok := fl.ParkForNotes(ctx, name, fl.read, parkWithin); ok {
 			done = unloaded + "; " + done
-			told(enginecmd.Nudged(name, done))
+			told(ctx, enginecmd.Nudged(name, done))
 			return ui.End(ui.Done(done))
 		}
 		why := fmt.Sprintf("%s; it is not idle at its prompt, so it is not parked: its next start delivers them%s", unloaded, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
-		told(enginecmd.Refused(name, why))
+		told(ctx, enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	done := lifecycle.Taken(name, notes, left, err) + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
-	told(enginecmd.Nudged(name, done))
+	told(ctx, enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
 }
