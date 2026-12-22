@@ -17,9 +17,11 @@ package door
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -47,11 +49,16 @@ func ledgerRoutes(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
+		pick, err := pickOf(q)
+		if err != nil {
+			refused(w, err)
+			return
+		}
 		w.Header().Set("Trailer", spec.EngineLedgerEnd)
 		w.Header().Set("Content-Type", "application/x-ndjson")
 		sent := &counted{w: w}
 		if rows != nil { // nil is a fleet with no database: no line, whole
-			if err := rows.LedgerAfter(r.Context(), q.Get(spec.EngineMachineQuery), after, sent); err != nil {
+			if err := sendLedger(r.Context(), rows, q.Get(spec.EngineMachineQuery), after, pick, sent); err != nil {
 				if sent.n == 0 {
 					w.Header().Del("Trailer")
 					refused(w, err)
@@ -75,6 +82,35 @@ func afterOf(q url.Values) (uint64, error) {
 		return 0, fmt.Errorf("%w: after is a seq of one machine's chain, so it is a number and the request names the machine", ErrInvalid)
 	}
 	return n, nil
+}
+
+// pickedRows are rows that read the lines of a pick alone; others send the
+// whole chain, which its reader picks from.
+type pickedRows interface {
+	LedgerPicked(ctx context.Context, machine string, pick spec.LedgerPick, w io.Writer) error
+}
+
+// sendLedger writes rows' lines to w: those of pick where it asks for some
+// and the rows can read them alone, else the chain past after.
+func sendLedger(ctx context.Context, rows Rows, machine string, after uint64, pick spec.LedgerPick, w io.Writer) error {
+	if p, ok := rows.(pickedRows); ok && (!pick.Since.IsZero() || len(pick.Actions) > 0) {
+		return p.LedgerPicked(ctx, machine, pick, w)
+	}
+	return rows.LedgerAfter(ctx, machine, after, w)
+}
+
+// pickOf is the query's since and action; a since that is no time is
+// ErrInvalid.
+func pickOf(q url.Values) (spec.LedgerPick, error) {
+	pick := spec.LedgerPick{Actions: q[spec.EngineActionQuery]}
+	if v := q.Get(spec.EngineSinceQuery); v != "" {
+		at, err := time.Parse(time.RFC3339Nano, v)
+		if err != nil {
+			return spec.LedgerPick{}, fmt.Errorf("%w: since is a time, as RFC 3339 writes it", ErrInvalid)
+		}
+		pick.Since = at
+	}
+	return pick, nil
 }
 
 // counted is w, and how many bytes went through it.

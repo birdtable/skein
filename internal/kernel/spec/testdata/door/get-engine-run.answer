@@ -6,6 +6,8 @@ at_login bool
 gap *spec.EngineGap omitempty
 gap.from time.Time
 gap.to time.Time
+needed_by string omitempty
+rests_at *time.Time omitempty
 databases []spec.EngineDatabase
 databases[].name string
 databases[].memory []spec.MemoryTag
@@ -53,6 +55,7 @@ processes[].rounds[].children int64
 processes[].rounds[].starts map[string]int64 omitempty
 processes[].rounds[].unread []string omitempty
 processes[].rounds[].failed string omitempty
+processes[].rounds[].waits string omitempty
 processes[].served []spec.EngineRound omitempty
 processes[].served[].at time.Time
 processes[].served[].why string
@@ -70,6 +73,7 @@ processes[].served[].children int64
 processes[].served[].starts map[string]int64 omitempty
 processes[].served[].unread []string omitempty
 processes[].served[].failed string omitempty
+processes[].served[].waits string omitempty
 processes[].audit *spec.EngineAudit omitempty
 processes[].audit.audits int
 processes[].audit.last_at *time.Time omitempty

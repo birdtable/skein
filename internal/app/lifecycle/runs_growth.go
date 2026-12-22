@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Runs is what the ledger gained in the last hour for a roster's project:
@@ -30,7 +31,7 @@ func RunsGrowth(d paths.Dirs, project string, limit int, now time.Time) Runs {
 	if project == "" {
 		return out
 	}
-	lines, _, err := ledger.Read(d, project)
+	lines, _, err := ledger.ReadPick(d, project, spec.LedgerPick{Since: now.Add(-time.Hour)})
 	if err != nil {
 		out.Unread = err.Error()
 		return out

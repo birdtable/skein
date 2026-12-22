@@ -78,7 +78,7 @@ func Run(runtime, event, guard string, d Deps) int {
 	}
 	if asked {
 		if d.Handed != nil {
-			if code, why, ok := refusedWith(d.Handed.Err()); ok {
+			if code, why, ok := refusedWith(d.Handed.Err(), d); ok {
 				return unanswered(event, guard, code, why, nil, d) // known as it was handed, however late this is
 			}
 		}

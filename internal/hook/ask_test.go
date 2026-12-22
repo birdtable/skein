@@ -5,7 +5,9 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -77,5 +79,27 @@ func TestAQuestionOfTheHooksOwnIsNotAnswered(t *testing.T) { //nolint:parallelte
 	}
 	if len(x.events) != 0 || len(x.bindings) != 0 {
 		t.Errorf("it recorded %v and bound %d", x.kinds(), len(x.bindings))
+	}
+}
+
+// A question the Engine's port asks alone is answered as the hook program
+// answers alone: the step's lines say how long the Engine was waited for.
+//
+// What it costs when this fails: a call let through by a slow Engine is
+// recorded as one the Engine judged (R5).
+func TestAQuestionAskedAloneIsMarkedSo(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
+	got, err := Answer(t.Context(), spec.HookAsk{ID: "q1", Runtime: Runtime, Event: EvPreToolUse, Payload: []byte(bash("ls")),
+		Caller: spec.HookCaller{Project: "acme", Agent: "builder-2"}, AloneAfter: 1500 * time.Millisecond}, x.d, nil)
+	if err != nil || got.Decision != spec.HookAllow || got.Exit != 0 {
+		t.Fatalf("it answered %+v, %v", got, err)
+	}
+	if len(x.events) == 0 {
+		t.Fatal("no line was recorded")
+	}
+	for _, e := range x.events {
+		if e.Data[keyAlone] != int64(1500) || e.Data[keyCode] != string(reasons.CauseEngineSlow) {
+			t.Errorf("%s is marked %v, %v", e.Kind, e.Data[keyAlone], e.Data[keyCode])
+		}
 	}
 }

@@ -235,6 +235,27 @@ func (e *Engine) whole(ctx context.Context, d paths.Dirs, project string) (chain
 	return c, nil
 }
 
+// LinesPick is this machine's lines of pick, asked of skein-engine for them
+// alone where its client can, else the whole chain. It leaves the place the
+// whole chain is held at: what it reads is no run of the chain.
+func (e *Engine) LinesPick(d paths.Dirs, project string, pick spec.LedgerPick) ([]Line, int, error) {
+	if err := named(d, project); err != nil {
+		return nil, 0, err
+	}
+	p, ok := e.Reads(d.State).(spec.EnginePicker)
+	if !ok {
+		return e.Lines(d, project)
+	}
+	var b bytes.Buffer
+	engineAsks.Add(1)
+	if err := p.LedgerPicked(context.Background(), project, e.Machine(), pick, &b); err != nil { //nolint:forbidigo // go.concurrency.1: the client bounds the read
+		return nil, 0, err
+	}
+	c := chainText(b.Bytes())
+	engineLines.Add(int64(len(c.lines) + c.bad))
+	return c.lines, c.bad, nil
+}
+
 // keep is where the chain key stands now. The caller holds e.mu.
 func (e *Engine) keep(key [2]string, at place) {
 	if e.held == nil {

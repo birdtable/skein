@@ -33,6 +33,7 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 	defer tick.Stop()
 	last := map[string]time.Time{}
 	for {
+		f.tidying.Store(true) // the engine does not rest under it (rest.go)
 		for name, db := range f.databases() {
 			rule, err := c.Sweep(name)
 			if err != nil {
@@ -49,6 +50,7 @@ func (f *Fleets) sweeping(ctx context.Context, c Config, now func() time.Time) {
 			f.sweep(ctx, c, name, db, rule, now())
 		}
 		f.sweepMachine(ctx, c, last, now)
+		f.tidying.Store(false)
 		select {
 		case <-ctx.Done():
 			return

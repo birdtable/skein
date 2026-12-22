@@ -247,6 +247,11 @@ type where struct {
 // something in it: a line that is not a watch's own, a ledger cut short or a
 // line that does not read.
 func since(read Ledger, was where) (where, bool) {
+	return sinceBut(read, was, func(action string) bool { return action == spec.LedgerWatch })
+}
+
+// sinceBut is since with the lines that apply nothing the ones still says.
+func sinceBut(read Ledger, was where, still func(action string) bool) (where, bool) {
 	tail, total, bad, err := read(was.lines)
 	if err != nil {
 		return where{err: err}, false
@@ -256,7 +261,7 @@ func since(read Ledger, was where) (where, bool) {
 		return now, true
 	}
 	for _, l := range tail {
-		if l.Action != spec.LedgerWatch {
+		if !still(l.Action) {
 			return now, true
 		}
 	}

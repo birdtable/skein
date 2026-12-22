@@ -1,1 +1,0 @@
-The Engine can answer a session's http hook on a port, off unless `[engine] http_hook` names one. No session skein starts asks there yet, so a person would notice nothing; the change that has them ask carries the note.

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -66,6 +67,12 @@ type Fleets struct {
 	// timed is told, without waiting, each time a fleet's timers may have
 	// moved: one set or dropped, or its database opened (clock.go).
 	timed chan struct{}
+	// listed is told, without waiting, each time the fleets that have a
+	// worker may have moved: one owned, let go or reached, its environment
+	// changed, or the list's database restored (listMoved). behind is a
+	// let-go left for once no database is being read whole (caughtUp).
+	listed chan struct{}
+	behind bool
 	// fresh is told, without waiting, each time a fleet's database is
 	// opened, so its unsent events' folder is watched (unsent.go).
 	fresh chan struct{}
@@ -95,6 +102,13 @@ type Fleets struct {
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex
+	// tidying is whether the sweep runs now, a compaction among its work,
+	// and need what the last ask of the rest found (rest.go).
+	tidying atomic.Bool
+	need    atomic.Pointer[need]
+	// lastRound is the last round a fleet's worker told, nil where the
+	// engine runs no worker.
+	lastRound func(fleet string) (spec.EngineRound, bool)
 
 	// stream is the owned fleets' commits, as each one's writer announces
 	// them (stream.go).
@@ -107,7 +121,7 @@ func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]string{}, reached: map[string]spec.Fleet{}}
 	f.stream = newStream(f.ownedNames)
-	f.taken, f.timed, f.fresh = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
+	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }
 
@@ -133,6 +147,7 @@ func (f *Fleets) Reach(name, file string, env map[string]string) error {
 	}
 	if _, ok := f.reached[name]; !ok {
 		f.reached[name] = spec.Fleet{Name: name, File: file, Env: maps.Clone(env)}
+		f.listMoved()
 	}
 	return nil
 }
@@ -144,8 +159,24 @@ func (f *Fleets) tellsKept(tell func(fleet string)) {
 	f.keptMoved = tell
 }
 
-// moved tells keptMoved that name is owned now, or let go; f.mu is held.
+// listMoved wakes the workers' reading of the fleets, without waiting on it.
+func (f *Fleets) listMoved() { tellNow(f.listed) }
+
+// caughtUp wakes the workers' reading where it left a let-go for later, as
+// what held the databases open ends; neither lock is held.
+func (f *Fleets) caughtUp() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.behind {
+		f.behind = false
+		f.listMoved()
+	}
+}
+
+// moved tells keptMoved, and the workers' reading, that name is owned now,
+// or let go; f.mu is held.
 func (f *Fleets) moved(name string) {
+	f.listMoved()
 	if f.keptMoved != nil {
 		f.keptMoved(name)
 	}
@@ -186,6 +217,7 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 			}
 		}
 		f.env[fl.Name] = maps.Clone(fl.Env)
+		f.listMoved()
 	}
 	return f.list(), nil
 }
@@ -251,8 +283,8 @@ func (f *Fleets) restore(listed []spec.Fleet, say func(format string, a ...any))
 // owned, with the environment it was listed with; one owned and off the
 // list, or listed with another roster, is let go, its database closed; an
 // owned one's environment is the list's. While a backup runs, which holds
-// the databases open, a let-go is left to a later reading, never waited
-// for: the workers' reading is this one. A list that can't be read changes
+// the databases open, a let-go is left to the reading its end wakes, never
+// waited for: the workers' reading is this one. A list that can't be read changes
 // nothing, and a listed fleet that can't be owned stays listed; each is
 // told to say once, until it changes.
 func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format string, a ...any)) {
@@ -287,6 +319,7 @@ func (f *Fleets) letGoUnlisted(byName map[string]spec.Fleet, say func(format str
 			continue
 		}
 		if !idle {
+			f.behind = true
 			continue
 		}
 		delete(f.owned, name)
@@ -353,6 +386,7 @@ func (f *Fleets) closeOne(name string) error {
 // database. A fleet not owned is refused. A database that fails to close, or a
 // list it can't be taken off, is said, and the fleet is let go all the same.
 func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
+	defer f.caughtUp()
 	f.copying.Lock()
 	defer f.copying.Unlock()
 	f.mu.Lock()
