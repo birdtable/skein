@@ -94,7 +94,7 @@ type roundStatus struct {
 func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, plan.Due, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, now)
-	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread}, now)
+	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread, QuietUnread: g.quietUnread}, now)
 	return sent, g.due, err
 }
 
@@ -145,6 +145,8 @@ type fleet struct {
 	// contextUnread is the running agents whose context was not read, which
 	// is not one read and low, and the agents whose state was not read
 	contextUnread map[string]bool
+	// quietUnread is the idle agents whose folder the round left unread
+	quietUnread map[string]bool
 }
 
 // gatherFleet is what the report and the watch read of f, with st its
@@ -173,7 +175,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		g.gatherAgent(ctx, r, a, byName[a.Name])
 	}
 	stalled := append(g.findings, jobRunFindings(ctx, st.dirs, f, mc.Jobs, now)...)
-	g.findings, g.unread = watch.Quiet(ctx, f, r.watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, After: mc.Notify.QuietDuration(), Now: now}, stalled), append(g.unread, r.jobsUnread...)
+	g.findings, g.quietUnread = watch.Quiet(ctx, f, r.watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Of: st.of, After: mc.Notify.QuietDuration(), Now: now}, stalled)
+	g.unread = append(g.unread, r.jobsUnread...)
 	g.assessLeads(st.dirs, f, byName, r.watchAgents, r.members, now)
 	return g
 }

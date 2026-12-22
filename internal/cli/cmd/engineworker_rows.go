@@ -8,6 +8,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -36,24 +37,34 @@ func workerRows(ctx context.Context, fl *crew, cost *engine.Rounds) loop.RowSend
 // sender, so in the Engine's worker, the chain is anchored when due, and
 // where the round applied its plan its rows are sent, its queue and its
 // timer among them, and then what the machine was given and
-// the starts it holds.
+// the starts it holds. A round of some agents sends the rows of those, and
+// leaves the anchoring, what the machine was given and the memory sample to
+// the next round of the whole fleet.
 func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 	var rows, chain ui.Told
-	give, hold := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), sampling(holdsAfter(ctx), sampleAfter(ctx))
+	give, hold, sample := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired)), holdsAfter(ctx), sampleAfter(ctx)
 	return func(_ string, p plan.Plan, err error) {
 		c := *fl
 		if c.Rows == nil {
 			return
 		}
-		if ctx.Err() == nil {
+		whole := len(c.of) == 0
+		if ctx.Err() == nil && whole {
 			failed := anchoring.Fleet{Setting: anchoring.Setting(c.Roster.Anchoring().Setting()), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
 			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 		}
 		if err == nil {
-			failed := c.Rows.After(ctx, c.Now(), loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), loop.QueueOf(p), plan.Floor)
+			// a sight is a sign of life: only of an agent the round read
+			seen := slices.DeleteFunc(loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), func(s spec.AgentSight) bool { return !c.readNow(s.Agent) })
+			failed := c.Rows.After(ctx, c.Now(), seen, loop.QueueOf(p), plan.Floor)
 			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's rows, which the next round sends again: %s", "the Engine is sent the round's rows again")
-			give(c)
+			if whole {
+				give(c)
+			}
 			hold(c, p)
+			if whole {
+				sample(c)
+			}
 		}
 	}
 }

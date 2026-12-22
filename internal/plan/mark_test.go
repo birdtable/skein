@@ -61,17 +61,18 @@ func TestTriggersWithinTheGapAreOneRound(t *testing.T) {
 		trig := make(chan string, 4)
 		rounds := make(chan string, 16)
 		w := &Watcher{Floor: time.Hour, Gap: Gap,
-			Triggers: []Trigger{func(ctx context.Context, ch chan<- string) {
+			Triggers: []Trigger{func(ctx context.Context, ch chan<- Event) {
 				for {
 					select {
 					case <-ctx.Done():
 						return
 					case why := <-trig:
-						send(ctx, ch, why)
+						send(ctx, ch, Event{Why: why})
 					}
 				}
 			}},
-			Round: func(_ context.Context, why string) (Plan, error) {
+			Round: func(_ context.Context, wake Wake) (Plan, error) {
+				why := wake.Why
 				rounds <- why
 				return Plan{}, nil
 			}}

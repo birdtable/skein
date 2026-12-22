@@ -94,13 +94,16 @@ type Outside struct {
 	// ContextUnread is the agents whose context the round did not read
 	// (watch.Deps.ContextUnread).
 	ContextUnread map[string]bool
+	// QuietUnread is the agents whose folder the round left unread
+	// (watch.Deps.QuietUnread).
+	QuietUnread map[string]bool
 }
 
 // Watch is a round's watch step: each finding told to its lead and its
 // senders and, where to.Notify routes it, to a person, once per episode as
 // to.Notices remember, so a long wait is not told again each round.
 func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, to Outside, now time.Time) ([]watch.Sent, error) {
-	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify, Only: to.Only, ContextUnread: to.ContextUnread}
+	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify, Only: to.Only, ContextUnread: to.ContextUnread, QuietUnread: to.QuietUnread}
 	if to.Unattended != nil {
 		deps.Unattended, deps.Tell = to.Unattended(ctx)
 	}

@@ -44,7 +44,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {
 	ctx = r.at.Within(ctx)
 	l := sessions(ctx, r.fl.Homes)
-	rep := statusRead{dirs: r.fl.Dirs, ledger: r.fl.ledger}.report(ctx, r.fl.Roster, l.Reads)
+	rep := statusRead{dirs: r.fl.Dirs, ledger: r.fl.ledger, of: r.of}.report(ctx, r.fl.Roster, l.Reads)
 	if len(r.fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, r.fl.Homes)) {
 		for i := range rep.Agents {
 			rep.Agents[i].State, rep.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")
@@ -55,13 +55,38 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 		markPane(a, hold, err)
 	}
 	blind(&rep, l.NoList)
-	readFleetUse(ctx, r.fl, &rep)
+	named := rep.Agents
+	if len(r.of) > 0 {
+		rep = r.merged(rep)
+		readContexts(ctx, r.fl.Roster, &rep, r.fl.Homes, fleetNow(), contextLimits(r.fl.Dirs, r.fl.Roster))
+	} else {
+		readFleetUse(ctx, r.fl, &rep)
+	}
 	r.fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList, Partial: loop.PartOf(rep.hooksUnread, rep.Unread)}
-	for _, a := range rep.Agents {
+	for _, a := range named {
 		out.Agents = append(out.Agents, loop.Seen{Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
 			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince})
 	}
+	return out
+}
+
+// merged is the status before this read with each agent of now, the ones
+// read, in place of its own, and what now left unread.
+func (r reading) merged(now StatusReport) StatusReport {
+	by := make(map[string]AgentStatus, len(now.Agents))
+	for _, a := range now.Agents {
+		by[a.Name] = a
+	}
+	out := r.was
+	out.Agents = slices.Clone(r.was.Agents)
+	for i, a := range out.Agents {
+		if n, ok := by[a.Name]; ok {
+			out.Agents[i] = n
+		}
+	}
+	out.of = r.fl.of
+	out.hooksUnread, out.cands, out.NoList, out.Unread = now.hooksUnread, now.cands, now.NoList, now.Unread
 	return out
 }
 

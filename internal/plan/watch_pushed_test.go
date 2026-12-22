@@ -13,8 +13,8 @@ import (
 )
 
 // A move starts a round only where the plan reads what moved: a ledger line
-// of any action but the watch's own, a guard's answer and the Engine's
-// keeping; a session's start, end, turn's end or wait; and the Engine's word
+// of any action but the watch's own, a guard's answer, a job's slot let go and
+// the Engine's keeping; a session's start, end, turn's end or wait; and the Engine's word
 // to read the fleet again. A tool call, a turn's start, a sample and the
 // rows a round writes start none, and the round's why names the agent.
 //
@@ -33,6 +33,7 @@ func TestAMoveStartsARoundOnlyWhereThePlanReadsIt(t *testing.T) {
 		{spec.Moved{Table: spec.MovedLedger, What: spec.LedgerWatch}, ""},
 		{spec.Moved{Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerDecision}, ""},
 		{spec.Moved{Table: spec.MovedLedger, What: spec.LedgerSwept}, ""},
+		{spec.Moved{Table: spec.MovedLedger, What: "job taken"}, ""},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolTurnEnd}, "changed: the session of builder-2, turn.end"},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolSessionEnd}, "changed: the session of builder-2, session.end"},
 		{spec.Moved{Table: spec.MovedEvents, Agent: "builder-2", What: spec.SpoolToolBefore}, ""},
@@ -78,12 +79,13 @@ func TestTheWatchFollowsTheEnginesStreamAndFollowsItAgain(t *testing.T) {
 		first <- spec.Moved{Project: "tidy", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerStarted, Cursor: spec.StreamCursor{Run: "r", Seq: 2}}
 		first <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerParked, Cursor: spec.StreamCursor{Run: "r", Seq: 3}}
 		close(first)
-		ch := make(chan string, 8)
+		ch := make(chan Event, 8)
 		go trigger(ctx, ch)
-		want := []string{"changed: hub parked", "the Engine's stream ended", "the Engine's stream could not be followed: skein-engine is down"}
+		want := []Event{{Agent: "hub", What: spec.LedgerParked, Why: "changed: hub parked"},
+			{Why: "the Engine's stream ended"}, {Why: "the Engine's stream could not be followed: skein-engine is down"}}
 		for _, w := range want {
 			if got := <-ch; got != w {
-				t.Fatalf("fired %q, want %q", got, w)
+				t.Fatalf("fired %+v, want %+v", got, w)
 			}
 		}
 		<-streams
@@ -94,7 +96,7 @@ func TestTheWatchFollowsTheEnginesStreamAndFollowsItAgain(t *testing.T) {
 		}
 		select {
 		case got := <-ch:
-			t.Errorf("fired %q with nothing moved", got)
+			t.Errorf("fired %+v with nothing moved", got)
 		default:
 		}
 	})
@@ -126,7 +128,7 @@ func TestAFleetWhereNothingMovesRunsNoRoundBetweenSafetyRounds(t *testing.T) {
 				rounds := 0
 				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second, nil)}, Gap: Gap,
 					Every: func() time.Duration { return c.every },
-					Round: func(context.Context, string) (Plan, error) { mu.Lock(); rounds++; mu.Unlock(); return Plan{}, nil }}
+					Round: func(context.Context, Wake) (Plan, error) { mu.Lock(); rounds++; mu.Unlock(); return Plan{}, nil }}
 				done := make(chan error)
 				go func() { done <- w.Run(ctx) }()
 				for i := range 25 * 60 / 5 { // 25 minutes of an agent at work, a move every 5 s
@@ -215,7 +217,8 @@ func TestAnEndInOneFleetWakesAnotherFleetsQueueWithinASecond(t *testing.T) {
 				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "tidy", time.Second, waiting.Load)}, Gap: Gap,
 					Every:  func() time.Duration { return NoFloor },
 					Rounds: func(_ string, p Plan, _ error) { waiting.Store(p.OnMachineRoom()) },
-					Round: func(_ context.Context, why string) (Plan, error) {
+					Round: func(_ context.Context, wake Wake) (Plan, error) {
+						why := wake.Why
 						rounds <- why
 						return c.plan, nil
 					}}

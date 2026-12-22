@@ -81,6 +81,9 @@ const (
 	// and Compacted. No plan reads either.
 	LedgerSwept     = "swept"
 	LedgerCompacted = "compacted"
+	// LedgerJobTaken is one hold of a heavy job's slot, written as skein job
+	// lets it go. It names no agent.
+	LedgerJobTaken = "job taken"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:
