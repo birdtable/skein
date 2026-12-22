@@ -27,15 +27,19 @@ type StartOptions struct {
 	Account string
 }
 
-// Start starts one declared agent, inside the checks on a start (R4).
-func Start(o StartOptions) int {
-	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
+// Start starts one declared agent, inside the checks on a start (R4), from a
+// person's or an agent's own shell.
+func Start(o StartOptions) int { return startIn(rootCtx(), o) }
+
+// startIn is Start for the caller, and in the environment, ctx carries.
+func startIn(ctx context.Context, o StartOptions) int {
+	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}
 	if o.Branch != "" {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees: check the branch out in its folder, then start it"))
 	}
-	fl, code := startsFleet(o)
+	fl, code := startsFleet(ctx, o)
 	if fl == nil {
 		return code
 	}
@@ -50,10 +54,9 @@ func Start(o StartOptions) int {
 		}
 		return ending.As(ending.Usage, ui.Die("%s", msg))
 	}
-	if code := mayAct(fl, names.Start, o.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.Start, o.Name); code != 0 {
 		return code
 	}
-	ctx := context.Background()
 	parked := parkedHold(fl, o.Name)
 	if !con.DryRun() {
 		if code := liftHolds(ctx, fl, []string{o.Name}); code != 0 {

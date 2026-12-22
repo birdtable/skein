@@ -38,7 +38,7 @@ func hex4() string {
 // Run starts a throwaway instance of a kind, queued up to --wait, until
 // ctx ends: the command tree's, which a signal ends, or the worker's.
 func Run(ctx context.Context, o RunOptions) int {
-	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
+	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}
 	return run(ctx, o)
@@ -48,7 +48,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	if o.Branch != "" {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees"))
 	}
-	fl, code := openFleetOn(o.File, o.Account)
+	fl, code := openFleetOn(ctx, o.File, o.Account)
 	if fl != nil {
 		fl, code = runningIf(o.Wait > 0)(woken(ctx, fl)) // the plan reads the ledger, which the Engine keeps
 	}

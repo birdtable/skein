@@ -25,20 +25,20 @@ var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // t
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
 // that plans a round, not a watch and not the plan's JSON, finds the
 // Engine up (wakeEngine), and makes its one round itself.
-func upsFleet(o PlanOptions) (*crew, int) {
-	fl, code := openFleetOn(o.File, o.Account)
+func upsFleet(ctx context.Context, o PlanOptions) (*crew, int) {
+	fl, code := openFleetOn(ctx, o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		return woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return woken(ctx, fl)
 	}
 	return fl, code
 }
 
 // startsFleet is start's fleet, opened as openFleetOn opens it. A person's
 // start that is not the plan's JSON finds the Engine up (wakeEngine).
-func startsFleet(o StartOptions) (*crew, int) {
-	fl, code := openFleetOn(o.File, o.Account)
+func startsFleet(ctx context.Context, o StartOptions) (*crew, int) {
+	fl, code := openFleetOn(ctx, o.File, o.Account)
 	if fl != nil && !o.JSON {
-		return woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return woken(ctx, fl)
 	}
 	return fl, code
 }

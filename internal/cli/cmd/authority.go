@@ -8,6 +8,7 @@ package cmd
 // caller is a person. Anything else is refused, naming who may.
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -20,18 +21,26 @@ import (
 
 // mayAct refuses, when the caller may not verb every one of
 // targets, and is 0 when it may.
-func mayAct(fl *crew, verb string, targets ...string) int {
-	if why := authority(fl, projectEnv(), agentEnv(), verb, targets); why != "" {
+func mayAct(ctx context.Context, fl *crew, verb string, targets ...string) int {
+	project, who, err := asker(ctx)
+	if err != nil {
+		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+	}
+	if why := authority(fl, project, who, verb, targets); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	return 0
 }
 
 // refuseFlagForAgent refuses, a flag that is a person's to give:
-// an agent (SKEIN_AGENT set) may not lift a limit for itself or for another.
-// It is 0 for a person.
-func refuseFlagForAgent(flag string) int {
-	if who := agentEnv(); who != "" {
+// an agent (SKEIN_AGENT set) may not lift a limit for itself or for another,
+// nor may a caller skein can't tell. It is 0 for a person.
+func refuseFlagForAgent(ctx context.Context, flag string) int {
+	_, who, err := asker(ctx)
+	if err != nil {
+		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+	}
+	if who != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is a person's to give, and %s is an agent: ask a person to run it", flag, who))))
 	}
 	return 0
@@ -39,12 +48,12 @@ func refuseFlagForAgent(flag string) int {
 
 // openFleetOn is startFleet, then --account's refusal of a label that matches
 // no home.
-func openFleetOn(file, asked string) (*crew, int) {
-	fl, code := startFleet(file)
+func openFleetOn(ctx context.Context, file, asked string) (*crew, int) {
+	fl, code := startFleet(file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return nil, code
 	}
-	if code := accountFor(fl, asked); code != 0 {
+	if code := accountFor(ctx, fl, asked); code != 0 {
 		return nil, code
 	}
 	return fl, 0
@@ -52,21 +61,21 @@ func openFleetOn(file, asked string) (*crew, int) {
 
 // personsFlags refuses, the flags only a person gives, from an
 // agent: --past-limit and --account.
-func personsFlags(pastLimit bool, account string) int {
-	if code := pastLimitFor(pastLimit); code != 0 {
+func personsFlags(ctx context.Context, pastLimit bool, account string) int {
+	if code := pastLimitFor(ctx, pastLimit); code != 0 {
 		return code
 	}
-	return accountAsked(account)
+	return accountAsked(ctx, account)
 }
 
 // accountFor refuses --account, ending refused, from an agent or for a label that
 // matches no home; asked is "" for no flag. The words of the second
 // are account.Match's.
-func accountFor(fl *crew, asked string) int {
+func accountFor(ctx context.Context, fl *crew, asked string) int {
 	if asked == "" {
 		return 0
 	}
-	if code := refuseFlagForAgent("--account"); code != 0 {
+	if code := refuseFlagForAgent(ctx, "--account"); code != 0 {
 		return code
 	}
 	if _, err := fl.found.Account(asked); err != nil {

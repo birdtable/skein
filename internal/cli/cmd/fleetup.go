@@ -23,8 +23,11 @@ import (
 
 // Up is the plan, and with --apply does it; with --watch it hands the fleet
 // to the Engine, whose worker makes its rounds, and starts no watch itself.
-func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs
-	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
+func Up(d paths.Dirs, o PlanOptions) int { return upIn(rootCtx(), d, o) }
+
+// upIn is Up for the caller, and in the environment, ctx carries.
+func upIn(ctx context.Context, d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's context and Dirs
+	if code := personsFlags(ctx, o.PastLimit, o.Account); code != 0 {
 		return code
 	}
 	if flag := watchFlag(o); flag != "" && o.Watch {
@@ -40,12 +43,12 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
 	}
 	end := runcost.Trace("step fleet open")
-	fl, code := upsFleet(o)
+	fl, code := upsFleet(ctx, o)
 	end()
 	if fl == nil {
 		return code
 	}
-	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
+	ctx, stop := proc.StopContext(ctx)
 	defer stop()
 	if o.Watch {
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)

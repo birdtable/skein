@@ -51,6 +51,9 @@ func MustBeCarried() (undo func()) {
 	return func() { mustCarry.Store(false) }
 }
 
+// Several is whether this process works for several fleets (MustBeCarried).
+func Several() bool { return mustCarry.Load() }
+
 // From is the environment ctx carries, or where it carries none the
 // process's own, which is ErrNotCarried after MustBeCarried.
 func From(ctx context.Context) (Env, error) {

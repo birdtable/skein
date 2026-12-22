@@ -94,7 +94,7 @@ func Stop(o StopOptions) int {
 	if a == nil {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, o.Name))
 	}
-	if code := mayAct(fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
 		return code
 	}
 	if code := fl.talkRefuses(ledger.WithYouStop, a.Name); code != 0 {

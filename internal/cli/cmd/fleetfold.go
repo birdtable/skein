@@ -1,25 +1,26 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/birdtable/skein/internal/plan"
 )
 
 // accountAsked refuses --account from an agent.
-func accountAsked(asked string) int {
+func accountAsked(ctx context.Context, asked string) int {
 	if asked == "" {
 		return 0
 	}
-	return refuseFlagForAgent("--account")
+	return refuseFlagForAgent(ctx, "--account")
 }
 
 // pastLimitFor refuses --past-limit from an agent.
-func pastLimitFor(asked bool) int {
+func pastLimitFor(ctx context.Context, asked bool) int {
 	if !asked {
 		return 0
 	}
-	return refuseFlagForAgent("--past-limit")
+	return refuseFlagForAgent(ctx, "--past-limit")
 }
 
 // only is fl's world with every agent but name left as it is: start

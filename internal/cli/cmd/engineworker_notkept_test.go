@@ -146,7 +146,7 @@ func TestANowLineIsHeldOnlyWhileTheFleetIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	dryRun(t, false)
-	fl, _ := openFleetOn(file, "")
+	fl, _ := openFleetOn(t.Context(), file, "")
 	if fl == nil {
 		t.Fatal("the fleet did not open")
 	}

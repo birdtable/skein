@@ -193,10 +193,10 @@ func turnWithin(ctx context.Context, project string, d time.Duration) (func(), b
 }
 
 // startFromArgs is start's options from a Command's args.
-func startFromArgs(_ context.Context, file string, args map[string]string) int {
-	fresh, _ := strconv.ParseBool(args["fresh"])                                                                                                   //nolint:errcheck // absent is false
-	past, _ := strconv.ParseBool(args[argPastLimit])                                                                                               //nolint:errcheck // absent is false
-	return Start(StartOptions{File: file, Name: args[argAgent], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args[accountKey]}) //nolint:contextcheck // start takes no context: it makes its own, as its command does
+func startFromArgs(ctx context.Context, file string, args map[string]string) int {
+	fresh, _ := strconv.ParseBool(args["fresh"])     //nolint:errcheck // absent is false
+	past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
+	return startIn(ctx, StartOptions{File: file, Name: args[argAgent], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args[accountKey]})
 }
 
 // runFromArgs is run's options from a Command's args: one try, no wait.

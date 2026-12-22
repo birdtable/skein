@@ -53,7 +53,7 @@ func StopFleet(o StopOptions) int {
 	for _, a := range agents {
 		targets = append(targets, a.Name)
 	}
-	if code := mayAct(fl, names.Stop, targets...); code != 0 {
+	if code := mayAct(ctx, fl, names.Stop, targets...); code != 0 {
 		return code
 	}
 	if code := fl.talkRefuses(ledger.WithYouStop, targets...); code != 0 {

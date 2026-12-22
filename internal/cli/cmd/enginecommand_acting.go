@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"context"
+	"errors"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -22,6 +24,24 @@ func bindActing(command string, a *acting) func() {
 	}
 	act.Store(a)
 	return func() { act.Store(nil) }
+}
+
+// errNoCaller is a command, in a process of several fleets, whose context
+// names no caller.
+var errNoCaller = errors.New("skein can't tell who asked for this, so nothing was done: the work carries no command's caller")
+
+// asker is who runs the command of ctx, and the project they are an agent
+// of, "" for a person: the caller of the Command ctx carries, else this
+// process's own session. In a process of several fleets there is no such
+// session, and a context with no Command is errNoCaller, never a person.
+func asker(ctx context.Context) (project, agent string, err error) {
+	if a, ok := ctx.Value(actingKey{}).(*acting); ok && a != nil {
+		return a.project, a.agent, nil
+	}
+	if environ.Several() {
+		return "", "", errNoCaller
+	}
+	return projectEnv(), agentEnv(), nil
 }
 
 // logNowCaller is who writes a NOW line, with the Command's acting where the

@@ -1,0 +1,59 @@
+package cmd
+
+import (
+	"context"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/environ"
+	"github.com/birdtable/skein/internal/kernel/names"
+)
+
+// Two fleets' Commands applied side by side in one process are each asked
+// by the caller its own context names: an agent's start of another and its
+// --past-limit are refused by that agent's name, with nothing of the
+// process's saying who asks. One whose context names no caller is refused
+// in a process of several fleets, and is not taken for a person's.
+//
+// What it costs when this fails: an agent starts, stops or lifts the limit
+// for any agent of the fleet by asking through the Engine, as a person may.
+func TestACommandsCallerIsReadFromItsContext(t *testing.T) { //nolint:paralleltest // serial: it says the process works for several fleets, and swaps the dry run, the package's own
+	p := newProject(t, `project = "acme"
+skein = "0.1"
+launcher = "tmux"
+cap = 4
+
+[agents]
+hub = { kind = "builder", repo = "me/acme" }
+builder-1 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
+builder-2 = { kind = "builder", repo = "me/acme", reports_to = "hub" }
+`)
+	dryRun(t, false)
+	ctx := environ.With(t.Context(), "", nil)
+	asked := context.WithValue(ctx, actingKey{}, &acting{agent: "builder-2", project: "acme"})
+	t.Cleanup(environ.MustBeCarried())
+	unknown := errNoCaller.Error()
+	limit, other := map[string]string{argAgent: "builder-2", argPastLimit: "true"}, map[string]string{argAgent: "builder-1"}
+	for _, c := range []struct {
+		name, command string
+		ctx           context.Context
+		args          map[string]string
+		want          string
+	}{
+		{"an agent's start of another", names.Start, asked, other, "builder-2 may start only itself"},
+		{"an agent's past-limit start", names.Start, asked, limit, "--past-limit is a person's to give, and builder-2 is an agent"},
+		{"an agent's past-limit up", names.Up, asked, limit, "--past-limit is a person's to give, and builder-2 is an agent"},
+		{"nobody's start", names.Start, ctx, other, unknown},
+		{"nobody's past-limit up", names.Up, ctx, limit, unknown},
+		{"nobody's park", names.Park, ctx, other, unknown},
+	} {
+		out, code := capture(t, func() int { return commandRuns[c.command](c.ctx, p.file, c.args) })
+		if code != ending.Code(ending.Refused) {
+			t.Errorf("%s: exit %d, want refused\n%s", c.name, code, out)
+		}
+		says(t, c.name, out, c.want)
+	}
+	if n := p.starts(); len(n) != 0 {
+		t.Errorf("it started %v", n)
+	}
+}

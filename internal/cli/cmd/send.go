@@ -51,7 +51,10 @@ type SendOptions struct {
 
 // Release delivers the notes held for one agent: through its hook when it
 // runs, as its first prompt when it is started or resumed for them.
-func Release(o ReleaseOptions) int {
+func Release(o ReleaseOptions) int { return releaseIn(rootCtx(), o) }
+
+// releaseIn is Release for the caller, and in the environment, ctx carries.
+func releaseIn(ctx context.Context, o ReleaseOptions) int {
 	fl, code := startFleet(o.File)
 	if fl == nil {
 		return code
@@ -59,7 +62,7 @@ func Release(o ReleaseOptions) int {
 	if code := declared(fl, o.Name); code != 0 {
 		return code
 	}
-	return wake(fl, o.Name, 0, false)
+	return wake(ctx, fl, o.Name, 0, false)
 }
 
 // Send posts a note to one agent's inbox, from whoever runs it, and wakes
@@ -143,7 +146,7 @@ func Send(o SendOptions) int {
 			con.Info("%s", heldWords(o.Name, with))
 			return 0
 		}
-		return wake(fl, o.Name, 1, false)
+		return wake(rootCtx(), fl, o.Name, 1, false)
 	}
 	if n.Ticket != "" {
 		if code := replaceHeld(fl.Dirs, fl.Roster.Project, o.Name, &n); code != 0 {
@@ -166,7 +169,7 @@ func Send(o SendOptions) int {
 	if rate.KeptHeld(context.Background(), fl.Dirs, v, text, n.Ticket) { //nolint:forbidigo // as the count's
 		return 0
 	}
-	return wake(fl, o.Name, 0, true)
+	return wake(rootCtx(), fl, o.Name, 0, true)
 }
 
 // wouldReplace says, in a dry run, which held notes from the same sender on
@@ -246,8 +249,7 @@ func (fl *crew) hold(release func()) func() {
 // send's note in the inbox, which the wake is for whether or not the rest
 // can be counted (pendingRead). What it applies goes to the Engine's worker
 // as release's Command, send's wake too.
-func wake(fl *crew, name string, more int, posted bool) int {
-	ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+func wake(ctx context.Context, fl *crew, name string, more int, posted bool) int {
 	// A note left in the inbox is the fleet's next round's to deliver,
 	// which nudges a running agent and starts a stopped one, so nobody
 	// releases it by hand.

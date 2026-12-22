@@ -185,7 +185,7 @@ func stopFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if a.Name == "" {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, args["agent"]))
 	}
-	if code := mayAct(fl, names.Stop, a.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.Stop, a.Name); code != 0 {
 		return code
 	}
 	if args[argStep] == stepClose {

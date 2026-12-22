@@ -136,16 +136,16 @@ func commandDoor(fl *crew) spec.EngineDoor {
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
 	names.Start: startFromArgs,
-	names.Release: func(_ context.Context, file string, args map[string]string) int {
-		return Release(ReleaseOptions{File: file, Name: args[argAgent]})
+	names.Release: func(ctx context.Context, file string, args map[string]string) int {
+		return releaseIn(ctx, ReleaseOptions{File: file, Name: args[argAgent]})
 	},
-	names.Up: func(_ context.Context, file string, args map[string]string) int {
+	names.Up: func(ctx context.Context, file string, args map[string]string) int {
 		d, code := ReadFolders()
 		if code != 0 {
 			return code
 		}
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
-		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+		return upIn(ctx, d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
 	names.Run: runFromArgs, names.Park: parkFromArgs, logNowCommand: logNowFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
