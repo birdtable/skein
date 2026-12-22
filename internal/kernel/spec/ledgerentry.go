@@ -58,3 +58,8 @@ const (
 	// and the question's id, once for each question.
 	LedgerDecision = "decision"
 )
+
+// LedgerNotes is whether action is a line a posted note leaves: the note, or
+// the count of one from outside the agent's chain and lanes. It moves the
+// agent's inbox alone, and says nothing of its run.
+func LedgerNotes(action string) bool { return action == LedgerSent || action == LedgerOutOfChain }

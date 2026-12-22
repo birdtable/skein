@@ -122,14 +122,18 @@ func HeldSince(lines []Line, agent string) (time.Time, bool) {
 	return spec.LedgerHeldSince(lines, agent)
 }
 
+// aside is whether a line of action says nothing of what became of its
+// agent's run: a guard's answer to it, or a note posted to it.
+func aside(action string) bool { return action == spec.LedgerDecision || spec.LedgerNotes(action) }
+
 // ClosedSince is whether agent's last line in the log is a close: its pane
 // was closed after its process exited, and nothing has started, resumed or
-// adopted it since. A guard's decision is passed over: it records an answer
-// to the agent, not what became of its run.
+// adopted it since. A guard's decision and a note are passed over (aside):
+// each records what was said to the agent, not what became of its run.
 func ClosedSince(lines []Line, agent string) bool {
 	closed := false
 	for _, l := range lines {
-		if l.Agent == agent && l.Action != spec.LedgerDecision {
+		if l.Agent == agent && !aside(l.Action) {
 			closed = l.Action == Closed
 		}
 	}
@@ -138,11 +142,12 @@ func ClosedSince(lines []Line, agent string) bool {
 
 // LastRan is when agent's last line in the log is a start, a resume or an
 // adoption, and zero when its last line is anything else or it has none: a
-// run that no line of skein's ended. A guard's decision is passed over.
+// run that no line of skein's ended. A guard's decision and a note are
+// passed over (aside).
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
-		if l.Agent != agent || l.Action == spec.LedgerDecision || l.Action == Relinked {
+		if l.Agent != agent || aside(l.Action) || l.Action == Relinked {
 			continue
 		}
 		switch l.Action {
