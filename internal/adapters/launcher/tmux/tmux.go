@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,8 +81,11 @@ func (t *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 			// The session runs and carries no label, so no List would ever
 			// find it: a start that failed would leave a session skein did
 			// not start running (R2). It has had milliseconds, nothing to
-			// save, so it is closed.
-			_, _ = t.Run(ctx, []string{"tmux", "kill-session", "-t", exact(name)}) //nolint:errcheck // the label's error is the one reported
+			// save, so it is closed, though ctx ended meanwhile. One that
+			// could not be closed runs on, and its handle says so.
+			if _, kerr := t.Run(context.WithoutCancel(ctx), []string{"tmux", "kill-session", "-t", exact(name)}); kerr != nil && exitCode(kerr) <= 0 {
+				return spec.NewHandle(t.Name(), agent, name, nil), fmt.Errorf("%w; closing the session it left: %w", err, kerr)
+			}
 			return spec.Handle{}, err
 		}
 	}

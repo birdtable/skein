@@ -28,6 +28,9 @@ func bareGoroutines() map[string]int {
 	return map[string]int{
 		"internal/kernel/step/step.go": 2, // the guard itself
 
+		// of no step: its panic is caught by step.Alone and panics again in the round that next asks
+		"internal/facts/ledger/index.go": 1,
+
 		// one process a fleet, which these are the process's own of: they go with it
 		"internal/adapters/daylog/daylog.go":  1,
 		"internal/app/engine/memory.go":       1,
@@ -41,8 +44,7 @@ func bareGoroutines() map[string]int {
 }
 
 // startsBare is how many goroutines src starts, by a go statement or a
-// group's Go, with none of step.Guard, step.Run and step.Alone in what it
-// starts.
+// group's Go, with neither step.Guard nor step.Run in what it starts.
 func startsBare(p string, src []byte) (int, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.SkipObjectResolution)
 	if err != nil {
@@ -65,11 +67,11 @@ func startsBare(p string, src []byte) (int, error) {
 	return n, nil
 }
 
-// guarded is whether n calls step.Guard, step.Run or step.Alone.
+// guarded is whether n calls step.Guard or step.Run.
 func guarded(n ast.Node) bool {
 	found := false
 	ast.Inspect(n, func(n ast.Node) bool {
-		if sel, ok := n.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Guard" || sel.Sel.Name == "Run" || sel.Sel.Name == "Alone") {
+		if sel, ok := n.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Guard" || sel.Sel.Name == "Run") {
 			if x, ok := sel.X.(*ast.Ident); ok && x.Name == "step" {
 				found = true
 			}
@@ -94,7 +96,7 @@ func TestAGoroutineOfTheLoopIsGuarded(t *testing.T) {
 		"step.Go(ctx, func() { work() })":                          0,
 		"g.Go(step.Guard(ctx, work))":                              0,
 		"go func() { got <- step.Guard(ctx, work)() }()":           0,
-		"go func() { got <- step.Alone(work) }()":                  0,
+		"go func() { _ = step.Alone(work) }()":                     1, // it ends no step, so each is named above
 		"wg.Go(func() { _ = step.Run(ctx, step.Limits{}, work) })": 0,
 	} {
 		if n, err := startsBare("planted.go", []byte("package p\nfunc f() {\n"+src+"\n}\n")); err != nil || n != want {
