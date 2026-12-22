@@ -1,0 +1,2 @@
+body: '- `skein remove` names the files git ignores in the worktree it deletes (an .env, a build folder), in its dry run and again just before. Where that list cannot be read, the worktree stays and remove says why.'
+time: 2026-12-22T15:00:00.000000+01:00

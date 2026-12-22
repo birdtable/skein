@@ -13,7 +13,7 @@ does nothing until you add `--apply`.
 | `skein team TEAM` | the agents on no team become a team under a new lead, each keeping its name, worktree, session and config |
 | `skein adopt SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein rename OLD NEW` | call an agent something else once it stands down: its roster lines, files, state, session and worktree move; its branch stays |
-| `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work and while another session works in its folder or below it, and archive what its launcher made for it |
+| `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work and while another session works in its folder or below it, and archive what its launcher made for it; the files git ignores in a worktree it deletes are named first |
 | `skein check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on |
 | `skein config show NAME` | an agent's effective config, each value with its file and line |
 | `skein config diff NAME` | that config against the one the agent last started with: exit 1 when it changed |

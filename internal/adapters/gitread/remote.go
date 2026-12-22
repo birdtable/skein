@@ -733,6 +733,18 @@ func Included(ctx context.Context, clone string) ([]string, error) {
 	return nul(ignored), nil
 }
 
+// Ignored is what git ignores in the worktree dir, which a remove of the
+// worktree deletes with it and git's own check says nothing of: each file,
+// and a folder holding nothing else as one name ending in "/".
+func Ignored(ctx context.Context, dir string) ([]string, error) {
+	args := []string{"ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory"}
+	out, err := read(ctx, ShortTimeout(), dir, args...)
+	if err != nil {
+		return nil, err
+	}
+	return nul(out), nil
+}
+
 // literal is a new kind of a path ls-files is handed as itself: written with
 // git's literal magic, so no * or ? in a file's name is read as a pattern.
 func literal() gitrun.Kind {

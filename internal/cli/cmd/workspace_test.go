@@ -72,6 +72,8 @@ func (o *origin) Worktrees(context.Context, string) ([]lifecycle.Worktree, error
 
 func (o *origin) Included(context.Context, string) ([]string, error) { return o.incl, nil }
 
+func (o *origin) Ignored(context.Context, string) ([]string, error) { return nil, nil }
+
 func (o *origin) Absent(dir string, files []string) []string { return clones{}.Absent(dir, files) }
 
 // run is git's clone and worktree add, for the argv CloneArgv and AddArgv

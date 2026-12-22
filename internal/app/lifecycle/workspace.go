@@ -55,6 +55,8 @@ type Reads interface {
 	Worktrees(ctx context.Context, main string) ([]Worktree, error)
 	// Included is the ignored files main's .worktreeinclude names.
 	Included(ctx context.Context, main string) ([]string, error)
+	// Ignored is what git ignores in the worktree dir.
+	Ignored(ctx context.Context, dir string) ([]string, error)
 	// Absent is each of files, relative to dir, that dir lacks.
 	Absent(dir string, files []string) []string
 }
