@@ -309,3 +309,41 @@ func TestAReportWithNoVerdictReaderSaysItReadNone(t *testing.T) { //nolint:paral
 		t.Errorf("proven %v, unread %q: want none proven and the reader said missing", r.E2E.Proven, r.Unread)
 	}
 }
+
+// Needs you is contract.NeedFor's whole rule, as the view reads it: a start
+// a guard holds that only a person lifts, a stalled slot and the Engine
+// down are listed, and a start behind its lead, the phase or an account is
+// not.
+//
+// What it costs when this fails: the report says nothing needs the operator
+// while the app says a fleet is full at its cap or refusing every tool call.
+func TestNeedsYouReadsTheWholeRule(t *testing.T) {
+	t.Parallel()
+	queued := func(name, heldBy string) Agent {
+		return Agent{Name: name, State: contract.Queued, HeldBy: heldBy, Why: "queued: " + heldBy}
+	}
+	r := Build(Inputs{
+		Project: "acme", Since: since, Now: now, EngineDown: true,
+		Agents: []Agent{
+			queued("builder-1", "cap"), queued("builder-2", "queue"), queued("builder-3", "phase"),
+			queued("builder-4", "account"), queued("builder-5", ""),
+			{Name: "e2e", State: contract.Working},
+		},
+		Findings: []watch.Finding{{Agent: "e2e", Kind: watch.SlotStalled, Since: at(6, 0), Operator: true, Detail: "no CPU time"}},
+	})
+	var got []string
+	for _, n := range r.NeedsYou {
+		got = append(got, n.Agent+"|"+n.Kind)
+		if n.Minutes == 0 {
+			t.Errorf("%s %s has no review minutes", n.Agent, n.Kind)
+		}
+	}
+	want := []string{
+		"|" + string(contract.NeedEngine),
+		"builder-1|" + string(contract.NeedGuard),
+		"e2e|" + watch.SlotStalled,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("needs you %q, want %q", got, want)
+	}
+}

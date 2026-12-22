@@ -534,35 +534,7 @@ func (p *project) heldBy(name string) string {
 	if !ok {
 		return ""
 	}
-	return holdGuard(l.Reason)
-}
-
-// holdGuards are the words each start guard's refusal opens with
-// (domain/guard), most specific first: the ledger keeps the words, not the
-// guard.
-var holdGuards = []struct{ open, guard string }{ //nolint:gochecknoglobals // a table, read only
-	{guardcontract.LimitMark, "account"},
-	{"machine cap ", "machine"},
-	{"cap ", "cap"},
-	{"team ", "share"},
-	{"kind ", "kind"},
-	{"phase ", "phase"},
-	{"memory: ", "memory"},
-	{"disk below floor", "disk"},
-	{"held: session ", "holder"},
-	{"setup failed", "setup"},
-	{"behind ", "queue"},
-	{"waits for its parent ", "queue"},
-}
-
-// holdGuard is the guard a hold's reason names, "" for none.
-func holdGuard(reason string) string {
-	for _, h := range holdGuards {
-		if strings.HasPrefix(reason, h.open) {
-			return h.guard
-		}
-	}
-	return ""
+	return guardcontract.HoldGuard(l.Reason)
 }
 
 // ended is what the ledger says of ag's last session: both unread when the

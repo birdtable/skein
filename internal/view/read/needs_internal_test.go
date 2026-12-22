@@ -37,7 +37,7 @@ func TestAHoldNamesItsGuard(t *testing.T) {
 		{"waits for its parent hub to be at its prompt", "queue"},
 		{"", ""},
 	} {
-		if got := holdGuard(c.reason); got != c.want {
+		if got := guardcontract.HoldGuard(c.reason); got != c.want {
 			t.Errorf("%q names %q, want %q", c.reason, got, c.want)
 		}
 	}
