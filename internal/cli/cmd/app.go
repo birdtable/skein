@@ -98,6 +98,8 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 		}
 		if p.Err != nil {
 			f.Why = p.Err.Error()
+		} else {
+			f.Warnings, f.WarnWhy = s.warnings(p.File)
 		}
 		w.Fleets = append(w.Fleets, f)
 	}

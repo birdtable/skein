@@ -45,8 +45,19 @@ func (m *Model) Init() tea.Cmd { return tea.Batch(tea.RequestBackgroundColor, m.
 // Update takes the terminal's size and ground, the world as read, an error for
 // the error line, and does what the keymap says of a key: quits, moves the
 // selection, or opens and closes the help overlay. A world without its counts
-// asks for them, and one with them asks again after readEvery.
+// asks for them, and one with them asks again after readEvery. A fleet's
+// overview left has its warnings seen.
 func (m *Model) Update(msg tea.Msg) tea.Cmd {
+	was := m.Fleet()
+	cmd := m.update(msg)
+	if was != "" && m.Fleet() != was {
+		m.leave(was)
+	}
+	return cmd
+}
+
+// update is Update on the screen on show.
+func (m *Model) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height

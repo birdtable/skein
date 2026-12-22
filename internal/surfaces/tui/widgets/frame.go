@@ -102,6 +102,7 @@ type PanelRow struct {
 	Sel  bool
 	Head bool
 	Dim  bool
+	Attn bool // drawn in the attention colour: something is new
 }
 
 // Panel is one rounded box of height lines and width cells: title on its top
@@ -136,6 +137,8 @@ func panelRow(l Look, r PanelRow, inner int) string {
 		return l.style(ui.ToneAction).Bold(true).Render(ansi.Truncate("▌› "+r.Text, inner, "…"))
 	case r.Head:
 		return l.style(ui.ToneStrong).Render(ansi.Truncate(" "+r.Text, inner, "…"))
+	case r.Attn:
+		return l.style(ui.ToneAttn).Render(ansi.Truncate("   "+r.Text, inner, "…"))
 	case r.Dim:
 		return l.style(ui.ToneMuted).Render(ansi.Truncate("   "+r.Text, inner, "…"))
 	}

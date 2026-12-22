@@ -119,6 +119,11 @@ type Fleet struct {
 	Running, NeedsYou int
 	Read              bool
 	Why               string
+	// Warnings is the settings warnings the fleet's files carry, each named
+	// so a line moving does not make it another. WarnWhy is why they could
+	// not be read: unread, never none (R5).
+	Warnings []string
+	WarnWhy  string
 }
 
 // A Source reads the world: with counts false, the fleets and the Engine,

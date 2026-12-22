@@ -46,8 +46,9 @@ type Model struct {
 	told          bool   // Fleets said what a fleet is, and the person has moved on
 	finding       bool   // the filter over every fleet's agents is open
 	query         string
-	hit           int  // the selected hit of the filter
-	opened        *Hit // the agent the person opened from the filter
+	hit           int                 // the selected hit of the filter
+	opened        *Hit                // the agent the person opened from the filter
+	warned        map[string][]string // each fleet's warnings a person has seen
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
