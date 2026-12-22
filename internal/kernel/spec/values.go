@@ -73,6 +73,9 @@ type Event struct {
 	StopActive   bool
 	Background   int // the background tasks a stop lists, -1 unread
 	Error        string
+	// OtherAccount is a failed turn that ended because the session belongs to
+	// an account the machine has left: its next message asks which to use.
+	OtherAccount bool
 	File         string // the file a FileChanged names
 	Trigger      string
 	Reason       string

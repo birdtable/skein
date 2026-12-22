@@ -42,7 +42,7 @@ type AgentFolds struct {
 	Closed     bool        `json:"closed,omitempty"`      // ClosedSince
 	LastRan    time.Time   `json:"last_ran,omitzero"`     // LastRan
 	Unended    []time.Time `json:"unended,omitempty"`     // Unended
-	Relinked   string      `json:"relinked,omitempty"`    // LastRelinked
+	Remote     RemoteLinks `json:"remote,omitzero"`       // RemoteLinksOf
 	Asked      bool        `json:"asked,omitempty"`       // Ending, before its last word
 	Finished   bool        `json:"finished,omitempty"`    // and its last word
 	Fresh      bool        `json:"fresh,omitempty"`       // FreshAsked

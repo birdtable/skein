@@ -101,25 +101,44 @@ type Door struct {
 	taken func()
 }
 
+// An Option is one thing Open's caller says of its own start.
+type Option func(*start)
+
+// start is what the options said.
+type start struct{ alone bool }
+
+// Alone is the caller's word that it holds the Engine's lock, so no other
+// Engine of its state folder runs, and a socket that refuses a connection is
+// what a killed one left: Open replaces it, where without Alone it is
+// refused, since a busy program's socket can refuse one the same way. A
+// socket that answers is refused still, and so is one an Engine of another
+// state folder holds in the same folder, by go-socket's lock file beside it,
+// and, on Linux and macOS, one a program is still bound to.
+func Alone() Option { return func(s *start) { s.alone = true } }
+
 // Open listens at Name in folder, an absolute path, its calls answered by
 // k: the folder made private (0700) where it is not there, and refused
 // where it is there and another account may enter it; the socket 0600. A
 // live socket there, or a file that is not one, is refused and left as it
-// is. A pipe is named for the folder, owned by this account and opened by
+// is, and so is one a killed run left, unless the caller is Alone. A pipe is named for the folder, owned by this account and opened by
 // it and the system alone as it is made, and a pipe already at the name is
 // refused, never joined. A connection from any account but this one is closed as it is
 // accepted, before a byte of it is read: the modes are not the only guard.
-func Open(ctx context.Context, folder string, k Keeper) (*Door, error) {
+func Open(ctx context.Context, folder string, k Keeper, opts ...Option) (*Door, error) {
 	me, err := trust.Account()
 	if err != nil {
 		return nil, fmt.Errorf("skein-engine's socket: the account it runs as can't be read: %w", err)
 	}
-	return open(ctx, folder, k, me)
+	return open(ctx, folder, k, me, opts...)
 }
 
 // open is Open, trusting the connections of the account me alone, as
 // go-files' trust and go-socket's peer write one (uid:<n>).
-func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error) {
+func open(ctx context.Context, folder string, k Keeper, me string, options ...Option) (*Door, error) {
+	var s start
+	for _, o := range options {
+		o(&s)
+	}
 	if k == nil {
 		return nil, errors.New("skein-engine's socket needs a keeper of the fleets it owns")
 	}
@@ -142,11 +161,14 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 	if err != nil {
 		return nil, err
 	}
-	// A pipe has no mode: go-socket gives it to this account alone as it is
-	// made, and refuses a mode asked of one.
+	// A pipe has no mode, and goes when its process does: go-socket gives it to
+	// this account alone as it is made, and refuses either option for one.
 	var opts []listen.ListenOption
 	if !spec.IsPipe(addr) {
 		opts = append(opts, listen.SocketMode(Mode))
+		if s.alone {
+			opts = append(opts, listen.ReplaceEvenIfBusy())
+		}
 	}
 	setup, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

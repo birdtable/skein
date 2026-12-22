@@ -20,14 +20,12 @@ type KeptLog struct {
 
 // KeptAsks is what the ledger answered of one agent.
 type KeptAsks struct {
-	Closed   bool        `json:"closed,omitempty"`
-	Fresh    bool        `json:"fresh,omitempty"`
-	Account  string      `json:"account,omitempty"`
-	Asked    bool        `json:"asked,omitempty"`
-	Finished bool        `json:"finished,omitempty"`
-	Last     time.Time   `json:"last,omitzero"`
-	Unended  []time.Time `json:"unended,omitempty"`
-	Relinked string      `json:"relinked,omitempty"`
+	Closed   bool      `json:"closed,omitempty"`
+	Fresh    bool      `json:"fresh,omitempty"`
+	Account  string    `json:"account,omitempty"`
+	Asked    bool      `json:"asked,omitempty"`
+	Finished bool      `json:"finished,omitempty"`
+	Runs     plan.Runs `json:"runs"`
 }
 
 // keepLog is what log answers of each of agents.
@@ -36,8 +34,9 @@ func keepLog(log Log, agents []plan.Agent) *KeptLog {
 	for _, a := range agents {
 		asked, finished := log.Ending(a.Name)
 		r := log.Runs(a.Name)
+		r.Unended = slices.Clone(r.Unended)
 		k.Agents[a.Name] = KeptAsks{Closed: log.Closed(a.Name), Fresh: log.Fresh(a.Name), Account: log.Account(a.Name),
-			Asked: asked, Finished: finished, Last: r.Last, Unended: slices.Clone(r.Unended), Relinked: r.Relinked}
+			Asked: asked, Finished: finished, Runs: r}
 	}
 	return k
 }
@@ -80,8 +79,9 @@ func (k *KeptLog) Ending(agent string) (asked, finished bool) {
 
 // Runs is Log's, as the ledger answered it, a copy of its times.
 func (k *KeptLog) Runs(agent string) plan.Runs {
-	a := k.Agents[agent]
-	return plan.Runs{Last: a.Last, Unended: slices.Clone(a.Unended), Relinked: a.Relinked}
+	r := k.Agents[agent].Runs
+	r.Unended = slices.Clone(r.Unended)
+	return r
 }
 
 // keptHost is h with its ledger read from what a kept world took of it.

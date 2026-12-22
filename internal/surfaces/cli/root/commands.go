@@ -33,7 +33,8 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd()) // hidden: an agent's own forge command, in no group of help's
+	root.AddCommand(confineCmd()) // hidden: skein job's own step
+	root.AddCommand(forgeCmd())   // hidden: an agent's own forge command, in no group of help's
 }
 
 // stub is a command this build declares and does not do.
@@ -1102,6 +1103,19 @@ func forgeCmd() *cobra.Command {
 			}
 			return exitErr(cmd.Forge(cmd.ForgeOptions{Args: args})) // its folders unread, the call still runs (R9)
 		},
+	}
+}
+
+// confineCmd is the step skein job starts a command through: hidden, since
+// skein writes its line and a person never does.
+func confineCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:                names.Confine + " <report> <program> [args…]",
+		Short:              "Run a job's program so that it signals only its own processes",
+		Hidden:             true,
+		DisableFlagParsing: true,
+		Args:               cobra.MinimumNArgs(2),
+		RunE:               func(_ *cobra.Command, a []string) error { return exitErr(cmd.Confine(a[0], a[1], a[2:])) },
 	}
 }
 

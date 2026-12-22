@@ -15,16 +15,53 @@ import (
 )
 
 // Rule is whether rule, a Bash(...) permission rule, matches one simple
-// command, given as its words. Any other rule form matches nothing.
+// command, given as its words. Any other rule form matches nothing. It is
+// for a rule that frees a command or takes it as proof, so the program is
+// the rule's as it is written; a rule that holds one is read by Holds.
 func Rule(rule string, words []string) bool {
-	inner, ok := strings.CutPrefix(rule, "Bash(")
-	if !ok || !strings.HasSuffix(inner, ")") {
-		return false
-	}
-	return Pattern(strings.TrimSuffix(inner, ")"), words)
+	inner, ok := bashRule(rule)
+	return ok && exact(inner, words)
 }
 
-// Pattern is whether a Bash rule's inside matches one simple command,
+// Holds is Rule for a rule that holds or denies: its program in any case
+// (Pattern).
+func Holds(rule string, words []string) bool {
+	inner, ok := bashRule(rule)
+	return ok && Pattern(inner, words)
+}
+
+// bashRule is the inside of rule, a Bash(...) permission rule, and whether
+// it is one.
+func bashRule(rule string) (string, bool) {
+	inner, ok := strings.CutPrefix(rule, "Bash(")
+	if !ok || !strings.HasSuffix(inner, ")") {
+		return "", false
+	}
+	return strings.TrimSuffix(inner, ")"), true
+}
+
+// Pattern is whether the inside of a Bash rule that holds or denies matches
+// one simple command: as it is written (exact), or with the program of both
+// in small letters, since Windows and a Mac's disk find one in any case.
+func Pattern(p string, words []string) bool {
+	if exact(p, words) {
+		return true
+	}
+	if len(words) == 0 {
+		return false
+	}
+	prog, rest, more := strings.Cut(p, " ")
+	small, word := strings.ToLower(prog), strings.ToLower(words[0])
+	if small == prog && word == words[0] {
+		return false
+	}
+	if more {
+		small += " " + rest
+	}
+	return exact(small, append([]string{word}, words[1:]...))
+}
+
+// exact is whether a Bash rule's inside matches one simple command,
 // its words joined by one space. A * is any run of text and everything
 // else is literal; a trailing :* is the older spelling of a prefix that
 // ends at a word; "npm test *" also matches a bare "npm test", as the runtime's
@@ -34,7 +71,7 @@ func Rule(rule string, words []string) bool {
 //
 // A rule may name its program with a Windows program's .exe or without
 // (gate.Named): words come without it.
-func Pattern(p string, words []string) bool {
+func exact(p string, words []string) bool {
 	prog, rest, more := strings.Cut(p, " ")
 	prog, prefix := strings.CutSuffix(prog, ":*")
 	named := gate.Named([]string{prog})[0]
@@ -50,7 +87,7 @@ func Pattern(p string, words []string) bool {
 	return pattern(p, words) || pattern(named, words)
 }
 
-// pattern is Pattern for p as it is written.
+// pattern is exact for p with its program as it is written.
 func pattern(p string, words []string) bool {
 	if len(words) == 0 {
 		return false

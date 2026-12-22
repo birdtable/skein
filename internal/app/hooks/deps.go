@@ -79,6 +79,9 @@ type Deps struct {
 	Outgoing func(ctx context.Context, dir string) ([]string, error)
 	Remote   func(ctx context.Context, dir string) (string, error)
 	Branch   func(ctx context.Context, dir string) string
+	// SameFolder is whether two paths are one folder, as the disk holds them;
+	// a path beside itself is whether it can be read. nil says neither.
+	SameFolder spec.SameFolder
 	// Default is the name of dir's default branch; Recent are the first-parent
 	// commits back from a ref, with their trees.
 	Default func(ctx context.Context, dir string) (string, error)

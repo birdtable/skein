@@ -17,7 +17,8 @@ const (
 	Requested    = "standdown requested"
 	RefusedStop  = "refused stop"
 	Closed       = spec.LedgerClosed
-	Relinked     = spec.LedgerRelinked // linked to Remote Control again after its home's account moved
+	Relinked     = spec.LedgerRelinked // seen linked to Remote Control again after its home's account moved
+	Unlinked     = spec.LedgerUnlinked // a try to link it after which no link was seen, its reason why
 	Parked       = spec.LedgerParked   // closed at its prompt with no stand-down: its next start resumes it
 	Watch        = spec.LedgerWatch    // a watch round's trigger
 	FailedAction = spec.LedgerFailed

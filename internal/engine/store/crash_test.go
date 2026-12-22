@@ -22,6 +22,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -57,7 +58,8 @@ func killHere(t *testing.T, step string) {
 // step says, prints killMarker at once (after-commit), or inside a write
 // that has put openRows facts of source b and b's cursor and not committed
 // (in-a-write), or inside a backup beside the database, part of its file
-// written (in-a-backup). Then it waits to be killed.
+// written (in-a-backup). Then it waits to be killed. The steps after-a-hand
+// and engine-owns take a state folder instead (handAndWait, ownAndWait).
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel()
 	args, ok := testkit.Helper()
@@ -68,6 +70,12 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		t.Fatalf("the child was given %q, want a step and a path", args)
 	}
 	ctx := t.Context()
+	switch args[0] {
+	case "after-a-hand":
+		handAndWait(t, args[1])
+	case "engine-owns":
+		ownAndWait(t, args[1])
+	}
 	w, err := OpenWriter(ctx, args[1])
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +125,7 @@ func TestAKilledWriterKeepsWhatCommittedAndNothingOfItsOpenWrite(t *testing.T) {
 		t.Run(step, func(t *testing.T) {
 			t.Parallel()
 			path := filepath.Join(isolate.TempDir(t), "record.duckdb")
-			killAt(t, killMarker, step, path)
+			killAt(t, step, path)
 
 			w, err := OpenWriter(t.Context(), path)
 			if err != nil {
@@ -144,5 +152,58 @@ func TestAKilledWriterKeepsWhatCommittedAndNothingOfItsOpenWrite(t *testing.T) {
 				t.Errorf("the database the killed writer left takes no new write: %v", err)
 			}
 		})
+	}
+}
+
+// handAndWait is the after-a-hand child: it hands two fleets to the machine
+// database of the state folder, one of them twice with another environment,
+// and takes the other back, then prints killMarker and waits to be killed.
+func handAndWait(t *testing.T, state string) {
+	t.Helper()
+	ctx := t.Context()
+	w, err := OpenMachineWriter(ctx, paths.Dirs{State: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := w.FleetList()
+	roster := filepath.Join(state, "skein.toml")
+	for _, f := range []spec.Fleet{
+		{Name: "acme", File: roster, Env: map[string]string{"ACME": "1"}},
+		{Name: "tidy", File: roster},
+		{Name: "acme", File: roster, Env: map[string]string{"ACME": "2"}},
+	} {
+		if _, err := list.Hand(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := list.Take(ctx, "tidy"); err != nil {
+		t.Fatal(err)
+	}
+	killHere(t, "after-a-hand")
+	<-ctx.Done()
+}
+
+// An Engine killed after it listed its fleets leaves the list as it last
+// wrote it, so the next one owns the same fleets.
+//
+// What it costs when this fails: after a crash nothing restarts a fleet's
+// agents until a person hands it over again.
+func TestAKilledEngineKeepsTheFleetsItListed(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	killAt(t, "after-a-hand", state)
+
+	w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: state})
+	if err != nil {
+		t.Fatalf("the machine's database the killed engine left does not open: %v", err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	got, err := w.FleetList().Read(t.Context())
+	if err != nil || len(got) != 1 || got[0].Name != "acme" || got[0].Env["ACME"] != "2" {
+		t.Errorf("the list after the kill is %v (%v), want acme alone with its second environment", got, err)
 	}
 }

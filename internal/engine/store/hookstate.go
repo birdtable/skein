@@ -48,13 +48,14 @@ func (m hookMark) after(o hookMark) bool {
 }
 
 // A hookLast is a session's latest event of one kind and what its row's data
-// says: why, call and background are read as LastHooks reads them, and
+// says: why, call, background and turnWhy are read as LastHooks reads them, and
 // badWhy and badTurn are why that read fails, nil when it does not.
 type hookLast struct {
 	mark            hookMark
 	agent           string
 	why, call       string
 	background      int
+	turnWhy         string
 	badWhy, badTurn error
 }
 
@@ -110,7 +111,7 @@ func (h *hookState) given(e spec.SpoolEvent) {
 	last := hookLast{mark: hookMark{at: rowTime(e.TS), id: e.ID}, agent: e.Agent}
 	if data := hookData(e.Data); data != "" {
 		last.why, last.call, last.badWhy = readWhy(data)
-		last.background, last.badTurn = readTurn(data)
+		last.background, last.turnWhy, last.badTurn = readTurn(data)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -227,7 +228,7 @@ func (w *Writer) seedHooks(ctx context.Context, project string, now time.Time) (
 		s.last.mark.at, s.last.agent = rowTime(s.last.mark.at), agent.String
 		if fields.Valid {
 			s.last.why, s.last.call, s.last.badWhy = readWhy(fields.String)
-			s.last.background, s.last.badTurn = readTurn(fields.String)
+			s.last.background, s.last.turnWhy, s.last.badTurn = readTurn(fields.String)
 		}
 		seeds = append(seeds, s)
 	}
@@ -305,7 +306,7 @@ func keptRow(session string, kinds map[string]hookKind, q spec.LastHooksAsk, fro
 		if u.badTurn != nil {
 			return r, false, fmt.Errorf("the data of %s's last %s: %w", session, u.kind, u.badTurn)
 		}
-		r.Turn, r.TurnAt, r.Background = u.kind, u.mark.at, u.background
+		r.Turn, r.TurnAt, r.TurnWhy, r.Background = u.kind, u.mark.at, u.turnWhy, u.background
 	}
 	return r, true, nil
 }
@@ -364,14 +365,15 @@ func readWhy(fields string) (why, call string, err error) {
 	return data.Why, data.Call, err
 }
 
-// readTurn is an event's background tasks as LastHooks reads them from its
-// data.
-func readTurn(fields string) (int, error) {
+// readTurn is a turn's event's background tasks and why as LastHooks reads
+// them from its data.
+func readTurn(fields string) (background int, why string, err error) {
 	var data struct {
-		Background int `json:"background_tasks"`
+		Background int    `json:"background_tasks"`
+		Why        string `json:"why"`
 	}
-	err := json.Unmarshal([]byte(fields), &data)
-	return data.Background, err
+	err = json.Unmarshal([]byte(fields), &data)
+	return data.Background, data.Why, err
 }
 
 // rowTime is t as a row holds it: in UTC, to the microsecond.

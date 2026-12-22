@@ -41,6 +41,9 @@ type Run struct {
 	// Shell is the shell the command runs through, interactive (Shell,
 	// ShellArgv), "" for none: the command's program runs itself.
 	Shell string
+	// Signals is how the run's signals are held (SignalsOf); nil holds
+	// nothing and says nothing, for a caller that is not skein job.
+	Signals *Signals
 }
 
 // ShortRoot is where a run's TMPDIR is made: a short path, so a socket a
@@ -107,7 +110,7 @@ func Hold(ctx context.Context, host kspec.JobHost, run Run, record ...func(tree 
 		}
 		argv = ShellArgv(run.Shell, os.Getenv("PATH"), run.Argv) //nolint:forbidigo // the caller's PATH, set again after the shell's startup files
 	}
-	code, err := host(ctx, run.Out, argv, record...)
+	code, err := run.Signals.run(ctx, host, run, dir, argv, record...)
 	unwatch()
 	err = errors.Join(err, restoreCores())
 	if restore := restoreTemp(); restore != nil {
