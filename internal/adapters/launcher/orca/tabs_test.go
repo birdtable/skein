@@ -39,34 +39,69 @@ func restarted(t *testing.T) (*Launcher, string) {
 	return l, dir
 }
 
-// An old tab something runs in, and one whose shell can't be read, are left
-// as they are, and the start is refused, naming the tab.
+// An old tab in use is a person's by then: it is left as it is and named, and
+// the agent starts beside it. Only one that may hold the agent itself ends
+// the start.
 //
 // What it costs when this fails: skein ends what a person runs in that tab,
-// or starts an agent beside a copy Orca brought back.
-func TestAnOldTabInUseRefusesTheStart(t *testing.T) {
+// locks an agent out for it, or starts a second copy of the agent.
+func TestAnOldTabInUseIsLeft(t *testing.T) {
 	for name, c := range map[string]struct {
-		procs func(held) held
-		fail  string
-		want  string
+		procs   held
+		mark    string // a file in the terminal's folder
+		fail    string
+		left    string // the start goes on, and names the tab with this
+		refused string // the start ends, with this
 	}{
-		"a program in it": {procs: func(h held) held { h.child = "node.exe"; return h }, want: "runs in"},
-		"no pid read":     {fail: "diagnostics", want: "unread"},
+		"a program in it":         {procs: held{child: "node.exe"}, left: "node.exe"},
+		"a loop in the shell":     {mark: "typed", left: "used"},
+		"no time it last printed": {mark: "unclocked", left: "unread"},
+		"a program for the shell": {procs: held{shell: "vim"}, left: "vim"},
+		"the agent's program":     {procs: held{child: "claude.exe"}, refused: "claude.exe"},
+		"the agent for the shell": {procs: held{shell: "claude"}, refused: "claude"},
+		"a Linux nobody looks in": {procs: held{child: "wsl.exe"}, refused: "wsl.exe"},
+		"a Linux for the shell":   {procs: held{shell: "wsl.exe"}, refused: "wsl.exe"},
+		"no pid read":             {fail: "diagnostics", refused: "unread"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			l, dir := restarted(t)
-			if c.procs != nil {
-				l.Procs = func() (spec.Processes, error) { return c.procs(held{dir: dir}), nil }
-			}
+			c.procs.dir = dir
+			l.Procs = func() (spec.Processes, error) { return c.procs, nil }
 			t.Setenv("SKEIN_FAKE_ORCA_FAIL", c.fail)
-			_, err := l.Start(t.Context(), "acme", "builder-2", command())
-			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "acme_builder-2") {
-				t.Errorf("Start: %v; want a refusal that says %q and names the tab", err, c.want)
+			if c.mark != "" {
+				if err := os.WriteFile(filepath.Join(tabsIn(t, dir)[0], c.mark), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if n := calls(t, dir, "terminal close"); n != 0 || calls(t, dir, "terminal create") != 1 {
-				t.Errorf("%d closes, %d creates; want no close and the first create alone", n, calls(t, dir, "terminal create"))
+			_, err := l.Start(t.Context(), "acme", "builder-2", command())
+			said, creates := strings.Join(l.Left("acme", "builder-2"), "; "), 2
+			if c.refused != "" {
+				creates = 1
+				if err == nil {
+					t.Fatal("the start went on beside what may be the agent")
+				}
+				said = err.Error()
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if want := c.left + c.refused; !strings.Contains(said, want) || !strings.Contains(said, "term_") {
+				t.Errorf("said %q; want %q and the terminal", said, want)
+			}
+			if n, m := calls(t, dir, "terminal close"), calls(t, dir, "terminal create"); n != 0 || m != creates {
+				t.Errorf("%d closes, %d creates; want 0 and %d", n, m, creates)
 			}
 		})
+	}
+}
+
+// A start that closed the old tab has nothing to name.
+func TestAClosedTabIsNotNamed(t *testing.T) { //nolint:paralleltest // serial: it sets the fake's folder in the environment
+	l, dir := restarted(t)
+	if _, err := l.Start(t.Context(), "acme", "builder-2", command()); err != nil {
+		t.Fatal(err)
+	}
+	if left := l.Left("acme", "builder-2"); len(left) != 0 || len(tabsIn(t, dir)) != 1 {
+		t.Errorf("left %q with %d tabs; want none and 1", left, len(tabsIn(t, dir)))
 	}
 }
 

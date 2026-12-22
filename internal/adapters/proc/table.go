@@ -40,7 +40,7 @@ func ReadTable() (Table, error) {
 func tableOf(procs map[int]goproc.Proc, now time.Time) Table {
 	t := make(Table, len(procs))
 	for pid, g := range procs {
-		p := Proc{PID: pid, PPID: g.PPID, Name: g.Name, Start: FormatStart(g.Born)}
+		p := Proc{PID: pid, PPID: g.PPID, Name: g.Name, Start: FormatStart(g.Born), Born: g.Born.Time()}
 		if g.ResidentRead {
 			p.RSS = g.Resident
 		}

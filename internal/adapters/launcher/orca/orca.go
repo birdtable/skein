@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/birdtable/go-shell/shell"
@@ -34,6 +35,7 @@ type Launcher struct {
 	// Shell is the shell a start file is written for; 0 is this system's.
 	Shell shell.Dialect
 
+	left    sync.Map      // what each agent's last start left open, tabs.go
 	closing time.Duration // a test's wait for a closed terminal's process; 0 is closing
 }
 
@@ -92,7 +94,7 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 	if err := l.free(ctx, project, agent); err != nil {
 		return spec.Handle{}, err
 	}
-	if err := l.tidy(ctx, project, agent); err != nil {
+	if err := l.tidy(ctx, project, agent, c.Argv); err != nil {
 		return spec.Handle{}, err
 	}
 	host, err := l.host(ctx)

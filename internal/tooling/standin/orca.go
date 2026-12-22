@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // orca stands in for Orca's CLI, its answers as Orca 1.4.259 printed them on
@@ -25,6 +26,8 @@ import (
 //	                        so list leaves it out and show has it disconnected
 //	term/<handle>/unopened  a tab nobody opened since the restart: Orca lists
 //	                        and shows no terminal for it
+//	term/<handle>/typed     someone typed in it, so it printed a minute on;
+//	                        unclocked, Orca says no time it last printed
 //	SKEIN_FAKE_ORCA_DOWN    set: Orca is not running, runtime_unavailable
 //	SKEIN_FAKE_ORCA_HOST    the terminal host's verdict, live when unset
 //	SKEIN_FAKE_ORCA_FAIL    a word: any call naming it is runtime_error
@@ -212,7 +215,15 @@ func (c orcaCall) run(t, dir string) error {
 // row is the terminal in t as list and show print it.
 func (c orcaCall) row(t string) map[string]any {
 	live := !exists(filepath.Join(t, "dead"))
-	return map[string]any{orcaHandle: filepath.Base(t), "incarnationId": firstLine(filepath.Join(t, "incarnation")), "orphaned": false,
+	var printed any // when it last printed: a second after it began, or a minute where someone typed in it
+	if i, err := os.Stat(filepath.Join(t, "pid")); err == nil && !exists(filepath.Join(t, "unclocked")) {
+		at := i.ModTime().Add(time.Second)
+		if exists(filepath.Join(t, "typed")) {
+			at = at.Add(time.Minute)
+		}
+		printed = at.UnixMilli()
+	}
+	return map[string]any{"lastOutputAt": printed, orcaHandle: filepath.Base(t), "incarnationId": firstLine(filepath.Join(t, "incarnation")), "orphaned": false,
 		"worktreePath": firstLine(filepath.Join(t, orcaFolder)), orcaTitle: firstLine(filepath.Join(t, orcaTitle)),
 		"tabId": firstLine(filepath.Join(t, orcaTab)), "leafId": firstLine(filepath.Join(t, orcaLeaf)),
 		"connected": live, "writable": live, "executionHostId": orcaHere}

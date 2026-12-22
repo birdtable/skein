@@ -75,7 +75,8 @@ type terminal struct {
 	PID         int    `json:"processId"`
 	Tab         string `json:"tabId"`
 	Leaf        string `json:"leafId"`
-	PaneKey     string `json:"paneKey"` // create's alone, for the two above
+	Printed     *int64 `json:"lastOutputAt"` // in ms, nil where Orca says none
+	PaneKey     string `json:"paneKey"`      // create's alone, for the two above
 }
 
 // pane is t's tab and leaf as one key, "" where Orca named no tab.

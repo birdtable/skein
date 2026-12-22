@@ -38,7 +38,7 @@ What Orca needs before its first start, and where we have seen it run, is in
 [configuration.md](configuration.md#the-orca-launcher).
 
 After a restart Orca brings an agent's old tab back as an empty shell. A start closes it first,
-when Orca lists it and nothing runs in it. Orca lists no tab that nobody has opened since the
+when Orca lists it and nobody has used it since. Orca lists no tab that nobody has opened since the
 restart, so such a tab stays, an empty shell, until the agent's next start after someone opened it.
 
 Suite row `restart`: after a restart and a start, twice over, the agent has one session and one

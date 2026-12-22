@@ -6,6 +6,7 @@ package orca
 // on it later finds nothing.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/go-files/write"
 
@@ -24,8 +26,14 @@ import (
 // is never seen again, so without an end the file would only grow.
 const keptTabs = 20
 
-// consoles are what Windows runs beside a shell with nothing in it.
-var consoles = []string{"conhost.exe", "OpenConsole.exe"} //nolint:gochecknoglobals // a table, never written
+// consoles are what Windows runs beside a shell with nothing in it, and
+// shells the programs that wait for a line.
+//
+//nolint:gochecknoglobals // tables, never written
+var (
+	consoles = []string{"conhost", "openconsole"}
+	shells   = []string{"pwsh", "powershell", "cmd", "bash", "zsh", "sh", "fish", "dash", "ksh", "nu"}
+)
 
 // tabs is the pane key, "<tab>:<leaf>", of each tab skein made for agent and
 // does not know closed, oldest first, from <state>/<project>/orca/<agent>.tabs.
@@ -85,11 +93,24 @@ func (l *Launcher) closed(project, agent, key string) error {
 	})
 }
 
-// tidy closes each old tab of agent's that Orca lists, once its shell is seen
-// to run nothing. One in use, or unread, is left as it is and ends the start.
+// Left is each old tab of agent's its last start left open, with why.
+func (l *Launcher) Left(project, agent string) []string {
+	v, _ := l.left.Load(spec.SessionName(project, agent))
+	said, _ := v.([]string) //nolint:errcheck // none is nil
+	return said
+}
+
+// tidy goes through agent's old tabs that Orca lists, before argv is started
+// in a new one. One nobody used since it came back is closed. One in use is a
+// person's by now: it is left, and Left names it. One where the agent itself
+// may run ends the start; that no claude elsewhere holds its conversation is
+// the caller's check, made as it launches.
+//
 // One nobody opened since the restart is in no list and no command of Orca's
 // closes it: it stays remembered, for the next start.
-func (l *Launcher) tidy(ctx context.Context, project, agent string) error {
+func (l *Launcher) tidy(ctx context.Context, project, agent string, argv []string) error {
+	name := spec.SessionName(project, agent)
+	l.left.Delete(name)
 	keys, err := l.tabs(project, agent)
 	if err != nil || len(keys) == 0 {
 		return err
@@ -102,56 +123,115 @@ func (l *Launcher) tidy(ctx context.Context, project, agent string) error {
 	if len(ts) == 0 {
 		return nil
 	}
-	name := spec.SessionName(project, agent)
-	pids, err := l.shells(ctx)
+	pids, err := l.pids(ctx)
 	if err != nil {
-		return fmt.Errorf("what runs in %s's old tab in Orca is unread, so it was not closed and nothing was started: %w", name, err)
+		return fmt.Errorf("what runs in %s's old tab in Orca, terminal %s, is unread, so nothing was started: %w", name, ts[0].Handle, err)
 	}
+	var left []string
 	for _, t := range ts {
-		m, err := l.idle(t, pids[t.pane()])
+		sh, why, err := l.inside(t, pids[t.pane()], argv)
 		if err != nil {
-			return fmt.Errorf("%s's old tab in Orca, terminal %s, was not closed and nothing was started: %w. Close that tab yourself, then start %s again", name, t.Handle, err, agent)
+			return fmt.Errorf("%s may still run in its old tab in Orca, terminal %s, so nothing was started: %w. Close that tab yourself, then start %s again", name, t.Handle, err, agent)
 		}
-		if err := l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", t.Handle); err != nil && !is(err, codeStale) {
-			return fmt.Errorf("closing %s's old tab in Orca, terminal %s: %w", name, t.Handle, err)
+		if why == "" {
+			why = l.shut(ctx, project, agent, t, sh)
 		}
-		if err := l.ended(ctx, m, l.wait(0)); err != nil {
-			return err
-		}
-		if err := l.closed(project, agent, t.pane()); err != nil {
-			return err
+		if why != "" {
+			left = append(left, "terminal "+t.Handle+" in Orca: "+why)
 		}
 	}
+	l.left.Store(name, left)
 	return nil
 }
 
-// idle is the marks of t, whose shell is pid, where that shell runs nothing.
-func (l *Launcher) idle(t terminal, pid int) (marks, error) {
+// shut closes t, whose shell is sh, and no pane a person split off beside it, or
+// is why it is still open. It is asked about again first: someone may have
+// typed in it since it was listed.
+func (l *Launcher) shut(ctx context.Context, project, agent string, t terminal, sh spec.Proc) string {
+	now, err := l.show(ctx, t.Handle)
+	if err == nil && !untouched(now, sh) {
+		return used
+	}
+	if err == nil {
+		err = l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", t.Handle)
+	}
+	if err != nil && !is(err, codeStale) {
+		return "it could not be closed: " + err.Error()
+	}
+	if err := l.ended(ctx, marks{Handle: t.Handle, Incarnation: t.Incarnation, PID: sh.PID, Started: sh.Start}, l.wait(0)); err != nil {
+		return "it was closed, and its shell has not ended: " + err.Error()
+	}
+	if err := l.closed(project, agent, t.pane()); err != nil {
+		return "it was closed, and is still on record: " + err.Error()
+	}
+	return ""
+}
+
+// inside is t's shell, pid, once what runs in t is known not to be argv's
+// program, which is an error, as is anything that hides it. why is what use
+// someone made of t, "" where none.
+func (l *Launcher) inside(t terminal, pid int, argv []string) (sh spec.Proc, why string, err error) {
 	if pid <= 0 {
-		return marks{}, errors.New("orca named no process for it, so what runs in it is unread")
+		return sh, "", errors.New("orca named no process for it, so what runs in it is unread")
 	}
 	ps, err := l.procs()
 	if err != nil {
-		return marks{}, err
+		return sh, "", err
 	}
 	table, err := ps.ReadTable()
 	if err != nil {
-		return marks{}, err
+		return sh, "", err
 	}
-	shell, ok := table[pid]
-	if !ok || shell.Start == "" {
-		return marks{}, fmt.Errorf("its shell, pid %d, is not in the process table, so what runs in it is unread", pid)
+	tree := table.Tree(pid)
+	if len(tree) == 0 || tree[0].Start == "" {
+		return sh, "", fmt.Errorf("its shell, pid %d, is not in the process table, so what runs in it is unread", pid)
 	}
-	for _, p := range table {
-		if p.PPID == pid && p.PID != pid && !slices.Contains(consoles, p.Name) {
-			return marks{}, fmt.Errorf("%s, pid %d, runs in it", p.Name, p.PID)
+	sh = tree[0]
+	for i, p := range tree {
+		switch n := bare(p.Name); {
+		case n == "":
+			return sh, "", fmt.Errorf("the name of pid %d in it is unread", p.PID)
+		case len(argv) > 0 && n == bare(argv[0]):
+			return sh, "", fmt.Errorf("%s, pid %d, runs in it", p.Name, p.PID)
+		case n == "wsl" || n == "wslhost":
+			return sh, "", fmt.Errorf("%s, pid %d, runs in it, and what runs in there is unread", p.Name, p.PID)
+		case i == 0 && !slices.Contains(shells, n), i > 0 && !slices.Contains(consoles, n):
+			why = cmp.Or(why, fmt.Sprintf("%s, pid %d, runs in it", p.Name, p.PID))
 		}
 	}
-	return marks{Handle: t.Handle, Incarnation: t.Incarnation, PID: pid, Started: shell.Start}, nil
+	if why == "" && !untouched(t, sh) {
+		why = used
+	}
+	return sh, why, nil
 }
 
-// shells is the pid of each terminal's shell, by pane key: list leaves it out.
-func (l *Launcher) shells(ctx context.Context) (map[string]int, error) {
+// used is why a tab with nothing but a shell in it is left. A loop in the
+// shell itself is no process, and a half typed line none either.
+const used = "it was used since it came back, or when it last printed is unread"
+
+// settling is how long a shell takes to print its first prompt. Seen in Orca
+// 1.4.259 on Windows: 1.1 to 2.2 s after its birth and never again, not as its
+// workspace was opened, left or split; a line half typed moved it.
+const settling = 5 * time.Second
+
+// untouched is whether t printed nothing since its shell, sh, first asked for
+// a line: whatever a person types there is printed.
+func untouched(t terminal, sh spec.Proc) bool {
+	if t.Printed == nil || sh.Born.IsZero() {
+		return false
+	}
+	after := time.UnixMilli(*t.Printed).Sub(sh.Born)
+	return after > -time.Second && after <= settling // a birth is read to the second on some systems
+}
+
+// bare is a program's name with no folder, .exe or login shell's dash.
+func bare(name string) string {
+	name = strings.ToLower(name[strings.LastIndexAny(name, `/\`)+1:])
+	return strings.TrimPrefix(strings.TrimSuffix(name, ".exe"), "-")
+}
+
+// pids is the pid of each terminal's shell, by pane key: list leaves it out.
+func (l *Launcher) pids(ctx context.Context) (map[string]int, error) {
 	var r struct {
 		Worktrees *[]struct {
 			Sessions []struct {

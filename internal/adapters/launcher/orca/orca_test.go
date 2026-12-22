@@ -1,6 +1,7 @@
 package orca
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -25,6 +26,7 @@ type held struct {
 	dir    string
 	parent int    // the pid each is under; 0 is this process
 	unread bool   // Alive reads nothing
+	shell  string // the name of each terminal's process; "" is a plain shell
 	child  string // the name of a program each shell runs; "" is none
 	spec.Processes
 }
@@ -40,6 +42,10 @@ func (h held) ReadTable() (spec.ProcTable, error) {
 		if err != nil {
 			return nil, err
 		}
+		i, err := os.Stat(f)
+		if err != nil {
+			return nil, err
+		}
 		pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
 		if err != nil {
 			return nil, err
@@ -52,7 +58,7 @@ func (h held) ReadTable() (spec.ProcTable, error) {
 		if parent == 0 {
 			parent = os.Getpid()
 		}
-		t[pid] = spec.Proc{PID: pid, PPID: parent, Start: at}
+		t[pid] = spec.Proc{PID: pid, PPID: parent, Start: at, Name: cmp.Or(h.shell, "pwsh.exe"), Born: i.ModTime()}
 		if h.child != "" {
 			t[pid+1<<24] = spec.Proc{PID: pid + 1<<24, PPID: pid, Start: at, Name: h.child}
 		}

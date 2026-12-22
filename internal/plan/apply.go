@@ -676,6 +676,9 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 		return "", err
 	}
 	before += d.setup(ctx, h, act.Setup)
+	for _, t := range spec.LeftOpen(d.Launcher, project, a.Name) {
+		before += "; left open its old " + t
+	}
 	session := sp.SessionID
 	if resume {
 		session = o.Session
