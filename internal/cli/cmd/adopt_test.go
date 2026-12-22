@@ -45,11 +45,11 @@ func homes(t *testing.T, def, work map[string]string) (roster, home, outside str
 	}
 	list(defDir, def)
 	list(workDir, work)
-	cfg := filepath.Join(envDirs(t).Config)
+	cfg := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein")
 	if err := os.MkdirAll(cfg, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"work\", dir = '"+workDir+"' }]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte("[accounts]\nhomes = [{ label = \"work\", dir = \""+workDir+"\" }]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return roster, home, outside

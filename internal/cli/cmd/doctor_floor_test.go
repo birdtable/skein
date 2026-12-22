@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -77,7 +78,7 @@ func TestSetupWritesTheFloorOnlyWhereMachineTomlSaysSo(t *testing.T) { //nolint:
 	if writesFloor(envDirs(t)) {
 		t.Error("no machine.toml turned the writer on")
 	}
-	writeFile(t, filepath.Join(envDirs(t).Config, "machine.toml"), "[floor]\nwrite = true\n")
+	writeFile(t, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml"), "[floor]\nwrite = true\n")
 	if !writesFloor(envDirs(t)) {
 		t.Error("[floor] write = true left the writer off")
 	}

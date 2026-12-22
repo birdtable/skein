@@ -40,7 +40,7 @@ func TestAnUnwiredLauncherIsRefusedByName(t *testing.T) {
 	}
 
 	newProject(t, fmt.Sprintf(twoAgents, 1))
-	mt := filepath.Join(envDirs(t).Config, "machine.toml")
+	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
 		t.Fatal(err)
 	}

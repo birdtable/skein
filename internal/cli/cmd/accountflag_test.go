@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,7 +19,7 @@ import (
 func withWorkHome(t *testing.T, floor bool) string {
 	t.Helper()
 	work := t.TempDir()
-	body := "[accounts]\nhomes = [{ label = \"work\", dir = '" + work + "' }]\n"
+	body := "[accounts]\nhomes = [{ label = \"work\", dir = \"" + work + "\" }]\n"
 	if floor {
 		body += "\n[memory]\navailable = \"6G\"\n"
 		swap(t, &MachineInfo, func(string) machine.Info {
@@ -26,7 +27,7 @@ func withWorkHome(t *testing.T, floor bool) string {
 			return machine.Info{Available: &a, Disk: roomyDisk}
 		})
 	}
-	writeFile(t, filepath.Join(envDirs(t).Config, "machine.toml"), body)
+	writeFile(t, filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml"), body)
 	return work
 }
 

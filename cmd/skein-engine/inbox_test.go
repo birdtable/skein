@@ -46,7 +46,7 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 		t.Fatalf("a message for builder-2: %v", err)
 	}
 	d, err := dirs.ReadHere(func(k string) string {
-		return placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})[k]
+		return map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}[k]
 	})
 	if err != nil {
 		t.Fatal(err)

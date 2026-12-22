@@ -42,11 +42,11 @@ func TestStatusReadsAListsWaitOlderThanTheLastToolEventAsWorking(t *testing.T) {
 	set := time.Now().Add(-40 * time.Minute).Truncate(time.Millisecond)
 	ms := strconv.FormatInt(set.UnixMilli(), 10)
 	write(filepath.Join(p.claude, "fake-agents.json"), `[`+
-		`{"sessionId":"s-hub","pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"kind":"interactive","status":"waiting","waitingFor":"permission prompt","startedAt":1},`+
-		`{"sessionId":"s-b2","pid":102,"cwd":`+js(filepath.Join(agents, "builder"))+`,"kind":"background","status":"waiting","waitingFor":"permission prompt","id":"a1b2","state":"blocked","startedAt":2}]`)
+		`{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"waiting","waitingFor":"permission prompt","startedAt":1},`+
+		`{"sessionId":"s-b2","pid":102,"cwd":"`+filepath.Join(agents, "builder")+`","kind":"background","status":"waiting","waitingFor":"permission prompt","id":"a1b2","state":"blocked","startedAt":2}]`)
 	// the records fill the time each wait was set, which the list lacks
-	write(filepath.Join(p.claude, "sessions", "101.json"), `{"pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"sessionId":"s-hub","status":"waiting","procStart":"x","statusUpdatedAt":`+ms+`}`)
-	write(filepath.Join(p.claude, "sessions", "102.json"), `{"pid":102,"cwd":`+js(filepath.Join(agents, "builder"))+`,"sessionId":"s-b2","status":"waiting","procStart":"x","statusUpdatedAt":`+ms+`}`)
+	write(filepath.Join(p.claude, "sessions", "101.json"), `{"pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","sessionId":"s-hub","status":"waiting","procStart":"x","statusUpdatedAt":`+ms+`}`)
+	write(filepath.Join(p.claude, "sessions", "102.json"), `{"pid":102,"cwd":"`+filepath.Join(agents, "builder")+`","sessionId":"s-b2","status":"waiting","procStart":"x","statusUpdatedAt":`+ms+`}`)
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
 
 	read := func(name string, hooks []spec.LastHook) map[string]AgentStatus {
@@ -102,8 +102,8 @@ func TestStatusReadsAnAgentInItsStopWaitAsIdleFromItsHookEvents(t *testing.T) { 
 		}
 	}
 	for path, body := range map[string]string{
-		filepath.Join(p.claude, "fake-agents.json"):     `[{"sessionId":"s-hub","pid":101,"cwd":` + js(hub) + `,"kind":"interactive","status":"busy","startedAt":1}]`,
-		filepath.Join(p.claude, "sessions", "101.json"): `{"pid":101,"cwd":` + js(hub) + `,"sessionId":"s-hub","status":"busy","procStart":"x"}`,
+		filepath.Join(p.claude, "fake-agents.json"):     `[{"sessionId":"s-hub","pid":101,"cwd":"` + hub + `","kind":"interactive","status":"busy","startedAt":1}]`,
+		filepath.Join(p.claude, "sessions", "101.json"): `{"pid":101,"cwd":"` + hub + `","sessionId":"s-hub","status":"busy","procStart":"x"}`,
 	} {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -151,10 +151,10 @@ func TestStatusNamesTheCallAPermissionPromptAsksFor(t *testing.T) { //nolint:par
 	if err := os.MkdirAll(filepath.Join(p.claude, "sessions"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(p.claude, "fake-agents.json"), []byte(`[{"sessionId":"s-hub","pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"kind":"interactive","status":"busy","startedAt":1}]`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(p.claude, "fake-agents.json"), []byte(`[{"sessionId":"s-hub","pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","kind":"interactive","status":"busy","startedAt":1}]`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(p.claude, "sessions", "101.json"), []byte(`{"pid":101,"cwd":`+js(filepath.Join(agents, "hub"))+`,"sessionId":"s-hub","status":"busy","procStart":"x"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(p.claude, "sessions", "101.json"), []byte(`{"pid":101,"cwd":"`+filepath.Join(agents, "hub")+`","sessionId":"s-hub","status":"busy","procStart":"x"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
