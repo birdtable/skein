@@ -352,6 +352,12 @@ the state's, and `record` is the default. Where the question can't be recorded, 
 is never lost. `skein report` adds the minutes sessions sat blocked on a person, per phase and
 config version, and a question still waiting is unread there, never 0 minutes.
 
+A turn that ends on a call a permission rule or the auto mode classifier refused is said too.
+`skein status` adds "its last call was refused" to the agent's row, with the time, the tool and
+the rule, until a tool runs, and the agent's lead is told once. A refusal by a hook or a person
+is not counted. skein keeps no shell command of a step or a permission dialog, only the tool,
+so a note about a wait on a shell call names the tool alone.
+
 ```
 # skein.toml
 [phase]                         # the file on acme/hq's default branch that names the live phase
