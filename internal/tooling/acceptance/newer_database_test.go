@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -97,7 +98,8 @@ func newerSaid(said string) bool {
 }
 
 // newerFleetDatabase is where tidy's database lies once an Engine built as a
-// newer skein, on a state folder of its own, owned tidy and stopped.
+// newer skein, on a state folder of its own, kept an event of tidy's and
+// stopped.
 func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string {
 	t.Helper()
 	at := maps.Clone(env)
@@ -108,8 +110,10 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	p, client := engineUp(ctx, t, engine, dir, at)
-	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
-		t.Fatalf("the newer Engine's own of tidy: %v\n%s", err, p.Out())
+	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
+	e.ID = event.NewID(e.TS)
+	if err := client.PutEvent(ctx, e, nil); err != nil { // the fleet's first event, which its database is made for
+		t.Fatalf("the newer Engine's first event of tidy: %v\n%s", err, p.Out())
 	}
 	if r := p.Stop(); r.Code != 0 {
 		t.Fatalf("the newer Engine's stop: code %d:\n%s", r.Code, r.Out())
