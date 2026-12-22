@@ -168,6 +168,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := event.LocalMachine()
 	useInbox(machine)
 	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+	rows := &ownRows{}
+	wireSeams(rows, d.State, say)
+	if err := unwired(d.State); err != nil {
+		say("does not start: %v", err)
+		return 1
+	}
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
 	c := process.Config{
@@ -181,6 +187,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      held,
+		HandRows:       rows.hand,
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
