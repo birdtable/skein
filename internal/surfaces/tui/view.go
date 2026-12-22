@@ -41,6 +41,10 @@ func (m *Model) View() string {
 	if m.screen == ScreenMac {
 		title, edge, rows = m.macPanel()
 	}
+	if m.screen == ScreenStop {
+		title, edge = m.stopTitle()
+		rows = m.stopPanel()
+	}
 	if m.screen == ScreenStart {
 		title, edge, rows = "Start one agent", m.startEdge(), m.startPanel(m.height-frameRows)
 	}
@@ -200,6 +204,8 @@ func (m *Model) typed() string {
 		return m.newFleetTyped()
 	case m.onEngine():
 		return "" // the row says it, where a narrow bar would drop it
+	case m.screen == ScreenStop:
+		return "" // the screen says it, where a narrow bar would drop it
 	case m.screen == ScreenMac && m.page() != nil:
 		return m.page().Typed
 	case m.screen == ScreenMac, m.screen == ScreenFleets && !ok && len(m.picks()) > 0:
@@ -239,6 +245,20 @@ func (m *Model) startKeys() []widgets.Key {
 	return append(out, widgets.Key{Cap: capEsc, Words: esc})
 }
 
+// fleetKeys is an overview's own keys.
+func (m *Model) fleetKeys() []widgets.Key {
+	out := []widgets.Key{{Cap: capEsc, Words: wordFleets}, {Cap: "←→", Words: "fleet", Least: true}}
+	if m.acts() > 1 {
+		out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
+	}
+	if m.canStartEngine() {
+		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
+	} else if _, ok := m.opens(); ok {
+		out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+	}
+	return out
+}
+
 // barKeys is the key bar's keys for the screen on show: only keys that work
 // there, the screen's own first, then quit and help.
 func (m *Model) barKeys() []widgets.Key {
@@ -260,17 +280,13 @@ func (m *Model) barKeys() []widgets.Key {
 		}
 	case m.screen == ScreenMac:
 		out = append(out, m.macKeys()...)
+	case m.screen == ScreenStop:
+		out = append(out, m.stopKeys()...)
+		if m.stop.typing {
+			return out // q and ? are text
+		}
 	case m.screen == ScreenFleet:
-		out = append(out, widgets.Key{Cap: capEsc, Words: wordFleets}, widgets.Key{Cap: "←→", Words: "fleet", Least: true})
-		if m.acts() > 1 {
-			out = append(out, widgets.Key{Cap: "↑↓", Words: wordMove, Least: true})
-		}
-		if m.canStartEngine() {
-			out = append(out, widgets.Key{Cap: "↵", Words: "start"})
-		} else if _, ok := m.opens(); ok {
-			out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
-		}
-		out = append(out, find)
+		out = append(append(out, m.fleetKeys()...), find)
 	case len(m.world.Fleets) > 0:
 		open := widgets.Key{Cap: "↵", Words: wordOpen}
 		if m.canStartEngine() {

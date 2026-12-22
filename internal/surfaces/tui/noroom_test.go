@@ -20,7 +20,10 @@ type recordingHand struct {
 	dids []Did
 	ran  []string
 	up   bool // the Engine is up once it ran its commands
+	can  Pausable
 }
+
+func (h *recordingHand) Pausable(context.Context) Pausable { return h.can }
 
 func (h *recordingHand) Hold(_ context.Context, _, agent string) Hold {
 	out := h.hold

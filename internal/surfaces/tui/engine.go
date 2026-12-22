@@ -30,9 +30,12 @@ type engineMsg struct {
 	took time.Duration
 }
 
+// flagApply is the flag that makes a command do what it said it would (R1).
+const flagApply = "--apply"
+
 // engineLine is the command that starts the Engine: what is shown is what is
 // run.
-func engineLine() []string { return []string{names.Engine, names.Start, "--apply"} }
+func engineLine() []string { return []string{names.Engine, names.Start, flagApply} }
 
 // engineRow is 1 where the first row starts the Engine, else 0: how many rows
 // are above what needs you, on Fleets and on an overview.

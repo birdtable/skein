@@ -82,6 +82,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.seeMac(msg)
 	case macTickMsg:
 		return m.readMac(msg.opening)
+	case stopReadMsg:
+		return m.seeStop(msg)
+	case stoppedMsg:
+		return m.ranStop(msg)
 	case appliedMsg:
 		m.applied(msg.err)
 	case tea.PasteMsg:
@@ -92,25 +96,34 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 			m.err = msg.Err.Error()
 		}
 	case tea.KeyPressMsg:
-		if m.finding && !m.help {
-			return m.findKey(msg)
-		}
-		a := keys.Lookup(msg.String(), m.scopes()...)
-		if m.screen == ScreenStart && !m.help && m.startKey(a, msg) {
-			return nil
-		}
-		if m.screen == ScreenNewFleet && !m.help {
-			if cmd, took := m.newFleetKey(a, msg); took {
-				return cmd
-			}
-		}
-		return m.press(a)
+		return m.key(msg)
 	case holdMsg:
 		return m.seeHold(msg)
 	case didMsg:
 		return m.did(msg)
 	}
 	return nil
+}
+
+// key takes a key press: a screen being typed into takes it as text, and any
+// other as the keymap says.
+func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
+	if m.finding && !m.help {
+		return m.findKey(msg)
+	}
+	if m.screen == ScreenStop && m.stop.typing {
+		return m.stopKey(msg)
+	}
+	a := keys.Lookup(msg.String(), m.scopes()...)
+	if m.screen == ScreenStart && !m.help && m.startKey(a, msg) {
+		return nil
+	}
+	if m.screen == ScreenNewFleet && !m.help {
+		if cmd, took := m.newFleetKey(a, msg); took {
+			return cmd
+		}
+	}
+	return m.press(a)
 }
 
 // press does what action a says on the screen on show.
@@ -133,6 +146,9 @@ func (m *Model) press(a keys.Action) tea.Cmd {
 	case keys.Back:
 		if m.screen == ScreenStarting {
 			return m.leaveRun()
+		}
+		if m.screen == ScreenStop {
+			return m.leaveStop()
 		}
 		m.back()
 	case keys.OpenMac:
@@ -161,6 +177,8 @@ func (m *Model) move(a keys.Action) {
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
 	case ScreenMac:
 		m.moveMac(a)
+	case ScreenStop:
+		m.stop.sel = keys.Selection{Row: m.stop.sel}.Move(a, m.stopRows(), 1).Row
 	case ScreenNewFleet:
 	}
 }
@@ -192,7 +210,12 @@ func (m *Model) open() tea.Cmd {
 		}
 	case ScreenStarting:
 		return m.choose()
+	case ScreenStop:
+		return m.chooseStop()
 	case ScreenMac:
+		if m.onStop() {
+			return m.openStop()
+		}
 		if on := m.macOn(); on != "" {
 			m.macPage, m.macTop = on, 0
 		}

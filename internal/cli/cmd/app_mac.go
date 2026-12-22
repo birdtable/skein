@@ -73,7 +73,7 @@ func clockWords(at, now time.Time) string {
 
 // enginePage is what Engine opens: how it started and what keeps it up, the
 // fleets it keeps, when it was last down, whether it starts at login, off
-// being no fault, and the jobs it does for itself, which take no job slot. A
+// being no fault, the row that stops it, and the jobs it does for itself, which take no job slot. A
 // row it gave no answer for is left out.
 func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	run := got.Run()
@@ -112,6 +112,7 @@ func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	for _, u := range got.Unread {
 		lines = append(lines, tui.MacLine{Text: "unread: " + account.Pathless(errors.New(u)), Dim: true})
 	}
+	lines = append(lines, tui.MacLine{}, tui.MacLine{Text: fmt.Sprintf("%-17s", "Stop"), Stop: true})
 	if len(got.Jobs) > 0 {
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "Its own jobs, which take no job slot", Head: true})
 		for _, j := range got.Jobs {

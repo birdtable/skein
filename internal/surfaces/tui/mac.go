@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -44,6 +45,8 @@ type MacPage struct {
 type MacLine struct {
 	Text                 string
 	Head, Attn, Dim, Cut bool
+	// Stop is the row that stops the Engine: what runs is said after its Text.
+	Stop bool
 }
 
 // A MacSource reads the This computer screen's rows, in the order they are drawn.
@@ -113,14 +116,14 @@ func (m *Model) macOpens() []string {
 // macOn is the selected row's name, the first that opens until a person
 // moves, "" where none does or a page is on show.
 func (m *Model) macOn() string {
-	names := m.macOpens()
-	if m.macPage != "" || len(names) == 0 {
+	opens := m.macOpens()
+	if m.macPage != "" || len(opens) == 0 {
 		return ""
 	}
-	if slices.Contains(names, m.macSel) {
+	if slices.Contains(opens, m.macSel) {
 		return m.macSel
 	}
-	return names[0]
+	return opens[0]
 }
 
 // moveMac moves the selection by one row that opens, and a page longer than
@@ -130,9 +133,9 @@ func (m *Model) moveMac(a keys.Action) {
 		m.macTop = keys.Selection{Row: min(m.macTop, over)}.Move(a, over+1, 1).Row
 		return
 	}
-	names := m.macOpens()
+	opens := m.macOpens()
 	if on := m.macOn(); on != "" {
-		m.macSel = names[keys.Selection{Row: slices.Index(names, on)}.Move(a, len(names), 1).Row]
+		m.macSel = opens[keys.Selection{Row: slices.Index(opens, on)}.Move(a, len(opens), 1).Row]
 	}
 }
 
@@ -164,7 +167,12 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 		return title, "", m.wrap(why, true)
 	}
 	rows = m.pageRows(p)
-	return title, p.Edge, rows[min(m.macTop, max(m.pageOver(), 0)):]
+	if !m.onStop() {
+		for i := range rows {
+			rows[i].Sel = false // out of sight, it would move the page to itself
+		}
+	}
+	return title, p.Edge, rows[m.pageTop():]
 }
 
 // pageOver is how many lines of the page open are past the screen's end, 0 or
@@ -177,14 +185,36 @@ func (m *Model) pageOver() int {
 	return len(m.pageRows(p)) - (m.height - frameRows)
 }
 
+// macScopes is the keys This computer takes, or the page open on it.
+func (m *Model) macScopes() []keys.Scope {
+	out := []keys.Scope{keys.Fleet, keys.All}
+	if m.macOn() != "" {
+		out = append(out, keys.Move, keys.Rows)
+	} else if m.pageOver() > 0 {
+		out = append(out, keys.Rows)
+	}
+	if m.onStop() {
+		out = append(out, keys.Move)
+	}
+	return out
+}
+
+// pageTop is the first line shown of the page open.
+func (m *Model) pageTop() int { return min(m.macTop, max(m.pageOver(), 0)) }
+
 // macKeys is This computer's keys: its rows', or its page's.
 func (m *Model) macKeys() []widgets.Key {
 	move := widgets.Key{Cap: "↑↓", Words: wordMove, Least: true}
 	switch {
-	case m.macPage != "" && m.pageOver() > 0:
-		return []widgets.Key{{Cap: capEsc, Words: wordBack}, move}
 	case m.macPage != "":
-		return []widgets.Key{{Cap: capEsc, Words: wordBack}}
+		out := []widgets.Key{{Cap: capEsc, Words: wordBack}}
+		if m.pageOver() > 0 {
+			out = append(out, move)
+		}
+		if m.onStop() {
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Stop})
+		}
+		return out
 	case m.macOn() != "":
 		return []widgets.Key{{Cap: capEsc, Words: wordFleets}, move, {Cap: "↵", Words: wordOpen}}
 	}
@@ -195,6 +225,10 @@ func (m *Model) macKeys() []widgets.Key {
 func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	for _, l := range p.Lines {
+		if l.Stop {
+			rows = append(rows, widgets.PanelRow{Text: l.Text + m.stopWords(), Sel: m.hand != nil})
+			continue
+		}
 		if l.Text == "" || l.Head || l.Cut {
 			rows = append(rows, widgets.PanelRow{Text: l.Text, Head: l.Head, Attn: l.Attn, Dim: l.Dim})
 			continue

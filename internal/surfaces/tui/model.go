@@ -24,7 +24,7 @@ type Screen int
 // The screens: Fleets, every fleet skein knows, one fleet's overview, This
 // computer: the Engine, the accounts, the disk and the job slots, the Start
 // screen, which picks one of a fleet's agents to start, the new-fleet steps,
-// and one start from ↵ to its end, with what holds it.
+// one start from ↵ to its end, with what holds it, and the Engine's stop.
 const (
 	ScreenFleets Screen = iota
 	ScreenFleet
@@ -32,6 +32,7 @@ const (
 	ScreenStart
 	ScreenNewFleet
 	ScreenStarting
+	ScreenStop
 )
 
 // Model is the root model. It holds the world, the screen on show, the
@@ -74,6 +75,7 @@ type Model struct {
 	hand          Hand        // starts and pauses agents; nil, the app shows the line and runs nothing
 	engine        engineStart // the Engine's start, asked for from an overview
 	run           starting    // the start asked for, from ↵ to its end
+	stop          stopping    // the Engine's stop asked for, from ↵ to its end
 }
 
 // New is the root model, drawn in look, on the Fleets screen, reading nothing
@@ -152,7 +154,7 @@ func (m *Model) on() string {
 	switch m.screen {
 	case ScreenFleet, ScreenStart, ScreenStarting:
 		return m.fleet
-	case ScreenMac, ScreenNewFleet:
+	case ScreenMac, ScreenNewFleet, ScreenStop:
 		return ""
 	case ScreenFleets:
 	}
@@ -248,14 +250,11 @@ func (m *Model) screenScopes() []keys.Scope {
 		}
 		return out
 	}
+	if m.screen == ScreenStop {
+		return m.stopScopes()
+	}
 	if m.screen == ScreenMac {
-		out := []keys.Scope{keys.Fleet, keys.All}
-		if m.macOn() != "" {
-			out = append(out, keys.Move, keys.Rows)
-		} else if m.pageOver() > 0 {
-			out = append(out, keys.Rows)
-		}
-		return out
+		return m.macScopes()
 	}
 	out := []keys.Scope{keys.Fleets, keys.Tabs, keys.All}
 	if m.maker != nil {

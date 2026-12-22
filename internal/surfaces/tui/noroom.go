@@ -66,10 +66,12 @@ type Did struct {
 }
 
 // A Hand is what the app acts through. Hold reads what a start would meet and
-// changes nothing; Run runs skein with args, as typed. The command wires it
+// changes nothing, and so does Pausable, which reads whether a stop of the
+// Engine could pause every agent; Run runs skein with args, as typed. The command wires it
 // for a person alone; a test hands in one that records.
 type Hand interface {
 	Hold(ctx context.Context, fleet, agent string) Hold
+	Pausable(ctx context.Context) Pausable
 	Run(ctx context.Context, args []string) Did
 }
 
@@ -126,7 +128,7 @@ func (m *Model) lineOf(verb, name string) []string {
 	if f, ok := m.world.find(m.fleet); !ok || !f.Here {
 		line = append(line, "--project", m.fleet)
 	}
-	return append(line, "--apply")
+	return append(line, flagApply)
 }
 
 // asTyped is lines as a person types them, each run only where the one before
@@ -382,7 +384,7 @@ func (m *Model) sawRun() {
 		if m.run.ended() {
 			m.run = starting{asked: m.run.asked}
 		}
-	case ScreenStarting, ScreenMac, ScreenNewFleet:
+	case ScreenStarting, ScreenMac, ScreenNewFleet, ScreenStop:
 	}
 }
 

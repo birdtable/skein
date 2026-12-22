@@ -70,6 +70,29 @@ func (h appHand) Run(ctx context.Context, args []string) tui.Did {
 	}
 }
 
+// Pausable is what the Engine's stop would pause first, from that stop's own
+// dry run: the parks it lists, or why it would make none.
+func (h appHand) Pausable(ctx context.Context) tui.Pausable {
+	out, errs, code, err := h.run(ctx, []string{names.Engine, names.Stop, "--park-first"}, time.Minute)
+	if err != nil && code <= 0 {
+		return tui.Pausable{Why: "who can be paused couldn't be read: " + err.Error()}
+	}
+	if code != 0 {
+		says := closingLine(out, errs)
+		for _, open := range []string{"the Engine was not stopped, and no agent was parked: ", "the Engine was not stopped: "} {
+			says = strings.TrimPrefix(says, open)
+		}
+		return tui.Pausable{Why: says}
+	}
+	n := 0
+	for l := range strings.Lines(out) {
+		if f := strings.Fields(l); len(f) > 2 && f[0] == "would" && f[1] == names.Park {
+			n++
+		}
+	}
+	return tui.Pausable{N: n}
+}
+
 // closingLine is a command's last line without the word it opens on, from
 // what it printed, else from its errors.
 func closingLine(out, errs string) string {

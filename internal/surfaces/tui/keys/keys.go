@@ -29,8 +29,8 @@ const (
 	Finds   Scope = "finds"   // a screen that opens the filter over every fleet's agents
 	Typing  Scope = "typing"  // a filter while it is open, over every fleet or on the Start screen: text goes to it, so it takes no letter key
 	Edits   Scope = "edits"   // a folder being edited: text goes to it, and it takes only keys that move and delete
-	Chosen  Scope = "chosen"  // a start under way: esc goes back to the Start screen
-	Chooses Scope = "chooses" // a start under way while it has a row to choose
+	Chosen  Scope = "chosen"  // a start under way, or the Engine's stop: esc goes back to the screen it was asked from
+	Chooses Scope = "chooses" // either of them while it has a row to choose
 )
 
 // An Action is what a key does.
