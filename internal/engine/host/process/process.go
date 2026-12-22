@@ -122,6 +122,10 @@ type Config struct {
 	// session's start, kept unsent since it never asks the Engine, binds its
 	// agent before the session's first prompt is counted (decide.go).
 	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// Exits, when not nil, begins the system's notice of processes ending,
+	// until ctx ends, by which the end of a session's process is kept in its
+	// agent's state at once (exits.go); nil leaves it to the round.
+	Exits func(ctx context.Context) (ExitWatch, error)
 	// StartedBy is who started this run, spec.EngineStartedByService or
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
@@ -201,7 +205,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
-	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
+	exited := make(chan struct{})
+	go func() { defer close(exited); fl.watchExits(wctx, c, now) }() // exits.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()                   // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
@@ -211,6 +217,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	<-weighed
 	<-idled
 	<-taken
+	<-exited
 	return errors.Join(err, <-ended)
 }
 
