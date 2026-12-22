@@ -3,11 +3,14 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"testing"
 
 	"github.com/birdtable/go-files/appdirs"
 
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -135,5 +138,55 @@ func TestAFoldersTrustIsReadInTheEnvironmentOfTheWorkThatAsks(t *testing.T) {
 	}
 	if want := []string{"acme's"}; !slices.Equal(git.read, want) {
 		t.Errorf("git read the root with %s as %q, want %q", name, git.read, want)
+	}
+}
+
+// A Command that carries its caller's environment is still run by its
+// fleet's worker: work under it has no Engine's door for its fleet, in the
+// worker's own process as in a process of several fleets, and has one for
+// another fleet's.
+//
+// What it costs when this fails: a command run inside a Command is handed to
+// the Engine, which hands it to the worker that waits on it, and neither
+// ends.
+func TestACommandInItsCallersEnvironmentIsStillItsFleetsWorkers(t *testing.T) {
+	home := isolate.TempDir(t)
+	homeVar := spec.Wired.Runtime("").Env.EnvSettings()[1]
+	d := envDirs(t)
+	swap(t, &ReadDirsIn, func(func(string) string) (paths.Dirs, error) { return d, nil })
+	swap(t, &EngineDoor, func(string) spec.EngineDoor { return &fakeDoor{} })
+	fleet := func(name string) *crew {
+		return &crew{Dirs: d, Roster: &formation.Formation{Project: name}}
+	}
+	ran := 0
+	swapRun(t, names.Park, func(ctx context.Context, _ string, _ map[string]string) int {
+		ran++
+		if e, err := environ.From(ctx); err != nil || e.Get(homeVar) != home {
+			t.Errorf("the Command runs with %s=%q, %v; want its caller's, %q", homeVar, e.Get(homeVar), err, home)
+		}
+		if commandDoor(ctx, fleet("acme")) != nil {
+			t.Error("a command inside acme's Command would hand acme's work to the Engine, which waits on this worker")
+		}
+		if commandDoor(ctx, fleet("tidy")) == nil {
+			t.Error("acme's worker takes itself for tidy's")
+		}
+		return 0
+	})
+	c := spec.EngineCommand{Command: names.Park, Args: map[string]string{argConfig: d.Config, argRuntimeHome: home}, Env: map[string]string{homeVar: home}}
+	do := func(ctx context.Context) {
+		t.Helper()
+		if a := commandDo(&crew{Dirs: d}, "")(ctx, c); a.Declined != "" || a.Code != 0 {
+			t.Errorf("the Command: %+v", a)
+		}
+	}
+	t.Setenv(engineFleetVar, "acme") // the Engine started it
+	do(t.Context())
+
+	vars := engine.WorkerEnv(os.Environ(), spec.Fleet{Name: "acme"}, engineFleetVar)
+	t.Setenv(engineFleetVar, "")
+	t.Cleanup(environ.MustBeCarried())
+	do(environ.With(t.Context(), home, vars))
+	if ran != 2 {
+		t.Errorf("%d of the two Commands ran", ran)
 	}
 }
