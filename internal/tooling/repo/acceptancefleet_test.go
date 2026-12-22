@@ -30,7 +30,9 @@ var loopPackages = []string{ //nolint:gochecknoglobals // the table the test rea
 // loopLeft are the acceptance files that import one of loopPackages, each
 // with why it runs no fleet through it.
 var loopLeft = map[string]string{ //nolint:gochecknoglobals // the table the test reads
-	"internal/tooling/acceptance/budgetrun_test.go": "reads a plan's digest, which the park it measures carries: a measurement, not a journey",
+	"internal/tooling/acceptance/budgetrun_test.go":     "reads a plan's digest, which the park it measures carries: a measurement, not a journey",
+	"internal/tooling/acceptance/detect_crash_test.go":  "makes a plan in memory from an unread boot time, which nothing outside the binary can bring about; its journey runs skein's commands",
+	"internal/tooling/acceptance/detect_resume_test.go": "hands the detector a context it could not read, which no plan's words show; its journey runs skein's commands",
 }
 
 // Every acceptance case that runs a fleet runs it as a person does: skein's
