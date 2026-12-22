@@ -155,6 +155,15 @@ under them. On macOS and Linux the start file is one for `sh`, tested by itself 
 inside Orca. A stop after a stand-down, an update of Orca, and what closing its window does to a
 running agent we have not seen.
 
+**After a restart**, Orca brings its tabs back. We ended its window and its terminal host together,
+twice. An agent someone had typed into a tab by hand was running again within seconds, and later
+ran twice. An agent skein started came back as an empty shell and nothing more, because Orca is
+never told an agent is there. A start closes the agent's old tab first, known by the tab and leaf
+ids Orca gave when skein made it, and only when its shell runs nothing. If something runs in it, or
+that can't be read, the tab stays and the start is refused, naming it. One case skein can't close:
+Orca lists no tab until its workspace has been opened since the restart, so an old one may still
+turn up, empty. The first start after someone opened it closes it.
+
 ## A repo's git hooks
 
 A push from an agent's worktree runs the hooks its repo holds on origin's default branch,

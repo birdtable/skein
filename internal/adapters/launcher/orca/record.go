@@ -42,6 +42,7 @@ type record struct {
 	// marks are recorded or nothing surely runs. While it stands the agent
 	// may be running, and no start goes over it.
 	Pending string    `json:"pending,omitempty"`
+	Tab     string    `json:"tab,omitempty"` // its pane key, tabs.go
 	Dir     string    `json:"dir"`
 	At      time.Time `json:"at"`
 }

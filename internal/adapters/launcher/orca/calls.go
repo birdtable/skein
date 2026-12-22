@@ -73,6 +73,17 @@ type terminal struct {
 	Title       string `json:"title"`
 	Connected   bool   `json:"connected"`
 	PID         int    `json:"processId"`
+	Tab         string `json:"tabId"`
+	Leaf        string `json:"leafId"`
+	PaneKey     string `json:"paneKey"` // create's alone, for the two above
+}
+
+// pane is t's tab and leaf as one key, "" where Orca named no tab.
+func (t terminal) pane() string {
+	if t.PaneKey != "" || t.Tab == "" || t.Leaf == "" {
+		return t.PaneKey
+	}
+	return t.Tab + ":" + t.Leaf
 }
 
 // show is the terminal handle names.

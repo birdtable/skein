@@ -92,6 +92,9 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 	if err := l.free(ctx, project, agent); err != nil {
 		return spec.Handle{}, err
 	}
+	if err := l.tidy(ctx, project, agent); err != nil {
+		return spec.Handle{}, err
+	}
 	host, err := l.host(ctx)
 	if err != nil {
 		return spec.Handle{}, err
@@ -111,7 +114,10 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 	}
 	m, err := l.mark(ctx, t, host)
 	if err == nil {
-		err = l.put(project, agent, record{marks: m, Dir: c.Dir, At: time.Now().UTC()})
+		err = l.remember(project, agent, t.pane())
+	}
+	if err == nil {
+		err = l.put(project, agent, record{marks: m, Tab: t.pane(), Dir: c.Dir, At: time.Now().UTC()})
 	}
 	if err != nil {
 		return spec.Handle{}, l.undo(ctx, f, project, agent, t, fmt.Errorf("%s's terminal can't be known again, so it was not kept: %w", agent, err))
@@ -322,10 +328,17 @@ func (l *Launcher) Close(ctx context.Context, h spec.Handle, grace time.Duration
 		return err
 	case spec.HoldHeld:
 	}
+	r, _, err := l.get(s.Project, h.Agent)
+	if err != nil {
+		return err
+	}
 	if err := l.ask(ctx, &struct{}{}, "terminal", "close", "--terminal", s.Handle); err != nil && !is(err, codeStale) {
 		return err
 	}
 	if err := l.ended(ctx, s.marks, l.wait(grace)); err != nil {
+		return err
+	}
+	if err := l.closed(s.Project, h.Agent, r.Tab); err != nil {
 		return err
 	}
 	return l.forget(s.Project, h.Agent, s.marks)

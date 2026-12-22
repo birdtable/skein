@@ -23,6 +23,8 @@ import (
 //	                        when it is missing
 //	term/<handle>/dead      an exit status: the terminal's program has ended,
 //	                        so list leaves it out and show has it disconnected
+//	term/<handle>/unopened  a tab nobody opened since the restart: Orca lists
+//	                        and shows no terminal for it
 //	SKEIN_FAKE_ORCA_DOWN    set: Orca is not running, runtime_unavailable
 //	SKEIN_FAKE_ORCA_HOST    the terminal host's verdict, live when unset
 //	SKEIN_FAKE_ORCA_FAIL    a word: any call naming it is runtime_error
@@ -73,6 +75,10 @@ const (
 	orcaFolder = "worktree"
 	orcaHandle = "handle"
 	orcaHere   = "local"
+	orcaTab    = "tab"
+	orcaLeaf   = "leaf"
+	orcaTitle  = "title"
+	orcaFake   = "fake" // the id of whatever the stand-in made up
 )
 
 // The flags the stand-in takes: any other is refused, so a call the real
@@ -91,6 +97,8 @@ var orcaCalls = map[string]func(orcaCall) (int, bool){ //nolint:gochecknoglobals
 	"terminal send":          orcaCall.send,
 	"terminal wait":          orcaCall.wait,
 	"terminal close":         orcaCall.close,
+	"diagnostics memory":     orcaCall.memory,
+	"fake restart":           orcaCall.restart,
 }
 
 // orcaCall is one call: its process, its folder, its command and its flags.
@@ -102,12 +110,12 @@ type orcaCall struct {
 
 // answer prints result as Orca wraps one, and ends the call 0.
 func (c orcaCall) answer(result map[string]any) (int, bool) {
-	return c.print(0, map[string]any{"id": "fake", "ok": true, "result": result, "_meta": map[string]any{"runtimeId": "fake-runtime"}})
+	return c.print(0, map[string]any{"id": orcaFake, "ok": true, "result": result, "_meta": map[string]any{"runtimeId": "fake-runtime"}})
 }
 
 // refuse prints an error as Orca wraps one, on stdout, and ends the call 1.
 func (c orcaCall) refuse(code, message string) (int, bool) {
-	return c.print(1, map[string]any{"id": "fake", "ok": false, "error": map[string]any{"code": code, "message": message}, "_meta": map[string]any{"runtimeId": nil}})
+	return c.print(1, map[string]any{"id": orcaFake, "ok": false, "error": map[string]any{"code": code, "message": message}, "_meta": map[string]any{"runtimeId": nil}})
 }
 
 func (c orcaCall) print(code int, v any) (int, bool) {
@@ -146,13 +154,14 @@ func (c orcaCall) create() (int, bool) {
 	if err := os.WriteFile(counter, []byte(strconv.Itoa(n)+"\n"), 0o600); err != nil {
 		return failed(c.sys, err)
 	}
-	handle := fmt.Sprintf("term_10000000-0000-4000-8000-%012d", n)
+	handle := orcaHandleOf(n)
 	t := filepath.Join(c.d, "term", handle)
 	if err := os.MkdirAll(t, 0o750); err != nil {
 		return failed(c.sys, err)
 	}
-	for f, v := range map[string]string{"title": c.flags["--title"], orcaFolder: dir, "shell": c.flags["--shell"], "command": c.flags["--command"],
-		"incarnation": fmt.Sprintf("20000000-0000-4000-8000-%012d", n)} {
+	for f, v := range map[string]string{orcaTitle: c.flags["--title"], orcaFolder: dir, "shell": c.flags["--shell"], "command": c.flags["--command"],
+		"incarnation": fmt.Sprintf("20000000-0000-4000-8000-%012d", n),
+		orcaTab:       fmt.Sprintf("30000000-0000-4000-8000-%012d", n), orcaLeaf: fmt.Sprintf("40000000-0000-4000-8000-%012d", n)} {
 		if err := os.WriteFile(filepath.Join(t, f), []byte(v+"\n"), 0o600); err != nil {
 			return failed(c.sys, err)
 		}
@@ -164,7 +173,7 @@ func (c orcaCall) create() (int, bool) {
 		return 1, true
 	}
 	row := c.row(t)
-	row["processId"], row["surface"] = pidIn(t), "background"
+	row["processId"], row["surface"], row["paneKey"] = pidIn(t), "background", paneKey(t)
 	return c.answer(map[string]any{"terminal": row})
 }
 
@@ -194,7 +203,7 @@ func (c orcaCall) run(t, dir string) error {
 		home = c.env("CLAUDE_CONFIG_DIR")
 	}
 	if sid != "" && home != "" {
-		return play(c.sys, t, played{home, sid, dir, firstLine(filepath.Join(t, "title"))}, c.terms)
+		return play(c.sys, t, played{home, sid, dir, firstLine(filepath.Join(t, orcaTitle))}, c.terms)
 	}
 	_, err := begin(c.sys, t)
 	return err
@@ -204,14 +213,69 @@ func (c orcaCall) run(t, dir string) error {
 func (c orcaCall) row(t string) map[string]any {
 	live := !exists(filepath.Join(t, "dead"))
 	return map[string]any{orcaHandle: filepath.Base(t), "incarnationId": firstLine(filepath.Join(t, "incarnation")), "orphaned": false,
-		"worktreePath": firstLine(filepath.Join(t, orcaFolder)), "title": firstLine(filepath.Join(t, "title")),
+		"worktreePath": firstLine(filepath.Join(t, orcaFolder)), orcaTitle: firstLine(filepath.Join(t, orcaTitle)),
+		"tabId": firstLine(filepath.Join(t, orcaTab)), "leafId": firstLine(filepath.Join(t, orcaLeaf)),
 		"connected": live, "writable": live, "executionHostId": orcaHere}
+}
+
+func orcaHandleOf(n int) string { return fmt.Sprintf("term_10000000-0000-4000-8000-%012d", n) }
+
+// paneKey is the tab and the leaf of the terminal in t, as Orca joins them.
+func paneKey(t string) string {
+	return firstLine(filepath.Join(t, orcaTab)) + ":" + firstLine(filepath.Join(t, orcaLeaf))
+}
+
+// memory is diagnostics memory, of which only each terminal's pid is played.
+func (c orcaCall) memory() (int, bool) {
+	rows := []map[string]any{}
+	for _, t := range c.terms() {
+		if !exists(filepath.Join(t, "dead")) && !exists(filepath.Join(t, "unopened")) {
+			rows = append(rows, map[string]any{"sessionId": orcaFake, "paneKey": paneKey(t), "pid": pidIn(t)})
+		}
+	}
+	return c.answer(map[string]any{"worktrees": []map[string]any{{"worktreeId": orcaFake, "sessions": rows}}})
+}
+
+// restart is no command of Orca's: it plays the machine's restart. Every
+// terminal's program ends, and each tab comes back as Orca 1.4.259 brought
+// back one with no agent on record: its tab and leaf the same, its handle,
+// incarnation and shell new.
+func (c orcaCall) restart() (int, bool) {
+	for i, t := range c.terms() {
+		kept := map[string]string{"incarnation": fmt.Sprintf("50000000-0000-4000-8000-%012d", pidIn(t)), orcaTitle: "", orcaFolder: "", orcaTab: "", orcaLeaf: ""}
+		for f, v := range kept {
+			if v == "" {
+				kept[f] = firstLine(filepath.Join(t, f))
+			}
+		}
+		if err := unplay(t, c.terms); err != nil {
+			return failed(c.sys, err)
+		}
+		fresh := filepath.Join(c.d, "term", orcaHandleOf(900000+i+pidOr(firstLine(filepath.Join(c.d, "term.n")))*1000))
+		if err := os.MkdirAll(fresh, 0o750); err != nil {
+			return failed(c.sys, err)
+		}
+		for f, v := range kept {
+			if err := os.WriteFile(filepath.Join(fresh, f), []byte(v+"\n"), 0o600); err != nil {
+				return failed(c.sys, err)
+			}
+		}
+		if _, err := begin(c.sys, fresh); err != nil {
+			return failed(c.sys, err)
+		}
+	}
+	return c.answer(map[string]any{})
+}
+
+func pidOr(s string) int {
+	n, _ := strconv.Atoi(s) //nolint:errcheck // no number is 0
+	return n
 }
 
 func (c orcaCall) list() (int, bool) {
 	rows := []map[string]any{}
 	for _, t := range c.terms() {
-		if !exists(filepath.Join(t, "dead")) {
+		if !exists(filepath.Join(t, "dead")) && !exists(filepath.Join(t, "unopened")) {
 			rows = append(rows, c.row(t))
 		}
 	}
@@ -222,7 +286,7 @@ func (c orcaCall) list() (int, bool) {
 // longer: it has forgotten the handle, as after its host ended.
 func (c orcaCall) term() string {
 	t := filepath.Join(c.d, "term", filepath.Base(c.flags["--terminal"]))
-	if c.flags["--terminal"] == "" || !exists(t) {
+	if c.flags["--terminal"] == "" || !exists(t) || exists(filepath.Join(t, "unopened")) {
 		return ""
 	}
 	return t

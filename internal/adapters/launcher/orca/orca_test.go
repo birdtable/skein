@@ -23,8 +23,9 @@ import (
 // as a child of the terminal host the stand-in names, this process.
 type held struct {
 	dir    string
-	parent int  // the pid each is under; 0 is this process
-	unread bool // Alive reads nothing
+	parent int    // the pid each is under; 0 is this process
+	unread bool   // Alive reads nothing
+	child  string // the name of a program each shell runs; "" is none
 	spec.Processes
 }
 
@@ -52,6 +53,9 @@ func (h held) ReadTable() (spec.ProcTable, error) {
 			parent = os.Getpid()
 		}
 		t[pid] = spec.Proc{PID: pid, PPID: parent, Start: at}
+		if h.child != "" {
+			t[pid+1<<24] = spec.Proc{PID: pid + 1<<24, PPID: pid, Start: at, Name: h.child}
+		}
 	}
 	return t, nil
 }
@@ -158,7 +162,9 @@ func TestContract(t *testing.T) { //nolint:paralleltest // serial: each case set
 				plant(ctx, t, name)
 				return nil
 			},
-			Skip: map[string]string{"listall": "a terminal skein has no record of is a person's shell as often as a session, and Orca does not say which, so ListAll leaves it out and Outside names it"},
+			Restart: func(ctx context.Context) error { return restartOrca(ctx, l) },
+			Tabs:    func() (int, error) { return len(tabsIn(t, dir)), nil },
+			Skip:    map[string]string{"listall": "a terminal skein has no record of is a person's shell as often as a session, and Orca does not say which, so ListAll leaves it out and Outside names it"},
 		}
 	})
 }
