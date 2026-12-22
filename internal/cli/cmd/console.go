@@ -5,6 +5,8 @@ package cmd
 // dry run, the gap before an ending, the changes made), on one value.
 
 import (
+	"cmp"
+
 	"github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -35,6 +37,26 @@ func NewConsole(opts ...ui.SessionOption) *ui.Session {
 		ui.FlagNames(ui.Flags{Apply: "apply"}),
 	}, opts...)...)
 }
+
+// Lines makes the session the lines of a round of project go through, a new
+// one each time: the root's, whose changes the run log hears as con's.
+var Lines = func(project string) *ui.Session { return NewConsole() } //nolint:gochecknoglobals // the root's wiring, as con
+
+// out is the session fl's lines go through: a round's own, and for a
+// command the process's.
+func (fl *crew) out() *ui.Session { return cmp.Or(fl.lines, con) }
+
+// roundLines gives fl, a round's crew nothing else reads yet, a session of
+// its own. A session keeps each change it is told for as long as it lives,
+// so one lasts a round and not a worker's life, and its lines are one
+// fleet's, whatever else the process prints.
+func (fl *crew) roundLines() {
+	fl.lines = Lines(fl.Roster.Project)
+	fl.lines.SetDryRun(con.DryRun())
+}
+
+// warn is ui.Warn on fl's session.
+func (fl *crew) warn(format string, a ...any) { skeinui.WarnOn(fl.out(), format, a...) }
 
 // SetConsole makes s the session every command prints through. The root calls
 // it once before any command runs, and a test package's TestMain once before

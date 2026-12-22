@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
@@ -77,16 +77,19 @@ func (r Reader) State(ctx context.Context, ticket string) (string, error) {
 	return s.String(), err
 }
 
-// program is the gh to run, and fake whether SKEIN_GH named it: under go
-// test nothing else is run, so a test never reaches GitHub.
-func program() (gh string, fake bool, err error) {
-	if p := os.Getenv("SKEIN_GH"); p != "" {
-		return p, true, nil
+// program is the gh to run in the environment e, its full path, and fake
+// whether SKEIN_GH named it: under go test nothing else is run, so a test
+// never reaches GitHub.
+func program(e environ.Env) (gh string, fake bool, err error) {
+	if p := e.Get("SKEIN_GH"); p != "" {
+		gh, err = exec.LookPath(p)
+		return gh, true, err
 	}
 	if testing.Testing() {
 		return "", false, errors.New("under go test, gh runs only the program SKEIN_GH names")
 	}
-	return "gh", false, nil
+	gh, err = e.LookPath("gh", func() (string, error) { return exec.LookPath("gh") }, exec.LookPath)
+	return gh, false, err
 }
 
 // Read is the state of ticket, owner/repo#123: ReadMany of one, so it
@@ -134,7 +137,7 @@ var ghTimeout = 20 * time.Second //nolint:gochecknoglobals // test seam: a test 
 
 const ghMaxOutput = 1 << 20
 
-// ghEnv is all of skein's environment gh is given beside proc.Bare's PATH,
+// ghEnv is all of the fleet's environment gh is given beside proc.Needed's PATH,
 // LANG and HOME: its token, its host, where its login lives, and the proxy
 // and certificates its way to the host takes, which Go reads in either case.
 // A fake that SKEIN_GH names keeps SKEIN_FAKE_GH_STATE, SKEIN_FAKE_GH_CALLS
@@ -159,11 +162,11 @@ func run(ctx context.Context, what string, args ...string) ([]byte, error) {
 // in the error. Its callers are run, which reads, and putData, the one
 // write; each checks args first.
 func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]byte, error) {
-	prog, fake, err := program()
+	e, err := environ.From(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("gh could not %s %s: %w", verb, what, err)
 	}
-	path, err := exec.LookPath(prog)
+	path, fake, err := program(e)
 	if err != nil {
 		return nil, fmt.Errorf("gh could not %s %s: %w", verb, what, err)
 	}
@@ -171,7 +174,7 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 	if fake {
 		keep = append(keep, "SKEIN_FAKE_GH_STATE", "SKEIN_FAKE_GH_CALLS", "SKEIN_FAKE_GH_ROUTES")
 	}
-	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: ghMaxOutput, Env: proc.Bare(keep...)}
+	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: ghMaxOutput, Env: e.Only(slices.Concat(proc.Needed(), keep)...)}
 	if stdin != nil {
 		c.Stdin = bytes.NewReader(stdin)
 	}

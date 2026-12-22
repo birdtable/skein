@@ -109,7 +109,9 @@ func Execute(stamped, commit string) int {
 	}
 	// the session every command prints through, made once before any runs
 	// (cmd.SetConsole's one writer here), its changes told to the run log
-	cmd.SetConsole(session(terminal()))
+	t := terminal()
+	cmd.SetConsole(session(t))
+	cmd.Lines = func(string) *look.Session { return session(t) } // a round's, told to the run log as the run's own
 	args := os.Args[1:]
 	// with the trace on, the command's whole time is its last line: what the
 	// lines above it leave of it is work no line times

@@ -85,7 +85,7 @@ var listSessions = func(ctx context.Context, d paths.Dirs) ([]spec.SessionRead, 
 // noList, each home whose own list could not be (also in unread); a
 // variable so the tests hand it one.
 var readListing = func(ctx context.Context, d paths.Dirs) (reads []spec.SessionRead, unread, noList []string, err error) { //nolint:gochecknoglobals // test seam: a test puts its own in its place
-	_, homes, unread, err := machineHomes(d)
+	_, homes, unread, err := machineHomesIn(ctx, d)
 	if err != nil {
 		return nil, nil, nil, err
 	}

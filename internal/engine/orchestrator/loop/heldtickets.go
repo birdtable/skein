@@ -16,7 +16,7 @@ import (
 // heldStates is the state of each ticket notes are judged by, in one call
 // to the forge where its reader can; a ticket left out could not be read,
 // and err says why.
-func heldStates[N interface{ Judged() string }](notes []N, one func(context.Context, string) (string, error)) (map[string]string, error) {
+func heldStates[N interface{ Judged() string }](ctx context.Context, notes []N, one func(context.Context, string) (string, error)) (map[string]string, error) {
 	var list []string
 	for _, n := range notes {
 		if t := n.Judged(); t != "" && !slices.Contains(list, t) {
@@ -26,7 +26,6 @@ func heldStates[N interface{ Judged() string }](notes []N, one func(context.Cont
 	if len(list) == 0 {
 		return nil, nil
 	}
-	ctx := context.Background() //nolint:forbidigo // a sweep is handed no context
 	if _, many := tickets.Reader().(tickets.Many); many {
 		return tickets.States(ctx, list)
 	}
