@@ -362,10 +362,11 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 }
 
 // loopsInsideEnv is the switch on, with a stand-in under home for each
-// program a round reads, never the machine's own.
+// program a round reads, never the machine's own, and the fake tmux's
+// folder: without it its list is an error, which is unread and stops the plan.
 func loopsInsideEnv(t *testing.T, home string) []string {
 	t.Helper()
-	env := []string{loopsEnv + "=" + loopsInside}
+	env := []string{loopsEnv + "=" + loopsInside, "SKEIN_FAKE_TMUX_DIR=" + filepath.Join(home, "faketmux")}
 	for _, program := range []string{"claude", "superset", "tmux"} {
 		env = append(env, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
 	}
