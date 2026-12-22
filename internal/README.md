@@ -180,7 +180,8 @@ same session.
     adapters/launcher/claudebg/   the claude launcher, claude --bg, on kernel/spec's launcher
                  types: claudebg.go (a start and a resume), list.go (claude agents --json, read
                  for State, List and ListAll), records.go (skein's record of each session it
-                 started, the label claude does not keep), close.go (claude stop, never rm),
+                 started, the label claude does not keep), starting.go (a start written down
+                 before claude runs, so a session it did not name is found again), close.go (claude stop, never rm),
                  exec.go (the one place it runs claude, reading the env words of a start
                  itself) and run.go (its run); cmd/skein's wire registers it
     adapters/service/   spec.Service: the watch as a login service through

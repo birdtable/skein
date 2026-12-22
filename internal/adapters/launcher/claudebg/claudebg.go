@@ -5,8 +5,8 @@
 // only Claude's command line.
 //
 // claude keeps no label on a session, so the launcher keeps a record of
-// each one it starts (records.go), and a background session no record
-// names is a person's: listed, and left alone (R2). It cannot type into a
+// each one it starts (records.go), and of each start before it runs
+// (starting.go). A background session no record names is a person's: listed, and left alone (R2). It cannot type into a
 // session, so Send is not its to do.
 package claudebg
 
@@ -132,7 +132,9 @@ func flagValue(argv []string, flag string) string {
 
 // Start gives the folder its trust, runs the background start in c's
 // folder with c's environment, and keeps the record that makes the session
-// skein's. The handle's key is claude's short id for the session.
+// skein's. The handle's key is claude's short id for the session. An earlier
+// start that left a session running with no record is settled first: that
+// session is the one returned, and no second one starts.
 func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
 	if err := l.trustFirst(ctx, c); err != nil {
 		return spec.Handle{}, err
@@ -142,24 +144,55 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 		return spec.Handle{}, err
 	}
 	// before anything runs: a session with no record is one no List finds
-	if _, err := l.recordPath(project, agent); err != nil {
+	path, err := l.startingPath(project, agent)
+	if err != nil {
+		return spec.Handle{}, err
+	}
+	p, left, err := inHand(path)
+	if err != nil {
+		return spec.Handle{}, err
+	}
+	if left {
+		ss, err := l.sessions(ctx)
+		if err != nil {
+			return spec.Handle{}, fmt.Errorf("an earlier start of %s may still run, and claude's sessions could not be read: %w", agent, err)
+		}
+		switch s, err := p.made(ss); {
+		case err == nil:
+			return l.keep(ctx, project, agent, path, p, s)
+		case !errors.Is(err, errNoSession):
+			return spec.Handle{}, fmt.Errorf("an earlier start of %s: %w", agent, err)
+		}
+	}
+	if p, err = l.begin(ctx, path, argv, c.Dir); err != nil {
 		return spec.Handle{}, err
 	}
 	out, err := l.runner()(ctx, argv)
 	if err != nil {
 		return spec.Handle{}, err
 	}
-	s, err := l.started(ctx, out, argv, c.Dir)
+	s, err := l.started(ctx, out, p)
 	if err != nil {
 		return spec.Handle{}, err
 	}
-	r := record{Launcher: Name, Project: project, Agent: agent, ID: s.key(), SessionID: s.SessionID, Name: s.Name, Dir: c.Dir, At: time.Now().UTC()}
+	return l.keep(ctx, project, agent, path, p, s)
+}
+
+// keep records s as agent's, and ends the start in hand at path.
+func (l *Launcher) keep(ctx context.Context, project, agent, path string, p starting, s session) (spec.Handle, error) {
+	r := record{Launcher: Name, Project: project, Agent: agent, ID: s.key(), SessionID: s.SessionID, Name: s.Name, Dir: p.Dir, At: time.Now().UTC()}
 	if err := l.writeRecord(r); err != nil {
 		// The session runs and no record names it, so skein would list it
-		// as a person's (R2). It has had milliseconds, nothing to save, so
-		// it is closed, as tmux closes a session it could not label.
-		_ = l.stop(ctx, r.ID) //nolint:errcheck // the record's error is the one reported
-		return spec.Handle{}, fmt.Errorf("keeping the record of %s's session %s: %w", agent, r.ID, err)
+		// as a person's (R2). It is closed, as tmux closes a session it could
+		// not label, whether or not the start was cancelled meanwhile.
+		err = fmt.Errorf("keeping the record of %s's session %s: %w", agent, r.ID, err)
+		if stop := l.stop(context.WithoutCancel(ctx), r.ID); stop != nil {
+			err = errors.Join(err, fmt.Errorf("session %s still runs with no record, since it could not be stopped (end it with claude stop %s): %w", r.ID, r.ID, stop))
+		}
+		return spec.Handle{}, err
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return spec.Handle{}, fmt.Errorf("%s's session %s is recorded, and its start could not be marked done: %w", agent, r.ID, err)
 	}
 	return handle(agent, r.ID, r.SessionID), nil
 }
@@ -169,11 +202,11 @@ func (l *Launcher) Start(ctx context.Context, project, agent string, c spec.Comm
 // encoding made of the dots.
 var backgrounded = regexp.MustCompile(`(?m)^\s*backgrounded\W+([0-9a-f]{8})(?:\W|$)`)
 
-// started is the session a start that printed out made: the one its
-// backgrounded line names, or, where no such line reads, the newest live
-// one claude lists under the start's session id, or its name and folder.
-// The list also gives the session id, where it can be read.
-func (l *Launcher) started(ctx context.Context, out []byte, argv []string, dir string) (session, error) {
+// started is the session p's start, which printed out, made: the one its
+// backgrounded line names, or, where no such line reads, the one claude's
+// list shows it made. The list also gives the session id, where it can be
+// read.
+func (l *Launcher) started(ctx context.Context, out []byte, p starting) (session, error) {
 	ss, listErr := l.sessions(ctx)
 	if m := backgrounded.FindSubmatch(out); m != nil {
 		id := string(m[1])
@@ -182,16 +215,13 @@ func (l *Launcher) started(ctx context.Context, out []byte, argv []string, dir s
 		}
 		// the list is the session id's only source: a start is not failed
 		// for want of it
-		return session{ID: id, Kind: background, Name: flagValue(argv, "--name")}, nil
+		return session{ID: id, Kind: background, Name: p.Name}, nil
 	}
 	printed := head(strings.TrimSpace(string(out)))
 	if listErr != nil {
-		return session{}, fmt.Errorf("claude --bg did not name the session it started (it printed %q), and its list could not be read: %w", printed, listErr)
+		return session{}, fmt.Errorf("claude --bg did not name the session it started (it printed %q), and its list could not be read, so the next start looks for it first: %w", printed, listErr)
 	}
-	if dir == "" {
-		dir, _ = os.Getwd() //nolint:errcheck // no folder to compare is no match, said below
-	}
-	s, err := find(ss, flagValue(argv, "--resume"), flagValue(argv, "--name"), dir)
+	s, err := p.made(ss)
 	if err != nil {
 		return session{}, fmt.Errorf("claude --bg did not name the session it started (it printed %q): %w", printed, err)
 	}

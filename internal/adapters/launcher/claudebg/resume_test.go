@@ -54,8 +54,8 @@ func TestAParkedSessionResumesUnderItsOwnIdAndIsSkeinsAgain(t *testing.T) { //no
 	if got.Key != mine.Key || got.Agent != "builder-2" || !strings.Contains(string(got.State), session) {
 		t.Errorf("the resumed handle %+v (%s): want %s again, with session %s", got, got.State, mine.Key, session)
 	}
-	if want := "--bg --resume " + session + " --name=acme_builder-2"; h.calls(t)[before] != want {
-		t.Errorf("claude was called as %q, want %q", h.calls(t)[before], want)
+	if want := "--bg --resume " + session + " --name=acme_builder-2"; h.calls(t)[before+1] != want { // after the list a start reads first
+		t.Errorf("claude was called as %q, want %q", h.calls(t)[before+1], want)
 	}
 	if hold := h.held(t, got); hold != spec.HoldHeld {
 		t.Errorf("the resumed session is %v, want held", hold)

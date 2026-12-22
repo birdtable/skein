@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -93,11 +94,11 @@ func TestTheLauncherIsRegisteredOnceAndSaysWhatItCanDo(t *testing.T) {
 	}
 }
 
-// isRefusal is whether err is spec.Refuse's, of the launcher's own line: a
+// isRefusal is whether err is spec.Refuse's, of a line of the launcher's own: a
 // command that did not run.
 func isRefusal(err error) bool {
 	r, ok := errors.AsType[*spec.Refusal](err)
-	return ok && errors.Is(err, spec.ErrNotRun) && len(r.Argv) > 0 && r.Argv[0] == envWord
+	return ok && errors.Is(err, spec.ErrNotRun) && len(r.Argv) > 0 && slices.Contains(r.Argv, Name)
 }
 
 // owns is which file may spell each word of claude's that ends or opens a

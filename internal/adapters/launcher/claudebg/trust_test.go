@@ -41,7 +41,7 @@ func TestTrustFirst(t *testing.T) {
 			return nil, errors.New("the Runner ran, which is all this asks")
 		}}
 		_, _ = l.Start(t.Context(), "acme", "builder-2", c)
-		if want := []string{"trust default /work/acme/builder-2", "run env -C /work/acme/builder-2"}; !slices.Equal(o.events, want) {
+		if want := []string{"trust default /work/acme/builder-2", "run claude agents --json"}; !slices.Equal(o.events, want) {
 			t.Errorf("events %q, want %q", o.events, want)
 		}
 	})

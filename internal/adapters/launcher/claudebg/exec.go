@@ -104,17 +104,22 @@ func split(argv []string) (around, []string, error) {
 	return a, nil, fmt.Errorf("%q: %w: no command", argv, ErrEnvWords)
 }
 
-// environ is skein's environment as a's command gets it, nil when a changes
-// nothing, which os/exec reads as skein's own. A name is taken out as it is
-// spelled.
+// engineFleetVar and watchUnitVar are the Engine's marks on its worker's own environment. A
+// session the worker starts would inherit them and take itself for the
+// worker, so no claude skein runs is given them, as the tmux launcher gives
+// no session them. Their home is the Engine that sets them.
+const (
+	engineFleetVar = "SKEIN_ENGINE_FLEET"
+	watchUnitVar   = "SKEIN_WATCH_UNIT"
+)
+
+// environ is skein's environment as a's command gets it, less the Engine's
+// markers. A name is taken out as it is spelled.
 func (a around) environ() []string {
-	if len(a.set) == 0 && len(a.unset) == 0 {
-		return nil
-	}
 	var out []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if !slices.Contains(a.unset, name) {
+		if !slices.Contains(a.unset, name) && name != engineFleetVar && name != watchUnitVar {
 			out = append(out, kv)
 		}
 	}

@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -189,25 +188,4 @@ func strangers(rs []record, ss []session) []spec.Outside {
 	}
 	slices.SortFunc(outs, func(a, b spec.Outside) int { return strings.Compare(a.Key, b.Key) })
 	return outs
-}
-
-// errNoSession is a list that holds no session a start could have made.
-var errNoSession = errors.New("claude's list holds no such session")
-
-// find is the newest live background session in ss that is the session id
-// sid, or, with no sid, is called name and runs in dir.
-func find(ss []session, sid, name, dir string) (session, error) {
-	var found []session
-	for _, s := range live(ss) {
-		switch {
-		case sid != "" && s.SessionID == sid:
-			return s, nil
-		case sid == "" && name != "" && s.Name == name && sameFolder(s.Cwd, dir):
-			found = append(found, s)
-		}
-	}
-	if len(found) == 0 {
-		return session{}, errNoSession
-	}
-	return slices.MaxFunc(found, func(a, b session) int { return cmp.Compare(a.StartedAt, b.StartedAt) }), nil
 }

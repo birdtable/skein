@@ -45,8 +45,8 @@ func TestAStartRunsInItsFolderWithItsEnvironmentAndIsRecorded(t *testing.T) { //
 	if env := "\n" + h.in(t, got.Key, "environ"); !strings.Contains(env, "\nSKEIN_AGENT=builder-2\n") || !strings.Contains(env, "\nSKEIN_PROJECT=acme\n") {
 		t.Errorf("the session's environment lacks the command's:%s", env)
 	}
-	want := []string{"--bg --name=acme_builder-2 --model opus -- Pick up ticket 41.", "agents --json --all"}
-	if ran := h.calls(t)[:2]; !slices.Equal(ran, want) {
+	want := []string{"agents --json --all", "--bg --name=acme_builder-2 --model opus -- Pick up ticket 41.", "agents --json --all"}
+	if ran := h.calls(t)[:3]; !slices.Equal(ran, want) {
 		t.Errorf("claude was called as %q, want %q", ran, want)
 	}
 	b, err := os.ReadFile(filepath.Join(h.Records, "acme", recordsFolder, "builder-2.json"))
@@ -57,9 +57,8 @@ func TestAStartRunsInItsFolderWithItsEnvironmentAndIsRecorded(t *testing.T) { //
 }
 
 // Where claude --bg prints no line that names its session, the start finds
-// it in claude's list: the newest live background session of the start's
-// name in the start's folder. One of that name in another folder is not it,
-// and with no name to look for the start fails and says what was printed.
+// it in claude's list: the one session of the start's name in the start's
+// folder that did not run before it. One in another folder is not it, and with no name to look for the start fails and says what was printed.
 //
 // What it costs when this fails: a claude that words its line another way
 // fails every start, or a start takes a person's session in another folder
@@ -83,7 +82,7 @@ func TestAStartThatPrintsNoIdIsFoundByItsNameAndFolder(t *testing.T) { //nolint:
 	unnamed := builder(isolate.TempDir(t))
 	unnamed.Argv = []string{Name, "--model", "opus"}
 	_, err = h.Start(t.Context(), "acme", "builder-3", unnamed)
-	if !errors.Is(err, errNoSession) || !strings.Contains(err.Error(), `it printed ""`) {
+	if !errors.Is(err, errUnsure) || !strings.Contains(err.Error(), `it printed ""`) {
 		t.Errorf("a start claude did not name, with no name to find it by: %v; want it failed, saying what was printed", err)
 	}
 	if _, err := os.Stat(filepath.Join(h.Records, "acme", recordsFolder, "builder-3.json")); !os.IsNotExist(err) {
@@ -146,11 +145,8 @@ func TestNothingStartsWhereNoRecordCouldBeKept(t *testing.T) { //nolint:parallel
 // record, listed as a person's and left alone, with an agent's work in it.
 func TestASessionWhoseRecordCannotBeKeptIsStopped(t *testing.T) { //nolint:paralleltest // serial: onTheFake sets the environment
 	h := onTheFake(t)
-	// a file where the project's records folder would be
-	if err := os.MkdirAll(filepath.Join(h.Records, "acme"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(h.Records, "acme", recordsFolder), nil, 0o600); err != nil {
+	// a folder where the agent's record would be
+	if err := os.MkdirAll(filepath.Join(h.Records, "acme", recordsFolder, "builder-2.json", "in"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.Start(t.Context(), "acme", "builder-2", builder(isolate.TempDir(t)))
