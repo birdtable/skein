@@ -570,7 +570,11 @@ round starts on:
 - an agent of another fleet on the machine closed, parked or ended, while a
   start waits on the machine cap, memory or the disk, since that room is the
   machine's;
-- a held start's time.
+- a held start's time;
+- a rule's time coming for an agent with nothing else happening: its
+  `idle_timeout`, `restart_after` or restart gap, its park for a start that
+  waits on room, a stall, a held note, a wait on a person, or a turn to
+  continue.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent

@@ -208,3 +208,29 @@ func TestAFailureIsStillARow(t *testing.T) {
 		t.Errorf("a row the record refuses: %v", err)
 	}
 }
+
+// The anchor's timer comes due every past the newest row, a gap's or a
+// receipt's for an older head; a chain never anchored is due now, and an
+// empty one or a head already anchored waits on no time.
+//
+// What it costs when this fails: an idle fleet wakes for a chain that has
+// not moved, or a moved one is never sent outside.
+func TestTheAnchorsTimerComesDueWhenTheAnchorDoes(t *testing.T) {
+	t.Parallel()
+	at := start().at
+	for name, c := range map[string]struct {
+		state spec.AnchorState
+		want  time.Time
+		waits bool
+	}{
+		"empty":           {spec.AnchorState{}, time.Time{}, false},
+		"never anchored":  {spec.AnchorState{Head: head(1)}, time.Time{}, true},
+		"already held":    {spec.AnchorState{Head: head(1), Last: &spec.AnchorRow{At: at, Head: head(1), Receipt: "r"}}, time.Time{}, false},
+		"the chain moved": {spec.AnchorState{Head: head(2), Last: &spec.AnchorRow{At: at, Head: head(1), Receipt: "r"}}, at.Add(time.Hour), true},
+		"a gap":           {spec.AnchorState{Head: head(1), Last: &spec.AnchorRow{At: at, Head: head(1), Reason: "down"}}, at.Add(time.Hour), true},
+	} {
+		if got, waits := anchoring.Next(c.state, time.Hour); !got.Equal(c.want) || waits != c.waits {
+			t.Errorf("%s: %s %v, want %s %v", name, got, waits, c.want, c.waits)
+		}
+	}
+}

@@ -487,29 +487,16 @@ func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) t
 	return due
 }
 
-// Due is the first of a's findings to come due with nothing else
-// happening, and why: its stall or silence (StallDue), its wait on a person
-// reaching the operator past th.WaitAfter, its held notes told past
-// th.HeldAfter, or skein's continue after its account's limit or a turn the
-// API failed. Zero where none waits on a time after now.
+// Due is the first of a's Clocks, and why, without its name: zero where
+// none waits on a time after now.
 func Due(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.Time, string) {
-	var at time.Time
-	var why string
-	cont, contWhy := continueDue(a, events, now, th)
-	for _, d := range []struct {
-		at  time.Time
-		why string
-	}{
-		{StallDue(a, events, now, th), "reaches stall_after with no event"},
-		{waitDue(a, events, th), "has waited on a person for wait_after"},
-		{heldDue(a, th), "has held a note for held_after"},
-		{cont, contWhy},
-	} {
-		if d.at.After(now) && (at.IsZero() || d.at.Before(at)) {
-			at, why = d.at, d.why
+	var first spec.Clocked
+	for _, c := range Clocks(a, events, now, th) {
+		if first.At.IsZero() || c.At.Before(first.At) {
+			first = c
 		}
 	}
-	return at, why
+	return first.At, strings.TrimPrefix(first.Why, a.Name+" ")
 }
 
 // waitDue is when a's wait on a person reaches the operator, th.WaitAfter

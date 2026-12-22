@@ -71,14 +71,24 @@ func (r Round) Run(ctx context.Context) error {
 
 // due is whether state asks for a send at now.
 func (r Round) due(state spec.AnchorState, now time.Time) bool {
-	if state.Head.Seq == 0 {
-		return false
-	}
+	at, waits := Next(state, r.Every)
+	return waits && !now.Before(at)
+}
+
+// Next is when state next asks for a send, every past its newest row, and
+// false where it asks for none: an empty chain, or a head already anchored.
+// The zero time is now: the chain was never anchored.
+func Next(state spec.AnchorState, every time.Duration) (time.Time, bool) {
 	last := state.Last
-	if last == nil {
-		return true
+	switch {
+	case state.Head.Seq == 0:
+		return time.Time{}, false
+	case last == nil:
+		return time.Time{}, true
+	case last.Receipt != "" && last.Head == state.Head:
+		return time.Time{}, false
 	}
-	return now.Sub(last.At) >= r.Every && (last.Receipt == "" || last.Head != state.Head)
+	return last.At.Add(every), true
 }
 
 // send asks the anchor to fix head and keeps what came back.
