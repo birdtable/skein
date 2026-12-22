@@ -260,7 +260,7 @@
 2 internal/tooling/gate/flakes_test.go
 3 internal/tooling/gate/freezecheck_test.go
 1 internal/tooling/gate/gatefile/gatefile_test.go
-2 internal/tooling/gate/gotier_test.go
+1 internal/tooling/gate/gotier_test.go
 5 internal/tooling/gate/held_test.go
 1 internal/tooling/gate/linktmp_test.go
 2 internal/tooling/gate/main_test.go
