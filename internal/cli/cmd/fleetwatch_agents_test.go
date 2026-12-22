@@ -99,7 +99,7 @@ func TestAnEventReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest
 	}
 	cost := &engine.Rounds{Now: time.Now, CPU: func() (time.Duration, error) { return time.Second, nil }}
 	ended := func(n int) bool {
-		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) { //nolint:forbidigo // sleep-polls: a real worker's round, over real files, which signals nothing
 			if len(cost.Last()) >= n {
 				return true
 			}
@@ -254,7 +254,7 @@ func TestAnAgentsEndStartsWhatWaitedOnItsRoom(t *testing.T) { //nolint:parallelt
 // What it costs when this fails: a round plans from agents nobody read, or
 // from a roster that is no longer the project's.
 func TestARoundReadsTheWholeFleetWhereTheLastCantStandInForIt(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams
-	for name, c := range map[string]struct {
+	for name, c := range map[string]struct { //nolint:paralleltest // serial, as the test: each case swaps the package's seams
 		names []string
 		spoil func(t *testing.T, p *project, was *crew)
 		of    bool // the round reads only names
