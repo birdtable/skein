@@ -1213,9 +1213,11 @@ func engineCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&asJSON, "json", false, "Print the state as JSON")
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
-	var parkFirst bool
-	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, parkFirst) })
-	stop.Flags().BoolVar(&parkFirst, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	var o cmd.EngineStopOptions
+	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started; refused while agents run", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, o) })
+	stop.Flags().BoolVar(&o.Park, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
+	stop.Flags().BoolVar(&o.Yes, "yes", false, "With --with-agents, answer that question in advance")
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
 	c.AddCommand(&cobra.Command{

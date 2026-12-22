@@ -48,7 +48,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 		{name: "idle", state: "idle", park: true, closes: 1, stops: 1, say: "park       builder  acme's, idle at its prompt"},
 		{name: "busy", state: "busy", park: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is working, not idle at its prompt"},
 		{name: "waiting, dry", state: "waiting", park: true, dry: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is waiting"},
-		{name: "idle, no flag", state: "idle", stops: 1, say: "the Engine is stopped"},
+		{name: "idle, no flag", state: "idle", code: ending.Code(ending.Refused), say: "agents run: acme's builder"},
 		{name: "idle, Engine down", state: "idle", park: true, down: true, say: "the Engine is not running, so no agent was parked"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -64,7 +64,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			}
 			engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
 			dryRun(t, c.dry)
-			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, c.park) })
+			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, EngineStopOptions{Park: c.park}) })
 			parks := 0
 			for _, m := range door.sent {
 				if m.Command == names.Park {

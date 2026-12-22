@@ -17,14 +17,11 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// parkFirst, where park, parks the running agents of fleets, listed
+// parkFirst parks the running agents of fleets, listed
 // above the stop as they come before it: 0 once each is parked, or on a dry run once
-// each could be, and 0 without park; otherwise what was refused has been
+// each could be; otherwise what was refused has been
 // said, and nothing was stopped.
-func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
-	if !park {
-		return 0
-	}
+func parkFirst(ctx context.Context, fleets []spec.EngineFleet) int {
 	type held struct{ file, name, fleet string }
 	var parks []held
 	var refused []string
@@ -37,8 +34,8 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 			return ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, fl.World.Unread))
 		}
 		for _, a := range fl.Agents {
-			if !fl.World.Observed[a.Name].Held {
-				continue // no session of skein's: nothing to park
+			if o := fl.World.Observed[a.Name]; !o.Held && !o.State.Running() {
+				continue // no session: nothing to park
 			}
 			if why := fl.Unparkable(a); why != "" {
 				refused = append(refused, why)
@@ -60,11 +57,13 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 }
 
 // engineStopLine is the line that applies a dry run's engine stop or restart.
-func engineStopLine(again, park bool) string {
+func engineStopLine(again bool, o EngineStopOptions) string {
 	switch {
 	case again:
 		return names.Expand(names.Tool + " engine {restart} --apply")
-	case park:
+	case o.WithAgents:
+		return names.Expand(names.Tool + " engine {stop} --with-agents --apply")
+	case o.Park:
 		return names.Expand(names.Tool + " engine {stop} --park-first --apply")
 	}
 	return names.Expand(names.Tool + " engine {stop} --apply")
