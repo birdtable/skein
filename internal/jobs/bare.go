@@ -6,11 +6,11 @@ package jobs
 // anything.
 
 import (
-	"path"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -19,13 +19,11 @@ import (
 // an operand that names standard input. A script file's name is none, and
 // --version and --help run nothing.
 func unseenShell(words []string) bool {
-	if len(words) > 1 && path.Base(words[0]) == "busybox" {
-		words = words[1:]
-	}
-	if len(words) == 0 || !slices.Contains(shLike, path.Base(words[0])) {
+	name, words := gate.Shell(words)
+	if name == "" {
 		return false
 	}
-	i, stdin := 1, false
+	i, stdin := 0, false
 	for ; i < len(words); i++ {
 		w := words[i]
 		if w == "--" || w == "-" {
@@ -48,7 +46,7 @@ func unseenShell(words []string) bool {
 			i += strings.Count(w, "o") + strings.Count(w, "O")
 		}
 	}
-	return stdin || i >= len(words) || slices.Contains([]string{"/dev/stdin", "/dev/fd/0"}, words[i])
+	return stdin || i >= len(words) || slices.Contains([]string{"/dev/stdin", "/dev/fd/0", "/proc/self/fd/0", "/proc/thread-self/fd/0"}, words[i])
 }
 
 // lookup is `command -v name`, which runs nothing: go-shell takes command

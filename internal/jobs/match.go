@@ -211,8 +211,8 @@ func Outside(jobs map[string]machine.Job, name string, argv []string) (Need, boo
 // or each word quoted by go-shell's shell.Quote; a word no line
 // carries leaves the words as they are, for the match alone.
 func script(argv []string) string {
-	if len(argv) == 3 && slices.Contains([]string{"sh", "bash", "zsh", "dash"}, filepath.Base(argv[0])) && argv[1] == "-c" {
-		return argv[2]
+	if name, args := gate.Shell(argv); name != "" && len(args) == 2 && args[0] == "-c" {
+		return args[1]
 	}
 	line, err := shell.Quote(shell.POSIX, argv)
 	if err != nil {
@@ -379,19 +379,14 @@ func wrapsOwn(command string) string {
 		if i < 0 {
 			continue
 		}
-		inner := w[i+1:]
-		if len(inner) == 3 && filepath.Base(inner[0]) == "sh" && inner[1] == "-c" {
-			nested, err := gate.Commands(inner[2])
-			if err != nil {
-				continue
+		nested, err := gate.Commands(script(w[i+1:]))
+		if err != nil {
+			continue
+		}
+		for _, n := range nested {
+			if ownsSlot(n) {
+				return strings.Join(n, " ")
 			}
-			for _, n := range nested {
-				if ownsSlot(n) {
-					return strings.Join(n, " ")
-				}
-			}
-		} else if ownsSlot(inner) {
-			return strings.Join(inner, " ")
 		}
 	}
 	return ""
