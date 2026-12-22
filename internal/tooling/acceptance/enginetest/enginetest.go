@@ -24,13 +24,13 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 // Program is skein-engine as it is built, once for the process.
@@ -134,20 +134,23 @@ func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born g
 	t.Helper()
 	// The tree is read before the Engine ends: once it has, nothing names
 	// the children it leaves.
-	below, _ := proc.Reader{}.Tree(pid) //nolint:errcheck // a tree not read has nothing to check after
+	table, _ := gp.Table() //nolint:errcheck // a tree not read has nothing to check after
+	engine := standin.NotedAs(pid, born)
+	below := standin.Below(engine, table)
 	r := clitest.RunIn(t, dir, env, "engine", "stop", "--apply")
 	if r.Code != 0 || !endedWithin(pid, born, 5*time.Second) {
 		t.Errorf("skein engine stop --apply: exit %d, and the Engine it was to stop, process %d, had not ended:\n%s\nthe Engine said:\n%s", r.Code, pid, r.Out(), Output(env))
-		_, _ = gp.EndTree(pid, stopWithin) //nolint:errcheck // the test has failed already, naming the stop
+		_, _ = engine.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
 		return
 	}
 	var left []int
-	for _, p := range below {
-		if p.PID == pid {
-			continue
-		}
-		if end, err := gp.EndTree(p.PID, 5*time.Second); err == nil && len(end.Signalled) > 0 {
-			left = append(left, p.PID)
+	for _, n := range below {
+		end, err := n.End(5 * time.Second)
+		switch {
+		case errors.Is(err, standin.ErrStartUnread):
+			t.Errorf("skein-engine's %v", err)
+		case err == nil && len(end.Signalled) > 0:
+			left = append(left, n.PID)
 		}
 	}
 	if len(left) > 0 {

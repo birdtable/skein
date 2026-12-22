@@ -1,2 +1,0 @@
-body: '- A note or a stand-down request now wakes an agent whichever way Claude spells the watched file: with `/` for `\`, a drive letter in another case, or through a link. skein asks the file system whether the two names are one file, where it compared the text and missed the wake on Windows.'
-time: 2026-12-22T04:10:00.000000+01:00

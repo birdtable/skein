@@ -59,17 +59,8 @@ func descendantsResident(self int) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	below := map[int]bool{self: true}
-	for grew := true; grew; {
-		grew = false
-		for pid, p := range table {
-			if !below[pid] && below[p.PPID] {
-				below[pid], grew = true, true
-			}
-		}
-	}
 	var sum int64
-	for pid := range below {
+	for pid := range treeBelow(table, self) {
 		if pid == self {
 			continue
 		}
@@ -80,6 +71,23 @@ func descendantsResident(self int) (int64, bool) {
 		sum += p.Resident
 	}
 	return sum, true
+}
+
+// treeBelow is self and every process below it in table. A parent younger
+// than its child is none: Windows keeps the pid of a parent that ended and
+// gives it out again, so it names a stranger.
+func treeBelow(table map[int]proc.Proc, self int) map[int]bool {
+	below := map[int]bool{self: true}
+	for grew := true; grew; {
+		grew = false
+		for pid, p := range table {
+			if below[pid] || !below[p.PPID] || table[p.PPID].Born.Time().After(p.Born.Time()) {
+				continue
+			}
+			below[pid], grew = true, true
+		}
+	}
+	return below
 }
 
 // sampler is what Sample has read so far.

@@ -25,7 +25,7 @@ func sampleAfter(ctx context.Context) func(c *crew) {
 			state, project := c.Dirs.State, c.Roster.Project
 			procs, err := spec.WiredProcesses()
 			if err != nil {
-				told.Tell(con.Info, err, "the agents' memory was not sampled: %s", "the agents' memory is sampled again")
+				told.Tell(c.out(), err, "the agents' memory was not sampled: %s", "the agents' memory is sampled again")
 				return
 			}
 			s = engine.NewSampler(project, c.Now, procs, ProcFootprint, func(ctx context.Context, e spec.SpoolEvent) error {
@@ -39,7 +39,7 @@ func sampleAfter(ctx context.Context) func(c *crew) {
 			}
 		}
 		sort.Slice(running, func(i, j int) bool { return running[i].Agent < running[j].Agent })
-		told.Tell(con.Info, s.Round(ctx, running),
+		told.Tell(c.out(), s.Round(ctx, running),
 			"the agents' memory was not sampled for some, and the next sample tries again: %s", "the agents' memory is sampled again")
 	}
 }
