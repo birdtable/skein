@@ -102,6 +102,10 @@ type Config struct {
 	// port that can't be opened stops no Engine, and the sessions that ask
 	// at it are refused (R9).
 	HookPort func(ctx context.Context) (serve func(ctx context.Context, d door.Decider))
+	// HandRows, when not nil, is given the way to the fleets' rows once the
+	// databases can be opened, before the Engine listens, so the program's
+	// own code records without a request to its own door.
+	HandRows func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -214,6 +218,9 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeDatabases()) }()
+	if c.HandRows != nil {
+		c.HandRows(fl.Ledger)
+	}
 	seen, stopped := fl.recordsRun(ctx, c, now)
 	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
