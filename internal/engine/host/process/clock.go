@@ -1,8 +1,9 @@
 package process
 
-// The Host's clock (HOST-8): every tick it reads the timers of each fleet
-// the engine owns on this machine, host_timers, and fires those that are
-// due. A timer read after it was due, as after a restart of the engine,
+// The Host's clock (HOST-8): it reads the timers of each fleet whose
+// database is open, host_timers, fires those that are due, and sleeps until
+// the next one is, or until a fleet's timers move. With no timer set it does
+// not wake. A timer read after it was due, as after a restart of the engine,
 // fires late and says how late. Each kind is fired by the handler
 // registered for it (Config.Timers): a delivery retry by the Host's
 // delivery unless one is handed in, and a kind with no handler is said
@@ -18,17 +19,25 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// clockEvery is how often the clock reads the timers: the engine's tick.
-const clockEvery = 2 * time.Second
+// clockAgain is how soon the clock reads again after a timer fired, which
+// its handler may have left to fire again, or after a fleet's timers could
+// not be read; and how late a timer fires before it is said late.
+const clockAgain = 2 * time.Second
+
+// clockMost is the longest the clock sleeps on a timer: a sleep counts no
+// time while the machine is suspended, and does not see its clock set
+// forward, so a timer due meanwhile fires within a minute of the wake. It is
+// one read a minute of the open fleets' timers, only while one waits.
+const clockMost = time.Minute
 
 // A TimerHandler fires t, a timer of fleet project that is due, with the
 // fleet's timers, through which it drops t or sets it again: a timer it
-// leaves as it was fires again on the next tick. It says what it did, as a
+// leaves as it was fires again clockAgain later. It says what it did, as a
 // line.
 type TimerHandler func(ctx context.Context, project string, timers spec.HostTimers, t spec.HostTimer) (string, error)
 
 // Hand is the handler of a kind fired by h: the timer is handed over on
-// each tick while its row is there, and the one h hands it to drops it.
+// each reading while its row is there, and the one h hands it to drops it.
 func Hand(h spec.HostFired) TimerHandler {
 	return func(ctx context.Context, _ string, _ spec.HostTimers, t spec.HostTimer) (string, error) {
 		if err := h.Fired(ctx, t); err != nil {
@@ -54,27 +63,44 @@ type clock struct {
 	say     func(format string, a ...any)
 	said    map[string]bool // what was said once: a fleet's unread timers, a kind not fired
 	fires   map[string]TimerHandler
-	told    map[string]bool // each timer said fired on the last tick, by its key, due time and tries
-	tells   map[string]bool // and on this one: a timer is said the first tick it fires, once
+	told    map[string]bool // each timer said fired on the last reading, by its key, due time and tries
+	tells   map[string]bool // and on this one: a timer is said the first reading it fires, once
 }
 
-// run fires f's due timers every clockEvery until ctx ends.
+// run fires f's due timers as each comes due until ctx ends.
 func (c *clock) run(ctx context.Context, f *Fleets) {
-	tick := time.NewTicker(clockEvery)
-	defer tick.Stop()
 	for {
-		c.fire(ctx, f)
+		var due <-chan time.Time // none waits: only a move wakes it
+		if next, waits := c.fire(ctx, f); waits {
+			due = time.After(min(next, clockMost))
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case <-f.timed:
+		case <-due:
 		}
 	}
 }
 
-// fire fires each owned fleet's timers that are due now.
-func (c *clock) fire(ctx context.Context, f *Fleets) {
+// timersMoved wakes the clock, without waiting on it.
+func (f *Fleets) timersMoved() {
+	select {
+	case f.timed <- struct{}{}:
+	default:
+	}
+}
+
+// fire fires each open fleet's timers that are due now, and is how long
+// until it should read them again, false where no timer waits. A timer of a
+// kind nothing here fires is waited on by no one.
+func (c *clock) fire(ctx context.Context, f *Fleets) (next time.Duration, waits bool) {
 	defer func() { c.told, c.tells = c.tells, map[string]bool{} }()
+	again := func(in time.Duration) {
+		if !waits || in < next {
+			next, waits = in, true
+		}
+	}
 	for name, db := range f.databases() {
 		rows, ok := db.(hostRows)
 		if !ok {
@@ -84,6 +110,7 @@ func (c *clock) fire(ctx context.Context, f *Fleets) {
 		timers, err := rows.HostTimers(ctx, name, c.machine)
 		if err != nil {
 			c.once(name+" read", "%s's timers on %s could not be read, so none fires until they can: %v", name, c.machine, err)
+			again(clockAgain)
 			continue
 		}
 		delete(c.said, name+" read")
@@ -93,15 +120,20 @@ func (c *clock) fire(ctx context.Context, f *Fleets) {
 		now := c.now()
 		for _, t := range timers {
 			if t.FiresAt.After(now) {
+				again(t.FiresAt.Sub(now))
 				break
 			}
-			c.one(ctx, d, t, now)
+			if c.one(ctx, d, t, now) {
+				again(clockAgain)
+			}
 		}
 	}
+	return next, waits
 }
 
-// one fires t, due by now, and says what it did.
-func (c *clock) one(ctx context.Context, d deliver.Deliverer, t spec.HostTimer, now time.Time) {
+// one fires t, due by now, and says what it did; false where nothing here
+// fires its kind.
+func (c *clock) one(ctx context.Context, d deliver.Deliverer, t spec.HostTimer, now time.Time) bool {
 	var line string
 	var err error
 	switch h, ok := c.fires[t.Kind]; {
@@ -111,7 +143,7 @@ func (c *clock) one(ctx context.Context, d deliver.Deliverer, t spec.HostTimer, 
 		line, err = d.Retried(ctx, t)
 	default:
 		c.once(t.Project+" "+t.Kind, "%s: %s's %s timer is due, and nothing on this machine fires that kind yet: it is kept", t.Project, t.Agent, t.Kind)
-		return
+		return false
 	}
 	if err != nil {
 		line = "it did not fire: " + err.Error()
@@ -119,13 +151,14 @@ func (c *clock) one(ctx context.Context, d deliver.Deliverer, t spec.HostTimer, 
 	key := fmt.Sprintf("%s/%s/%s/%s/%s %s %d", t.Project, t.Machine, t.Agent, t.Kind, t.Ref, t.FiresAt.Format(time.RFC3339Nano), t.Attempts)
 	c.tells[key] = true
 	if c.told[key] {
-		return
+		return true
 	}
-	if late := now.Sub(t.FiresAt); late > clockEvery {
+	if late := now.Sub(t.FiresAt); late > clockAgain {
 		c.say("%s: %s's %s timer fired %s late: %s", t.Project, t.Agent, t.Kind, late.Round(time.Second), line)
-		return
+		return true
 	}
 	c.say("%s: %s", t.Project, line)
+	return true
 }
 
 // once says a line the first time key is seen, and never again.
