@@ -3,6 +3,7 @@ package hooks
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +132,31 @@ func TestALandingIsReadInTheFolderThePushRunsIn(t *testing.T) {
 				t.Errorf("%q: denied %q, want denied %v", c.line, r.Deny, c.denied)
 			}
 		})
+	}
+}
+
+// Where the separator is \, a cd to Git Bash's /c/other is a push judged in
+// C:/other, the folder the system knows.
+//
+// What it costs when this fails: a push the phase lets through is refused,
+// its folder read under a name the system does not know.
+func TestAPushAfterAGitBashCdIsJudgedOnItsDrive(t *testing.T) {
+	t.Parallel()
+	if filepath.Separator != '\\' {
+		t.Skip("only where the separator is a backslash does Git Bash name a drive /c")
+	}
+	var asked []string
+	w := newGuardWorld(t, "builder-2", pausedFile)
+	w.d.Remote = func(_ context.Context, dir string) (string, error) {
+		asked = append(asked, slashed(dir))
+		if slashed(dir) == "C:/other" {
+			return "acme/hq", nil
+		}
+		return "", errors.New("no such folder")
+	}
+	r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: "cd /c/other && git push", Cwd: `C:\work\shop`}, nil, w.d)
+	if r.Deny != "" {
+		t.Errorf("a push of an allowed repo was refused, its repo asked in %q: %q", asked, r.Deny)
 	}
 }
 
