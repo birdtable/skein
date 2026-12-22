@@ -1,0 +1,131 @@
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// soonRows is one working agent's last event, dated on its first read so
+// that it comes to age two seconds later, however slow the round is.
+type soonRows struct {
+	agent, session string
+	age            time.Duration
+
+	once *sync.Once
+	at   *time.Time
+}
+
+func (r soonRows) Between(string, time.Time, time.Time) (spec.SpoolRead, error) {
+	r.once.Do(func() { *r.at = time.Now().Add(2*time.Second - r.age) })
+	return spec.SpoolRead{Events: []spec.SpoolEvent{{ID: "q.tool.before.1", TS: *r.at, Project: "acme", Agent: r.agent, Session: r.session,
+		Kind: spec.SpoolToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}}}}, nil
+}
+
+// aliveHere puts the test's own process in each session of p's list, one
+// that is alive on every system: pid 1 is none on Windows.
+func aliveHere(t *testing.T, p *project) {
+	t.Helper()
+	list := filepath.Join(p.claude, "fake-agents.json")
+	b, err := os.ReadFile(list) //nolint:gosec // the test's own fixture
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = bytes.ReplaceAll(b, []byte(`"pid":1,`), fmt.Appendf(nil, `"pid":%d,`, os.Getpid()))
+	if err := os.WriteFile(list, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A clocked rule reads the one agent it is of: with ten agents running and
+// nothing on the Engine's stream, a3's stall_after and its silence_read each
+// start a round at their time, which asks the launcher about a3 alone.
+//
+// What it costs when this fails: with no periodic round a stalled agent is
+// never told of, or each timer of each agent reads the whole fleet.
+func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
+	for why, age := range map[string]time.Duration{
+		"a3 reaches stall_after with no event":                   15 * time.Minute,
+		"a3 works, and nothing was heard of it for silence_read": 2 * time.Minute,
+	} {
+		t.Run(why, func(t *testing.T) {
+			swap(t, &watchGap, 10*time.Millisecond)
+			p := newProject(t, tenAgents())
+			state := map[string]string{}
+			for i := range 10 {
+				name := fmt.Sprintf("a%d", i)
+				p.worktree(t, name)
+				p.fake.Hold("acme", name)
+				state[name] = "idle"
+			}
+			state["a3"] = "busy"
+			p.session(t, state)
+			aliveHere(t, p)
+			dryRun(t, false)
+			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
+			swap(t, &EngineStream, func(string) spec.EngineStream { return plantedStream{moves: make(chan spec.Moved)} })
+			rows := soonRows{agent: "a3", session: "11111111-1111-4111-8111-111111111113", age: age, once: &sync.Once{}, at: &time.Time{}}
+			t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource { return rows }))
+			d := envDirs(t)
+			for _, dir := range []string{d.State, d.Cache} {
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ensurePlugin(d); err != nil {
+				t.Fatal(err)
+			}
+			aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+			fl, code := openFleet(d, p.file)
+			if fl == nil {
+				t.Fatal(code)
+			}
+			cost := &engine.Rounds{Now: time.Now, CPU: func() (time.Duration, error) { return time.Second, nil }}
+			ended := func(n int) bool {
+				for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+					if len(cost.Last()) >= n {
+						return true
+					}
+				}
+				return false
+			}
+			var one []string
+			capture(t, func() int {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				done := make(chan int)
+				go func() { done <- watchMeasured(ctx, fl, cost) }()
+				if !ended(1) {
+					t.Error("the first round did not end")
+					return 0
+				}
+				whole := len(p.fake.Calls)
+				if !ended(2) {
+					t.Error("its time came, and no round ran")
+					return 0
+				}
+				one = slices.Clone(p.fake.Calls[whole:])
+				cancel()
+				return <-done
+			})
+			if t.Failed() {
+				return
+			}
+			if got := cost.Last()[1].Why; got != why {
+				t.Fatalf("the round after ran for %q", got)
+			}
+			if want := []string{"state a3"}; !slices.Equal(one, want) {
+				t.Errorf("the launcher was asked %v, want %v", one, want)
+			}
+		})
+	}
+}

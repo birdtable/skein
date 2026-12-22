@@ -35,6 +35,9 @@ type Round struct {
 	Keep   func(context.Context, spec.Receipt) (string, error)
 	Record spec.AnchorRecord
 	Now    func() time.Time
+	// Next, when set, is told when to run again: when a send comes due, or
+	// Every from now where nothing yet waits for one or the state is unread.
+	Next func(time.Time)
 }
 
 // Run is one round. It asks nothing where the roster names no anchor, the
@@ -47,12 +50,19 @@ func (r Round) Run(ctx context.Context) error {
 	if r.Anchor == nil {
 		return nil
 	}
+	next := r.Now().Add(r.Every)
+	if r.Next != nil {
+		defer func() { r.Next(next) }()
+	}
 	state, err := r.Record.AnchorState(ctx, r.Machine)
 	if err != nil {
 		return fmt.Errorf("read what to anchor: %w", err)
 	}
 	now := r.Now()
 	if !r.due(state, now) {
+		if at, waits := Next(state, r.Every); waits {
+			next = at
+		}
 		return nil
 	}
 	row := spec.AnchorRow{Machine: r.Machine, At: now, Head: state.Head, Kind: r.Kind}

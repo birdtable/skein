@@ -1,6 +1,7 @@
 package anchoring_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http/httptest"
@@ -133,7 +134,8 @@ func TestAnAnchorThenAGapThenAnAnchor(t *testing.T) {
 }
 
 // A send is due when the cadence has passed since the newest row and there
-// is something to say: a head not yet answered for, or a gap to fill.
+// is something to say: a head not yet answered for, or a gap to fill. Each
+// round tells when to run again: when that comes, or a cadence from now.
 //
 // What it costs when this fails: a quiet fleet asks the service every hour
 // for the head it already holds, or a gap stays a gap until the next line.
@@ -144,11 +146,12 @@ func TestARoundAsksOnlyWhenDue(t *testing.T) {
 		head  spec.Head
 		last  *spec.AnchorRow
 		asked int
+		next  time.Duration // past now, a cadence unless set
 	}{
 		"an empty chain":                 {head: spec.Head{}},
 		"the first line":                 {head: head(1), asked: 1},
-		"a new head before its time":     {head: head(2), last: &spec.AnchorRow{Head: head(1), Receipt: "a"}},
-		"a gap before its time":          {head: head(1), last: &spec.AnchorRow{Head: head(1), Reason: "down"}},
+		"a new head before its time":     {head: head(2), last: &spec.AnchorRow{Head: head(1), Receipt: "a"}, next: 59 * time.Minute},
+		"a gap before its time":          {head: head(1), last: &spec.AnchorRow{Head: head(1), Reason: "down"}, next: 59 * time.Minute},
 		"an answered head, unmoved":      {head: head(1), last: &spec.AnchorRow{Head: head(1), Receipt: "a", At: start().at.Add(-time.Hour)}},
 		"a gap, its head unmoved":        {head: head(1), last: &spec.AnchorRow{Head: head(1), Reason: "down", At: start().at.Add(-time.Hour)}, asked: 1},
 		"a new head once its time comes": {head: head(2), last: &spec.AnchorRow{Head: head(1), Receipt: "a", At: start().at.Add(-time.Hour)}, asked: 1},
@@ -164,8 +167,13 @@ func TestARoundAsksOnlyWhenDue(t *testing.T) {
 			}
 			a := &counting{err: down}
 			round := anchoring.Round{Machine: "box", Anchor: a, Kind: "tsa", Every: time.Hour, Record: rec, Now: start().now}
+			var next time.Duration
+			round.Next = func(at time.Time) { next = at.Sub(start().at) }
 			if err := round.Run(t.Context()); err != nil {
 				t.Fatal(err)
+			}
+			if want := cmp.Or(tc.next, time.Hour); next != want {
+				t.Errorf("runs again in %s, want %s", next, want)
 			}
 			if a.asked != tc.asked {
 				t.Errorf("asked %d times, want %d", a.asked, tc.asked)

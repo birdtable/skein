@@ -9,6 +9,7 @@ package plan
 import (
 	"context"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -39,7 +40,7 @@ type Trigger func(ctx context.Context, ch chan<- Event)
 const Floor = 60 * time.Second
 
 // NoFloor is a Watcher's Every for no floor at all: [engine] safety_round
-// off, the rounds run only on a trigger or a held start's lift time.
+// off, the rounds run only on a trigger.
 const NoFloor time.Duration = -1
 
 // Gap is the least time between a round's end and the next one a trigger
@@ -48,24 +49,26 @@ const NoFloor time.Duration = -1
 // that the worker's Commands wait on. Triggers within it are one round.
 const Gap = 5 * time.Second
 
-// A Watcher runs a round, then waits for a trigger, the time the plan comes
-// due on its own (Plan.NextDue: a held start's lift, an idle agent
-// parkable), or the floor, and runs the next. Its timers are real, so a
-// test runs it in a synctest bubble.
+// A Watcher runs a round, then waits for a trigger or the floor, and runs
+// the next. A time the plan comes due on its own (Plan.Clocks) is a trigger's
+// to keep. Its timers are real, so a test runs it in a synctest bubble.
 type Watcher struct {
 	// Round plans and applies once for what woke it, and returns the plan it
 	// applied.
 	Round    func(ctx context.Context, w Wake) (Plan, error)
 	Triggers []Trigger
-	Floor    time.Duration
+	// Aside, when set, is handed each event before it wakes a round, between
+	// rounds, and is true for one it dealt with itself, which wakes none.
+	Aside func(ctx context.Context, e Event) bool
+	Floor time.Duration
 	// Every, when set, is the floor read again before each wait: the
 	// safety round, machine.toml's [engine] safety_round or else the
 	// roster's [sweep] every, which a person may change while it runs.
 	// NoFloor turns the floor off; 0 keeps it as it was.
 	Every func() time.Duration
 	// Gap, when set, is the least time from a round's end to the next
-	// round a trigger starts (Gap, the const); the floor and a held
-	// start's lift time are not held back by it.
+	// round a trigger starts (Gap, the const); the floor is not held
+	// back by it.
 	Gap time.Duration
 	// Rounds, when set, is told each round's trigger and plan.
 	Rounds func(why string, p Plan, err error)
@@ -101,37 +104,47 @@ func (w *Watcher) Run(ctx context.Context) error {
 			w.Rounds(wake.Why, p, err)
 		}
 		done()
-		ended := time.Now()
-		var lift <-chan time.Time
-		next, nextWhy := p.NextDue()
-		if next != nil {
-			lift = time.After(max(time.Until(*next), time.Second))
-		}
 		if w.Every != nil {
 			if d := w.Every(); d != 0 {
 				floor = d
 			}
 		}
-		var safety <-chan time.Time
-		if floor > 0 {
-			safety = time.After(floor)
-		}
-		select {
-		case <-ctx.Done():
+		var ok bool
+		if wake, ok = w.wait(ctx, ch, time.Now(), floor); !ok {
 			return nil
-		case first := <-ch:
-			rest, ok := w.gap(ctx, ch, ended)
-			if !ok {
-				return nil
-			}
-			wake = WakeOf(first, rest...)
-		case <-lift:
-			wake = Wake{Why: nextWhy}
-		case <-safety:
-			wake = Wake{Why: "the safety round"}
 		}
 	}
 }
+
+// wait is what wakes the next round after one that ended at ended: an event
+// no Aside took, with those that came within the gap, or the floor, 0 or less
+// for none. false when ctx ends first.
+func (w *Watcher) wait(ctx context.Context, ch <-chan Event, ended time.Time, floor time.Duration) (Wake, bool) {
+	var safety <-chan time.Time
+	if floor > 0 {
+		safety = time.After(floor)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return Wake{}, false
+		case first := <-ch:
+			if w.aside(ctx, first) {
+				continue
+			}
+			rest, ok := w.gap(ctx, ch, ended)
+			if !ok {
+				return Wake{}, false
+			}
+			return WakeOf(first, slices.DeleteFunc(rest, func(e Event) bool { return w.aside(ctx, e) })...), true
+		case <-safety:
+			return Wake{Why: "the safety round"}, true
+		}
+	}
+}
+
+// aside is whether e was w.Aside's, and done.
+func (w *Watcher) aside(ctx context.Context, e Event) bool { return w.Aside != nil && w.Aside(ctx, e) }
 
 // gap waits until w.Gap has passed since ended, then takes the events the
 // triggers sent meanwhile, for the round about to run. false when ctx ends

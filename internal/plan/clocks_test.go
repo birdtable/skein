@@ -22,6 +22,34 @@ func clocksOf(p Plan) []string {
 	return out
 }
 
+// firstDue is p's first clock's time and why, nil where nothing waits on one.
+func firstDue(p Plan) (*time.Time, string) {
+	clocks := p.Clocks()
+	if len(clocks) == 0 {
+		return nil, ""
+	}
+	first := slices.MinFunc(clocks, func(a, b spec.Clocked) int { return a.At.Compare(b.At) })
+	return &first.At, first.Why
+}
+
+// The operator's focus on an agent comes due as it lapses, and one with no
+// known end, or already past, at no time.
+//
+// What it costs when this fails: a note a focus held waits for a round that
+// something else starts.
+func TestAFocusComesDueAsItLapses(t *testing.T) {
+	t.Parallel()
+	with := func(name string, until time.Time) Agent {
+		a := agent(name, "lead", "", "", 0, 0)
+		a.WithYou, a.WithYouUntil = "with you", until
+		return a
+	}
+	p := Make(context.Background(), World{Project: "acme", Agents: []Agent{with("hub", t0.Add(30*time.Minute)), with("core", time.Time{}), with("web", t0)}}, guards(9), t0)
+	if got := clocksOf(p); !slices.Equal(got, []string{"hub focus 30m0s"}) {
+		t.Errorf("clocks %q, want the hub's focus alone", got)
+	}
+}
+
 // Each of the plan's rules on a clock names its agent, its rule and its
 // time: an idle stand-down at idle_timeout, a restart at restart_after and
 // at its gap's end, a park for a waiting start at ParkFloor, and a held

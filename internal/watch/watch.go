@@ -487,18 +487,6 @@ func StallDue(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) t
 	return due
 }
 
-// Due is the first of a's Clocks, and why, without its name: zero where
-// none waits on a time after now.
-func Due(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) (time.Time, string) {
-	var first spec.Clocked
-	for _, c := range Clocks(a, events, now, th) {
-		if first.At.IsZero() || c.At.Before(first.At) {
-			first = c
-		}
-	}
-	return first.At, strings.TrimPrefix(first.Why, a.Name+" ")
-}
-
 // waitDue is when a's wait on a person reaches the operator, th.WaitAfter
 // past its attention event, or past its start where it has no session yet,
 // as assessState tells it. Zero where a waits on no person, or where its

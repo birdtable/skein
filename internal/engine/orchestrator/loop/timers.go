@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // Timers are a fleet's clocked rules, one timer for each agent and rule. The
@@ -113,6 +114,17 @@ func (t *Timers) Run(ctx context.Context, fire func(context.Context, spec.Clocke
 			}
 		}
 	}
+}
+
+// Trigger runs t for a fleet's rounds: each timer that comes due is an event
+// of its agent, whose round reads that agent alone.
+func (t *Timers) Trigger(ctx context.Context, ch chan<- plan.Event) {
+	t.Run(ctx, func(ctx context.Context, c spec.Clocked) {
+		select {
+		case ch <- plan.Event{Agent: c.Agent, What: c.Rule, Why: c.Why}:
+		case <-ctx.Done():
+		}
+	})
 }
 
 // take takes the timers due at now out of the set, the first due first.

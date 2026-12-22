@@ -35,7 +35,7 @@ func TestTheWorkersRoundHandsItsStartsToTheHost(t *testing.T) { //nolint:paralle
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	c := &crew{Roster: &formation.Formation{Project: "acme"}, Rows: &noRows{}, Now: func() time.Time { return at }}
-	after := rowsAfter(t.Context(), &c)
+	after := rowsAfter(t.Context(), &c, anchorsWith(t.Context(), nil))
 	p := plan.Plan{Project: "acme", Actions: []plan.Action{{Agent: "hub", Do: plan.Queued, Guard: "memory"}}}
 	after("timer", p, errors.New("not applied"))
 	after("timer", p, nil)

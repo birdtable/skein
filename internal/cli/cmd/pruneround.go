@@ -25,7 +25,9 @@ const prunePiece = "prune"
 // walking only a folder that changed since the last prune (prune.Weights), and says each
 // deletion, what it could not do, and what it walked and in how long. A round with nothing due
 // weighs nothing, and one whose prune another process runs leaves it to that one.
-func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runner) {
+// It returns when to look again: when the next is due, and prune_floor_every from now at the
+// latest, since nothing says that the disk fell below its floor.
+func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runner) (again time.Time) {
 	m := machineOf(fl.Tree.Machine)
 	every, onFloor := m.PruneTimes()
 	below, _ := jobs.BelowFloor(fl.Dirs) //nolint:errcheck // an unread disk is not below: the daily prune still runs
@@ -36,13 +38,17 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runne
 		Below: below != "", Now: fl.Now(), Queued: onDisk, Waits: &fl.DiskWaits, JobWait: jobs.DiskWaitBegan,
 		Plan: rosterPrune(dirs, w.Weigh), Weights: w,
 		Turn: func(ctx context.Context) (func(), bool) { return loop.Turn(ctx, project) }}
+	again = s.Now.Add(onFloor)
 	why := s.Due()
 	if why == "" {
-		return
+		if next := s.Next(); next.After(s.Now) && next.Before(again) {
+			again = next
+		}
+		return again
 	}
 	release, err := s.Hold()
 	if err != nil {
-		return
+		return again
 	}
 	began := s.Now
 	if !bg.Start(ctx, prunePiece, m.Engine.Rounds(), func(ctx context.Context) (string, error) {
@@ -56,9 +62,10 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string, bg *beside.Runne
 			w.Walked, w.Reused, now().Sub(began).Round(time.Second)), ctx.Err()
 	}) {
 		release()
-		return
+		return again
 	}
 	con.Info("the Engine's prune runs beside the round: %s", why)
+	return again
 }
 
 // rosterPrune is skein prune's plan over a roster's agents' folders, with

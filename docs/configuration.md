@@ -594,15 +594,16 @@ round starts on:
 - a held start's time;
 - a rule's time coming for an agent with nothing else happening: its
   `idle_timeout`, `restart_after` or restart gap, its park for a start that
-  waits on room, a stall, a held note, a wait on a person, or a turn to
-  continue.
+  waits on room, a stall, a held note, a wait on a person, a turn to
+  continue, or the end of your focus on it;
+- a working agent unheard for `silence_read`.
 
-A round started by one agent's session or ledger line reads that agent
+A round started by one agent's session, ledger line or time reads that agent
 alone: its session in the launcher, its status and its folder. The rest of
 the plan is made from the last read of the whole fleet, and an agent the
 plan would start, stop or park that this round has not read is read first
 and the plan made again. The first round, the safety round, a changed file,
-freed memory, another fleet's end and a held start's time read the whole
+freed memory and another fleet's end read the whole
 fleet, and so does any round whose last whole read left something unread.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
@@ -611,6 +612,12 @@ that went down with its work unfinished. machine.toml's `[engine]
 safety_round` sets the safety round for every fleet on the machine (a time
 of `"10s"` or more), and `"off"` turns it off. Unset, `[sweep] every`
 decides. `skein engine` says which applies.
+
+An agent whose session hung, or whose stop was lost, says nothing. machine.toml's
+`[engine] silence_read` is how long a working agent may go unheard before
+it is read: `"2m"` unless set, at least `"10s"`, and `"off"` for never. Each
+of its events, a tool call among them, puts the read off, and it is read once
+a silence, so a long build costs one read.
 
 ```toml
 [sweep]

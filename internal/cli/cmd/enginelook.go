@@ -39,7 +39,7 @@ func EngineLookRun(ctx context.Context, d paths.Dirs, asJSON bool) int {
 	case err != nil:
 		return ending.As(ending.Failed, ui.Die("the Engine's own run could not be read: %v", err))
 	}
-	got.SafetyRound = safetyWords(d)
+	got.SafetyRound, got.SilenceRead = safetyWords(d), silenceWords(d)
 	got.Worker = workerWords(d)
 	if asJSON {
 		return printJSON(got)
@@ -65,6 +65,20 @@ func safetyWords(d paths.Dirs) string {
 		return "every " + every.String() + " unless the roster's [sweep] every says otherwise; engine.safety_round in machine.toml sets it, off turns it off"
 	}
 	return "every " + every.String() + ": engine.safety_round in machine.toml"
+}
+
+// silenceWords is machine.toml's [engine] silence_read as skein engine says
+// it, "" where machine.toml can't be read.
+func silenceWords(d paths.Dirs) string {
+	c, err := thisMachineConfig(d)
+	if err != nil {
+		return ""
+	}
+	after := c.Engine.SilenceReads()
+	if after == 0 {
+		return "off: engine.silence_read in machine.toml; a working agent that says nothing is read by the safety round alone"
+	}
+	return "a working agent unheard for " + after.String() + " is read: engine.silence_read in machine.toml sets it, off turns it off"
 }
 
 // workerWords is each setting of a worker's memory and profile as skein

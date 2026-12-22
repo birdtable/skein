@@ -3,7 +3,15 @@ package loop
 import (
 	"slices"
 	"strings"
+	"time"
 )
+
+// A Focus is why the operator is with an agent, "" where not, and when that
+// lapses, zero where it is not known.
+type Focus struct {
+	Why   string
+	Until time.Time
+}
 
 // MarkWithYou sets each roster agent's WithYou from the operator's
 // /skein:focus and /skein:unfocus in the spool, one read for the round
@@ -20,7 +28,7 @@ func (c *Crew) MarkWithYou() {
 	with := c.Mail.Focus(c.Roster.Project, all, c.Now(), win)
 	for i := range c.Agents {
 		a := &c.Agents[i]
-		a.WithYou = with[a.Name]
+		a.WithYou, a.WithYouUntil = with[a.Name].Why, with[a.Name].Until
 		if a.WithYou == "" {
 			if c.SweepOnly == "" { // a send nudges its own agent, and the others are the Engine's worker's to kick
 				c.kick(a.Name)

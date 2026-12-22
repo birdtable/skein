@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -72,7 +73,7 @@ func TestTheWatchFollowsTheEnginesStreamAndFollowsItAgain(t *testing.T) {
 			streams <- s
 			return s, nil
 		}
-		trigger := Pushed(ctx, follow, "acme", time.Second, nil)
+		trigger := Pushed(ctx, follow, "acme", time.Second, nil, nil)
 		first := <-streams
 		first <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolToolAfter, Cursor: spec.StreamCursor{Run: "r", Seq: 1}}
 		first <- spec.Moved{Project: "tidy", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerStarted, Cursor: spec.StreamCursor{Run: "r", Seq: 2}}
@@ -125,7 +126,7 @@ func TestAFleetWhereNothingMovesRunsNoRoundBetweenSafetyRounds(t *testing.T) {
 				follow := func(context.Context, spec.StreamCursor) (<-chan spec.Moved, error) { return stream, nil }
 				var mu sync.Mutex
 				rounds := 0
-				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second, nil)}, Gap: Gap,
+				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "acme", time.Second, nil, nil)}, Gap: Gap,
 					Every: func() time.Duration { return c.every },
 					Round: func(context.Context, Wake) (Plan, error) { mu.Lock(); rounds++; mu.Unlock(); return Plan{}, nil }}
 				done := make(chan error)
@@ -213,7 +214,7 @@ func TestAnEndInOneFleetWakesAnotherFleetsQueueWithinASecond(t *testing.T) {
 				follow := func(context.Context, spec.StreamCursor) (<-chan spec.Moved, error) { return stream, nil }
 				var waiting atomic.Bool
 				rounds := make(chan string, 4)
-				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "tidy", time.Second, waiting.Load)}, Gap: Gap,
+				w := &Watcher{Triggers: []Trigger{Pushed(ctx, follow, "tidy", time.Second, waiting.Load, nil)}, Gap: Gap,
 					Every:  func() time.Duration { return NoFloor },
 					Rounds: func(_ string, p Plan, _ error) { waiting.Store(p.OnMachineRoom()) },
 					Round: func(_ context.Context, wake Wake) (Plan, error) {
@@ -252,4 +253,30 @@ func mustFree(t *testing.T, m spec.Moved) string {
 		t.Fatalf("%+v frees nothing", m)
 	}
 	return why
+}
+
+// Every event of the fleet's agents is told as it comes, a tool call among
+// them, which starts no round; another fleet's, a ledger line and the
+// fleet's own event are not.
+//
+// What it costs when this fails: an agent at work is read for a silence it
+// never kept, or each of its tool calls runs a round.
+func TestAnEventThatStartsNoRoundIsStillHeard(t *testing.T) {
+	t.Parallel()
+	moves := make(chan spec.Moved, 5)
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "hub", What: spec.SpoolToolBefore}
+	moves <- spec.Moved{Project: "tidy", Table: spec.MovedEvents, Agent: "web", What: spec.SpoolToolBefore}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedLedger, Agent: "hub", What: spec.LedgerWatch}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, What: spec.SpoolSample}
+	moves <- spec.Moved{Project: "acme", Table: spec.MovedEvents, Agent: "core", What: spec.SpoolTurnEnd}
+	close(moves)
+	var heard []string
+	ch := make(chan Event, 5)
+	relay(t.Context(), moves, "acme", nil, func(m spec.Moved) { heard = append(heard, m.Agent+" "+m.What) }, &spec.StreamCursor{}, ch)
+	if want := []string{"hub tool.before", "core turn.end"}; !slices.Equal(heard, want) {
+		t.Errorf("heard %q, want %q", heard, want)
+	}
+	if e := <-ch; e.Agent != "core" || len(ch) != 1 { // the stream's end is the other
+		t.Errorf("a round for %+v and %d more, want core's turn alone", e, len(ch))
+	}
 }

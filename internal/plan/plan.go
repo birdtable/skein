@@ -83,6 +83,8 @@ type Agent struct {
 	// since 10:52Z until 11:22Z"), "" when they have not: its
 	// idle stand-down and its park for room are held while it is set.
 	WithYou string
+	// WithYouUntil is when that focus lapses, zero where it is not known.
+	WithYouUntil time.Time
 	// Asleep is an agent an idle stand-down holds (the holds table):
 	// asked, or down. Down, it is on-demand: start NAME wakes it.
 	Asleep bool
@@ -546,26 +548,6 @@ func (p Plan) Next() *time.Time {
 	return next
 }
 
-// NextDue is the earliest time the plan changes on its own, with nothing
-// else happening, and the round's why then: a held start's lift (Next), or
-// a rule on a clock (an idle agent parkable for a start that waits on
-// room, a restart held back by restart_after or the restart gap, an
-// agent's stall). Nil where nothing waits on a time.
-func (p Plan) NextDue() (*time.Time, string) {
-	next, why := p.Next(), heldLifts
-	for _, d := range p.due {
-		if next == nil || d.At.Before(*next) {
-			at := d.At
-			next, why = &at, d.Why
-		}
-	}
-	return next, why
-}
-
-// AddDue keeps d in p's due, for a rule on a clock a caller weighs after
-// the plan is made: a stall the watch finds once StallAfter has passed.
-func (p *Plan) AddDue(d Due) { p.due = append(p.due, d) }
-
 // atPrompt is whether a parent's session is past its brief: running and
 // not starting. Unknown is not at its prompt (R5).
 func atPrompt(o Observed) bool {
@@ -641,6 +623,7 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 	if w.NoList == "" {
 		room(&p, w, byName, now)
 		sleepsDue(&p, w, byName, now)
+		focusesDue(&p, w, now)
 	}
 	carryAccounts(&p, w, pick)
 	return p

@@ -103,15 +103,17 @@ func agentOr(agent string) string {
 // followed again after retry from where it stood: the Engine hands what it
 // kept since, or a word to read the whole fleet again. While waiting says
 // the fleet holds a start queued on the machine's room (Plan.OnMachineRoom),
-// another fleet's move that Frees takes fires too; nil is never.
-func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration, waiting func() bool) Trigger {
+// another fleet's move that Frees takes fires too; nil is never. heard, when
+// set, is told every event of project's agents as it comes, a tool call's
+// among them, which starts no round.
+func Pushed(ctx context.Context, follow Follow, project string, retry time.Duration, waiting func() bool, heard func(spec.Moved)) Trigger {
 	moved, err := follow(ctx, spec.StreamCursor{})
 	return func(ctx context.Context, ch chan<- Event) {
 		var at spec.StreamCursor
 		for {
 			if err != nil {
 				send(ctx, ch, Event{Why: "the Engine's stream could not be followed: " + err.Error()})
-			} else if !relay(ctx, moved, project, waiting, &at, ch) {
+			} else if !relay(ctx, moved, project, waiting, heard, &at, ch) {
 				return
 			}
 			select {
@@ -128,7 +130,7 @@ func Pushed(ctx context.Context, follow Follow, project string, retry time.Durat
 // takes, and of each other fleet's that Frees takes while waiting, keeping
 // in at the cursor of the last move seen, until moved ends, which it sends
 // too. false when ctx ends first.
-func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting func() bool, at *spec.StreamCursor, ch chan<- Event) bool {
+func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting func() bool, heard func(spec.Moved), at *spec.StreamCursor, ch chan<- Event) bool {
 	for {
 		select {
 		case <-ctx.Done():
@@ -139,6 +141,9 @@ func relay(ctx context.Context, moved <-chan spec.Moved, project string, waiting
 				return true
 			}
 			*at = m.Cursor
+			if heard != nil && m.Project == project && m.Table == spec.MovedEvents && m.Agent != "" {
+				heard(m)
+			}
 			if e, ok := wakes(m, project, waiting); ok {
 				send(ctx, ch, e)
 			}

@@ -9,8 +9,7 @@ import (
 )
 
 // Clocks is every time p changes on its own, each with its agent and rule:
-// a held start's lift, and what a rule on a clock left in p. NextDue is the
-// first of them.
+// a held start's lift, and what a rule on a clock left in p.
 func (p Plan) Clocks() []spec.Clocked {
 	var out []spec.Clocked
 	for _, a := range p.Actions {
@@ -26,6 +25,16 @@ func (p Plan) Clocks() []spec.Clocked {
 
 // heldLifts is the why of a held start's lift.
 const heldLifts = "a held start's limit reset"
+
+// focusesDue keeps in p when the operator's focus on each agent lapses, which
+// lets go what it held: its notes, its park, its stand-down.
+func focusesDue(p *Plan, w World, now time.Time) {
+	for _, a := range w.Agents {
+		if a.WithYou != "" && a.WithYouUntil.After(now) {
+			p.due = append(p.due, Due{Agent: a.Name, Rule: spec.ClockFocus, At: a.WithYouUntil, Why: "the focus on " + a.Name + " lapses"})
+		}
+	}
+}
 
 // sleepAt is when a comes to its idle_timeout, and false where no clock
 // stands it down (sleepy).
