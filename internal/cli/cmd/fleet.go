@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/talk"
 )
 
 // The seams the fleet commands read the machine through, which the tests
@@ -49,7 +50,12 @@ type crew struct {
 	// ledger is the fleet's ledger as the round took it (takeLedger), which
 	// every reader in the round reads; nil outside a round.
 	ledger *ledger.Taken
-	found  account.Found
+	// once is the fleet's ledger as a command's one read takes it, on the
+	// first ask (ledgerOnce); nil outside such a read.
+	once func() ledger.Taken
+	// focus is the command's last read of the operator's focus (mailbox).
+	focus talk.Taken
+	found account.Found
 	// report is the status the world was read from, with its runtime readings.
 	report  StatusReport
 	budgets budgetsKept

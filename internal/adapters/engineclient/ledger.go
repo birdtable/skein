@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -41,6 +42,7 @@ func (c Client) LedgerAfter(ctx context.Context, project, machine string, after 
 	if err != nil {
 		return err
 	}
+	defer runcost.Trace("engine " + http.MethodGet + " " + spec.EngineLedgerPath)()
 	resp, err := hc.Do(req)
 	if err != nil {
 		return dialErr(addr, err)

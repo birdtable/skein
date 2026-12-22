@@ -15,7 +15,7 @@ import (
 func chainOf(n int, seed uint64, chain string) []Line {
 	r := rand.New(rand.NewPCG(seed, seed)) //nolint:gosec // a test's lines, not a secret
 	agents := []string{"hub", "builder-1", "builder-2", "fixer", ""}
-	actions := []string{Started, Resumed, Adopted, Queued, Refused, Blocked, Closed, Parked, Requested, Expired, Relinked, spec.LedgerDecision, Watch, Sent}
+	actions := []string{Started, Resumed, Adopted, Queued, Refused, Blocked, Closed, Parked, Requested, Expired, Relinked, spec.LedgerDecision, Watch, Sent, spec.LedgerOutOfChain, NoteLeft, Dropped, WithYou}
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	out := make([]Line, n)
 	for i := range out {
