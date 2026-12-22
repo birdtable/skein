@@ -8,13 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
+	"github.com/birdtable/skein/internal/tooling/fixtures"
 )
 
 // A line the Engine's own code appends to a fleet's ledger is kept in the
@@ -57,6 +62,58 @@ func TestTheEnginesOwnCodeReachesTheLedgerAndTheEvents(t *testing.T) { //nolint:
 	}
 	if got, err := src.Between("acme", lines[0].At, lines[0].At); err != nil || len(got.Unread) != 0 {
 		t.Errorf("acme's events: %+v, %v", got, err)
+	}
+}
+
+// A SendMessage the Engine holds for an agent that is down is answered
+// through the Engine's wiring, and its sent line is in the fleet's ledger.
+//
+// What it costs when this fails: the note arrives, and the ledger says
+// nothing was sent: the line's error is dropped where it is appended.
+func TestASendMessageTheEngineHoldsLeavesItsLedgerLine(t *testing.T) { //nolint:paralleltest // it wires the program's ledger, inbox and holds
+	home := testkit.ShortDir(t)
+	env := map[string]string{"HOME": home, "USERPROFILE": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c")}
+	getenv := func(k string) string { return env[k] }
+	d, err := dirs.ReadHere(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roster, err := filepath.Abs(fixtures.Roster("acme"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projectfake.At(d.State).PutProject(t.Context(), spec.ProjectEntry{Name: "acme", File: roster}); err != nil {
+		t.Fatal(err)
+	}
+	db, err := databases{dirs: d}.Fleet(t.Context(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	held, isHolds := db.(spec.HoldRows)
+	notes, isNotes := db.(spec.InboxRows)
+	bindings, isBindings := db.(spec.BindingRows)
+	if !isHolds || !isNotes || !isBindings {
+		t.Fatalf("%T keeps no holds, notes or bindings", db)
+	}
+	rows := &ownRows{}
+	rows.hand(func(context.Context, string, bool) (door.Rows, error) { return db, nil })
+	wireSeams(rows, d.State, t.Logf)
+	t.Cleanup(spec.RegisterHolds(func(string) spec.HoldRows { return held }))
+	inbox.Use(inbox.Rows{Open: func(string, string) (spec.InboxRows, error) { return notes, nil }, Machine: event.LocalMachine, Now: time.Now})
+	t.Cleanup(func() { useInbox(event.LocalMachine()) })
+
+	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse",
+		Caller:  spec.HookCaller{Project: "acme", Agent: "hub", LaunchContract: "2"},
+		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"builder-2","message":"B-1 is yours"}}`)}
+	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme"},
+		func(context.Context, spec.SpoolEvent, []byte) error { return nil }, bindings)
+	if err != nil || !strings.Contains(string(a.Stdout), "held for builder-2") {
+		t.Fatalf("the answer: %q %q, %v", a.Stdout, a.Reason, err)
+	}
+	lines, _, err := ledger.Read(d, "acme")
+	if err != nil || len(lines) != 1 || lines[0].Action != ledger.Sent || lines[0].Agent != "builder-2" || lines[0].By != "hub" {
+		t.Errorf("acme's ledger: %+v, %v", lines, err)
 	}
 }
 
