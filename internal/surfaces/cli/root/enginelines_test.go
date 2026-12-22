@@ -16,9 +16,9 @@ import (
 // Engine down, sends a person to a command that does not exist, and skein
 // stays down.
 func TestTheNotUpLinesNameARealCommand(t *testing.T) { //nolint:paralleltest // newRoot sets the package's rerun, which other tests read
-	start := strings.TrimSuffix(reasons.StartEngine(), " --apply") // the flag a person adds to start it, which the command's path leaves out
-	if start == reasons.StartEngine() {
-		t.Fatalf("%q does not carry --apply, and a dry run of the command starts nothing", reasons.StartEngine())
+	start := reasons.StartEngine()
+	if strings.Contains(start, "--") {
+		t.Fatalf("%q carries a flag: at a terminal the command asks, and a sentence names it alone", start)
 	}
 	words := strings.Fields(start)
 	if len(words) < 2 || words[0] != names.Tool {

@@ -44,7 +44,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {
 	ctx = r.at.Within(ctx)
 	l := sessions(ctx, r.fl.Homes)
-	rep := statusRead{dirs: r.fl.Dirs, ledger: r.fl.ledger, of: r.of}.report(ctx, r.fl.Roster, l.Reads)
+	rep := statusRead{dirs: r.fl.Dirs, ledger: r.fl.taken(), of: r.of}.report(ctx, r.fl.Roster, l.Reads)
 	if len(r.fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, r.fl.Homes)) {
 		for i := range rep.Agents {
 			rep.Agents[i].State, rep.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")

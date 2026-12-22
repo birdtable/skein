@@ -213,3 +213,29 @@ func TestALongFailureFitsItsNoteAndWakesItsAgent(t *testing.T) {
 		t.Errorf("woke %v, want acme/hub once", woke)
 	}
 }
+
+// A probe of an owned fleet keeps the engine up, and so does a machine.toml
+// whose probes can't be read; a fleet with none, or an engine that runs no
+// probe, does not.
+//
+// What it costs when this fails: the engine stops by itself on a quiet
+// machine, its probes stop with it, and a full disk tells nobody.
+func TestAProbeKeepsTheEngineUp(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		change func(*Config)
+		want   string
+	}{
+		"a probe":  {func(*Config) {}, "acme's probe disk runs every 10m0s"},
+		"none":     {func(c *Config) { c.Probes = func(string) ([]spec.Probe, error) { return nil, nil } }, ""},
+		"none run": {func(c *Config) { c.ProbeRun = nil }, ""},
+		"not read": {func(c *Config) { c.Probes = func(string) ([]spec.Probe, error) { return nil, errors.New("no key") } }, "what needs the Engine could not be read: acme's probes: no key"},
+	} {
+		p := newProbed()
+		p.config.Databases = needs{}
+		c.change(&p.config)
+		if got := heldUp(t.Context(), []reasonToStay{p.engine().f.probesNeed(p.config)}); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}

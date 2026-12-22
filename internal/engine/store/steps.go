@@ -76,6 +76,27 @@ var jobRunsStep3 = []string{ //nolint:gochecknoglobals // the step's statements,
 	"ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS proves VARCHAR",
 }
 
+// engineRunsName is a table step 1 makes, and engineRunsV1 that table as it makes it: frozen, as
+// jobRunsV1 is, its name joined here for the same reason.
+const (
+	engineRunsName = "engine_runs"
+	engineRunsV1   = "CREATE TABLE IF NOT EXISTS " + engineRunsName + ` (
+  machine VARCHAR NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  started_by VARCHAR NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  stopped_at TIMESTAMPTZ,
+  stop_reason VARCHAR CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at)
+);`
+)
+
+// engineRunsStep4 gives engine_runs whether a run stopped by itself. A column of its own, since DuckDB
+// widens no CHECK in place and stop_reason's holds four words.
+var engineRunsStep4 = []string{ //nolint:gochecknoglobals // the step's statements, read only
+	"ALTER TABLE engine_runs ADD COLUMN IF NOT EXISTS rested BOOLEAN DEFAULT false",
+}
+
 // laterTables are the live tables a step after the first makes, each by the
 // version of its step: a table the record gained after v0.4.0, kept out of
 // step 1 so that step stays as v0.4.0 made it.
@@ -103,12 +124,14 @@ func steps(sc scope) ([]migrate.Step, error) {
 	}
 	first := slices.Clone(live)
 	if sc == machineScope {
-		// step 1's job_runs is the table as v0.4.0 made it: the record's has the columns of step 2 since
-		i := slices.IndexFunc(first, func(q string) bool { return strings.HasPrefix(q, "CREATE TABLE IF NOT EXISTS "+jobRunsName+" (") })
-		if i < 0 {
-			return nil, errors.New("the record's machine tables hold no job_runs")
+		// step 1's tables are as v0.4.0 made them: the record's have the columns of the steps since
+		for name, v1 := range map[string]string{jobRunsName: jobRunsV1, engineRunsName: engineRunsV1} {
+			i := slices.IndexFunc(first, func(q string) bool { return strings.HasPrefix(q, "CREATE TABLE IF NOT EXISTS "+name+" (") })
+			if i < 0 {
+				return nil, errors.New("the record's machine tables hold no " + name)
+			}
+			first[i] = v1
 		}
-		first[i] = jobRunsV1
 	}
 	if sc == fleetScope {
 		facts, err := schema()
@@ -123,7 +146,8 @@ func steps(sc scope) ([]migrate.Step, error) {
 	}
 	out := []migrate.Step{{Version: 1, Statements: first}}
 	if sc == machineScope {
-		out = append(out, migrate.Step{Version: 2, Statements: jobRunsStep2}, migrate.Step{Version: 3, Statements: jobRunsStep3})
+		out = append(out, migrate.Step{Version: 2, Statements: jobRunsStep2}, migrate.Step{Version: 3, Statements: jobRunsStep3},
+			migrate.Step{Version: 4, Statements: engineRunsStep4})
 	}
 	if sc == fleetScope {
 		later, err := liveTables(sc, 2)

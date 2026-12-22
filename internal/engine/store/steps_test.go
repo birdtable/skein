@@ -201,7 +201,7 @@ func TestThisBuildHasTheRecordsStepsAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := map[scope]int{fleetScope: 2, machineScope: 3}[sc]
+		want := map[scope]int{fleetScope: 2, machineScope: 4}[sc]
 		if stepsBuilt != "" || len(all) != want {
 			t.Errorf("this build linked stepsBuilt %q and has %d steps, want none linked and %d", stepsBuilt, len(all), want)
 		}

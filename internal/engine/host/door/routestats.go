@@ -185,6 +185,18 @@ func (s *routeStats) told(pid int) (spec.EngineWorkerMemory, bool) {
 	return m, ok
 }
 
+// lastRound is the newest round a worker of fleet told, false for none.
+func (s *routeStats) lastRound(fleet string) (last spec.EngineRound, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.workers {
+		if n := len(m.Rounds); m.Fleet == fleet && n > 0 && (!ok || m.Rounds[n-1].At.After(last.At)) {
+			last, ok = m.Rounds[n-1], true
+		}
+	}
+	return last, ok
+}
+
 // WorkerAsker is the name the Engine's own worker gives itself.
 const WorkerAsker = "skein engine worker"
 

@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -86,8 +87,7 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 		if err := BringUp(ctx, d, door); err != nil {
 			return ending.As(ending.NotReady, ui.Die("%v", err))
 		}
-		sayResumed(ctx, d, "resumed")
-		return ui.End(ui.Done("the Engine is up"))
+		return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
 	}
 	if !runs {
 		if err := launchd().Start(ctx, label); err != nil {
@@ -97,13 +97,13 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
 		return ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err))
 	}
-	sayResumed(ctx, d, "resumed")
-	return ui.End(ui.Done("the Engine is up"))
+	return ui.End(ui.Done("the Engine is up" + sayResumed(ctx, d, "resumed")))
 }
 
 // sayResumed is a line for each fleet on the Engine's list, with its
-// roster's agents; a list or a roster that can't be read is said (R9).
-func sayResumed(ctx context.Context, d paths.Dirs, verb string) {
+// roster's agents, and is the closing words' count of them, ": 3 fleets
+// resumed"; a list or a roster that can't be read is said (R9).
+func sayResumed(ctx context.Context, d paths.Dirs, verb string) string {
 	list, err := fleets(d)
 	var have []spec.Fleet
 	if err == nil {
@@ -111,14 +111,19 @@ func sayResumed(ctx context.Context, d paths.Dirs, verb string) {
 	}
 	if err != nil {
 		con.Info("%s", con.Attn("the Engine's list could not be read: "+err.Error()))
-		return
+		return ""
 	}
 	if len(have) == 0 {
 		con.Info("%s", con.Note("no fleet is handed to the Engine"))
+		return ""
 	}
 	for _, f := range have {
 		sayFleet(d, verb, f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	}
+	if len(have) == 1 {
+		return ": 1 fleet " + verb
+	}
+	return fmt.Sprintf(": %d fleets %s", len(have), verb)
 }
 
 // sayFleet is one fleet's line: its name and its roster's agents.

@@ -35,6 +35,7 @@ func bareGoroutines() map[string]int {
 		"internal/app/enginecmd/enginecmd.go": 1,
 
 		// a person's command, never a round
+		"internal/adapters/proc/engine.go":       1, // starts the Engine, where none is up
 		"internal/adapters/machine/hostfault.go": 1,
 		"internal/app/doctor/access_git.go":      1,
 

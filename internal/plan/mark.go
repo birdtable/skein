@@ -1,6 +1,10 @@
 package plan
 
-import "math"
+import (
+	"math"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
 
 // A watch's round reads the world and plans before it takes the round
 // lock, as that read asks the launchers, the forge and the process table
@@ -51,8 +55,13 @@ func (m Mark) Lines() (lines, bad int, ok bool) {
 
 // MovedSince is Moved for a mark kept as its Lines: whether another command
 // applied something since the ledger read had lines and bad lines, or the
-// ledger can't be read now.
+// ledger can't be read now. A note's line is no such thing: it moves an
+// inbox, which a command that plans from a kept world reads again, and no
+// answer of the log's. A send writes one before it plans, so counted as a
+// move it sent every send that posted to read the fleet live.
 func MovedSince(read Ledger, lines, bad int) bool {
-	now, moved := since(read, where{lines: lines, bad: bad})
+	now, moved := sinceBut(read, where{lines: lines, bad: bad}, func(action string) bool {
+		return action == spec.LedgerWatch || spec.LedgerNotes(action)
+	})
 	return moved || now.err != nil
 }

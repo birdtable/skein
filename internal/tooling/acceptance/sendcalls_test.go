@@ -67,3 +67,69 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 		t.Errorf("a second send within 5 minutes made %d more gh calls, want 0", n-1)
 	}
 }
+
+// sendAsks is the most a posted send may ask of the Engine, whatever the
+// fleet's size: the roster's two reads, the Engine's "are you up", the note's
+// post and its line, the inbox, the kept world, the ledger past it, the
+// bindings, the stops, the fleets, the focus, and the line for a note left
+// held. The send of the events the command recorded is not one of them: the
+// time batches it.
+const sendAsks = 13
+
+// Through the binary, over a roster of 31 agents with the Engine's worker
+// keeping its world: a send that posts plans from that world, though its own
+// note is a line past it, so it asks the Engine sendAsks times in all, for
+// the ledger once, and runs neither the launcher nor the runtime. No start
+// fits the disk's floor, so the wake is planned whole and starts nothing,
+// and the worker's world stays the fleet's.
+//
+// What it costs when this fails: every note an agent sends reads the whole
+// fleet live, about fifty asks over this roster, one an agent among them,
+// and a busy fleet's sends hold the Engine.
+func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
+	t.Parallel()
+	run, env, _ := keptFleet(t)
+	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), []byte("disk.available = \"900000G\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	posted(t, run("send", "builder", "the first", "--apply"))
+	const kept = "as the Engine's worker read it"
+	each := time.NewTicker(200 * time.Millisecond)
+	defer each.Stop()
+	for end := time.Now().Add(30 * time.Second); ; <-each.C {
+		// the worker's round has queued the start, its one line, and kept a world since
+		if strings.Contains(enginetest.Ledger(t, env, "tidy"), `"action":"queued"`) {
+			if r := run("send", "builder", "the second"); strings.Contains(r.Out(), kept) {
+				break
+			}
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the worker kept no world past the queued start within 30s:\n%s", enginetest.Ledger(t, env, "tidy"))
+		}
+	}
+	if n := strings.Count(enginetest.Ledger(t, env, "tidy"), `"action":"note left held"`); n != 1 {
+		t.Errorf("one posted send and dry runs after it left %d lines of a note left held, want the posted one's", n)
+	}
+	env["SKEIN_STATUS_TRACE"] = "1"
+	r := run("send", "builder", "the second", "--apply")
+	posted(t, r)
+	if !strings.Contains(r.Out(), kept) {
+		t.Errorf("a posted send with the world kept read it live:\n%s", r.Out())
+	}
+	var asks, ledgers int
+	for l := range strings.Lines(r.Stderr) {
+		switch what, _ := strings.CutPrefix(l, "trace "); {
+		case strings.HasPrefix(what, "engine POST "+spec.EngineMachineEventsPath+" "):
+		case strings.HasPrefix(what, "engine GET "+spec.EngineLedgerPath+" "):
+			ledgers++
+			asks++
+		case strings.HasPrefix(what, "engine "):
+			asks++
+		case strings.HasPrefix(what, "tmux "), strings.HasPrefix(what, "claude "):
+			t.Errorf("a posted send ran %s", strings.TrimSpace(what))
+		}
+	}
+	if ledgers != 1 || asks > sendAsks || asks == 0 {
+		t.Errorf("a posted send asked the Engine %d times, for the ledger %d, want at most %d and once:\n%s", asks, ledgers, sendAsks, r.Stderr)
+	}
+}

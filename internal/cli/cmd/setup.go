@@ -26,6 +26,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/httphook"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
@@ -55,6 +56,8 @@ var skeinPath = func() string {
 // file is missing or differs, through Change, so a dry run says what it
 // would write. Only the installed skein writes the machine's plugin; any
 // other binary writes its own, and says so: a test build never takes them.
+// Where machine.toml names a port for the http hook, the plugin that asks
+// there is written beside it.
 func ensurePlugin(d paths.Dirs) error {
 	dir, own, err := startPlugin(d)
 	if err != nil {
@@ -63,7 +66,19 @@ func ensurePlugin(d paths.Dirs) error {
 	if own {
 		con.Info("%s", con.Attn(ownPluginLine(d, dir)))
 	}
-	files, err := spec.Wired.Runtime("").Plugin.PluginFiles(hook.Plugin(skeinPath()))
+	if err := writePlugin(dir, hook.Plugin(skeinPath())); err != nil {
+		return err
+	}
+	if port := httpHookPort(d); port != 0 {
+		return writePlugin(httphook.Folder(dir), httphook.Plugin(hook.Plugin(skeinPath()), port))
+	}
+	return nil
+}
+
+// writePlugin writes the plugin s is at dir where any of its files is
+// missing or differs, each said through Change.
+func writePlugin(dir string, s spec.PluginSpec) error {
+	files, err := spec.Wired.Runtime("").Plugin.PluginFiles(s)
 	if err != nil {
 		return err
 	}
@@ -84,7 +99,7 @@ func ensurePlugin(d paths.Dirs) error {
 	if !stale || con.DryRun() {
 		return nil
 	}
-	return spec.Wired.Runtime("").Plugin.WritePlugin(dir, hook.Plugin(skeinPath()))
+	return spec.Wired.Runtime("").Plugin.WritePlugin(dir, s)
 }
 
 // personSteps are the trust, adopted folders and add_dirs folders the

@@ -51,8 +51,10 @@ type Workers struct {
 	// Log, when not nil, is the file a run's stdout and stderr are appended
 	// to, its folder made, opened for each run and closed after it.
 	Log func(Fleet) (string, error)
-	// Fleets is the list, read again each Every.
+	// Fleets is the list, read again each time Moved tells, and after Every
+	// whatever was told, for a move that was not. A nil Moved tells nothing.
 	Fleets func() ([]Fleet, error)
+	Moved  <-chan struct{}
 	Every  time.Duration
 	// Again is how long a fleet's worker that ended waits before it runs
 	// again while the fleet is listed, and Grace how long one being ended

@@ -198,6 +198,32 @@ func TestASlowChangedTestRunsTwiceAndItsTimeIsLeftOutOfTheBudget(t *testing.T) {
 	}
 }
 
+// go test's time of a test leaves out its parallel subtests, which run once
+// its own function has returned: a case of 30 s in parallel parts reads as 0 s.
+// Its run took at least its longest part, so it is a slow test, by run.
+//
+// What it costs when this fails: a slow test in parallel parts is run ten
+// times as a quick one, is cut off at the limit, and reads as a flake.
+func TestATestsTimeTakesInItsParallelSubtests(t *testing.T) {
+	t.Parallel()
+	r := readNewRun([]byte(strings.Join([]string{
+		`{"Action":"pass","Package":"p","Test":"TestParts/a","Elapsed":30}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts/b/deep","Elapsed":31}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts/b","Elapsed":0}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts","Elapsed":0}`,
+		`{"Action":"pass","Package":"p","Test":"TestParts/a","Elapsed":2}`,
+		`{"Action":"fail","Package":"p","Test":"TestParts","Elapsed":0.5}`,
+		`{"Action":"pass","Package":"p","Test":"TestInTurn/a","Elapsed":3}`,
+		`{"Action":"pass","Package":"p","Test":"TestInTurn","Elapsed":7}`,
+	}, "\n")))
+	if r.longest["TestParts"] != 31 || r.took["TestParts"] != 33 {
+		t.Errorf("TestParts: longest %v s, all %v s, want 31 and 33", r.longest["TestParts"], r.took["TestParts"])
+	}
+	if r.longest["TestInTurn"] != 7 || r.took["TestInTurn"] != 7 {
+		t.Errorf("TestInTurn: longest %v s, all %v s, want its own 7", r.longest["TestInTurn"], r.took["TestInTurn"])
+	}
+}
+
 // Each run of each of new-tests' tests has the time a run is given, so the
 // go test over them holds count times it for each test: a load that slows
 // every run slows the check, and does not use up one shared time limit by

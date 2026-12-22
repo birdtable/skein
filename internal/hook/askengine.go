@@ -52,6 +52,30 @@ func engineOf(d paths.Dirs) spec.EngineHook {
 	return Engine(d)
 }
 
+// Traces reads what the Engine left in skein's state folder, set by the
+// binary beside Engine; nil reads nothing.
+var Traces func(state string) spec.EngineTraces //nolint:gochecknoglobals // the seam the binary wires, as Engine is
+
+func tracesOf(d paths.Dirs) spec.EngineTraces {
+	if Traces == nil || d.State == "" {
+		return nil
+	}
+	return Traces(d.State)
+}
+
+// whyDown is the cause and the words of a refusal for an Engine that is
+// down: that it stopped by itself where its last run says so, and otherwise,
+// a last run that can't be read among them, only that it is down. The
+// command it names is a person's to type: the hook starts nothing.
+func whyDown(d Deps) (cause reasons.Token, says string) {
+	if d.Traces != nil {
+		if s, ran, err := d.Traces.LastStop(); err == nil && ran && s.Reason == spec.EngineStopRested {
+			return reasons.CauseEngineRested, reasons.Rested(s.After)
+		}
+	}
+	return reasons.CauseEngineDown, reasons.NotUp()
+}
+
 // hooksOwn is an event only the hook's own process answers (ErrHooksOwn).
 func hooksOwn(event, guard string) bool { return hookask.Own(event, guard) }
 
@@ -146,7 +170,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 			Payload: payload, Env: d.Env, ID: id, Started: d.Now(), Alone: alone(event, guard)}, waits())
 		a, err, began = asked.Answer, asked.Err, asked.Began
 	}
-	if code, why, ok := refusedWith(err); ok {
+	if code, why, ok := refusedWith(err, d); ok {
 		return unanswered(event, guard, code, why, payload, d)
 	}
 	switch {
@@ -173,14 +197,15 @@ func askEngine(runtime, event, guard string, d Deps) int {
 // tool call with on every entry, the plain one's guards never asked: an
 // Engine that is down or restarting, a fleet not set up, or an event that
 // did not read. ok is false for any other error, and for none.
-func refusedWith(err error) (code reasons.Token, why string, ok bool) {
+func refusedWith(err error, d Deps) (code reasons.Token, why string, ok bool) {
 	switch {
 	case errors.Is(err, hookask.ErrPayloadUnread):
 		return reasons.CauseEventUnread, eventUnread, true
 	case errors.Is(err, spec.ErrEngineRestarting):
 		return reasons.CauseEngineRestarting, fmt.Sprintf(restarting, int(restartWait/time.Second)), true
 	case errors.Is(err, spec.ErrEngineDown):
-		return reasons.CauseEngineDown, reasons.NotUp(), true // the command is a person's to type: the hook starts nothing
+		code, why = whyDown(d)
+		return code, why, true
 	case errors.Is(err, spec.ErrFleetNotSetUp):
 		return reasons.CauseNotSetUp, notSetUp, true
 	}

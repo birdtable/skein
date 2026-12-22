@@ -9,6 +9,7 @@ type Token string
 // names.
 const (
 	CauseEngineDown       = Token("engine_down")       // nothing holds the Engine's lock: it does not run
+	CauseEngineRested     = Token("engine_rested")     // the same, and its last run ended itself with nothing that needed it
 	CauseEngineRestarting = Token("engine_restarting") // it held its lock and took no call for the whole wait
 	CauseEngineSlow       = Token("engine_slow")       // it gave no answer in time
 	CauseEngineUnread     = Token("engine_unread")     // no answer in time, and whether it runs was not read
