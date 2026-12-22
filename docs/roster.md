@@ -23,7 +23,7 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 | --- | --- |
 | `project` | the project's name: lower-case letters, digits and `-`. Required. |
 | `skein` | the skein version this project pins. Required: `skein check` refuses a file without it. |
-| `launcher` | what hosts each agent's session: `tmux` or `superset`. |
+| `launcher` | what hosts each agent's session: `tmux`, `superset` or `orca` ([what Orca needs](configuration.md#the-orca-launcher)). |
 | `cap` | how many agents may run at once across the project. The machine's own cap also applies, and the lower one holds. |
 
 A project can also set `trust_folders = false` (the start then leaves the trust dialog to a

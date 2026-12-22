@@ -25,6 +25,25 @@ go test ./internal/adapters/launcher/claudebg/ -run TestContract
 Any launcher's own `TestContract` is the same command with its package. A launcher passes
 when every row passes or is skipped with a reason.
 
+## The launchers here
+
+| launcher | hosts a session as | what it can't do |
+|---|---|---|
+| `tmux` | a tmux session | name the session's pid |
+| `superset` | a Superset workspace | name the session's pid |
+| `orca` | a terminal in Orca | label a terminal, so its own record says which are skein's; open Orca; outlive Orca's terminal host |
+| `claude` | nothing yet: `claude --bg` is a stub | run anything |
+
+What Orca needs before its first start, and where we have seen it run, is in
+[configuration.md](configuration.md#the-orca-launcher).
+
+After a restart Orca brings an agent's old tab back as an empty shell. A start closes it first,
+when Orca lists it and nobody has used it since. Orca lists no tab that nobody has opened since the
+restart, so such a tab stays, an empty shell, until the agent's next start after someone opened it.
+
+Suite row `restart`: after a restart and a start, twice over, the agent has one session and one
+place in the launcher's program. A launcher whose stand-in plays no restart skips it, saying so.
+
 ## The handle
 
 A handle is the launcher's own record of a session: opaque to everything else, and kept as
