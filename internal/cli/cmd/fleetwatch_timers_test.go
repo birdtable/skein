@@ -217,21 +217,17 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				t.Fatal(code)
 			}
 			cost := &engine.Rounds{Now: time.Now, CPU: func() (time.Duration, error) { return time.Second, nil }}
-			again := func() (n int) {
-				for _, r := range cost.Last() {
-					if r.Why == "the Engine: read the whole fleet again" {
-						n++
-					}
+			const whole = "the Engine: read the whole fleet again"
+			// after is the triggers of the rounds that ended past the first n
+			after := func(n int) (whys []string) {
+				for _, r := range cost.Last()[n:] {
+					whys = append(whys, r.Why)
 				}
-				return n
+				return whys
 			}
-			until := func(ok func() bool) bool {
-				for end := time.Now().Add(15 * time.Second); time.Now().Before(end); <-time.After(5 * time.Millisecond) {
-					if ok() {
-						return true
-					}
+			until := func(ok func() bool) {
+				for end := time.Now().Add(15 * time.Second); !ok() && time.Now().Before(end); <-time.After(5 * time.Millisecond) {
 				}
-				return false
 			}
 			capture(t, func() int {
 				ctx, cancel := context.WithCancel(context.Background())
@@ -239,23 +235,26 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				done := make(chan int)
 				go func() { done <- watchMeasured(ctx, fl, cost) }()
 				until(func() bool { return len(cost.Last()) > 0 })
-				// until the rounds the first one's own files woke are over: one
-				// that ran after the fault is planted would take it
-				for n := 0; n < len(cost.Last()); <-time.After(time.Second) {
-					n = len(cost.Last())
-				}
-				mend := spoil(t, p)
-				stream.moves <- spec.Moved{Project: "acme"}
-				if !until(func() bool { return again() == 1 }) {
-					t.Error("the round to spoil did not run")
-				}
-				mend()
-				if !until(func() bool { return again() > 1 }) {
-					var ran []string
-					for _, r := range cost.Last() {
-						ran = append(ran, r.Why+" failed: "+r.Failed)
+				// a round the project's own files woke may come before the one to
+				// spoil, and take the fault, or right after it, and read what it
+				// did not: neither shows whether it is made again, so plant again
+				var ran []string
+				for range 4 { // RoundsKept holds them all
+					for n := 0; n < len(cost.Last()); <-time.After(time.Second) {
+						n = len(cost.Last())
 					}
-					t.Errorf("the round that read nothing was not made again; the rounds were %q", ran)
+					n := len(cost.Last())
+					mend := spoil(t, p)
+					stream.moves <- spec.Moved{Project: "acme"}
+					until(func() bool { return len(after(n)) > 0 })
+					mend()
+					until(func() bool { return len(after(n)) > 1 })
+					if ran = after(n); len(ran) < 2 || ran[0] == whole && ran[1] == whole {
+						break
+					}
+				}
+				if len(ran) < 2 || ran[0] != whole || ran[1] != whole {
+					t.Errorf("the round that read nothing was not made again; the rounds since the fault were %q", ran)
 				}
 				cancel()
 				return <-done
