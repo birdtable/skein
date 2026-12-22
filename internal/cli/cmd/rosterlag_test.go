@@ -113,11 +113,13 @@ func staleRoster(t *testing.T) (roster, clone string) {
 		filestest.CopyTree(t, to, from)
 	}
 	config := filepath.Join(clone, ".git", "config")
+	// written is p as git writes a path in its config
+	written := func(p string) string { return strings.ReplaceAll(p, `\`, `\\`) }
 	b, err := os.ReadFile(config) //nolint:gosec // the copy just made
-	if err != nil || !strings.Contains(string(b), lagPair.origin) {
+	if err != nil || !strings.Contains(string(b), written(lagPair.origin)) {
 		t.Fatalf("the clone's config names no remote %s: %v\n%s", lagPair.origin, err, b)
 	}
-	if err := os.WriteFile(config, []byte(strings.ReplaceAll(string(b), lagPair.origin, origin)), 0o600); err != nil {
+	if err := os.WriteFile(config, []byte(strings.ReplaceAll(string(b), written(lagPair.origin), written(origin))), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return filepath.Join(clone, "skein.toml"), clone

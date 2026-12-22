@@ -29,12 +29,13 @@ const (
 
 // Match is the agent rd is, and how, or "" for a record no agent matches,
 // which is listed and left alone (R2). env is the session's SKEIN_AGENT
-// where the reader knows it, "" where it does not.
-func Match(rd spec.SessionRead, env string, cands []contract.Candidate) (string, How) {
+// where the reader knows it, "" where it does not. same is asked of a folder
+// that is an agent's but for letter case; nil leaves it unread, and no match.
+func Match(rd spec.SessionRead, env string, cands []contract.Candidate, same spec.SameFolder) (string, How) {
 	if agent, how := matchByID(rd.Record, env, cands); how != "" {
 		return agent, how
 	}
-	return matchByPath(rd.Record.Cwd, cands)
+	return matchByPath(rd.Record.Cwd, cands, same)
 }
 
 // matchByID is the agent r is by who it says it is: its SKEIN_AGENT env,
@@ -62,8 +63,9 @@ func matchByID(r spec.Session, env string, cands []contract.Candidate) (string, 
 	return "", ""
 }
 
-// matchByPath is the agent whose folder is cwd, resolved, or "" for none.
-func matchByPath(cwd string, cands []contract.Candidate) (string, How) {
+// matchByPath is the agent whose folder is cwd, resolved, or "" for none. One
+// that may be cwd in another letter case, unread, is no match.
+func matchByPath(cwd string, cands []contract.Candidate, same spec.SameFolder) (string, How) {
 	if cwd == "" {
 		return "", ""
 	}
@@ -75,7 +77,7 @@ func matchByPath(cwd string, cands []contract.Candidate) (string, How) {
 		if c.Dir == "" {
 			continue
 		}
-		if d, err := resolved(c.Dir); err == nil && d == at {
+		if d, err := resolved(c.Dir); err == nil && oneFolder(at, d, same) == spec.Yes {
 			return c.Agent, ByPath
 		}
 	}
@@ -116,17 +118,54 @@ func resolved(path string) (string, error) {
 	return confine.Resolve(path)
 }
 
-// Within is whether path is dir or a folder under it, links followed. A
-// side that can't be resolved is taken as within: a stop then names
-// that session and never closes it, and status lists it, not hides it.
-func Within(path, dir string) bool {
+// oneFolder is whether a and b, resolved, are one folder: by their text, and
+// by same where they differ in letter case alone, which only the file system
+// can settle.
+func oneFolder(a, b string, same spec.SameFolder) spec.Tri {
+	switch {
+	case a == b:
+		return spec.Yes
+	case !strings.EqualFold(a, b):
+		return spec.No
+	case same == nil:
+		return spec.Unread
+	}
+	return same(a, b)
+}
+
+// Within is whether path is dir or a folder under it, or may be (Inside): a
+// stop then names that session and never closes it, status lists it, not
+// hides it, and what deletes keeps the folder.
+func Within(path, dir string, same spec.SameFolder) bool {
+	return Inside(path, dir, same) != spec.No
+}
+
+// Inside is whether path is dir or a folder under it, links followed, and in
+// another letter case where same says it is one folder. A side that can't be
+// resolved, and a case same can't settle, is Unread.
+func Inside(path, dir string, same spec.SameFolder) spec.Tri {
 	rd, derr := resolved(dir)
 	rp, perr := resolved(path)
 	if derr != nil || perr != nil {
-		return true
+		return spec.Unread
 	}
-	rel, err := filepath.Rel(rd, rp)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	rd = strings.TrimSuffix(rd, string(filepath.Separator)) // a root's own
+	return oneFolder(upTo(rp, strings.Count(rd, string(filepath.Separator))), rd, same)
+}
+
+// upTo is path cut before its separator number depth, counted from 0: the
+// folder above it that is as deep as one with depth separators.
+func upTo(path string, depth int) string {
+	for i := range len(path) {
+		if path[i] != filepath.Separator {
+			continue
+		}
+		if depth == 0 {
+			return path[:i]
+		}
+		depth--
+	}
+	return path
 }
 
 // Assign is Match over every record at once: the records each agent has,
@@ -135,8 +174,9 @@ func Within(path, dir string) bool {
 // outright: the folder is the fallback for an agent nothing stronger
 // matched, so another session started in a bound agent's folder is not that
 // agent, and never makes it ambiguous. envOf is a record's
-// SKEIN_AGENT where the reader knows it; nil where it knows none.
-func Assign(reads []spec.SessionRead, envOf func(spec.SessionRead) string, cands []contract.Candidate) (map[string][]spec.SessionRead, []spec.SessionRead) {
+// SKEIN_AGENT where the reader knows it; nil where it knows none. same is
+// Match's.
+func Assign(reads []spec.SessionRead, envOf func(spec.SessionRead) string, cands []contract.Candidate, same spec.SameFolder) (map[string][]spec.SessionRead, []spec.SessionRead) {
 	agents := make([]string, len(reads))
 	folder := make([]bool, len(reads))
 	bound := map[string]bool{}
@@ -146,7 +186,7 @@ func Assign(reads []spec.SessionRead, envOf func(spec.SessionRead) string, cands
 			env = envOf(rd)
 		}
 		var how How
-		agents[i], how = Match(rd, env, cands)
+		agents[i], how = Match(rd, env, cands, same)
 		folder[i] = how == ByPath
 		if agents[i] != "" && !folder[i] {
 			bound[agents[i]] = true

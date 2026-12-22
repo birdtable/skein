@@ -60,7 +60,7 @@ func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
 		{"nothing to go on", spec.Session{}, "", "", ""},
 		{"a folder that can't be resolved, never matched by its spelling", spec.Session{Cwd: looped}, "", "", ""},
 	} {
-		got, how := Match(spec.SessionRead{Record: c.r}, c.env, cands)
+		got, how := Match(spec.SessionRead{Record: c.r}, c.env, cands, nil)
 		if got != c.want || how != c.how {
 			t.Errorf("%s: %q by %q, want %q by %q", c.name, got, how, c.want, c.how)
 		}
@@ -104,7 +104,7 @@ func TestABoundSessionWinsItsAgentOverTheFolder(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	mine, none := Assign(reads, nil, cands)
+	mine, none := Assign(reads, nil, cands, nil)
 	for agent, want := range map[string]string{"hub": "s-hub", "lead": "s-lead", "scout": "s-1,s-2"} {
 		if got := ids(mine[agent]); got != want {
 			t.Errorf("%s has %q, want %q", agent, got, want)
@@ -113,7 +113,7 @@ func TestABoundSessionWinsItsAgentOverTheFolder(t *testing.T) {
 	if got := ids(none); got != "s-other,s-hand,s-env" {
 		t.Errorf("nobody's: %q", got)
 	}
-	mine, none = Assign(reads, env, cands)
+	mine, none = Assign(reads, env, cands, nil)
 	if got := ids(mine["scout"]); got != "s-env" {
 		t.Errorf("scout by SKEIN_AGENT has %q, want s-env alone", got)
 	}
@@ -133,10 +133,10 @@ func TestWithinTakesAFolderItCantResolveAsWithin(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !Within(filepath.Join(dir, "loop1", "x"), "/h/acme") {
+	if !Within(filepath.Join(dir, "loop1", "x"), "/h/acme", nil) {
 		t.Error("an unresolvable folder was read as outside")
 	}
-	if Within("/h/other/x", "/h/acme") {
+	if Within("/h/other/x", "/h/acme", nil) {
 		t.Error("another folder was read as within")
 	}
 }
@@ -156,10 +156,78 @@ func TestARelativeFolderIsNeverReadAgainstTheWorkingFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	cands := []contract.Candidate{{Agent: "builder", Dir: filepath.Join(wd, "builder")}}
-	if got, how := Match(spec.SessionRead{Record: spec.Session{Cwd: "builder"}}, "", cands); got != "" {
+	if got, how := Match(spec.SessionRead{Record: spec.Session{Cwd: "builder"}}, "", cands, nil); got != "" {
 		t.Errorf("a relative folder matched %q by %q against the working folder", got, how)
 	}
-	if !Within("builder", "/h/acme") {
+	if !Within("builder", "/h/acme", nil) {
 		t.Error("a relative folder was resolved and read as outside")
+	}
+}
+
+// A folder that is an agent's but for letter case is the file system's to
+// settle, which is asked of nothing else: only its yes makes the session the
+// agent's, and what it can't settle is within the folder, so a delete keeps
+// it, and unread as a start launches. A folder below is never the agent's own.
+//
+// What it costs when this fails: a session written c: for C: is no agent's and
+// a second one starts beside it; or, where case is kept, a stranger's session
+// is taken for the agent's.
+func TestALetterCaseIsTheFileSystemsToSettle(t *testing.T) {
+	t.Parallel()
+	agents := filepath.Join(t.TempDir(), "agents") // not made, so every name keeps its spelling
+	dir := filepath.Join(agents, "builder")
+	cands := []contract.Candidate{{Agent: "hub", Dir: filepath.Join(agents, "hub")}, {Agent: "builder", Dir: dir}}
+	runs := func(int, string) spec.Tri { return spec.Yes }
+	for _, c := range []struct {
+		name, cwd string
+		same      spec.Tri
+		asked     bool
+		agent     string
+		inside    spec.Tri
+		running   int // the holders a launch finds, -1 for unread
+	}{
+		{"as written", dir, spec.No, false, "builder", spec.Yes, 1},
+		{"another case, one folder", filepath.Join(agents, "BUILDER"), spec.Yes, true, "builder", spec.Yes, 1},
+		{"another case, two folders", filepath.Join(agents, "BUILDER"), spec.No, true, "", spec.No, 0},
+		{"another case, unread", filepath.Join(agents, "BUILDER"), spec.Unread, true, "", spec.Unread, -1},
+		{"below", filepath.Join(dir, "docs"), spec.No, false, "", spec.Yes, 0},
+		{"below, in another case", filepath.Join(agents, "BUILDER", "docs"), spec.Yes, true, "", spec.Yes, 0},
+		{"a name it begins", filepath.Join(agents, "builder-2"), spec.Yes, false, "", spec.No, 0},
+		{"above", agents, spec.Yes, false, "", spec.No, 0},
+	} {
+		asked := false
+		same := func(string, string) spec.Tri { asked = true; return c.same }
+		rd := spec.SessionRead{Record: spec.Session{PID: 7, Name: "builder", Cwd: c.cwd}}
+		if got, _ := Match(rd, "", cands, same); got != c.agent {
+			t.Errorf("%s: matched %q, want %q", c.name, got, c.agent)
+		}
+		if got := Inside(c.cwd, dir, same); got != c.inside || Within(c.cwd, dir, same) != (c.inside != spec.No) {
+			t.Errorf("%s: inside %v, want %v", c.name, got, c.inside)
+		}
+		hs, unread := Running([]spec.SessionRead{rd}, nil, Seat{Name: "builder", Dir: dir}, runs, same)
+		if len(hs) != max(c.running, 0) || (len(unread) == 1) != (c.running < 0) {
+			t.Errorf("%s: a launch finds %+v, unread %v", c.name, hs, unread)
+		}
+		if asked != c.asked {
+			t.Errorf("%s: the file system was asked: %v, want %v", c.name, asked, c.asked)
+		}
+	}
+	if got, _ := Match(spec.SessionRead{Record: spec.Session{Cwd: filepath.Join(agents, "BUILDER")}}, "", cands, nil); got != "" {
+		t.Errorf("with no answer wired it matched %q", got)
+	}
+}
+
+// Everything is within a file system's root.
+//
+// What it costs when this fails: an agent whose folder is a drive's root has
+// its files taken from under every session on it.
+func TestEveryFolderIsInsideItsRoot(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	root := filepath.VolumeName(dir) + string(filepath.Separator)
+	for _, p := range []string{root, dir} {
+		if got := Inside(p, root, nil); got != spec.Yes {
+			t.Errorf("%s inside %s: %v", p, root, got)
+		}
 	}
 }
