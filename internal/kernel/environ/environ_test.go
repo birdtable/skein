@@ -118,3 +118,22 @@ func TestOnlyIsTheVariablesNamed(t *testing.T) {
 		t.Errorf("a child is handed %q, want %q", got, want)
 	}
 }
+
+// A variable asked for in two spellings, as a proxy's is, is handed on once,
+// as it is set, and both where the environment holds both.
+//
+// What it costs when this fails: on Windows, where the two are one variable,
+// the child keeps the last spelling given it, not the one the person set.
+func TestOnlyHandsOnAVariableOnceAsItIsSet(t *testing.T) {
+	t.Parallel()
+	asked := []string{"PATH", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"}
+	for name, c := range map[string]struct{ set, want []string }{
+		"one of each":               {[]string{"Path=/bin", "HTTPS_PROXY=a", "no_proxy=b"}, []string{"PATH=/bin", "HTTPS_PROXY=a", "no_proxy=b"}},
+		"both":                      {[]string{"HTTPS_PROXY=a", "https_proxy=b"}, []string{"HTTPS_PROXY=a", "https_proxy=b"}},
+		"in neither spelling asked": {[]string{"Https_Proxy=a"}, []string{"HTTPS_PROXY=a"}},
+	} {
+		if got := from(t, With(t.Context(), "", c.set)).Only(asked...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: a child is handed %q, want %q", name, got, c.want)
+		}
+	}
+}
