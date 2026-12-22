@@ -74,7 +74,9 @@ func killAt(t *testing.T, marker string, args ...string) string {
 	if !hit {
 		t.Fatalf("the child ended (%v) before it printed %q:\n%s%s", ended, marker, said.String(), stderr.String())
 	}
-	if sig, ok := testkit.Signal(ended); !ok || sig != os.Kill {
+	// A kill ends a process by its signal where the system has signals, and
+	// with exit status 1 where it has none.
+	if sig, ok := testkit.Signal(ended); ok && sig != os.Kill || !ok && cmd.ProcessState.ExitCode() != 1 {
 		t.Fatalf("killed at %q, the child ended %v, not by the kill:\n%s%s", marker, ended, said.String(), stderr.String())
 	}
 	return said.String()

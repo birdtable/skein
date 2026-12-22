@@ -58,7 +58,8 @@ func killHere(t *testing.T, step string) {
 // step says, prints killMarker at once (after-commit), or inside a write
 // that has put openRows facts of source b and b's cursor and not committed
 // (in-a-write), or inside a backup beside the database, part of its file
-// written (in-a-backup). Then it waits to be killed.
+// written (in-a-backup). Then it waits to be killed. The steps after-a-hand
+// and engine-owns take a state folder instead (handAndWait, ownAndWait).
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel()
 	args, ok := testkit.Helper()
@@ -69,8 +70,11 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		t.Fatalf("the child was given %q, want a step and a path", args)
 	}
 	ctx := t.Context()
-	if args[0] == "after-a-hand" {
+	switch args[0] {
+	case "after-a-hand":
 		handAndWait(t, args[1])
+	case "engine-owns":
+		ownAndWait(t, args[1])
 	}
 	w, err := OpenWriter(ctx, args[1])
 	if err != nil {
