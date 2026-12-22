@@ -41,8 +41,8 @@ func runsLoops(getenv func(string) string) (bool, error) {
 }
 
 // loopsWiring is what wiring the loops takes: the wiring the two programs
-// share, this engine's folders, machine and environment, the fleets' rows
-// and logs, and where it says a thing.
+// share, this engine's folders, machine and environment, the fleets' rows,
+// logs and last rounds, and where it says a thing.
 type loopsWiring struct {
 	commands func(wire.Program) // wire.Commands
 	getenv   func(string) string
@@ -50,6 +50,7 @@ type loopsWiring struct {
 	machine  string
 	rows     *ownRows
 	logs     *loopLogs
+	rounds   *loopRounds
 	say      func(format string, a ...any)
 }
 
@@ -70,6 +71,7 @@ func (l loopsWiring) wire() {
 	wireInProcess(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
 	cmd.WatchLog = func(string) func() { return func() {} }
+	cmd.RoundEnded = l.rounds.ended
 	environ.MustBeCarried()
 }
 

@@ -175,15 +175,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
 	work, answers := bounded(d, workers(d, skein, own, say), say), decide(getenv, skein)
 	var hand func(rowsOf)
+	var last func(fleet string) (spec.EngineRound, bool) // nil with a worker process a fleet, which tells its rounds at the door
 	switch on, err := runsLoops(getenv); {
 	case err != nil:
 		say("%v", err)
 	case on:
-		logs := &loopLogs{state: d.State, errw: errw}
+		logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
 		defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
-		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, say: say}.wire()
+		loopsWiring{commands: wire.Commands, getenv: getenv, state: d.State, machine: machine, rows: rows, logs: logs, rounds: rounds, say: say}.wire()
 		ctx = environ.With(ctx, "", own) // the Engine's own work; a fleet's loop has its fleet's over it
 		work, answers, hand = inside(work, cmd.FleetLoop, wire.Flush), answersIn(own, answers), rows.hand
+		last = rounds.of
 		say("%s=%s: the fleets' loops run in this process", loopsEnv, loopsInside)
 	}
 	held := inProcess{databases{dirs: d}}
@@ -205,6 +207,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        work,
 		Hand:           hand,
+		LastRound:      last,
 		StartedBy:      startedBy(getenv),
 		Say:            say,
 		Schedule:       backupSchedule(d),

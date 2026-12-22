@@ -53,11 +53,11 @@ func TestTheLoopsRunInTheEngineOnlyWhereTheSwitchSaysInside(t *testing.T) {
 func keepWiring(t *testing.T) {
 	t.Helper()
 	up, runs, asks, traces := registry.Up, cmd.RunEngine, hook.Engine, hook.Traces
-	con, lines, watchLog := cmd.Console(), cmd.Lines, cmd.WatchLog
+	con, lines, watchLog, ended := cmd.Console(), cmd.Lines, cmd.WatchLog, cmd.RoundEnded
 	t.Cleanup(func() {
 		registry.Up, cmd.RunEngine, hook.Engine, hook.Traces = up, runs, asks, traces
 		cmd.SetConsole(con)
-		cmd.Lines, cmd.WatchLog = lines, watchLog
+		cmd.Lines, cmd.WatchLog, cmd.RoundEnded = lines, watchLog, ended
 		spec.RegisterProjectRows(projectfake.At) // as TestMain wires it
 		ledger.Use(&ledger.Memory{})
 	})
@@ -69,14 +69,14 @@ func keepWiring(t *testing.T) {
 
 // What the Engine wires for itself stands over what the commands' wiring,
 // called first, left: nothing left can start an Engine, ask one from a
-// hook's answer or take the process's streams, and the ledger and events
-// are this process's own rows.
+// hook's answer or take the process's streams, the ledger and events are
+// this process's own rows, and a round's end is told to its rest.
 //
 // What it costs when this fails: an Engine that is stopping starts a second
 // one, every round reads each agent's whole transcript again, a hook's answer
 // waits on the door it is answered behind, one fleet's log takes every line
-// the Engine says, or work that lost its fleet runs in the Engine's own home
-// and account.
+// the Engine says, work that lost its fleet runs in the Engine's own home
+// and account, or the Engine never stops by itself.
 func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paralleltest // serial: it sets the process's wiring
 	keepWiring(t)
 	var given wire.Program
@@ -90,11 +90,11 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 		spec.RegisterTranscripts(transcript.Reader{})
 		spec.RegisterEvents(func(string) spec.EventSource { return nil })
 	}
-	state, rows := isolate.TempDir(t), &ownRows{}
+	state, rows, rounds := isolate.TempDir(t), &ownRows{}, &loopRounds{}
 	logs := &loopLogs{state: state, errw: io.Discard}
 	t.Cleanup(func() { _ = logs.close() })
 
-	loopsWiring{commands: commands, getenv: func(string) string { return "" }, state: state, machine: "box", rows: rows, logs: logs, say: t.Logf}.wire()
+	loopsWiring{commands: commands, getenv: func(string) string { return "" }, state: state, machine: "box", rows: rows, logs: logs, rounds: rounds, say: t.Logf}.wire()
 
 	if !given.Loops || given.Hook() {
 		t.Errorf("the commands were wired for %+v, want a program that runs loops and answers no hook", given)
@@ -117,6 +117,10 @@ func TestTheEnginesOwnWiringStandsOverTheCommands(t *testing.T) { //nolint:paral
 		t.Error("the loops' session is a dry run, which a round refuses")
 	}
 	cmd.WatchLog("watch.log")()
+	cmd.RoundEnded("acme", spec.EngineRound{Why: "a round's"})
+	if r, ok := rounds.of("acme"); !ok || r.Why != "a round's" {
+		t.Errorf("acme's last round as the Engine's rest reads it: %+v, %t; want the one its loop told", r, ok)
+	}
 	if _, err := environ.From(t.Context()); !errors.Is(err, environ.ErrNotCarried) {
 		t.Errorf("work that carries no environment: %v, want it refused", err)
 	}
@@ -314,13 +318,9 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	if err := os.WriteFile(file, []byte(noAgents(home)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := []string{loopsEnv + "=" + loopsInside}
-	for _, program := range []string{"claude", "superset", "tmux"} { // a round reads each, never the machine's own
-		env = append(env, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	p, err := b.Env(env...).Start(ctx)
+	p, err := b.Env(loopsInsideEnv(t, home)...).Start(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,6 +359,17 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	if r := p.Wait(); r.Code != 0 {
 		t.Errorf("a signal: code %d, want 0:\n%s", r.Code, r.Out())
 	}
+}
+
+// loopsInsideEnv is the switch on, with a stand-in under home for each
+// program a round reads, never the machine's own.
+func loopsInsideEnv(t *testing.T, home string) []string {
+	t.Helper()
+	env := []string{loopsEnv + "=" + loopsInside}
+	for _, program := range []string{"claude", "superset", "tmux"} {
+		env = append(env, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
+	}
+	return env
 }
 
 // noAgents is a roster with no agent, its home under home, so a round of it
