@@ -557,6 +557,7 @@ func newTestsIn(pkg string, names []string, goTest func([]string, int, string) (
 	var quick float64
 	for _, n := range fast {
 		quick += all.took[n]
+		o.f("took: %s %s %.2f s over %d runs\n", pkg, n, all.took[n], want[n])
 	}
 	return judgeNew(pkg, names, want, all, runErr, o), min(slow, first.pkgTook), quick
 }

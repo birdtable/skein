@@ -538,3 +538,34 @@ func TestAPartWithNoTestPasses(t *testing.T) {
 
 // noFleet is a machine where no fleet is live.
 func noFleet() string { return "" }
+
+// Each test whose time the budget counts is printed with its seconds over its
+// runs, so the parts can later be dealt by time; a slow one has its own line
+// and is not repeated.
+//
+// What it costs when this fails: a part runs over its budget and no log says
+// which tests took the time.
+func TestNewTestsSaysEachCountedTestsSeconds(t *testing.T) {
+	t.Parallel()
+	goTest := func(names []string, count int, _ string) ([]byte, error) {
+		var out []string
+		for _, n := range names {
+			took := "0.25"
+			if n == "TestSlow" {
+				took = "30"
+			}
+			for range count {
+				out = append(out, `{"Action":"pass","Package":"p","Test":"`+n+`","Elapsed":`+took+`}`)
+			}
+		}
+		return events(out...), nil
+	}
+	var out strings.Builder
+	newTestsIn("./p", []string{"TestQuick", "TestSlow"}, goTest, &lines{w: &out})
+	if want := "took: ./p TestQuick 2.50 s over 10 runs\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("new-tests does not say %q:\n%s", want, out.String())
+	}
+	if strings.Contains(out.String(), "took: ./p TestSlow") {
+		t.Errorf("a slow test is said twice:\n%s", out.String())
+	}
+}
