@@ -18,8 +18,8 @@ import (
 // · retry: safe|no|after N s". The token is the one the run's ending named;
 // a failure whose ending named none takes the cause its command gave as it
 // returned (ui.Cause), and one with neither its kind's. A run that did what
-// it could (0) says one only where its ending named a cause, as a start that
-// queued does; a run whose code is another program's (ui.Passed) never does.
+// it could (0) says one only where its ending named a cause, or its command
+// the queue, which a start says whatever it exits; a run whose code is another program's (ui.Passed) never does.
 // "" for no line.
 func reasonLine(code int, ended *ui.Ending, cause reasons.Token, passed bool) string {
 	if passed {
@@ -29,7 +29,7 @@ func reasonLine(code int, ended *ui.Ending, cause reasons.Token, passed bool) st
 	if ended != nil {
 		t = ended.Reason()
 	}
-	if t == "" && code != 0 {
+	if t == "" && (code != 0 || cause == reasons.CauseQueued) {
 		t = cmp.Or(cause, reasonwords.ForKind(ending.KindOf(code)))
 	}
 	if t == "" {

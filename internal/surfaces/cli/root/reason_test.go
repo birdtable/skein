@@ -28,6 +28,7 @@ func TestTheReasonLineNamesTheCauseFirst(t *testing.T) {
 		want   string
 	}{
 		{"a queue, ending 0", 0, &queued, "", false, "reason: queued · retry: no"},
+		{"a queue its command named, ending 0", 0, nil, reasons.CauseQueued, false, "reason: queued · retry: no"},
 		{"a done run", 0, nil, reasons.CauseEngineDown, false, ""},
 		{"the ending's cause over the step's", 5, &unsaved, reasons.CauseEngineDown, false, "reason: unsaved_work · retry: no"},
 		{"the step's cause", 4, &plain, reasons.CauseEngineDown, false, "reason: engine_down · retry: no"},
