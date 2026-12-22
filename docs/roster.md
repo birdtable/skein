@@ -7,7 +7,7 @@ passes as it stands, with `acme` and its repos made up: replace them with yours.
 ## A small roster
 
 ```toml
-project  = "acme"
+fleet    = "acme"
 skein    = "0.4.0"
 launcher = "tmux"
 cap      = 2
@@ -21,7 +21,7 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 
 | key | what it is |
 | --- | --- |
-| `project` | the project's name: lower-case letters, digits and `-`. Required. |
+| `fleet` | the fleet's name: lower-case letters, digits and `-`. Required. It was `project` until 0.6: that is still read, with a warning from `skein check`, and refused from v0.7. |
 | `skein` | the skein version this project pins. Required: `skein check` refuses a file without it. |
 | `launcher` | what hosts each agent's session: `tmux`, `superset` or `orca` ([what Orca needs](configuration.md#the-orca-launcher)). |
 | `cap` | how many agents may run at once across the project. The machine's own cap also applies, and the lower one holds. |

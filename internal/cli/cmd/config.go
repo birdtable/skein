@@ -142,6 +142,7 @@ func Show(e config.Effective, runs [2]string, at *account.Place) string {
 	row := func(k, v, from string) {
 		b.WriteString(strings.TrimRight(fmt.Sprintf("  %-16s %-34s %s", k, v, from), " ") + "\n")
 	}
+	row("fleet", e.Project, formation.FileName)
 	for _, f := range config.Fields(e) {
 		if f.Name == accountKey && at != nil {
 			accountRow(row, e, *at)

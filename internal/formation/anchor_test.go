@@ -11,7 +11,7 @@ import (
 // anything else is refused, and a roster without it anchors nowhere.
 func TestRecordAnchor(t *testing.T) {
 	t.Parallel()
-	base := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+	base := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 	// A full path as this system has it: on Windows it names a drive.
 	folder, err := filepath.Abs("/srv/receipts")
 	if err != nil {

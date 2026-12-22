@@ -107,7 +107,7 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	defer cancel()
 	out, code := capture(t, func() int {
 		done := make(chan int, 1)
-		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Fleet: file}) }()
+		go func() { done <- EngineWorker(ctx, envDirs(t), EngineWorkerOptions{Roster: file}) }()
 		for _, id := range []string{"c1", "c2", "c3"} {
 			select {
 			case a := <-cmds.answered:

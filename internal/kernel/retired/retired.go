@@ -210,6 +210,9 @@ func (n Name) Line() string {
 	switch {
 	case now != "":
 		line += "now " + now
+		if n.Warns {
+			line += ", refused from v0.7"
+		}
 	case n.Warns:
 		line += "refused from v0.7"
 	case n.Note != "":

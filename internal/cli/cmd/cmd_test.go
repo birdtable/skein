@@ -143,7 +143,7 @@ func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
 	if code != ending.Code(ending.Failed) {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "roster", out, "project is not set", "cap is 0", "launcher \"screen\"")
+	says(t, "roster", out, "is not set", "cap is 0", "launcher \"screen\"")
 }
 
 // status matches each record to its agent, never by

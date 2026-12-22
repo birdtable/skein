@@ -12,7 +12,7 @@ import "testing"
 func TestAKindFileSetsWhatALaunchTakes(t *testing.T) {
 	t.Parallel()
 	kind := "model = \"sonnet\"\neffort = \"medium\"\nsubagent_model = \"haiku\"\n"
-	block := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\n\n" +
+	block := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\n\n" +
 		"[[agent]]\nname = \"builder-4\"\nrole = \"builder\"\nrepo = \"acme/shop\"\nworktree = \"builder-4\"\n"
 	for name, files := range map[string]map[string]string{
 		"an [agents] line": {"skein.toml": roster, "kinds/builder.toml": kind, "kinds/orchestrator.md": "x\n",

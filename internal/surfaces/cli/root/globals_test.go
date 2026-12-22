@@ -49,13 +49,12 @@ func TestGoldenGlobalFlags(t *testing.T) { //nolint:paralleltest // it swaps os.
 }
 
 // Every command takes every global flag, and none has one of its own by the
-// same name, but for the two that name a fleet otherwise: init's --project,
-// the new fleet's name, and the Engine's worker's --fleet, a roster's path.
+// same name, but for init's --project, the new fleet's name.
 //
 // What it costs when this fails: --plain is right on one command and an
 // unknown flag on the next.
 func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
-	own := []string{"skein init --project", "skein engine worker --fleet"}
+	own := []string{"skein init --project"}
 	root := newRoot("dev", "")
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {

@@ -56,7 +56,7 @@ func TestATerminalsQueryReplyIsNotThePromptsAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a yes after the reply did not apply the dry run's line: %v\n%s", err, p.Screen())
 	}
-	if !regexp.MustCompile(`(?m)^project\s*=\s*"acme"$`).Match(got) {
+	if !regexp.MustCompile(`(?m)^fleet\s*=\s*"acme"$`).Match(got) {
 		t.Errorf("skein.toml does not name the project the person typed:\n%s", got)
 	}
 }

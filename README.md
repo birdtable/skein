@@ -63,7 +63,7 @@ Write a `skein.toml` in a git repository of its own, or let `skein init` write a
 page](docs/roster.md) says what each key is.
 
 ```toml
-project  = "acme"
+fleet    = "acme"
 skein    = "0.4.0"
 launcher = "tmux"
 cap      = 2

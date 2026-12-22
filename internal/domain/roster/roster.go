@@ -88,7 +88,8 @@ type Formation struct {
 	// the machine's, never the roster's, so a roster moves unchanged.
 	Clones map[string]string `toml:"-"`
 
-	Project  string `toml:"project"`
+	// Project is the fleet's name.
+	Project  string `toml:"fleet"`
 	Skein    string `toml:"skein"`
 	Launcher string `toml:"launcher"`
 	// RosterLauncher is the launcher the file names where machine.toml's is
@@ -189,7 +190,8 @@ type Formation struct {
 	lines  map[string]int
 	beside Beside
 	// unknown are the keys the file holds that skein does not know and
-	// warns of, each outside the security class (#1780).
+	// warns of, each outside the security class (#1780), and the old key a
+	// renamed one is still read by.
 	unknown []keyclass.Unknown
 	// filed are the kinds kinds/ beside the file declares, which the
 	// checks read before Parse adds them to Kinds.
@@ -197,7 +199,8 @@ type Formation struct {
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
-// the security class: read past, and told as warnings by check (#1780).
+// the security class: read past, and told as warnings by check (#1780), as is
+// a key read by its old name.
 func (f *Formation) Unknown() []keyclass.Unknown { return f.unknown }
 
 // Superset is [superset]: Project, the launcher's project the workspaces
@@ -627,9 +630,9 @@ func (f *Formation) checkTop() []error {
 	var errs []error
 	bad := func(line int, format string, a ...any) { errs = append(errs, f.errAt(line, format, a...)) }
 	if f.Project == "" {
-		bad(f.line("project"), "project is not set")
+		bad(f.line(fleetKey), "fleet, the fleet's name, is not set")
 	} else if !names.MatchString(f.Project) {
-		bad(f.line("project"), "project %q is not a name: lower case letters, digits and -", f.Project)
+		bad(f.line(fleetKey), "fleet %q is not a name: lower case letters, digits and -", f.Project)
 	}
 	if f.Skein == "" {
 		bad(f.line("skein"), "skein, the version this project pins, is not set")

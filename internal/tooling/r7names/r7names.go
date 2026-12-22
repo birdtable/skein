@@ -134,8 +134,10 @@ func Read(path string, own []string) ([]Name, error) {
 		return nil, fmt.Errorf("the roster could not be read: %w", err)
 	}
 	var raw, rawRepos []string
-	if p, ok := r["project"].(string); ok {
-		raw = append(raw, p)
+	for _, key := range []string{"fleet", "project"} { // project until 0.6
+		if name, ok := r[key].(string); ok {
+			raw = append(raw, name)
+		}
 	}
 	if r7, ok := r["r7"].(map[string]any); ok {
 		raw = append(raw, stringsOf(r7["words"])...)
