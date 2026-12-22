@@ -95,19 +95,30 @@ func (p *project) addedWorktree(t *testing.T) string {
 // folder, or in the folder in a letter case that can't be settled, over a real
 // worktree that git reads as clean and pushed: its ignored files are there
 // after, the roster is as it was, and the session is not asked to stand down.
+// Where the disk keeps the two cases apart it is another folder's session, and
+// remove removes.
 //
 // What it costs when this fails: remove deletes the worktree under a session
 // that runs, with every file git ignores in it.
 func TestRemoveKeepsAWorktreeInUse(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
-	for name, at := range map[string]func(*project, string) string{"below": (*project).below, "case": (*project).inCapitals} { //nolint:paralleltest // serial: as above
-		t.Run(name, func(t *testing.T) {
+	for _, c := range []struct { //nolint:paralleltest // serial: as above
+		name string
+		at   func(*project, string) string
+		same spec.Tri
+		goes bool
+	}{
+		{"below", (*project).below, spec.Unread, false},
+		{"case", (*project).inCapitals, spec.Unread, false},
+		{"apart", (*project).inCapitals, spec.No, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			p := newProject(t, strings.Replace(oneBuilder, "[agents]\n", "[agents]\nother = { kind = \"builder\", repo = \"me/acme\" }\n", 1))
 			swap(t, &folderReads, lifecycle.Reads(clones{}))
 			swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
-			sameFolder(t, spec.Unread)
+			sameFolder(t, c.same)
 			ignored := filepath.Join(p.addedWorktree(t), "notes.local")
 			putFile(t, ignored, "x", 0o600)
-			cwd := p.byHand(t, at(p, "builder"))
+			cwd := p.byHand(t, c.at(p, "builder"))
 			before, err := os.ReadFile(p.file)
 			if err != nil {
 				t.Fatal(err)
@@ -115,6 +126,13 @@ func TestRemoveKeepsAWorktreeInUse(t *testing.T) { //nolint:paralleltest // seri
 
 			dryRun(t, false)
 			out, code := capture(t, func() int { return Remove(RemoveOptions{File: p.file, Name: "builder"}) })
+			if c.goes {
+				after, err := os.ReadFile(p.file)
+				if err != nil || string(after) == string(before) || exists(ignored) || code != ending.Code(ending.Done) {
+					t.Errorf("exit %d, the ignored file is there %v, the roster: %v\n%s\n%s", code, exists(ignored), err, after, out)
+				}
+				return
+			}
 			if !exists(ignored) {
 				t.Errorf("the ignored file is gone")
 			}
@@ -132,7 +150,8 @@ func TestRemoveKeepsAWorktreeInUse(t *testing.T) { //nolint:paralleltest // seri
 // prune keeps an agent's old scratch, and the whole state folder of an agent
 // no roster names, while a session works below the agent's folder, or in it in
 // another letter case, the file system's word on which was read or not; the
-// Engine's round, which deletes with no person there, keeps the same.
+// Engine's round, which deletes with no person there, keeps the same. Where
+// the disk keeps the two cases apart it is another folder's, and they go.
 //
 // What it costs when this fails: a session that runs loses the files it keeps
 // outside its worktree, by hand or in the night by the Engine.
@@ -142,11 +161,13 @@ func TestPruneKeepsTheFilesOfASessionInAnAgentsFolder(t *testing.T) { //nolint:p
 		at   func(*project, string) string
 		same spec.Tri
 		says bool // the session is not the agent's, and is named
+		goes bool // the session is in another folder, and the file is deleted
 	}{
-		{"below it", (*project).below, spec.No, true},
-		{"in another case, unread", (*project).inCapitals, spec.Unread, true},
-		{"in another case, one folder", (*project).inCapitals, spec.Yes, false},
-		{"by its short name, unread", (*project).byShortName, spec.Unread, true},
+		{"below it", (*project).below, spec.No, true, false},
+		{"in another case, unread", (*project).inCapitals, spec.Unread, true, false},
+		{"in another case, one folder", (*project).inCapitals, spec.Yes, false, false},
+		{"in another case, two folders", (*project).inCapitals, spec.No, false, true},
+		{"by its short name, unread", (*project).byShortName, spec.Unread, true, false},
 	} {
 		for _, agent := range []string{"builder", "gone"} { // one in the roster, one in none
 			for _, by := range []string{"by hand", "the round"} {
@@ -173,8 +194,8 @@ func TestPruneKeepsTheFilesOfASessionInAnAgentsFolder(t *testing.T) { //nolint:p
 						out, _ := capture(t, func() int { pruneRound(t.Context(), fl, nil, bg); bg.Wait(); return 0 })
 						says(t, "the round", out, "the Engine's prune runs beside the round")
 					}
-					if !exists(old) {
-						t.Error("the session's file is gone")
+					if exists(old) == c.goes {
+						t.Errorf("the old file is there %v, want it gone %v", exists(old), c.goes)
 					}
 				})
 			}
@@ -255,7 +276,7 @@ func TestStartAndStatusReadASessionInAnAgentsFolder(t *testing.T) { //nolint:par
 
 // rename refuses while a session that is not the agent's works in its worktree
 // or below it, in the dry run too, and names it: the folder and the roster are
-// as they were. With none there it moves the worktree, and one in a folder the
+// as they were. With none there, or one in a folder the disk keeps apart, it moves the worktree, and one in a folder the
 // roster names, which rename leaves where it is, holds nothing.
 //
 // What it costs when this fails: a person's session is left in a folder that
@@ -264,17 +285,19 @@ func TestRenameLeavesAWorktreeInUse(t *testing.T) { //nolint:paralleltest // ser
 	for _, c := range []struct { //nolint:paralleltest // serial: as above
 		name    string
 		at      func(*project, string) string // nil for no session
-		named   bool                          // the roster names the folder
+		same    spec.Tri
+		named   bool // the roster names the folder
 		refused bool
 	}{
-		{"below", (*project).below, false, true},
-		{"case", (*project).inCapitals, false, true},
-		{"none", nil, false, false},
-		{"named", (*project).below, true, false},
+		{"below", (*project).below, spec.Unread, false, true},
+		{"case", (*project).inCapitals, spec.Unread, false, true},
+		{"apart", (*project).inCapitals, spec.No, false, false},
+		{"none", nil, spec.Unread, false, false},
+		{"named", (*project).below, spec.Unread, true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newProject(t, oneBuilder)
-			sameFolder(t, spec.Unread)
+			sameFolder(t, c.same)
 			dir := p.addedWorktree(t)
 			if c.named {
 				putFile(t, p.file, strings.Replace(oneBuilder, `repo = "me/acme"`, `repo = "me/acme", dir = `+js(dir), 1), 0o600)
