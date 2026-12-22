@@ -138,10 +138,23 @@ func TestALoopInsideWithAStuckActHoldsItsFleetAlone(t *testing.T) {
 	}
 	close(on)
 	until(t, s, nil, "a's loop once the act ended", func() bool { return s.count("a's worker starts") == 2 && !held() })
-	began := time.Now()
-	stop() // b's act is stuck still
-	if took := time.Since(began); took > 30*time.Second {
-		t.Errorf("the stop took %s with an act stuck", took)
+	stop() // b's act is stuck still, and a stop that waited for it would never end
+	if !s.has("b's worker is ended, and something it had begun has not") {
+		t.Errorf("the stop did not say that b's act was left:\n%s", s)
+	}
+}
+
+// What a stuck act is waited for past the grace is the grace again, within
+// five seconds, and never the 0 that is no bound.
+//
+// What it costs when this fails: one stuck act and the Engine's stop waits
+// out its whole grace twice, or for good.
+func TestAStuckActIsWaitedForWithinABound(t *testing.T) {
+	t.Parallel()
+	for grace, want := range map[time.Duration]time.Duration{0: time.Millisecond, 2 * time.Second: 2 * time.Second, time.Minute: 5 * time.Second} {
+		if got := stuckWait(grace); got != want {
+			t.Errorf("with a grace of %s a stuck act is waited for %s, want %s", grace, got, want)
+		}
 	}
 }
 

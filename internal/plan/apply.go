@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -670,24 +671,52 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 			return "", err
 		}
 	}
-	h, err := d.Launcher.Start(ctx, project, a.Name, c)
-	launched(err == nil)
-	if err != nil {
-		return "", err
-	}
-	before += d.setup(ctx, h, act.Setup)
 	session := sp.SessionID
 	if resume {
 		session = o.Session
 	}
+	// The launch, its record and its line are one act: a round left behind
+	// as it launches still says that it did, or the next round, which reads
+	// no record of it, launches the agent again.
+	launching := false
+	err = step.Act(ctx, func(ctx context.Context) error {
+		launching = true
+		h, err := d.Launcher.Start(ctx, project, a.Name, c)
+		launched(err == nil)
+		if err == nil {
+			d.keepLaunch(context.WithoutCancel(ctx), project, a, act, launch{h: h, did: did, session: session, dir: sp.Dir, before: before})
+		}
+		return err
+	})
+	if err != nil {
+		if !launching {
+			launched(false) // its place in the machine's room is let go
+		}
+		return "", err
+	}
+	return did, nil
+}
+
+// launch is a start that launched: its session's handle and id, what the
+// ledger calls it, its folder, and what was done of it before, ready to
+// follow its reason.
+type launch struct {
+	h                         spec.Handle
+	did, session, dir, before string
+}
+
+// keepLaunch records l, a launch of a for act: the setup step beside it, its
+// session's id, its lead told of its repo's hooks, and its line.
+func (d Deps) keepLaunch(ctx context.Context, project string, a Agent, act Action, l launch) {
+	before := l.before + d.setup(ctx, l.h, act.Setup)
 	if d.Launched != nil {
-		if err := d.Launched(ctx, a, session); err != nil {
+		if err := d.Launched(ctx, a, l.session); err != nil {
 			// The session runs and is not minted again: the line names it,
 			// so a person can resume it by hand.
-			d.log(ctx, project, a.Name, spec.LedgerFailed, "keeping its session id "+session+": "+err.Error())
+			d.log(ctx, project, a.Name, spec.LedgerFailed, "keeping its session id "+l.session+": "+err.Error())
 		}
 	}
-	if err := d.tellHooks(ctx, project, a, sp.Dir); err != nil {
+	if err := d.tellHooks(ctx, project, a, l.dir); err != nil {
 		d.log(ctx, project, a.Name, spec.LedgerFailed, "telling its lead of its repo's hooks: "+err.Error())
 	}
 	// The line names the session and, for a run, the ticket its task
@@ -696,10 +725,7 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	if a.Instance {
 		ticket = spec.TicketOf(a.Why)
 	}
-	reason := act.Reason
-	reason += before
-	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: did, Reason: reason, Config: e.Hash, Session: session, Ticket: ticket, PastLimit: act.PastLimit})
-	return did, nil
+	d.write(ctx, spec.LedgerLine{Project: project, Agent: a.Name, Action: l.did, Reason: act.Reason + before, Config: a.Effective.Hash, Session: l.session, Ticket: ticket, PastLimit: act.PastLimit})
 }
 
 // setup starts the setup step a start names beside its session h, and says

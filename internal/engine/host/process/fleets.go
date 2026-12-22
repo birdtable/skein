@@ -44,7 +44,10 @@ type Fleets struct {
 	lastUse map[string]time.Time
 	usedBy  map[string]string
 	closing map[string]chan struct{}
-	sends   spec.SendLog // the machine's database, under mu: a restore changes it
+	// ended is set as the engine closes its databases to stop: none opens
+	// after (openOne).
+	ended bool
+	sends spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
 	openMachine func() (MachineDatabase, error)
 	// decide answers a hook's question and host is the machine its record
@@ -503,12 +506,15 @@ func (f *Fleets) Sends() (spec.SendLog, error) {
 	return f.sends, nil
 }
 
-// closeAll closes every fleet's database still open, as the engine stops.
+// closeAll closes every fleet's database still open, as the engine stops,
+// and has none open again: an act that a fleet's loop inside this process
+// was left with may still write, and no one would close what it opened.
 func (f *Fleets) closeAll() error {
 	f.copying.Lock()
 	defer f.copying.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.ended = true
 	var errs []error
 	for name, db := range f.dbs {
 		if err := db.Close(); err != nil {

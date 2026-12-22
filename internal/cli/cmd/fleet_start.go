@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -80,7 +81,7 @@ func (st starting) Env(subagentModel string) map[string]string {
 	return env
 }
 
-func (st starting) Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (string, map[string]string, error) {
+func (st starting) Plugin(ctx context.Context, a plan.Agent, c spec.HookCaller, home, dir string) (string, map[string]string, error) {
 	pd, _, err := startPlugin(st.fl.Dirs)
 	if err != nil {
 		return "", nil, nil //nolint:nilerr // no folder for a plugin is a start without one
@@ -89,9 +90,9 @@ func (st starting) Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (st
 		return "", nil, fmt.Errorf("skein's plugin is not at %s: skein setup --apply writes it", pd)
 	}
 	c.LaunchContract = strconv.Itoa(brief.Contract)
-	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Engine: startsEngine(st.fl.Dirs), Caller: c,
+	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Engine: startsEngine(ctx, st.fl.Dirs), Caller: c,
 		Remote: lifecycle.Remote(st.fl.Launcher, a.Name), Home: home, Dir: dir, System: floorSystem(),
-		Plugin: pd, Spec: hook.Plugin(skeinPath()), Writer: spec.Wired.Runtime(a.Effective.Runtime).Plugin, Version: runtimeVersion(a.Effective.Runtime)})
+		Plugin: pd, Spec: hook.Plugin(skeinPath()), Writer: spec.Wired.Runtime(a.Effective.Runtime).Plugin, Version: runtimeVersion(ctx, a.Effective.Runtime)})
 	switch {
 	case err == nil:
 		return folder, env, nil
@@ -101,7 +102,7 @@ func (st starting) Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (st
 	return pd, nil, nil
 }
 
-func (st starting) MCP(a plan.Agent, state string) (string, error) {
+func (st starting) MCP(ctx context.Context, a plan.Agent, state string) (string, error) {
 	e := a.Effective
 	if e.MCP == nil {
 		return "", nil
@@ -115,7 +116,7 @@ func (st starting) MCP(a plan.Agent, state string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(state, "mcp.json")
-	return path, write.File(path, b, write.Mode(0o600))
+	return path, step.Act(ctx, func(context.Context) error { return write.File(path, b, write.Mode(0o600)) })
 }
 
 func (st starting) Licence(a plan.Agent) (loop.Licence, error) {
@@ -131,8 +132,12 @@ func (st starting) Licence(a plan.Agent) (loop.Licence, error) {
 	return l, nil
 }
 
-func (st starting) Settings(a plan.Agent, s spec.SettingsSpec, path string) error {
-	unread, err := lifecycle.WriteSettings(spec.Wired.Runtime(a.Effective.Runtime).Settings, s, path)
+func (st starting) Settings(ctx context.Context, a plan.Agent, s spec.SettingsSpec, path string) error {
+	var unread error
+	err := step.Act(ctx, func(context.Context) (err error) {
+		unread, err = lifecycle.WriteSettings(spec.Wired.Runtime(a.Effective.Runtime).Settings, s, path)
+		return err
+	})
 	if err == nil && unread != nil { // plugins_enabled read past a plugin list it could not read
 		ui.Warn("%s: %v", a.Name, unread)
 	}

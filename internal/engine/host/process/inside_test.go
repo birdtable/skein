@@ -3,11 +3,13 @@ package process
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // The engine hands over the way to the fleets' rows once, before a fleet's
@@ -48,5 +50,56 @@ func TestTheRowsAreHandedOverBeforeALoopInsideRuns(t *testing.T) {
 	}
 	if err := stop(); err != nil || hands != 1 {
 		t.Errorf("the stop: %v; handed over %d times, want once", err, hands)
+	}
+}
+
+// The engine stops while an act of a fleet's loop inside it is stuck: the
+// stop ends without it, closes the databases once it has waited for the loop,
+// and the act, which then ends and writes its line, opens none of them again.
+//
+// What it costs when this fails: the stop hangs on one fleet's launch, or a
+// stopped engine holds a fleet's database open and the next one can't.
+func TestAnActLeftAtTheStopOpensNoDatabaseAgain(t *testing.T) {
+	t.Parallel()
+	dbs := &opened{}
+	var rows func(context.Context, string, bool) (door.Rows, error)
+	acting, on, wrote := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	addr, stop := engine(t, Config{
+		Databases: dbs,
+		Hand:      func(of func(context.Context, string, bool) (door.Rows, error)) { rows = of },
+		Workers: spec.Workers{
+			Inside: func(ctx context.Context, f spec.Fleet) error {
+				return step.Act(ctx, func(ctx context.Context) error {
+					close(acting)
+					<-on
+					_, err := rows(context.WithoutCancel(ctx), f.Name, true)
+					wrote <- err
+					return err
+				})
+			},
+			Say: func(format string, _ ...any) {
+				if format == "%s's worker is ended, and something it had begun has not" {
+					dbs.say("the loop is left")
+				}
+			},
+			Env:   func(spec.Fleet) []string { return nil },
+			Every: time.Hour, Again: time.Hour, Grace: 20 * time.Millisecond,
+		},
+	})
+	owns(t, addr, "acme", roster(t, "skein.toml"))
+	select {
+	case <-acting:
+	case <-time.After(time.Minute):
+		t.Fatal("no loop ran inside within a minute")
+	}
+	if err := stop(); err != nil {
+		t.Errorf("the stop: %v", err)
+	}
+	close(on)
+	if err := <-wrote; !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("a write after the stop: %v, want the engine down", err)
+	}
+	if got, want := dbs.said(), []string{"open machine", "open acme", "the loop is left", "close acme", "close machine"}; !slices.Equal(got, want) {
+		t.Errorf("the engine did %q, want %q", got, want)
 	}
 }

@@ -69,7 +69,9 @@ func (s Scheduled) Next() time.Time {
 // Hold takes the machine's one Engine's prune for a prune Due says runs:
 // agentdir.ErrPruning where another process's runs now, which this round
 // leaves to it. It is let go too where ctx's step, the one the prune runs in
-// and not the round that found it due, is left.
+// and not the round that found it due, is left, once no delete of it is in
+// flight: every fleet's prune plans every project's folders, so one let in
+// beside a stuck delete would take up the same folder and be stuck there too.
 func (s Scheduled) Hold(ctx context.Context) (release func(), err error) {
 	release, err = agentdir.HoldPrune(s.Dirs.State)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -34,7 +35,11 @@ func (c *Crew) States(ctx context.Context, held []spec.Handle) []HeldState {
 		room <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-room }()
-			out[i].Hold, _, out[i].Err = c.Launcher.State(ctx, h)
+			// a panic is this session's error too: its hold is unread, never gone
+			out[i].Err = step.Guard(ctx, func() (err error) {
+				out[i].Hold, _, err = c.Launcher.State(ctx, h)
+				return err
+			})()
 		})
 	}
 	wg.Wait()

@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
@@ -88,7 +89,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 		wg.Wait()
 	}()
 	for _, t := range w.Triggers {
-		wg.Go(func() { t(tctx, ch) })
+		wg.Go(func() { _ = step.Guard(ctx, func() error { t(tctx, ch); return nil })() }) //nolint:errcheck // a panic has ended the step, which says it
 	}
 	floor := w.Floor
 	if floor <= 0 {
