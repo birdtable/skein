@@ -128,7 +128,7 @@ func (fl *crew) keepReading(ctx context.Context) {
 // printRound is printPlanSince for fl's round: one of some agents says
 // nothing of the rest, so what was told of them stays told.
 func (fl *crew) printRound(p plan.Plan, before map[string]bool) map[string]bool {
-	now := printPlanSince(p, before)
+	now := printPlanSince(fl.out(), p, before)
 	if len(fl.of) > 0 {
 		maps.Copy(now, before)
 	}

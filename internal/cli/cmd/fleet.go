@@ -11,6 +11,8 @@ import (
 	"errors"
 	"time"
 
+	look "github.com/birdtable/go-console/ui"
+
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -66,6 +68,8 @@ type crew struct {
 	// phaseAhead is plan's and up's fresh phase read, begun before the
 	// fleet's read (aheadPhase); nil until then.
 	phaseAhead *lifecycle.PhaseAhead
+	// lines is a round's own session (roundLines), nil for the process's.
+	lines *look.Session
 }
 
 // openFleet reads the project at file: its config, kept while its files

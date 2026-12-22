@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/nowline"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -265,7 +266,12 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}
+	// its lines go to the process's log beside every fleet's, so the first
+	// and the last name whose they are
+	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, formation.Operator))
+	con.Info("%s", con.Note(whose+": begins"))
 	code := run(context.WithValue(ctx, actingKey{}, a), file, c.Args)
+	con.Info("%s", con.Note(whose+": ended "+cmp.Or(ending.KindOf(code), strconv.Itoa(code))))
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}

@@ -26,7 +26,7 @@ func heldAfter(ctx context.Context) func(c *crew, p plan.Plan) {
 		}
 		r := loop.HostRoundOf(p)
 		r.Machine, r.At = c.Rows.SentAs(), c.Now()
-		told.Tell(con.Info, Engine.Hold(ctx, EngineHostQueue(c.Dirs.State), r),
+		told.Tell(c.out(), Engine.Hold(ctx, EngineHostQueue(c.Dirs.State), r),
 			"the starts this machine holds were not written, which the next round tries again: %s", "the held starts are written again")
 	}
 }
