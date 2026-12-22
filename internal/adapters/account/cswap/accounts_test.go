@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/appdirs"
+
+	"github.com/birdtable/skein/internal/kernel/environ"
 )
 
 const fixture = "testdata/cswap"
@@ -176,7 +178,7 @@ func TestASessionsAccountComesFromItsFolder(t *testing.T) {
 
 func TestTheFolderIsCswapsOwnUnlessToldOtherwise(t *testing.T) {
 	t.Setenv("SKEIN_CSWAP_DIR", "/x/cswap")
-	if d, _ := Dir(); d != "/x/cswap" {
+	if d, _ := Dir(environ.Env{}); d != "/x/cswap" {
 		t.Error(d)
 	}
 	t.Setenv("SKEIN_CSWAP_DIR", "")
@@ -186,7 +188,7 @@ func TestTheFolderIsCswapsOwnUnlessToldOtherwise(t *testing.T) {
 	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
 		want = "/data/claude-swap"
 	}
-	if d, _ := Dir(); d != want {
+	if d, _ := Dir(environ.Env{}); d != want {
 		t.Errorf("%s, want %s", d, want)
 	}
 }
