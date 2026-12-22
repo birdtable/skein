@@ -333,7 +333,7 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 		t.Fatalf("own acme: %d", code)
 	}
 
-	state := filepath.Join(home, "s", "skein")
+	state := stateIn(t, home)
 	var log []byte
 	var lines strings.Builder
 	round := func() bool {

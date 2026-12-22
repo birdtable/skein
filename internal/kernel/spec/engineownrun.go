@@ -121,6 +121,10 @@ type EngineRoute struct {
 // EngineAskerHeader is the request header that names the command asking.
 const EngineAskerHeader = "X-Skein-Asker"
 
+// EngineOwnHeader is the request header of a call the Engine makes to its
+// own door: a mark it made as it started, which no other process has.
+const EngineOwnHeader = "X-Skein-Engine-Own"
+
 // EngineWorkerMemoryPath is where a worker tells the Engine its own Go
 // memory, a write.
 const EngineWorkerMemoryPath = "/engine-worker-memory"

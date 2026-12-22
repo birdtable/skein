@@ -1,15 +1,19 @@
 package engineclient
 
 import (
+	"crypto/rand"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // asking is a transport that names the command making each call, in
-// spec.EngineAskerHeader, so the Engine can say who asks for what.
+// spec.EngineAskerHeader, so the Engine can say who asks for what, and marks
+// the Engine's own.
 type asking struct {
 	next http.RoundTripper
 	who  string
@@ -18,10 +22,44 @@ type asking struct {
 func (a asking) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set(spec.EngineAskerHeader, a.who)
+	if n := named.Load(); n != nil {
+		r.Header.Set(spec.EngineOwnHeader, n.mark)
+	}
 	return a.next.RoundTrip(r)
 }
 
-// askerName is how this process names itself to the Engine: its program and
+// ownName is the name the Engine gave its own process, and the mark each of
+// its calls carries.
+type ownName struct{ program, mark string }
+
+// named is what NameSelf gave this process, nil for none.
+var named atomic.Pointer[ownName] //nolint:gochecknoglobals // one name a process
+
+// NameSelf has every call this process makes from now on name it program,
+// whatever its file is called, and carry a mark made here. The Engine names
+// itself, since a fleet's loop inside it calls its own door, which tells
+// those calls from a caller's by the mark (OwnCall): taken for a caller's,
+// they would keep the Engine from ever stopping by itself.
+func NameSelf(program string) { named.Store(&ownName{program: program, mark: rand.Text()}) }
+
+// OwnCall is whether a call with the headers h was made by this process,
+// once it named itself: no other process has its mark, another Engine's
+// among them.
+func OwnCall(h http.Header) bool {
+	n := named.Load()
+	return n != nil && h.Get(spec.EngineOwnHeader) == n.mark
+}
+
+// self is how this process names itself to the Engine: the name it was given,
+// else its command line's.
+func self() string {
+	if n := named.Load(); n != nil {
+		return n.program
+	}
+	return askerName(os.Args)
+}
+
+// askerName is how a command line is named to the Engine: its program and
 // its command's words, never a flag or an argument's value, since a command
 // line is where text a person typed travels. "skein status", "skein hook
 // claude pretooluse", "skein engine worker".
