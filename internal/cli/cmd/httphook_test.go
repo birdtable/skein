@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/facts/hooktoken"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -80,8 +82,8 @@ hub = { kind = "lead", repo = "me/acme" }
 				if token != "" || !strings.Contains(out, "asks the Engine by the hook program") {
 					t.Errorf("not served: a token was given: %v; it said\n%s", token != "", out)
 				}
-			} else if c, err := hooktoken.Caller(key, token); err != nil || c.Agent != "hub" || c.Project != "acme" || c.StartID != s.Env["SKEIN_START_ID"] || c.Config != s.Env["SKEIN_CONFIG"] {
-				t.Errorf("the token names %+v, %v", c, err)
+			} else if c, err := hooktoken.Caller(key, token); err != nil || c != hookProgramsCaller(s.Env, p.fake.Started["hub"].Env) {
+				t.Errorf("the token names %+v, %v; the hook program would send %+v", c, err, hookProgramsCaller(s.Env, p.fake.Started["hub"].Env))
 			}
 			c := p.fake.Started["hub"]
 			line := strings.Join(c.Argv, " ")
@@ -97,6 +99,12 @@ hub = { kind = "lead", repo = "me/acme" }
 			noHookTokenBut(t, settings)
 		})
 	}
+}
+
+// hookProgramsCaller is who the hook program of a session started with
+// these environments would say is asking: the token names the same.
+func hookProgramsCaller(settings, launch map[string]string) spec.HookCaller {
+	return hookask.EnvFrom(func(name string) string { return cmp.Or(launch[name], settings[name]) }).Caller()
 }
 
 // noHookTokenBut fails t for each file of skein's state, but settings, that

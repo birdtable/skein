@@ -103,8 +103,14 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	if !l.Default {
 		s.ConfigDir = l.Dir
 	}
-	dir, asks, err := c.Start.Plugin(a, spec.HookCaller{Project: f.Project, Agent: a.Name, StartID: startID, Config: e.Hash,
-		Home: s.Home, Account: s.Account, AccountBy: s.AccountBy}, l.Dir, at.Dir)
+	// what the hook program reads of the session's environment, for a token
+	// that stands in for it
+	who := spec.HookCaller{Project: f.Project, Agent: a.Name, StartID: startID, Config: e.Hash,
+		Home: s.Home, Account: s.Account, AccountBy: s.AccountBy}
+	if s.Wake != "" {
+		who.Carried = s.WakeMark
+	}
+	dir, asks, err := c.Start.Plugin(a, who, l.Dir, at.Dir)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
