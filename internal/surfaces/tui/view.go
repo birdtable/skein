@@ -26,12 +26,15 @@ func (m *Model) View() string {
 		return line
 	}
 	tabs, more := m.tabs()
-	engine := ""
+	engine, fix := "", ""
 	if m.seen {
 		engine = m.world.engineWord()
 	}
+	if m.world.Engine == EngineOther {
+		fix = m.world.EngineWhy
+	}
 	out := []string{
-		widgets.Brand(m.look, m.world.Version, engine, !m.world.atRest(), m.width),
+		widgets.Brand(m.look, m.world.Version, engine, fix, !m.world.atRest(), m.width),
 		widgets.TabBar(m.look, tabs, more, m.width),
 	}
 	title, edge, rows := fleetsTab, "", m.fleetRows()
@@ -60,12 +63,28 @@ func (m *Model) View() string {
 	if m.help {
 		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
 	}
-	out = append(out, widgets.Panel(m.look, title, edge, window(rows, m.height-frameRows), m.width, m.height-3)...)
+	rows = window(rows, m.height-frameRows)
+	out = append(out, widgets.Panel(m.look, widgets.Rim{Title: title, Edge: edge, Foot: m.panelFoot(rows)}, rows, m.width, m.height-3)...)
 	foot := widgets.KeyBar(m.look, m.barKeys(), m.typed(), m.width)
 	if m.err != "" {
 		foot = widgets.Strip(m.look, []widgets.Fact{{Value: m.err, Tone: ui.ToneBad}}, m.width)
 	}
 	return strings.Join(append(out, foot), "\n")
+}
+
+// panelFoot is the typed command where the key bar has no room for it, for the
+// panel's bottom edge: "" where the bar shows it or one of rows says it already.
+func (m *Model) panelFoot(rows []widgets.PanelRow) string {
+	typed := m.typed()
+	if typed == "" || (m.err == "" && widgets.BarHolds(m.look, m.barKeys(), typed, m.width)) {
+		return ""
+	}
+	for _, r := range rows {
+		if strings.Contains(r.Text, typed) {
+			return ""
+		}
+	}
+	return typed
 }
 
 // fleetRows is the Fleets screen: a row each fleet skein knows, the selected
@@ -254,7 +273,8 @@ func (m *Model) fleetKeys() []widgets.Key {
 	if m.canStartEngine() {
 		out = append(out, widgets.Key{Cap: "↵", Words: "start"})
 	} else if _, ok := m.opens(); ok {
-		out = append(out, widgets.Key{Cap: "↵", Words: wordOpen})
+		f, _ := m.world.find(m.fleet)
+		out = append(out, widgets.Key{Cap: "↵", Words: shownActions(f)[m.action()].verb})
 	}
 	return out
 }

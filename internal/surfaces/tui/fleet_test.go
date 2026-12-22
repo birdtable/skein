@@ -84,6 +84,15 @@ func TestTabsMoveBetweenFleets(t *testing.T) {
 	if f := uitest.Run(uitest.ModelScreen(fleetsModel(narrow)), 62, 24).Frame; tabsLine(f) != " [Fleets] ╎  acme   shop   tidy  +1 more" {
 		t.Errorf("at 62 the tabs are %q, not the fleets that fit and the rest counted", tabsLine(f))
 	}
+	fold := fleetsModel(narrow)
+	fs := uitest.ModelScreen(fold)
+	uitest.Golden(t, "folded-62", uitest.Run(fs, 62, 24, "right", "right", "right").Frame)
+	if fold.Fleet() != "tidy" {
+		t.Errorf("the last tab before +1 more is %q, not tidy", fold.Fleet())
+	}
+	if f := uitest.Run(fs, 62, 24, "right").Frame; fold.Screen() != ScreenFleets || !strings.Contains(f, narrow.Fleets[3].Name) {
+		t.Errorf("right onto +1 more did not open Fleets, which lists the folded fleet:\n%s", f)
+	}
 	f := uitest.Run(s, 80, 24, "down", "down", "enter").Frame
 	if m.Fleet() != "docs" || !strings.Contains(tabsLine(f), "[docs]") || !strings.Contains(f, "Its one agent isn't running.") {
 		t.Errorf("enter on docs, a quiet fleet, did not open it with its tab lit:\n%s", f)
@@ -108,5 +117,8 @@ func TestTheOverviewOffersItsActions(t *testing.T) {
 	f = uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(fourFleets())), 80, 24).Frame
 	if strings.Contains(f, "Start acme") || strings.Contains(f, "Stop acme") {
 		t.Errorf("acme, running, offers a stub:\n%s", f)
+	}
+	if !strings.Contains(f, "▌› Start one agent …") || !strings.Contains(f, "↵  start …") {
+		t.Errorf("the key bar does not give ↵ the selected row's verb:\n%s", f)
 	}
 }

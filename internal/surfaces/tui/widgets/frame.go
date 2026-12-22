@@ -51,8 +51,9 @@ func spread(left, right string, width int) string {
 
 // Brand is the brand line: the mark, the name and the version, dim, and on
 // the right engine where it is not "", in the attention tone where fault says
-// so, else dim: the Engine is named only when it is not up.
-func Brand(l Look, version, engine string, fault bool, width int) string {
+// so, else dim: the Engine is named only when it is not up. fix is the command
+// that mends it, after it where the whole line has room, "" for none.
+func Brand(l Look, version, engine, fix string, fault bool, width int) string {
 	left := " " + l.markStyle(0).Render(markPair) + l.markStyle(1).Render(markLead) + " " +
 		l.style(ui.ToneStrong).Render("skein") + "  " + l.style(ui.ToneMuted).Render(version)
 	right := ""
@@ -62,6 +63,9 @@ func Brand(l Look, version, engine string, fault bool, width int) string {
 			tone = ui.ToneAttn
 		}
 		right = l.style(tone).Render("○ "+engine) + " "
+		if with := l.style(tone).Render("○ "+engine+" · "+fix) + " "; fix != "" && barWidth(left, with) <= width {
+			right = with
+		}
 	}
 	return l.out(spread(left, right, width))
 }
@@ -138,16 +142,20 @@ type PanelRow struct {
 	Attn bool // drawn in the attention colour: something is new
 }
 
-// Panel is one rounded box of height lines and width cells: title on its top
-// edge, edge muted on the right of it, then rows, the selected one marked
-// with a bar, blank rows to the height, and the bottom edge.
-func Panel(l Look, title, edge string, rows []PanelRow, width, height int) []string {
+// A Rim is what a panel's edges say: its title and, muted on the right, Edge
+// on the top one, and Foot, a command, after "$" on the bottom one.
+type Rim struct{ Title, Edge, Foot string }
+
+// Panel is one rounded box of height lines and width cells: rim on its edges,
+// its foot only where it fits whole, then rows, the selected one marked with a
+// bar, and blank rows to the height.
+func Panel(l Look, rim Rim, rows []PanelRow, width, height int) []string {
 	inner := max(width-2, 0)
 	b := l.style(ui.ToneMuted)
-	t := " " + title + " "
+	t := " " + rim.Title + " "
 	e := ""
-	if edge != "" {
-		e = " " + edge + " "
+	if rim.Edge != "" {
+		e = " " + rim.Edge + " "
 	}
 	fill := max(inner-1-ansi.StringWidth(t)-ansi.StringWidth(e)-1, 1)
 	top := b.Render("╭─") + l.style(ui.ToneStrong).Render(t) + b.Render(strings.Repeat("─", fill)) + b.Render(e) + b.Render("─╮")
@@ -160,7 +168,11 @@ func Panel(l Look, title, edge string, rows []PanelRow, width, height int) []str
 		pad := strings.Repeat(" ", max(inner-ansi.StringWidth(text), 0))
 		out = append(out, l.out(b.Render("│")+text+pad+b.Render("│")))
 	}
-	return append(out, l.out(b.Render("╰"+strings.Repeat("─", inner)+"╯")))
+	low := b.Render("╰" + strings.Repeat("─", inner) + "╯")
+	if left := inner - ansi.StringWidth(" $ "+rim.Foot+" ") - 1; rim.Foot != "" && left > 0 {
+		low = b.Render("╰"+strings.Repeat("─", left)+" $ ") + l.style(ui.ToneAction).Render(rim.Foot) + b.Render(" ─╯")
+	}
+	return append(out, l.out(low))
 }
 
 // panelRow is r drawn inside a panel of inner cells.
@@ -194,8 +206,7 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 	if typed != "" {
 		right = l.style(ui.ToneMuted).Render("$ ") + l.style(ui.ToneAction).Render(typed) + " "
 	}
-	must := slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
-	if barWidth(l.keys(must), right) > width {
+	if !BarHolds(l, keys, typed, width) {
 		right = "" // a key is the only way to do its thing here; the command is a second one
 	}
 	left := l.keys(keys)
@@ -208,6 +219,13 @@ func KeyBar(l Look, keys []Key, typed string, width int) string {
 		left = l.keys(keys)
 	}
 	return l.out(spread(left, right, width))
+}
+
+// BarHolds is whether the key bar has room for typed beside every key but the
+// Least.
+func BarHolds(l Look, keys []Key, typed string, width int) bool {
+	must := slices.DeleteFunc(slices.Clone(keys), func(k Key) bool { return k.Least })
+	return barWidth(l.keys(must), "$ "+typed+" ") <= width
 }
 
 // barWidth is the cells left and right take on one line, two between them.

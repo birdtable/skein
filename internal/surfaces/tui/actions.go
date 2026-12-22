@@ -1,16 +1,21 @@
 package tui
 
-import "github.com/birdtable/skein/internal/surfaces/tui/widgets"
+import (
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
+)
 
 // An action is one row of a fleet's overview that a person can choose: its
 // words, what it does in a few words after them, whether the overview shows
-// it for the fleet, and the screen ↵ opens. A row is added by one entry in
+// it for the fleet, the screen ↵ opens, and the verb the key bar gives ↵ on it,
+// ending in … where that screen asks more first. A row is added by one entry in
 // overviewActions.
 type action struct {
 	label func(f Fleet) string
 	says  func(f Fleet) string
 	show  func(f Fleet) bool
 	opens Screen
+	verb  string
 }
 
 // overviewActions is the overview's actions, in the order they are drawn.
@@ -24,6 +29,7 @@ func overviewActions() []action {
 			label: func(Fleet) string { return "Start one agent …" },
 			show:  func(f Fleet) bool { return f.Read && f.Agents > f.Running },
 			opens: ScreenStart,
+			verb:  names.Start + " …",
 		},
 		{label: func(f Fleet) string { return "Stop " + f.Name }}, // stub: the stand-down's
 	}

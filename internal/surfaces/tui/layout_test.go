@@ -84,6 +84,9 @@ func TestTheFrame(t *testing.T) {
 	if !strings.Contains(foot, "↵  open") || !strings.Contains(foot, "/  find") || !strings.Contains(foot, "m  this computer") || !strings.Contains(foot, "q  quit") || strings.Contains(foot, "$") {
 		t.Errorf("the key bar is %q, not every key, the command dropped for them", foot)
 	}
+	if low := lines[len(lines)-2]; !strings.HasSuffix(low, " $ skein status --project acme ─╯") {
+		t.Errorf("the panel's bottom edge is %q, without the command the key bar has no room for", low)
+	}
 	moved := uitest.Run(uitest.ModelScreen(fleetsModel(fourFleets())), 120, 24, "down").Frame
 	if !strings.Contains(moved, "▌› shop") || !strings.Contains(moved, "$ skein status --project shop") {
 		t.Errorf("down did not move the selection and its command to shop:\n%s", moved)
@@ -101,7 +104,7 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 	for e, want := range map[Engine]string{
 		EngineNeverRan: "", EngineUp: "",
 		EngineDown:   "○ Engine down",
-		EngineOther:  "○ Engine: another version",
+		EngineOther:  "○ Engine: another version · skein engine restart",
 		EngineUnread: "○ Engine unread",
 	} {
 		w := fourFleets()
@@ -110,6 +113,12 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 			w.EngineWhy = "skein engine restart"
 		}
 		brand, _, _ := strings.Cut(uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame, "\n")
+		if e == EngineOther {
+			narrow, _, _ := strings.Cut(uitest.Run(uitest.ModelScreen(fleetsModel(w)), 60, 24).Frame, "\n")
+			if !strings.Contains(narrow, "skein  v0.5.0") || !strings.HasSuffix(narrow, "○ Engine: another version") {
+				t.Errorf("at 60 the brand line is %q, not the version and the Engine's word whole", narrow)
+			}
+		}
 		if got := strings.Contains(brand, "Engine"); got != (want != "") || (want != "" && !strings.HasSuffix(brand, want)) {
 			t.Errorf("engine %d: the brand line is %q, want it to end %q", e, brand, want)
 		}

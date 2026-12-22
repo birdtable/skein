@@ -234,14 +234,14 @@ func TestTheOverviewOpensStartOneAgent(t *testing.T) {
 	m := New(widgets.Look{Plain: true}).Showing(w)
 	s := uitest.ModelScreen(m)
 	f := uitest.Run(s, 80, 24, "down", "down", "enter").Frame
-	if !strings.Contains(f, "▌› Start one agent …") || strings.Contains(f, "Start tidy") || !strings.Contains(strings.Split(f, "\n")[23], "↵  open") {
+	if !strings.Contains(f, "▌› Start one agent …") || strings.Contains(f, "Start tidy") || !strings.Contains(strings.Split(f, "\n")[23], "↵  start …") {
 		t.Errorf("tidy's overview does not select Start one agent with ↵ on the bar, or offers a start that does nothing:\n%s", f)
 	}
 	needs := uitest.ModelScreen(New(widgets.Look{Plain: true}).OpenHere().Showing(threeNeeds()))
 	if f := uitest.Run(needs, 80, 24).Frame; strings.Contains(strings.Split(f, "\n")[23], "↵") {
 		t.Errorf("↵ is on the bar for a need, which opens nothing:\n%s", f)
 	}
-	if f := uitest.Run(needs, 80, 24, "down", "down").Frame; !strings.Contains(f, "▌› Start one agent …") || !strings.Contains(strings.Split(f, "\n")[23], "↵  open") {
+	if f := uitest.Run(needs, 80, 24, "down", "down").Frame; !strings.Contains(f, "▌› Start one agent …") || !strings.Contains(strings.Split(f, "\n")[23], "↵  start …") {
 		t.Errorf("below the needs, Start one agent is not selected with ↵ on the bar:\n%s", f)
 	}
 	w.Fleets[0].Running = 3

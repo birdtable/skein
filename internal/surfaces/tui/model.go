@@ -176,17 +176,19 @@ func (m *Model) tabs() ([]widgets.Tab, int) {
 }
 
 // tab moves to the tab by steps from the one lit, held at either end: the
-// first is Fleets, and a fleet's tab opens its overview.
+// first is Fleets, and a fleet's tab opens its overview. Past the last, where
+// fleets are folded to "+N more", it is Fleets, which lists them.
 func (m *Model) tab(by int) {
-	tabs, _ := m.tabs()
+	tabs, more := m.tabs()
 	at := 0
 	for i, t := range tabs {
 		if t.On {
 			at = i
 		}
 	}
+	folded := at+by >= len(tabs) && more > 0
 	at = min(max(at+by, 0), len(tabs)-1)
-	if at == 0 {
+	if at == 0 || folded {
 		m.back()
 		return
 	}
