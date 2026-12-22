@@ -42,7 +42,7 @@ func (m *Model) View() string {
 		title, edge, rows = findTitle, "", m.findRows()
 	}
 	if m.help {
-		title, rows = "Keys", helpRows(m.scopes())
+		title, rows = "Keys", helpRows(append(m.screenScopes(), keys.Help))
 	}
 	out = append(out, widgets.Panel(m.look, title, edge, window(rows, m.height-frameRows), m.width, m.height-3)...)
 	foot := widgets.KeyBar(m.look, m.barKeys(), m.typed(), m.width)

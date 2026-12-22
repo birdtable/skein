@@ -31,7 +31,7 @@ func TestKeymap(t *testing.T) {
 		t.Errorf("a q bound twice in All is found as %v, not [all q]", d)
 	}
 	frame := helpAt(80, 24)
-	for _, b := range keys.For(keys.Help, keys.All) {
+	for _, b := range keys.For(keys.Help, keys.All, keys.Tabs) {
 		if want := strings.Join(b.Keys, " ") + " "; !strings.Contains(frame, want) || !strings.Contains(frame, b.Help) {
 			t.Errorf("the help lacks %q %q:\n%s", want, b.Help, frame)
 		}

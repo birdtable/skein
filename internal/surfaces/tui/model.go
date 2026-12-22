@@ -186,12 +186,19 @@ func (m *Model) selected() (Fleet, bool) {
 	return m.world.find(m.world.Needs[ps[m.sel].need].Fleet)
 }
 
-// scopes is the keys the screen on show takes: every screen's, the help
-// overlay's while it is open, and the movement keys while it has rows.
+// scopes is the keys taken now: the help overlay's while it is open, else
+// the screen's.
 func (m *Model) scopes() []keys.Scope {
 	if m.help {
 		return []keys.Scope{keys.Help, keys.All}
 	}
+	return m.screenScopes()
+}
+
+// screenScopes is the keys the screen on show takes, which the help overlay
+// opened on it lists: every screen's, its own, and the movement keys while it
+// has rows.
+func (m *Model) screenScopes() []keys.Scope {
 	if m.finding {
 		return []keys.Scope{keys.Typing}
 	}

@@ -4,8 +4,8 @@
 │   q ctrl+c   quit                                                            │
 │   ?          help                                                            │
 │   esc ?      close help                                                      │
-│                                                                              │
-│                                                                              │
+│   h left     the tab before                                                  │
+│   l right    the tab after                                                   │
 │                                                                              │
 │                                                                              │
 │                                                                              │
