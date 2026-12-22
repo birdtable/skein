@@ -195,7 +195,7 @@ func (m *Model) openFleet(name string) {
 // back is Fleets, the selection on the fleet that was on show.
 func (m *Model) back() {
 	for i, p := range m.picks() {
-		if m.screen == ScreenFleet && p.need < 0 && m.world.Fleets[p.fleet].Name == m.fleet {
+		if m.screen == ScreenFleet && p.fleet >= 0 && m.world.Fleets[p.fleet].Name == m.fleet {
 			m.sel, m.placed = i, true
 		}
 	}

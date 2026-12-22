@@ -142,6 +142,9 @@ func TestFleetsStartsAnEngineThatIsDown(t *testing.T) {
 	if f := uitest.Run(s, 80, 24, "down").Frame; !strings.Contains(f, "▌› acme") {
 		t.Errorf("the first fleet is not under the Engine's row:\n%s", f)
 	}
+	if f := uitest.Run(s, 80, 24, "enter", "esc").Frame; !strings.Contains(f, "▌› acme") {
+		t.Errorf("back from acme is not on acme:\n%s", f)
+	}
 	w.Engine = EngineUp
 	if m.Showing(w); !strings.Contains(uitest.Run(s, 80, 24).Frame, "▌› acme") {
 		t.Error("the Engine's row going moved the selection off acme")
