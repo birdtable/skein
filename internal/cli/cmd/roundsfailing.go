@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -63,6 +65,24 @@ func roundsFailingWatch(ctx context.Context, fl *crew, f watch.Finding) ([]watch
 	return loop.Watch(ctx, fl.Dirs, fl.Roster.Project, []watch.Finding{f}, loop.Outside{Notifier: spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()),
 		Waits: engineKept(st), Events: engineEvents(st), Notices: engineNotices(st), Notify: fl.Roster.Notify,
 		Unattended: lifecycle.Unattended(fl.Roster, fl.Dirs, now, phaseSource), Only: true}, now)
+}
+
+// runlogStuck tells the leads of who, whose run-log lines wait, or the
+// roster's top agents where none has a lead there.
+func runlogStuck(fl *crew) func(context.Context, []string, time.Time, string) error {
+	return func(ctx context.Context, who []string, since time.Time, why string) error {
+		var leads []string
+		for _, name := range who {
+			if a, ok := fl.Roster.Agent(name); ok && a.Parent() != formation.Operator && !slices.Contains(leads, a.Parent()) {
+				leads = append(leads, a.Parent())
+			}
+		}
+		if len(leads) == 0 {
+			leads = topAgents(fl.Roster)
+		}
+		_, err := roundsFailingWatch(ctx, fl, watch.RunLogFinding(leads, since, why))
+		return err
+	}
 }
 
 // roundFailed is a failed round's error: what p could not read, which the

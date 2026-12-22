@@ -1,0 +1,3 @@
+body: |-
+  - A day's run log takes lines past about 760 KB, where skein stopped writing them for the rest of the day. It is read whole up to 1 MiB, and a full day's log goes on in a further file of the day, `2026-12-09_02.md`, which is read as the newer one. While the fleet's writes fail, `skein log now` says the line is held and not written, since when and why, and after 3 minutes the lead of an agent whose line waits is told.
+time: 2026-12-22T14:48:00.000000+00:00
