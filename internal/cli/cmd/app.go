@@ -88,7 +88,10 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 	case tui.EngineDown:
 		w.EngineWhy = reasons.StartEngine()
 		if EngineTraces != nil {
-			w.EngineEnded, w.EngineDownAt = howEnded(EngineTraces(s.d.State), time.Now())
+			left := EngineTraces(s.d.State)
+			w.EngineEnded, w.EngineDownAt = howEnded(left, time.Now())
+			stop, ran, err := left.LastStop()
+			w.EngineRested = err == nil && ran && stop.Reason == spec.EngineStopRested
 		}
 	case tui.EngineUnread, tui.EngineUp, tui.EngineNeverRan:
 	}

@@ -177,7 +177,8 @@ func (m *Model) seeStop(msg stopReadMsg) tea.Cmd {
 	if s.n == 0 || sure && s.n == was && s.why == "" {
 		return m.runStop()
 	}
-	s.changed, s.sel, s.text = sure && s.n != was, 0, ""
+	s.changed = sure && s.why == "" // the count is another one: it is typed again
+	s.typing, s.sel, s.text = s.changed, 0, ""
 	return nil
 }
 
@@ -214,25 +215,33 @@ const (
 func (m *Model) ranStop(msg stoppedMsg) tea.Cmd {
 	s, says := &m.stop, msg.did.Says
 	s.doing = false
-	maybe := "Some of its agents may be paused: Fleets says who runs."
 	why, none := strings.CutPrefix(says, saysNonePaused)
 	switch {
-	case msg.did.OK:
+	case msg.did.OK && !strings.HasPrefix(says, "the Engine is stopped"):
 		s.stopped, s.told = true, []string{sentence(says)}
-		if s.n > 0 && strings.HasPrefix(says, "the Engine is stopped") {
-			s.told = append(s.told, "The agents are paused. Their files and conversations are kept for their next start.")
-		}
+	case msg.did.OK && s.n == 0:
+		s.stopped, s.told = true, []string{"The Engine is stopped. The next command that needs it starts it."}
+	case msg.did.OK:
+		s.stopped, s.told = true, []string{openCount(s.n) + " paused and the Engine is stopped."}
 	case none:
-		s.told = []string{"The Engine wasn't stopped, and nobody was paused: " + why}
+		s.told = []string{"Nothing was stopped, and nobody was paused. " + sentence(why)}
 	case msg.did.Unsure:
 		s.told = []string{"skein can't tell yet whether the Engine stopped: " + says}
 	default:
-		s.told = []string{"The Engine wasn't stopped: " + strings.TrimPrefix(says, saysNotStopped)}
+		s.told = []string{"The Engine wasn't stopped: " + strings.TrimPrefix(says, saysNotStopped) + "."}
 		if s.n > 0 {
-			s.told = append(s.told, maybe)
+			s.told = append(s.told, "Any agent paused before that stays paused.")
 		}
 	}
 	return m.read(true)
+}
+
+// openCount is n agents and their verb.
+func openCount(n int) string {
+	if n == 1 {
+		return "1 agent is"
+	}
+	return strconv.Itoa(n) + " agents are"
 }
 
 // stopRows is how many rows of the stop's screen select.
@@ -353,9 +362,6 @@ func (m *Model) stopPanel() []widgets.PanelRow {
 		run, they, cant = "an agent runs", "it makes", "It can't"
 	}
 	var rows []widgets.PanelRow
-	if s.changed {
-		rows = append(m.wrap("What runs changed, so nothing was stopped.", false), widgets.PanelRow{})
-	}
 	rows = append(rows, m.wrap("The Engine can't stop while "+run+": "+s.in+".", false)...)
 	rows = append(rows, m.wrap("Without it, every tool call "+they+" is refused.", false)...)
 	if s.why != "" {
@@ -387,7 +393,11 @@ func (m *Model) stopTyping() []widgets.PanelRow {
 	for _, l := range says {
 		rows = append(rows, m.wrap(l, false)...)
 	}
-	rows = append(rows, widgets.PanelRow{}, widgets.PanelRow{Text: "Type " + m.stopWord() + " to go on: " + m.stop.text + "▏"})
+	rows = append(rows, widgets.PanelRow{})
+	if m.stop.changed {
+		rows = append(rows, m.wrap("What runs changed, so nothing was stopped: now "+openCount(m.stop.n)+" open.", false)...)
+	}
+	rows = append(rows, widgets.PanelRow{Text: "Type " + m.stopWord() + " to go on: " + m.stop.text + "▏"})
 	return slices.Concat(rows, m.runsRow(stopLine(m.stop.n)))
 }
 
@@ -428,11 +438,16 @@ func (m *Model) stopScopes() []keys.Scope {
 	return []keys.Scope{keys.Chosen, keys.All}
 }
 
-// onStop is whether ↵ on the page open opens the stop: a person's app, with
-// the page's Stop row in sight.
+// onStop is whether ↵ on the page open opens the stop: a person's app, on the
+// page's Stop row.
 func (m *Model) onStop() bool {
+	return m.hand != nil && m.ctx != nil && m.src != nil && m.engineRow() == 0 && m.pageOn()
+}
+
+// pageOn is whether the row of the page open that selects is in sight.
+func (m *Model) pageOn() bool {
 	p := m.page()
-	if m.screen != ScreenMac || p == nil || m.hand == nil || m.ctx == nil || m.src == nil {
+	if m.screen != ScreenMac || p == nil {
 		return false
 	}
 	at := slices.IndexFunc(m.pageRows(p), func(r widgets.PanelRow) bool { return r.Sel })

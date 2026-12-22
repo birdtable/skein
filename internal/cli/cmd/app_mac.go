@@ -1,7 +1,7 @@
 package cmd
 
 // What the app's This computer screen reads: the Engine, the accounts, the disk,
-// the job slots, the policy floor and the permission modes, each as the machine reports it, and unread, never 0, where it
+// the job slots, the databases, the policy floor and the permission modes, each as the machine reports it, and unread, never 0, where it
 // could not be read (R5). None of it asks for a login (R6), and all but the
 // Engine's own row read with the Engine down.
 
@@ -32,7 +32,7 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 		return []tui.MacRow{{Name: "This computer", Unread: s.unread}}
 	}
 	now := time.Now()
-	rows := []tui.MacRow{s.engineRow(ctx, now), s.accountsRow(ctx), s.diskRow(), s.slotsRow(now)}
+	rows := []tui.MacRow{s.engineRow(ctx, now), s.accountsRow(ctx), s.diskRow(), s.slotsRow(now), s.dataRow(ctx, now)}
 	return append(rows, s.policyRows()...) //nolint:contextcheck // the registry bounds its own wait on the Engine
 }
 
@@ -53,7 +53,11 @@ func (s *appSource) engineRow(ctx context.Context, now time.Time) tui.MacRow {
 		}
 		r.Text, r.Page = "running since "+clockWords(got.Run().StartedAt, now), enginePage(got, now)
 	case tui.EngineNeverRan, tui.EngineDown:
-		r.Text = "isn't running · skein engine start"
+		// what needs it, and so whether that is a fault, the app says
+		r.Down = true
+		if !unitInstalled(ctx) {
+			r.Page = &tui.MacPage{Lines: []tui.MacLine{{}, {Text: "Start at login   off · it stops by itself when nothing needs it"}}}
+		}
 	case tui.EngineOther:
 		r.Text = "runs another version · skein engine restart"
 	case tui.EngineUnread:
@@ -77,7 +81,7 @@ func clockWords(at, now time.Time) string {
 // row it gave no answer for is left out.
 func enginePage(got engine.Looked, now time.Time) *tui.MacPage {
 	run := got.Run()
-	var lines []tui.MacLine
+	lines := []tui.MacLine{{Start: true}}
 	row := func(name, says string) {
 		lines = append(lines, tui.MacLine{Text: fmt.Sprintf("%-17s%s", name, says)})
 	}
@@ -443,7 +447,7 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 	if f == nil {
 		return tui.MacRow{Name: name, Text: "none: no fleet's agents take one"}
 	}
-	doctor, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Setup+" --apply"
+	checks, setup := names.Tool+" "+names.Doctor, names.Tool+" "+names.Setup+" --apply"
 	lines := []tui.MacLine{
 		{Text: "A settings file Claude reads before any other. It holds for every Claude session on this computer, skein's or not:"},
 		{Text: "· only the hooks in managed settings run"},
@@ -463,12 +467,12 @@ func floorRow(f *DoctorFloor, bypass int) tui.MacRow {
 		r.Text = setup + " writes it"
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "To put it in place", Head: true}, tui.MacLine{Text: setup + " writes it at " + f.Path})
 	default:
-		r.Text = "a person places it · ↵ says how"
+		r.Text = "optional, a person places it · ↵ says how"
 		lines = append(lines, tui.MacLine{}, tui.MacLine{Text: "To put it in place", Head: true},
-			tui.MacLine{Text: doctor + " prints it. A person with admin rights saves it at " + f.Path},
+			tui.MacLine{Text: checks + " prints it. A person with admin rights saves it at " + f.Path},
 			tui.MacLine{}, tui.MacLine{Text: "To let skein write it", Head: true}, tui.MacLine{Text: "set write = true under [floor] in machine.toml"})
 	}
-	r.Page = &tui.MacPage{Lines: lines, Typed: doctor}
+	r.Page = &tui.MacPage{Lines: lines, Typed: checks}
 	return r
 }
 

@@ -172,7 +172,7 @@ func (m *Model) move(a keys.Action) {
 	case ScreenStarting:
 		m.run.sel = keys.Selection{Row: m.run.sel}.Move(a, m.runRows(), 1).Row
 	case ScreenFleet:
-		m.act = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row
+		m.act, m.placed = keys.Selection{Row: m.act}.Move(a, m.acts(), 1).Row, true
 	case ScreenFleets:
 		m.sel, m.placed = keys.Selection{Row: m.sel}.Move(a, len(m.picks()), 1).Row, true
 	case ScreenMac:
@@ -213,6 +213,9 @@ func (m *Model) open() tea.Cmd {
 	case ScreenStop:
 		return m.chooseStop()
 	case ScreenMac:
+		if m.onEngine() {
+			return m.startEngine()
+		}
 		if m.onStop() {
 			return m.openStop()
 		}

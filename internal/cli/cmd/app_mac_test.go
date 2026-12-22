@@ -102,7 +102,7 @@ func TestThePolicyFloorSaysWhoPlacesIt(t *testing.T) {
 		row, page string
 		lacks     string
 	}{
-		{&DoctorFloor{Path: path}, 4, "a person places it · ↵ says how", "A person with admin rights saves it at " + path, "is turned off"},
+		{&DoctorFloor{Path: path}, 4, "optional, a person places it · ↵ says how", "A person with admin rights saves it at " + path, "is turned off"},
 		{&DoctorFloor{Path: path, Writes: true}, 0, "skein setup --apply writes it", "skein setup --apply writes it at " + path, "To let skein write it"},
 		{&DoctorFloor{}, 0, "none: skein knows no place for it on this system", "so it writes none", "To put it in place"},
 		{nil, 0, "none: no fleet's agents take one", "", "To put it in place"},
@@ -181,6 +181,51 @@ func TestTheEnginesPageSaysWhatKeepsItUp(t *testing.T) {
 		for _, w := range c.want {
 			if !strings.Contains(text, w) {
 				t.Errorf("the page lacks %q:\n%s", w, text)
+			}
+		}
+	}
+}
+
+// Data says how much the databases take together and how old the oldest of
+// their newest backups is; a size or a backup nobody read is counted apart,
+// and a database with none is said to have none.
+//
+// What it costs when this fails: one fleet's backup from an hour ago hides
+// another's that was never made, or an unread size reads as 0.
+func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	ago := func(h int) time.Time { return now.Add(-time.Duration(h) * time.Hour) }
+	sizes := []spec.DatabaseGrowth{{Database: "fleet-acme", Bytes: 1 << 30, At: ago(4)}, {Database: "machine", Bytes: 1 << 29, At: ago(2)}}
+	taken := func(acme, machine spec.DatabaseBackup) backupsRead {
+		return backupsRead{found: map[string]spec.DatabaseBackup{"fleet-acme": acme, "machine": machine}}
+	}
+	unreadSize := []spec.DatabaseGrowth{sizes[0], {Database: "machine", Unread: "it is locked"}}
+	for name, c := range map[string]struct {
+		sizes []spec.DatabaseGrowth
+		b     backupsRead
+		row   string
+		page  []string
+	}{
+		"both":        {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Taken: ago(9)}), "1.5 GiB · backed up 9 hours ago", []string{"acme            1.0 GiB     backed up 3 hours ago", "this computer   512 MiB     backed up 9 hours ago", "the oldest here 4 hours ago"}},
+		"one never":   {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{}), "1.5 GiB · backed up 3 hours ago · 1 never backed up", []string{"512 MiB     never backed up"}},
+		"never":       {sizes, taken(spec.DatabaseBackup{}, spec.DatabaseBackup{}), "1.5 GiB · never backed up", nil},
+		"one unread":  {sizes, taken(spec.DatabaseBackup{Taken: ago(3)}, spec.DatabaseBackup{Error: "no such folder"}), "1.5 GiB · backed up 3 hours ago · 1 backup unread", []string{"its backup is unread: no such folder"}},
+		"none set":    {sizes, backupsRead{none: true}, "1.5 GiB · no backup is set", []string{"under [backup] in machine.toml"}},
+		"all unread":  {sizes, backupsRead{unread: "no answer"}, "1.5 GiB · backups unread: no answer", []string{"The backups are unread: no answer"}},
+		"size unread": {unreadSize, backupsRead{none: true}, "1.0 GiB and 1 database unread · no backup is set", []string{"this computer   size unread: it is locked"}},
+		"no size":     {nil, backupsRead{none: true}, "not measured yet", nil},
+	} {
+		r := dataRowOf(c.sizes, c.b, now)
+		if r.Text != c.row {
+			t.Errorf("%s: the row says %q, not %q", name, r.Text, c.row)
+		}
+		if len(c.sizes) == 0 {
+			continue
+		}
+		for _, w := range c.page {
+			if text := pageText(r.Page); !strings.Contains(text, w) {
+				t.Errorf("%s: the page lacks %q:\n%s", name, w, text)
 			}
 		}
 	}

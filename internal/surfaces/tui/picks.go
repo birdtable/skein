@@ -9,7 +9,7 @@ type pick struct{ need, fleet int }
 // down, what needs you, then the fleets.
 func (m *Model) picks() []pick {
 	out := make([]pick, 0, 1+len(m.world.Needs)+len(m.world.Fleets))
-	if m.world.Engine == EngineDown {
+	if m.engineRow() == 1 {
 		out = append(out, pick{need: -1, fleet: -1})
 	}
 	for i := range m.world.Needs {

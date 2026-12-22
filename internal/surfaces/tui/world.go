@@ -37,6 +37,7 @@ type World struct {
 	// none is known, and EngineDownAt when: zero where that was not said.
 	EngineEnded  string
 	EngineDownAt time.Time
+	EngineRested bool // it stopped by itself, with nothing to do
 	Fleets       []Fleet
 	// Unread is why the fleets skein knows could not be read, the cause alone:
 	// never an empty list that reads as none.
@@ -123,15 +124,15 @@ type Fleet struct {
 // longer. The command wires it; a test hands in a world.
 type Source func(ctx context.Context, counts bool) World
 
-// engineWord is the brand line's word on the Engine: "" while it is up or has
-// never run, so a newcomer never meets the word until it matters.
+// engineWord is the brand line's word on the Engine: "" while it is up, at rest
+// or has never run, so a newcomer never meets the word until it matters.
 func (w World) engineWord() string {
 	switch w.Engine {
 	case EngineUp, EngineNeverRan:
 		return ""
 	case EngineDown:
-		if w.atRest() {
-			return "Engine not running"
+		if w.atRest() || w.counting() {
+			return ""
 		}
 		return "Engine down"
 	case EngineOther:

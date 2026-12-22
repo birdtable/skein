@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +29,9 @@ type MacRow struct {
 	// Page is what ↵ on the row opens, nil for a row that opens nothing,
 	// which the selection skips.
 	Page *MacPage
+	// Down is the Engine's row while it isn't running, whose words, and those
+	// its page opens on, are what of the world needs it.
+	Down bool
 }
 
 // A MacPage is what a row of This computer opens: what the top edge says, its
@@ -45,8 +49,10 @@ type MacPage struct {
 type MacLine struct {
 	Text                 string
 	Head, Attn, Dim, Cut bool
-	// Stop is the row that stops the Engine: what runs is said after its Text.
-	Stop bool
+	// Start is where the Engine's start goes: its row while the Engine is down,
+	// and how it ended. Stop is the row that stops it: what runs is said after
+	// its Text.
+	Start, Stop bool
 }
 
 // A MacSource reads the This computer screen's rows, in the order they are drawn.
@@ -95,17 +101,70 @@ func (m *Model) readMac(opening int) tea.Cmd {
 // seeMac takes the rows read, and asks for them again after readEvery while
 // the opening that asked is on show.
 func (m *Model) seeMac(msg macMsg) tea.Cmd {
-	m.mac = msg.rows
+	m.macRead = msg.rows
 	if m.screen != ScreenMac || msg.opening != m.macOpening {
 		return nil
 	}
 	return tea.Tick(readEvery, func(time.Time) tea.Msg { return macTickMsg{opening: msg.opening} })
 }
 
+// macShown is This computer's rows as they are drawn: as read, the Engine's by
+// what needs it while it isn't running.
+func (m *Model) macShown() []MacRow {
+	out := slices.Clone(m.macRead)
+	for i, r := range out {
+		if r.Down {
+			out[i] = m.engineDownRow(r)
+		}
+	}
+	return out
+}
+
+// engineDownRow is r, the Engine's row while it isn't running: down where an
+// agent is open or nobody could tell, and else at rest, which is no fault.
+// Whether a start waits is in the Engine's own record, so only one that
+// stopped by itself is said to be needed by nothing (R5).
+func (m *Model) engineDownRow(r MacRow) MacRow {
+	w, page := m.world, MacPage{Typed: asTyped([]string{names.Engine})}
+	var top []MacLine
+	switch n := w.open(); {
+	case w.Engine == EngineNeverRan:
+		r.Text, page.Edge = "not running · none has run on this computer yet", wordNotRunning
+		top = []MacLine{{Text: "No Engine has run on this computer yet. Starting an agent starts it."}}
+	case w.Engine != EngineDown || w.counting():
+		r.Text, page.Edge = wordNotRunning, wordNotRunning
+		top = []MacLine{{Start: true}}
+	case w.atRest() && w.EngineRested:
+		r.Text, page.Edge = "not running · nothing needs it now", wordNotRunning
+		top = []MacLine{{Text: "Resting: nothing needs it. Starting an agent starts it."}, {Text: w.EngineEnded}}
+	case w.atRest():
+		r.Text, page.Edge = "not running · no agent is open", wordNotRunning
+		top = []MacLine{{Text: "No agent is open. Whether a start waits is unread until the Engine runs. Starting an agent starts it."}, {Text: w.EngineEnded}}
+	case n > 0:
+		r.Text, r.Attn, page.Edge = "down · "+strconv.Itoa(n)+" agents' tool calls are refused", true, "down"
+		if n == 1 {
+			r.Text = "down · 1 agent's tool calls are refused"
+		}
+		top = []MacLine{{Start: true}}
+	default:
+		r.Text, page.Edge = "not running · whether any agent is open is unread", wordNotRunning
+		top = []MacLine{{Start: true}}
+	}
+	page.Lines = top
+	if r.Page != nil {
+		page.Lines = slices.Concat(top, r.Page.Lines)
+	}
+	r.Page = &page
+	return r
+}
+
+// wordNotRunning is the Engine, down, where that is no fault.
+const wordNotRunning = "not running"
+
 // macOpens is the rows that open, by name, in order.
 func (m *Model) macOpens() []string {
 	var out []string
-	for _, r := range m.mac {
+	for _, r := range m.macShown() {
 		if r.Page != nil {
 			out = append(out, r.Name)
 		}
@@ -141,7 +200,7 @@ func (m *Model) moveMac(a keys.Action) {
 
 // page is the page on show, nil for the rows themselves.
 func (m *Model) page() *MacPage {
-	for _, r := range m.mac {
+	for _, r := range m.macShown() {
 		if m.macPage != "" && r.Name == m.macPage {
 			return r.Page
 		}
@@ -159,7 +218,7 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 	p := m.page()
 	if p == nil {
 		why := wordUnread
-		for _, r := range m.mac {
+		for _, r := range m.macShown() {
 			if r.Name == m.macPage && r.Unread != "" {
 				why = wordUnread + ": " + r.Unread
 			}
@@ -167,7 +226,7 @@ func (m *Model) macPanel() (title, edge string, rows []widgets.PanelRow) {
 		return title, "", m.wrap(why, true)
 	}
 	rows = m.pageRows(p)
-	if !m.onStop() {
+	if !m.pageOn() {
 		for i := range rows {
 			rows[i].Sel = false // out of sight, it would move the page to itself
 		}
@@ -193,7 +252,7 @@ func (m *Model) macScopes() []keys.Scope {
 	} else if m.pageOver() > 0 {
 		out = append(out, keys.Rows)
 	}
-	if m.onStop() {
+	if m.onStop() || m.canStartEngine() {
 		out = append(out, keys.Move)
 	}
 	return out
@@ -211,7 +270,9 @@ func (m *Model) macKeys() []widgets.Key {
 		if m.pageOver() > 0 {
 			out = append(out, move)
 		}
-		if m.onStop() {
+		if m.canStartEngine() {
+			out = append(out, widgets.Key{Cap: "↵", Words: names.Start})
+		} else if m.onStop() {
 			out = append(out, widgets.Key{Cap: "↵", Words: names.Stop})
 		}
 		return out
@@ -225,8 +286,14 @@ func (m *Model) macKeys() []widgets.Key {
 func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
 	var rows []widgets.PanelRow
 	for _, l := range p.Lines {
+		if l.Start {
+			if e := m.engineRows(true); len(e) > 0 {
+				rows = append(append(rows, e...), widgets.PanelRow{})
+			}
+			continue
+		}
 		if l.Stop {
-			rows = append(rows, widgets.PanelRow{Text: l.Text + m.stopWords(), Sel: m.hand != nil})
+			rows = append(rows, widgets.PanelRow{Text: l.Text + m.stopWords(), Sel: m.hand != nil && m.engineRow() == 0})
 			continue
 		}
 		if l.Text == "" || l.Head || l.Cut {
@@ -245,15 +312,15 @@ func (m *Model) pageRows(p *MacPage) []widgets.PanelRow {
 // macRows is the This computer screen: a row each topic, its name in one column.
 // Until the first reading it says it is reading.
 func (m *Model) macRows() []widgets.PanelRow {
-	if len(m.mac) == 0 {
+	if len(m.macRead) == 0 {
 		return []widgets.PanelRow{{}, {Text: wordReading, Dim: true}}
 	}
 	name := 0
-	for _, r := range m.mac {
+	for _, r := range m.macShown() {
 		name = max(name, ansi.StringWidth(r.Name))
 	}
 	on, rows := m.macOn(), []widgets.PanelRow{{}}
-	for _, r := range m.mac {
+	for _, r := range m.macShown() {
 		text := r.Text
 		if r.Unread != "" {
 			text = "unread: " + r.Unread

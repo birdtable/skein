@@ -60,7 +60,7 @@ type Model struct {
 	opened        *Hit                // the agent the person opened from the filter
 	warned        map[string][]string // each fleet's warnings a person has seen
 	macSrc        MacSource
-	mac           []MacRow // the This computer screen, as last read
+	macRead       []MacRow // the This computer screen, as last read
 	macSel        string   // the row of This computer selected, by name
 	macPage       string   // the row whose page is open, "" for the rows
 	macTop        int      // how many lines of that page are scrolled past
@@ -113,7 +113,7 @@ func (m *Model) Showing(w World) *Model {
 // person moves it, it opens on the oldest need, which the first world with its
 // counts says, else on this folder's fleet, the first listed.
 func (m *Model) see(w World) {
-	was, need, action := m.selKey(), m.needKey(), m.action()
+	was, need, action, fresh := m.selKey(), m.needKey(), m.action(), !m.placed
 	w.Fleets = inOrder(w.Fleets)
 	m.world, m.seen = w, true
 	switch at := slices.IndexFunc(m.picks(), func(p pick) bool { return m.keyOf(p) == was }); {
@@ -124,7 +124,9 @@ func (m *Model) see(w World) {
 	}
 	m.sel = min(max(m.sel, 0), max(len(m.picks())-1, 0))
 	needs := w.needsOf(m.fleet)
-	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); at >= 0 {
+	if at := slices.IndexFunc(needs, func(n Need) bool { return n.key() == need }); fresh {
+		m.act = 0
+	} else if at >= 0 {
 		m.act = m.engineRow() + at
 	} else if action >= 0 {
 		m.act = m.engineRow() + len(needs) + action

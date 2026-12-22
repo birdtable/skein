@@ -102,15 +102,14 @@ func TestAnEngineAtRestIsNoFault(t *testing.T) {
 	}
 	m := New(widgets.Look{Plain: true}).OpenHere().Showing(w)
 	f := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
-	if !strings.Contains(f, "The Engine isn't running, and nothing needs it now.") || !strings.Contains(f, "$ skein engine start --apply") || strings.Contains(f, "↵") || strings.Contains(f, "Engine down") {
-		t.Errorf("an Engine at rest reads as a fault, or ↵ is offered with no hand:\n%s", f)
+	fleets := uitest.Run(uitest.ModelScreen(m), 80, 24, "esc").Frame
+	if strings.Contains(f+fleets, "Engine") {
+		t.Errorf("an Engine at rest is spoken of:\n%s\n%s", f, fleets)
 	}
-	if pressed(m) != nil {
-		t.Error("↵ with no hand starts the Engine")
-	}
+	m.openFleet("acme")
 	w.Fleets[2].Unread = 1
 	m.Showing(w)
-	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; strings.Contains(f, "nothing needs it") || !strings.Contains(f, "Whether any agent is open is unread.") {
+	if f = uitest.Run(uitest.ModelScreen(m), 80, 24).Frame; !strings.Contains(f, "Start the Engine") || !strings.Contains(f, "Whether any agent is open is unread.") {
 		t.Errorf("with an agent nobody read the Engine is said to rest:\n%s", f)
 	}
 }
@@ -170,6 +169,52 @@ func TestHowLongTheEngineWasDown(t *testing.T) {
 	} {
 		if got := wasDown(c.from, c.to); got != c.want {
 			t.Errorf("down from %v to %v says %q, want %q", c.from, c.to, got, c.want)
+		}
+	}
+}
+
+// This computer alone says that the Engine isn't running: at rest, that
+// nothing needs it, only where it stopped by itself; with agents open, that
+// their tool calls are refused, and its page starts it.
+//
+// What it costs when this fails: a normal morning reads as a fault, or the
+// page about the Engine is the one with no way to start it.
+func TestThisComputerSaysTheEngineIsNotRunning(t *testing.T) {
+	t.Parallel()
+	rest := fourFleets()
+	rest.Engine, rest.EngineEnded, rest.EngineRested = EngineDown, "It stopped by itself at 11:45, after 5 minutes with nothing to do.", true
+	for i := range rest.Fleets {
+		rest.Fleets[i].Running = 0
+	}
+	stopped, open := rest, fourFleets()
+	stopped.EngineRested, stopped.EngineEnded = false, "A command stopped it at 11:45."
+	open.Engine = EngineDown
+	for _, c := range []struct {
+		w     World
+		row   string
+		page  []string
+		start bool
+	}{
+		{rest, "not running · nothing needs it now", []string{"Resting: nothing needs it. Starting an agent starts it.", "It stopped by itself at 11:45", "Start at login"}, false},
+		{stopped, "not running · no agent is open", []string{"Whether a start waits is unread", "A command stopped it at 11:45."}, false},
+		{open, "down · 10 agents' tool calls are refused", []string{"▌› Start the Engine", "$ skein engine start --apply", "↵  start"}, true},
+	} {
+		h := &recordingHand{dids: []Did{{OK: true, Says: "the Engine is up"}}}
+		m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return c.w }).Showing(c.w).Acting(h).
+			ReadingMac(func(context.Context) []MacRow {
+				return []MacRow{{Name: "Engine", Down: true, Page: &MacPage{Lines: []MacLine{{Text: "Start at login   off"}}}}}
+			})
+		s := uitest.ModelScreen(m)
+		has(t, uitest.Run(s, 80, 24, "m").Frame, c.row)
+		f := uitest.Run(s, 80, 24, "enter").Frame
+		has(t, f, c.page...)
+		run := pressed(m)
+		if (run != nil) != c.start || strings.Contains(f, "Start the Engine") != c.start {
+			t.Errorf("%s: ↵ starts the Engine %v, want %v:\n%s", c.row, run != nil, c.start, f)
+		}
+		if run != nil {
+			m.Update(run())
+			has(t, m.View(), "Engine up in 0.0 s.")
 		}
 	}
 }

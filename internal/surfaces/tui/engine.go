@@ -38,9 +38,11 @@ const flagApply = "--apply"
 func engineLine() []string { return []string{names.Engine, names.Start, flagApply} }
 
 // engineRow is 1 where the first row starts the Engine, else 0: how many rows
-// are above what needs you, on Fleets and on an overview.
+// are above what needs you, on Fleets and on an overview. An Engine at rest
+// has none, since starting an agent starts it, and neither has one until what
+// runs was read.
 func (m *Model) engineRow() int {
-	if m.world.Engine == EngineDown {
+	if m.world.Engine == EngineDown && !m.world.atRest() && !m.world.counting() {
 		return 1
 	}
 	return 0
@@ -51,6 +53,9 @@ func (m *Model) onEngine() bool {
 	at := m.act
 	if m.screen == ScreenFleets {
 		at = m.sel
+	}
+	if m.screen == ScreenMac {
+		return m.engineRow() == 1 && m.pageOn()
 	}
 	return (m.screen == ScreenFleets || m.screen == ScreenFleet) && m.engineRow() == 1 && at == 0
 }
@@ -96,6 +101,10 @@ func (m *Model) startedEngine(msg engineMsg) tea.Cmd {
 	}
 	m.world.Engine = EngineUp // until the next reading says for itself
 	m.sel, m.act = max(m.sel-1, 0), max(m.act-1, 0)
+	if m.screen == ScreenMac {
+		m.macOpening++ // its rows are read again now, and once
+		return tea.Batch(m.read(true), m.readMac(m.macOpening))
+	}
 	return m.read(true)
 }
 
@@ -133,21 +142,18 @@ func (m *Model) engineRows(sel bool) []widgets.PanelRow {
 	}
 	rows = append(rows, widgets.PanelRow{Text: label, Sel: sel})
 	rows = append(rows, m.wrap("$ "+asTyped(engineLine()), true)...)
-	return append(rows, m.wrap(m.world.engineDown(), m.world.atRest())...)
+	return append(rows, m.wrap(m.world.engineDown(), false)...)
 }
 
 // engineDown is what the Engine's being down stops: with agents open every
-// tool call of theirs, with none nothing, and where that was not read, that.
+// tool call of theirs, and where that was not read, that.
 func (w World) engineDown() string {
 	ended := ""
 	if w.EngineEnded != "" {
 		ended = " " + w.EngineEnded
 	}
-	switch n := w.open(); {
-	case n > 0:
+	if n := w.open(); n > 0 {
 		return "The Engine is down." + ended + " Until it's back, every tool call " + openAgents(n) + " makes is refused and no note reaches them."
-	case w.atRest():
-		return "The Engine isn't running, and nothing needs it now." + ended
 	}
 	return "The Engine isn't running." + ended + " Whether any agent is open is unread."
 }
@@ -159,6 +165,9 @@ func openAgents(n int) string {
 	}
 	return "any of the " + strconv.Itoa(n) + " open agents"
 }
+
+// counting is whether what runs is still being read.
+func (w World) counting() bool { return !w.Counted && w.Unread == "" }
 
 // atRest is whether the Engine is down with every agent of every fleet read
 // and none open, which is no fault; one nobody read keeps it from being said

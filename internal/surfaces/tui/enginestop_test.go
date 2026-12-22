@@ -72,7 +72,7 @@ func TestStoppingTheEngineAsksByTypingTheCount(t *testing.T) {
 		t.Fatalf("half the words ran %q", h.ran)
 	}
 	f = uitest.Run(s, 80, 24, "space", "6", "enter").Frame
-	has(t, f, "The Engine is stopped until skein engine start.", "The agents are paused.")
+	has(t, f, "6 agents are paused and the Engine is stopped.")
 	if want := []string{"engine stop --park-first --apply"}; !slices.Equal(h.ran, want) {
 		t.Errorf("it ran %q, not %q", h.ran, want)
 	}
@@ -88,7 +88,7 @@ func TestStoppingTheEngineWithNothingOpenAsksNothing(t *testing.T) {
 	m, s := stopModel(t, h, openWorld(0, 0))
 	has(t, m.View(), "nothing runs, so nothing is lost")
 	f := uitest.Run(s, 80, 24, "enter").Frame
-	has(t, f, "The Engine is stopped until skein engine start.")
+	has(t, f, "The Engine is stopped. The next command that needs it starts it.")
 	if strings.Contains(f, "paused") || !slices.Equal(h.ran, []string{"engine stop --apply"}) {
 		t.Errorf("it ran %q:\n%s", h.ran, f)
 	}
@@ -117,7 +117,7 @@ func TestTheEngineIsNotStoppedOnAnOldOrUnreadCount(t *testing.T) {
 		then  *World // what runs once keys were pressed, before one more ↵
 		want  []string
 	}{
-		{"changed", Pausable{N: 6}, openWorld(4, 2), typed, openWorld(5, 0), []string{"What runs changed, so nothing was stopped.", "5 in acme.", "▌› Keep it running"}},
+		{"changed", Pausable{N: 6}, openWorld(4, 2), typed, openWorld(5, 0), []string{"What runs changed, so nothing was stopped: now 5 agents are open.", "Type stop 5 to go on"}},
 		{"unread fleet", Pausable{N: 4}, unreadFleet, stop, nil, []string{"The Engine wasn't stopped: what runs in shop couldn't be read: its"}},
 		{"unread agent", Pausable{N: 6}, unreadAgent, stop, nil, []string{"what 1 of acme's agents does couldn't be read"}},
 		{"unread at the end", Pausable{N: 6}, openWorld(4, 2), typed, unreadFleet, []string{"The Engine wasn't stopped: what runs in shop"}},
@@ -131,7 +131,7 @@ func TestTheEngineIsNotStoppedOnAnOldOrUnreadCount(t *testing.T) {
 			_, s := stopModel(t, h, &w)
 			f := uitest.Run(s, 80, 24, c.keys...).Frame
 			if c.then != nil {
-				w = *c.then
+				w, h.can.N = *c.then, c.then.open()
 				f = uitest.Run(s, 80, 24, "enter").Frame
 			}
 			has(t, f, c.want...)
