@@ -234,7 +234,7 @@ jobs:
       # their own reach and honour CI_FULL.
       extra-checks: >-
         [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**"]},
-        {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}]
+        {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests"}, {"task": "ci-os-files"}]
 
   # The one required check: red when the call was to run and any part of it was not green, and on a
   # push to a ready drain without ci:full, whose call is skipped and would pass as green. On a drain
