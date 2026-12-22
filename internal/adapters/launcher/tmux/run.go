@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -54,6 +55,8 @@ func run(ctx context.Context, path string, argv []string, limit time.Duration, m
 	defer cancel()
 	c := exec.CommandContext(ctx, path, argv[1:]...) //nolint:gosec // argv, of the one program Exec runs
 	c.Stdin = nil
+	e := environ.From(ctx)
+	c.Dir, c.Env = e.Dir(), e.List()
 	var out, errOut bytes.Buffer
 	c.Stdout, c.Stderr = &out, &errOut
 	c.WaitDelay = time.Second
