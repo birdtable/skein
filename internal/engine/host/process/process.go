@@ -315,7 +315,7 @@ func runWorkers(ctx context.Context, c Config, fl *Fleets, answer func(fleet, wh
 	w := c.Workers
 	fl.keeping = w.Keeping
 	w.Ended = func(f spec.Fleet, why string) { answer(f.Name, why) }
-	w.Fleets = fl.Workers
+	w.Fleets, w.Moved = fl.Workers, fl.listed
 	if list := listOf(c, fl); list != nil {
 		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }
 		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(read, said(c.Say)); return fl.Workers() }

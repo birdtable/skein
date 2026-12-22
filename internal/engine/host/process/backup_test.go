@@ -103,8 +103,8 @@ func TestALetGoWaitsForABackupAndWritesDoNot(t *testing.T) {
 	}
 }
 
-// A fleet taken off the list while a copy runs is let go at a later
-// reading, and the reading itself does not wait for the copy.
+// A fleet taken off the list while a copy runs is let go at the reading
+// the copy's end wakes, and the reading itself does not wait for the copy.
 //
 // What it costs when this fails: a database is closed under its own copy,
 // or every fleet's worker goes unread for as long as a backup takes.
@@ -118,12 +118,19 @@ func TestAFleetOffTheListIsLetGoAfterABackup(t *testing.T) {
 	done := make(chan []spec.DatabaseBackup, 1)
 	go func() { done <- f.Backup(t.Context(), "/b", 1) }()
 	<-c.begun
+	woken(f) // the owning's
 	f.follow(none, quiet)
 	if slices.Contains(o.said(), "close acme") || len(f.Owned()) != 1 {
 		t.Errorf("let go under a running backup: %v", o.said())
 	}
+	if woken(f) {
+		t.Error("the reading is woken while the backup still runs")
+	}
 	close(c.gate)
 	<-done
+	if !woken(f) {
+		t.Error("the backup's end does not wake the reading that lets the fleet go")
+	}
 	f.follow(none, quiet)
 	if !slices.Contains(o.said(), "close acme") || len(f.Owned()) != 0 {
 		t.Errorf("not let go after the backup: %v", o.said())
