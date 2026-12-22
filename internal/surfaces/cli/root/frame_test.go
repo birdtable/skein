@@ -366,10 +366,11 @@ func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
 
 // A short word is offered the commands it begins or begins like, one edit
 // away or two, and not one that is as many edits away and nothing like it:
-// data is two from sta. A word a command names as its own is offered it.
+// data is two from sta. A word a command names as its own is offered it, and
+// an empty word, as an unset variable gives, is offered none.
 //
 // What it costs when this fails: a typo of three letters is answered with
-// commands that have nothing to do with it.
+// commands that have nothing to do with it, or skein "" panics.
 func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) {
 	r := newRoot("", "")
 	for typed, want := range map[string]string{
@@ -381,6 +382,9 @@ func TestAShortTypoIsOfferedNoCommandUnlikeIt(t *testing.T) {
 		if err := unknownCommand(r, []string{typed}); err == nil || !strings.HasSuffix(err.Error(), ". "+want) {
 			t.Errorf("skein %s: %v, want %q", typed, err, want)
 		}
+	}
+	if err := unknownCommand(r, []string{""}); err == nil || strings.Contains(err.Error(), "Did you mean") {
+		t.Errorf("skein \"\": %v, want it unknown, with no command offered", err)
 	}
 }
 
