@@ -32,7 +32,7 @@ import (
 
 // Path is the one path the port answers, the event and an entry's guard
 // word after it: POST Path/<event> or Path/<event>/<guard>.
-const Path = "/hook"
+const Path = spec.HookPortPath
 
 // maxPayload is the most bytes a hook's payload may hold: a tool call's
 // input whole, as the socket's hook call takes it.

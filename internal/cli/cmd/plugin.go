@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/httphook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -105,6 +106,8 @@ type DoctorPlugin struct {
 	Machine    string            `json:"machine,omitempty"`
 	Unread     string            `json:"unread,omitempty"`
 	Candidates []DoctorCandidate `json:"candidates"`
+	// HTTPHook is how [engine] http_hook stands, in words.
+	HTTPHook string `json:"http_hook"`
 }
 
 // DoctorCandidate is a candidate binary's own plugin.
@@ -117,7 +120,7 @@ type DoctorCandidate struct {
 // readPlugins reads which skein the machine's plugin and each candidate's
 // run.
 func readPlugins(d paths.Dirs) DoctorPlugin {
-	r := DoctorPlugin{Candidates: []DoctorCandidate{}}
+	r := DoctorPlugin{Candidates: []DoctorCandidate{}, HTTPHook: httpHookWords(d)}
 	r.Installed, r.From = installedSkein(d)
 	dir, err := pluginDir(d)
 	if err != nil {
@@ -132,6 +135,9 @@ func readPlugins(d paths.Dirs) DoctorPlugin {
 	}
 	own, _ := filepath.Glob(dir + "-*")
 	for _, d := range own {
+		if httphook.IsFolder(d) {
+			continue // a candidate's own, listed by the plugin beside it
+		}
 		p, err := pluginRuns(d)
 		if err != nil {
 			continue

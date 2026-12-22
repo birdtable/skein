@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/httphook"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/domain/brief"
@@ -77,15 +79,25 @@ func (st starting) Env(subagentModel string) map[string]string {
 	return env
 }
 
-func (st starting) Plugin() (string, error) {
+func (st starting) Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (string, map[string]string, error) {
 	pd, _, err := startPlugin(st.fl.Dirs)
 	if err != nil {
-		return "", nil //nolint:nilerr // no folder for a plugin is a start without one
+		return "", nil, nil //nolint:nilerr // no folder for a plugin is a start without one
 	}
 	if _, err := os.Stat(filepath.Join(pd, ".claude-plugin", "plugin.json")); err != nil {
-		return "", fmt.Errorf("skein's plugin is not at %s: skein setup --apply writes it", pd)
+		return "", nil, fmt.Errorf("skein's plugin is not at %s: skein setup --apply writes it", pd)
 	}
-	return pd, nil
+	c.LaunchContract = strconv.Itoa(brief.Contract)
+	folder, env, err := httphook.Session(httphook.Start{Port: httpHookPort(st.fl.Dirs), State: st.fl.Dirs.State, Caller: c,
+		Remote: lifecycle.Remote(st.fl.Launcher, a.Name), Home: home, Dir: dir, System: floorSystem(),
+		Plugin: pd, Spec: hook.Plugin(skeinPath()), Writer: spec.Wired.Runtime(a.Effective.Runtime).Plugin, Version: runtimeVersion(a.Effective.Runtime)})
+	switch {
+	case err == nil:
+		return folder, env, nil
+	case !errors.Is(err, httphook.ErrOff):
+		ui.Warn("%s asks the Engine by the hook program, not over http: %v", a.Name, err)
+	}
+	return pd, nil, nil
 }
 
 func (st starting) MCP(a plan.Agent, state string) (string, error) {

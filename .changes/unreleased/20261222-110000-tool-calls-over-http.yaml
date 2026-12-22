@@ -1,0 +1,2 @@
+body: '- Tool calls can be asked over http, off unless you turn it on: with `http_hook` set to a port under `[engine]` in machine.toml, Claude Code asks the Engine itself and starts no program for each tool call, about 10 ms less a call on the Windows PC it was measured on. A tool call the Engine does not answer is then always refused, and it is not for a machine shared with accounts you do not trust. `skein engine` and `skein doctor` say how it stands.'
+time: 2026-12-22T11:00:00.000000+00:00

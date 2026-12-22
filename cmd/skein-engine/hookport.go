@@ -14,20 +14,23 @@ import (
 )
 
 // hookPort serves the http hook's port where the machine file under d names
-// one, [engine] http_hook, as it says when the Engine starts, and is nil
-// where it names none or can't be read: off is the default. What stops it is
-// said, and the Engine goes on.
+// one, [engine] http_hook, as it says when the Engine starts, and serves
+// nothing where it names none or can't be read: off is the default. The port
+// it serves is recorded while it does, for a start to read, and a record an
+// Engine that was killed left is dropped first. What stops it is said, and
+// the Engine goes on.
 func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context, door.Decider) {
-	path, err := machine.ConfigPath(d)
-	if err != nil {
-		return nil
-	}
-	c, err := machine.ReadConfig(path)
-	if err != nil || c.Engine.HTTPHookPort() == 0 {
-		return nil
-	}
-	port := c.Engine.HTTPHookPort()
 	return func(ctx context.Context, decider door.Decider) {
+		record := func(port int) {
+			if err := hooktoken.Serving(d.State, port); err != nil {
+				say("%v", err)
+			}
+		}
+		record(0)
+		port := httpHookPort(d)
+		if port == 0 {
+			return
+		}
 		key, err := hooktoken.Key(d.State)
 		if err != nil {
 			say("the http hook is off: %v", err)
@@ -38,6 +41,8 @@ func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context, door
 			say("the http hook is off: %v", err)
 			return
 		}
+		record(port)
+		defer record(0)
 		say("the http hook is on, at %s", hookport.Addr(port))
 		err = hookport.Serve(ctx, l, hookport.Config{Port: port, Key: key, Decider: decider, Runtime: hookask.Runtime, NewID: unsent.NewID,
 			Budget: func(event, guard string) time.Duration {
@@ -47,4 +52,18 @@ func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context, door
 			say("the http hook's port %d stopped: %v", port, err)
 		}
 	}
+}
+
+// httpHookPort is [engine] http_hook as the machine file under d says it, 0
+// where it names no port or can't be read.
+func httpHookPort(d paths.Dirs) int {
+	path, err := machine.ConfigPath(d)
+	if err != nil {
+		return 0
+	}
+	c, err := machine.ReadConfig(path)
+	if err != nil {
+		return 0
+	}
+	return c.Engine.HTTPHookPort()
 }

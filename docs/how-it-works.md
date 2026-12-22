@@ -143,10 +143,31 @@ into an installed unit. A fleet's worker that ends is run again by the Engine af
 (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
 Engine's log, until its fleet is handed over again or the Engine starts again.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
-reads (90 unless set, at least 1). `http_hook` names a port on 127.0.0.1 where the Engine
-answers a session's http hook, each request held to its session's own token; it is off unless
-set, read as the Engine starts, and no session skein starts asks there yet. Starting the Engine at boot with nobody logged in is yours to set up:
+reads (90 unless set, at least 1). `http_hook` has tool calls
+asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
 a login item on macOS, `loginctl enable-linger` on Linux.
+
+**Tool calls over http.** Each tool call starts a small program that asks the Engine about it.
+With `http_hook = 48417` (any free port from 1024) under `[engine]` in machine.toml, Claude
+Code asks the Engine itself, on 127.0.0.1, and starts none. It is off unless set. To turn it on:
+set the port, start the Engine again, run `skein setup --apply`, and start each agent again.
+`skein engine` and `skein doctor` say whether it is on. A session asks this way only where its
+Claude Code is 2.1.295 or later, it runs on this machine, its Bash sandbox is off and no setting
+limits http hooks; any other starts as before, and its start says why.
+
+What it costs, so you can choose:
+- A tool call the Engine does not answer is refused, always. The program waits out an Engine
+  that is starting again, and answers alone where the Engine is only slow; Claude Code's http
+  hook does neither.
+- **Leave it off where other accounts you don't trust use the machine.** Claude Code does not
+  check who answers at the port. While the Engine is down another account can take the port,
+  read a session's token there and let its tool calls through.
+- A session's token is in its settings file, which only your account can read. The agent can
+  read it too, and it speaks for that agent alone. It is not taken back when the session ends:
+  it holds until `engine/hook.key` in skein's state folder is removed and the Engine starts
+  again, after which each agent that asks over http needs a new start.
+- A port you change or remove reaches a session at its next start. Until then it asks at the
+  old one, so start the agents again after the Engine.
 
 **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set, at
 least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker, which the

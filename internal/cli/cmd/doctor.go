@@ -337,6 +337,7 @@ func printDoctor(r DoctorReport) {
 	}
 	con.Log("%s %s", con.Column("machine.toml", 14), con.Note(r.Machine))
 	con.Log("%s %s %s", con.Column("skein", 14), r.Plugin.Installed, con.Note("installed (from "+r.Plugin.From+")"))
+	con.Log("%s %s", con.Column("http hook", 14), con.Note(r.Plugin.HTTPHook))
 	printLocks(r.Locks)
 	printEach(con.Note, "jobs  ", r.Jobs)
 	printAccess(r)

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func newProject(t testing.TB, roster string) *project {
 	dir := t.TempDir()
 	p := &project{file: filepath.Join(dir, "skein.toml"), home: filepath.Join(dir, "home"), claude: t.TempDir(), fake: fakelauncher.New()}
 	if !strings.Contains(roster, "home =") {
-		roster = strings.Replace(roster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = \""+p.home+"\"\n", 1)
+		roster = strings.Replace(roster, "skein = \"0.1\"\n", "skein = \"0.1\"\nhome = "+strconv.Quote(p.home)+"\n", 1)
 	}
 	if err := os.WriteFile(p.file, []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
