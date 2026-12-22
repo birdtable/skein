@@ -96,7 +96,7 @@ func TestCommandsSideBySideEachKeepToTheirOwn(t *testing.T) { //nolint:parallelt
 // note another fleet's did.
 func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) {
 	dryRun(t, false)
-	d := envDirs(t)
+	d := ownDirs(t)
 	t.Setenv("SKEIN_AGENT", "someone-else")
 	for _, who := range []string{"hub", ""} {
 		leftHeld(context.WithValue(t.Context(), actingKey{}, &acting{agent: who, project: "acme"}), d, "acme", "builder-1", "it is held down")

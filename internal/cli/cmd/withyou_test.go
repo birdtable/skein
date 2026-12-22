@@ -69,7 +69,7 @@ func TestAFocusHoldsAgainstTheCommandsOwnCaller(t *testing.T) {
 	t.Cleanup(environ.MustBeCarried())
 	fl := &crew{}
 	fl.Agents = []plan.Agent{{Name: "builder", WithYou: "with you since 10:52Z"}}
-	fl.Dirs, fl.Roster = envDirs(t), &formation.Formation{Project: "acme"}
+	fl.Dirs, fl.Roster = ownDirs(t), &formation.Formation{Project: "acme"}
 	by := func(agent string) context.Context {
 		return context.WithValue(t.Context(), actingKey{}, &acting{agent: agent, project: "acme"})
 	}
