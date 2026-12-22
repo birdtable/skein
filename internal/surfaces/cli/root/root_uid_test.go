@@ -54,7 +54,7 @@ func TestEveryCommandRefusesRoot(t *testing.T) {
 				break
 			}
 		}
-		ui.Died = ""
+		ui.Died.Store(nil)
 		r := newRoot("", "")
 		ran := false
 		var stub func(c *cobra.Command)
@@ -71,8 +71,12 @@ func TestEveryCommandRefusesRoot(t *testing.T) {
 		if ran {
 			t.Errorf("skein %s ran as root", strings.Join(args, " "))
 		}
-		if got := exitFor(err); got != ending.Code(ending.Refused) || !strings.Contains(ui.Died, "never runs as root (R6)") {
-			t.Errorf("skein %s as root: exit %d, said %q", strings.Join(args, " "), got, ui.Died)
+		said := ""
+		if d := ui.Died.Load(); d != nil {
+			said = d.What()
+		}
+		if got := exitFor(err); got != ending.Code(ending.Refused) || !strings.Contains(said, "never runs as root (R6)") {
+			t.Errorf("skein %s as root: exit %d, said %q", strings.Join(args, " "), got, said)
 		}
 	}
 	cmd.Root = func() bool { return false }

@@ -104,6 +104,8 @@ type Stopping struct {
 	Handle spec.Handle
 	// Made is whether the folder is a throwaway's, which skein made for it.
 	Made bool
+	// Failed is why the stop could not begin, or ask, "" where it did.
+	Failed string
 }
 
 // A StopOutcome is how a settled stand-down ended: closed, or not, with
@@ -217,8 +219,8 @@ func (c *Crew) AskedState(name, session string, read contract.State) contract.St
 }
 
 // HoldStopped marks each agent a stop holds down, with why, for the plan.
-func (c *Crew) HoldStopped() error {
-	holds, err := c.Stand.Holds().ReadStopped()
+func (c *Crew) HoldStopped(ctx context.Context) error {
+	holds, err := c.Stand.Holds().ReadStopped() //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
 		return err
 	}
@@ -235,12 +237,12 @@ func (c *Crew) HoldStopped() error {
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
 			c.Agents[i].Asleep, c.Agents[i].OnDemand, c.Agents[i].AsleepAt = true, true, h.At
-			c.Agents[i] = c.Counted(c.Agents[i])
+			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok && h.Reason == plan.Parked:
 			// Closed at its prompt: down, it is on-demand, and its
 			// next start resumes it.
 			c.Agents[i].Parked, c.Agents[i].OnDemand = true, true
-			c.Agents[i] = c.Counted(c.Agents[i])
+			c.Agents[i] = c.Counted(ctx, c.Agents[i])
 		case ok:
 			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)

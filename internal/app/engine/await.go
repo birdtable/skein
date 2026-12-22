@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // errStartEnded is why a wait ended before its time: the process started
@@ -26,7 +27,7 @@ var errStartEnded = errors.New("the Engine's process ended")
 func AwaitRun(ctx context.Context, door spec.EngineDoor, ran spec.EngineStarted, state string, by time.Time) error {
 	waits, end := context.WithCancelCause(ctx)
 	defer end(nil)
-	go func() {
+	step.Go(waits, func() {
 		select {
 		case <-waits.Done():
 		case <-ran.Ended: // never, where nobody watches for it
@@ -35,7 +36,7 @@ func AwaitRun(ctx context.Context, door spec.EngineDoor, ran spec.EngineStarted,
 				end(errStartEnded)
 			}
 		}
-	}()
+	})
 	err := door.Await(waits, by)
 	if err != nil && errors.Is(context.Cause(waits), errStartEnded) {
 		return fmt.Errorf("%w: process %d ended before the Engine answered; what it printed is in %s", spec.ErrEngineDown, ran.PID, filepath.Join(state, names.Engine, spec.EnginePanicFile))

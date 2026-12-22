@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -87,7 +88,12 @@ func TestAKilledEngineLeavesNoWorker(t *testing.T) {
 		worker, _ = strconv.Atoi(strings.TrimSpace(string(b)))
 		return worker > 0
 	})
-	t.Cleanup(func() { _, _ = gp.EndTree(worker, 5*time.Second) })
+	running := standin.Note(worker)
+	t.Cleanup(func() {
+		if _, err := running.End(5 * time.Second); errors.Is(err, standin.ErrStartUnread) {
+			t.Error(err)
+		}
+	})
 	// The leader alone, as a crash or a kill -9 ends it.
 	if err := engine.Leader.Kill(); err != nil {
 		t.Fatalf("kill the Engine: %v", err)

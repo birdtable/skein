@@ -95,7 +95,7 @@ func (st starting) Plugin(a plan.Agent, c spec.HookCaller, home, dir string) (st
 	case err == nil:
 		return folder, env, nil
 	case !errors.Is(err, httphook.ErrOff):
-		ui.Warn("%s asks the Engine by the hook program, not over http: %v", a.Name, err)
+		st.fl.warn("%s asks the Engine by the hook program, not over http: %v", a.Name, err)
 	}
 	return pd, nil, nil
 }

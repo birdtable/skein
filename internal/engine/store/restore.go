@@ -43,6 +43,9 @@ func move(from, to string) error {
 
 // restore is Restore, into being the last step: the tests make it fail.
 func restore(ctx context.Context, backup, path string, at time.Time, into func(from, to string) error) (kept string, err error) {
+	if err := checkClosed(path); err != nil {
+		return "", err
+	}
 	part := path + restorePart
 	if err := removePart(part); err != nil {
 		return "", err
@@ -51,7 +54,9 @@ func restore(ctx context.Context, backup, path string, at time.Time, into func(f
 	if err := checkedCopy(ctx, backup, part); err != nil {
 		return "", fmt.Errorf("restore %s from %s: %w", path, backup, err)
 	}
-	fold(ctx, path)
+	if err := fold(ctx, path); err != nil {
+		return "", fmt.Errorf("restore %s: %w", path, err)
+	}
 	aside := path + replaced + at.UTC().Format("20060102T150405Z")
 	had, logged, err := keepAside(path, aside)
 	if err != nil {
@@ -86,14 +91,15 @@ func checkedCopy(ctx context.Context, backup, part string) (err error) {
 
 // fold opens and closes the database at path where it has a log, which moves
 // the log's writes into its file. One that does not open is left as it is,
-// for keepAside: it may be why it is being restored.
-func fold(ctx context.Context, path string) {
-	if _, err := os.Lstat(path + ".wal"); err != nil {
-		return
+// for keepAside: it may be why it is being restored. The error is a close
+// that has not returned, after which nothing may replace the file.
+func fold(ctx context.Context, path string) error {
+	if _, err := os.Lstat(path + ".wal"); err == nil {
+		if s, err := Open(ctx, path); err == nil {
+			_ = s.Close() //nolint:errcheck // a log that stays is moved aside with the database
+		}
 	}
-	if s, err := Open(ctx, path); err == nil {
-		_ = s.Close() //nolint:errcheck // a log that stays is moved aside with the database
-	}
+	return checkClosed(path)
 }
 
 // keepAside gives the database at path the second name aside, and moves a log

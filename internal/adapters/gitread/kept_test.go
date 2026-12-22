@@ -37,6 +37,9 @@ func refClone(t *testing.T) (clone string, move func()) {
 	t.Helper()
 	clone = isolate.TempDir(t)
 	gitIn(t, clone, "init", "-q", "-b", "main")
+	// A commit or merge would start git's maintenance in the background,
+	// whose lock file comes and goes while agedBack walks .git.
+	gitIn(t, clone, "config", "maintenance.auto", "false")
 	must(t, os.WriteFile(filepath.Join(clone, "skein.toml"), []byte("cap = 1\n"), 0o600))
 	must(t, os.MkdirAll(filepath.Join(clone, "hooks"), 0o700))
 	must(t, os.WriteFile(filepath.Join(clone, "hooks", "pre-push"), []byte("#!/bin/sh\n"), 0o600))
