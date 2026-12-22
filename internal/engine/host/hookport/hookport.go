@@ -16,6 +16,7 @@
 package hookport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,7 +48,8 @@ type Decider interface {
 // are signed under, who answers, the runtime its sessions run, the one
 // event they ask here, how long each entry has, and each question's id. Any
 // other event is refused, so a token that got out can't say its agent
-// stopped, or was prompted.
+// stopped, or was prompted. Encode writes a refusal as the runtime reads
+// one in an answer.
 type Config struct {
 	Port    int
 	Key     []byte
@@ -56,6 +58,7 @@ type Config struct {
 	Event   string
 	Budget  func(event, guard string) time.Duration
 	NewID   func(time.Time) string
+	Encode  func(event string, r spec.Reply, w io.Writer) error
 }
 
 // Listen is a listener on 127.0.0.1 at port, and on no other address.
@@ -132,7 +135,7 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		http.Error(w, "skein-engine gave no answer: "+err.Error(), http.StatusServiceUnavailable)
 	case a.Exit != 0:
-		http.Error(w, string(a.Stderr), http.StatusForbidden) // what exit 2 does: refused, with why
+		c.refuse(w, strings.TrimSpace(string(a.Stderr)))
 	case len(a.Stdout) == 0:
 		answer(w, []byte("{}")) // the runtime reads a 2xx with no JSON object as a failure
 	case !json.Valid(a.Stdout):
@@ -140,6 +143,19 @@ func (c Config) ask(w http.ResponseWriter, r *http.Request) {
 	default:
 		answer(w, a.Stdout)
 	}
+}
+
+// refuse is what exit 2 does for a command hook, over http: a 2xx that says
+// deny and why. Any other status is a hook that failed to the runtime, not a
+// guard that said no; it is what goes out where the deny can't be written,
+// and refuses the call all the same.
+func (c Config) refuse(w http.ResponseWriter, why string) {
+	var b bytes.Buffer
+	if err := c.Encode(c.Event, spec.Reply{Deny: why}, &b); err != nil || b.Len() == 0 {
+		http.Error(w, why, http.StatusForbidden)
+		return
+	}
+	answer(w, b.Bytes())
 }
 
 func answer(w http.ResponseWriter, body []byte) {

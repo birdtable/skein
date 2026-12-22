@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/hookport"
@@ -45,7 +46,7 @@ func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context, door
 		record(port)
 		defer record(0)
 		say("the http hook is on, at %s", hookport.Addr(port))
-		err = hookport.Serve(ctx, l, hookport.Config{Port: port, Key: key, Decider: decider, Runtime: hookask.Runtime, Event: hook.EvPreToolUse, NewID: unsent.NewID,
+		err = hookport.Serve(ctx, l, hookport.Config{Port: port, Key: key, Decider: decider, Runtime: hookask.Runtime, Event: hook.EvPreToolUse, NewID: unsent.NewID, Encode: claude.Encode,
 			Budget: func(event, guard string) time.Duration {
 				return time.Duration(hookask.Budget(event, guard))*time.Second - hookask.Margin
 			}})

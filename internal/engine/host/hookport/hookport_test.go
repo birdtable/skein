@@ -3,6 +3,7 @@ package hookport
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -30,7 +31,10 @@ func (a *asked) Decide(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, er
 
 func config(d Decider) Config {
 	return Config{Port: 48417, Key: bytes.Repeat([]byte{1}, 32), Decider: d, Runtime: "claude", Event: "PreToolUse",
-		Budget: func(string, string) time.Duration { return time.Minute }, NewID: func(time.Time) string { return "id-1" }}
+		Budget: func(string, string) time.Duration { return time.Minute }, NewID: func(time.Time) string { return "id-1" },
+		Encode: func(_ string, r spec.Reply, w io.Writer) error {
+			return json.NewEncoder(w).Encode(map[string]string{"permissionDecision": "deny", "permissionDecisionReason": r.Deny})
+		}}
 }
 
 func token(t *testing.T, c Config, agent string) string {
@@ -105,10 +109,11 @@ func TestThePortAnswersASessionsHookAlone(t *testing.T) {
 	}
 }
 
-// An answer goes out as the runtime reads it: a decision's JSON as it is,
-// and anything that is no decision, a refusal by exit, an Engine that can't
-// answer or a payload over the limit, as a status that is not 2xx, which
-// the entry's onFailure "block" refuses the tool call on.
+// An answer goes out as the runtime reads it: a decision's JSON as it is, a
+// refusal by exit as a deny with its reason, which the runtime takes from a
+// 2xx alone, and anything that is no decision, an Engine that can't answer or
+// a payload over the limit, as a status that is not 2xx, which the entry's
+// onFailure "block" refuses the tool call on.
 //
 // What it costs when this fails: a tool call the gate refused, or one
 // nobody judged, goes ahead.
@@ -121,7 +126,7 @@ func TestWhatIsNoDecisionIsNoSuccess(t *testing.T) {
 		says string
 	}{
 		"a deny":            {asked{answer: spec.HookAnswer{Stdout: []byte(`{"decision":"deny"}`)}}, "{}", 200, `{"decision":"deny"}`},
-		"a refusal by exit": {asked{answer: spec.HookAnswer{Exit: 2, Stderr: []byte("the phase holds it")}}, "{}", 403, "the phase holds it"},
+		"a refusal by exit": {asked{answer: spec.HookAnswer{Exit: 2, Stderr: []byte("the phase holds it")}}, "{}", 200, `"permissionDecision":"deny","permissionDecisionReason":"the phase holds it"`},
 		"no answer":         {asked{err: errors.New("no database")}, "{}", 503, "no database"},
 		"torn output":       {asked{answer: spec.HookAnswer{Stdout: []byte("oops")}}, "{}", 500, "no JSON"},
 		"a huge payload":    {asked{}, strings.Repeat("x", maxPayload+1), 400, "did not read"},

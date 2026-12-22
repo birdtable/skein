@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/httphook"
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/hookport"
 	"github.com/birdtable/skein/internal/facts/hooktoken"
 	"github.com/birdtable/skein/internal/hook"
@@ -149,4 +151,89 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 	stop()
 	<-ended
 	served(0, "once it ended")
+}
+
+// refuses is a Decider that refuses every call by exit, as a guard does.
+type refuses struct{}
+
+func (refuses) Decide(context.Context, spec.HookAsk) (spec.HookAnswer, error) {
+	return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookRefuse, Exit: 2, Stderr: []byte("the phase holds it\n")}, nil
+}
+
+// A guard's refusal reaches Claude Code as the deny it reads from a 2xx.
+//
+// What it costs when this fails: the session is told a hook broke, not why
+// its call is refused.
+func TestARefusalOverHTTPIsTheRuntimesDeny(t *testing.T) {
+	t.Parallel()
+	got := askPort(t, refuses{}, "/gate")
+	want := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"the phase holds it"}}`
+	if got.code != http.StatusOK || strings.TrimSpace(got.body) != want {
+		t.Errorf("a refusal answered %d %s, want 200 %s", got.code, got.body, want)
+	}
+}
+
+// portAnswer is one answer of the port.
+type portAnswer struct {
+	code int
+	body string
+}
+
+// askPort serves the port for d as the Engine does and asks its PreToolUse
+// entry, entry after the path, as a session does.
+func askPort(t *testing.T, d door.Decider, entry string) portAnswer {
+	t.Helper()
+	root := isolate.TempDir(t)
+	dirs := paths.Dirs{Home: root, Config: root, State: filepath.Join(root, "state")}
+	if err := os.MkdirAll(filepath.Join(dirs.State, spec.EngineSocketFolder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	free, err := hookport.Listen(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, ok := free.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatalf("it listens on %s", free.Addr())
+	}
+	if err := free.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "machine.toml"), fmt.Appendf(nil, "[engine]\nhttp_hook = %d\n", at.Port), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said := make(chan string, 8)
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		hookPort(dirs, func(format string, args ...any) { said <- fmt.Sprintf(format, args...) })(ctx, d)
+	}()
+	defer func() { stop(); <-ended }()
+	if got := <-said; !strings.Contains(got, "the http hook is on") {
+		t.Fatalf("it said %q", got)
+	}
+	key, err := hooktoken.ReadKey(dirs.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := hooktoken.Mint(key, spec.HookCaller{Project: "acme", Agent: "hub", StartID: "01J"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+hookport.Addr(at.Port)+hookport.Path+"/PreToolUse"+entry,
+		strings.NewReader(`{"tool_name":"Read","tool_input":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer "+token)
+	resp, err := (&http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}).Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if cerr := resp.Body.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+	return portAnswer{resp.StatusCode, string(body)}
 }
