@@ -25,7 +25,7 @@ func (s *appSource) mac(ctx context.Context) []tui.MacRow {
 	}
 	return []tui.MacRow{
 		s.engineRow(ctx),
-		s.accountsRow(),
+		s.accountsRow(ctx),
 		s.diskRow(),
 		s.slotsRow(),
 	}
@@ -50,9 +50,9 @@ func (s *appSource) engineRow(ctx context.Context) tui.MacRow {
 
 // accountsRow is the accounts the switcher holds, as skein doctor reads them:
 // how many, and the active one's shares.
-func (s *appSource) accountsRow() tui.MacRow {
+func (s *appSource) accountsRow(ctx context.Context) tui.MacRow {
 	r := tui.MacRow{Name: "Accounts"}
-	found, _, _, err := machineHomes(s.d)
+	found, _, _, err := machineHomesIn(ctx, s.d)
 	switch {
 	case err != nil:
 		r.Unread = account.Pathless(err)
