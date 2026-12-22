@@ -1,0 +1,123 @@
+package proc
+
+import (
+	"context"
+	"flag"
+	"io"
+	"os"
+	"os/exec"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// waits is the argument that makes TestAChildThatWaits a process that runs
+// until it is killed or its input ends.
+const waits = "wait-for-the-end"
+
+// TestAChildThatWaits is no test: it is the process the tests here watch.
+func TestAChildThatWaits(*testing.T) { //nolint:paralleltest // a process of its own
+	if slices.Contains(flag.Args(), waits) {
+		_, _ = io.Copy(io.Discard, os.Stdin) //nolint:errcheck // it ends with its input
+	}
+}
+
+// child is a process of the test's own, and its start as a record writes it.
+func child(t *testing.T) (c *exec.Cmd, start string) {
+	t.Helper()
+	c = exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestAChildThatWaits$", waits) //nolint:gosec // the test binary itself
+	c.Env = testkit.Clean(os.Environ())
+	in, err := c.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = in.Close(); _ = c.Process.Kill(); _ = c.Wait() })
+	if start, err = Start(c.Process.Pid); err != nil {
+		t.Fatal(err)
+	}
+	return c, start
+}
+
+// A process watched twice and then killed is told of once, by its pid and
+// the start it was watched by, and nothing is told while it runs.
+//
+// What it costs when this fails: an agent that crashes is found by the
+// safety round, minutes later, or one that still runs is read as ended.
+func TestAKilledProcessIsToldOfOnce(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	w, err := WatchExits(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, start := child(t)
+	for range 2 {
+		if runs, err := w.Watch(c.Process.Pid, start); err != nil || !runs {
+			t.Fatalf("a process that runs: %v %v", runs, err)
+		}
+	}
+	select {
+	case e := <-w.Exits():
+		t.Fatalf("told of %+v, which still runs", e)
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := c.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case e := <-w.Exits():
+		if want := (spec.ProcExit{PID: c.Process.Pid, Start: start}); e != want {
+			t.Errorf("told of %+v, want %+v", e, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a killed process was not told of")
+	}
+	cancel()
+	for e := range w.Exits() {
+		t.Errorf("told again: %+v", e)
+	}
+}
+
+// A pid another process has now, and one no process has, is the end of the
+// process meant, said at once and never watched; a start nobody recorded is
+// refused, since the pid alone names no process.
+//
+// What it costs when this fails: an agent whose pid was given to another
+// program is held as running until that program ends.
+func TestAProcessThatIsNoLongerTheOneMeantIsNotWatched(t *testing.T) {
+	t.Parallel()
+	w, err := WatchExits(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, start := child(t)
+	other := "Mon Jan  2 15:04:05 2006"
+	if spec.SameProcStart(start, "1") || start == other {
+		t.Fatalf("the child started at %q, which the test takes for another's", start)
+	}
+	if runs, err := w.Watch(c.Process.Pid, other); err != nil || runs {
+		t.Errorf("a pid given again: runs %v, %v; want ended", runs, err)
+	}
+	if runs, err := w.Watch(c.Process.Pid, ""); err == nil || runs {
+		t.Errorf("no start recorded: runs %v with no error", runs)
+	}
+	if err := c.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.Wait() //nolint:errcheck // killed
+	if runs, err := w.Watch(c.Process.Pid, start); err != nil || runs {
+		t.Errorf("a process gone: runs %v, %v; want ended", runs, err)
+	}
+	select {
+	case e := <-w.Exits():
+		t.Errorf("told of %+v, which was not watched", e)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
