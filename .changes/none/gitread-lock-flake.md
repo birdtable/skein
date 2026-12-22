@@ -1,0 +1,1 @@
+- A test of the kept git reads no longer races git's background maintenance: a person running skein notices nothing.
