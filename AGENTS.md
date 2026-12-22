@@ -9,7 +9,8 @@ pushed. Claude Code is the only runtime today.
 `start`, `run`, `stop`, `park`, `send`, `release`, `setup`, `job` and `prune` are built, inside R4's guards; how
 to add to them is [docs/extending.md](./docs/extending.md). tmux and Superset run, one
 project can mix them (`launcher` in a kind's or an agent's file), `claude --bg` is a stub that runs nothing (it says what it would
-run).
+run). A tmux that reports a crashed pane as exited 0 (psmux v3.4.0, a Windows PC's) still hosts sessions: the launcher's
+probe finds it at the first start, each session is marked, and its exit status is unread, never 0 (R5, docs/wsl.md).
 
 ## Setup, build and test
 
@@ -45,7 +46,7 @@ run).
     to main, of a `v*` tag, `SKEIN_PREPUSH=full` and `task verify` run them all. On a machine whose
     machine.toml sets `[push] gate = "light"` (`SKEIN_PUSH_GATE=light` for one push), a branch push
     the hook runs leaves the members marked `compiles` (`repo-checks`, `new-tests`, `os-files`,
-    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-3`, `ci-os-files`,
+    lint) to the drain's hosted run (its go test of every package, `ci-new-tests-1` to `-10`, `ci-os-files`,
     its lint), and the summary names them as left to hosted CI; unset, it runs them (docs/configuration.md). Then whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
@@ -375,7 +376,8 @@ A tool a closed guard holds (the shell tools, AskUserQuestion) runs that guard's
 which records the step and asks the plain entry's guards first, so each tool call is asked once.
 An Engine that is down refuses every tool call, saying skein is not up and `skein engine
 start`; so do a fleet with no database and a tool call that can't be read. One restarting,
-its lock held while its socket takes no call, is waited for up to 10 s, and a tool call it
+its lock held while its socket takes no call or a planned restart's mark fresh (two minutes at
+most), is waited for up to 10 s, by `skein send` too, and a tool call it
 does not answer then is refused as restarting (`engine_restarting`), not as down. Nothing is
 started. An answer ready too near that limit is not given, and its record never says allow,
 and `skein doctor` counts the last hour's tool calls answered alone and refused for want of

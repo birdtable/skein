@@ -3,6 +3,7 @@ package hook
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,13 +29,13 @@ func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	path, _ := marks.Path(x.d.Dirs, "acme", "builder-2")
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": "`+path+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": `+strconv.Quote(path)+`}`); code != 0 {
 		t.Error("another session was woken")
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
 		t.Errorf("wake: %d %q", code, x.err.String())
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`); code != 0 {
 		t.Error("woken twice")
 	}
 	if !marks.Delivered(x.d.Dirs, "acme", "builder-2", r) {
@@ -101,7 +102,7 @@ func TestAHookWithNoWordsLeavesTheStandDownToBeTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	path, _ := marks.Path(x.d.Dirs, "acme", "builder-2")
-	wake := `{"session_id": "s-1", "file_path": "` + path + `"}`
+	wake := `{"session_id": "s-1", "file_path": ` + strconv.Quote(path) + `}`
 	if code := x.run(EvFileChanged, "", wake); code != 0 {
 		t.Errorf("woken with no words: %d %q", code, x.err.String())
 	}
@@ -136,13 +137,13 @@ func TestTheInboxWakeCarriesAStandDown(t *testing.T) {
 	if n, err := inbox.Pending(x.d.Dirs, "acme", "builder-2"); err != nil || n != 0 {
 		t.Errorf("the request held a note of its own: %d, %v", n, err)
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": "`+box+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-2", "file_path": `+strconv.Quote(box)+`}`); code != 0 {
 		t.Errorf("another session of the agent was woken: %q", x.err.String())
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+box+`"}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(box)+`}`); code != 2 || !strings.Contains(x.err.String(), "stand down now") {
 		t.Errorf("the inbox's wake did not carry the stand-down: %d %q", code, x.err.String())
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+box+`"}`); code != 0 {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(box)+`}`); code != 0 {
 		t.Error("woken twice")
 	}
 	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "/elsewhere"}`); code != 0 {
@@ -189,7 +190,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 			if strings.Contains(x.out.String(), "stand down") {
 				t.Fatalf("%s: the Stop said stand down: %s", when, x.out.String())
 			}
-			x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`)
+			x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`)
 			x.run(EvSessionStart, WakeAtBind, `{"session_id": "s-1", "source": "resume"}`)
 			if strings.Contains(x.err.String(), "stand down") {
 				t.Fatalf("%s: a wake said stand down: %s", when, x.err.String())
@@ -214,7 +215,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": "`+path+`"}`); code != 2 || !strings.Contains(x.err.String(), "asked by hub at 2026-11-29 17:52Z (request "+r.Nonce+")") {
+	if code := x.run(EvFileChanged, "", `{"session_id": "s-1", "file_path": `+strconv.Quote(path)+`}`); code != 2 || !strings.Contains(x.err.String(), "asked by hub at 2026-11-29 17:52Z (request "+r.Nonce+")") {
 		t.Fatalf("the wake named no asker: %d %q", code, x.err.String())
 	}
 	if d := told(); len(d) != 1 || d[0]["via"] != "wake" || d[0]["by"] != "hub" || d[0]["nonce"] != r.Nonce || !strings.Contains(d[0][keyReason].(string), "asked by hub") {

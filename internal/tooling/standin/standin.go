@@ -43,10 +43,13 @@ func Handlers() map[string]func(arg string, args []string) (int, bool) {
 	}
 	return map[string]func(string, []string) (int, bool){
 		"claude":    bind(claude),
+		"codex":     bind(codex),
 		"gh":        bind(gh),
+		"hatch":     bind(hatch),
 		"launchctl": bind(launchctl),
 		"ssh":       bind(ssh),
 		"superset":  bind(superset),
+		"systemctl": bind(systemctl),
 		"tmux":      bind(tmux),
 		"worker":    bind(worker),
 		"hold":      bind(hold),

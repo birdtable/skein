@@ -12,14 +12,14 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
 func fake(t *testing.T) string {
 	t.Helper()
-	p, err := filepath.Abs("testdata/fake/hatch")
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := standin.Place(t, isolate.TempDir(t), "hatch")
 	t.Setenv(Var, p)
 	return p
 }
@@ -94,33 +94,31 @@ func TestArmedReadsHatchsExits(t *testing.T) {
 // os.Interrupt to hatch alone, an error on Windows, and a hatch that ignored
 // it was killed after the grace with its children left running. The fake
 // ignores SIGINT and starts a child it waits on; the child must be gone once
-// Armed returns. The child is ended in Cleanup by its saved pid, whatever the
-// code does.
+// Armed returns. Cleanup stops hatch, waits for Armed and ends whatever hold
+// the stand-in left, so no child outlives the test even where its pid was
+// never read.
 func TestAStopEndsHatchsTree(t *testing.T) {
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "child.pid")
-	script := filepath.Join(dir, "hatch")
-	body := "#!/bin/sh\ntrap '' INT\nsleep 300 &\necho $! >" + pidFile + "\nwait\n"
-	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(Var, script)
+	program := standin.Place(t, isolate.TempDir(t), "hatch")
+	t.Setenv(Var, program)
+	t.Setenv("SKEIN_FAKE_HATCH_CHILD", pidFile)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var pid int
 	var born proc.Born
+	done, returned := make(chan error, 1), make(chan struct{})
 	t.Cleanup(func() {
-		if pid == 0 {
-			return
+		cancel()
+		select {
+		case <-returned:
+		case <-time.After(30 * time.Second):
+			t.Error("Armed did not return once stopped")
 		}
-		if b, err := proc.StartOf(pid); err == nil && b.Equal(born) {
-			if p, err := os.FindProcess(pid); err == nil {
-				_ = p.Kill()
-			}
-		}
+		standin.EndLeft(t, program)
 	})
-	done := make(chan error, 1)
 	go func() {
+		defer close(returned)
 		_, _, err := (Armer{}).Armed(ctx, dir, ".githooks", "refs/remotes/origin/main")
 		done <- err
 	}()

@@ -274,8 +274,8 @@ func TestMCPNamesSplitIntoServerAndTool(t *testing.T) {
 // in a deep folder, calls its conversation gone, and starts an adopted or
 // crashed agent fresh, its conversation lost (third live trial).
 func TestALongFoldersTranscriptsAreWhereClaudeKeepsThem(t *testing.T) {
-	long := "/home/user/" + strings.Repeat("work/", 40) + "acme/agents/builder-1"
-	want := "-home-user-" + strings.Repeat("work-", 37) + "work-8uj9ow" // Java hashCode, base 36
+	long := "/home/someone/" + strings.Repeat("work/", 40) + "acme/agents/builder-1"
+	want := "-home-someone-" + strings.Repeat("work-", 37) + "w-ai0ai3" // Java hashCode, base 36
 	if got := filepath.Base(Dir("/h", long)); got != want {
 		t.Errorf("long:\n%s\nwant:\n%s", got, want)
 	}

@@ -11,13 +11,15 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // An agent's process killed under the real binary is seen through the
 // system's notice of its end: the Engine's worker runs a round for that
-// agent, with the safety round an hour away and no hook telling of it.
+// agent, with the safety round an hour away and no hook telling of it, and
+// the fleet's ledger names it.
 //
 // What it costs when this fails: an agent that crashes is down, and holds
 // its place under the cap, until the safety round.
@@ -41,7 +43,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	}
 	enginetest.Bind(t, env, spec.Binding{Schema: 2, Project: "tidy", Agent: "builder", SessionID: launchedSession(t, env, "tidy", "builder"),
 		PID: &pid, PIDStart: start, Source: "startup", At: time.Now()})
-	keptByTheEngine(t, dir, env, run)
+	f := eventsFleet{env: env, run: run, log: keptByTheEngine(t, dir, env, run)}
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -71,6 +73,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 	}
 	first := whys("the first round", func(got []string) bool { return len(got) > 0 })
 
+	since := len(f.ledger(t))
 	p, err := os.FindProcess(pid)
 	if err != nil {
 		t.Fatal(err)
@@ -86,4 +89,7 @@ func TestAKilledAgentIsSeenWithNoSafetyRound(t *testing.T) {
 			t.Errorf("a safety round ran, so the test proves nothing: %q", after)
 		}
 	}
+	f.row(t, since, "the round for builder's end", func(l ledger.Line) bool {
+		return l.Action == ledger.Watch && strings.Contains(l.Reason, "the process of builder ended")
+	})
 }

@@ -25,7 +25,7 @@ func givenAfter(ctx context.Context, versions *lifecycle.Recorder) func(c *crew)
 	var told ui.Told
 	return func(c *crew) {
 		if EngineGiven != nil {
-			told.Tell(con.Info, sendGiven(ctx, c, versions, EngineGiven(c.Dirs.State)),
+			told.Tell(c.out(), sendGiven(ctx, c, versions, EngineGiven(c.Dirs.State)),
 				"the Engine was not sent the round's configurations, which the next round sends again: %s", "the Engine is sent the configurations again")
 		}
 	}

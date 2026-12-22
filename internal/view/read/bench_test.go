@@ -26,13 +26,29 @@ func bench(tb testing.TB, n, days int) *read.Reader {
 	return read.New(benchConfig(tb, n, days))
 }
 
+// benchFolder is the worktree of the made-up fleet's agent name: under an
+// absolute home, as a roster's is on every system.
+func benchFolder(name string) string {
+	home, err := filepath.Abs("/bench-home")
+	if err != nil {
+		panic(err)
+	}
+	return filepath.Join(home, "agents", name)
+}
+
+// benchTranscripts is where Claude keeps that agent's transcripts under
+// claude.
+func benchTranscripts(claude, name string) string {
+	return read.ProjectDir(claude, benchFolder(name))
+}
+
 func benchConfig(tb testing.TB, n, days int) read.Config {
 	tb.Helper()
 	cfg := readtest.Config(tb)
 	claude := tb.TempDir()
 	cfg.ClaudeDir, cfg.ClaudeHome = claude, claude
 	var roster strings.Builder
-	roster.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 40\nhome = \"/bench-home\"\n")
+	roster.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 40\nhome = '" + filepath.Dir(filepath.Dir(benchFolder("hub"))) + "'\n")
 	table := proc.Table{}
 	_ = os.MkdirAll(filepath.Join(claude, "sessions"), 0o700)
 	var wg sync.WaitGroup
@@ -49,7 +65,7 @@ func benchConfig(tb testing.TB, n, days int) read.Config {
 		start := fmt.Sprintf("Wed Oct 21 0%d:00:00 2026", i%10)
 		table[pid] = proc.Proc{PID: pid, PPID: 1, Name: "claude", Start: start, RSS: 300 << 20, CPU: 2}
 		table[pid+1000] = proc.Proc{PID: pid + 1000, PPID: pid, Name: "node", Start: start, RSS: 50 << 20}
-		dir := filepath.Join(claude, "projects", "-bench-home-agents-"+name)
+		dir := benchTranscripts(claude, name)
 		_ = os.MkdirAll(dir, 0o700)
 		dirs = append(dirs, dir)
 		current := fmt.Sprintf("%08d-0000-4000-8000-%012d", i, days-1)
@@ -60,15 +76,15 @@ func benchConfig(tb testing.TB, n, days int) read.Config {
 			for d := range days {
 				sid := fmt.Sprintf("%08d-0000-4000-8000-%012d", i, d)
 				day := readtest.Now.AddDate(0, 0, -(days - 1 - d)).Add(-6 * time.Hour)
-				if err := writeSession(filepath.Join(dir, sid+".jsonl"), sid, "/bench-home/agents/"+name, day, i, n); err != nil {
+				if err := writeSession(filepath.Join(dir, sid+".jsonl"), sid, benchFolder(name), day, i, n); err != nil {
 					errs <- err
 					return
 				}
 			}
 		})
 		status := []string{"busy", "idle", "waiting"}[i%3]
-		rec := fmt.Sprintf(`{"pid":%d,"procStart":%q,"sessionId":%q,"cwd":"/bench-home/agents/%s","name":%q,"status":%q,"startedAt":1,"statusUpdatedAt":1792587000000,"version":"2.1.304"}`,
-			pid, start, current, name, name, status)
+		rec := fmt.Sprintf(`{"pid":%d,"procStart":%q,"sessionId":%q,"cwd":%q,"name":%q,"status":%q,"startedAt":1,"statusUpdatedAt":1792587000000,"version":"2.1.304"}`,
+			pid, start, current, benchFolder(name), name, status)
 		_ = os.WriteFile(filepath.Join(claude, "sessions", fmt.Sprintf("%d.json", pid)), []byte(rec), 0o600)
 	}
 	wg.Wait()

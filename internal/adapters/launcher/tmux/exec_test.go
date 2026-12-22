@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit/fake"
+
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -151,10 +153,7 @@ func TestAStartWhoseLabelFailsLeavesNoSession(t *testing.T) {
 // What it costs when this fails: a push is refused on a box that is merely
 // busy, or the machine's own tmux is given the suite's minute.
 func TestATmuxThatDoesNotAnswerIsCutOffAtItsLimit(t *testing.T) {
-	slow := filepath.Join(t.TempDir(), "tmux")
-	if err := os.WriteFile(slow, []byte("#!/bin/sh\nexec sleep 30\n"), 0o700); err != nil { //nolint:gosec // a test's own script
-		t.Fatal(err)
-	}
+	slow := fake.Program(t, t.TempDir(), "tmux", fake.Sleep(30*time.Second))
 	t.Setenv("SKEIN_TMUX", slow)
 	t.Setenv("SKEIN_TMUX_TIMEOUT", "300ms")
 	_, err := Exec(context.Background(), []string{"tmux", "list-sessions"})

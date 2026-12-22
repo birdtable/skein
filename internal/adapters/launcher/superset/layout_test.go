@@ -121,7 +121,7 @@ func TestASessionWorkspaceHasNoProjectAndIsTaggedThenFoundAgain(t *testing.T) {
 	ctx := context.Background()
 	s := inSessions(t)
 	c := cmd
-	c.Dir = "/h/agents/builder-2"
+	c.Dir = filepath.FromSlash("/h/agents/builder-2") // as this system writes it, which is how the record holds it
 	h, err := s.Start(ctx, "acme", "builder-2", c)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestASessionWorkspaceHasNoProjectAndIsTaggedThenFoundAgain(t *testing.T) {
 	for _, want := range []string{
 		"workspaces create --local --session --name acme-builder-2 --json",
 		"workspaces update " + h.Key + " --local --tag skein:acme --json",
-		"terminals create --local --workspace " + h.Key + " --cwd /h/agents/builder-2 --command ",
+		"terminals create --local --workspace " + h.Key + " --cwd " + c.Dir + " --command ",
 	} {
 		if !strings.Contains(calls, want) {
 			t.Errorf("no %q in:\n%s", want, calls)
@@ -211,17 +211,19 @@ func TestTheFolderGuardHoldsForEveryLayout(t *testing.T) {
 	ctx := context.Background()
 	layouts := map[string]string{"hub": layout.Clone, "builder-2": layout.Session, "builder-3": layout.Session}
 	s := &Launcher{Run: Exec, Records: t.TempDir(), Layout: func(a string) string { return layouts[a] }}
-	in := func(d string) spec.Command { c := cmd; c.Dir = d; return c }
+	// in is cmd in the folder d, written as this system writes a path, which
+	// is how a refusal names it.
+	in := func(d string) spec.Command { c := cmd; c.Dir = filepath.FromSlash(d); return c }
 	if _, err := s.Start(ctx, "acme", "hub", in("/r/acme")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Start(ctx, "acme", "builder-2", in("/r/acme")); !errors.Is(err, ErrSharedFolder) || !strings.Contains(err.Error(), "hub runs in /r/acme, so builder-2 was not started there") {
+	if _, err := s.Start(ctx, "acme", "builder-2", in("/r/acme")); !errors.Is(err, ErrSharedFolder) || !strings.Contains(err.Error(), "hub runs in "+filepath.FromSlash("/r/acme")+", so builder-2 was not started there") {
 		t.Errorf("a session agent in a clone agent's folder: %v", err)
 	}
 	if _, err := s.Start(ctx, "acme", "builder-2", in("/h/agents/builder-2")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Start(ctx, "acme", "builder-3", in("/h/agents/builder-2/")); !errors.Is(err, ErrSharedFolder) || !strings.Contains(err.Error(), "builder-2 runs in /h/agents/builder-2, so builder-3 was not started there") {
+	if _, err := s.Start(ctx, "acme", "builder-3", in("/h/agents/builder-2/")); !errors.Is(err, ErrSharedFolder) || !strings.Contains(err.Error(), "builder-2 runs in "+filepath.FromSlash("/h/agents/builder-2")+", so builder-3 was not started there") {
 		t.Errorf("a session agent in a session agent's folder: %v", err)
 	}
 	if _, err := s.Start(ctx, "acme", "builder-3", in("/h/agents/builder-3")); err != nil {

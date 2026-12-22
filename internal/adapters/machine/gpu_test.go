@@ -7,26 +7,20 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit/fake"
 )
 
-// fakeSMI points SKEIN_NVIDIA_SMI at a script that prints out and exits
-// code, as nvidia-smi would.
+// fakeSMI points SKEIN_NVIDIA_SMI at a stand-in that prints out, or for a
+// code that is not 0 says the driver's failure on stderr and exits code, as
+// nvidia-smi would.
 func fakeSMI(t *testing.T, out string, code int) {
 	t.Helper()
-	dir := t.TempDir()
-	body := filepath.Join(dir, "out.txt")
-	if err := os.WriteFile(body, []byte(out), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	script := filepath.Join(dir, "nvidia-smi")
-	sh := "#!/bin/sh\ncat '" + body + "'\n"
+	steps := []fake.Step{fake.Out(out)}
 	if code != 0 {
-		sh = "#!/bin/sh\necho 'NVIDIA-SMI has failed because it could not communicate with the NVIDIA driver.' >&2\nexit " + string(rune('0'+code)) + "\n"
+		steps = []fake.Step{fake.Err("NVIDIA-SMI has failed because it could not communicate with the NVIDIA driver.\n"), fake.Exit(code)}
 	}
-	if err := os.WriteFile(script, []byte(sh), 0o700); err != nil { //nolint:gosec // a script the test runs
-		t.Fatal(err)
-	}
-	t.Setenv("SKEIN_NVIDIA_SMI", script)
+	t.Setenv("SKEIN_NVIDIA_SMI", fake.Program(t, t.TempDir(), "nvidia-smi", steps...))
 }
 
 // The fixture of nvidia-smi's output reads total and free GPU

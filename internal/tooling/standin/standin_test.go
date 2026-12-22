@@ -137,6 +137,7 @@ func TestTheClaudeStandInAnswersAsTheScriptDid(t *testing.T) {
 func TestTheClaudeStandInLeavesAProcessHoldingStdout(t *testing.T) {
 	t.Parallel()
 	for impl, argv := range programs(t, "claude") {
+		t.Cleanup(func() { standin.EndLeft(t, argv[0]) })
 		r, w, err := os.Pipe()
 		if err != nil {
 			t.Fatal(err)

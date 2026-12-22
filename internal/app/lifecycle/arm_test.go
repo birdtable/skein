@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -88,7 +89,7 @@ func TestAStartArmsItsClonesHooksFromTheDefaultBranch(t *testing.T) {
 	if warn != "" || step == nil || step.Folder != ".githooks" || step.From != "refs/remotes/origin/main" {
 		t.Fatalf("detected: %+v %q", step, warn)
 	}
-	if line := ArmLine(*step); !strings.Contains(line, ".githooks on refs/remotes/origin/main into /box/acme/.git/hatch-hooks") {
+	if line := filepath.ToSlash(ArmLine(*step)); !strings.Contains(line, ".githooks on refs/remotes/origin/main into /box/acme/.git/hatch-hooks") {
 		t.Errorf("line: %s", line)
 	}
 	if step, _ = ArmStep(ctx, r, a, "acme/shop", "/box/acme", "ci/hooks"); step == nil || step.Folder != "ci/hooks" {

@@ -7,6 +7,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -43,8 +44,11 @@ func TestMkdirGroupMakesForItsOwnGroupsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	own, err := user.LookupGroupId(me.Gid)
+	if _, notANumber := strconv.Atoi(me.Gid); err != nil && notANumber == nil {
+		t.Fatal(err) // a numbered group has a name to find
+	}
 	if err != nil {
-		t.Fatal(err)
+		t.Skip("needs the name of this account's own group, and this system gives none: " + err.Error()) //nolint:forbidigo // tests.admission.5: a system whose groups have no numbers may give the account itself as its primary group, so there is no own group to make a folder for
 	}
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "made")

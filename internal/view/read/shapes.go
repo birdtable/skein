@@ -443,7 +443,7 @@ func (p *project) resolveOutside(name string) api.Outside {
 }
 
 // tilde writes a folder under the person's home as ~/..., as the page shows
-// the folders it names.
+// the folders it names, with / between its parts on every system.
 func (r *Reader) tilde(dir string) string {
 	home := filepath.Dir(r.cfg.ClaudeHome)
 	if home == "" || home == "." || home == string(filepath.Separator) {
@@ -453,7 +453,7 @@ func (r *Reader) tilde(dir string) string {
 		return "~"
 	}
 	if rest, ok := strings.CutPrefix(dir, home+string(filepath.Separator)); ok {
-		return "~/" + rest
+		return "~/" + filepath.ToSlash(rest)
 	}
 	return dir
 }

@@ -7,6 +7,10 @@
 
 claude internal/adapters/runtime/claude
 codex internal/adapters/runtime/codex
+# env is looked up, never started here (tmuxexec.go): whether the machine has the env program
+# a default-home session's command line starts inside tmux, which Windows has none of.
+env internal/adapters/launcher/tmux
+gh internal/adapters/forge/github
 go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine
@@ -18,8 +22,8 @@ tmux internal/adapters/launcher/tmux
 
 # A program chosen where the check cannot see it, each package with where the
 # program comes from:
-#   forge/github       github.go: the path LookPath(gh) found, gh or the program SKEIN_GH names under go test;
-#                      reads, and one write, a run log's day file through the contents API (runlog.go)
+#   forge/github       github.go: the program SKEIN_GH names under go test, by the path LookPath found;
+#                      gh's calls are reads, and one write, a run log's day file through the contents API (runlog.go)
 #   forge/github/shim  shim.go: the agent's own gh, the first on its PATH past skein's shim, or the program SKEIN_GH names under go test, through go-proc (#3586)
 #   probe              probe.go: a machine's [[probe]] argv[0], the path LookPath found, through go-proc
 #   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)

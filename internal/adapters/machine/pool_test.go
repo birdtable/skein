@@ -370,7 +370,12 @@ func TestAnOlderHoldersFileStillReads(t *testing.T) {
 	if err != nil || len(st.Holders) != 1 || st.Holders[0].Command != spec.SlotUnread || st.Free != 0 {
 		t.Errorf("a held slot with no holder written: %v %+v", err, st)
 	}
-	_, _ = f.WriteString(`{"agent":"builder-2","pid":7,"group":4242,"command":"git push"}` + "\n")
+	if _, err := f.WriteString(`{"agent":"builder-2","pid":7,"group":4242,"command":"git push"}` + "\n"); err != nil {
+		if !lockShutsOthersOut(t) {
+			t.Fatal(err)
+		}
+		t.Skip("needs a write into a lock file another handle holds, as an older skein job made, and this system refuses it: " + err.Error()) //nolint:forbidigo // tests.admission.5: where a lock shuts the file to every other handle (Windows), no older skein job wrote its holder into one, and the held slot with no holder is measured above
+	}
 	st, err = JobPool{}.Read(dir, 1)
 	if err != nil || len(st.Holders) != 1 || st.Holders[0].Agent != "builder-2" || st.Holders[0].Group != 4242 {
 		t.Errorf("an older holder's file: %v %+v", err, st)
@@ -510,7 +515,10 @@ func TestAnOlderHoldersLargeFileReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "slot-0"), b, 0o600); err != nil {
-		t.Fatal(err)
+		if !lockShutsOthersOut(t) {
+			t.Fatal(err)
+		}
+		t.Skip("needs a write into a lock file another handle holds, as an older skein job made, and this system refuses it: " + err.Error()) //nolint:forbidigo // tests.admission.5: where a lock shuts the file to every other handle (Windows), no older skein job wrote its holder into one
 	}
 	st, err := JobPool{}.Read(dir, 1)
 	if err != nil || len(st.Holders) != 1 || st.Holders[0].Agent != "builder-2" || st.Holders[0].PID != 90217 {

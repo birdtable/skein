@@ -132,7 +132,7 @@ func TestAStoppedAgentsTrustIsAskedOncePerTTL(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if asked["/acme-home/agents/shop-lead"] != 1 {
+	if asked[readtest.Folder("shop-lead")] != 1 {
 		t.Errorf("in three reads of the home, trust was asked %v", asked)
 	}
 	for dir, n := range asked {

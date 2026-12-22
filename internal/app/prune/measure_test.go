@@ -54,7 +54,7 @@ func TestPlanTakesARosterAgentsOldTmp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if it := byPath(agents, items)[filepath.Join("builder", "tmp", "old.log")]; !it.Delete {
+	if it := byPath(agents, items)["builder/tmp/old.log"]; !it.Delete {
 		t.Errorf("builder's old tmp file: %+v, want deleted", it)
 	}
 }

@@ -58,6 +58,10 @@ const (
 	branchAt = "b7e1d00000000000000000000000000000000000"
 )
 
+// shown is builder-2's folder as a plan line names it (Shown): a path on
+// disk, written as this system writes one.
+var shown = filepath.Join("agents", "builder-2") //nolint:gochecknoglobals // a fixed value the tests read
+
 func want(agent string) Want {
 	return Want{Project: "acme", Agent: agent, Repo: "acme/shop", Main: filepath.Join(home, "repos", "acme", "shop"),
 		Dir: filepath.Join(home, "agents", agent), Branch: "skein/" + agent, Agents: filepath.Join(home, "agents")}
@@ -89,7 +93,7 @@ func TestEachRowOfTheCaseTable(t *testing.T) {
 	if n.Blocked != "" || n.Make == nil || !n.Make.New || n.Make.Base.Name != "origin/main" || n.Make.Base.Commit != mainAt || r.fetched != 1 {
 		t.Fatalf("new: %+v %+v fetched %d", n, n.Make, r.fetched)
 	}
-	if got := Line(*n.Make); got != "agents/builder-2 on skein/builder-2 from origin/main 3f2a9c1" {
+	if got := Line(*n.Make); got != shown+" on skein/builder-2 from origin/main 3f2a9c1" {
 		t.Errorf("line: %s", got)
 	}
 
@@ -103,7 +107,7 @@ func TestEachRowOfTheCaseTable(t *testing.T) {
 	if n.Make == nil || n.Make.New || n.Make.Base.Name != "skein/builder-2" || r.fetched != fetched {
 		t.Errorf("the clone's own, which needs no fetch: %+v fetched %d", n.Make, r.fetched-fetched)
 	}
-	if got := Line(*n.Make); got != "agents/builder-2 on skein/builder-2, its commits kept, from skein/builder-2 b7e1d00" {
+	if got := Line(*n.Make); got != shown+" on skein/builder-2, its commits kept, from skein/builder-2 b7e1d00" {
 		t.Errorf("line: %s", got)
 	}
 
@@ -117,7 +121,7 @@ func TestEachRowOfTheCaseTable(t *testing.T) {
 		r := reads()
 		r.found[w.Dir] = found
 		n := Decide(ctx, r, w, now)
-		if n.Make != nil || (words == "") != (n.Blocked == "") || !strings.Contains(n.Blocked, words) {
+		if n.Make != nil || (words == "") != (n.Blocked == "") || !strings.Contains(filepath.ToSlash(n.Blocked), words) {
 			t.Errorf("%v there: %+v", found, n)
 		}
 	}
@@ -129,7 +133,7 @@ func TestEachRowOfTheCaseTable(t *testing.T) {
 	}
 	other := want("hub")
 	other.Dir = filepath.Join(home, "hub")
-	if n := Decide(ctx, reads(), other, now); !strings.Contains(n.Blocked, "a workspace is made only under /h/agents") {
+	if n := Decide(ctx, reads(), other, now); !strings.Contains(filepath.ToSlash(n.Blocked), "a workspace is made only under /h/agents") {
 		t.Errorf("outside the agents folder: %+v", n)
 	}
 	inside := want("builder-2")
@@ -174,7 +178,7 @@ func TestTheIgnoredFilesFollowTheFolder(t *testing.T) {
 	if n.Make == nil || n.Include == nil || strings.Join(n.Include.Files, " ") != ".env .npmrc" || n.Include.Main != w.Main || n.Include.Dir != w.Dir {
 		t.Fatalf("a folder made: %+v", n)
 	}
-	if got := IncludeLine(*n.Include); got != "2 ignored files into agents/builder-2 (.env, .npmrc)" {
+	if got := IncludeLine(*n.Include); got != "2 ignored files into "+shown+" (.env, .npmrc)" {
 		t.Errorf("line: %s", got)
 	}
 
@@ -199,7 +203,7 @@ func TestTheIgnoredFilesFollowTheFolder(t *testing.T) {
 	n = Decide(ctx, r, cl, now)
 	if n.Clone == nil || n.Include == nil || n.Include.Files != nil {
 		t.Errorf("after a clone: %+v", n)
-	} else if got := IncludeLine(*n.Include); got != "the ignored files .worktreeinclude names, if any, into agents/builder-2, once cloned" {
+	} else if got := IncludeLine(*n.Include); got != "the ignored files .worktreeinclude names, if any, into "+shown+", once cloned" {
 		t.Errorf("line: %s", got)
 	}
 
@@ -221,7 +225,7 @@ func TestAMissingMainCloneIsClonedFirst(t *testing.T) {
 	ctx, now, w := context.Background(), time.Now(), want("builder-2")
 	r := reads()
 	delete(r.found, w.Main)
-	if n := Decide(ctx, r, w, now); !strings.Contains(n.Blocked, "acme/shop has no main clone at /h/repos/acme/shop, and no URL") {
+	if n := Decide(ctx, r, w, now); !strings.Contains(filepath.ToSlash(n.Blocked), "acme/shop has no main clone at /h/repos/acme/shop, and no URL") {
 		t.Errorf("no main clone and no URL: %+v", n)
 	}
 	cl := w
@@ -230,14 +234,14 @@ func TestAMissingMainCloneIsClonedFirst(t *testing.T) {
 	if n.Blocked != "" || n.Clone == nil || *n.Clone != (workspace.Clone{Repo: "acme/shop", URL: cl.URL, Dir: w.Main}) || n.Make == nil || n.Make.Base.Name != "" || r.fetched != 0 {
 		t.Fatalf("no main clone: %+v", n)
 	}
-	if got := Line(*n.Make); got != "agents/builder-2 on skein/builder-2, from what origin has once cloned" {
+	if got := Line(*n.Make); got != shown+" on skein/builder-2, from what origin has once cloned" {
 		t.Errorf("line: %s", got)
 	}
-	if got := CloneLine(*n.Clone, home); got != "acme/shop into repos/acme/shop from https://github.com/acme/shop, with the machine's git login" {
+	if got := CloneLine(*n.Clone, home); got != "acme/shop into "+filepath.FromSlash("repos/acme/shop")+" from https://github.com/acme/shop, with the machine's git login" {
 		t.Errorf("clone line: %s", got)
 	}
 	r.found[w.Main] = Folder
-	if n := Decide(ctx, r, cl, now); n.Blocked != "/h/repos/acme/shop is not a clone of acme/shop, so no worktree is added from it: nothing written" {
+	if n := Decide(ctx, r, cl, now); filepath.ToSlash(n.Blocked) != "/h/repos/acme/shop is not a clone of acme/shop, so no worktree is added from it: nothing written" {
 		t.Errorf("a main clone that is not one: %+v", n)
 	}
 	delete(r.found, w.Main)

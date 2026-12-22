@@ -50,7 +50,7 @@ func lockHeld(lock string) bool {
 }
 
 // FastForwardArgv is the git command line that fast-forwards clone's
-// checkout to origin's branch, with the repository's hooks off.
+// checkout to origin's branch.
 func FastForwardArgv(clone, branch string) ([]string, error) {
 	switch {
 	case clone == "" || strings.HasPrefix(clone, "-"):
@@ -58,5 +58,5 @@ func FastForwardArgv(clone, branch string) ([]string, error) {
 	case branch == "" || strings.HasPrefix(branch, "-") || strings.Contains(branch, "..") || strings.ContainsAny(branch, " \t\n~^:?*[\\"):
 		return nil, fmt.Errorf("%q is not a branch name", branch)
 	}
-	return append(hooksOff(), "-C", clone, "merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch), nil
+	return append(start(), "-C", clone, "merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch), nil
 }

@@ -44,14 +44,23 @@ func Disk(dir string) spec.DiskReading {
 	return r
 }
 
-// existing is dir, or its nearest parent that is there.
+// errNotFolder is a path through a file, in the words Linux and macOS give
+// it: Windows says only that such a path is not there.
+var errNotFolder = errors.New("not a directory")
+
+// existing is dir, or its nearest parent that is there, which a file is
+// not (errNotFolder).
 func existing(dir string) (string, error) {
 	if dir == "" {
 		return "", errors.New("no folder to read the free space of")
 	}
-	p := filepath.Clean(dir)
+	asked := filepath.Clean(dir)
+	p := asked
 	for {
-		_, err := os.Stat(p)
+		st, err := os.Stat(p)
+		if err == nil && p != asked && !st.IsDir() {
+			return "", &fs.PathError{Op: "stat", Path: asked, Err: errNotFolder}
+		}
 		if err == nil {
 			return p, nil
 		}

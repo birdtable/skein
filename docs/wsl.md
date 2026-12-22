@@ -1,8 +1,12 @@
-# skein on Windows, through WSL
+# skein on Windows
 
-skein runs on macOS and Linux, and Windows is not supported as a system. On a Windows
-machine it runs inside WSL, as Linux, in a distro such as Ubuntu. Two things go
-differently from a Linux machine: where skein is installed, and where its files sit.
+skein runs on macOS and Linux. On a Windows machine there are two ways. The one every
+release is tested for is WSL: skein runs as Linux, in a distro such as Ubuntu, and most of
+this page is about that. The other is Windows itself, with [psmux](#windows-itself-through-psmux)
+as its tmux, built from source and in no CI run yet.
+
+In WSL two things go differently from a Linux machine: where skein is installed, and where
+its files sit.
 
 ## Install in the distro
 
@@ -59,3 +63,98 @@ starts: the next of those commands does.
 
 `skein doctor` is the first command to run in a new distro: it names what is missing and
 the line to paste.
+
+## Windows itself, through psmux
+
+Windows has no tmux. psmux is a tmux work-alike for Windows that installs a `tmux.exe`,
+and skein's tmux launcher runs through it: with `tmux` on `PATH`, `launcher = "tmux"`
+starts, lists, types into and closes sessions as it does on a Mac. No release archive is built for Windows and no CI run tests it, so this is a build
+from source, checked by hand against psmux v3.4.0. We would rather say that here than
+have you find it out.
+
+psmux differs from a Unix tmux in the ways below, and skein asks no question about the
+system to find them. It looks at what the tmux does.
+
+**How a session ended is unread.** tmux keeps a dead pane's exit status, and skein reads a
+0 as an agent that finished and anything else as a crash. psmux v3.4.0 reports every dead
+pane as 0. Before its first start skein runs one pane that exits 7 and reads it back; a
+tmux that answers 0 still gets its sessions, each marked with the option `@skein-exit`,
+and a marked session's 0 is read as unread, never as a clean end. So the plan says `its
+process exited` with no code, and an agent that ended on its own is treated as any end
+skein has no code for, unless skein's own log says it finished or was asked to stand down.
+A status other than 0 is believed. A psmux release after v3.4.0 that reports the status
+needs nothing from you: sessions started after the upgrade carry no mark.
+
+**There is no `env` program.** On Unix a default-home agent starts through `env -u
+CLAUDE_CONFIG_DIR`, because a tmux session inherits its server's environment. psmux hands
+a session the environment of the command that made it, so where the machine has no `env`
+skein leaves those words out and takes the variable out of the environment it runs tmux
+in.
+
+**A session with no label is listed by its name alone.** tmux prints the empty labels'
+tabs and psmux v3.4.0 does not. skein reads the short line as a session it did not start,
+lists it as one, and leaves it alone.
+
+The tests never run the machine's tmux, psmux included: they run skein's stand-in, which
+plays a tmux that hides the exit status when `SKEIN_FAKE_TMUX_PROBE=0`.
+
+## Where skein's folders are on Windows itself
+
+On Windows skein reads `LOCALAPPDATA` and none of the `XDG_*` variables, so setting
+`XDG_CONFIG_HOME` there moves nothing. `skein doctor` prints each folder it uses.
+
+| what | on Linux and macOS | on Windows |
+| --- | --- | --- |
+| `machine.toml` and the config folder | `~/.config/skein/` | `%LOCALAPPDATA%\skein\` |
+| the state folder (the ledger, the agents' folders, the Engine's lock, log and socket record) | `~/.local/state/skein/` | `%LOCALAPPDATA%\skein\State\` |
+| the cache | `~/.cache/skein/` | `%LOCALAPPDATA%\skein\Cache\` |
+| the run folder | `$XDG_RUNTIME_DIR/skein/` | `%LOCALAPPDATA%\skein\Run\` |
+| the data folder | `~/.local/share/skein/` | `%LOCALAPPDATA%\skein\` |
+
+With `LOCALAPPDATA` unset it is `%USERPROFILE%\AppData\Local`. Wherever a page of these docs
+says `~/.config/skein/machine.toml`, on Windows that file is
+`%LOCALAPPDATA%\skein\machine.toml`.
+
+**The Engine's socket is a named pipe.** Windows gives skein no Unix socket it can guard by a
+folder, so `skein-engine` listens on `\\.\pipe\engine.sock-<16 hex digits>`, the digits made
+from the path of the folder a socket would be in (the run folder's `engine`), and writes that name in the state folder's `engine\socket`, where
+every command reads it. The pipe is made for your account and the system alone and a pipe
+already at the name is never joined; a hook asks it only once the pipe's owner reads as your
+account and the Engine's lock is held, which is what the socket's private folder and its mode
+are on Unix.
+
+**`skein job` uses the temp folder Windows gives.** There is no `/tmp` and no limit on a
+socket's path to stay under, so a run's own folder is made in `%TEMP%`, and `TMPDIR`, `TMP`
+and `TEMP` all name it for the run.
+
+**Claude's Bash tool is Git Bash.** The folder of skein's `gh` shim is put on that shell's
+`PATH` as it names a drive, `/c/Users/...`, and the shim is `gh.exe`: a link to skein where
+your account may make one (Developer Mode, or an elevated shell), else a second name of
+skein's own file with a marker beside it, `.gh.exe.skein`. Other POSIX shells on Windows
+mount a drive elsewhere (`/cygdrive/c`, `/mnt/c`), and skein does not write the folder their
+way.
+
+**`skein open` prints a line for the shell you ran it from**: PowerShell, `cmd` or Git Bash,
+as read from the processes above skein. Where the command needs a variable set first and the
+shell has no `env`, the line says so in words.
+
+## What is not there yet on Windows itself
+
+- **No login service.** Nothing starts the Engine when you sign in, and it runs until the
+  session of the console that started it ends. Start it from a shell with a clean
+  environment: a session inherits what that shell had.
+- **A shell in a job that lets nothing leave it starts no Engine and no session.** Sessions
+  outlive the Engine and its worker because each is started outside their Windows jobs. Some
+  hosts, a CI runner among them, hold what they start in a job that forbids that, and skein
+  then starts nothing and says so. Use a terminal window opened from the Start menu.
+- **The gate reads no PowerShell line**, so it refuses every PowerShell tool call. Agents
+  use the Bash tool, which is Git Bash.
+- **How a session ended is unread on psmux v3.4.0**, as above. `skein doctor` cannot say so
+  before a session has started.
+- **A team's hook that is a script does not run.** skein starts a hook as a program, and
+  Windows starts no script as one.
+- **Start skein from PowerShell or `cmd`.** In Git Bash there is an `env` on `PATH`, so skein
+  keeps its `env -u` words, and that shell rewrites an argument that begins with `/`.
+- **Keep the clones and skein's folders under your profile on `C:`.** The top folder of
+  another drive lets every signed-in account change it, and skein's folder check refuses
+  what is under it.

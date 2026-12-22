@@ -20,12 +20,13 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os/user"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-socket/listen"
+	"github.com/birdtable/go-socket/peer"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -38,7 +39,8 @@ const (
 	Mode       = fs.FileMode(0o660)
 )
 
-// ErrNotHere is the socket asked of a system with no Unix socket, Windows.
+// ErrNotHere is the socket asked of a system that has neither a Unix socket
+// nor a named pipe to give it.
 var ErrNotHere = fmt.Errorf("the approvals socket is a Unix socket, which this system does not have: %w", errors.ErrUnsupported)
 
 // Config is what a listener of the socket hands in.
@@ -72,7 +74,8 @@ func Dir(state string) string { return filepath.Clean(state) + Suffix }
 
 // Listen makes the socket in Dir(c.State), once trust passes the folder and
 // every folder above it: the socket 0660 and c.Group's. A live socket there,
-// or a file that is not one, is refused and left as it is.
+// or a file that is not one, is refused and left as it is. Where the address
+// is a named pipe's it is listenPipe's.
 func Listen(ctx context.Context, c Config) (*Socket, error) {
 	if c.Peer == nil || c.Handler == nil || c.Group == "" || !filepath.IsAbs(c.State) {
 		return nil, errors.New("the approvals socket needs an absolute state folder, a group, a reader of the peer and a handler")
@@ -81,8 +84,8 @@ func Listen(ctx context.Context, c Config) (*Socket, error) {
 	if err != nil {
 		return nil, err
 	}
-	if isPipe(addr) {
-		return nil, ErrNotHere
+	if spec.IsPipe(addr) {
+		return listenPipe(c, addr)
 	}
 	dir, err := trust.Path(Dir(c.State), trust.Folder, trust.Who{})
 	if err != nil {
@@ -103,9 +106,40 @@ func Listen(ctx context.Context, c Config) (*Socket, error) {
 	return &Socket{l: l, handler: c.Handler, peer: c.Peer, refused: c.Refused}, nil
 }
 
-// isPipe is whether addr, as listen.Local gives it, is a named pipe's:
-// Windows', where a Unix socket's path is on every other system.
-func isPipe(addr string) bool { return strings.HasPrefix(addr, `\\.\pipe\`) }
+// listenPipe is Listen where go-socket gives a named pipe's address for the
+// folder: the pipe is this account's, and it, the system and c.Group's
+// members alone may open it, by an access list set as the pipe is made
+// (go-socket's peer.ListenPipe), which stands in for the socket's mode, its
+// group and its folder's. A pipe is no file, so no folder is judged, and a
+// pipe already at the name is refused, never joined. A member reads the
+// pipe's owner on its own side and may make no server end of it.
+func listenPipe(c Config, addr string) (*Socket, error) {
+	sid, err := groupID(c.Group)
+	if err != nil {
+		return nil, fmt.Errorf("the approvals socket's group %q: %w", c.Group, err)
+	}
+	l, err := peer.ListenPipe(addr, sid)
+	if errors.Is(err, errors.ErrUnsupported) {
+		return nil, fmt.Errorf("%w: %w", ErrNotHere, err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the approvals socket's pipe %s for the group %q: %w", addr, c.Group, err)
+	}
+	return &Socket{l: &listen.Listener{Listener: l}, handler: c.Handler, peer: c.Peer, refused: c.Refused}, nil
+}
+
+// groupID is the id the system keeps for the group machine.toml names, by
+// its name or, where no group has that name, by the id itself.
+func groupID(group string) (string, error) {
+	g, err := user.LookupGroup(group)
+	if err == nil {
+		return g.Gid, nil
+	}
+	if g, idErr := user.LookupGroupId(group); idErr == nil {
+		return g.Gid, nil
+	}
+	return "", err
+}
 
 // Serve answers calls until ctx ends, then closes the socket, which removes
 // it. A call open 5 seconds past ctx's end is cut.

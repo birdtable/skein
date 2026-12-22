@@ -29,6 +29,12 @@ var ErrNotTheEngine = errors.New("the socket is not shown to be skein-engine's")
 // system names the answering process (Linux alone, as go-socket's peer
 // says), the lock's note must name that process too.
 //
+// A named pipe (spec.IsPipe) is no file, so there is no folder and no
+// socket to judge: any account may make a pipe at a name nobody serves. What
+// stands in is the pipe's owner, which go-socket's peer reads on the dialling
+// side and which alone may make a server end of it: it must be this account,
+// as the socket's owner must be.
+//
 // It does not keep out a program of this same account that can write
 // skein's state folder: while no engine runs, that program can take the
 // lock itself and listen.
@@ -103,11 +109,13 @@ func (p Proven) keep(c net.Conn, addr string, err error) (net.Conn, error) {
 // lock is looked at only after a call was taken, so a look never meets an
 // engine that is still starting.
 func (p Proven) prove(c net.Conn, addr string) error {
-	if _, err := trust.Path(filepath.Dir(addr), trust.PrivateFolder, trust.Who{}); err != nil {
-		return err
-	}
-	if _, err := trust.Path(addr, trust.Socket, trust.Who{}); err != nil {
-		return err
+	if !spec.IsPipe(addr) {
+		if _, err := trust.Path(filepath.Dir(addr), trust.PrivateFolder, trust.Who{}); err != nil {
+			return err
+		}
+		if _, err := trust.Path(addr, trust.Socket, trust.Who{}); err != nil {
+			return err
+		}
 	}
 	me, err := trust.Account()
 	if err != nil {

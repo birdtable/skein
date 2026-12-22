@@ -3,6 +3,7 @@ package superset
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -74,7 +75,7 @@ func TestAWorkspaceSkeinsReadingSaysRunsIsHeldThoughSupersetListsNoTerminal(t *t
 	if c := calledSuperset(t, dir); strings.Contains(c, "workspaces archive") {
 		t.Errorf("a workspace skein's reading says runs was archived:\n%s", c)
 	}
-	if len(asked) == 0 || asked[0] != "hub in "+cmdFor("hub").Dir {
+	if len(asked) == 0 || asked[0] != "hub in "+filepath.FromSlash(cmdFor("hub").Dir) { // the record holds it as this system writes a path
 		t.Errorf("the reading was asked %q, want hub in its recorded folder", asked)
 	}
 }

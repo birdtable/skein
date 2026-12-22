@@ -303,7 +303,7 @@ func restartWrites(d paths.Dirs, file string, moves []move) []string {
 	if len(moves) == 0 {
 		return nil
 	}
-	fl, _, err := openFleetQuiet(d, file)
+	fl, _, err := openFleetQuiet(context.Background(), d, file) //nolint:forbidigo // a command a person runs, which has no context of its own
 	if err != nil {
 		return nil
 	}

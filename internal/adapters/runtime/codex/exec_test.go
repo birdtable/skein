@@ -11,18 +11,31 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testkit "github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// fake points SKEIN_CODEX at testdata/fake/codex, the stand-in that prints
-// the version, the login status and a recorded run.
+// fake points SKEIN_CODEX at skein's codex stand-in, which prints the
+// version, the login status and the recorded run in testdata/stream.jsonl.
 func fake(t *testing.T) string {
 	t.Helper()
-	p, err := filepath.Abs(filepath.Join("testdata", "fake", "codex"))
+	p := standin.Place(t, isolate.TempDir(t), "codex")
+	t.Setenv(ProgramVar, p)
+	t.Setenv("FAKE_CODEX_LOGIN", "")
+	t.Setenv("FAKE_CODEX_STREAM", recorded(t))
+	return p
+}
+
+// recorded is the recorded run's file, by its full path.
+func recorded(t *testing.T) string {
+	t.Helper()
+	p, err := filepath.Abs(filepath.Join("testdata", "stream.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(ProgramVar, p)
-	t.Setenv("FAKE_CODEX_LOGIN", "")
 	return p
 }
 
@@ -72,7 +85,7 @@ func TestFakeOnly(t *testing.T) {
 	if want := home + " --version\n" + home + " login status\n" + home + " login status\n"; string(calls) != want {
 		t.Errorf("the fake saw:\n%s\nwant:\n%s", calls, want)
 	}
-	t.Setenv(ProgramVar, "testdata/fake/codex")
+	t.Setenv(ProgramVar, "fake/codex")
 	if _, err := Exec(ctx, Call{Args: []string{"--version"}}); err == nil || !strings.Contains(err.Error(), "not an absolute path") {
 		t.Errorf("a relative SKEIN_CODEX: %v", err)
 	}
@@ -86,13 +99,10 @@ func TestFakeOnly(t *testing.T) {
 // stream Codex never prints, and pass against the fixture alone.
 func TestTheFakeRecordsARunAndAResume(t *testing.T) {
 	t.Parallel()
-	p, err := filepath.Abs(filepath.Join("testdata", "fake", "codex"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := standin.Place(t, isolate.TempDir(t), "codex")
 	run := func(args ...string) ([]byte, error) {
 		c := exec.CommandContext(t.Context(), p, args...) //nolint:gosec // the test's own fake, by its fixed path
-		c.Env = []string{"HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"}
+		c.Env = append(testkit.Clean(os.Environ()), "HOME="+t.TempDir(), "FAKE_CODEX_STREAM="+recorded(t))
 		return c.Output()
 	}
 	threads := func(out []byte) []string {
