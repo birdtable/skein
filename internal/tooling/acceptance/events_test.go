@@ -185,13 +185,19 @@ func (f eventsFleet) ledger(t *testing.T) []ledger.Line {
 func (f eventsFleet) quiet(t *testing.T) {
 	t.Helper()
 	const still = 8 * time.Second
-	n, since := len(f.ledger(t)), time.Now()
-	for end := time.Now().Add(90 * time.Second); time.Since(since) < still; pauseFor(t, 200*time.Millisecond) {
-		if time.Now().After(end) {
+	n, quiet, late := len(f.ledger(t)), time.NewTimer(still), time.After(90*time.Second)
+	defer quiet.Stop()
+	for {
+		select {
+		case <-quiet.C:
+			return
+		case <-late:
 			t.Fatalf("the fleet is not quiet 90s on:\n%s\nthe worker:\n%s", f.said(t, 0), f.log())
+		case <-time.After(200 * time.Millisecond):
 		}
 		if now := len(f.ledger(t)); now != n {
-			n, since = now, time.Now()
+			n = now
+			quiet.Reset(still)
 		}
 	}
 }
