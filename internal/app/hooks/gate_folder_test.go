@@ -46,6 +46,8 @@ func TestAHeldPushIsJudgedInTheFolderItRunsIn(t *testing.T) {
 		{"a deploy in an allowed repo", "/work/shop", "cd /work/hq && make deploy prod", false},
 		{"a line no shell reads", "/work/hq", "cd /work/shop && git push 'unclosed", true},
 		{"git by its path", "/work/hq", "/usr/bin/git -C /work/shop push", true},
+		{"git in capitals", "/work/hq", "GIT -C /work/shop push", true},
+		{"git in capitals in an allowed repo", "/work/shop", "GIT -C /work/hq push", false},
 		{"cd back to the session's folder", "/work/hq", "cd /work/hq && git push", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
