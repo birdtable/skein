@@ -62,13 +62,16 @@ func TestAnIdleWaitIsOneHeldReadAndWakesOnANote(t *testing.T) {
 		if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 			t.Fatal(err)
 		}
-		start := time.Now()
 		h.wake <- 1
-		if got := <-code; got != 2 || !strings.Contains(x.err.String(), "take #12") {
-			t.Fatalf("the note did not wake the session: exit %d, %q", got, x.err.String())
-		}
-		if took := time.Since(start); took > time.Second {
-			t.Errorf("the session woke %v after its note, want within 1s", took)
+		time.Sleep(time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes
+		synctest.Wait()
+		select {
+		case got := <-code:
+			if got != 2 || !strings.Contains(x.err.String(), "take #12") {
+				t.Errorf("the note did not wake the session: exit %d, %q", got, x.err.String())
+			}
+		default:
+			t.Fatal("1s after its note the session still waits")
 		}
 	})
 }
@@ -127,12 +130,15 @@ func TestAWaitWithNoReadToHoldLooksAtTheFiles(t *testing.T) {
 				if err := inbox.Post(x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
 					t.Fatal(err)
 				}
-				start := time.Now()
-				if got := <-code; got != 2 || !strings.Contains(x.err.String(), "take #12") {
-					t.Fatalf("the note did not wake the session: exit %d, %q", got, x.err.String())
-				}
-				if took := time.Since(start); took > 3*time.Second {
-					t.Errorf("the session woke %v after its note, want within a look", took)
+				time.Sleep(3 * time.Second) //nolint:forbidigo // the synctest bubble's clock: no real time passes
+				synctest.Wait()
+				select {
+				case got := <-code:
+					if got != 2 || !strings.Contains(x.err.String(), "take #12") {
+						t.Errorf("the note did not wake the session: exit %d, %q", got, x.err.String())
+					}
+				default:
+					t.Fatal("3s after its note the session still waits, want it woken within a look")
 				}
 			})
 		})

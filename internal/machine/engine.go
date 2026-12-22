@@ -203,23 +203,7 @@ func (e Engine) check() []error {
 	if v := e.Restart; v != "" && v != RestartOnFailure && v != RestartOff {
 		errs = append(errs, fmt.Errorf("engine.restart %q is not one of %s, %s", v, RestartOnFailure, RestartOff))
 	}
-	for _, t := range []struct {
-		key, v, like string
-		least        time.Duration
-	}{
-		{"restart_pause", e.RestartPause, "60s", MinRestartPause},
-		{"round_limit", e.RoundLimit, "15m", MinRoundLimit},
-		{"door_limit", e.DoorLimit, "30s", MinDoorLimit},
-		{"door_every", e.DoorEvery, "1m", MinDoorEvery},
-		{"safety_round", orOff(e.SafetyRound), "10m, or off", MinSafetyRound},
-	} {
-		if t.v == "" {
-			continue
-		}
-		if d, err := time.ParseDuration(t.v); err != nil || d < t.least || d%time.Second != 0 {
-			errs = append(errs, fmt.Errorf("engine.%s %q is not a time in whole seconds of %s or more, such as %s", t.key, t.v, t.least, t.like))
-		}
-	}
+	errs = append(errs, e.checkTimes()...)
 	if n := e.HTTPHook; n != nil && (*n < 1024 || *n > 65535) {
 		errs = append(errs, fmt.Errorf("engine.http_hook is %d, and it is a port from 1024 to 65535; leave it out for none", *n))
 	}
@@ -238,4 +222,27 @@ func (e Engine) check() []error {
 		errs = append(errs, fmt.Errorf("engine.log_keep is %d, and 1 or more day files are kept", *k))
 	}
 	return append(errs, e.checkWorker()...)
+}
+
+// checkTimes is what is wrong with [engine]'s times that have a least.
+func (e Engine) checkTimes() []error {
+	var errs []error
+	for _, t := range []struct {
+		key, v, like string
+		least        time.Duration
+	}{
+		{"restart_pause", e.RestartPause, "60s", MinRestartPause},
+		{"round_limit", e.RoundLimit, "15m", MinRoundLimit},
+		{"door_limit", e.DoorLimit, "30s", MinDoorLimit},
+		{"door_every", e.DoorEvery, "1m", MinDoorEvery},
+		{"safety_round", orOff(e.SafetyRound), "10m, or off", MinSafetyRound},
+	} {
+		if t.v == "" {
+			continue
+		}
+		if d, err := time.ParseDuration(t.v); err != nil || d < t.least || d%time.Second != 0 {
+			errs = append(errs, fmt.Errorf("engine.%s %q is not a time in whole seconds of %s or more, such as %s", t.key, t.v, t.least, t.like))
+		}
+	}
+	return errs
 }

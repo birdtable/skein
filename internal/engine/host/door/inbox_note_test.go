@@ -43,6 +43,15 @@ func (k *streamKeeper) commit(n *spec.HeldNote, m spec.Moved) {
 	}
 }
 
+// stop ends every reader, as a stopping Engine does.
+func (k *streamKeeper) stop() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, ch := range k.readers {
+		close(ch)
+	}
+}
+
 func (k *streamKeeper) reads() int {
 	k.rows.mu.Lock()
 	defer k.rows.mu.Unlock()
@@ -106,8 +115,8 @@ func TestAReadHeldForANoteIsOneReadUntilOneComes(t *testing.T) {
 				if body := <-done; !strings.Contains(body, c.want) {
 					t.Errorf("the held read answered %s, want %s", body, c.want)
 				}
-				if took := time.Since(start); took > time.Second {
-					t.Errorf("the held read answered %v after its wake, want under 1s", took)
+				if took := time.Since(start); took != 0 { // the bubble's clock, which moves only while all in it wait
+					t.Errorf("the held read answered %v after its wake, want at once", took)
 				}
 			})
 		})
@@ -138,7 +147,7 @@ func TestAReadHeldForANoteEndsWithItsWaitAndItsEngine(t *testing.T) {
 			t.Errorf("a wait of 1h with no note took %v", took)
 		}
 		k = &streamKeeper{keeper: &keeper{}, rows: &notesRows{}}
-		if took := held(Handler(k), time.Minute, func() { close(k.readers[0]) }); took != time.Minute {
+		if took := held(Handler(k), time.Minute, k.stop); took != time.Minute {
 			t.Errorf("a read held as its Engine stopped at 1m took %v", took)
 		}
 		if took := held(Handler(inboxKeeper{keeper: &keeper{}, rows: &notesRows{}}), 0, nil); took != 0 {
