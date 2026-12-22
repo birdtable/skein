@@ -18,6 +18,7 @@ import (
 func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "")
@@ -57,6 +58,7 @@ func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 func TestAnAgentsSessionIsNeverAskedWhichProject(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("SKEIN_FILE", "")
 	t.Setenv("SKEIN_PROJECT", "")
 	t.Setenv("SKEIN_AGENT", "builder-2")

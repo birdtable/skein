@@ -14,6 +14,7 @@ import (
 // parked at its prompt while its work runs elsewhere.
 func TestCheckWarnsNeverIdleTimeoutIsStillParked(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	const roster = `project = "acme"
 skein = "0.1"
 launcher = "tmux"

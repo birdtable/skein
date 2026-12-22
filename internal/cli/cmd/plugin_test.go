@@ -24,6 +24,9 @@ func newPluginMachine(t *testing.T) pluginMachine {
 	for _, p := range []*string{&m.installed, &m.candidate} {
 		d := t.TempDir()
 		*p = filepath.Join(d, "skein")
+		if filepath.VolumeName(d) != "" { // Windows finds a program on PATH by its .exe
+			*p += ".exe"
+		}
 		if err := os.WriteFile(*p, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
 			t.Fatal(err)
 		}
@@ -37,6 +40,7 @@ func newPluginMachine(t *testing.T) pluginMachine {
 	}
 	t.Setenv("XDG_DATA_HOME", m.data)
 	t.Setenv("XDG_CONFIG_HOME", m.conf)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("PATH", t.TempDir())
 	was, dry := skeinPath, con.DryRun()
 	t.Cleanup(func() { skeinPath = was; con.SetDryRun(dry) })
@@ -52,7 +56,7 @@ func onPath(t *testing.T, p string) { t.Setenv("PATH", filepath.Dir(p)) }
 
 func (m pluginMachine) machineHooks(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(m.data, "skein", "plugins", "claude", "hooks", "hooks.json"))
+	b, err := os.ReadFile(filepath.Join(envDirs(t).Data, "plugins", "claude", "hooks", "hooks.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +86,7 @@ func TestACandidateLeavesTheMachinesPluginAlone(t *testing.T) {
 		t.Fatal("the candidate rewrote the machine's plugin")
 	}
 	dir, own, err := startPlugin(envDirs(t))
-	if err != nil || !own || dir == filepath.Join(m.data, "skein", "plugins", "claude") {
+	if err != nil || !own || dir == filepath.Join(envDirs(t).Data, "plugins", "claude") {
 		t.Fatalf("the candidate's starts use %s (own %v): %v", dir, own, err)
 	}
 	if got, err := pluginRuns(dir); err != nil || got != m.candidate {
@@ -98,7 +102,7 @@ func TestACandidateLeavesTheMachinesPluginAlone(t *testing.T) {
 // strips PATH brings the bug back.
 func TestACandidateOnAnEmptyPathKnowsTheInstalledSkeinByThePlugin(t *testing.T) {
 	m := newPluginMachine(t)
-	if err := (claude.Plugin{}).WritePlugin(filepath.Join(m.data, "skein", "plugins", "claude"), hook.Plugin(m.installed)); err != nil {
+	if err := (claude.Plugin{}).WritePlugin(filepath.Join(envDirs(t).Data, "plugins", "claude"), hook.Plugin(m.installed)); err != nil {
 		t.Fatal(err)
 	}
 	before := m.machineHooks(t)
@@ -127,20 +131,20 @@ func TestTheInstalledSkeinWritesTheMachinesPlugin(t *testing.T) {
 	if got, from := installedSkein(envDirs(t)); got != m.installed || !strings.Contains(from, "running") {
 		t.Errorf("a fresh machine: %s (from %s)", got, from)
 	}
-	if err := (claude.Plugin{}).WritePlugin(filepath.Join(m.data, "skein", "plugins", "claude"), hook.Plugin(m.candidate)); err != nil {
+	if err := (claude.Plugin{}).WritePlugin(filepath.Join(envDirs(t).Data, "plugins", "claude"), hook.Plugin(m.candidate)); err != nil {
 		t.Fatal(err)
 	}
 	onPath(t, m.installed)
 	if err := ensurePlugin(envDirs(t)); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := pluginRuns(filepath.Join(m.data, "skein", "plugins", "claude")); got != m.installed {
+	if got, _ := pluginRuns(filepath.Join(envDirs(t).Data, "plugins", "claude")); got != m.installed {
 		t.Errorf("the machine's plugin runs %s after the installed skein's setup", got)
 	}
-	if err := os.MkdirAll(filepath.Join(m.conf, "skein"), 0o700); err != nil {
+	if err := os.MkdirAll(envDirs(t).Config, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = '"+m.candidate+"'\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(envDirs(t).Config, "machine.toml"), []byte("[skein]\npath = '"+m.candidate+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got, from := installedSkein(envDirs(t)); got != m.candidate || !strings.Contains(from, "machine.toml") {
@@ -157,11 +161,11 @@ func TestTheInstalledSkeinWritesTheMachinesPlugin(t *testing.T) {
 func TestDoctorNamesAPluginThatRunsAnotherSkein(t *testing.T) {
 	m := newPluginMachine(t)
 	onPath(t, m.installed)
-	if err := (claude.Plugin{}).WritePlugin(filepath.Join(m.data, "skein", "plugins", "claude"), hook.Plugin(m.candidate)); err != nil {
+	if err := (claude.Plugin{}).WritePlugin(filepath.Join(envDirs(t).Data, "plugins", "claude"), hook.Plugin(m.candidate)); err != nil {
 		t.Fatal(err)
 	}
 	gone := filepath.Join(t.TempDir(), "skein")
-	if err := (claude.Plugin{}).WritePlugin(filepath.Join(m.data, "skein", "plugins", "claude-0123456789ab"), hook.Plugin(gone)); err != nil {
+	if err := (claude.Plugin{}).WritePlugin(filepath.Join(envDirs(t).Data, "plugins", "claude-0123456789ab"), hook.Plugin(gone)); err != nil {
 		t.Fatal(err)
 	}
 	r := readPlugins(envDirs(t))
@@ -187,17 +191,17 @@ func TestASkeinPathThatDoesNotRunFailsClosed(t *testing.T) {
 	onPath(t, m.installed)
 	runAs(m.installed)
 	missing := filepath.Join(t.TempDir(), "skein")
-	if err := os.MkdirAll(filepath.Join(m.conf, "skein"), 0o700); err != nil {
+	if err := os.MkdirAll(envDirs(t).Config, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(m.conf, "skein", "machine.toml"), []byte("[skein]\npath = '"+missing+"'\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(envDirs(t).Config, "machine.toml"), []byte("[skein]\npath = '"+missing+"'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	want := "machine.toml [skein] path names " + missing + ", which does not run"
 	if err := ensurePlugin(envDirs(t)); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("ensurePlugin: %v", err)
 	}
-	if exists(filepath.Join(m.data, "skein", "plugins")) {
+	if exists(filepath.Join(envDirs(t).Data, "plugins")) {
 		t.Error("a plugin was written")
 	}
 	if _, _, err := startPlugin(envDirs(t)); err == nil || !strings.Contains(err.Error(), want) {

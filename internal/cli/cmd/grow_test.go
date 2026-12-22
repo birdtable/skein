@@ -68,6 +68,7 @@ func grow(t *testing.T, fake *fakeLife) (string, string) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	swap(t, &Life, Lifecycle(fake))
 	roster := filepath.Join(t.TempDir(), "skein.toml")

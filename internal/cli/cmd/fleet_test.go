@@ -337,7 +337,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	con.SetDryRun(false)
 	out, code = capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: 20 * time.Millisecond}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not delivered: no hook of that session has read it") || !strings.Contains(out, "session 11111111 (pid 1)") {
+	if code != ending.Code(ending.Refused) || !strings.Contains(out, "not delivered: no hook of that session has read it") || !strings.Contains(out, "session 11111111 (pid "+fmt.Sprint(alive())+")") {
 		t.Fatalf("undelivered: exit %d\n%s", code, out)
 	}
 	holdSaid(t, out, "builder", false)
@@ -348,7 +348,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	req, _ := marks.Path(envDirs(t), "acme", "builder")
-	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": "`+req+`"}`))
+	swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id": "`+r.Session+`", "file_path": `+js(req)+`}`))
 	var errb strings.Builder
 	swap[io.Writer](t, &hookErr, &errb)
 	if code := Hook("claude", "FileChanged", ""); code != 2 || !strings.Contains(errb.String(), "stand down now") {
@@ -984,6 +984,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		}
 	}
 	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("HOME", "/h")
 	if d, _ := pluginDir(envDirs(t)); d != "/h/.local/share/skein/plugins/claude" {
 		t.Errorf("plugin dir %s", d)

@@ -162,6 +162,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
@@ -259,6 +260,7 @@ func TestTheHookNeverStopsASession(t *testing.T) {
 // the agent is matched to nothing, or a broken payload stops a session.
 func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	swap(t, &hookNow, func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) })
 	payload := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","transcript_path":"/h/.claude/projects/x/0f1e.jsonl","cwd":"/w/acme/hub","source":"clear"}`
 

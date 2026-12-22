@@ -73,6 +73,7 @@ func sharedRoster(t *testing.T, file, body string, clones map[string]string) *fo
 // until a person pulls the clone by hand.
 func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	d := envDirs(t)

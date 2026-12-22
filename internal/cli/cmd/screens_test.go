@@ -45,6 +45,7 @@ func acme(t *testing.T) string {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	agents := filepath.Join(data, "skein", "acme", "agents")
 	clone := filepath.Join(data, "skein", "acme", "repos", "me", "acme")
 	sessions := filepath.Join(home, "sessions")

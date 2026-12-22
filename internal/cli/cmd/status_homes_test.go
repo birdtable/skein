@@ -27,6 +27,7 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	agents := filepath.Join(data, "skein", "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -98,6 +99,7 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	agents := filepath.Join(data, "skein", "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {

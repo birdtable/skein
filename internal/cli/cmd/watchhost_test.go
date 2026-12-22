@@ -31,6 +31,7 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("USER", "you")
 	bin := filepath.Join(t.TempDir(), "skein")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil {

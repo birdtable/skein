@@ -45,6 +45,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/tidy" }
 // reach the fleets that read the clone.
 func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	d := envDirs(t)

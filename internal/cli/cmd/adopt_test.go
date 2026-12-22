@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -26,8 +27,8 @@ import (
 // project. It returns the roster, the project's home and a folder outside it.
 func homes(t *testing.T, def, work map[string]string) (roster, home, outside string) {
 	t.Helper()
-	roster, data := grow(t, &fakeLife{})
-	home = filepath.Join(data, "skein", "tidy")
+	roster, _ = grow(t, &fakeLife{})
+	home = filepath.Join(envDirs(t).Data, "tidy")
 	outside = t.TempDir()
 	defDir, workDir := os.Getenv("CLAUDE_CONFIG_DIR"), t.TempDir()
 	n := 0
@@ -142,7 +143,7 @@ func TestAdoptRefusesWhatItCannotTell(t *testing.T) {
 		{AdoptOptions{Session: "ghost", As: "x"}, ending.Code(ending.Refused), "the folder of an agent called ghost, so it is adopted --as ghost"},
 		{AdoptOptions{Session: "squat", As: "x"}, ending.Code(ending.Usage), "is builder's already"},
 		{AdoptOptions{Session: "squat", As: "builder"}, 0, "builder is in skein.toml already, and its line stays as it is"},
-		{AdoptOptions{Session: "nested", As: "nest"}, 0, `dir = "` + filepath.Join(home, "agents", "nest", "sub") + `"`},
+		{AdoptOptions{Session: "nested", As: "nest"}, 0, "dir = " + strconv.Quote(filepath.Join(home, "agents", "nest", "sub"))},
 		{AdoptOptions{Session: "dup", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, ending.Code(ending.Usage), "dup is 2 sessions"},
 		{AdoptOptions{Session: "loose", As: "x", Kind: "e2e", Repo: "me/x", Dir: true}, 0, "skein adopt loose --as x --kind e2e --repo me/x --dir --apply"},
 	} {
@@ -370,6 +371,7 @@ func TestFindSessionNeedsAnIDAndAFolder(t *testing.T) {
 func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	f, err := formation.Parse("skein.toml", []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)

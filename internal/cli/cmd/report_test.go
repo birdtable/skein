@@ -37,6 +37,7 @@ func fleetAt(t *testing.T, now time.Time) string {
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	sessions := filepath.Join(home, "sessions")
 	_ = os.MkdirAll(sessions, 0o700)
 	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
@@ -282,6 +283,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	roster := t.TempDir()
 	b, err := os.ReadFile("../../formation/testdata/acme.toml")
 	if err != nil {

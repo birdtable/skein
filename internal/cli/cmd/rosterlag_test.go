@@ -320,6 +320,7 @@ func TestDoctorAndCheckNameARosterBehindOrUnread(t *testing.T) {
 // runs a program a clone's config planted, as its own user.
 func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	resolved := func(p string) string { r, _ := filepath.EvalSymlinks(p); return r } // /var is /private/var on a Mac

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -39,21 +38,6 @@ func (r soonRows) Between(string, time.Time, time.Time) (spec.SpoolRead, error) 
 		Kind: spec.SpoolToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}}}}, nil
 }
 
-// aliveHere puts the test's own process in each session of p's list, one
-// that is alive on every system: pid 1 is none on Windows.
-func aliveHere(t *testing.T, p *project) {
-	t.Helper()
-	list := filepath.Join(p.claude, "fake-agents.json")
-	b, err := os.ReadFile(list)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b = bytes.ReplaceAll(b, []byte(`"pid":1,`), fmt.Appendf(nil, `"pid":%d,`, os.Getpid()))
-	if err := os.WriteFile(list, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // A clocked rule reads the one agent it is of: with ten agents running and
 // nothing on the Engine's stream, a3's stall_after and its silence_read each
 // start a round at their time, which asks the launcher about a3 alone.
@@ -77,7 +61,6 @@ func TestATimerReadsItsOwnAgentAndNoOther(t *testing.T) { //nolint:paralleltest 
 			}
 			state["a3"] = "busy"
 			p.session(t, state)
-			aliveHere(t, p)
 			dryRun(t, false)
 			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 			swap(t, &EngineStream, func(string) spec.EngineStream { return plantedStream{moves: make(chan spec.Moved)} })
@@ -203,7 +186,6 @@ func TestARoundThatReadNothingIsMadeAgain(t *testing.T) { //nolint:paralleltest 
 				p.fake.Hold("acme", fmt.Sprintf("a%d", i))
 			}
 			p.session(t, map[string]string{"a3": "busy"})
-			aliveHere(t, p)
 			dryRun(t, false)
 			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 			stream := plantedStream{moves: make(chan spec.Moved)}

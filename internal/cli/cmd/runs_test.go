@@ -87,6 +87,7 @@ func TestTheReportStillReadsTheProjectsRuns(t *testing.T) {
 // What it costs when this fails: a person cannot see which repo a team's brief reads its run log from.
 func TestCheckAndConfigShowSayWhereTheRunLogsAre(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	out, code := capture(t, func() int { return Check(teams) })
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)

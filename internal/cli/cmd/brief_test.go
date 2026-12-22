@@ -16,6 +16,7 @@ import (
 func registerAcme(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	file, err := filepath.Abs("../../formation/testdata/acme.toml")
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +80,8 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	says(t, "the hook's stdout", b.String(), "responsible for  The shop's tickets")
 	b.Reset()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("SKEIN_ROSTER", "") // a session that was not handed its roster
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
+	t.Setenv("SKEIN_ROSTER", "")          // a session that was not handed its roster
 	hookIn = strings.NewReader(`{}`)
 	if code := Hook("claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), "builder-2/wake") {
 		t.Errorf("no roster: exit %d:\n%s", code, b.String())

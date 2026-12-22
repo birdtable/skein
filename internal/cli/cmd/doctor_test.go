@@ -32,6 +32,7 @@ func TestDoctorReportsWhatItReadsAndChangesNothing(t *testing.T) {
 	def, cfg := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", def)
 	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	settings := filepath.Join(def, "settings.json")
 	if err := os.WriteFile(settings, []byte(`{"autoContinueAtUsageLimit": false, "cleanupPeriodDays": 14}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -419,6 +420,7 @@ func TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses(t *testing.T) {
 func TestDoctorGivesNoVersionNoteOnARead2_1_312(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("LOCALAPPDATA", t.TempDir()) // where Windows has them
 	t.Setenv("SKEIN_CSWAP_DIR", "../../adapters/account/cswap/testdata/cswap")
 	for v, tested := range map[string]bool{"2.1.312": true, "2.1.313": false} {
 		t.Setenv("FAKE_CLAUDE_VERSION", v)
