@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-testkit"
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
+	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/plan"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -502,5 +503,54 @@ func TestAFolderNamedInAnotherCaseIsTheSameWhereTheSystemSaysSo(t *testing.T) {
 	gitAs(t, clone, "fetch", "-q", "origin")
 	if line, unread := rosterBehind(t.Context(), paths.Dirs{}, nil, filepath.Join(upper, "skein.toml"), false); want && (line == "" || unread != "") {
 		t.Errorf("a roster named %s, its clone behind: %q %q", upper, line, unread)
+	}
+}
+
+// A person's change to a tracked file after the round's last reading, which
+// the watch's process kept since no git file moved, is what the round says
+// keeps the clone where it is, at every round and not once.
+//
+// What it costs when this fails: every round of a long watch says the clone
+// changed while it was read, and never names the file a person must commit.
+func TestTheRoundNamesAChangeMadeSinceItsKeptReading(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
+	roster, clone := staleRoster(t)
+	gitAs(t, clone, "fetch", "-q", "origin")
+	// every file the reading rests on is old, so the reading is kept
+	old := time.Now().Add(-time.Hour)
+	if err := filepath.WalkDir(clone, func(p string, _ os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Chtimes(p, old, old)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	gitAs(t, clone, "status", "--porcelain") // the index's stats match the files again
+	if err := os.Chtimes(filepath.Join(clone, ".git", "index"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(filepath.Join(clone, ".git"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := gitread.KeptLag(t.Context(), clone); err != nil || !l.FastForward() {
+		t.Fatalf("clean and behind: %+v %v", l, err)
+	}
+	if err := os.WriteFile(roster, []byte("cap = 33\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := gitread.KeptLag(t.Context(), clone); err != nil || !l.FastForward() {
+		t.Fatalf("the reading was not kept, so this proves nothing: %+v %v", l, err)
+	}
+	for i := range 2 {
+		s := rosterStepOf(t.Context(), envDirs(t), rosterOf(t, roster), plan.BySkein)
+		if s.Applied != "" || !strings.Contains(s.Line, "not applied: skein.toml is changed and not committed") || !strings.Contains(s.Why, "skein.toml is changed and not committed") {
+			t.Errorf("round %d: %+v", i+1, s)
+		}
+	}
+	if b, _ := os.ReadFile(roster); string(b) != "cap = 33\n" {
+		t.Errorf("the person's change after the rounds: %q", b)
 	}
 }
