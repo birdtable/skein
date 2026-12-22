@@ -35,8 +35,7 @@ func heldBy(t *testing.T, d paths.Dirs, all map[string]machine.Job, name, comman
 // run is told to go bare, with no line to add.
 //
 // What it costs when this fails: a machine.toml with no own has its push gate
-// wrapped as the hook asks, the gate waits behind its own wrapper until a
-// person stops it, and nothing says why.
+// wrapped as the hook asks, on every push, and nothing says which line ends it.
 func TestARunInsideItsOwnQueueNamesTheLineToAdd(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
@@ -47,7 +46,7 @@ func TestARunInsideItsOwnQueueNamesTheLineToAdd(t *testing.T) {
 	}
 	h := heldBy(t, d, all, "check", "npm run verify -- --all")
 	const line = `add own = ["Bash(npm run verify -- --all)"] to [jobs.check] in machine.toml`
-	if said := Nested(d, all, "check", h.mark(), now); !strings.Contains(said, "inside skein job check -- npm run verify -- --all") || !strings.HasSuffix(said, line) {
+	if _, said := Nested(d, all, "check", h.mark(), now); !strings.Contains(said, "inside skein job check -- npm run verify -- --all") || !strings.HasSuffix(said, line) {
 		t.Errorf("the run was told %q", said)
 	}
 	if got := OwnMissing(d, all, now.Add(time.Hour)); len(got) != 1 || !strings.HasPrefix(got[0], "jobs.check: npm run verify -- --all takes its slot itself") || !strings.HasSuffix(got[0], line) {
@@ -60,7 +59,7 @@ func TestARunInsideItsOwnQueueNamesTheLineToAdd(t *testing.T) {
 	if got := OwnMissing(d, named, now.Add(time.Hour)); len(got) != 0 {
 		t.Errorf("with the line added doctor said %q", got)
 	}
-	if said := Nested(d, named, "check", h.mark(), now); !strings.Contains(said, "run it bare") || strings.Contains(said, "machine.toml") {
+	if _, said := Nested(d, named, "check", h.mark(), now); !strings.Contains(said, "run it bare") || strings.Contains(said, "machine.toml") {
 		t.Errorf("with the line added the run was told %q", said)
 	}
 }
@@ -77,7 +76,7 @@ func TestAWrappedShellIsToldWhichRuleToAdd(t *testing.T) {
 	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	h := heldBy(t, d, all, "check", "sh -c cd x && npm run verify")
 	const line = "add to own of [jobs.check] in machine.toml a Bash(...) rule for the command in it that takes the slot"
-	if said := Nested(d, all, "check", h.mark(), now); !strings.HasSuffix(said, line) {
+	if _, said := Nested(d, all, "check", h.mark(), now); !strings.HasSuffix(said, line) {
 		t.Errorf("the run was told %q", said)
 	}
 	if got := OwnMissing(d, all, now); len(got) != 1 || !strings.HasSuffix(got[0], line) {
@@ -111,15 +110,15 @@ func TestARunOutsideItsQueueIsToldNothing(t *testing.T) {
 		if name == "another queue" || name == "a queue nobody holds" {
 			asked = "check"
 		}
-		if said := Nested(d, all, asked, mark, now); said != "" {
-			t.Errorf("%s: told %q", name, said)
+		if in, said := Nested(d, all, asked, mark, now); in != nil || said != "" {
+			t.Errorf("%s: given slot %v, told %q", name, in, said)
 		}
 	}
 	if got := OwnMissing(d, all, now); len(got) != 0 {
 		t.Errorf("doctor said %q", got)
 	}
 	lint := heldBy(t, d, all, "lint", "npm run lint")
-	if said := Nested(d, all, "build", lint.mark(), now); said == "" {
+	if _, said := Nested(d, all, "build", lint.mark(), now); said == "" {
 		t.Error("a run inside its pool's own slot was told nothing")
 	}
 }

@@ -244,9 +244,9 @@ quick_except = ["Bash(npm *--all*)"]       # of those, the ones that wait in the
 `own` holds for every job, whichever one names it. A leading `*` reaches into the program's name and no
 further, so a rule about an argument starts with the program: `Bash(npm *--all*)`, not `Bash(*--all*)`.
 `quick` reads one simple command; a chain waits in the queue, and so does a run that proves a tier.
-Where a wrapped command turns out to take its slot itself and no `own` names it, that run says which line to
-add, and `doctor` says it for 30 days after, or until the line is there; before such a run
-nothing can tell. `quick_packages`, the count of packages a `go test` might name, is still read in v0.6
+Where a wrapped command turns out to take its slot itself, the `skein job` inside it runs at once in the slot
+its wrapper holds. Where no `own` names the command, that run says which line to add, and `doctor` says it for
+30 days after, or until the line is there; before such a run nothing can tell. `quick_packages`, the count of packages a `go test` might name, is still read in v0.6
 where `quick` is unset, with a warning from `check` and `doctor`, and is refused from v0.7.
 
 ## A job's signals

@@ -333,8 +333,8 @@ type SessionRef struct {
 const EnvCores = "SKEIN_CORES"
 
 // EnvJob is the slot a command runs in, as skein job gives it to the run that
-// holds one (jobs.Nested reads it): a skein job started inside that run asks
-// for a second slot. Unset outside a held run.
+// holds one (jobs.Nested reads it): a skein job of the same queue started
+// inside that run runs in this slot. Unset outside a held run.
 const EnvJob = "SKEIN_JOB"
 
 // SessionCores is EnvCores in a session, outside any job: a few, since many

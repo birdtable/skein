@@ -3,10 +3,11 @@ package jobs
 // A command that takes its slot itself, through a skein job of its own:
 // machine.toml's own names it, so no wrapper is asked for or taken. Where own
 // does not, the hook tells an agent to wrap it, and the skein job inside then
-// waits for the queue its own wrapper holds. skein knows no tool, so it can't
+// asks for the queue its own wrapper holds. skein knows no tool, so it can't
 // tell such a command before it runs; a held run hands its command the slot it
-// holds (kspec.EnvJob), and the skein job started inside says which line to add
-// (Nested) and keeps a note of it, which doctor reads (OwnMissing).
+// holds (kspec.EnvJob), and the skein job started inside runs in that slot, for
+// a wait would never end, says which line to add (Nested) and keeps a note of
+// it, which doctor reads (OwnMissing).
 
 import (
 	"encoding/json"
@@ -74,24 +75,25 @@ func around(d paths.Dirs, all map[string]machine.Job, mark string) (Holder, bool
 	return st.Holders[i], true
 }
 
-// Nested is what skein job name says where it was started inside a run that
-// holds a slot of the same queue, "" elsewhere: it waits behind its own
-// wrapper. mark is kspec.EnvJob's value. A run inside another queue's slot is
-// no fault: a push's gate takes a slot of its own while the push holds one.
-// Where no own names the wrapped command, the line to add is said, and kept for
-// doctor.
-func Nested(d paths.Dirs, all map[string]machine.Job, name, mark string, now time.Time) string {
+// Nested is the slot skein job name runs in where it was started inside a run
+// that holds one of the same queue, and what it says of it; nil and "" elsewhere,
+// where it asks for its own. mark is kspec.EnvJob's value. The slot stays its
+// holder's (Held.around). A run inside another queue's slot is no fault: a
+// push's gate takes a slot of its own while the push holds one. Where no own
+// names the wrapped command, the line to add is said, and kept for doctor.
+func Nested(d paths.Dirs, all map[string]machine.Job, name, mark string, now time.Time) (*Held, string) {
 	h, ok := around(d, all, mark)
 	if !ok || all[h.Job].Queue(h.Job) != all[name].Queue(name) {
-		return ""
+		return nil, ""
 	}
-	said := fmt.Sprintf("this run was started inside skein job %s -- %s, which holds a slot of the queue it now waits in. That command takes its slot itself: run it bare, without skein job", h.Job, h.Command)
+	in := &Held{Slot: h.Slot, holder: h, around: true}
+	said := fmt.Sprintf("this run was started inside skein job %s -- %s, which holds a slot of the queue it needs, so it runs in that slot now. That command takes its slot itself: run it bare, without skein job", h.Job, h.Command)
 	if ownsSlot(all, commandWords(h.Command)) {
-		return said
+		return in, said
 	}
 	n := ownNote{Job: h.Job, Command: h.Command, At: now}
 	keepNote(d, n)
-	return said + ", and " + n.add()
+	return in, said + ", and " + n.add()
 }
 
 // An ownNote is a wrapped command that asked for a slot of its wrapper's queue
