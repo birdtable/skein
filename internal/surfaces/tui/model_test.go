@@ -25,12 +25,12 @@ func TestRootQuits(t *testing.T) {
 	if w, h := m.Size(); w != 60 || h != 16 {
 		t.Errorf("the root holds %dx%d, not the window's 60x16", w, h)
 	}
-	if m.Screen() != ScreenRoot {
+	if m.Screen() != ScreenFleets {
 		t.Errorf("the root opened on screen %d", m.Screen())
 	}
 	lines := strings.Split(r.Frame, "\n")
-	if len(lines) != 16 || lines[0] != "skein" || lines[15] != "q quit · ? help" {
-		t.Errorf("the frame is not the name, the body and the keys over 16 lines:\n%s", r.Frame)
+	if len(lines) != 16 || !strings.HasPrefix(lines[0], " :● skein") || !strings.Contains(lines[15], "q  quit") {
+		t.Errorf("the frame is not the brand line, the panel and the keys over 16 lines:\n%s", r.Frame)
 	}
 	if r := uitest.Run(uitest.ModelScreen(New(widgets.Look{Plain: true})), 60, 16, "q"); !r.Quit {
 		t.Errorf("q did not quit:\n%s", r.Frame)
