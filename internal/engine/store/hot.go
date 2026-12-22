@@ -43,6 +43,8 @@ func hot(q string) string {
 // under the same *sql.DB (swap.go), and record the writer's statements
 // while the copy is made (record.go).
 type preparing struct {
+	// path is the database's file, absolute, "" for one in memory.
+	path string
 	// mu holds inner, gen, open and swapping.
 	mu sync.Mutex
 	// inner is the driver's connector of the file now in place, and gen its

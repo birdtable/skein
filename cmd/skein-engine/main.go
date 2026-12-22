@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
@@ -99,8 +100,9 @@ func main() {
 			_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
 			return 0
 		}
-		stop := dayLog(os.Getenv)
+		stop := sync.OnceFunc(dayLog(os.Getenv))
 		defer stop()
+		flushLog = stop
 		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
@@ -171,9 +173,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
 	c := process.Config{
-		Lock:   filepath.Join(d.State, process.LockName),
-		Folder: door.Dir(sockets),
-		Record: func(addr string) error { return door.Record(d.State, addr) },
+		Lock:    filepath.Join(d.State, process.LockName),
+		Abandon: endNow,
+		Folder:  door.Dir(sockets),
+		Record:  func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) {
 			say("listening at %s", addr)
 			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again

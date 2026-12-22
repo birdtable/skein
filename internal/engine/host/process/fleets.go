@@ -44,6 +44,7 @@ type Fleets struct {
 	lastUse map[string]time.Time
 	usedBy  map[string]string
 	closing map[string]chan struct{}
+	ends    closings     // the closes running now (endlimit.go)
 	sends   spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
 	openMachine func() (MachineDatabase, error)
@@ -379,7 +380,7 @@ func (f *Fleets) closeOne(name string) error {
 	delete(f.dbs, name)
 	delete(f.used, name)
 	unwire(db)
-	return db.Close()
+	return f.ends.close(name, db)
 }
 
 // LetGo lets the fleet name go, takes it off the list and closes its
@@ -511,7 +512,7 @@ func (f *Fleets) closeAll() error {
 	defer f.mu.Unlock()
 	var errs []error
 	for name, db := range f.dbs {
-		if err := db.Close(); err != nil {
+		if err := f.ends.close(name, db); err != nil {
 			errs = append(errs, fmt.Errorf("close %s's database: %w", name, err))
 		}
 		delete(f.dbs, name)

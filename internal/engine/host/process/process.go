@@ -169,6 +169,11 @@ type Config struct {
 	Stopped func(spec.EngineStop) error
 	Alive   spec.Liveness
 	Jobs    func() (string, error)
+	// CloseLimit is how long the stop gives the databases' closes together,
+	// closeLimit when zero, and Abandon, when not nil, ends the process
+	// where they have not returned by then (endlimit.go).
+	CloseLimit time.Duration
+	Abandon    func()
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -213,7 +218,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, closeDatabases()) }()
+	defer func() { err = errors.Join(err, endCloses(c, fl, closeDatabases)) }()
 	seen, stopped := fl.recordsRun(ctx, c, now)
 	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
