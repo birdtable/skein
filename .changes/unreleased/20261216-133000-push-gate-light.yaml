@@ -1,0 +1,2 @@
+body: '- machine.toml''s new `[push] gate = "light"` makes a branch push''s hook run only the checks that start no compiler, the secret and name checks and the read-only scans, and leave the tests, the systems'' lists and lint to the hosted run, which the hook''s summary names as left to hosted CI. Unset, or `"full"`, the hook runs what it ran before. `SKEIN_PUSH_GATE` sets it for one push.'
+time: 2026-12-16T13:30:00.000000+00:00
