@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/skein/internal/kernel/runcost"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // gitOf is the gitrun.Git skein runs git through: the git on PATH, home, the
@@ -103,14 +104,14 @@ func withGit[T any](parent context.Context, g *gitrun.Git, err error, limit time
 	defer cancel()
 	var slow atomic.Bool
 	timer := gitAfter(limit)
-	go func() {
+	step.Go(parent, func() {
 		select {
 		case <-timer:
 			slow.Store(true)
 			cancel()
 		case <-ctx.Done():
 		}
-	}()
+	})
 	out, err := f(ctx, g)
 	switch {
 	case parent.Err() != nil:
