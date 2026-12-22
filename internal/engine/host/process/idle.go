@@ -37,6 +37,7 @@ func (f *Fleets) idling(ctx context.Context, c Config, now func() time.Time) {
 // let go, closes nothing; a fleet used while an earlier close of the round
 // ran keeps its database. A close that fails is said.
 func (f *Fleets) CloseIdle(at time.Time, idle time.Duration, say func(string, ...any)) []string {
+	defer f.caughtUp()
 	if !f.copying.TryLock() {
 		return nil
 	}

@@ -245,7 +245,7 @@ func TestAStopStartsNoWorkerAgain(t *testing.T) {
 	ended := make(chan struct{})
 	close(ended)
 	workers := map[string]*running{"acme": {fleet: acme, end: func() {}, done: ended}}
-	c.match(ctx, workers, []spec.Fleet{acme})
+	c.match(ctx, workers, []spec.Fleet{acme}, make(chan struct{}, 1))
 	if w, ok := workers["acme"]; ok {
 		<-w.done
 		t.Errorf("a stopped Run started acme's worker again:\n%s", s)

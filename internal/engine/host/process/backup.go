@@ -55,6 +55,7 @@ func (f *Fleets) backup(ctx context.Context, folder string, keep int, want func(
 // each does do to the machine's database, then each owned fleet's by name,
 // and answers the entries do says yes to. No database closes meanwhile.
 func (f *Fleets) each(do func(Copier, *spec.DatabaseBackup, io.Closer) bool) []spec.DatabaseBackup {
+	defer f.caughtUp()
 	f.copying.RLock()
 	defer f.copying.RUnlock()
 	f.mu.Lock()
