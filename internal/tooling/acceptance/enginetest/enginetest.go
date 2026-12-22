@@ -24,7 +24,6 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -135,18 +134,13 @@ func stopEngine(t *testing.T, dir string, env map[string]string, pid int, born g
 	t.Helper()
 	// The tree is read before the Engine ends: once it has, nothing names
 	// the children it leaves.
-	tree, _ := proc.Reader{}.Tree(pid) //nolint:errcheck // a tree not read has nothing to check after
-	// Each start is noted now, so a pid given again meanwhile is left alone.
-	var below []standin.Noted
-	for _, p := range tree {
-		if p.PID != pid {
-			below = append(below, standin.Note(p.PID))
-		}
-	}
+	table, _ := gp.Table() //nolint:errcheck // a tree not read has nothing to check after
+	engine := standin.NotedAs(pid, born)
+	below := standin.Below(engine, table)
 	r := clitest.RunIn(t, dir, env, "engine", "stop", "--apply")
 	if r.Code != 0 || !endedWithin(pid, born, 5*time.Second) {
 		t.Errorf("skein engine stop --apply: exit %d, and the Engine it was to stop, process %d, had not ended:\n%s\nthe Engine said:\n%s", r.Code, pid, r.Out(), Output(env))
-		_, _ = gp.EndTree(pid, stopWithin) //nolint:errcheck // the test has failed already, naming the stop
+		_, _ = engine.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
 		return
 	}
 	var left []int

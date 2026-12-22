@@ -67,3 +67,32 @@ func TestOnlyTheNotedProcessIsEnded(t *testing.T) { //nolint:paralleltest // ser
 		})
 	}
 }
+
+// A process is below another only where its parent pid names it and it started
+// no earlier, all the way down: a made table, so no process is read or ended.
+//
+// What it costs when this fails: a test's cleanup takes a program whose dead
+// parent's pid was given to the test's process for its child, and ends it.
+func TestAParentPidUsedAgainMakesNoChild(t *testing.T) {
+	t.Parallel()
+	at := func(s int) time.Time { return time.Unix(int64(s), 0) }
+	table := map[int]link{
+		100: {ppid: 1, started: at(50)},
+		101: {ppid: 100, started: at(60)},
+		102: {ppid: 101, started: at(60)}, // the same instant is not earlier
+		// Older than 100: its parent had the pid before 100 was given it.
+		200: {ppid: 100, started: at(10)},
+		201: {ppid: 200, started: at(70)}, // and so is not below 100 either
+		300: {ppid: 101, started: at(55)}, // older than its parent, a generation down
+		400: {ppid: 100},                  // its start unread
+		401: {ppid: 400, started: at(80)},
+		500: {ppid: 1, started: at(90)},
+	}
+	if got, want := under(table, 100), []int{101, 102}; !slices.Equal(got, want) {
+		t.Errorf("under 100 = %v, want %v", got, want)
+	}
+	unread := map[int]link{100: {ppid: 1}, 101: {ppid: 100, started: at(60)}}
+	if got := under(unread, 100); len(got) != 0 {
+		t.Errorf("under a root whose start is unread = %v, want none", got)
+	}
+}
