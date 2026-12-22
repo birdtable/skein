@@ -1,2 +1,0 @@
-body: '- `skein report` and `skein doctor` no longer have the Engine send the fleet''s whole ledger to say each agent''s state: like a send, they start from what the Engine''s worker already read and ask only for the lines since. So does `skein status` where the Engine has no reading of the fleet ready.'
-time: 2026-12-22T12:35:00Z

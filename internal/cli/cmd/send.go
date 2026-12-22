@@ -143,7 +143,7 @@ func sendIn(ctx context.Context, o SendOptions) int {
 // carries, and awake, once an Engine that restarts is back; nil where it
 // could not be, and code is the exit it takes.
 func sendFleet(ctx context.Context, d paths.Dirs, file string) (*crew, int) {
-	if code := outwaitsRestart(ctx, d.State); code != 0 {
+	if code := OutwaitsRestart(ctx, d.State); code != 0 {
 		return nil, code
 	}
 	end := runcost.Trace("step fleet open")

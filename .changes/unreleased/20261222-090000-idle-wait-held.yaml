@@ -1,2 +1,0 @@
-body: '- An agent idle at its prompt no longer wakes every two seconds to look for a note: it waits on the Engine, which wakes it when one comes.'
-time: 2026-12-22T09:00:00.000000+00:00

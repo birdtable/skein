@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
@@ -99,8 +100,9 @@ func main() {
 			_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
 			return 0
 		}
-		stop := dayLog(os.Getenv)
+		stop := sync.OnceFunc(dayLog(os.Getenv))
 		defer stop()
+		flushLog = stop
 		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
@@ -168,11 +170,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := event.LocalMachine()
 	useInbox(machine)
 	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+	rows := &ownRows{}
+	wireSeams(rows, d.State, say)
+	if err := unwired(d.State); err != nil {
+		say("does not start: %v", err)
+		return 1
+	}
 	held := inProcess{databases{dirs: d}}
 	defer held.letGo()
 	c := process.Config{
-		Lock:   filepath.Join(d.State, process.LockName),
-		Folder: door.Dir(sockets),
+		Lock:    filepath.Join(d.State, process.LockName),
+		Abandon: endNow,
+		Folder:  door.Dir(sockets),
 		Record: func(addr string) error {
 			if err := door.Record(d.State, addr); err != nil {
 				return err
@@ -189,6 +198,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      held,
+		HandRows:       rows.hand,
 		Processes:      processes,
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,

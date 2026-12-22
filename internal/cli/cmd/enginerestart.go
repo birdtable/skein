@@ -46,11 +46,12 @@ func marksRestart(state string) (notBack func()) {
 	}
 }
 
-// outwaitsRestart waits, up to restartWait, for an Engine that was stopped
+// OutwaitsRestart waits, up to restartWait, for an Engine that was stopped
 // to be started again, and is 0 once it answers or where none restarts: one
 // that is only down is the command's to start or refuse, as ever. One still
-// away is a refusal that is safe to try again.
-func outwaitsRestart(ctx context.Context, state string) int {
+// away is a refusal that is safe to try again. A send asks it before its
+// roster is resolved, since the Engine keeps the registry that names it.
+func OutwaitsRestart(ctx context.Context, state string) int {
 	if EngineTraces == nil || EngineDoor == nil || state == "" || !EngineTraces(state).Restarting(time.Now()) {
 		return 0
 	}

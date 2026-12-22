@@ -94,7 +94,7 @@ func TestASendWaitsOutAPlannedRestart(t *testing.T) { //nolint:paralleltest // s
 		swap(t, &EngineTraces, func(string) spec.EngineTraces {
 			return engineLeft{back: func() bool { looks++; return c.marks[min(looks, len(c.marks))-1] }}
 		})
-		out, code := capture(t, func() int { return outwaitsRestart(t.Context(), state) })
+		out, code := capture(t, func() int { return OutwaitsRestart(t.Context(), state) })
 		if code != c.code || door.waited != c.waited {
 			t.Errorf("%s: exit %d after %d waits, want %d after %d:\n%s", name, code, door.waited, c.code, c.waited, out)
 		}
