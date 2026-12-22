@@ -74,16 +74,26 @@ func heldUp(ctx context.Context, from []reasonToStay) string {
 	return ""
 }
 
+// A gate is the engine's door as its rest asks of it (door.Door).
+type gate interface {
+	Asked() (open string, last time.Time)
+	Hold() bool
+	LetIn(gone bool)
+}
+
 // restsWhenUnneeded asks every fifth of the grace, a minute at most, whether
-// anything needs the engine, asked saying who calls its door, and ends the
+// anything needs the engine, d saying who calls its door, and ends the
 // run with spec.ErrEngineRested once nothing has for the whole of it, each
 // owned fleet's ledger saying so. A run its login unit started is the
-// machine's to keep up, and never ends itself.
-func (f *Fleets) restsWhenUnneeded(ctx context.Context, c Config, now func() time.Time, asked func() (string, time.Time), end context.CancelCauseFunc) {
+// machine's to keep up, and never ends itself. Before it ends, the calls
+// that come wait at the door while the rest is asked once more, so a start a
+// command just queued is seen, and none is taken that would be lost.
+func (f *Fleets) restsWhenUnneeded(ctx context.Context, c Config, now func() time.Time, d gate, end context.CancelCauseFunc) {
 	if c.RestAfter == nil || c.StartedBy == spec.EngineStartedByService {
 		return
 	}
-	from := []reasonToStay{callsNeed(asked), f.jobsNeed(c), f.fleetsNeed(c.Alive)}
+	rows := []reasonToStay{f.jobsNeed(c), f.fleetsNeed(c.Alive)}
+	from := append([]reasonToStay{callsNeed(d.Asked)}, rows...)
 	var r resting
 	for {
 		r.grace = c.RestAfter()
@@ -92,9 +102,19 @@ func (f *Fleets) restsWhenUnneeded(ctx context.Context, c Config, now func() tim
 			return // it is ending already, which is no reason of its own
 		}
 		at := now()
-		if r.rests(at, why) {
+		rests := r.rests(at, why)
+		if rests {
+			if !d.Hold() {
+				why = "a command asked it a moment ago"
+			} else if why = heldUp(ctx, rows); why != "" {
+				d.LetIn(false)
+			}
+			rests = why == "" || r.rests(at, why)
+		}
+		if rests {
 			said(c.Say)("nothing has needed the Engine for %s, so it stops; the next command that needs it starts it", r.grace)
 			end(spec.ErrEngineRested)
+			d.LetIn(true)
 			f.saysRested(context.WithoutCancel(ctx), c, at, r.grace)
 			return
 		}

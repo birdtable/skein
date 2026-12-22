@@ -3,11 +3,14 @@ package process
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // needDB is a fleet's database that keeps what can need the engine.
@@ -57,13 +60,18 @@ func TestWhatOfAFleetNeedsTheEngine(t *testing.T) {
 	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
 	live, gone, unread := 11, 12, 13
 	timer := func(kind string) *needDB {
-		return &needDB{timedDB: timedDB{timers: []spec.HostTimer{{Project: "acme", Machine: "box", Agent: "hub", Kind: kind, FiresAt: at.Add(time.Hour)}}}}
+		return &needDB{timers: []spec.HostTimer{{Project: "acme", Machine: "box", Agent: "hub", Kind: kind, FiresAt: at.Add(time.Hour)}}}
 	}
 	agent := func(machine, state string, wake time.Time) *needDB {
-		return &needDB{timedDB: timedDB{agents: []spec.AgentState{{Project: "acme", Agent: "hub", Machine: machine, State: state, Wake: wake}}}}
+		return &needDB{agents: []spec.AgentState{{Project: "acme", Agent: "hub", Machine: machine, State: state, Wake: wake}}}
 	}
 	bound := func(pid *int) *needDB {
 		return &needDB{bindings: []spec.Binding{{Project: "acme", Agent: "hub", PID: pid}}}
+	}
+	since := func(stopped time.Time) *needDB {
+		db := agent("box", spec.AgentStopped, time.Time{})
+		db.agents[0].Since, db.bindings = stopped, []spec.Binding{{Project: "acme", Agent: "hub", At: at}}
+		return db
 	}
 	for _, c := range []struct {
 		name string
@@ -74,7 +82,9 @@ func TestWhatOfAFleetNeedsTheEngine(t *testing.T) {
 		{"a session whose process runs", bound(&live), "acme's hub runs"},
 		{"a session whose process ended", bound(&gone), ""},
 		{"a session whose process is unread", bound(&unread), "whether acme's hub runs is unread"},
-		{"a session with no process named", bound(nil), ""},
+		{"a session with no process named", bound(nil), "whether acme's hub runs is unread"},
+		{"such a session, its agent stopped since", since(at.Add(time.Minute)), ""},
+		{"such a session, begun after its agent stopped", since(at.Add(-time.Minute)), "whether acme's hub runs is unread"},
 		{"an agent that runs", agent("box", spec.AgentRunning, time.Time{}), "acme's hub runs"},
 		{"another machine's agent", agent("other", spec.AgentRunning, time.Time{}), ""},
 		{"a parked agent", agent("box", spec.AgentParked, time.Time{}), ""},
@@ -116,5 +126,81 @@ func TestWhatOfAFleetNeedsTheEngine(t *testing.T) {
 				t.Errorf("%s, owned %v: %q, want %q", c.name, owned, got, want)
 			}
 		}
+	}
+}
+
+// What a fleet's worker would still do by itself needs the engine, as its
+// last round said it; so does a fleet whose last round failed, is not told
+// yet, or is older than an agent's last change. A fleet not owned has no
+// worker here.
+//
+// What it costs when this fails: an agent that crashed is never started
+// again, since the engine whose worker would have done it is gone.
+func TestWhatARoundWouldStillDoNeedsTheEngine(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name  string
+		round *spec.EngineRound
+		want  string
+	}{
+		{"nothing left to do", &spec.EngineRound{At: at.Add(time.Second)}, ""},
+		{"an agent that fell", &spec.EngineRound{At: at.Add(time.Second), Waits: "hub reaches restart_after"}, "acme: hub reaches restart_after"},
+		{"a failed round", &spec.EngineRound{At: at.Add(time.Second), Failed: "no roster"}, "acme's last round failed: no roster"},
+		{"no round", nil, "acme's first round is not done"},
+		{"a round before the fall", &spec.EngineRound{At: at.Add(-time.Second)}, "acme changed since its last round"},
+	} {
+		for _, owned := range []bool{true, false} {
+			fl := NewFleets(func() time.Time { return at })
+			fl.host = "box"
+			fl.dbs["acme"] = &needDB{agents: []spec.AgentState{{Project: "acme", Agent: "hub", Machine: "box", State: spec.AgentStopped, Since: at}}}
+			fl.lastRound = func(string) (spec.EngineRound, bool) {
+				if c.round == nil {
+					return spec.EngineRound{}, false
+				}
+				return *c.round, true
+			}
+			want := c.want
+			if owned {
+				fl.owned["acme"] = spec.EngineFleet{Name: "acme"}
+			} else {
+				want = ""
+			}
+			if got := heldUp(t.Context(), []reasonToStay{fl.fleetsNeed(nil)}); got != want {
+				t.Errorf("%s, owned %v: %q, want %q", c.name, owned, got, want)
+			}
+		}
+	}
+}
+
+// An engine started while another closes waits for its lock, and one whose
+// lock's holder answers is refused at once.
+//
+// What it costs when this fails: a command typed as the engine stops by
+// itself starts one that ends at once, and nothing is up.
+func TestAStartWaitsForAnEngineThatIsStopping(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(isolate.TempDir(t), LockName)
+	first, err := hold(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := holdOnceFree(t.Context(), path, func(context.Context) bool { return true }); !errors.Is(err, ErrRunning) {
+		t.Errorf("beside an engine that answers: %v, want ErrRunning", err)
+	}
+	var once sync.Once
+	next, err := holdOnceFree(t.Context(), path, func(context.Context) bool {
+		once.Do(func() {
+			if err := first.Release(); err != nil {
+				t.Error(err)
+			}
+		})
+		return false
+	})
+	if err != nil {
+		t.Fatalf("once the first let go: %v", err)
+	}
+	if err := next.Release(); err != nil {
+		t.Fatal(err)
 	}
 }

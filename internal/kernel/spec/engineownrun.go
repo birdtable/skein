@@ -152,6 +152,10 @@ type EngineRound struct {
 	// Failed is why the round failed, "" for one that ran: a failed round
 	// planned nothing and applied nothing.
 	Failed string `json:"failed,omitempty"`
+	// Waits is what a later round would do for an agent with nothing else
+	// happening, "" for nothing: a start that waits, or an agent that fell
+	// and is started again when its time comes.
+	Waits string `json:"waits,omitempty"`
 }
 
 // EngineRoundStep is one step of a round, its wall time and the processes

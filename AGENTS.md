@@ -422,8 +422,9 @@ funny. The CLI can't.
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in the
                            machine's database so a restart owns them again, and says which,
-                           stops on a signal, every worker ended and
-                           every database closed
+                           stops on a signal, or by itself once nothing has needed it for
+                           [engine] rest_after with no login unit installed, every worker
+                           ended and every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is

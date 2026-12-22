@@ -98,16 +98,24 @@ func (f *Fleets) fleetNeeds(ctx context.Context, name string, owned bool, alive 
 	if !ok {
 		return "", fmt.Errorf("%s's database: %w", name, errors.New("it does not say what waits there"))
 	}
-	if why, err := sessionNeeds(ctx, rows, name, alive); err != nil || why != "" || !owned {
+	agents, err := rows.AgentStates(ctx, name)
+	if err != nil {
+		return "", fmt.Errorf("%s's agents: %w", name, err)
+	}
+	agents = slices.DeleteFunc(slices.Clone(agents), func(a spec.AgentState) bool { return a.Machine != f.host })
+	if why, err := sessionNeeds(ctx, rows, name, agents, alive); err != nil || why != "" || !owned {
 		return why, err
 	}
-	if why, err := f.agentNeeds(ctx, rows, name); err != nil || why != "" {
-		return why, err
+	if why := agentNeeds(agents, name); why != "" {
+		return why, nil
 	}
 	if why, err := f.startNeeds(ctx, rows, name); err != nil || why != "" {
 		return why, err
 	}
-	return f.timerNeeds(ctx, rows, name)
+	if why, err := f.timerNeeds(ctx, rows, name); err != nil || why != "" {
+		return why, err
+	}
+	return f.roundNeeds(agents, name), nil
 }
 
 // peek is the fleet name's database, opened where it is closed, and nil
@@ -128,15 +136,22 @@ func (f *Fleets) peek(name string) (FleetDatabase, error) {
 	return f.openOne(name)
 }
 
-// sessionNeeds is a session of the fleet whose process runs, or may.
-func sessionNeeds(ctx context.Context, rows needRows, name string, alive spec.Liveness) (string, error) {
+// sessionNeeds is a session of the fleet whose process runs, or may: a
+// binding is never taken out, so one that names no process may run until
+// agents, this machine's rows, say its agent parked or stopped since.
+func sessionNeeds(ctx context.Context, rows needRows, name string, agents []spec.AgentState, alive spec.Liveness) (string, error) {
 	bound, err := rows.Bindings(ctx, name)
 	if err != nil {
 		return "", fmt.Errorf("%s's sessions: %w", name, err)
 	}
 	for _, b := range bound {
 		if b.PID == nil || *b.PID <= 0 {
-			continue // it names no process: the agent's row says whether it runs
+			if !slices.ContainsFunc(agents, func(a spec.AgentState) bool {
+				return a.Agent == b.Agent && a.State != spec.AgentRunning && !a.Since.Before(b.At)
+			}) {
+				return fmt.Sprintf("whether %s's %s runs is unread: its session names no process", name, b.Agent), nil
+			}
+			continue
 		}
 		switch alive(*b.PID, b.PIDStart) {
 		case spec.Yes:
@@ -149,23 +164,40 @@ func sessionNeeds(ctx context.Context, rows needRows, name string, alive spec.Li
 	return "", nil
 }
 
-// agentNeeds is an agent of the fleet on this machine that runs, or is
+// agentNeeds is one of agents, the fleet's on this machine, that runs, or is
 // parked with a wake to come.
-func (f *Fleets) agentNeeds(ctx context.Context, rows needRows, name string) (string, error) {
-	agents, err := rows.AgentStates(ctx, name)
-	if err != nil {
-		return "", fmt.Errorf("%s's agents: %w", name, err)
-	}
+func agentNeeds(agents []spec.AgentState, name string) string {
 	for _, a := range agents {
 		switch {
-		case a.Machine != f.host:
 		case a.State == spec.AgentRunning:
-			return fmt.Sprintf("%s's %s runs", name, a.Agent), nil
+			return fmt.Sprintf("%s's %s runs", name, a.Agent)
 		case !a.Wake.IsZero():
-			return fmt.Sprintf("%s's %s is to be woken", name, a.Agent), nil
+			return fmt.Sprintf("%s's %s is to be woken", name, a.Agent)
 		}
 	}
-	return "", nil
+	return ""
+}
+
+// roundNeeds is what the fleet's worker would still do by itself, as its
+// last round said: a start that waits, or an agent that fell and is
+// started again later. A round that failed, or none since one of agents
+// last changed, says nothing of it, which is unread.
+func (f *Fleets) roundNeeds(agents []spec.AgentState, name string) string {
+	if f.lastRound == nil {
+		return ""
+	}
+	last, ok := f.lastRound(name)
+	switch {
+	case !ok:
+		return name + "'s first round is not done"
+	case last.Failed != "":
+		return name + "'s last round failed: " + last.Failed
+	case slices.ContainsFunc(agents, func(a spec.AgentState) bool { return a.Since.After(last.At) }):
+		return name + " changed since its last round"
+	case last.Waits != "":
+		return name + ": " + last.Waits
+	}
+	return ""
 }
 
 // startNeeds is a start of the fleet that waits for this machine: in its

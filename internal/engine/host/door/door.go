@@ -93,6 +93,7 @@ type Door struct {
 	c *commands
 	// calls is who calls it (callers.go).
 	calls *callers
+	stats *routeStats
 }
 
 // Open listens at Name in folder, an absolute path, its calls answered by
@@ -144,7 +145,7 @@ func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
 	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
-	return &Door{l: l, k: k, c: newCommands(time.Now), calls: newCallers(time.Now)}, nil
+	return &Door{l: l, k: k, c: newCommands(time.Now), calls: newCallers(time.Now), stats: newRouteStats(time.Now)}, nil
 }
 
 // isPipe is whether addr, as listen.Local gives it, is a named pipe's:
@@ -161,7 +162,7 @@ func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, stop))), o)
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, stop))), o)
 	return errors.Join(err, d.l.Close())
 }
 
@@ -169,6 +170,17 @@ func (d *Door) Serve(ctx context.Context) error {
 // for none, and when the last call that ended did. The Engine's own calls
 // are no caller's.
 func (d *Door) Asked() (open string, last time.Time) { return d.calls.asked() }
+
+// Hold has the calls that come wait until LetIn, false where one is open or
+// ended since the last Asked; LetIn lets them go on, or refuses them, gone,
+// as an Engine that is down.
+func (d *Door) Hold() bool { return d.calls.hold() }
+
+// LetIn ends a Hold.
+func (d *Door) LetIn(gone bool) { d.calls.letIn(gone) }
+
+// LastRound is the last round fleet's worker told, false where none did.
+func (d *Door) LastRound(fleet string) (spec.EngineRound, bool) { return d.stats.lastRound(fleet) }
 
 // Ended is told that the worker asking by queue, a fleet's name or its
 // spec.OnCallQueue, ended, why: each Command it took and did not answer is

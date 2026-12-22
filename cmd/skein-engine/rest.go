@@ -16,14 +16,7 @@ import (
 // stops itself, as the machine file under d says it now: [engine]
 // rest_after, its default without a file or where the file can't be read.
 func restAfter(d paths.Dirs) func() time.Duration {
-	return func() time.Duration {
-		if path, err := machine.ConfigPath(d); err == nil {
-			if c, err := machine.ReadConfig(path); err == nil {
-				return c.Engine.Rests()
-			}
-		}
-		return machine.Engine{}.Rests()
-	}
+	return engineTime(d, machine.Engine.Rests)
 }
 
 // jobRuns is a job of the machine file under d that holds a slot now or

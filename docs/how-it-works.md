@@ -122,6 +122,7 @@ the retry. The tokens are one set, in `kernel/reasons`:
 | token | when | retry |
 |---|---|---|
 | `engine_down` | nothing holds the Engine's lock | no |
+| `engine_rested` | the same, and its last run stopped by itself since nothing needed it | no |
 | `engine_restarting` | it held its lock and took no call for the whole 10 s wait | safe |
 | `engine_slow` | it is up and gave no answer in time, or the call to it failed | safe |
 | `engine_unread` | no answer, and its lock couldn't be read | safe |
@@ -244,22 +245,33 @@ Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.
 
-**The Engine stops when nothing needs it.** An Engine a command started stops by itself once nothing
-has needed it for `rest_after` under `[engine]` in machine.toml (`"5m"` unless set, `"10s"` at least).
+**The Engine stops when nothing needs it.** With no login unit installed, the Engine stops by
+itself once nothing has needed it for `rest_after` under `[engine]` in machine.toml (`"5m"` unless
+set, `"10s"` at least).
 What needs it:
 
 - a live session of any agent, in any fleet on the machine, since its hook asks the Engine at every
   tool call and never starts it;
 - a start that waits, for room, memory, an account's reset or anything else;
 - a timer or a wake that would start, wake or retry an agent;
+- what a fleet's worker would still do by itself, as its last round said: an agent that fell and is
+  started again later. One `[sweep] restart_max` holds waits for a person, so it does not count;
 - a command that waits for its answer, or an open view;
 - work of its own: a backup, an export, a sweep, an event not stored yet, a `skein job`.
 
-What it can't read counts as needing it. An agent parked or stopped with nothing to come does not
-keep it up. Each fleet's ledger gets a `rested` line, and the next command that needs the Engine
-starts it. `skein engine` and `skein status` say whether start at login is on, and what keeps the
-Engine up, when it will stop, or how it last stopped. An Engine its login unit started never stops by itself. Windows has no login unit, so
-there it always may.
+What it can't read counts as needing it: a session that names no process, or a fleet whose last
+round failed. As it stops, a call that comes waits while it looks once more, so a start queued at
+that moment keeps it up; a call it no longer takes finds it down, and an Engine started then waits
+for the old one to close. An agent parked or stopped with nothing to come does not keep it up.
+
+Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
+tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
+engine` and `skein status` say whether start at login is on, and what keeps the Engine up, when it
+will stop, or how it last stopped.
+
+An Engine its login unit started never stops by itself, and with the unit installed every start
+goes through it, a command's too: `skein up --apply --watch` on a Mac installs it, so there the
+Engine stays up. Windows has no login unit, so there it always may stop.
 
 **The Engine's log.** The Engine started by its unit or by skein writes its log to
 `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it

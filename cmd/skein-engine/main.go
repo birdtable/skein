@@ -201,6 +201,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			return ok, err
 		},
 		Machine:   machine,
+		Answers:   func(ctx context.Context) bool { return engineclient.AtSocket(d.State).Up(ctx) == nil },
 		RestAfter: restAfter(d),
 		Rested:    ledger.RestedLine,
 		Stopped:   func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },

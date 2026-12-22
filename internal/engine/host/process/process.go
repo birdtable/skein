@@ -133,7 +133,10 @@ type Config struct {
 	// process table for the sessions that need it, and Jobs is a skein job
 	// that runs on this machine, "" for none.
 	RestAfter func() time.Duration
-	Rested    RestedLine
+	// Answers, when not nil, is whether the engine that holds the lock takes
+	// calls: one that does not is stopping, and its lock is waited for.
+	Answers func(ctx context.Context) bool
+	Rested  RestedLine
 	// Stopped, when not nil, keeps how this run ended where a client reads
 	// it with the engine down, told at the start with no reason.
 	Stopped func(spec.EngineStop) error
@@ -155,7 +158,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	if c.Lock != "" {
-		held, herr := hold(c.Lock)
+		held, herr := holdOnceFree(ctx, c.Lock, c.Answers)
 		if herr != nil {
 			return herr
 		}
@@ -216,9 +219,12 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(weighed); fl.weighing(wctx, c) }() // weigh.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	if c.Workers.Program != "" {
+		fl.lastRound = d.LastRound
+	}
 	rested := make(chan struct{})
-	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d.Asked, end) }() // rest.go
-	go func() { <-ctx.Done(); fl.stream.stop() }()                                        // a reader's stream ends as the door closes, never holding it open
+	go func() { defer close(rested); fl.restsWhenUnneeded(wctx, c, now, d, end) }() // rest.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()                                  // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
