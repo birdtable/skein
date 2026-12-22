@@ -43,7 +43,7 @@ type restoreTarget struct{ name, database, of string }
 // machine's database holds no ledger.
 func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 	if !con.DryRun() {
-		if code := refuseFlagForAgent("a restore"); code != 0 {
+		if code := refuseFlagForAgent(ctx, "a restore"); code != 0 {
 			return code
 		}
 	}

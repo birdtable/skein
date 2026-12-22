@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"github.com/birdtable/go-console/ui"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -23,11 +25,11 @@ func (fl *crew) runtimeNotes() []string {
 	return out
 }
 
-// printNotes prints p's notes, each when told says it is new, and returns now.
-func printNotes(p plan.Plan, told func(string) bool, now map[string]bool) map[string]bool {
+// printNotes prints on to p's notes, each when told says it is new, and returns now.
+func printNotes(to *ui.Session, p plan.Plan, told func(string) bool, now map[string]bool) map[string]bool {
 	for _, n := range p.Notes {
 		if told("note: " + n) {
-			con.Info("%s", con.Note("note: "+n))
+			to.Info("%s", to.Note("note: "+n))
 		}
 	}
 	return now

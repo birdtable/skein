@@ -64,7 +64,11 @@ func Exec(ctx context.Context, argv []string) ([]byte, error) {
 	if len(argv) == 0 || argv[0] != supersetProgram {
 		return nil, fmt.Errorf("%q: %w", argv, ErrNotSuperset)
 	}
-	path, err := supersetPath(environ.From(ctx))
+	e, err := environ.From(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%q: %w", argv, err)
+	}
+	path, err := supersetPath(e)
 	if err != nil {
 		return nil, err
 	}

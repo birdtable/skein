@@ -81,7 +81,7 @@ func TestAQuietOpenTakesNoRoundsLines(t *testing.T) { //nolint:paralleltest // s
 			}
 		})
 		for range said {
-			if fl, _, err := openFleetQuiet(envDirs(t), p.file); fl == nil {
+			if fl, _, err := openFleetQuiet(t.Context(), envDirs(t), p.file); fl == nil {
 				t.Errorf("the open: %v", err)
 			}
 		}

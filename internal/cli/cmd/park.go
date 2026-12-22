@@ -34,14 +34,14 @@ func (standing) ListUnread(agent, why string) string {
 
 // Park closes o.Name at its prompt, and holds it parked.
 func Park(ctx context.Context, o ParkOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := startFleet(ctx, o.File)
 	if fl == nil {
 		return code
 	}
 	if code := declared(fl, o.Name); code != 0 {
 		return code
 	}
-	if code := mayAct(fl, names.Park, o.Name); code != 0 {
+	if code := mayAct(ctx, fl, names.Park, o.Name); code != 0 {
 		return code
 	}
 	parent, within := ctx, o.within()
@@ -67,14 +67,14 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if why := fl.Unparkable(a); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	if code := fl.talkRefuses(ledger.WithYouPark, a.Name); code != 0 {
+	if code := fl.talkRefuses(ctx, ledger.WithYouPark, a.Name); code != 0 {
 		return code
 	}
 	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
 	if code, ended := parkHanded(parent, fl, a.Name, o.Quiet, o.Wait); ended {
 		return code
 	}
-	if refused, err := fl.ParkAtPrompt(ctx, a, caller(), fl.read, within); err != nil {
+	if refused, err := fl.ParkAtPrompt(ctx, a, callerOf(ctx), fl.read, within); err != nil {
 		if unheld, ok := errors.AsType[loop.NotHeld](err); ok {
 			return ending.As(ending.Failed, ui.Die("%v", unheld))
 		}

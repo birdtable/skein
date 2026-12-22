@@ -112,7 +112,7 @@ func TestAnAgentAtTheTrustDialogWaitsOnYou(t *testing.T) {
 	var asked []string
 	was := untrusted
 	t.Cleanup(func() { untrusted = was })
-	untrusted = func(_ paths.Dirs, dir string) string {
+	untrusted = func(_ context.Context, _ paths.Dirs, dir string) string {
 		asked = append(asked, filepath.Base(dir))
 		return "/box/acme/repos/shop"
 	}
@@ -152,7 +152,7 @@ func TestAnAgentThatExitedAtTheTrustDialogIsStopped(t *testing.T) {
 	}
 	was := untrusted
 	t.Cleanup(func() { untrusted = was })
-	untrusted = func(paths.Dirs, string) string { return "/box/acme/repos/shop" }
+	untrusted = func(context.Context, paths.Dirs, string) string { return "/box/acme/repos/shop" }
 	p.fake.Exit("acme", "builder", 1)
 	r, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 {
@@ -190,7 +190,7 @@ func TestAnAgentAtTheDialogWhoseServerWentIsRestarted(t *testing.T) {
 			t.Fatalf("start %s: exit %d\n%s", a, code, out)
 		}
 	}
-	swap(t, &untrusted, func(paths.Dirs, string) string { return "/box/acme/repos/shop" })
+	swap(t, &untrusted, func(context.Context, paths.Dirs, string) string { return "/box/acme/repos/shop" })
 	p.fake.ServerGone()
 
 	r, code := ReadStatus(context.Background(), envDirs(t), p.file)
@@ -247,7 +247,7 @@ func TestALivePaneWithNoSessionIsNeverStopped(t *testing.T) {
 			t.Fatalf("start %s: exit %d\n%s", a, code, out)
 		}
 	}
-	swap(t, &untrusted, func(paths.Dirs, string) string { return "" })
+	swap(t, &untrusted, func(context.Context, paths.Dirs, string) string { return "" })
 	read := func() map[string]AgentStatus {
 		t.Helper()
 		r, code := ReadStatus(context.Background(), envDirs(t), p.file)
