@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	goproc "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -119,5 +120,58 @@ func TestAProcessThatIsNoLongerTheOneMeantIsNotWatched(t *testing.T) {
 	case e := <-w.Exits():
 		t.Errorf("told of %+v, which was not watched", e)
 	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+// plantedWatcher is go-proc's watcher as a test ends processes in it.
+type plantedWatcher struct {
+	out chan goproc.Exit
+	err error
+}
+
+func (p *plantedWatcher) AddBorn(int, goproc.Born) error { return nil }
+func (p *plantedWatcher) Exits() <-chan goproc.Exit      { return p.out }
+func (p *plantedWatcher) Err() error                     { return p.err }
+
+// A pid given again while the end of the process that had it first is still
+// on its way names each by its own start: the first end is told as the
+// first process's, and the second's, later, as its own.
+//
+// What it costs when this fails: an agent started again on a reused pid is
+// told as ended when its old process was, and its own crash is nobody's,
+// found by the safety round.
+func TestAPidGivenAgainIsToldAsEachProcess(t *testing.T) {
+	t.Parallel()
+	const pid = 77
+	first, err := goproc.StartOf(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// a record's start is to the second on some systems, so the second
+	// process is one that started in another
+	var second goproc.Born
+	for end := time.Now().Add(10 * time.Second); FormatStart(second) == "" || FormatStart(second) == FormatStart(first); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("no process started in another second")
+		}
+		c, _ := child(t)
+		if second, err = goproc.StartOf(c.Process.Pid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := &plantedWatcher{out: make(chan goproc.Exit)}
+	now := first
+	w := passing(t.Context(), p, func(int) (goproc.Born, error) { return now, nil })
+	for _, b := range []goproc.Born{first, second} {
+		now = b
+		if runs, err := w.Watch(pid, FormatStart(b)); err != nil || !runs {
+			t.Fatalf("watching the process of %s: %v %v", FormatStart(b), runs, err)
+		}
+	}
+	for _, b := range []goproc.Born{first, second} {
+		p.out <- goproc.Exit{PID: pid, Born: b}
+		if got, want := <-w.Exits(), (spec.ProcExit{PID: pid, Start: FormatStart(b)}); got != want {
+			t.Errorf("told of %+v, want %+v", got, want)
+		}
 	}
 }

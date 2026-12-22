@@ -26,6 +26,8 @@ type plantedExits struct {
 
 func (p *plantedExits) Exits() <-chan spec.ProcExit { return p.out }
 
+func (p *plantedExits) Err() error { return nil }
+
 func (p *plantedExits) Watch(pid int, start string) (bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

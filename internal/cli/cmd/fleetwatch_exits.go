@@ -22,10 +22,16 @@ func processEnds(ctx context.Context) *plan.Ends {
 	}
 	w, err := ProcessEnds(ctx)
 	if err != nil {
-		ui.Warn("an agent that crashes is found at the safety round, not at once: %v", err)
+		crashUnseen(err)
 		return nil
 	}
-	return plan.NewEnds(w)
+	return plan.NewEnds(w, crashUnseen)
+}
+
+// crashUnseen says what a person loses with no notice of a process's end,
+// and why there is none.
+func crashUnseen(err error) {
+	ui.Warn("an agent that crashes is found at the safety round, not at once: %v", err)
 }
 
 // watchEnds hands ends the process of each agent the round read as running.

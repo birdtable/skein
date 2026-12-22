@@ -12,6 +12,7 @@ import (
 // the process of each agent it read as running (Watch).
 type Ends struct {
 	watch spec.ExitWatch
+	say   func(error)
 	gone  chan string // agents whose process had ended before it was watched
 
 	mu sync.Mutex
@@ -20,9 +21,10 @@ type Ends struct {
 	last map[string]spec.ProcExit
 }
 
-// NewEnds is Ends on watch.
-func NewEnds(watch spec.ExitWatch) *Ends {
-	return &Ends{watch: watch, gone: make(chan string, 1), last: map[string]spec.ProcExit{}}
+// NewEnds is Ends on watch. say is told, once, why the watch failed where it
+// did: from then on no end is told of.
+func NewEnds(watch spec.ExitWatch, say func(error)) *Ends {
+	return &Ends{watch: watch, say: say, gone: make(chan string, 1), last: map[string]spec.ProcExit{}}
 }
 
 // Watch watches agent's process, pid as it started at start. One that has
@@ -54,16 +56,24 @@ func (e *Ends) Watch(ctx context.Context, agent string, pid int, start string) e
 
 // Trigger is the trigger e's ends fire, each naming its agent. A process
 // that is no longer its agent's, which has another by now, fires none.
+// A watch that fails is said, and the trigger then fires only for a process
+// found ended already.
 func (e *Ends) Trigger(ctx context.Context, ch chan<- Event) {
+	exits := e.watch.Exits()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case agent := <-e.gone:
 			send(ctx, ch, ended(agent))
-		case x, ok := <-e.watch.Exits():
+		case x, ok := <-exits:
 			if !ok {
-				return
+				if ctx.Err() != nil {
+					return // it ended with the worker
+				}
+				e.say(e.watch.Err())
+				exits = nil
+				continue
 			}
 			if agent := e.of(x); agent != "" {
 				send(ctx, ch, ended(agent))
