@@ -11,13 +11,20 @@ person running skein would notice, not the commit log.
 
 ## v0.5.2 (22 December 2026)
 
-On Linux and macOS the Engine starts again after a crash, a kill or a power cut, where before it refused until a person removed the socket file the old one left.
+skein does much less while nothing happens, and it runs on Windows itself for the first time, as a preview.
 
-After a switch of account, skein links your idle agents to Remote Control again by itself. This has not been tried with a real switch yet. On macOS a heavy job can now signal only its own processes.
+This is the first 0.5 to download. v0.5.0 and v0.5.1 have a tag and were never published: v0.5.0's release run was red on macOS, and v0.5.1's Engine for ARM Linux did not link. What they changed is new here too, and their own notes say it, [v0.5.0's](https://github.com/birdtable/skein/blob/v0.5.0/.changes/v0.5.0.md) and [v0.5.1's](https://github.com/birdtable/skein/blob/v0.5.1/.changes/v0.5.1.md). The list below is what came after them.
 
-skein and skein-engine speak door 45: install both together, since a pair of different releases refuse each other, and restart the Engine after you update. The databases are v0.5.1's. Coming from 0.4, make the backup [v0.5.1's notes](https://github.com/birdtable/skein/blob/v0.5.1/.changes/v0.5.1.md) describe first.
+- **The Engine starts again after a crash.** On Linux and macOS a kill, a crash or a power cut left a socket file behind, and no Engine started until a person removed it.
+- **Idle agents come back to Remote Control.** After a switch of account, skein links them again by itself. This has not been tried with a real switch yet.
+- **On macOS a heavy job can signal only its own processes.** A job that restarts or deploys something there needs `signals_outside = true` in machine.toml.
+- **A push from a folder made in the same line is refused**, for an agent, whatever the phase: make the folder in a call of its own, then push.
+- **Each fleet still has its own worker process**, as before. Don't set `SKEIN_ENGINE_LOOPS`: no agent starts with it.
 
-Two things may ask something of you. A job that restarts or deploys something on macOS needs `signals_outside = true` in machine.toml. And an agent's push from a folder made in the same line is refused, whatever the phase: make the folder in a call of its own, then push.
+skein and skein-engine speak door 45: install both together, since a pair of different releases refuse each other, and restart the Engine after you update.
+
+**Before you update: make a backup.** The first 0.5 raises the version of skein's databases the first time its Engine opens them, and an older skein-engine does not start on them. To be able to go back, run `skein backup --to <folder> --apply` first, with the version you have. To go back, `skein restore` is not enough, since it needs the older Engine running. Stop the Engine (`skein engine stop --apply`), put the older programs in place and check the Engine is still stopped. In skein's state folder (`~/.local/state/skein`, or `$XDG_STATE_HOME/skein`), move `_machine/machine.duckdb` and each `<project>/fleet.duckdb`, with any `.wal` file beside them, somewhere safe. Copy the backup's `machine-<time>.duckdb` to `_machine/machine.duckdb` and each `fleet-<project>-<time>.duckdb` to `<project>/fleet.duckdb`. Then run `skein engine start --apply`. What was recorded since the backup is not in it.
+These steps come from reading the code; nobody has tried them from end to end yet.
 
 - Fix: on Windows skein waits, for a bounded time, until a command it ended has exited. Before, the command could still write to a file for a moment.
 - On macOS a command run by `skein job` can signal only the processes of its own run, so a test that kills by a wrong number no longer ends skein, your agents' sessions or your terminals. Where macOS can't hold a command to that, `skein job` refuses to run it and says why. Inside such a run macOS also refuses `ps`, `sudo` and a program that starts a sandbox of its own. A job that has to signal other processes, a restart or a deploy, sets `signals_outside = true` under its `[jobs.<name>]` in machine.toml.
