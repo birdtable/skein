@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,7 +12,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io"
-	"io/fs"
 	"maps"
 	"math"
 	"os"
@@ -278,100 +276,6 @@ func goTestStream(ctx context.Context, args []string) ([]byte, error) {
 	return exec.CommandContext(ctx, "go", args...).Output() //nolint:gosec,forbidigo // the Go tool, as gate go starts it (gate/runs.txt), over the branch's own tests
 }
 
-// A part is one of the hosted run's jobs side by side, k of n. The zero value is the whole list.
-type part struct{ k, n int }
-
-// share is the part's tests, dealt by the seconds times lists, one not listed counting as
-// unlisted: the heaviest first, each to the part with the least time so far, then the fewest
-// tests, then the first, so the n parts hold each test exactly once. With nothing listed the
-// tests, sorted by package and then name, are dealt in turn.
-func (p part) share(tests map[string][]string, times map[testID]float64) map[string][]string {
-	if p.n == 0 {
-		return tests
-	}
-	var all []testID
-	for pkg, names := range tests {
-		for _, name := range names {
-			all = append(all, testID{pkg, name})
-		}
-	}
-	secs := func(t testID) float64 {
-		if s, ok := times[t]; ok {
-			return s
-		}
-		return unlisted
-	}
-	slices.SortFunc(all, func(a, b testID) int {
-		return cmp.Or(cmp.Compare(secs(b), secs(a)), cmp.Compare(a.pkg, b.pkg), cmp.Compare(a.name, b.name))
-	})
-	load, held, out := make([]float64, p.n), make([]int, p.n), map[string][]string{}
-	for _, t := range all {
-		k := 0
-		for i := range load {
-			if cmp.Or(cmp.Compare(load[i], load[k]), cmp.Compare(held[i], held[k])) < 0 {
-				k = i
-			}
-		}
-		load[k] += secs(t)
-		held[k]++
-		if k == p.k-1 {
-			out[t.pkg] = append(out[t.pkg], t.name)
-		}
-	}
-	for _, names := range out {
-		slices.Sort(names)
-	}
-	return out
-}
-
-// A testID is one test: its package as ./folder and its name.
-type testID struct{ pkg, name string }
-
-// unlisted is the seconds a test the times file does not list is dealt as.
-const unlisted = 1.0
-
-// readTimes reads the times file, a test a line: its package, its name and the seconds new-tests
-// said it took; blank lines and # lines are comments. No file named, or none there, lists no test.
-func readTimes(file string) (map[testID]float64, error) {
-	if file == "" {
-		return nil, nil
-	}
-	body, err := os.ReadFile(file) //nolint:gosec // the table the Taskfile names
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	times, n := map[testID]float64{}, 0
-	for line := range strings.Lines(string(body)) {
-		n++
-		f := strings.Fields(line)
-		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
-			continue
-		}
-		s := -1.0
-		if len(f) == 3 {
-			if v, err := strconv.ParseFloat(f[2], 64); err == nil {
-				s = v
-			}
-		}
-		if !(s >= 0) || math.IsInf(s, 1) {
-			return nil, fmt.Errorf("%s:%d: want <package> <test> <seconds>, got %q", file, n, strings.TrimSpace(line))
-		}
-		times[testID{f[0], f[1]}] = s
-	}
-	return times, nil
-}
-
-// readPart reads "k/n", k from 1 to n.
-func readPart(s string) (part, bool) {
-	ks, ns, _ := strings.Cut(s, "/")
-	k, kerr := strconv.Atoi(ks)
-	n, nerr := strconv.Atoi(ns)
-	return part{k, n}, kerr == nil && nerr == nil && k >= 1 && k <= n
-}
-
 // testDoors is what new-tests asks of the machine: a go test run's stream, and
 // why a fleet counts as live here, "" where none does.
 type testDoors struct {
@@ -404,21 +308,10 @@ func newTests(ctx context.Context, out string, args []string, doors testDoors, o
 		e.f("usage: gate new-tests [-race] [-part <k>/<n>] -timeout <duration above zero> [-budgets <file>] [-heads <count>] [-times <file>] <diff>\n")
 		return 2
 	}
-	of := ""
-	if a.budgets != "" {
-		bs, err := gatefile.Budgets(a.budgets)
-		if err != nil {
-			e.f("gate new-tests: %v\n", err)
-			return 2
-		}
-		if b, ok := bs["new-tests"]; ok {
-			limit := b.Limit * float64(a.heads)
-			of = fmt.Sprintf(" of %ss (%s)", strconv.FormatFloat(limit, 'f', -1, 64), headsSaid(a.heads))
-			if err := limitOn(out, headsRow(limit, b.Limit, a.heads)); err != nil {
-				e.f("gate new-tests: its limit: %v\n", err)
-				return 2
-			}
-		}
+	of, err := newTestsBudget(out, a.budgets, a.heads)
+	if err != nil {
+		e.f("gate new-tests: %v\n", err)
+		return 2
 	}
 	tests, err := touched(a.diff)
 	if err != nil {
@@ -429,18 +322,12 @@ func newTests(ctx context.Context, out string, args []string, doors testDoors, o
 		o.f("new-tests: no test changed\n")
 		return 0
 	}
-	if a.part.n > 0 {
-		all := countTests(tests)
-		times, err := readTimes(a.times)
-		if err != nil {
-			e.f("gate new-tests: the tests' times: %v\n", err)
-			return 2
-		}
-		tests = a.part.share(tests, times)
-		o.f("new-tests: part %d of %d: %d of %d changed tests\n", a.part.k, a.part.n, countTests(tests), all)
-		if len(tests) == 0 {
-			return 0
-		}
+	if tests, err = a.part.deal(tests, a.times, o); err != nil {
+		e.f("gate new-tests: the tests' times: %v\n", err)
+		return 2
+	}
+	if len(tests) == 0 {
+		return 0
 	}
 	if err := leaveEngines(out, tests, doors.live, o); err != nil {
 		e.f("gate new-tests: what it left out: %v\n", err)
@@ -468,6 +355,27 @@ func newTests(ctx context.Context, out string, args []string, doors testDoors, o
 	o.f("new-tests: tests %.0fs%s; wall %.0fs (builds and warm-up)\n", quick, of, time.Since(began).Seconds())
 	judgeOn(out, quick, e)
 	return code
+}
+
+// newTestsBudget writes new-tests' limit to out, its row in the budgets file for each of heads,
+// and is that limit as the last line says it, "" with no file or no row.
+func newTestsBudget(out, budgets string, heads int) (string, error) {
+	if budgets == "" {
+		return "", nil
+	}
+	bs, err := gatefile.Budgets(budgets)
+	if err != nil {
+		return "", err
+	}
+	b, ok := bs["new-tests"]
+	if !ok {
+		return "", nil
+	}
+	limit := b.Limit * float64(heads)
+	if err := limitOn(out, headsRow(limit, b.Limit, heads)); err != nil {
+		return "", fmt.Errorf("its limit: %w", err)
+	}
+	return fmt.Sprintf(" of %ss (%s)", strconv.FormatFloat(limit, 'f', -1, 64), headsSaid(heads)), nil
 }
 
 // leaveEngines takes out of tests the packages that run Engines, where a
